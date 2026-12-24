@@ -20,6 +20,7 @@ import type {
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
 import type { FixtureFolder } from "../repository/fixture-files.ts";
+import type { GitFailure } from "../repository/git-failure.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
@@ -115,10 +116,15 @@ export type StaleEntry =
   | { readonly kind: "lacking-binding"; readonly lacking: LackingBinding }
   | { readonly kind: "unreported-binding"; readonly unreported: EditionedUnreportedBinding };
 
+export type FileNotInGit =
+  | { readonly kind: "file"; readonly path: RepoPath }
+  | { readonly kind: "unlisted"; readonly failure: GitFailure };
+
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FixtureFolder[];
   readonly "nested-repositories": readonly RepoPath[];
+  readonly "not-in-git": readonly FileNotInGit[];
   readonly "not-adopted": readonly CheckAddress[];
   readonly "not-run": readonly CheckAddress[];
   readonly editions: readonly CheckEdition[];

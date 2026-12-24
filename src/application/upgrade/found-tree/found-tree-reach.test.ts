@@ -62,6 +62,7 @@ const createGitPort = (request: { readonly tracked: readonly RepoPath[] }): GitP
   trackedPaths: vi
     .fn<GitPort["trackedPaths"]>()
     .mockReturnValue({ outcome: "ok", value: request.tracked }),
+  pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),

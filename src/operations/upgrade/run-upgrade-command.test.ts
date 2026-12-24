@@ -91,6 +91,7 @@ const createListingGit = (request: {
   readonly tracked: ReturnType<GitPort["trackedPaths"]>;
 }): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(request.tracked),
+  pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn(),
   textInBase: vi.fn(),
   renamedSince: vi.fn(),
@@ -200,6 +201,7 @@ const CONFIG_ABSENT_REACH = {
     base: vi.fn(),
     reads: vi.fn(),
     records: vi.fn(),
+    notInGit: () => [],
     tree: vi.fn(),
     engines: vi.fn(),
     projections: vi.fn(),
@@ -265,6 +267,7 @@ const EMPTY_TREE_REACH = {
       outcome: "ok",
       value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
     }),
+    notInGit: () => [],
     tree: () => ({
       outcome: "ok",
       value: {
@@ -286,6 +289,7 @@ const EMPTY_TREE_REACH = {
 const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
   stages: {
     ...EMPTY_TREE_REACH.stages,
+    notInGit: () => [],
     tree: () => ({
       outcome: "ok",
       value: {
@@ -2077,6 +2081,7 @@ describe("the debt the record commands record", () => {
         value: LOOP_FOUND_TREE_CATALOGUE,
       }),
       settings: () => ({ outcome: "ok", value: createLoopSettings(request.edition) }),
+      notInGit: () => [],
       tree: () => ({
         outcome: "ok",
         value: {

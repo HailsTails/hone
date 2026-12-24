@@ -146,6 +146,7 @@ const createHoldingStages = (request: {
       base: { measured: "yes", placements: [] },
     },
   }),
+  notInGit: () => [],
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {

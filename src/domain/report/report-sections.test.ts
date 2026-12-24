@@ -83,6 +83,7 @@ const CLAIMED_TYPE: Symptom = {
 const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],
@@ -117,6 +118,7 @@ describe("RUN_SECTION_NAMES", () => {
       "excluded",
       "fixtures",
       "nested-repositories",
+      "not-in-git",
       "not-adopted",
       "not-run",
       "editions",
@@ -147,6 +149,7 @@ describe("runSectionRoleOf", () => {
   it.each([
     { section: "findings", role: "failing" },
     { section: "nested-repositories", role: "informational" },
+    { section: "not-in-git", role: "informational" },
     { section: "fixtures", role: "informational" },
     { section: "answered", role: "informational" },
     { section: "forfeitures", role: "informational" },

@@ -327,6 +327,7 @@ const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
 
 const createGitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
   trackedPaths: request.tracked,
+  pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({ outcome: "ok", value: [] }),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi
@@ -908,6 +909,58 @@ describe("createVersionTwoStages", () => {
         fixtureFiles: [],
       },
     });
+  });
+
+  it("lists the files git does not track, leaving out what the settings exclude or name as fixtures and the files Hone writes", () => {
+    const roots = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
+    const paths = {
+      settingsFile: "hone.config.json",
+      recordsFolder: "hone-records",
+      newFile: "src/new.ts",
+      distFile: "dist/b.ts",
+      orderFixture: "src/testdata/order.ts",
+      webFile: "packages/web/x.ts",
+      projection: "hone.eslint.d.mts",
+      dist: "dist",
+      web: "packages/web",
+    };
+    assert(areRepoPaths(paths));
+    const {
+      settingsFile,
+      recordsFolder,
+      newFile,
+      distFile,
+      orderFixture,
+      webFile,
+      projection,
+      dist,
+      web,
+    } = paths;
+    const git: GitPort = {
+      ...createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() }),
+      pathsNotInGit: vi.fn<GitPort["pathsNotInGit"]>().mockReturnValue({
+        outcome: "ok",
+        value: [newFile, distFile, orderFixture, webFile, projection],
+      }),
+    };
+    const settings: NamedSettingsReading = {
+      ...SETTINGS,
+      selection: { ...SETTINGS.selection, excluded: [dist] },
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+    };
+
+    const ports = createVersionTwoPorts({ git, recordsFolder });
+    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
+
+    const notInGit = createVersionTwoStages({
+      settingsFile,
+      ports: { ...ports, fileText: { ...ports.fileText, exists } },
+      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+    }).notInGit({ settings, nestedRepositories: [web], projectionOutputs: [projection] });
+
+    expect(notInGit).toEqual([{ kind: "file", path: "src/new.ts" }]);
   });
 
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {

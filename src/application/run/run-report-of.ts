@@ -23,6 +23,7 @@ import {
 import type {
   AssessmentLeftElsewhere,
   CheckForfeiture,
+  FileNotInGit,
   OverrideStanding,
   RunAssessment,
   RunReport,
@@ -57,6 +58,7 @@ type ReportInputs = {
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly fixtureFiles: readonly RepoPath[];
+  readonly notInGit: readonly FileNotInGit[];
   readonly generated: readonly GeneratedFiles[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
@@ -145,6 +147,7 @@ const createRunReport = (
     excluded: request.excluded,
     fixtures: mapFixtureFilesToFolders({ files: request.fixtureFiles, fixtures: request.fixtures }),
     "nested-repositories": request.nestedRepositories,
+    "not-in-git": request.notInGit,
     findings: answering.findings,
     answered: answering.answered,
     held: answering.held,

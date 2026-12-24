@@ -87,6 +87,7 @@ const createCatalogueFailingInput = (request: {
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
     records: vi.fn<VersionTwoStages["records"]>(),
+    notInGit: () => [],
     tree: vi.fn<VersionTwoStages["tree"]>(),
     engines: vi.fn<VersionTwoStages["engines"]>(),
     projections: vi.fn<VersionTwoStages["projections"]>(),
@@ -244,6 +245,7 @@ const createOutOfDateProjectionInput = (request: {
     records: vi
       .fn<VersionTwoStages["records"]>()
       .mockReturnValue({ outcome: "ok", value: NO_RECORDS_READING }),
+    notInGit: () => [],
     tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
       outcome: "ok",
       value: {

@@ -19,6 +19,7 @@ import { createProofRuns } from "./proof-runs.ts";
 const AFTER: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],

@@ -562,6 +562,15 @@ const TEAM_ANSWERED_REPORT: readonly ExpectedLine[] = [
 ];
 
 const TEAM_UPGRADED_REPORT: readonly ExpectedLine[] = [
+  { kind: "exact", text: "not-in-git (2)" },
+  {
+    kind: "exact",
+    text: "tools/disciplines/acme/engines/eslint/direct-console/console-calls/acme.eslint-plugin.ts",
+  },
+  {
+    kind: "exact",
+    text: "tools/disciplines/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
+  },
   { kind: "exact", text: "editions (1)" },
   { kind: "exact", text: "acme/scratch-file#scratch-files walker edition 1 of 2" },
   { kind: "exact", text: "answered (4)" },

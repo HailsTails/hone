@@ -56,6 +56,7 @@ const createStages = (request: {
     outcome: "ok",
     value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
   }),
+  notInGit: () => [],
   tree: () => ({
     outcome: "ok",
     value: {

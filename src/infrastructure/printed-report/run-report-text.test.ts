@@ -428,6 +428,7 @@ const MISNAMED_RULE_ID = {
 const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],
@@ -470,6 +471,7 @@ const TEXT_SECTIONS = {
   unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
   assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
   "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
+  fixtures: [],
   symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
 } satisfies Partial<RunReport>;
 
@@ -495,8 +497,8 @@ const createEverySection = (request: {
   return {
     ...TEXT_SECTIONS,
     "nested-repositories": [request.nested],
+    "not-in-git": [{ kind: "file", path: request.order }],
     excluded: [request.excluded],
-    fixtures: [],
     editions: [
       {
         check: CLOCK_CHECK,
@@ -707,7 +709,7 @@ describe("renderRunReportText", () => {
     {
       output: "full",
       expected: expect.stringMatching(
-        /^excluded \(1\)\ndist\nnested-repositories \(1\)\npackages\/web.+\nnot-adopted \(1\)\nclaimed-type#cast-expressions\nnot-run \(1\)\nbranch-in-a-test#test-body.+\neditions \(1\)\ndate-used-directly#clock-sources walker.+\nforfeitures \(1\)\ndate-used-directly#clock-sources forfeiture no-new-findings\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\)\nclaimed-type#cast-expressions eslint src\/adapters\/stripe-webhook\.ts:4:9 body as Event .+\nheld \(1\)\nclaimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:8 \/\/ eslint-disable-next-line @typescript-eslint\/consistent-type-assertions .+\navailable \(1\)\ndate-used-directly#clock-sources\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\)\nclaimed-type#cast-expressions file-not-measured: hone-records\/authorised-locations\/claimed-type\.json records\[0\]\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nassessment \(1\)\nforfeiture elsewhere: 2 debt records.+\nsettings-notes \(1\)\nlayers.+\nrecord-notes \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[0\] owes-not-owed.+\ncarried \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[2\] established lacks case\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\brun npm exec --no -- hone project\b.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
+        /^excluded \(1\)\ndist\nnested-repositories \(1\)\npackages\/web.+\nnot-in-git \(1\)\nsrc\/orders\/charge-order\.ts\nnot-adopted \(1\)\nclaimed-type#cast-expressions\nnot-run \(1\)\nbranch-in-a-test#test-body.+\neditions \(1\)\ndate-used-directly#clock-sources walker.+\nforfeitures \(1\)\ndate-used-directly#clock-sources forfeiture no-new-findings\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\)\nclaimed-type#cast-expressions eslint src\/adapters\/stripe-webhook\.ts:4:9 body as Event .+\nheld \(1\)\nclaimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:8 \/\/ eslint-disable-next-line @typescript-eslint\/consistent-type-assertions .+\navailable \(1\)\ndate-used-directly#clock-sources\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\)\nclaimed-type#cast-expressions file-not-measured: hone-records\/authorised-locations\/claimed-type\.json records\[0\]\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nassessment \(1\)\nforfeiture elsewhere: 2 debt records.+\nsettings-notes \(1\)\nlayers.+\nrecord-notes \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[0\] owes-not-owed.+\ncarried \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[2\] established lacks case\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\brun npm exec --no -- hone project\b.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
     {
@@ -719,13 +721,13 @@ describe("renderRunReportText", () => {
     {
       output: "counts",
       expected: expect.stringMatching(
-        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nunjudged \(1\) informational\nforfeited \(1\)\nunrecorded \(1\)\nmisnamed \(1\)\npaid \(1\) next-step\nrefused \(1\)\nunmeasured \(1\)\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\) guidance\nprojection-problems \(1\)\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
+        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-in-git \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nunjudged \(1\) informational\nforfeited \(1\)\nunrecorded \(1\)\nmisnamed \(1\)\npaid \(1\) next-step\nrefused \(1\)\nunmeasured \(1\)\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\) guidance\nprojection-problems \(1\)\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
     {
       output: "actionable-with-counts",
       expected: expect.stringMatching(
-        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\) informational\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\brun npm exec --no -- hone project\b.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
+        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-in-git \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\) informational\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\brun npm exec --no -- hone project\b.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
     {

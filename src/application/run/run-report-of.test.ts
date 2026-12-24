@@ -496,6 +496,7 @@ const createReportFixtures = () => {
     excluded: [],
     fixtures: [],
     fixtureFiles: [],
+    notInGit: [],
     generated: [],
     notes: [],
     records: NO_RECORDS,
@@ -530,6 +531,7 @@ const createReportFixtures = () => {
 const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],
@@ -1530,6 +1532,7 @@ describe("createNamedRunReport, findings and records", () => {
       selection: selectsCast,
       fixtures: ["fixtures"],
       fixtureFiles: [orderFixture.value, refundFixture.value],
+      notInGit: [{ kind: "file", path: fileB.value }],
       tracked: [fileB.value],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
@@ -1550,6 +1553,7 @@ describe("createNamedRunReport, findings and records", () => {
     expect(report).toEqual({
       ...EMPTY_REPORT,
       fixtures: [{ folder: fixtureFolder.value, files: 2 }],
+      "not-in-git": [{ kind: "file", path: fileB.value }],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-fixture" } }],
     });
   });

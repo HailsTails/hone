@@ -133,6 +133,7 @@ describe("mapLocatedToLocations", () => {
 const createCommandRequestWithSpies = (): VersionOneCommandRequest => ({
   git: {
     trackedPaths: vi.fn<VersionOneCommandRequest["git"]["trackedPaths"]>(),
+    pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn<VersionOneCommandRequest["git"]["changedSince"]>(),
     textInBase: vi.fn<VersionOneCommandRequest["git"]["textInBase"]>(),
     renamedSince: vi.fn<VersionOneCommandRequest["git"]["renamedSince"]>(),
@@ -165,6 +166,7 @@ describe("createRepositoryStages", () => {
       settings: vi.fn<VersionTwoStages["settings"]>(),
       reads: vi.fn<VersionTwoStages["reads"]>(),
       records: vi.fn<VersionTwoStages["records"]>(),
+      notInGit: () => [],
       tree: vi.fn<VersionTwoStages["tree"]>(),
       engines: vi.fn<VersionTwoStages["engines"]>(),
       projections: vi.fn<VersionTwoStages["projections"]>(),

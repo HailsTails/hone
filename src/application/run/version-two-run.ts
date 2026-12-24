@@ -20,7 +20,7 @@ import type { RecordsReading } from "../../domain/records/hone-records/hone-reco
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { RunReport } from "../../domain/report/run-report.ts";
+import type { FileNotInGit, RunReport } from "../../domain/report/run-report.ts";
 import type { ResolutionRefusal } from "../../domain/repository/base-refusal.ts";
 import {
   type BaseRequest,
@@ -88,6 +88,11 @@ export type VersionTwoStages = {
   readonly tree: (request: {
     readonly settings: NamedSettingsReading;
   }) => Result<CheckedTreeReading, RunLoadFailure>;
+  readonly notInGit: (request: {
+    readonly settings: NamedSettingsReading;
+    readonly nestedRepositories: readonly RepoPath[];
+    readonly projectionOutputs: readonly RepoPath[];
+  }) => readonly FileNotInGit[];
   readonly engines: (
     request: EngineStageRequest,
   ) => Promise<Result<readonly NamedEngineRun[], RunLoadFailure>>;
@@ -321,6 +326,34 @@ const readLandingEscapes = (request: {
   });
 };
 
+const createAssessedReport = (request: {
+  readonly measured: MeasuredEngines;
+  readonly after: RecordsAfterRenames;
+  readonly answer: FindingAssessment;
+  readonly landing: readonly LandingEscape[];
+  readonly notInGit: readonly FileNotInGit[];
+}): RunReport => {
+  const { measured, after } = request;
+  return createNamedRunReport({
+    ...mapSettingsToReportSettings({ settings: measured.settings }),
+    content: measured.settings.content,
+    engines: measured.engines,
+    fixtureFiles: measured.fixtureFiles,
+    notInGit: request.notInGit,
+    records: after.followed,
+    touched: after.touched,
+    changed: after.changed,
+    renamed: after.renamed,
+    runs: measured.runs,
+    tracked: measured.tree.tracked,
+    unmatchedExcludes: measured.unmatchedExcludes,
+    unmatchedFixtures: measured.unmatchedFixtures,
+    nestedRepositories: measured.nestedRepositories,
+    answer: request.answer,
+    landing: request.landing,
+  });
+};
+
 export const runVersionTwo = async (request: {
   readonly stages: Omit<VersionTwoStages, "base" | "reads">;
   readonly inputs: Inputs;
@@ -330,39 +363,22 @@ export const runVersionTwo = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
-  const { engines } = measured.value;
-  const {
-    settings,
-    base,
-    reads,
-    records,
-    tree,
-    unmatchedExcludes,
-    unmatchedFixtures,
-    nestedRepositories,
-    fixtureFiles,
-    runs,
-  } = measured.value;
+  const { engines, settings, base, reads, records, runs } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
   const after = createRecordsAfterRenames({ stages: request.stages, scope, records, reads });
-  const { moved, followed, touched, changed, renamed } = after;
+  const { moved, followed, touched, changed } = after;
   const landing = await readLandingEscapes({ plan: request.plan, measured: measured.value, after });
-  const report = createNamedRunReport({
-    ...mapSettingsToReportSettings({ settings }),
-    content: settings.content,
-    engines,
-    fixtureFiles,
-    records: followed,
-    touched,
-    changed,
-    renamed,
-    runs,
-    tracked: tree.tracked,
-    unmatchedExcludes,
-    unmatchedFixtures,
-    nestedRepositories,
+  const notInGit = request.stages.notInGit({
+    settings,
+    nestedRepositories: measured.value.nestedRepositories,
+    projectionOutputs: runs.flatMap(({ comparedOutputs }) => comparedOutputs),
+  });
+  const report = createAssessedReport({
+    measured: measured.value,
+    after,
     answer,
     landing,
+    notInGit,
   });
   return {
     outcome: "ok",
