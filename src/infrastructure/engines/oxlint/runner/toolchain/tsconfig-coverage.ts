@@ -47,11 +47,13 @@ const listReachedConfigs = (request: {
   return [...reached];
 };
 
+export type CoveringTsconfig = Pick<Tsconfig, "optionsOff"> & { readonly file: RepoPath };
+
 export const mapFilesToTsconfigs = (request: {
   readonly repoRoot: AbsolutePath;
   readonly readTsconfig: ReadTsconfig;
   readonly files: readonly RepoPath[];
-}): ReadonlyMap<RepoPath, RepoPath> => {
+}): ReadonlyMap<RepoPath, CoveringTsconfig> => {
   const slashedRoot = createSlashedPath([request.repoRoot]);
   const read = createCachedReader({ slashedRoot, readTsconfig: request.readTsconfig });
   const reached = new Map<RepoPath, readonly RepoPath[]>();
@@ -66,8 +68,11 @@ export const mapFilesToTsconfigs = (request: {
     request.files.flatMap((file) => {
       const covering = listAncestorConfigs(file)
         .flatMap(readReached)
-        .find((config) => read(config)?.files.has(`${slashedRoot}/${file}`) === true);
-      return covering === undefined ? [] : [[file, covering]];
+        .map((config) => ({ config, tsconfig: read(config) }))
+        .find(({ tsconfig }) => tsconfig?.files.has(`${slashedRoot}/${file}`) === true);
+      return covering?.tsconfig === undefined
+        ? []
+        : [[file, { file: covering.config, optionsOff: covering.tsconfig.optionsOff }]];
     }),
   );
 };

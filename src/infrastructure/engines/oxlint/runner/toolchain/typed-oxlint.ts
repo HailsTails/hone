@@ -22,7 +22,8 @@ import {
   readOxlintDiagnostics,
 } from "./oxlint-diagnostics.ts";
 import { createSlashedPath } from "./slashed-path.ts";
-import { mapFilesToTsconfigs } from "./tsconfig-coverage.ts";
+import { listLooselyTyped, type LooselyTyped } from "./strictness-coverage.ts";
+import { type CoveringTsconfig, mapFilesToTsconfigs } from "./tsconfig-coverage.ts";
 import type { ReadTsconfig } from "./typescript-compiler.ts";
 
 const path = createDefaultPathPort({});
@@ -42,6 +43,7 @@ export type TypedObservation = {
   readonly sites: readonly TypedSite[];
   readonly unread: readonly RepoPath[];
   readonly withoutTypes: readonly FilesWithoutTypes[];
+  readonly looselyTyped: readonly LooselyTyped[];
 };
 
 type TypedRequest = {
@@ -57,12 +59,12 @@ export type RunTypedOxlint = (request: TypedRequest) => Result<TypedObservation,
 type BatchRequest = Pick<TypedRequest, "cli" | "folder" | "repoRoot" | "sources"> & {
   readonly prefix: readonly string[];
   readonly ruleIds: readonly string[];
-  readonly tsconfigs: ReadonlyMap<RepoPath, RepoPath>;
+  readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig>;
 };
 
 export const NOTHING_TYPED: Result<TypedObservation, RunnerFailure> = {
   outcome: "ok",
-  value: { sites: [], unread: [], withoutTypes: [] },
+  value: { sites: [], unread: [], withoutTypes: [], looselyTyped: [] },
 };
 
 const createProgramFailure = (request: {
@@ -76,6 +78,7 @@ const createProgramFailure = (request: {
       sites: [],
       unread: sources.map(({ file }) => file),
       withoutTypes: [{ reason: "program-failed", detail, files: sources.length }],
+      looselyTyped: [],
     },
   };
 };
@@ -89,9 +92,9 @@ const findRefusedTsconfig = (request: {
     createSlashedPath([request.filename]),
     createSlashedPath([folder, request.filename]),
   ];
-  return [...tsconfigs.values()].find((tsconfig) =>
-    named.includes(createSlashedPath([repoRoot, tsconfig])),
-  );
+  return [...tsconfigs.values()].find(({ file }) =>
+    named.includes(createSlashedPath([repoRoot, file])),
+  )?.file;
 };
 
 const createRefusedObservation = (request: {
@@ -106,13 +109,14 @@ const createRefusedObservation = (request: {
     return createProgramFailure({ detail: `${filename}: ${detail}`, sources: batch.sources });
   const unread = batch.sources
     .map(({ file }) => file)
-    .filter((file) => batch.tsconfigs.get(file) === tsconfig);
+    .filter((file) => batch.tsconfigs.get(file)?.file === tsconfig);
   return {
     outcome: "ok",
     value: {
       sites: [],
       unread,
       withoutTypes: [{ reason: "tsconfig-invalid", tsconfig, detail, files: unread.length }],
+      looselyTyped: [],
     },
   };
 };
@@ -131,6 +135,7 @@ const joinObservations = (
           sites: joined.value.flatMap(({ sites }) => sites),
           unread: joined.value.flatMap(({ unread }) => unread),
           withoutTypes: joined.value.flatMap(({ withoutTypes }) => withoutTypes),
+          looselyTyped: joined.value.flatMap(({ looselyTyped }) => looselyTyped),
         },
       };
 };
@@ -161,6 +166,7 @@ const createFoundObservation = (request: {
           sites: sites.value.map(({ index, ...site }) => ({ ...site, file: sources[index].file })),
           unread: [],
           withoutTypes: [],
+          looselyTyped: [],
         },
       };
 };
@@ -198,7 +204,7 @@ const runTypedBatch = (batch: BatchRequest): Result<TypedObservation, RunnerFail
 const runTypedBatches = (
   request: TypedRequest & {
     readonly config: string;
-    readonly tsconfigs: ReadonlyMap<RepoPath, RepoPath>;
+    readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig>;
   },
 ): Result<TypedObservation, RunnerFailure> => {
   const prefix = [
@@ -221,7 +227,7 @@ const runTypedBatches = (
 };
 
 const runInTemporaryFolder = (
-  request: TypedRequest & { readonly tsconfigs: ReadonlyMap<RepoPath, RepoPath> },
+  request: TypedRequest & { readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig> },
 ): Result<TypedObservation, RunnerFailure> => {
   const ran = withTemporaryDirectory({
     outside: request.repoRoot,
@@ -246,13 +252,37 @@ const createUncoveredObservation = (files: readonly RepoPath[]): TypedObservatio
   sites: [],
   unread: files,
   withoutTypes: files.map((file) => ({ reason: "no-tsconfig", file })),
+  looselyTyped: [],
 });
 
 const listSourcesByTsconfig = (request: {
   readonly sources: readonly TypedSource[];
-  readonly tsconfigs: ReadonlyMap<RepoPath, RepoPath>;
+  readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig>;
 }): readonly TypedSource[] =>
-  [...Map.groupBy(request.sources, ({ file }) => request.tsconfigs.get(file)).values()].flat();
+  [
+    ...Map.groupBy(request.sources, ({ file }) => request.tsconfigs.get(file)?.file).values(),
+  ].flat();
+
+const createStrictObservation = (request: {
+  readonly observation: TypedObservation;
+  readonly rules: readonly string[];
+  readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig>;
+}): TypedObservation => {
+  const { observation, rules, tsconfigs } = request;
+  const unread = new Set(observation.unread);
+  const looselyTyped = listLooselyTyped({
+    rules,
+    tsconfigs: new Map([...tsconfigs].filter(([file]) => !unread.has(file))),
+  });
+  return {
+    ...observation,
+    looselyTyped,
+    sites: observation.sites.filter(
+      ({ rule, file }) =>
+        !looselyTyped.some((loose) => loose.rule === rule && loose.files.includes(file)),
+    ),
+  };
+};
 
 export const createRunTypedOxlint =
   (ports: { readonly readTsconfig: ReadTsconfig }): RunTypedOxlint =>
@@ -267,7 +297,7 @@ export const createRunTypedOxlint =
       const { covered = [], uncovered = [] } = Object.groupBy(request.sources, ({ file }) =>
         tsconfigs.has(file) ? "covered" : "uncovered",
       );
-      return joinObservations([
+      const observed = joinObservations([
         { outcome: "ok", value: createUncoveredObservation(uncovered.map(({ file }) => file)) },
         covered.length === 0
           ? NOTHING_TYPED
@@ -277,6 +307,13 @@ export const createRunTypedOxlint =
               tsconfigs,
             }),
       ]);
+      const rules = [...new Set(request.rules.map(({ id }) => id))];
+      return observed.outcome === "failed"
+        ? observed
+        : {
+            outcome: "ok",
+            value: createStrictObservation({ observation: observed.value, rules, tsconfigs }),
+          };
     } catch (thrown) {
       return createToolFailure({ detail: failureDetailOf({ thrown }) });
     }

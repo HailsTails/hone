@@ -17,6 +17,7 @@ describe("loadReadTsconfig", () => {
       sys: {},
       getParsedCommandLineOfConfigFile: () => ({
         fileNames: ["/repo/src/a.ts"],
+        options: { strict: true, noUncheckedIndexedAccess: true },
         projectReferences: [{ path: "/repo/packages/web" }],
       }),
       resolveProjectReferencePath: ({ path }: { readonly path: string }) => `${path}/tsconfig.json`,
@@ -31,7 +32,62 @@ describe("loadReadTsconfig", () => {
     expect(tsconfig).toEqual({
       files: new Set(["/repo/src/a.ts"]),
       references: ["/repo/packages/web/tsconfig.json"],
+      optionsOff: [],
     });
+  });
+
+  it.each([
+    { options: { noUncheckedIndexedAccess: true }, optionsOff: ["strictNullChecks"] },
+    { options: { strict: true, noUncheckedIndexedAccess: true }, optionsOff: [] },
+    { options: { strict: true }, optionsOff: ["noUncheckedIndexedAccess"] },
+    {
+      options: { strict: false },
+      optionsOff: ["strictNullChecks", "noUncheckedIndexedAccess"],
+    },
+    {
+      options: { strict: false, strictNullChecks: true, noUncheckedIndexedAccess: true },
+      optionsOff: [],
+    },
+    {
+      options: { strict: true, strictNullChecks: false, noUncheckedIndexedAccess: true },
+      optionsOff: ["strictNullChecks"],
+    },
+  ])("names $optionsOff as off under $options", async ({ options, optionsOff }) => {
+    const compiler = {
+      version: "6.0.3",
+      sys: {},
+      getParsedCommandLineOfConfigFile: () => ({ fileNames: [], options }),
+      resolveProjectReferencePath: ({ path }: { readonly path: string }) => path,
+    };
+    const load = (): Promise<ModuleLoad> =>
+      Promise.resolve({ outcome: "ok", value: { default: compiler } });
+    const readTsconfig = await loadReadTsconfig({ location: LOCATION, modules: { load } });
+    assert(readTsconfig.outcome === "ok");
+
+    const tsconfig = readTsconfig.value({ path: "/repo/tsconfig.json" });
+
+    expect(tsconfig).toEqual({ files: new Set(), references: [], optionsOff });
+  });
+
+  it("asks TypeScript whether an unset strictNullChecks is on, since its default changed", async () => {
+    const compiler = {
+      version: "6.0.3",
+      sys: {},
+      getParsedCommandLineOfConfigFile: () => ({
+        fileNames: [],
+        options: { noUncheckedIndexedAccess: true },
+      }),
+      resolveProjectReferencePath: ({ path }: { readonly path: string }) => path,
+      getStrictOptionValue: () => true,
+    };
+    const load = (): Promise<ModuleLoad> =>
+      Promise.resolve({ outcome: "ok", value: { default: compiler } });
+    const readTsconfig = await loadReadTsconfig({ location: LOCATION, modules: { load } });
+    assert(readTsconfig.outcome === "ok");
+
+    const tsconfig = readTsconfig.value({ path: "/repo/tsconfig.json" });
+
+    expect(tsconfig).toEqual({ files: new Set(), references: [], optionsOff: [] });
   });
 
   it("reads nothing where TypeScript finds no tsconfig", async () => {
