@@ -2,16 +2,16 @@ import type { FileTextPort } from "../../../src/application/ports/file-system/fi
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import {
   type AddressedCheck,
-  checkAddressOfNames,
-  checkAddressTextOf,
-  checkNamesOf,
+  mapCheckNamesToAddressText,
+  mapCheckToAddressText,
+  mapTextToCheckNames,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../src/domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
 import { bindCheck, type CheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { defaultClauseSettings } from "../../../src/domain/settings/clause-settings/default-clause-settings.ts";
+import { createDefaultCheckSettings } from "../../../src/domain/settings/clause-settings/check-setting-declarations.ts";
 import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import { readNamedPiece } from "../../../src/infrastructure/engines/named-piece.ts";
 
@@ -28,8 +28,8 @@ type EditionBindings = Result<readonly CheckBinding[], string>;
 const readEditionBindings = (
   request: BindingSource & { readonly check: RunCheck; readonly engine: EngineId },
 ): EditionBindings => {
-  const address = checkAddressTextOf(request);
-  const names = checkNamesOf({ text: address });
+  const address = mapCheckToAddressText(request);
+  const names = mapTextToCheckNames({ text: address });
   if (names === undefined) {
     return { outcome: "failed", error: `${address} is not a check address` };
   }
@@ -56,9 +56,9 @@ const readEditionBindings = (
         pieceRoot,
         anchor,
         scope,
-        checkSettings: defaultClauseSettings({ declarations }),
+        settingValues: createDefaultCheckSettings({ declarations }),
         forms: Object.fromEntries(
-          Object.entries(forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
+          Object.entries(forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
         ),
       }),
     ),

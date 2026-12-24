@@ -10,7 +10,7 @@ import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
 } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
-import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
@@ -20,7 +20,7 @@ import {
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
-import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
+import { runBindingConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { createRunnerLoader } from "../infrastructure/engines/protocol/engine-run/engine-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
@@ -28,14 +28,9 @@ import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
-
-const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
-  installRoot: INSTALL_ROOT,
-  installForm: "source",
-});
 
 const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "authored-class-or-this#class-keyword",
@@ -56,10 +51,21 @@ const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "work-inside-a-condition#else-after-an-exit",
 ];
 
-describe.each(["eslint", "oxlint"] as const)(
-  "the %s runner conforms to every ESLint check’s flag and allow cases",
-  (engine) => {
-    it.each(ESLINT_CHECKS)(
+const ESLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
+  "answer-set-in-a-hook#hook-answer",
+  "double-with-a-body#stub-implementation",
+  "export-from-a-test#test-file-export",
+  "module-or-global-patched#module-mock-call",
+  "throw-or-catch-in-a-test#throw-statement",
+];
+
+describe.each([
+  { engine: "eslint", checks: [...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS] },
+  { engine: "oxlint", checks: ESLINT_CHECKS },
+] as const)(
+  "the $engine runner conforms to every ESLint check’s flag and allow cases",
+  ({ engine, checks }) => {
+    it.each(checks)(
       "%s has no conformance failure over its flag and allow cases",
       async (check) => {
         const path = createDefaultPathPort({});
@@ -76,10 +82,10 @@ describe.each(["eslint", "oxlint"] as const)(
             fileText: createDefaultFileTextPort({}),
             path,
           }),
-          loadFailureDetail,
+          mapLoadFailureToDetail,
           enginePort: {
             load: createRunnerLoader({ runnerModuleOf: runnerModuleAt }),
-            conform: namedCheckConformance,
+            conform: runBindingConformance,
           },
         });
 
@@ -90,15 +96,19 @@ describe.each(["eslint", "oxlint"] as const)(
 );
 
 describe("the ESLint checks runner on eslint-9, built as the shipped one is", () => {
-  it.each(ESLINT_CHECKS)(
+  it.each([...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS])(
     "%s has no conformance failure over its flag and allow cases",
     async (check) => {
+      const developmentPeers = defaultEslintToolchainPeers({
+        installRoot: INSTALL_ROOT,
+        installForm: "source",
+      });
       const path = createDefaultPathPort({});
       const lineRunner = namedChecksRunnerModuleSchema.parse(
         toolchainBoundNamedChecksRunner({
           fileScope: "typescript",
           toolchain: loadEslintToolchain({
-            peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
+            peers: { location: developmentPeers.location, modules: eslint9ToolchainModules },
           }),
           projectedKinds: ESLINT_PROJECTED_KINDS,
           runnerOf: (toolchain) => {
@@ -112,7 +122,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
               eslint: createEslintPort({
                 toolchain,
                 reusedRuleSources: createReusedRuleSourcesPort({
-                  location: DEVELOPMENT_PEERS.location,
+                  location: developmentPeers.location,
                   modules: eslint9ToolchainModules,
                 }),
               }),
@@ -139,12 +149,12 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        loadFailureDetail,
+        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()
             .mockResolvedValue({ outcome: "ok", value: lineRunner }),
-          conform: namedCheckConformance,
+          conform: runBindingConformance,
         },
       });
 

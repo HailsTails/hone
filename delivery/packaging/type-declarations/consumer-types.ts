@@ -1,5 +1,5 @@
 import type { Result } from "../../../src/domain/result.ts";
-import type { RunnerFailure } from "../../../src/domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../src/domain/runner/runner-failure.ts";
 import type {
   CompilerOptions,
   Diagnostic,
@@ -20,7 +20,7 @@ import type {
 } from "./consumer-types-port.ts";
 import type { ModulePathKind } from "./module-files-port.ts";
 
-export type LoadParsePort = () => Promise<Result<TypeScriptParsePort, RunnerFailure>>;
+export type LoadParsePort = () => Promise<Result<TypeScriptParsePort, RunnerFailures>>;
 
 const createResolutionOptions = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -96,7 +96,7 @@ const readDiagnostics = (request: {
     },
   });
   const program = syntaxApi.createProgram({
-    rootNames: [`${CONSUMER_ROOT}/${request.program.entry}`],
+    rootNames: request.program.entries.map((entry) => `${CONSUMER_ROOT}/${entry}`),
     options,
     host: {
       ...host,

@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { findImportsOutside, listBoundaryFiles } from "./import-confinement.ts";
 import { LAYER_BOUNDARIES } from "./layer-directions.ts";
-import type { ImportForm } from "./module-imports.ts";
 
 describe("LAYER_BOUNDARIES", () => {
-  it.each<{ boundary: string; file: string; specifier: string; form: ImportForm }>([
+  it.each([
     { boundary: "domain", file: "src/domain/a.ts", specifier: "zod", form: "value" },
     { boundary: "ports", file: "src/application/ports/a.ts", specifier: "zod", form: "value" },
     { boundary: "application", file: "src/application/a.ts", specifier: "zod", form: "value" },
@@ -25,7 +24,7 @@ describe("LAYER_BOUNDARIES", () => {
       specifier: "../domain/model.ts",
       form: "type-only",
     },
-  ])(
+  ] as const)(
     "refuses, for $boundary, a $form import of $specifier in $file",
     ({ boundary, file, specifier, form }) => {
       const outside = findImportsOutside({
@@ -38,7 +37,7 @@ describe("LAYER_BOUNDARIES", () => {
     },
   );
 
-  it.each<{ file: string; specifier: string; form: ImportForm }>([
+  it.each([
     { file: "src/domain/a.ts", specifier: "./b.ts", form: "value" },
     { file: "src/application/ports/a.ts", specifier: "../../domain/b.ts", form: "value" },
     { file: "src/application/ports/a.ts", specifier: "./b.ts", form: "value" },
@@ -87,7 +86,7 @@ describe("LAYER_BOUNDARIES", () => {
     { file: "src/hone.ts", specifier: "./composition/compose.ts", form: "value" },
     { file: "src/domain/model.test.ts", specifier: "vitest", form: "value" },
     { file: "src/domain/model.test.ts", specifier: "./model.ts", form: "value" },
-  ])("allows a $form import of $specifier in $file", ({ file, specifier, form }) => {
+  ] as const)("allows a $form import of $specifier in $file", ({ file, specifier, form }) => {
     const outside = findImportsOutside({
       sources: [{ file, imports: [{ specifier, kind: "import", form, names: [] }] }],
       boundaries: LAYER_BOUNDARIES,

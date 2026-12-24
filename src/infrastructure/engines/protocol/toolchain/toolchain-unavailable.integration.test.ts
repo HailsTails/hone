@@ -1,23 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { RunRequest } from "../../../../application/ports/engine/runner-module.ts";
+import type { NamedEslintRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { EntryKindPort } from "../../../../application/ports/file-system/entry-kind-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
-import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import { loadFailureText } from "../../../printed-report/load-failures/load-failure-text.ts";
-import {
-  createEslintRunner,
-  ESLINT_PROJECTED_KINDS,
-} from "../../eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { mapLoadFailureToText } from "../../../printed-report/load-failures/load-failure-text.ts";
+import { createEslintRunnerModule } from "../../eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../../eslint/runner/projection/projection-kinds.ts";
-import { createEslintPort } from "../../eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -26,17 +21,9 @@ import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reuse
 import { createWalkerRunner } from "../../walker/runner/create-walker-runner.ts";
 import { defaultTypeScriptModules } from "../../walker/runner/toolchain/typescript-parse.ts";
 import { loadParsePort } from "../../walker/runner/toolchain/typescript-toolchain.ts";
-import type { EmbeddedRunRequest } from "../embedded/embedded-runner-module-schema.ts";
-import {
-  toolchainBoundEmbeddedRunner,
-  toolchainBoundNamedChecksRunner,
-} from "./toolchain-bound-runner.ts";
+import { toolchainBoundNamedChecksRunner } from "./toolchain-bound-runner.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
-
-const ESLINT = "eslint" as const;
-
-const AUDIT = "walker" as const;
 
 const REPO = "/repository";
 
@@ -51,14 +38,22 @@ const RUN = {
   installRoot: INSTALL_ROOT,
   files: [],
   trackedPaths: [],
-  clauses: [],
-} satisfies Omit<RunRequest, "repoRoot">;
+} satisfies Pick<NamedEslintRunRequest, "installRoot" | "files" | "trackedPaths">;
 
-const EMBEDDED_RUN = {
+const ESLINT_RUN = {
   ...RUN,
+  bindings: [],
+  answered: [],
   declaredConfigRoots: [],
-  records: [],
-} satisfies Omit<EmbeddedRunRequest, "repoRoot">;
+  declaredConfigLookup: undefined,
+  projectionKind: "mjs",
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
+  generated: [],
+  fixtures: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+  uncheckedPaths: [],
+} satisfies Omit<NamedEslintRunRequest, "repoRoot">;
 
 const fileText = createDefaultFileTextPort({});
 
@@ -87,46 +82,24 @@ const unresolvedFirst = (request: { readonly notInstalled: Error }): PackageLoca
     .mockReturnValue({ outcome: "ok", value: "/repository/node_modules/peer/index.js" }),
 });
 
-const SHADOWED_ESLINT_LOCATION = absolutePathSchema.parse(
-  `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
-);
-
-const shadowedEslint: PackageLocationPort = {
-  installRoot: INSTALL_ROOT,
-  installForm: "package",
-  locate: ({ packageName }) => ({
-    outcome: "ok",
-    value: `${INSTALL_ROOT}/node_modules/${packageName}/lib/api.js`,
-  }),
-};
-
 const createLocatingEslintRunner = (request: {
   readonly pieces: ModuleLoaderPort;
   readonly location: PackageLocationPort;
-  readonly projectionFile: RepoPath;
-}) =>
-  toolchainBoundEmbeddedRunner({
-    toolchain: loadEslintToolchain({
-      peers: { modules: DEVELOPMENT_ESLINT_MODULES, location: request.location },
-    }),
-    projectedKinds: ESLINT_PROJECTED_KINDS,
-    runnerOf: (toolchain) =>
-      createEslintRunner({
-        projectionFile: request.projectionFile,
-        fileText,
-        fileRemoval: createDefaultFileRemovalPort({}),
-        modules: request.pieces,
-        path,
-        eslint: createEslintPort({
-          toolchain,
-          reusedRuleSources: createReusedRuleSourcesPort({
-            modules: DEVELOPMENT_ESLINT_MODULES,
-            location: request.location,
-          }),
-        }),
-        moduleExtension: ".ts",
-      }),
-  });
+}) => {
+  const peers = { modules: DEVELOPMENT_ESLINT_MODULES, location: request.location };
+  return createEslintRunnerModule({
+    toolchain: loadEslintToolchain({ peers }),
+    reusedRuleSources: createReusedRuleSourcesPort(peers),
+    platform: {
+      fileText,
+      fileRemoval: createDefaultFileRemovalPort({}),
+      modules: request.pieces,
+      path,
+      moduleExtension: ".ts",
+    },
+    projectionFiles: createEslintProjectionFiles(),
+  }).namedChecksRunner;
+};
 
 const auditRunnerWithoutTypescript = (request: { readonly pieces: ModuleLoaderPort }) =>
   toolchainBoundNamedChecksRunner({
@@ -154,29 +127,29 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
 
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-
     const ran = await createLocatingEslintRunner({
       pieces,
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
-      projectionFile: projectionFiles.value.versionOne,
-    }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
+    }).run({ ...ESLINT_RUN, repoRoot: repoRoot.value });
 
-    expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
+    const loadedPieces = vi.mocked(pieces.load).mock.calls;
+
+    expect({ ran, pieceLoads: loadedPieces }).toEqual({
       ran: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "eslint",
-              peer: "optional",
-              supported: "^9.39.5 || ^10.15.0",
-              found: "not installed",
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "eslint",
+                peer: "optional",
+                supported: "^9.39.5 || ^10.15.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       },
       pieceLoads: [],
     });
@@ -186,18 +159,14 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
 
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-
     const ran = await createLocatingEslintRunner({
       pieces: pieceLoads(),
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
-      projectionFile: projectionFiles.value.versionOne,
-    }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
+    }).run({ ...ESLINT_RUN, repoRoot: repoRoot.value });
     assert(ran.outcome === "failed", "the run fails to load");
 
-    const text = loadFailureText({
-      failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
+    const text = mapLoadFailureToText({
+      failure: { kind: "runner-failed", mechanism: "eslint", failures: ran.error },
     });
 
     expect(text).toBe(
@@ -225,20 +194,24 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       uncheckedPaths: [],
     });
 
-    expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
+    const loadedPieces = vi.mocked(pieces.load).mock.calls;
+
+    expect({ ran, pieceLoads: loadedPieces }).toEqual({
       ran: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "typescript",
-              peer: "required",
-              supported: ">=4.8.4 <7.0.0",
-              found: "not installed",
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "typescript",
+                peer: "required",
+                supported: ">=4.8.4 <7.0.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       },
       pieceLoads: [],
     });
@@ -248,26 +221,42 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
-
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
+    const shadowedLocation = absolutePathSchema.parse(
+      `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+    );
+    const shadowedEslint: PackageLocationPort = {
+      installRoot: INSTALL_ROOT,
+      installForm: "package",
+      locate: vi
+        .fn<PackageLocationPort["locate"]>()
+        .mockReturnValue({ outcome: "ok", value: shadowedLocation }),
+    };
 
     const ran = await createLocatingEslintRunner({
       pieces,
       location: shadowedEslint,
-      projectionFile: projectionFiles.value.versionOne,
     }).run({
-      ...EMBEDDED_RUN,
+      ...ESLINT_RUN,
       repoRoot: repoRoot.value,
     });
     assert(ran.outcome === "failed", "the run fails to load");
-    expect({ failure: ran.error, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
-      failure: {
-        kind: "toolchain-shadowed",
-        packageName: "eslint",
-        location: SHADOWED_ESLINT_LOCATION,
-        installRoot: INSTALL_ROOT,
-      },
+    const loadedPieces = vi.mocked(pieces.load).mock.calls;
+
+    expect({ failure: ran.error, pieceLoads: loadedPieces }).toEqual({
+      failure: [
+        {
+          kind: "toolchain-shadowed",
+          packageName: "eslint",
+          location: shadowedLocation,
+          installRoot: INSTALL_ROOT,
+        },
+        {
+          kind: "toolchain-shadowed",
+          packageName: "@typescript-eslint/parser",
+          location: shadowedLocation,
+          installRoot: INSTALL_ROOT,
+        },
+      ],
       pieceLoads: [],
     });
   });
@@ -294,8 +283,8 @@ describe("a run whose adopter's install is missing the required peer typescript"
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
 
-    const text = loadFailureText({
-      failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error },
+    const text = mapLoadFailureToText({
+      failure: { kind: "runner-failed", mechanism: "walker", failures: ran.error },
     });
 
     expect(text).toBe(

@@ -1,31 +1,37 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import { FIRST_EDITION } from "../../../content-files/edition.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { CodeLine } from "./pieces/code-text.ts";
 import type { PieceHit, SourceObservers, WalkerFile } from "./pieces/walker-piece.ts";
 import type { LoadedPreparedWalkerCheck, PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import {
   defaultTypeScriptModules,
-  type SyntaxNode,
   type SyntaxTree,
   type TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const FILE = "src/example.tsx";
-const SOURCE_PATH = repoPathOf(FILE);
 const SOURCE = "{ { /* note */ } }\n";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const TREE = SYNTAX_API.createSourceFile(FILE, SOURCE, SYNTAX_API.ScriptTarget.Latest, true);
 const OUTER_BLOCK = TREE.getChildAt(0, TREE).getChildAt(0, TREE);
 const INNER_BLOCK = OUTER_BLOCK.getChildAt(1, TREE).getChildAt(0, TREE);
+
+const TYPED_SOURCE = "/** @type {{ flag: boolean }} */\r\nconst value = {};\r\n";
+const TYPED_TREE = SYNTAX_API.createSourceFile(
+  FILE,
+  TYPED_SOURCE,
+  SYNTAX_API.ScriptTarget.Latest,
+  true,
+);
 
 const FIRST_CLAUSE = {
   address: "example#first-check",
@@ -33,7 +39,7 @@ const FIRST_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/XX-1",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "first.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const SECOND_CLAUSE = {
@@ -42,7 +48,7 @@ const SECOND_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/XX-1",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "second.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const THIRD_CLAUSE = {
@@ -51,7 +57,7 @@ const THIRD_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/XX-1",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "third.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const FIRST_HIT: PieceHit = {
@@ -68,6 +74,16 @@ const THIRD_HIT: PieceHit = {
   check: THIRD_CLAUSE.address,
   anchor: { line: 1, column: 15 },
   snippet: "third",
+};
+
+const HITLESS_OBSERVATION = {
+  outcome: "ok",
+  value: {
+    hits: [],
+    nativeExceptions: [],
+    applicable: [FIRST_CLAUSE.address],
+    inapplicable: [],
+  },
 };
 
 const preparedPiece = (request: {
@@ -114,46 +130,6 @@ const createObservationStream = () => {
     },
   });
   return { observe, createObservers };
-};
-
-const documentedSourceFixture = (): {
-  readonly source: string;
-  readonly tree: SyntaxTree;
-  readonly statement: SyntaxNode;
-  readonly declarations: SyntaxNode;
-  readonly declaration: SyntaxNode;
-  readonly identifier: SyntaxNode;
-  readonly objectLiteral: SyntaxNode;
-  readonly parse: TypeScriptParsePort;
-} => {
-  const source = "/** @type {{ flag: boolean }} */\r\nconst value = {};\r\n";
-  const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
-  const statement = tree.getChildAt(0, tree).getChildAt(0, tree);
-  const declarations = statement.getChildAt(1, tree);
-  const declaration = declarations.getChildAt(1, tree).getChildAt(0, tree);
-  const identifier = declaration.getChildAt(0, tree);
-  const objectLiteral = declaration.getChildAt(2, tree);
-  const children = vi
-    .fn<TypeScriptParsePort["children"]>()
-    .mockReturnValueOnce([statement, tree.endOfFileToken])
-    .mockReturnValueOnce([declarations])
-    .mockReturnValueOnce([declaration])
-    .mockReturnValueOnce([identifier, objectLiteral])
-    .mockReturnValue([]);
-  return {
-    source,
-    tree,
-    statement,
-    declarations,
-    declaration,
-    identifier,
-    objectLiteral,
-    parse: {
-      syntaxApi: SYNTAX_API,
-      parse: vi.fn().mockReturnValue(tree),
-      children,
-    },
-  };
 };
 
 const createSharedSourcePieces = (request: { readonly edition: Edition }) => {
@@ -205,14 +181,15 @@ const createSharedSourcePieces = (request: { readonly edition: Edition }) => {
 it("loads TypeScript 6 from the development install", async () => {
   const loaded = await loadParsePort({
     peers: defaultTypeScriptPeers({
-      installRoot: `undefined/../../../../..`,
+      installRoot: `${import.meta.dirname}/../../../../..`,
       installForm: "source",
     }),
   });
 
   assert(loaded.outcome === "ok");
+  const { version } = loaded.value.syntaxApi;
 
-  expect(loaded.value.syntaxApi.version).toMatch(/^6\./);
+  expect(version).toMatch(/^6\./);
 });
 
 describe("observeWalkerFile", () => {
@@ -446,27 +423,28 @@ describe("observeWalkerFile", () => {
   });
 
   it("streams nested semantic observations once per piece, with comments deduplicated", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: SOURCE });
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
     const { observe, first, complete, third } = createSharedSourcePieces({
-      edition: firstEdition.value,
+      edition: FIRST_EDITION,
     });
     const parse = parseFixture();
+    const range = {
+      kind: SYNTAX_API.SyntaxKind.MultiLineCommentTrivia,
+      pos: 4,
+      end: 14,
+      hasTrailingNewLine: false,
+    };
 
     observeWalkerFile({
-      file: { file: SOURCE_PATH, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, complete, third],
       parse,
       escapes: [],
     });
-
-    const comment = {
-      pos: 4,
-      end: 14,
-      kind: SYNTAX_API.SyntaxKind.MultiLineCommentTrivia,
-      hasTrailingNewLine: false,
-    };
 
     expect(observe.mock.calls).toEqual([
       [{ piece: "first", phase: "readNode", node: TREE }],
@@ -475,8 +453,8 @@ describe("observeWalkerFile", () => {
       [{ piece: "third", phase: "readNode", node: OUTER_BLOCK }],
       [{ piece: "first", phase: "readNode", node: INNER_BLOCK }],
       [{ piece: "third", phase: "readNode", node: INNER_BLOCK }],
-      [{ piece: "first", phase: "readComment", range: comment }],
-      [{ piece: "third", phase: "readComment", range: comment }],
+      [{ piece: "first", phase: "readComment", range }],
+      [{ piece: "third", phase: "readComment", range }],
       [{ piece: "first", phase: "readNodeEnd", node: INNER_BLOCK }],
       [{ piece: "third", phase: "readNodeEnd", node: INNER_BLOCK }],
       [{ piece: "first", phase: "readNodeEnd", node: OUTER_BLOCK }],
@@ -1016,6 +994,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = 'const a = "b";';
@@ -1041,10 +1021,12 @@ describe("observeWalkerFile", () => {
       bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
       createFileCheck,
     });
-    const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: SOURCE_PATH, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, second],
       parse,
       escapes: [],
@@ -1270,14 +1252,58 @@ describe("observeWalkerFile", () => {
     });
   });
 
+  it("keeps JSDoc-only descendants outside semantic callbacks", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const statement = TYPED_TREE.getChildAt(0, TYPED_TREE).getChildAt(0, TYPED_TREE);
+    const declarations = statement.getChildAt(1, TYPED_TREE);
+    const declaration = declarations.getChildAt(1, TYPED_TREE).getChildAt(0, TYPED_TREE);
+    const identifier = declaration.getChildAt(0, TYPED_TREE);
+    const objectLiteral = declaration.getChildAt(2, TYPED_TREE);
+    const children = vi
+      .fn<TypeScriptParsePort["children"]>()
+      .mockReturnValueOnce([statement, TYPED_TREE.endOfFileToken])
+      .mockReturnValueOnce([declarations])
+      .mockReturnValueOnce([declaration])
+      .mockReturnValueOnce([identifier, objectLiteral])
+      .mockReturnValue([]);
+    const readNode = vi.fn<NonNullable<SourceObservers["readNode"]>>();
+    const createObservers = () => ({ readNode, readHits: () => [] });
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: FIRST_EDITION }],
+      createFileCheck: () => ({ outcome: "ok", value: { kind: "syntax", createObservers } }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: TYPED_SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [first],
+      parse: { syntaxApi: SYNTAX_API, parse: vi.fn().mockReturnValue(TYPED_TREE), children },
+      escapes: [],
+    });
+
+    expect(observed).toEqual(HITLESS_OBSERVATION);
+    expect(readNode.mock.calls).toEqual([
+      [{ node: TYPED_TREE }],
+      [{ node: statement }],
+      [{ node: declarations }],
+      [{ node: declaration }],
+      [{ node: identifier }],
+      [{ node: objectLiteral }],
+      [{ node: TYPED_TREE.endOfFileToken }],
+    ]);
+  });
+
   it("supplies one-based anchors across CRLF", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const fixture = documentedSourceFixture();
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const recordAnchor = vi.fn<(anchor: Anchor) => void>();
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...FIRST_CLAUSE, edition: FIRST_EDITION }],
       createFileCheck: () => ({
         outcome: "ok",
         value: {
@@ -1288,72 +1314,24 @@ describe("observeWalkerFile", () => {
             readonly createAnchor: (request: { readonly position: number }) => Anchor;
           }) => {
             recordAnchor(createAnchor({ position: 40 }));
-            return {
-              readHits: () => [],
-            };
+            return { readHits: () => [] };
           },
         },
       }),
     });
     const readText = vi
       .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: fixture.source });
+      .mockReturnValue({ outcome: "ok", value: TYPED_SOURCE });
+    const children = vi.fn<TypeScriptParsePort["children"]>().mockReturnValue([]);
 
     const observed = observeWalkerFile({
-      file: { file: SOURCE_PATH, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
-      parse: fixture.parse,
+      parse: { syntaxApi: SYNTAX_API, parse: vi.fn().mockReturnValue(TYPED_TREE), children },
       escapes: [],
     });
 
-    expect(observed.outcome).toBe("ok");
+    expect(observed).toEqual(HITLESS_OBSERVATION);
     expect(recordAnchor.mock.calls).toEqual([[{ line: 2, column: 6 }]]);
-  });
-
-  it("keeps JSDoc-only descendants outside semantic callbacks", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const fixture = documentedSourceFixture();
-    const readNode = vi.fn<NonNullable<SourceObservers["readNode"]>>();
-    const first = preparedPiece({
-      modulePath: "first.ts",
-      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
-      createFileCheck: () => ({
-        outcome: "ok",
-        value: {
-          kind: "syntax",
-          createObservers: () => ({ readNode, readHits: () => [] }),
-        },
-      }),
-    });
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: fixture.source });
-
-    const observed = observeWalkerFile({
-      file: { file: SOURCE_PATH, readText },
-      pieces: [first],
-      parse: fixture.parse,
-      escapes: [],
-    });
-
-    expect(observed).toEqual({
-      outcome: "ok",
-      value: {
-        hits: [],
-        nativeExceptions: [],
-        applicable: [FIRST_CLAUSE.address],
-        inapplicable: [],
-      },
-    });
-    expect(readNode.mock.calls).toEqual([
-      [{ node: fixture.tree }],
-      [{ node: fixture.statement }],
-      [{ node: fixture.declarations }],
-      [{ node: fixture.declaration }],
-      [{ node: fixture.identifier }],
-      [{ node: fixture.objectLiteral }],
-      [{ node: fixture.tree.endOfFileToken }],
-    ]);
   });
 });

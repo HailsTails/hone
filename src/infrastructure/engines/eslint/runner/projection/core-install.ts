@@ -6,7 +6,7 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../../content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../../../content-files/parsed-json.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
 
 export type CoreInstall =

@@ -1,6 +1,10 @@
 import type { CallExpression, SyntaxApi, SyntaxNode } from "../toolchain/typescript-parse.ts";
 
-type ModuleMockReceiver = "vi" | "jest";
+type ModuleMockReceivers = readonly ["vi", "jest"];
+
+type ModuleMockReceiver = ModuleMockReceivers[number];
+
+export const MODULE_MOCK_RECEIVERS: ModuleMockReceivers = ["vi", "jest"];
 
 const MODULE_MOCK_METHODS: Readonly<Record<ModuleMockReceiver, ReadonlySet<string>>> = {
   vi: new Set(["mock"]),

@@ -5,7 +5,6 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createEdition } from "../../rule-set/create-edition.ts";
 import type { CheckBinding } from "../../runner/check-binding.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapUnreportedToEditioned } from "./unreported-editions.ts";
 
@@ -16,7 +15,7 @@ const CAST_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/unlisted-cast-site",
   settings: {},
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 const createRowLocation = (request: {
@@ -41,24 +40,23 @@ const createRowLocation = (request: {
 
 describe("mapUnreportedToEditioned", () => {
   it("names the edition the check's binding reports the specific from", () => {
-    const paths = everyOk({
-      entries: [
-        "src/rows/read-row.ts",
-        "hone-records/authorised-locations/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [readRow, locationsFile] = paths.value;
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [firstEdition, secondEdition] = editions.value;
+    const readRow = createRepoPath("src/rows/read-row.ts");
+    assert(readRow.outcome === "ok");
+    const locationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(locationsFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const binding: CheckBinding = {
       ...CAST_BINDING,
-      edition: firstEdition,
-      findingSpecificsFrom: { "target-type": secondEdition },
+      edition: firstEdition.value,
+      findingSpecificsFrom: { "target-type": secondEdition.value },
     };
-    const placed = createRowLocation({ readRow, locationsFile });
+    const placed = createRowLocation({
+      readRow: readRow.value,
+      locationsFile: locationsFile.value,
+    });
 
     const editioned = mapUnreportedToEditioned({
       unreported: {
@@ -77,19 +75,17 @@ describe("mapUnreportedToEditioned", () => {
   });
 
   it("names no edition for a check whose binding declares none, or that no binding selects", () => {
-    const paths = everyOk({
-      entries: [
-        "src/rows/read-row.ts",
-        "hone-records/authorised-locations/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [readRow, locationsFile] = paths.value;
+    const readRow = createRepoPath("src/rows/read-row.ts");
+    assert(readRow.outcome === "ok");
+    const locationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(locationsFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...CAST_BINDING, edition: firstEdition.value };
-    const placed = createRowLocation({ readRow, locationsFile });
+    const placed = createRowLocation({
+      readRow: readRow.value,
+      locationsFile: locationsFile.value,
+    });
 
     const editioned = mapUnreportedToEditioned({
       unreported: {
@@ -112,30 +108,31 @@ describe("mapUnreportedToEditioned", () => {
   });
 
   it("names the edition from the binding of the check that left the specific unreported, not another check's", () => {
-    const paths = everyOk({
-      entries: [
-        "src/rows/read-row.ts",
-        "hone-records/authorised-locations/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [readRow, locationsFile] = paths.value;
-    const editions = everyOk({ entries: ["1", "2", "3"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [firstEdition, secondEdition, thirdEdition] = editions.value;
+    const readRow = createRepoPath("src/rows/read-row.ts");
+    assert(readRow.outcome === "ok");
+    const locationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(locationsFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     const otherBinding: CheckBinding = {
       ...CAST_BINDING,
       address: "claimed-type#cast-to-any",
-      edition: firstEdition,
-      findingSpecificsFrom: { "target-type": thirdEdition },
+      edition: firstEdition.value,
+      findingSpecificsFrom: { "target-type": thirdEdition.value },
     };
     const castBinding: CheckBinding = {
       ...CAST_BINDING,
-      edition: firstEdition,
-      findingSpecificsFrom: { "target-type": secondEdition },
+      edition: firstEdition.value,
+      findingSpecificsFrom: { "target-type": secondEdition.value },
     };
-    const placed = createRowLocation({ readRow, locationsFile });
+    const placed = createRowLocation({
+      readRow: readRow.value,
+      locationsFile: locationsFile.value,
+    });
 
     const editioned = mapUnreportedToEditioned({
       unreported: {

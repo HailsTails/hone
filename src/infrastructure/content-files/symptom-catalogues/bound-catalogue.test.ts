@@ -8,7 +8,6 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createBoundCatalogueOf, readBoundCatalogue } from "./bound-catalogue.ts";
 
@@ -127,7 +126,10 @@ describe("readBoundCatalogue", () => {
     expect(boundCatalogue.error).toEqual({
       kind: "file-malformed",
       path: "/install/rules",
-      detail: "no piece runs the clause of rebinding#parameter-reassignment",
+      detail: {
+        kind: "unconverted",
+        text: "no piece runs the clause of rebinding#parameter-reassignment",
+      },
     });
   });
 
@@ -179,15 +181,62 @@ describe("readBoundCatalogue", () => {
     });
   });
 
+  it("holds the catalogue with each check bound to the engines whose pieces run it", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: createCatalogueRead().mockReturnValue({
+        outcome: "ok",
+        value: '{ "version": 2, "anchor": { "kind": "file" }, "settings": { "module": "a.ts" } }',
+      }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[0] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[1] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[2] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[3] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[4] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[5] }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const boundCatalogue = readBoundCatalogue({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: INHERITED_RECORD_KINDS,
+    });
+
+    assert(boundCatalogue.outcome === "ok");
+    assert(boundCatalogue.value.held === "catalogue");
+    expect(boundCatalogue.value.catalogue.checks).toEqual([
+      {
+        name: "parameter-reassignment",
+        symptom: { ruleSet: "hone", name: "rebinding" },
+        page: "/install/rules/typescript/symptoms/rebinding/parameter-reassignment.md",
+        forms: [],
+        findingSpecifics: [],
+        engines: [{ name: "walker" }, { name: "eslint" }, { name: "oxlint" }],
+      },
+    ]);
+  });
+
   it("reports an unreadable catalogue in the team's own rules folder", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, TEAM_ROOT, "/repo/team-rules/rules"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, teamRoot, rules] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const teamRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(teamRoot.outcome === "ok");
+    const rules = createAbsoluteRoot("/repo/team-rules/rules");
+    assert(rules.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>(),
       exists: vi
@@ -201,7 +250,7 @@ describe("readBoundCatalogue", () => {
         outcome: "failed",
         error: {
           kind: "directory-unreadable",
-          path: rules,
+          path: rules.value,
           detail: "EACCES",
         },
       }),
@@ -212,9 +261,9 @@ describe("readBoundCatalogue", () => {
       fileText,
       directory,
       path: PATH,
-      ruleSetRoot: teamRoot,
+      ruleSetRoot: teamRoot.value,
       ruleSet: { name: team.value },
-      installRoot: installRoot,
+      installRoot: installRoot.value,
       inheritedRecordKinds: [],
     });
 
@@ -237,12 +286,10 @@ describe("readBoundCatalogue", () => {
   it("holds no catalogue when a team's rule set holds neither content nor pieces", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, TEAM_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, teamRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const teamRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(teamRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>(),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -257,9 +304,9 @@ describe("readBoundCatalogue", () => {
       fileText,
       directory,
       path: PATH,
-      ruleSetRoot: teamRoot,
+      ruleSetRoot: teamRoot.value,
       ruleSet: { name: team.value },
-      installRoot: installRoot,
+      installRoot: installRoot.value,
       inheritedRecordKinds: [],
     });
 
@@ -273,12 +320,10 @@ describe("createBoundCatalogueOf", () => {
   it("reads through the directory it was built with", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, TEAM_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, teamRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const teamRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(teamRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>(),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
@@ -294,9 +339,9 @@ describe("createBoundCatalogueOf", () => {
     const catalogue = readCatalogue({
       fileText,
       path: PATH,
-      ruleSetRoot: teamRoot,
+      ruleSetRoot: teamRoot.value,
       ruleSet: { name: team.value },
-      installRoot: installRoot,
+      installRoot: installRoot.value,
       inheritedRecordKinds: [],
     });
 

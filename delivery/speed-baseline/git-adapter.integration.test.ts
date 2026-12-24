@@ -48,7 +48,7 @@ const path = createDefaultPathPort({});
 
 const fileText = createDefaultFileTextPort({});
 
-const directories = createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort({}) });
+const directories = createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort() });
 
 const copies = createTargetCopyPort({ git, path });
 
@@ -72,16 +72,17 @@ describe("readTargetTree, through real git", () => {
       arguments: ["config", "--local", "core.splitIndex", "true"],
       cwd: repo,
     });
-    expect(configured).toMatchObject({ outcome: "ok", value: { status: 0 } });
     fileText.write({ path: source, text: "changed" });
     const hostDirectories = createDefaultDirectoryPort({});
     const hashIndex = () =>
       git.run({ arguments: ["hash-object", "--no-filters", ".git/index"], cwd: repo });
     const previous = hashIndex();
+    assert(previous.outcome === "ok");
+    const gitDirectory = absolutePathSchema.parse(path.join({ segments: [repo, ".git"] }));
+    const entriesBefore = hostDirectories.list({ path: gitDirectory });
+    assert(entriesBefore.outcome === "ok");
     const ports = {
       temporaryFolders: createTemporaryFolderPort({
-        path,
-        directories: hostDirectories,
         allocateOutside: createTemporaryDirectoryOutside,
       }),
       directories,
@@ -95,20 +96,20 @@ describe("readTargetTree, through real git", () => {
       arguments: ["show", `${snapshot.tree.value}:working.txt`],
       cwd: repo,
     });
-    const gitDirectory = absolutePathSchema.parse(path.join({ segments: [repo, ".git"] }));
     const entries = hostDirectories.list({ path: gitDirectory });
     const indexHash = hashIndex();
 
-    expect(contents).toMatchObject({ outcome: "ok", value: { status: 0, stdout: "changed" } });
-    expect(previous).toMatchObject({ outcome: "ok", value: { status: 0 } });
-    expect(indexHash).toEqual(previous);
-    expect(snapshot.leftovers).toEqual([]);
-    expect(entries.outcome).toBe("ok");
-    expect(entries).not.toMatchObject({
-      value: expect.arrayContaining([
-        expect.objectContaining({ name: expect.stringMatching(/^sharedindex\./) }),
-      ]),
+    expect(configured).toEqual({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
+    expect(contents).toEqual({
+      outcome: "ok",
+      value: { status: 0, stdout: "changed", stderr: "" },
     });
+    expect(indexHash).toEqual({
+      outcome: "ok",
+      value: { status: 0, stdout: previous.value.stdout, stderr: "" },
+    });
+    expect(snapshot.leftovers).toEqual([]);
+    expect(entries).toEqual(entriesBefore);
   });
 });
 
@@ -151,8 +152,6 @@ describe("readTargetTree leaving out the adoption files, through real git", () =
     });
     const ports = {
       temporaryFolders: createTemporaryFolderPort({
-        path,
-        directories: hostDirectories,
         allocateOutside: createTemporaryDirectoryOutside,
       }),
       directories,
@@ -167,9 +166,9 @@ describe("readTargetTree leaving out the adoption files, through real git", () =
       cwd: repo,
     });
 
-    expect(listed).toMatchObject({
+    expect(listed).toEqual({
       outcome: "ok",
-      value: { status: 0, stdout: "packages/app/page.ts\nunit.ts\n" },
+      value: { status: 0, stdout: "packages/app/page.ts\nunit.ts\n", stderr: "" },
     });
   });
 });
@@ -220,6 +219,7 @@ describe("a failed baseline checkout, through real git", () => {
       arguments: ["rev-parse", "--show-prefix"],
       cwd: place.value,
     });
+
     assert(commonFromRepository.outcome === "ok");
     expect({ common: commonFromCheckout, prefix: prefixInCheckout }).toEqual({
       common: {
@@ -264,8 +264,10 @@ describe("a failed baseline checkout, through real git", () => {
 
     const after = git.run({ arguments: ["worktree", "list", "--porcelain"], cwd: repo });
     const kept = fileText.read({ path: `${place.value}/kept.txt` });
+
     const output = expect.stringContaining("already exists");
     const command = { kind: "exited", status: 128, output };
+
     expect({ run, leftovers, after, kept }).toEqual({
       run: {
         checkouts: [],
@@ -312,8 +314,10 @@ describe("a failed baseline checkout, through real git", () => {
 
     const after = git.run({ arguments: ["worktree", "list", "--porcelain"], cwd: repo });
     const kept = fileText.read({ path: `${place.value}/kept.txt` });
+
     const output = expect.stringContaining("already exists");
     const command = { kind: "exited", status: 128, output };
+
     expect({ run, leftovers, after, kept }).toEqual({
       run: {
         checkouts: [],

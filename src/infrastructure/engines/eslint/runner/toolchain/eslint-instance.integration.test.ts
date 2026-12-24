@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
@@ -103,12 +102,10 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
   });
 
   it("returns each case's flagged lines for the requested rule", async () => {
-    const paths = everyOk({
-      entries: ["cases/class.ts", "cases/no-class.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [casesClass, noClass] = paths.value;
+    const casesClass = createRepoPath("cases/class.ts");
+    assert(casesClass.outcome === "ok");
+    const noClass = createRepoPath("cases/no-class.ts");
+    assert(noClass.outcome === "ok");
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
@@ -122,8 +119,8 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       rule: "no-class",
       options: [],
       cases: [
-        { ...classCase, fileName: casesClass },
-        { ...noClassCase, fileName: noClass },
+        { ...classCase, fileName: casesClass.value },
+        { ...noClassCase, fileName: noClass.value },
       ],
     });
 

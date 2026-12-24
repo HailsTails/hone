@@ -1,5 +1,5 @@
-import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import { createModuleOriginReader, type ReadModuleOrigin } from "../../runner/own-modules.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
@@ -11,12 +11,12 @@ import type {
   SyntaxApi,
   SyntaxNode,
 } from "../../runner/toolchain/typescript-parse.ts";
-import { findOneTestConstantForm, ONE_TEST_CONSTANT } from "./one-test-constant.ts";
-import { createModuleOriginReader, type ReadModuleOrigin } from "./own-modules.ts";
-import { findPartialMatchForm, PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
+import { findFormBinding, listBoundFormFinders } from "./bound-form-finders.ts";
+import { createConstantReadLookup, ONE_TEST_CONSTANT } from "./one-test-constant.ts";
+import { PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
 import type piece from "./piece.json";
-import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
-import { findValueBuiltTwiceForm, VALUE_BUILT_TWICE } from "./value-built-twice.ts";
+import { TEST_STEP_FORMS } from "./test-steps.ts";
+import { VALUE_BUILT_TWICE } from "./value-built-twice.ts";
 
 type TestBodyFormName = keyof typeof piece.forms;
 
@@ -997,8 +997,9 @@ export const testBodyFormOf = (request: BodyRequest): TestBodyForm | undefined =
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const readModuleOriginInRepository = createModuleOriginReader({ repository, syntaxApi });
+    const formFinders = listBoundFormFinders({ bindings });
     return {
       outcome: "ok",
       value: {
@@ -1012,23 +1013,16 @@ export const check: WalkerPiece = {
               createObservers: ({ sourceFile, createAnchor }) => {
                 const hits: PieceHit[] = [];
                 const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
+                const readReaders = createConstantReadLookup({ syntaxApi, sourceFile });
                 return {
                   readNode: ({ node }) => {
                     const forms = [
                       testBodyFormOf({ syntaxApi, declarationsOf, readModuleOrigin, node }),
-                      findTestStepForm({ syntaxApi, node }),
-                      findValueBuiltTwiceForm({ syntaxApi, node }),
-                      findPartialMatchForm({ syntaxApi, node }),
-                      findOneTestConstantForm({ syntaxApi, node }),
+                      ...formFinders.map((find) => find({ syntaxApi, node, readReaders })),
                     ];
                     forms.forEach((form) => {
                       if (form === undefined) return;
-                      const binding = bindings.find(
-                        ({ address, forms: boundForms, edition }) =>
-                          boundForms?.[form.remedy.form] === address &&
-                          mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
-                            "reached",
-                      );
+                      const binding = findFormBinding({ bindings, form });
                       if (binding === undefined) return;
                       const position = node.getStart(sourceFile);
                       const anchor = createAnchor({ position });

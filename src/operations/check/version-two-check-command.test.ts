@@ -2,13 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
-import type { TouchedScope } from "../../application/run/touched-set/touched-scope.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { OverrideStanding } from "../../domain/report/run-report.ts";
-import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
@@ -23,6 +20,7 @@ const EMPTY_TREE: CheckedTreeReading = {
   tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
+  unmatchedFixtures: [],
   fixtureFiles: [],
 };
 
@@ -173,12 +171,7 @@ it("measures change for an explicitly requested comparison even when no debt is 
   });
 });
 
-it.each<{
-  readonly name: string;
-  readonly configured: ForfeitureAssessment;
-  readonly forfeiture: ForfeitureAssessment | undefined;
-  readonly requested: RequestedBase;
-}>([
+it.each([
   {
     name: "configured, with no base revision",
     configured: "no-new-findings",
@@ -197,7 +190,7 @@ it.each<{
     forfeiture: "no-new-findings",
     requested: { kind: "given", base: { kind: "commit", revision: "1234567" } },
   },
-])(
+] as const)(
   "refuses no-new-findings $name, measuring nothing",
   async ({ configured, forfeiture, requested }) => {
     const landingCommit = createCommit("1234567890123456789012345678901234567890");
@@ -309,25 +302,23 @@ it("plans no-new-findings against the target key's branch point when no option n
 describe("the run's forfeiture against the override each check carries", () => {
   const createOverriddenSettings = (request: {
     readonly edition: Edition;
-    readonly check: Check;
   }): NamedSettingsReading => ({
-    available: [request.check],
+    available: [],
     selection: {
       selected: [
         {
           address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-          check: request.check,
           exceptions: "allowed",
           binding: {
             address: "claimed-type#cast-expressions",
             ruleSet: TOOL_RULE_SET,
             engine: "eslint",
             edition: request.edition,
-            checkOptions: { kind: "none" },
+            checkOptions: { kind: "piece" },
             anchor: { kind: "file" },
             pieceRoot: "/install/pieces",
             settings: {},
-            checkSettings: {},
+            settingValues: {},
           },
           editions: {
             declared: [request.edition],
@@ -351,12 +342,7 @@ describe("the run's forfeiture against the override each check carries", () => {
     notes: [],
   });
 
-  it.each<{
-    readonly name: string;
-    readonly forfeiture: ForfeitureAssessment | undefined;
-    readonly scope: TouchedScope;
-    readonly standing: OverrideStanding;
-  }>([
+  it.each([
     {
       name: "replaces every check's override by the forfeiture the run names, listing each override as replaced",
       forfeiture: "elsewhere",
@@ -375,19 +361,11 @@ describe("the run's forfeiture against the override each check carries", () => {
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
       standing: { standing: "applied" },
     },
-  ])("$name", async ({ forfeiture, scope, standing }) => {
+  ] as const)("$name", async ({ forfeiture, scope, standing }) => {
     const landingCommit = createCommit("1234567890123456789012345678901234567890");
     assert(landingCommit.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const check: Check = {
-      name: "cast-expressions",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      page: "claimed-type/cast-expressions.md",
-      engines: [{ name: "eslint" }],
-      forms: [],
-      findingSpecifics: [],
-    };
     const touched = vi
       .fn<VersionTwoStages["touched"]>()
       .mockReturnValue({ measured: "yes", paths: new Set() });
@@ -399,7 +377,7 @@ describe("the run's forfeiture against the override each check carries", () => {
       }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
-        value: createOverriddenSettings({ edition: edition.value, check }),
+        value: createOverriddenSettings({ edition: edition.value }),
       }),
     };
 

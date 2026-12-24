@@ -15,7 +15,7 @@ import type {
 } from "../../application/ports/records/version-one-reading.ts";
 import type { LoadFailureDetail } from "../../application/ports/report/load-failure-detail.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
-import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { ProofEffects } from "../../application/ports/upgrade/proof-effect.ts";
 import type {
@@ -45,7 +45,7 @@ import {
   type PlannedProjectionPorts,
   createPlannedProjection,
 } from "../../application/upgrade/command/planned-projection.ts";
-import { versionOneProjectionsOfRepository } from "../../application/upgrade/command/version-one-projections.ts";
+import { createRepositoryVersionOneProjections } from "../../application/upgrade/command/version-one-projections.ts";
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
 import { versionOneMentionsOf } from "../../application/upgrade/mentions/version-one-mentions.ts";
 import type { VersionOneImportsMapping } from "../../application/upgrade/patching/projection-patching.ts";
@@ -72,14 +72,17 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
-import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
-import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  listToolCheckAddresses,
+  type ToolUpgradeCatalogue,
+  type UpgradeCatalogue,
+  type VersionOneContent,
+} from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import {
   createRecordCommands,
   type FoundTreeReach,
@@ -93,7 +96,7 @@ export type UpgradePorts = PlannedProjectionPorts & {
   readonly fileRemoval: FileRemovalPort;
   readonly directoryRemoval: DirectoryRemovalPort;
   readonly entryKind: EntryKindPort;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly versionOneProjectionOf: VersionOneProjectionPortOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
@@ -105,8 +108,8 @@ export type UpgradeInput = {
   readonly measureVersionOne: MeasureVersionOneProjection;
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
-  readonly catalogues: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
-  readonly externalCataloguesOf: (
+  readonly readToolCatalogue: () => Result<ToolUpgradeCatalogue, LoadFailure>;
+  readonly readTeamCatalogues: (
     request: TeamRuleSetsRequest,
   ) => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
@@ -120,7 +123,7 @@ export type UpgradeInput = {
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
   readonly foundTreeReach: (request: FoundTreeChanges) => FoundTreeReach;
   readonly settingsText: SettingsText;
-  readonly excludeEntriesEditor: ExcludeEntriesEditor;
+  readonly settingsListEditor: SettingsListEditor;
   readonly pointers: CheckReportPointers;
   readonly settingsFile: RepoPath;
   readonly versionOneProjectionFile: RepoPath;
@@ -130,14 +133,9 @@ export type UpgradeInput = {
 type Prepared = {
   readonly check: VersionOneCheckInput;
   readonly read: VersionOneRead;
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly tool: ToolUpgradeCatalogue;
   readonly trackedPaths: readonly RepoPath[];
 };
-
-const toolRecordKindsOf = (prepared: Prepared): readonly RecordKind[] =>
-  prepared.catalogues.flatMap(({ ruleSet, catalogue }) =>
-    createRuleSetFacts({ ruleSet }).sharedRecordKinds === "gives" ? catalogue.recordKinds : [],
-  );
 
 const stoppedByLoad = (request: { readonly failure: LoadFailure }): Result<never, UpgradeStop> => ({
   outcome: "failed",
@@ -186,12 +184,15 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   const tracked = command.git.trackedPaths({ repoRoot: located.repoRoot });
   if (tracked.outcome === "failed") {
     return stoppedByLoad({
-      failure: { kind: "git-failed", detail: `${tracked.error.command}: ${tracked.error.detail}` },
+      failure: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: `${tracked.error.command}: ${tracked.error.detail}` },
+      },
     });
   }
-  const catalogues = request.catalogues();
-  if (catalogues.outcome === "failed") {
-    return stoppedByLoad({ failure: catalogues.error });
+  const tool = request.readToolCatalogue();
+  if (tool.outcome === "failed") {
+    return stoppedByLoad({ failure: tool.error });
   }
   const recordsOnDisk = request.recordsOnDiskOf({ repoRoot: located.repoRoot });
   if (recordsOnDisk.outcome === "failed") {
@@ -211,7 +212,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
     value: {
       check: check.value,
       read: read.value,
-      catalogues: catalogues.value,
+      tool: tool.value,
       trackedPaths: tracked.value,
     },
   };
@@ -273,7 +274,7 @@ const createUpgradeRecordCommands = (
     | "ports"
     | "pointers"
     | "settingsText"
-    | "excludeEntriesEditor"
+    | "settingsListEditor"
     | "settingsFile"
     | "recordsFolder"
   > &
@@ -287,12 +288,13 @@ const createUpgradeRecordCommands = (
     recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,
     settingsFile: request.settingsFile,
-    excludeEntriesEditor: request.excludeEntriesEditor,
+    settingsListEditor: request.settingsListEditor,
     projectCommand: request.pointers.projectCommand,
   });
 
 type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
   readonly prepared: Prepared;
+  readonly versionOne: VersionOneContent;
 };
 
 type VersionOneBeforeRequest = PreparedInput &
@@ -303,7 +305,7 @@ type VersionOneBeforeRequest = PreparedInput &
 export const createUpgradeBeforeInput = (
   request: VersionOneBeforeRequest,
 ): Parameters<typeof createUpgradeBefore>[0] => {
-  const { ports, command, located, prepared } = request;
+  const { ports, command, located, prepared, versionOne } = request;
   const at = {
     fileText: command.fileText,
     fileRemoval: ports.fileRemoval,
@@ -312,22 +314,23 @@ export const createUpgradeBeforeInput = (
     repoRoot: located.repoRoot,
     installRoot: located.installRoot,
     moduleExtension: prepared.check.moduleExtension,
-    toolRecordKinds: toolRecordKindsOf(prepared),
+    toolRecordKinds: versionOne.toolCatalogue.recordKinds,
   };
   return {
     measureVersionOne: request.measureVersionOne,
     engine: ports.namedEngine,
     check: prepared.check,
     selection: prepared.read.reading.selection,
-    catalogues: prepared.catalogues,
+    versionOne,
     sources: ports.settingsSourcesOf(at),
     readPiece: ports.checkPieceSourceOf(at),
     projection: ports.versionOneProjectionOf({
       ...at,
       fileText: request.projectionFileText,
       modules: command.modules,
+      projectionFile: request.versionOneProjectionFile,
     }),
-    loadFailureDetail: ports.loadFailureDetail,
+    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     projectionFile: request.versionOneProjectionFile,
   };
 };
@@ -341,12 +344,11 @@ const createVersionOneProjections = (
     readonly writes: RecordedFileText["writes"];
   },
 ): VersionOneProjectionsOf => {
-  const { ports, command, located, prepared } = request;
-  return versionOneProjectionsOfRepository({
+  const { command, located, prepared } = request;
+  return createRepositoryVersionOneProjections({
     writes: request.writes,
     project: () =>
       request.before.prepareProjections(prepared.read.reading.heads.map(({ record }) => record)),
-    loadFailureDetail: ports.loadFailureDetail,
     fileText: command.fileText,
     path: command.path,
     repoRoot: located.repoRoot,
@@ -358,25 +360,18 @@ const createVersionOneImportsMapping = (
   request: PreparedInput & { readonly before: Pick<UpgradeBefore, "mapProjectionImports"> },
 ): VersionOneImportsMapping => {
   const records = request.prepared.read.reading.heads.map(({ record }) => record);
-  return async ({ file, text }) => {
-    const mapped = await request.before.mapProjectionImports({ records, file, text });
-    return mapped.outcome === "failed"
-      ? {
-          outcome: "failed",
-          error: { detail: request.ports.loadFailureDetail({ failure: mapped.error }) },
-        }
-      : mapped;
-  };
+  return ({ file, text }) => request.before.mapProjectionImports({ records, file, text });
 };
 
 const createProofRequest = (
   request: UpgradeInput & {
     readonly prepared: Prepared;
+    readonly versionOne: VersionOneContent;
     readonly ruleSetLayout: RuleSetLayoutRemoval;
     readonly layoutFiles: TeamLayoutPlan["files"];
   },
 ): UpgradeProofRequest => {
-  const { ports, command, located, prepared, ruleSetLayout, layoutFiles } = request;
+  const { ports, command, located, prepared, versionOne, ruleSetLayout, layoutFiles } = request;
   const reach = createReachOverLayout({
     foundTreeReach: request.foundTreeReach,
     layout: { files: layoutFiles, removed: ruleSetLayout.removed },
@@ -388,7 +383,7 @@ const createProofRequest = (
     effects: proofEffectsOf(request),
     oracle: createAnsweringOracle({
       enginePass: before.enginePass,
-      catalogues: prepared.catalogues,
+      versionOne,
     }),
     runs: request.proofRunsOf({
       versionOne: before.report,
@@ -399,7 +394,7 @@ const createProofRequest = (
     reading: prepared.read.reading,
     versionOneFiles: prepared.read.versionOneFiles,
     ruleSetLayout,
-    catalogues: prepared.catalogues,
+    versionOne,
     repoRoot: located.repoRoot,
     trackedPaths: prepared.trackedPaths,
     projectionFilesOf: projectionFilesFor(request),
@@ -437,7 +432,7 @@ const createTeamLayoutPlan = async (
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
   const layouts = request.versionOneTeamLayoutsOf({
     selection: request.prepared.read.reading.selection,
-    toolRecordKinds: toolRecordKindsOf(request.prepared),
+    toolRecordKinds: request.prepared.tool.catalogue.recordKinds,
   });
   if (layouts.outcome === "failed") {
     return stoppedByLoad({ failure: layouts.error });
@@ -452,11 +447,7 @@ const createTeamLayoutPlan = async (
   }
   const plan = teamLayoutPlanOf({
     layouts: layouts.value,
-    toolChecks: listCheckAddresses({
-      catalogues: request.prepared.catalogues.filter(
-        ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
-      ),
-    }),
+    toolChecks: listToolCheckAddresses({ tool: request.prepared.tool }),
     createItemFileTexts: request.createItemFileTexts,
     importsRewrittenOf: importsRewrittenOf.value,
   });
@@ -483,6 +474,7 @@ export const runUpgrade = async (
   if (prepared.outcome === "failed") {
     return prepared;
   }
+  const { tool } = prepared.value;
   const plan = await createTeamLayoutPlan({ ...request, prepared: prepared.value });
   if (plan.outcome === "failed") {
     return plan;
@@ -493,20 +485,17 @@ export const runUpgrade = async (
     effects: proofEffectsOf(request),
     repoRoot: request.located.repoRoot,
     plan: plan.value,
-    cataloguesAfterWriting: () => {
-      const external = request.externalCataloguesOf({
+    readTeamsAfterWriting: () =>
+      request.readTeamCatalogues({
         selection,
-        toolRecordKinds: toolRecordKindsOf(prepared.value),
-      });
-      return external.outcome === "failed"
-        ? external
-        : { outcome: "ok", value: [...prepared.value.catalogues, ...external.value] };
-    },
-    proofOf: (catalogues) =>
+        toolRecordKinds: tool.catalogue.recordKinds,
+      }),
+    proofOf: (teams) =>
       request.proofOf(
         createProofRequest({
           ...request,
-          prepared: { ...prepared.value, catalogues },
+          prepared: prepared.value,
+          versionOne: createVersionOneContent({ tool, teams }),
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },
           layoutFiles: plan.value.files,
         }),

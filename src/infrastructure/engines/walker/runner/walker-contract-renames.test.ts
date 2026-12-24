@@ -1,16 +1,12 @@
 import { expect, it } from "vitest";
 
-import { mapMembersToRenamed, type WalkerContractMember } from "./walker-contract-renames.ts";
+import { mapMembersToRenamed } from "./walker-contract-renames.ts";
 
-it.each<{
-  readonly contract: WalkerContractMember;
-  readonly members: Readonly<Record<string, () => void>>;
-  readonly renamed: readonly { readonly old: string; readonly current: string }[];
-}>([
+it.each([
   {
     contract: "module-check",
     members: { prepare: () => {} },
-    renamed: [{ old: "prepare", current: "createCheck" }],
+    renamed: [{ old: "prepare", current: "createPreparedCheck" }],
   },
   {
     contract: "prepared-check",
@@ -35,7 +31,7 @@ it.each<{
       { old: "finish", current: "readHits" },
     ],
   },
-])("names each version 2 member of a $contract with its version 3 name", (row) => {
+] as const)("names each version 2 member of a $contract with its version 3 name", (row) => {
   const renamed = mapMembersToRenamed({ members: row.members, contract: row.contract });
 
   expect(renamed).toEqual(row.renamed);
@@ -50,7 +46,7 @@ it("names a version 2 member beside its version 3 name", () => {
 });
 
 it("names nothing for a value with no members", () => {
-  const members = "createCheck";
+  const members = "createPreparedCheck";
 
   const renamed = mapMembersToRenamed({ members, contract: "module-check" });
 

@@ -169,7 +169,7 @@ Outside dependency: what was called a package. An internal package is our own co
 
 ## Recipes: Examples
 
-A recipe's examples show the method. Each names the check and form it answers. The first block is a flagged form, and each block after it is the method applied. Every block after the first passes every check Hone ships at every edition, and compiles under the compiler options [strictness-weakened](typescript/symptoms/strictness-weakened.md) requires. Statements outside an `it` stand for the body of one test. `assert`, `expect`, `it` and `vi` come from `vitest`, and a `declare const` line stands for the unit under test or what it is handed.
+A recipe's examples show the method. Each is a page of its own in the recipe's folder, and names the check and form it answers. On its page, the first block is a flagged form, and each block after it is the method applied. Every block after the first passes every check Hone ships at every edition, and compiles under the compiler options [strictness-weakened](typescript/symptoms/strictness-weakened.md) requires. Statements outside an `it` stand for the body of one test. `assert`, `expect`, `it` and `vi` come from `vitest`, and a `declare const` line stands for the unit under test or what it is handed.
 
 ## Recipes: No hidden effects
 
@@ -300,7 +300,7 @@ Hone has no folder-scoped settings yet. "glob or folder specific ruleset setting
 
 Checks whose convention can differ by folder in one repository:
 - **Name off its casing.** Identifier and file-name conventions: a React folder's PascalCase components beside a Node server's kebab-case files.
-- **Generated code at a boundary.** Checks that would read an outside generator's output as ours: Shorthand name, Name off its casing, Prose in code, Claimed type, Untyped value, Type derived from code, Unit without a running test.
+- **Generated code at a boundary.** Checks that would read an outside generator's output as ours: each one whose piece declares that it reads `generated`.
 
 What a folder-scoped setting does:
 - It **smooths** a second convention, by choosing which convention a check measures a folder against.

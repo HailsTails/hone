@@ -62,6 +62,7 @@ const createStages = (request: {
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),

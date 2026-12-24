@@ -15,7 +15,6 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,
   AuthorisedLocationLack,
@@ -521,18 +520,19 @@ describe("holdsAt, deviations", () => {
   });
 
   it("does not hold a deviation at another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const site = {
       check: DOUBLE_CHECK,
-      file: otherFile,
+      file: otherFile.value,
       specifics: {},
       recipes: [STUB_WITH_VIFN],
     };
 
     const holding = holdsAt({
-      record: createDeviation({ adapter }),
+      record: createDeviation({ adapter: adapter.value }),
       site,
       content: CONTENT,
     });
@@ -715,18 +715,19 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   });
 
   it("does not hold over an import of its party in another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const site = {
       check: IMPORT_CHECK,
-      file: otherFile,
+      file: otherFile.value,
       specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
     const holding = holdsAt({
-      record: createImportLocation({ adapter }),
+      record: createImportLocation({ adapter: adapter.value }),
       site,
       content: CONTENT,
     });
@@ -1163,6 +1164,47 @@ describe("holdsAt, an authorised location on a cast check", () => {
   );
 });
 
+describe("holdsAt, an authorised location bound to flagged names", () => {
+  it.each([
+    { reportedName: "PATH", holding: "holds" },
+    { reportedName: "item_count", holding: "does-not-hold" },
+  ] as const)(
+    "bound to GIT_DIR and PATH, answers a site reporting $reportedName as: $holding",
+    ({ reportedName, holding }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const flaggedNameSymptom: Symptom = {
+        ...CLAIMED_TYPE_SYMPTOM,
+        correctUses: [
+          { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["flagged-name"] },
+        ],
+      };
+      const content = createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { ...CATALOGUE, symptoms: [flaggedNameSymptom] },
+          },
+        ],
+      });
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: { ...CARRIED_HOLDING, binding: { "flagged-name": ["GIT_DIR", "PATH"] } },
+      };
+      const site = {
+        check: CAST_CHECK,
+        file: adapter.value,
+        specifics: { "flagged-name": reportedName },
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, content });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
 describe("mapSiteToUnreportedSpecifics", () => {
   it.each([
     {
@@ -1262,13 +1304,14 @@ describe("mapSiteToUnreportedSpecifics", () => {
   );
 
   it("names nothing for a location in another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const check: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
-    const site = { check, file: otherFile, specifics: {}, recipes: [] };
+    const site = { check, file: otherFile.value, specifics: {}, recipes: [] };
     const record: AuthorisedLocation = {
-      ...createCastLocation({ adapter }),
+      ...createCastLocation({ adapter: adapter.value }),
       holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
     };
 
@@ -1303,18 +1346,19 @@ describe("mapSiteToLackingSpecifics", () => {
   });
 
   it("names nothing for a location in another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const site = {
       check: CAST_CHECK,
-      file: otherFile,
+      file: otherFile.value,
       specifics: { "target-type": "RowShape" },
       recipes: [],
     };
 
     const lacking = mapSiteToLackingSpecifics({
-      record: createCastLocation({ adapter }),
+      record: createCastLocation({ adapter: adapter.value }),
       site,
       content: CONTENT,
     });

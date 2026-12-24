@@ -2,28 +2,28 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
-import { trackedNamedExceptionsOf } from "./checks-tracked-exceptions.ts";
+import { readTrackedNamedExceptions } from "./checks-tracked-exceptions.ts";
 import type { PackageScriptsReader } from "./package-script-scanner.ts";
 import type { ScriptOptionJudge } from "./script-option-effect.ts";
 import type { SuppressionsReader } from "./suppressions-scanner.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: "hone",
+  reported: [],
   address: "untyped-value#explicit-any",
   symptom: "untyped-value",
   ruleId: "hone/untyped-value#explicit-any",
   options: [],
 };
 
-const SUPPRESSIONS = "eslint-suppressions.json";
-
 const SUPPRESSING_A = {
   "src/a.ts": { "hone/untyped-value#explicit-any": { count: 2 }, "no-console": { count: 1 } },
 };
 
 const trackedOver = (request: { readonly trackedPaths: readonly RepoPath[] }) =>
-  trackedNamedExceptionsOf({
+  readTrackedNamedExceptions({
     packageScriptsAt: vi.fn<PackageScriptsReader>(),
     suppressionsAt: vi
       .fn<SuppressionsReader>()
@@ -33,9 +33,9 @@ const trackedOver = (request: { readonly trackedPaths: readonly RepoPath[] }) =>
     judge: vi.fn<ScriptOptionJudge>(),
   });
 
-describe("trackedNamedExceptionsOf", () => {
+describe("readTrackedNamedExceptions", () => {
   it("reports a suppression entry for the check's rule, naming the check, and none for another plugin's rule", async () => {
-    const suppressionsPath = createRepoPath(SUPPRESSIONS);
+    const suppressionsPath = createRepoPath("eslint-suppressions.json");
     assert(suppressionsPath.outcome === "ok");
 
     const tracked = await trackedOver({ trackedPaths: [suppressionsPath.value] });
@@ -57,7 +57,7 @@ describe("trackedNamedExceptionsOf", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
 
-    const outcome = await trackedNamedExceptionsOf({
+    const outcome = await readTrackedNamedExceptions({
       packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({
         outcome: "ok",
         value: { "lint:suppress": "eslint --suppress-all ." },
@@ -73,6 +73,46 @@ describe("trackedNamedExceptionsOf", () => {
     expect(outcome).toEqual({
       outcome: "ok",
       value: [
+        {
+          kind: "command-line-option",
+          location: "package.json",
+          script: "lint:suppress",
+          option: "--suppress-all",
+          cause: { kind: "weakens-run" },
+          check: "untyped-value#explicit-any",
+        },
+      ],
+    });
+  });
+
+  it("lists the suppression entries before the package.json script options", async () => {
+    const tracked = { manifest: "package.json", suppressions: "eslint-suppressions.json" } as const;
+    assert(areRepoPaths(tracked));
+
+    const outcome = await readTrackedNamedExceptions({
+      packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({
+        outcome: "ok",
+        value: { "lint:suppress": "eslint --suppress-all ." },
+      }),
+      suppressionsAt: vi
+        .fn<SuppressionsReader>()
+        .mockReturnValue({ outcome: "ok", value: SUPPRESSING_A }),
+      trackedPaths: [tracked.manifest, tracked.suppressions],
+      selected: [EXPLICIT_ANY],
+      judge: vi
+        .fn<ScriptOptionJudge>()
+        .mockResolvedValue({ outcome: "ok", value: { kind: "weakens" } }),
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "suppression-entry",
+          file: "src/a.ts",
+          location: "eslint-suppressions.json",
+          check: "untyped-value#explicit-any",
+        },
         {
           kind: "command-line-option",
           location: "package.json",

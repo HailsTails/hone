@@ -1,19 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ClockPort } from "./clock-port.ts";
 import type { HoneCheckPort } from "./hone-check-port.ts";
 import { runTimedChecks } from "./run-timed-checks.ts";
 
 describe("runTimedChecks", () => {
   it("times a cold then a warm check of the sample with the given command and temporary folder", () => {
-    const roots = everyOk({
-      entries: ["/work/sample/.tmp", "/work/head/hone.js", "/work/sample"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [sampleTemporary, headEntry, sample] = roots.value;
+    const sampleTemporary = createAbsoluteRoot("/work/sample/.tmp");
+    assert(sampleTemporary.outcome === "ok");
+    const headEntry = createAbsoluteRoot("/work/head/hone.js");
+    assert(headEntry.outcome === "ok");
+    const sample = createAbsoluteRoot("/work/sample");
+    assert(sample.outcome === "ok");
     const checkRun = vi
       .fn<HoneCheckPort["run"]>()
       .mockReturnValueOnce({ outcome: "ok", value: 40_000_000 })
@@ -31,9 +30,9 @@ describe("runTimedChecks", () => {
             .mockReturnValueOnce(55_000),
         },
       },
-      temporaryFolder: sampleTemporary,
-      command: headEntry,
-      copy: sample,
+      temporaryFolder: sampleTemporary.value,
+      command: headEntry.value,
+      copy: sample.value,
       baseRevision: "a4af1c897",
     });
 
@@ -67,12 +66,12 @@ describe("runTimedChecks", () => {
   });
 
   it("skips the warm check when the cold check fails", () => {
-    const roots = everyOk({
-      entries: ["/work/sample/.tmp", "/work/head/hone.js", "/work/sample"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [sampleTemporary, headEntry, sample] = roots.value;
+    const sampleTemporary = createAbsoluteRoot("/work/sample/.tmp");
+    assert(sampleTemporary.outcome === "ok");
+    const headEntry = createAbsoluteRoot("/work/head/hone.js");
+    assert(headEntry.outcome === "ok");
+    const sample = createAbsoluteRoot("/work/sample");
+    assert(sample.outcome === "ok");
     const checkRun = vi.fn<HoneCheckPort["run"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "check-exited", status: 2, output: "crash" },
@@ -83,9 +82,9 @@ describe("runTimedChecks", () => {
         checks: { run: checkRun },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },
       },
-      temporaryFolder: sampleTemporary,
-      command: headEntry,
-      copy: sample,
+      temporaryFolder: sampleTemporary.value,
+      command: headEntry.value,
+      copy: sample.value,
       baseRevision: "a4af1c897",
     });
 

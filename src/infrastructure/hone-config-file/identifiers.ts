@@ -31,10 +31,11 @@ export const teamRuleSetSchema = z
     }
     return team;
   });
-export const ruleSetIdentitySchema = z.union([
-  z.literal(TOOL_RULE_SET),
-  z.strictObject({ name: ruleSetNameSchema.refine((name) => name !== TOOL_RULE_SET) }),
-]);
+export const ruleSetIdentitySchema = z.union([z.literal(TOOL_RULE_SET), teamRuleSetSchema]);
+export const declaredRuleSetNamesSchema = z
+  .object({ ruleSets: z.record(z.string(), z.unknown()) })
+  .transform(({ ruleSets }): readonly string[] => Object.keys(ruleSets))
+  .catch([]);
 export const disciplineIdSchema = brandedTextSchema({
   text: z.string(),
   isBranded: isDisciplineId,
@@ -46,11 +47,6 @@ export const clauseIdSchema = brandedTextSchema({
   refusal: NOT_AN_IDENTIFIER,
 });
 export const engineIdSchema = z.enum(ENGINE_IDS);
-
-export const versionOneEngineIdSchema = z.union([
-  engineIdSchema.exclude(["oxlint"]),
-  z.literal("audit").transform((): EngineId => "walker"),
-]);
 
 export const isRuleSetNameSchemaEqual: Equal<
   z.output<typeof ruleSetNameSchema>,

@@ -1,9 +1,15 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  clauseAddressText,
+  createMemberClauseIndex,
+  readClauseEntries,
+  readClauseEntry,
+} from "../../rule-set/clause-address.ts";
 import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../settings/conventions.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
@@ -20,12 +26,13 @@ import {
   RENAMED_SETTINGS,
   type SettingsFile,
 } from "../../settings/settings-file.ts";
-import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
-import type { UpgradeDrop, UpgradeRefusal } from "./upgrade-refusal.ts";
+import { mapClauseToChecks } from "./clause-checks.ts";
+import type { UpgradeDrop, UpgradeRefusal, UpgradeRefusals } from "./upgrade-refusal.ts";
+import type { VersionOneContent } from "./version-one-clauses.ts";
 
 export type SettingsMappingRequest = {
   readonly selection: ConsumerSelectionFile;
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 };
 
 export type MappedSettings = {
@@ -54,7 +61,7 @@ const mapChoiceToState = (request: {
       outcome: "failed",
       error: {
         kind: "no-engine-on-mechanism",
-        check: checkAddressOf({ check }),
+        check: mapCheckToAddressText({ check }),
         mechanism: choice.mechanism,
       },
     };
@@ -65,7 +72,7 @@ const mapChoiceToState = (request: {
         outcome: "failed",
         error: {
           kind: "two-engines-on-mechanism",
-          check: checkAddressOf({ check }),
+          check: mapCheckToAddressText({ check }),
           mechanism: choice.mechanism,
           engines: engines.map(({ name }) => name),
         },
@@ -77,15 +84,18 @@ const createListedAddress = (request: {
   readonly check: CheckAddress;
 }): ListedAddress => ({
   ruleSet: request.clause.ruleSet,
-  check: checkAddressOf({ check: request.check }),
+  check: mapCheckToAddressText({ check: request.check }),
 });
 
-const listingOf = (request: {
-  readonly clauseChecks: ClauseChecks;
+const mapClauseToListing = (request: {
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
   readonly clause: ClauseAddress;
   readonly choice: ClauseChoice;
 }): ClauseListing => {
-  const checks = mapClauseToChecks(request);
+  const checks = mapClauseToChecks({
+    clauseChecks: request.versionOne.clauseChecks,
+    clause: request.clause,
+  });
   if (checks.length === 0) {
     return {
       clause: request.clause,
@@ -121,16 +131,15 @@ const renamedValuesOf = (request: { readonly values: ClauseSettingValues }): Cla
     ]),
   );
 
-const givenSettingsOf = (request: {
+const mapSelectionToGivenSettings = (request: {
   readonly selection: ConsumerSelectionFile;
-  readonly listings: readonly ClauseListing[];
+  readonly listings: ClauseIndex<ClauseListing>;
 }): readonly GivenCheckSettings[] =>
-  request.selection.clauseSettings.flatMap(([clause, values]) =>
-    (
-      request.listings.find(
-        (listing) => sameClauseAddress({ left: listing.clause, right: clause }) === "same",
-      )?.listed ?? []
-    ).map(({ address }) => ({ address, values: renamedValuesOf({ values }) })),
+  readClauseEntries({ index: request.selection.clauseSettings }).flatMap(({ clause, values }) =>
+    (readClauseEntry({ index: request.listings, clause })?.listed ?? []).map(({ address }) => ({
+      address,
+      values: renamedValuesOf({ values }),
+    })),
   );
 
 const whyChainDropsOf = (request: {
@@ -140,20 +149,20 @@ const whyChainDropsOf = (request: {
     ? [{ kind: "file-exception-why-chains", value: "optional" }]
     : [];
 
-export const mappedSettings = (
+export const mapSelectionToCheckSettings = (
   request: SettingsMappingRequest,
-): Result<MappedSettings, readonly UpgradeRefusal[]> => {
+): Result<MappedSettings, UpgradeRefusals> => {
   const { selection } = request;
-  const listings = selection.clauses.map(([clause, choice]) =>
-    listingOf({
-      clauseChecks: request.clauseChecks,
+  const listings = readClauseEntries({ index: selection.clauses }).map(({ clause, choice }) =>
+    mapClauseToListing({
+      versionOne: request.versionOne,
       clause,
       choice,
     }),
   );
-  const refusals = listings.flatMap((listing) => listing.refusals);
-  if (refusals.length > 0) {
-    return { outcome: "failed", error: refusals };
+  const [refusal, ...refusals] = listings.flatMap((listing) => listing.refusals);
+  if (refusal !== undefined) {
+    return { outcome: "failed", error: [refusal, ...refusals] };
   }
   return {
     outcome: "ok",
@@ -162,7 +171,10 @@ export const mappedSettings = (
         exclude: selection.exclude,
         ruleSets: selection.ruleSets.map(([name, location]) => ({ name, location })),
         checks: listings.flatMap((listing) => listing.listed),
-        checkSettings: givenSettingsOf({ selection, listings }),
+        checkSettings: mapSelectionToGivenSettings({
+          selection,
+          listings: createMemberClauseIndex({ members: listings }),
+        }),
         forfeiture: selection.assessment.forfeiture,
         forfeitureOverrides: [],
         reportOutput: reportOutputOfVersionOne({ output: selection.reportOutput }),

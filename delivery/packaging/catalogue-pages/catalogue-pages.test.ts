@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
+import { createMemberClauseIndex } from "../../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
@@ -22,10 +23,6 @@ const PRINCIPLE_FACTS = {
   path: "rules/principles/one-place-decides.json",
   text: "{}",
 };
-
-const README = { path: "rules/README.md", text: "# Rules\n\nNo item.\n" };
-
-const OUTSIDE_RULES = { path: "docs/principles/elsewhere.md", text: "Not an item." };
 
 const NO_ENGINES: EngineBindingsRepository = { read: () => ({ outcome: "ok", value: new Map() }) };
 
@@ -75,13 +72,39 @@ const ITEM_FILES = [
   CHECK_FACTS,
 ];
 
+const ITEM_PAGES = [
+  {
+    path: "rules/principles.md",
+    text: expect.stringMatching(
+      /\n## One place decides\n\n- \*\*Must hold:\*\* One decision, one unit\.\n/u,
+    ),
+  },
+  { path: "rules/rules.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+  {
+    path: "rules/cases.md",
+    text: expect.stringMatching(
+      /\n## One place decides\n[^#]*\n\| Does one job \| One place decides \|/u,
+    ),
+  },
+  { path: "rules/typescript/recipes.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+  {
+    path: "rules/typescript/symptoms.md",
+    text: expect.stringMatching(
+      /\n## World\n\n### Ambient randomness\n.*\[random-call\]\(symptoms\/ambient-randomness\/random-call\.md\)/su,
+    ),
+  },
+];
+
 describe("createCataloguePages", () => {
   it("renders the six pages from the item files under rules and the version 1 names", () => {
+    const readme = { path: "rules/README.md", text: "# Rules\n\nNo item.\n" };
+    const outsideRules = { path: "docs/principles/elsewhere.md", text: "Not an item." };
+
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
-      files: [NAMES, README, PRINCIPLE_PAGE, PRINCIPLE_FACTS, OUTSIDE_RULES],
+      files: [NAMES, readme, PRINCIPLE_PAGE, PRINCIPLE_FACTS, outsideRules],
     });
 
     expect(pages).toEqual({
@@ -89,13 +112,15 @@ describe("createCataloguePages", () => {
       value: [
         {
           path: "rules/principles.md",
-          text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit.\n\n- **Rules under it:** none. The principle decides.\n",
+          text: expect.stringMatching(
+            /\n## One place decides\n\n- \*\*Must hold:\*\* One decision, one unit\.\n/u,
+          ),
         },
-        { path: "rules/rules.md", text: "# Rules\n" },
-        { path: "rules/cases.md", text: "# Cases\n" },
-        { path: "rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" },
-        { path: "rules/typescript/symptoms.md", text: "# Symptoms in TypeScript\n" },
-        { path: "rules/typescript/checks.md", text: "# Checks in TypeScript\n" },
+        { path: "rules/rules.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/cases.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/typescript/recipes.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/typescript/symptoms.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/typescript/checks.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
       ],
     });
   });
@@ -113,17 +138,13 @@ describe("createCataloguePages", () => {
       files: [NAMES, ...ITEM_FILES],
     });
 
-    expect(pages).toMatchObject({
+    expect(pages).toEqual({
       outcome: "ok",
       value: [
-        {},
-        {},
-        {},
-        {},
-        {},
+        ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
-          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Engines:** `walker`\n",
+          text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`walker`[^\n]*\n$/u),
         },
       ],
     });
@@ -139,18 +160,17 @@ describe("createCataloguePages", () => {
           error: {
             kind: "file-malformed",
             path: "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
-            detail: "ambient-randomness#random-call: no anchor",
+            detail: { kind: "unconverted", text: "ambient-randomness#random-call: no anchor" },
           },
         }),
       },
       files: [NAMES, ...ITEM_FILES],
     });
 
-    expect(pages).toMatchObject({
+    expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringContaining(
-        "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
-      ),
+      error:
+        "load failure: file-malformed /package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json ambient-randomness#random-call: no anchor\n",
     });
   });
 
@@ -176,6 +196,16 @@ describe("createCataloguePages", () => {
       path: NAMES.path,
       text: '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["ambient-randomness#random-call"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
     };
+    const namedClauses = createMemberClauseIndex({
+      members: [
+        {
+          kind: "mechanical",
+          clause: testBody.value,
+          checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
+          anchor: { kind: "file" },
+        },
+      ],
+    });
 
     const pages = createCataloguePages({
       path: PATH,
@@ -187,23 +217,10 @@ describe("createCataloguePages", () => {
     expect(pages).toEqual({
       outcome: "ok",
       value: [
-        {
-          path: "rules/principles.md",
-          text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit.\n\n- **Rules under it:** none. The principle decides.\n",
-        },
-        { path: "rules/rules.md", text: "# Rules\n" },
-        {
-          path: "rules/cases.md",
-          text: "# Cases\n\n## One place decides\n\n| Case | Owes | What to do |\n|---|---|---|\n| Does one job | One place decides |  |\n",
-        },
-        { path: "rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" },
-        {
-          path: "rules/typescript/symptoms.md",
-          text: "# Symptoms in TypeScript\n\n## World\n\n### Ambient randomness\n\n- **Seen:** A call.\n- **May indicate:** Does one job → One place decides.\n- **Breach usually sits:** in the unit.\n- **Seen by:** syntax.\n- **Check today:** reuse.\n- **Checks:** [random-call](symptoms/ambient-randomness/random-call.md).\n",
-        },
+        ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
-          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
+          text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`a-math-call`[^\n]*\n$/u),
         },
       ],
     });
@@ -211,14 +228,7 @@ describe("createCataloguePages", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBody.value],
-        namedClauses: [
-          {
-            kind: "mechanical",
-            clause: testBody.value,
-            checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
-            anchor: { kind: "file" },
-          },
-        ],
+        namedClauses,
         clauseOfCheck: new Map([["ambient-randomness#random-call", testBody.value]]),
         formatsOfToday: {},
       },
@@ -243,12 +253,13 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "ok",
-      value: expect.arrayContaining([
+      value: [
+        ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
-          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
+          text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`a-math-call`[^\n]*\n$/u),
         },
-      ]),
+      ],
     });
     expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({
       symptom: "ambient-randomness",
@@ -264,7 +275,11 @@ describe("createCataloguePages", () => {
         read: () => ({ outcome: "ok", value: [] }),
         readCheckForms: () => ({
           outcome: "failed",
-          error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
+          error: {
+            kind: "file-malformed",
+            path: "/package/piece.json",
+            detail: { kind: "unconverted", text: "no anchor" },
+          },
         }),
       },
       files: [NAMES, ...ITEM_FILES],
@@ -283,7 +298,11 @@ describe("createCataloguePages", () => {
       clauses: {
         read: () => ({
           outcome: "failed",
-          error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
+          error: {
+            kind: "file-malformed",
+            path: "/package/piece.json",
+            detail: { kind: "unconverted", text: "no anchor" },
+          },
         }),
         readCheckForms: () => ({ outcome: "ok", value: [] }),
       },
@@ -293,6 +312,49 @@ describe("createCataloguePages", () => {
     expect(pages).toEqual({
       outcome: "failed",
       error: "load failure: file-malformed /package/piece.json no anchor\n",
+    });
+  });
+
+  it("fails naming the version 1 names and the clause they list twice", () => {
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [
+        {
+          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          text: '{ "version": 1, "clauses": [{ "clause": "CD-1#first", "sight": { "kind": "outside-the-cases" }, "checks": [] }, { "clause": "CD-1#first", "sight": { "kind": "outside-the-cases" }, "checks": [] }], "recordKinds": {} }',
+        },
+        PRINCIPLE_PAGE,
+        PRINCIPLE_FACTS,
+      ],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^load failure: file-malformed src\/infrastructure\/disciplines-file\/version-one-names\.json ✖ CD-1#first\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("fails naming the version 1 names when they are not JSON", () => {
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [
+        { path: "src/infrastructure/disciplines-file/version-one-names.json", text: "{" },
+        PRINCIPLE_PAGE,
+        PRINCIPLE_FACTS,
+      ],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^load failure: file-malformed src\/infrastructure\/disciplines-file\/version-one-names\.json [^\n]+\n$/u,
+      ),
     });
   });
 
@@ -306,7 +368,9 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: "src/infrastructure/disciplines-file/version-one-names.json is not among the files",
+      error: expect.stringMatching(
+        /src\/infrastructure\/disciplines-file\/version-one-names\.json/u,
+      ),
     });
   });
 
@@ -320,8 +384,9 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "rules/principles/one-place-decides.md has no one-place-decides.json beside it to hold its facts",
+      error: expect.stringMatching(
+        /^rules\/principles\/one-place-decides\.md .*\bone-place-decides\.json\b/u,
+      ),
     });
   });
 
@@ -340,8 +405,7 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "rules/principles/one-place-decides.md holds its facts in a fenced json block; move them into the .json file beside it",
+      error: expect.stringMatching(/^rules\/principles\/one-place-decides\.md .*\bfenced\b/u),
     });
   });
 
@@ -355,8 +419,9 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "rules/principles/one-place-decides.json has no one-place-decides.md beside it to hold its title and prose",
+      error: expect.stringMatching(
+        /^rules\/principles\/one-place-decides\.json .*\bone-place-decides\.md\b/u,
+      ),
     });
   });
 });

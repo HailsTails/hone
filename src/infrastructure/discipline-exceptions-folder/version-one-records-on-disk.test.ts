@@ -9,7 +9,6 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { readRecordsOnDisk } from "./version-one-records-on-disk.ts";
 
 const listing = (entries: readonly DirectoryEntry[]): ReturnType<DirectoryPort["list"]> => ({
@@ -30,8 +29,6 @@ const SINGLE_FILE_PATH = { path: "/repo/discipline-exceptions.json" };
 const RECORDS_FOLDER_PATH = { path: "/repo/discipline-exceptions" };
 
 const REPO_ROOT = "/repo";
-
-const EXCEPTIONS_PATHS = ["discipline-exceptions.json", "discipline-exceptions"] as const;
 
 const read = (request: {
   readonly exists: Mock<FileTextPort["exists"]>;
@@ -60,12 +57,10 @@ describe("readRecordsOnDisk", () => {
   it("looks for the records file and folder at the paths it is handed", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["config/exceptions.json", "config/exceptions"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const exceptionsFile = createRepoPath("config/exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("config/exceptions");
+    assert(exceptionsFolder.outcome === "ok");
     const exists = singleFilePresent();
     const list = vi.fn<DirectoryPort["list"]>();
 
@@ -73,8 +68,8 @@ describe("readRecordsOnDisk", () => {
       exists,
       list,
       repoRoot: repoRoot.value,
-      exceptionsFile,
-      exceptionsFolder,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect({ onDisk, existsCalls: exists.mock.calls }).toEqual({
@@ -92,9 +87,10 @@ describe("readRecordsOnDisk", () => {
   it("holds nothing for a repository with no records file and no records folder", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: EXCEPTIONS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
     const exists = nothingPresent();
     const list = vi.fn<DirectoryPort["list"]>();
 
@@ -102,8 +98,8 @@ describe("readRecordsOnDisk", () => {
       exists,
       list,
       repoRoot: repoRoot.value,
-      exceptionsFile,
-      exceptionsFolder,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect({
@@ -127,9 +123,10 @@ describe("readRecordsOnDisk", () => {
   it("holds the single file at the repository root even when it lists no entries", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: EXCEPTIONS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
     const exists = singleFilePresent();
     const list = vi.fn<DirectoryPort["list"]>();
 
@@ -137,8 +134,8 @@ describe("readRecordsOnDisk", () => {
       exists,
       list,
       repoRoot: repoRoot.value,
-      exceptionsFile,
-      exceptionsFolder,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect({
@@ -158,9 +155,10 @@ describe("readRecordsOnDisk", () => {
   it("holds every json file under the records folder and every folder, an emptied kind folder and the records folder included, ignoring other files", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: EXCEPTIONS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
     const exists = recordsFolderPresent();
     const list = vi
       .fn<DirectoryPort["list"]>()
@@ -172,8 +170,8 @@ describe("readRecordsOnDisk", () => {
       exists,
       list,
       repoRoot: repoRoot.value,
-      exceptionsFile,
-      exceptionsFolder,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect({
@@ -205,9 +203,10 @@ describe("readRecordsOnDisk", () => {
   it("holds the records folder when every kind folder in it is empty and no file is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: EXCEPTIONS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
     const exists = recordsFolderPresent();
     const list = vi
       .fn<DirectoryPort["list"]>()
@@ -218,8 +217,8 @@ describe("readRecordsOnDisk", () => {
       exists,
       list,
       repoRoot: repoRoot.value,
-      exceptionsFile,
-      exceptionsFolder,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect({
@@ -239,26 +238,31 @@ describe("readRecordsOnDisk", () => {
   });
 
   it("fails as an unreadable file when the records folder cannot be listed", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, "/repo/discipline-exceptions"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, exceptions] = roots.value;
-    const paths = everyOk({ entries: EXCEPTIONS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const exceptions = createAbsoluteRoot("/repo/discipline-exceptions");
+    assert(exceptions.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
     const exists = recordsFolderPresent();
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
       error: {
         kind: "directory-unreadable",
-        path: exceptions,
+        path: exceptions.value,
         detail: "EACCES",
       },
     });
 
-    const records = read({ exists, list, repoRoot, exceptionsFile, exceptionsFolder });
+    const records = read({
+      exists,
+      list,
+      repoRoot: repoRoot.value,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
+    });
 
     expect({
       read: records,

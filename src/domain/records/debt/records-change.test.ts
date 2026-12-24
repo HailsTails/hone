@@ -1,15 +1,12 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import type { PruneOutcome } from "./prune-outcome.ts";
 import {
   mapPruneOutcomeToRecordsChange,
   mapRecordedDebtToRecordsChange,
 } from "./records-change.ts";
-
-const ORDER_AND_LEDGER = ["src/order.ts", "hone-records/debt/loop-keyword.json"] as const;
 
 const LOOP_DEBT = {
   kind: "debt",
@@ -25,15 +22,19 @@ const NOTHING_PRUNED = {
   debts: { removed: [], recounted: [], unraised: [] },
   records: [],
   excludes: [],
+  fixtures: [],
 } as const satisfies PruneOutcome;
 
 describe("mapRecordedDebtToRecordsChange", () => {
   it("says record-debt that wrote nothing unchanged the records", () => {
-    const paths = everyOk({ entries: ORDER_AND_LEDGER, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(ledger.outcome === "ok");
     const recorded = {
-      outcomes: [{ ...LOOP_KEYWORD, file: order, effect: "already-recorded", heldIn: ledger }],
+      outcomes: [
+        { ...LOOP_KEYWORD, file: order.value, effect: "already-recorded", heldIn: ledger.value },
+      ],
       moved: [],
       recounted: [],
     } as const;
@@ -58,12 +59,15 @@ describe("mapRecordedDebtToRecordsChange", () => {
   });
 
   it("says record-debt that wrote a repointed record changed the records", () => {
-    const paths = everyOk({ entries: ORDER_AND_LEDGER, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(ledger.outcome === "ok");
     const recorded = {
-      outcomes: [{ ...LOOP_KEYWORD, file: order, effect: "already-recorded", heldIn: ledger }],
-      moved: [{ place: { file: ledger, index: 0 }, file: order }],
+      outcomes: [
+        { ...LOOP_KEYWORD, file: order.value, effect: "already-recorded", heldIn: ledger.value },
+      ],
+      moved: [{ place: { file: ledger.value, index: 0 }, file: order.value }],
       recounted: [],
     } as const;
 
@@ -73,14 +77,21 @@ describe("mapRecordedDebtToRecordsChange", () => {
   });
 
   it("says record-debt that wrote a count changed the records", () => {
-    const paths = everyOk({ entries: ORDER_AND_LEDGER, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(ledger.outcome === "ok");
     const recorded = {
-      outcomes: [{ ...LOOP_KEYWORD, file: order, effect: "already-recorded", heldIn: ledger }],
+      outcomes: [
+        { ...LOOP_KEYWORD, file: order.value, effect: "already-recorded", heldIn: ledger.value },
+      ],
       moved: [],
       recounted: [
-        { place: { file: ledger, index: 0 }, debt: { ...LOOP_DEBT, file: order }, findings: 1 },
+        {
+          place: { file: ledger.value, index: 0 },
+          debt: { ...LOOP_DEBT, file: order.value },
+          findings: 1,
+        },
       ],
     } as const;
 
@@ -98,17 +109,18 @@ describe("mapPruneOutcomeToRecordsChange", () => {
   });
 
   it("says prune-debt that removed a debt changed the records", () => {
-    const paths = everyOk({ entries: ORDER_AND_LEDGER, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(ledger.outcome === "ok");
     const outcome = {
       ...NOTHING_PRUNED,
       debts: {
         ...NOTHING_PRUNED.debts,
         removed: [
           {
-            place: { file: ledger, index: 0 },
-            debt: { ...LOOP_DEBT, file: order },
+            place: { file: ledger.value, index: 0 },
+            debt: { ...LOOP_DEBT, file: order.value },
             reason: "paid",
           },
         ],
@@ -121,15 +133,20 @@ describe("mapPruneOutcomeToRecordsChange", () => {
   });
 
   it("says prune-debt that lowered a count changed the records", () => {
-    const paths = everyOk({ entries: ORDER_AND_LEDGER, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(ledger.outcome === "ok");
     const outcome = {
       ...NOTHING_PRUNED,
       debts: {
         ...NOTHING_PRUNED.debts,
         recounted: [
-          { place: { file: ledger, index: 0 }, debt: { ...LOOP_DEBT, file: order }, findings: 1 },
+          {
+            place: { file: ledger.value, index: 0 },
+            debt: { ...LOOP_DEBT, file: order.value },
+            findings: 1,
+          },
         ],
       },
     } as const;
@@ -140,14 +157,18 @@ describe("mapPruneOutcomeToRecordsChange", () => {
   });
 
   it("says prune-debt that removed a stale record changed the records", () => {
-    const paths = everyOk({ entries: ORDER_AND_LEDGER, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(ledger.outcome === "ok");
     const outcome = {
       ...NOTHING_PRUNED,
       records: [
         {
-          placed: { place: { file: ledger, index: 0 }, record: { ...LOOP_DEBT, file: order } },
+          placed: {
+            place: { file: ledger.value, index: 0 },
+            record: { ...LOOP_DEBT, file: order.value },
+          },
           reason: "credited-nothing",
         },
       ],
@@ -162,6 +183,14 @@ describe("mapPruneOutcomeToRecordsChange", () => {
     const generated = createRepoPath("src/generated");
     assert(generated.outcome === "ok");
     const outcome = { ...NOTHING_PRUNED, excludes: [generated.value] } as const;
+
+    const change = mapPruneOutcomeToRecordsChange(outcome);
+
+    expect(change).toBe("changed");
+  });
+
+  it("says prune-debt that removed a fixtures entry changed the records", () => {
+    const outcome = { ...NOTHING_PRUNED, fixtures: ["test-data"] } as const;
 
     const change = mapPruneOutcomeToRecordsChange(outcome);
 

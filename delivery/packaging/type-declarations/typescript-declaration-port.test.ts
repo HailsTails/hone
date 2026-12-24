@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import {
   defaultTypeScriptPeers,
@@ -6,6 +6,7 @@ import {
 } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
 import {
   createDefaultTypeScriptDeclarationPort,
+  createTypeScriptDeclarationPort,
   publishedDeclarationText,
 } from "./typescript-declaration-port.ts";
 
@@ -16,97 +17,49 @@ const port = createDefaultTypeScriptDeclarationPort();
 const emitted = (request: { readonly entryPoints: readonly string[] }) =>
   port.emit({ sourceRoot: REPO_ROOT, entryPoints: request.entryPoints });
 
-const ENTRIES_EMITTED_TOGETHER = emitted({
-  entryPoints: [
-    "src/domain/runner/piece-failure-types.ts",
-    "src/domain/repository/repo-path-types.ts",
-    "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts",
-    "src/domain/repository/branded.ts",
-  ],
-});
-
 describe("the TypeScript declaration port, emitting in memory with the repository's own TypeScript and tsconfig (CD-47: nothing is spawned or written)", () => {
-  it("emits a declaration per source module the entries import, and nothing else, without diagnostics", async () => {
-    const entriesEmit = await ENTRIES_EMITTED_TOGETHER;
-    assert(entriesEmit.outcome === "ok");
-
-    expect(entriesEmit.value.diagnostics).toEqual([]);
-    expect(entriesEmit.value.declarations).toMatchObject([
-      { path: "src/domain/repository/branded.d.ts", specifiers: [], refusals: [] },
-      {
-        path: "src/domain/repository/repo-path-types.d.ts",
-        specifiers: ["./branded.js"],
-        refusals: [],
-      },
-      {
-        path: "src/domain/runner/piece-failure-types.d.ts",
-        specifiers: ["../repository/repo-path-types.js"],
-        refusals: [],
-      },
-      {
-        path: "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.d.ts",
-        specifiers: ["typescript"],
-        refusals: [],
-      },
-    ]);
-  });
-
-  it("rewrites relative .ts specifiers to the .js form a published declaration resolves from", async () => {
-    await expect(ENTRIES_EMITTED_TOGETHER).resolves.toMatchObject({
-      outcome: "ok",
-      value: {
-        declarations: expect.arrayContaining([
-          expect.objectContaining({
-            path: "src/domain/repository/repo-path-types.d.ts",
-            text: expect.stringContaining('from "./branded.js"'),
-          }),
-        ]),
-      },
+  it("emits a declaration per source module the entries import, and nothing else, with .js specifiers, values, type aliases and private unique symbols kept", async () => {
+    const entriesEmit = await emitted({
+      entryPoints: [
+        "src/domain/repository/exclusion.ts",
+        "src/domain/repository/repo-path-types.ts",
+        "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts",
+        "src/domain/repository/branded.ts",
+      ],
     });
-  });
 
-  it("keeps the exported values of a module it was handed as an entry", async () => {
-    await expect(ENTRIES_EMITTED_TOGETHER).resolves.toMatchObject({
+    expect(entriesEmit).toEqual({
       outcome: "ok",
       value: {
-        declarations: expect.arrayContaining([
-          expect.objectContaining({
+        diagnostics: [],
+        declarations: [
+          {
+            path: "src/domain/repository/branded.d.ts",
+            specifiers: [],
+            refusals: [],
+            text: expect.stringContaining("declare const brandName: unique symbol;"),
+          },
+          {
+            path: "src/domain/repository/exclusion.d.ts",
+            specifiers: ["./repo-path-types.js"],
+            refusals: [],
+            text: expect.stringContaining('from "./repo-path-types.js"'),
+          },
+          {
+            path: "src/domain/repository/repo-path-types.d.ts",
+            specifiers: ["./branded.js"],
+            refusals: [],
+            text: expect.stringContaining('from "./branded.js"'),
+          },
+          {
             path: "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.d.ts",
             specifiers: ["typescript"],
-            text: expect.stringContaining(
-              "export declare const defaultTypeScriptModules: TypeScriptModules;",
-            ),
             refusals: [],
-          }),
-        ]),
-      },
-    });
-  });
-
-  it("keeps the module's type aliases", async () => {
-    await expect(ENTRIES_EMITTED_TOGETHER).resolves.toMatchObject({
-      outcome: "ok",
-      value: {
-        declarations: expect.arrayContaining([
-          expect.objectContaining({
-            path: "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.d.ts",
-            text: expect.stringContaining("export type SyntaxApi = typeof typescript;"),
-          }),
-        ]),
-      },
-    });
-  });
-
-  it("keeps a module-private unique symbol a type depends on", async () => {
-    await expect(ENTRIES_EMITTED_TOGETHER).resolves.toMatchObject({
-      outcome: "ok",
-      value: {
-        declarations: expect.arrayContaining([
-          expect.objectContaining({
-            path: "src/domain/repository/branded.d.ts",
-            text: expect.stringContaining("declare const brandName: unique symbol;"),
-          }),
-        ]),
+            text: expect.stringMatching(
+              /^(?=[\s\S]*export declare const defaultTypeScriptModules: TypeScriptModules;)(?=[\s\S]*export type SyntaxApi = typeof typescript;)/u,
+            ),
+          },
+        ],
       },
     });
   });
@@ -114,9 +67,36 @@ describe("the TypeScript declaration port, emitting in memory with the repositor
   it("reports a diagnostic for an entry that does not exist", async () => {
     const emission = emitted({ entryPoints: ["src/domain/repository/missing.ts"] });
 
-    await expect(emission).resolves.toMatchObject({
+    await expect(emission).resolves.toEqual({
       outcome: "ok",
-      value: { diagnostics: [expect.stringContaining("missing.ts")] },
+      value: { diagnostics: [expect.stringContaining("missing.ts")], declarations: [] },
+    });
+  });
+});
+
+describe("the TypeScript declaration port when TypeScript cannot be loaded", () => {
+  it("names each failure on its own line", async () => {
+    const load = vi
+      .fn<Parameters<typeof createTypeScriptDeclarationPort>[0]["load"]>()
+      .mockResolvedValue({
+        outcome: "failed",
+        error: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "plugin-conflict", detail: "two plugins named acme" },
+        ],
+      });
+
+    const emission = await createTypeScriptDeclarationPort({ load }).emit({
+      sourceRoot: REPO_ROOT,
+      entryPoints: [],
+    });
+
+    expect(emission).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "declarations-failed",
+        detail: expect.stringMatching(/^[^\n]*\btool-failed\n[^\n]*\bplugin-conflict$/u),
+      },
     });
   });
 });
@@ -169,7 +149,7 @@ describe("publishedDeclarationText, over declaration text parsed and printed wit
         "export type LayerRoleCount = typeof LAYER_ROLES.length;\n",
     });
 
-    expect(declarationText).toMatchObject({
+    expect(declarationText).toEqual({
       text: "export {};\n",
       refusals: [namesDroppedValue, namesDroppedValue],
     });
@@ -318,24 +298,30 @@ describe("publishedDeclarationText, for an entry declaration", () => {
   });
 });
 
-describe("the TypeScript declaration port, emitting a public entry that exports values", () => {
+describe("the TypeScript declaration port, emitting an entry that exports values", () => {
   it("keeps the entry's values and leaves out the values of what it imports", async () => {
-    const emit = await emitted({ entryPoints: ["src/walker.ts"] });
-    expect(emit).toMatchObject({
+    const emit = await emitted({
+      entryPoints: ["src/infrastructure/engines/walker/runner/pieces/code-text.ts"],
+    });
+
+    expect(emit).toEqual({
       outcome: "ok",
       value: {
         diagnostics: [],
-        declarations: expect.arrayContaining([
-          expect.objectContaining({
-            path: "src/walker.d.ts",
-            text: expect.stringContaining("export declare const mapFileToFolderScope: (request: {"),
+        declarations: [
+          {
+            path: "src/infrastructure/engines/walker/runner/pieces/code-text.d.ts",
+            specifiers: ["../toolchain/typescript-parse.js"],
             refusals: [],
-          }),
-          expect.objectContaining({
+            text: expect.stringContaining("export declare const createCodeLines: (request: {"),
+          },
+          {
             path: "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.d.ts",
+            specifiers: ["typescript"],
+            refusals: [],
             text: expect.not.stringContaining("defaultTypeScriptModules"),
-          }),
-        ]),
+          },
+        ],
       },
     });
   });

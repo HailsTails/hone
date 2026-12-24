@@ -18,7 +18,6 @@ import type {
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
 import { createDebtSites, siteAddressText } from "./debt-sites.ts";
 
@@ -313,7 +312,6 @@ const WALKER_RUN = {
   mechanism: AUDIT,
   nativeExceptions: [],
   coverableKinds: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
 };
 
@@ -497,16 +495,18 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("marks a finding outside the projection only when its engine names the folder", () => {
-    const paths = everyOk({
-      entries: ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [adaptersFolder, srcFolder, webhookFile, orderFile] = paths.value;
-    const unprojected = { folder: adaptersFolder, selectionFolder: srcFolder };
+    const adaptersFolder = createRepoPath("src/adapters");
+    assert(adaptersFolder.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const unprojected = { folder: adaptersFolder.value, selectionFolder: srcFolder.value };
     const findings: readonly CheckFinding[] = [
-      { ...CAST_FINDING, file: webhookFile },
-      { ...CLOCK_FINDING, file: orderFile },
+      { ...CAST_FINDING, file: webhookFile.value },
+      { ...CLOCK_FINDING, file: orderFile.value },
     ];
 
     const sites = createDebtSites({
@@ -518,7 +518,6 @@ describe("the debt a run's unanswered findings call for", () => {
           mechanism: CAST_FINDING.mechanism,
           nativeExceptions: [],
           coverableKinds: [],
-          nestedConfigurations: [unprojected.selectionFolder],
           unprojectedFolders: [unprojected],
         },
       ],
@@ -529,7 +528,7 @@ describe("the debt a run's unanswered findings call for", () => {
       {
         ruleSet: TOOL_RULE_SET,
         address: "claimed-type#cast-expressions",
-        file: webhookFile,
+        file: webhookFile.value,
         origin: "finding",
         findings: 1,
         unprojected: { ...unprojected, mechanism: CAST_FINDING.mechanism },
@@ -537,7 +536,7 @@ describe("the debt a run's unanswered findings call for", () => {
       {
         ruleSet: TOOL_RULE_SET,
         address: "date-used-directly#clock-sources",
-        file: orderFile,
+        file: orderFile.value,
         origin: "finding",
         findings: 1,
       },

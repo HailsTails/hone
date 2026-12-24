@@ -20,7 +20,7 @@ const BRANCH_BINDING = {
   settings: {},
   pieceRoot: "/repo/branch-in-a-test/test-body",
   anchor: { kind: "file" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 describe("createFlaggedFormsPort", () => {
@@ -32,7 +32,6 @@ describe("createFlaggedFormsPort", () => {
     const blockRun = {
       projection: "none",
       slices: [],
-      nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
       hits: [
@@ -80,7 +79,7 @@ describe("createFlaggedFormsPort", () => {
       ...BRANCH_BINDING,
       ruleSet: "hone",
       engine: "eslint",
-      checkOptions: { kind: "none" },
+      checkOptions: { kind: "piece" },
     } satisfies Omit<LintCheckBinding, "edition">;
     const otherCheckBinding = {
       ...BRANCH_BINDING,
@@ -97,7 +96,7 @@ describe("createFlaggedFormsPort", () => {
     const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "broken" },
+      error: [{ kind: "tool-failed", detail: "broken" }],
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
@@ -117,11 +116,22 @@ describe("createFlaggedFormsPort", () => {
       ],
     });
 
-    const [call] = run.mock.calls;
-    assert.isDefined(call);
-
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(call[0].bindings).toEqual([newest]);
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: "/repo",
+      installRoot: "/repo",
+      files: ["examples/block.test.ts"],
+      trackedPaths: ["examples/block.test.ts"],
+      uncheckedPaths: [],
+      bindings: [newest],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
+      generated: [],
+      fixtures: [],
+      readChangedFiles: expect.any(Function),
+    });
   });
 
   it("runs the walker over the block written beside the repository root", async () => {
@@ -132,7 +142,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "broken" },
+      error: [{ kind: "tool-failed", detail: "broken" }],
     });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/recipe-example.test.ts"),
@@ -183,7 +193,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "broken" },
+      error: [{ kind: "tool-failed", detail: "broken" }],
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
@@ -205,14 +215,17 @@ describe("createFlaggedFormsPort", () => {
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
-  it("fails with the kind of the walker's failure", async () => {
+  it("names each failure of the walker's run on its own line", async () => {
     const blockFile = createRepoPath("examples/block.test.ts");
     assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
     assert(tenthEdition.outcome === "ok");
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "broken" },
+      error: [
+        { kind: "tool-failed", detail: "broken" },
+        { kind: "plugin-conflict", detail: "two plugins named acme" },
+      ],
     });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/recipe-example.test.ts"),
@@ -232,7 +245,7 @@ describe("createFlaggedFormsPort", () => {
 
     expect(named).toEqual({
       outcome: "failed",
-      error: "the walker run failed: tool-failed",
+      error: "the walker run failed: tool-failed\nthe walker run failed: plugin-conflict",
     });
   });
 });

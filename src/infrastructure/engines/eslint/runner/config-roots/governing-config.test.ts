@@ -5,7 +5,6 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type {
@@ -182,14 +181,12 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
 
 describe("cachedGoverningIgnores", () => {
   it("asks each governing config about each path once and reuses the answer", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, PACKAGE_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, packageFolder] = roots.value;
-    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot };
-    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot.value };
+    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const fixturesBad = createRepoPath("fixtures/bad");
     assert(fixturesBad.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
@@ -299,20 +296,18 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
 
 describe("brokenConfigVerdict for a broken config below an intermediate config", () => {
   it("asks the intermediate config with paths relative to its own folder and stops when it ignores both", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, PACKAGE_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, packageFolder] = roots.value;
-    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const packageFixtureFile = createRepoPath(PACKAGE_FIXTURE_FILE);
     assert(packageFixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("ignored");
     const query = createPackageFixtureTeam();
 
     const verdict = await brokenConfigVerdict({
-      lookup: createLookup({ query, governingIgnoreOf, repoRoot }),
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
       file: packageFixtureFile.value,
     });
@@ -328,14 +323,12 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
   });
 
   it("asks the root config about the intermediate config's folder when the intermediate config does not ignore the broken one's", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, PACKAGE_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, packageFolder] = roots.value;
-    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot };
-    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot.value };
+    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const packageFixtureFile = createRepoPath(PACKAGE_FIXTURE_FILE);
     assert(packageFixtureFile.outcome === "ok");
     const governingIgnoreOf = vi
@@ -346,7 +339,7 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
     const query = createPackageFixtureTeam();
 
     const verdict = await brokenConfigVerdict({
-      lookup: createLookup({ query, governingIgnoreOf, repoRoot }),
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
       file: packageFixtureFile.value,
     });

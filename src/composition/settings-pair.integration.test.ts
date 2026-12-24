@@ -9,18 +9,18 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-records-folder/records-wire.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
 
-const RUNNER_ENGINES = runnerEnginesOver({ runnerModuleOf: runnerModuleAt });
+const RUNNER_ENGINES = createRunnerEngines({ runnerModuleOf: runnerModuleAt });
 
 const path = createDefaultPathPort({});
 
@@ -264,7 +264,7 @@ const VERSION_TWO_SELECTED = [
       engine: "walker",
       ...CLOCK_SOURCES_PIECE,
       forms: {},
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TWO_EDITIONS,
   },
@@ -277,7 +277,7 @@ const VERSION_TWO_SELECTED = [
       ...CAST_EXPRESSIONS_PIECE,
       forms: {},
       conventions: ["generated"],
-      checkSettings: {},
+      settingValues: {},
       findingSpecificsFrom: { "target-type": "2" },
     },
     editions: TWO_EDITIONS,
@@ -295,7 +295,7 @@ const VERSION_TWO_SELECTED = [
       },
       forms: {},
       conventions: ["generated"],
-      checkSettings: {},
+      settingValues: {},
     },
     editions: ONE_EDITION,
   },
@@ -307,7 +307,9 @@ const VERSION_TWO_SELECTED = [
       engine: "walker",
       ...COMMENTS_DIRECTIVES_PIECE,
       forms: {},
-      checkSettings: TRACKER_SETTINGS,
+      settingValues: {
+        trackerPatterns: { kind: "pattern-list", value: [/^\(spec-\d+\)$/] },
+      },
     },
     editions: ONE_EDITION,
   },
@@ -319,7 +321,7 @@ const VERSION_TWO_SELECTED = [
       engine: "walker",
       ...IMPORT_BOUNDARIES_PIECE,
       forms: {},
-      checkSettings: CONFINED_SETTINGS,
+      settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["uuid"] } },
     },
     editions: TWO_EDITIONS,
   },
@@ -332,7 +334,7 @@ const VERSION_TWO_SELECTED = [
       ...TEST_BODY_LOGIC_PIECE,
       scope: "tests",
       forms: TEST_BODY_FORMS,
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TEST_BODY_EDITIONS,
   },
@@ -345,7 +347,7 @@ const VERSION_TWO_SELECTED = [
       ...TEST_BODY_LOGIC_PIECE,
       scope: "tests",
       forms: TEST_BODY_FORMS,
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TEST_BODY_EDITIONS,
   },
@@ -358,7 +360,7 @@ const VERSION_TWO_SELECTED = [
       ...TEST_BODY_LOGIC_PIECE,
       scope: "tests",
       forms: TEST_BODY_FORMS,
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TEST_BODY_EDITIONS,
   },
@@ -371,7 +373,7 @@ const VERSION_TWO_SELECTED = [
       ...TEST_BODY_LOGIC_PIECE,
       scope: "tests",
       forms: TEST_BODY_FORMS,
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TEST_BODY_EDITIONS,
   },
@@ -384,7 +386,7 @@ const VERSION_TWO_SELECTED = [
       ...TEST_BODY_LOGIC_PIECE,
       scope: "tests",
       forms: TEST_BODY_FORMS,
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TEST_BODY_EDITIONS,
   },
@@ -397,7 +399,7 @@ const VERSION_TWO_SELECTED = [
       ...TEST_BODY_LOGIC_PIECE,
       scope: "tests",
       forms: TEST_BODY_FORMS,
-      checkSettings: {},
+      settingValues: {},
     },
     editions: TEST_BODY_EDITIONS,
   },
@@ -486,7 +488,7 @@ const AVAILABLE_CHECKS = [
   {
     position: 1,
     name: "stub-implementation",
-    engines: [{ name: "walker" }],
+    engines: [{ name: "walker" }, { name: "eslint" }],
   },
   {
     position: 2,
@@ -496,7 +498,7 @@ const AVAILABLE_CHECKS = [
   {
     position: 3,
     name: "throw-statement",
-    engines: [{ name: "walker" }],
+    engines: [{ name: "walker" }, { name: "eslint" }],
   },
 ];
 
@@ -911,8 +913,11 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const available = settings.value.available[position];
       assert.isDefined(available);
+      const check = settings.value.content.check(available);
+
+      assert(check.outcome === "ok");
       expect(available.name).toBe(name);
-      expect(available.engines).toEqual(engines);
+      expect(check.value.engines).toEqual(engines);
     },
   );
 

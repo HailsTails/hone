@@ -15,7 +15,7 @@ import type {
   VersionOneReadOf,
 } from "../../application/ports/records/version-one-reading.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
-import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { TeamNameMissing } from "../../application/ports/upgrade/plan-refusal.ts";
 import type { ProofCarriedOver } from "../../application/ports/upgrade/proof-outcome.ts";
@@ -34,14 +34,18 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type ToolUpgradeCatalogue,
+  type UpgradeCatalogue,
+} from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
@@ -59,15 +63,6 @@ import {
 
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
-const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
-
-const DEFAULT_FILES = [
-  "hone-records",
-  "hone.config.json",
-  "disciplines.eslint.mjs",
-  "vendor",
-  "disciplines.json",
-] as const;
 
 const TEAM_FILES = [
   "acme",
@@ -122,7 +117,13 @@ const commandOver = (request: {
 const PORTS: UpgradePorts = {
   recordsReader: { recordsReadingOf: vi.fn() },
   boundCatalogueOf: vi.fn(),
-  settingsFormat: { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() },
+  settingsFormat: {
+    fileOf: vi.fn(),
+    mapSettingsToDocument: vi.fn(),
+    mapDocumentToText: vi.fn(),
+    readLayersObjectForm: vi.fn(),
+    mapLayersToDocument: vi.fn(),
+  },
   settingsSourcesOf: vi.fn(),
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
@@ -132,7 +133,7 @@ const PORTS: UpgradePorts = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  loadFailureDetail: vi.fn(),
+  mapLoadFailureToDetail: vi.fn(),
   recordsEditor: {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
@@ -153,15 +154,17 @@ const createVersionOneRead = (request: {
     selection: {
       version: 1,
       ruleSets: [],
-      clauses: [],
+      clauses: createMemberClauseIndex({ members: [] }),
       exclude: [request.exclude],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
+    stated: [],
+    layoutText: "{}",
     heads: [],
   },
   versionOneFiles: {
@@ -230,6 +233,11 @@ const FOUND_TREE_SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
+const TOOL_CATALOGUE: ToolUpgradeCatalogue = {
+  catalogue: FOUND_TREE_CATALOGUE,
+  versionOneClauses: createMemberClauseIndex({ members: [] }),
+};
+
 const EMPTY_TREE_REACH = {
   stages: {
     catalogue: () => ({ outcome: "ok", value: FOUND_TREE_CATALOGUE }),
@@ -252,6 +260,7 @@ const EMPTY_TREE_REACH = {
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -272,6 +281,7 @@ const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [excluded],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -307,9 +317,9 @@ const createUpgradeInput = ({
     recordsFolder: paths.recordsFolder,
     runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
     settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-    excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
-    catalogues: () => ({ outcome: "ok", value: [] }),
-    externalCataloguesOf: () => ({ outcome: "ok", value: [] }),
+    settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
+    readToolCatalogue: () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
+    readTeamCatalogues: () => ({ outcome: "ok", value: [] }),
     versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
     createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>(),
     importsRewriterOf: vi
@@ -413,18 +423,32 @@ const PROOF_CARRIED = { outcome: "ok", value: EMPTY_PROOF } as const;
 
 describe("runUpgrade", () => {
   it("stops on the run settings' load failure and lists no tracked files", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const git = createListingGit({ tracked: TRACKED });
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         git,
         runSettingsOf: vi
           .fn<RunSettingsOf>()
@@ -440,12 +464,20 @@ describe("runUpgrade", () => {
   });
 
   it("stops on a git failure when the tracked files cannot be listed", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const git = createListingGit({
       tracked: {
         outcome: "failed",
@@ -455,8 +487,14 @@ describe("runUpgrade", () => {
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         git,
       }),
     );
@@ -465,25 +503,42 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         stopped: "load-failed",
-        failure: { kind: "git-failed", detail: "git ls-files: not a git repository" },
+        failure: {
+          kind: "git-failed",
+          detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+        },
       },
     });
   });
 
-  it("stops on the shipped catalogues' load failure and reads no records", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+  it("stops on the shipped catalogue's load failure and reads no records", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const recordsOnDiskOf = vi.fn<RecordsOnDiskOf>();
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        readToolCatalogue: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         recordsOnDiskOf,
       }),
     );
@@ -496,12 +551,20 @@ describe("runUpgrade", () => {
   });
 
   it("refuses when the version 1 records cannot be read", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const recordsOnDiskOf = vi.fn<RecordsOnDiskOf>().mockReturnValue({
       outcome: "ok",
       value: { files: [], folders: [], root: { kind: "repository" } },
@@ -513,8 +576,14 @@ describe("runUpgrade", () => {
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         recordsOnDiskOf,
         versionOneReadOf,
       }),
@@ -530,18 +599,32 @@ describe("runUpgrade", () => {
   });
 
   it("stops on a team rule set's load failure before the proof", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         proofOf,
       }),
@@ -555,12 +638,20 @@ describe("runUpgrade", () => {
   });
 
   it("stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
@@ -568,15 +659,19 @@ describe("runUpgrade", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const edition = firstEdition.value;
-    const team = everyOk({
-      entries: [...TEAM_FILES, "acme/mechanisms/audit/ACME-1", "console.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile, pieceFolder, pieceModule] = team.value;
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
+    const pieceFolder = createRepoPath("acme/mechanisms/audit/ACME-1");
+    assert(pieceFolder.outcome === "ok");
+    const pieceModule = createRepoPath("console.ts");
+    assert(pieceModule.outcome === "ok");
     const piecedLayout = createConsoleLayout({
       acme: acme.value,
-      team: { folder, names, versionOneFile },
+      team: { folder: folder.value, names: names.value, versionOneFile: versionOneFile.value },
       console: consoleClause.value,
       pieces: [
         {
@@ -584,9 +679,9 @@ describe("runUpgrade", () => {
           settings: { module: "console.ts" },
           checkSettings: {},
           editions: { declared: [edition], default: edition, latest: edition },
-          folder: pieceFolder,
-          module: pieceModule,
-          files: [{ file: pieceModule, text: "export const check = {};\n" }],
+          folder: pieceFolder.value,
+          module: pieceModule.value,
+          files: [{ file: pieceModule.value, text: "export const check = {};\n" }],
         },
       ],
     });
@@ -594,8 +689,14 @@ describe("runUpgrade", () => {
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
         importsRewriterOf: vi
           .fn<UpgradeInput["importsRewriterOf"]>()
@@ -616,28 +717,49 @@ describe("runUpgrade", () => {
     assert(acme.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
     assert(consoleClause.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
     const importsRewriterOf = vi.fn<UpgradeInput["importsRewriterOf"]>();
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         versionOneTeamLayoutsOf: () => ({
           outcome: "ok",
           value: [
             createConsoleLayout({
               acme: acme.value,
-              team: { folder, names, versionOneFile },
+              team: {
+                folder: folder.value,
+                names: names.value,
+                versionOneFile: versionOneFile.value,
+              },
               console: consoleClause.value,
               pieces: [],
             }),
@@ -675,12 +797,20 @@ describe("runUpgrade", () => {
 
   describe("reading mentions once the proof is decided", () => {
     it("reads every tracked file, the version 1 exclude included, and returns what they mention when the proof is ok", async () => {
-      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-      assert(files.outcome === "ok");
-      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const projectionFile = createRepoPath("disciplines.eslint.mjs");
+      assert(projectionFile.outcome === "ok");
+      const vendor = createRepoPath("vendor");
+      assert(vendor.outcome === "ok");
+      const versionOneSettings = createRepoPath("disciplines.json");
+      assert(versionOneSettings.outcome === "ok");
       const tracked = everyOk({
         entries: ["package.json", "vendor/x.md"] as const,
         resolve: createRepoPath,
@@ -700,8 +830,14 @@ describe("runUpgrade", () => {
 
       const upgrade = await runUpgrade(
         createUpgradeInput({
-          located: { repoRoot, installRoot },
-          paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+          located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+          paths: {
+            recordsFolder: recordsFolder.value,
+            settingsFile: settingsFile.value,
+            projectionFile: projectionFile.value,
+            vendor: vendor.value,
+            versionOneSettings: versionOneSettings.value,
+          },
           git,
           command: { ...command, fileText: { ...command.fileText, read } },
           proofOf,
@@ -726,12 +862,20 @@ describe("runUpgrade", () => {
     });
 
     it("reads no tracked file when the proof is refused", async () => {
-      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-      assert(files.outcome === "ok");
-      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const projectionFile = createRepoPath("disciplines.eslint.mjs");
+      assert(projectionFile.outcome === "ok");
+      const vendor = createRepoPath("vendor");
+      assert(vendor.outcome === "ok");
+      const versionOneSettings = createRepoPath("disciplines.json");
+      assert(versionOneSettings.outcome === "ok");
       const packageJson = createRepoPath("package.json");
       assert(packageJson.outcome === "ok");
       const git = createListingGit({ tracked: { outcome: "ok", value: [packageJson.value] } });
@@ -749,8 +893,14 @@ describe("runUpgrade", () => {
 
       const upgrade = await runUpgrade(
         createUpgradeInput({
-          located: { repoRoot, installRoot },
-          paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+          located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+          paths: {
+            recordsFolder: recordsFolder.value,
+            settingsFile: settingsFile.value,
+            projectionFile: projectionFile.value,
+            vendor: vendor.value,
+            versionOneSettings: versionOneSettings.value,
+          },
           git,
           command: { ...command, fileText: { ...command.fileText, read } },
           proofOf,
@@ -773,32 +923,37 @@ describe("runUpgrade", () => {
     });
   });
   describe("the proof's effects", () => {
-    const EFFECT_ROOTS = [
-      REPO_ROOT,
-      INSTALL_ROOT,
-      "/repo/hone-records",
-      "/repo/hone.config.json",
-    ] as const;
-
     const OK = { outcome: "ok", value: undefined } as const;
 
     const ORACLE_FAILED = {
       outcome: "failed",
       error: {
         kind: "oracle-failed",
-        failure: { kind: "version-one-run-failed", detail: "x" },
+        failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         unrestored: [],
         removedByVersionOne: [],
       },
     } as const;
 
     it("applies each kind of effect through the ports the upgrade was given", async () => {
-      const roots = everyOk({ entries: EFFECT_ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot, folder, file] = roots.value;
-      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-      assert(files.outcome === "ok");
-      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
+      const folder = createAbsoluteRoot("/repo/hone-records");
+      assert(folder.outcome === "ok");
+      const file = createAbsoluteRoot("/repo/hone.config.json");
+      assert(file.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const projectionFile = createRepoPath("disciplines.eslint.mjs");
+      assert(projectionFile.outcome === "ok");
+      const vendor = createRepoPath("vendor");
+      assert(vendor.outcome === "ok");
+      const versionOneSettings = createRepoPath("disciplines.json");
+      assert(versionOneSettings.outcome === "ok");
       const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(OK);
@@ -810,8 +965,14 @@ describe("runUpgrade", () => {
 
       await runUpgrade(
         createUpgradeInput({
-          located: { repoRoot, installRoot },
-          paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+          located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+          paths: {
+            recordsFolder: recordsFolder.value,
+            settingsFile: settingsFile.value,
+            projectionFile: projectionFile.value,
+            vendor: vendor.value,
+            versionOneSettings: versionOneSettings.value,
+          },
           command: { ...command, fileText: { ...command.fileText, write } },
           ports: {
             ...PORTS,
@@ -828,11 +989,11 @@ describe("runUpgrade", () => {
       const [proofRequest] = proofRequestCall;
       proofRequest.effects.apply({
         effects: [
-          { kind: "create-directory", path: folder },
-          { kind: "create-file", path: file, text: "settings" },
-          { kind: "replace-file", path: file, text: "new", original: "old" },
-          { kind: "remove-file", path: file },
-          { kind: "remove-directory-if-empty", path: folder },
+          { kind: "create-directory", path: folder.value },
+          { kind: "create-file", path: file.value, text: "settings" },
+          { kind: "replace-file", path: file.value, text: "new", original: "old" },
+          { kind: "remove-file", path: file.value },
+          { kind: "remove-directory-if-empty", path: folder.value },
         ],
       });
 
@@ -844,22 +1005,34 @@ describe("runUpgrade", () => {
         list.mock.calls,
         removeEmpty.mock.calls,
       ]).toEqual([
-        [[{ path: folder }]],
-        [[{ path: file, text: "settings" }]],
-        [[{ path: file, text: "new" }]],
-        [[{ path: file }]],
-        [[{ path: folder }]],
-        [[{ path: folder }]],
+        [[{ path: folder.value }]],
+        [[{ path: file.value, text: "settings" }]],
+        [[{ path: file.value, text: "new" }]],
+        [[{ path: file.value }]],
+        [[{ path: folder.value }]],
+        [[{ path: folder.value }]],
       ]);
     });
 
     it("undoes each kind of write through the ports the upgrade was given", async () => {
-      const roots = everyOk({ entries: EFFECT_ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot, folder, file] = roots.value;
-      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-      assert(files.outcome === "ok");
-      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
+      const folder = createAbsoluteRoot("/repo/hone-records");
+      assert(folder.outcome === "ok");
+      const file = createAbsoluteRoot("/repo/hone.config.json");
+      assert(file.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const projectionFile = createRepoPath("disciplines.eslint.mjs");
+      assert(projectionFile.outcome === "ok");
+      const vendor = createRepoPath("vendor");
+      assert(vendor.outcome === "ok");
+      const versionOneSettings = createRepoPath("disciplines.json");
+      assert(versionOneSettings.outcome === "ok");
       const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK);
@@ -868,8 +1041,14 @@ describe("runUpgrade", () => {
 
       await runUpgrade(
         createUpgradeInput({
-          located: { repoRoot, installRoot },
-          paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+          located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+          paths: {
+            recordsFolder: recordsFolder.value,
+            settingsFile: settingsFile.value,
+            projectionFile: projectionFile.value,
+            vendor: vendor.value,
+            versionOneSettings: versionOneSettings.value,
+          },
           command: { ...command, fileText: { ...command.fileText, write } },
           ports: { ...PORTS, fileRemoval: { remove }, directoryRemoval: { removeEmpty } },
           proofOf,
@@ -881,44 +1060,109 @@ describe("runUpgrade", () => {
 
       const undo = proofRequest.effects.undo({
         writes: [
-          { kind: "file-replaced", path: file, original: "old" },
-          { kind: "file-created", path: file },
-          { kind: "directory-created", path: folder },
+          { kind: "file-replaced", path: file.value, original: "old" },
+          { kind: "file-created", path: file.value },
+          { kind: "directory-created", path: folder.value },
         ],
       });
 
       expect(undo).toEqual([]);
       expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
-        [[{ path: file, text: "old" }]],
-        [[{ path: file }]],
-        [[{ path: folder }]],
+        [[{ path: file.value, text: "old" }]],
+        [[{ path: file.value }]],
+        [[{ path: folder.value }]],
       ]);
     });
   });
 
+  it("hands the version 1 projection port the version 1 projection file", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const versionOneProjectionOf = vi
+      .fn<UpgradePorts["versionOneProjectionOf"]>()
+      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
+
+    await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        command: {
+          ...command,
+          selectionRepositoryOf: () => ({
+            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+          }),
+        },
+        ports: { ...PORTS, versionOneProjectionOf },
+        proofOf: vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
+          outcome: "failed",
+          error: {
+            kind: "unplaceable-path",
+            file: vendor.value,
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        }),
+      }),
+    );
+    const [[{ projectionFile: handed }]] = versionOneProjectionOf.mock.calls;
+
+    expect(handed).toEqual(projectionFile.value);
+  });
+
   it("records what version 1's own project writes through the ports the upgrade was given, for the proof to put back", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
     const projection = createAbsoluteRoot("/repo/disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
-    const unplaced = createRepoPath("a");
-    assert(unplaced.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
       .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
-    const proofOf = createRefusedProof(unplaced.value);
+    const proofOf = createRefusedProof(vendor.value);
     await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         command: {
           ...command,
           fileText: { read: vi.fn(), exists: () => "absent", write },
@@ -926,7 +1170,7 @@ describe("runUpgrade", () => {
             read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
           }),
         },
-        ports: { ...PORTS, versionOneProjectionOf, loadFailureDetail: () => "selection is absent" },
+        ports: { ...PORTS, versionOneProjectionOf },
         proofOf,
       }),
     );
@@ -945,19 +1189,27 @@ describe("runUpgrade", () => {
       removed: [],
       outcome: {
         outcome: "failed",
-        error: { kind: "project-failed", detail: "selection is absent" },
+        error: { kind: "project-failed", failure: SELECTION_ABSENT },
       },
     });
     expect(write.mock.calls).toEqual([[{ path: projection.value, text: "projected" }]]);
   });
 
   it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
     const unplaced = createRepoPath("a");
     assert(unplaced.outcome === "ok");
@@ -966,8 +1218,14 @@ describe("runUpgrade", () => {
 
     await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         command: {
           ...command,
           selectionRepositoryOf: () => ({
@@ -979,7 +1237,6 @@ describe("runUpgrade", () => {
           versionOneProjectionOf: vi
             .fn<UpgradePorts["versionOneProjectionOf"]>()
             .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo }),
-          loadFailureDetail: () => "selection is absent",
         },
         proofOf,
       }),
@@ -989,27 +1246,41 @@ describe("runUpgrade", () => {
     const [proofRequest] = proofRequestCall;
 
     const mapped = await proofRequest.mapVersionOneImports({
-      file: projectionFile,
+      file: projectionFile.value,
       text: "export default [];\n",
     });
 
-    expect(mapped).toEqual({ outcome: "failed", error: { detail: "selection is absent" } });
+    expect(mapped).toEqual({ outcome: "failed", error: SELECTION_ABSENT });
     expect(mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
   it("fails the version 2 run with the found tree's own load failure", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const layout = createTeamLayout({ acme: acme.value, team: { folder, names, versionOneFile } });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
+    const layout = createTeamLayout({
+      acme: acme.value,
+      team: { folder: folder.value, names: names.value, versionOneFile: versionOneFile.value },
+    });
     const written = createRepoPath("hone.eslint.d.mts");
     assert(written.outcome === "ok");
     const proofRunsOf = vi.fn<ProofRunsOf>();
@@ -1022,8 +1293,14 @@ describe("runUpgrade", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: { ...PORTS, entryKind: { kindOf } },
       createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
@@ -1052,16 +1329,30 @@ describe("runUpgrade", () => {
   it("hands the version 2 run the upgrade's own report pointers", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const layout = createTeamLayout({ acme: acme.value, team: { folder, names, versionOneFile } });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
+    const layout = createTeamLayout({
+      acme: acme.value,
+      team: { folder: folder.value, names: names.value, versionOneFile: versionOneFile.value },
+    });
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
     kindOf.mockReturnValueOnce("absent");
@@ -1072,8 +1363,14 @@ describe("runUpgrade", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: { ...PORTS, entryKind: { kindOf } },
       createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
@@ -1097,16 +1394,30 @@ describe("runUpgrade", () => {
   it("reaches the found tree for the version 2 run with the team layout's and the proof's writes", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const layout = createTeamLayout({ acme: acme.value, team: { folder, names, versionOneFile } });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
+    const layout = createTeamLayout({
+      acme: acme.value,
+      team: { folder: folder.value, names: names.value, versionOneFile: versionOneFile.value },
+    });
     const written = createRepoPath("hone.eslint.d.mts");
     assert(written.outcome === "ok");
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
@@ -1118,8 +1429,14 @@ describe("runUpgrade", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: { ...PORTS, entryKind: { kindOf } },
       createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
@@ -1143,27 +1460,32 @@ describe("runUpgrade", () => {
   });
 
   it("hands the proof the records folder it is given", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "config/records",
-        "hone.config.json",
-        "disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
 
     await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
         proofOf,
       }),
     );
@@ -1175,19 +1497,82 @@ describe("runUpgrade", () => {
     expect(proofInput.recordsFolder).toBe("config/records");
   });
 
+  it("hands the proof the upgrade content of Hone's catalogue and the team catalogues read after writing the team layout", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const hone = createCheckCatalogue("hone");
+    const teamClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(teamClause.outcome === "ok");
+    const team: UpgradeCatalogue = {
+      ...createCheckCatalogue({ name: acme.value }),
+      versionOneClauses: createMemberClauseIndex({
+        members: [{ clause: teamClause.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+      }),
+    };
+    const expected = createVersionOneContent({ tool: hone, teams: [team] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+
+    await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        readToolCatalogue: () => ({ outcome: "ok", value: hone }),
+        readTeamCatalogues: () => ({ outcome: "ok", value: [team] }),
+        proofOf,
+      }),
+    );
+    const [[proofInput]] = proofOf.mock.calls;
+
+    expect(proofInput.versionOne).toEqual(expected);
+  });
+
   it("fails the record commands' projection with the found tree's own load failure", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const layout = createTeamLayout({ acme: acme.value, team: { folder, names, versionOneFile } });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
+    const layout = createTeamLayout({
+      acme: acme.value,
+      team: { folder: folder.value, names: names.value, versionOneFile: versionOneFile.value },
+    });
     const written = createRepoPath("hone.eslint.d.mts");
     assert(written.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
@@ -1200,8 +1585,14 @@ describe("runUpgrade", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: { ...PORTS, entryKind: { kindOf } },
       createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
@@ -1234,16 +1625,30 @@ describe("runUpgrade", () => {
   it("reaches the found tree for the record commands' projection with the team layout's and the proof's writes", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const layout = createTeamLayout({ acme: acme.value, team: { folder, names, versionOneFile } });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const names = createRepoPath("acme/version-two-names.json");
+    assert(names.outcome === "ok");
+    const versionOneFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(versionOneFile.outcome === "ok");
+    const layout = createTeamLayout({
+      acme: acme.value,
+      team: { folder: folder.value, names: names.value, versionOneFile: versionOneFile.value },
+    });
     const written = createRepoPath("hone.eslint.d.mts");
     assert(written.outcome === "ok");
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
@@ -1255,8 +1660,14 @@ describe("runUpgrade", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: { ...PORTS, entryKind: { kindOf } },
       createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
@@ -1280,25 +1691,30 @@ describe("runUpgrade", () => {
   });
 
   it("hands the proof the settings file it was given, apart from the version 1 projection file", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "packages/a/disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       proofOf,
     });
 
@@ -1307,33 +1723,38 @@ describe("runUpgrade", () => {
     assert.isDefined(proofCall);
     const [proof] = proofCall;
 
-    expect(proof.settingsFile).toBe(settingsFile);
+    expect(proof.settingsFile).toBe(settingsFile.value);
   });
 
   it("writes the settings edit prune-debt makes to the settings file it was given, apart from the version 1 projection file", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       settingsText: { read: () => ({ outcome: "ok", value: "{}" }), write: vi.fn() },
-      excludeEntriesEditor: { remove: () => '{ "exclude": [] }' },
+      settingsListEditor: { remove: () => '{ "exclude": [] }' },
       foundTreeReach: () => createUnmatchedExcludeReach(dist.value),
       proofOf,
     });
@@ -1352,24 +1773,38 @@ describe("runUpgrade", () => {
   });
 
   it("edits the settings text it was given when prune-debt removes an exclude entry", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
-    const remove = vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue("{}");
+    const remove = vi.fn<SettingsListEditor["remove"]>().mockReturnValue("{}");
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       settingsText: {
         read: () => ({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
         write: vi.fn(),
       },
-      excludeEntriesEditor: { remove },
+      settingsListEditor: { remove },
       foundTreeReach: () => createUnmatchedExcludeReach(dist.value),
       proofOf,
     });
@@ -1381,29 +1816,36 @@ describe("runUpgrade", () => {
 
     await proof.recordCommands.pruneDebt({ written: [] });
 
-    expect(remove.mock.calls).toEqual([[{ text: '{ "exclude": ["dist"] }', entries: ["dist"] }]]);
+    expect(remove.mock.calls).toEqual([
+      [{ text: '{ "exclude": ["dist"] }', removals: { exclude: ["dist"], fixtures: [] } }],
+    ]);
   });
 
   it("hands the version 1 check the projection file it was given, apart from the settings file", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "packages/a/disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
     });
 
     const beforeInput = createUpgradeBeforeInput({
@@ -1412,26 +1854,94 @@ describe("runUpgrade", () => {
       prepared: {
         check: {
           ...command,
-          repoRoot,
-          installRoot,
+          repoRoot: repoRoot.value,
+          installRoot: installRoot.value,
           moduleExtension: ".ts",
           assessment: { forfeiture: "this-run" },
           selectionRepository: { read: vi.fn() },
           exceptionRepository: { read: vi.fn() },
         },
-        read: createVersionOneRead({ exclude: vendor, settings: versionOneSettings }),
-        catalogues: [],
+        read: createVersionOneRead({ exclude: vendor.value, settings: versionOneSettings.value }),
+        tool: TOOL_CATALOGUE,
         trackedPaths: [],
       },
+      versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
     });
 
-    expect(beforeInput.projectionFile).toBe(projectionFile);
+    expect(beforeInput.projectionFile).toBe(projectionFile.value);
+  });
+
+  it("hands the version 1 check the upgrade content, and its settings sources the record kinds Hone's catalogue in it gives", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const settingsSourcesOf = vi.fn<UpgradePorts["settingsSourcesOf"]>();
+    const input = createUpgradeInput({
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
+      ports: { ...PORTS, settingsSourcesOf },
+    });
+    const tool: ToolUpgradeCatalogue = {
+      catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
+    };
+    const versionOne = createVersionOneContent({ tool, teams: [] });
+
+    const beforeInput = createUpgradeBeforeInput({
+      ...input,
+      projectionFileText: command.fileText,
+      prepared: {
+        check: {
+          ...command,
+          repoRoot: repoRoot.value,
+          installRoot: installRoot.value,
+          moduleExtension: ".ts",
+          assessment: { forfeiture: "this-run" },
+          selectionRepository: { read: vi.fn() },
+          exceptionRepository: { read: vi.fn() },
+        },
+        read: createVersionOneRead({ exclude: vendor.value, settings: versionOneSettings.value }),
+        tool: TOOL_CATALOGUE,
+        trackedPaths: [],
+      },
+      versionOne,
+    });
+
+    expect(beforeInput.versionOne).toBe(versionOne);
+    expect(settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
+      fileText: input.command.fileText,
+      fileRemoval: PORTS.fileRemoval,
+      directory: PORTS.directory,
+      path: input.command.path,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      moduleExtension: ".ts",
+      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+    });
   });
 });
 
 const createCheckCatalogue = (ruleSet: UpgradeCatalogue["ruleSet"]): UpgradeCatalogue => ({
   ruleSet,
-  versionOneClauses: [],
+  versionOneClauses: createMemberClauseIndex({ members: [] }),
   catalogue: {
     ...FOUND_TREE_CATALOGUE,
     checks: [
@@ -1446,8 +1956,6 @@ const createCheckCatalogue = (ruleSet: UpgradeCatalogue["ruleSet"]): UpgradeCata
     ],
   },
 });
-
-const NAMES_CLAUSES = ["acme/ACME-1#console-calls", "acme/ACME-1#draft-calls"] as const;
 
 const NAMES_FILE = "acme/version-two-names.json";
 
@@ -1483,13 +1991,13 @@ const NAMES_LAYOUT = {
 const HANDED_SELECTION = {
   version: 1,
   ruleSets: [],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: ["vendor"],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "required",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 };
 
@@ -1505,130 +2013,167 @@ const DEBT_ONLY_CATALOGUE: UpgradeCatalogue["catalogue"] = {
   checks: [],
 };
 
-const SELECTION_ABSENT_STOP = {
-  outcome: "failed",
-  error: { stopped: "load-failed", failure: SELECTION_ABSENT },
-};
-
-const runUpgradeOverCatalogue = async (request: {
-  readonly catalogue: UpgradeCatalogue;
-  readonly located: Parameters<typeof createUpgradeInput>[0]["located"];
-  readonly paths: Parameters<typeof createUpgradeInput>[0]["paths"];
-}) => {
-  const { catalogue, ...rest } = request;
-  const versionOneTeamLayoutsOf = vi
-    .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
-    .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
-  const upgraded = await runUpgrade(
-    createUpgradeInput({
-      ...rest,
-      catalogues: () => ({ outcome: "ok", value: [catalogue] }),
-      versionOneTeamLayoutsOf,
-    }),
-  );
-  return { upgraded, versionOneTeamLayoutsOf };
-};
-
 describe("what the upgrade takes from Hone's own catalogue", () => {
   it("hands the team layouts the record kinds Hone's own catalogue gives", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const catalogue: UpgradeCatalogue = {
-      ruleSet: "hone",
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const tool: ToolUpgradeCatalogue = {
       catalogue: DEBT_ONLY_CATALOGUE,
-      versionOneClauses: [],
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
 
-    const ran = await runUpgradeOverCatalogue({
-      catalogue,
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-    });
+    const versionOneTeamLayoutsOf = vi
+      .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
+      .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
 
-    expect(ran.versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+    const upgraded = await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        readToolCatalogue: () => ({ outcome: "ok", value: tool }),
+        versionOneTeamLayoutsOf,
+      }),
+    );
+
+    expect(versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
       toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
     });
-    expect(ran.upgraded).toEqual(SELECTION_ABSENT_STOP);
+    expect(upgraded).toEqual({
+      outcome: "failed",
+      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+    });
   });
 
-  it("hands the team layouts no record kinds from a team's own catalogue", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const catalogue: UpgradeCatalogue = {
-      ruleSet: { name: acme.value },
+  it("reads the team catalogues after writing with the record kinds Hone's own catalogue gives", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const tool: ToolUpgradeCatalogue = {
       catalogue: DEBT_ONLY_CATALOGUE,
-      versionOneClauses: [],
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
+    const readTeamCatalogues = vi
+      .fn<UpgradeInput["readTeamCatalogues"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
 
-    const ran = await runUpgradeOverCatalogue({
-      catalogue,
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-    });
+    await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        readToolCatalogue: () => ({ outcome: "ok", value: tool }),
+        readTeamCatalogues,
+        proofOf: vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED),
+      }),
+    );
 
-    expect(ran.versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+    expect(readTeamCatalogues).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
-      toolRecordKinds: [],
+      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
     });
-    expect(ran.upgraded).toEqual(SELECTION_ABSENT_STOP);
   });
 
   it("refuses a team check named as one of Hone's own checks", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const clauses = everyOk({ entries: NAMES_CLAUSES, resolve: createClauseAddress });
-    assert(clauses.outcome === "ok");
-    const [consoleClause, draftClause] = clauses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const folders = everyOk({ entries: ["acme", NAMES_FILE] as const, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [folder, namesFile] = folders.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const namesFile = createRepoPath(NAMES_FILE);
+    assert(namesFile.outcome === "ok");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
     assert(consoleCalls.outcome === "ok");
     const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
     const missing: readonly TeamNameMissing[] = [
-      { missing: "own-check-name", clause: consoleClause, check: consoleCheck, namesFile },
-      { missing: "clause", clause: draftClause, namesFile },
-      { ...DIRECT_CONSOLE_MISSING, namesFile },
+      {
+        missing: "own-check-name",
+        clause: consoleClause.value,
+        check: consoleCheck,
+        namesFile: namesFile.value,
+      },
+      { missing: "clause", clause: draftClause.value, namesFile: namesFile.value },
+      { ...DIRECT_CONSOLE_MISSING, namesFile: namesFile.value },
     ];
     const layout: VersionOneTeamLayout = {
       ...NAMES_LAYOUT,
-      location: { location: "folder", path: folder },
-      namesFile,
+      location: { location: "folder", path: folder.value },
+      namesFile: namesFile.value,
       ruleSet: { name: acme.value },
       clauses: [
         {
           ...CONSOLE_TEAM_CLAUSE,
-          clause: consoleClause,
+          clause: consoleClause.value,
           naming: { ...CONSOLE_NAMING, check: consoleCheck },
         },
-        { ...DRAFT_TEAM_CLAUSE, clause: draftClause },
+        { ...DRAFT_TEAM_CLAUSE, clause: draftClause.value },
       ],
     };
 
     const upgraded = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue("hone")] }),
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        readToolCatalogue: () => ({ outcome: "ok", value: createCheckCatalogue("hone") }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1647,50 +2192,66 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     });
   });
 
-  it("does not count a team check its own catalogue names among Hone's checks", async () => {
+  it("doesn't refuse a team check as one of Hone's when Hone's catalogue holds no check of that name", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const clauses = everyOk({ entries: NAMES_CLAUSES, resolve: createClauseAddress });
-    assert(clauses.outcome === "ok");
-    const [consoleClause, draftClause] = clauses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const folders = everyOk({ entries: ["acme", NAMES_FILE] as const, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [folder, namesFile] = folders.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
+    const folder = createRepoPath("acme");
+    assert(folder.outcome === "ok");
+    const namesFile = createRepoPath(NAMES_FILE);
+    assert(namesFile.outcome === "ok");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
     assert(consoleCalls.outcome === "ok");
     const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
     const missing: readonly TeamNameMissing[] = [
-      { missing: "clause", clause: draftClause, namesFile },
-      { ...DIRECT_CONSOLE_MISSING, namesFile },
+      { missing: "clause", clause: draftClause.value, namesFile: namesFile.value },
+      { ...DIRECT_CONSOLE_MISSING, namesFile: namesFile.value },
     ];
     const layout: VersionOneTeamLayout = {
       ...NAMES_LAYOUT,
-      location: { location: "folder", path: folder },
-      namesFile,
+      location: { location: "folder", path: folder.value },
+      namesFile: namesFile.value,
       ruleSet: { name: acme.value },
       clauses: [
         {
           ...CONSOLE_TEAM_CLAUSE,
-          clause: consoleClause,
+          clause: consoleClause.value,
           naming: { ...CONSOLE_NAMING, check: consoleCheck },
         },
-        { ...DRAFT_TEAM_CLAUSE, clause: draftClause },
+        { ...DRAFT_TEAM_CLAUSE, clause: draftClause.value },
       ],
     };
 
     const upgraded = await runUpgrade(
       createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue({ name: acme.value })] }),
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+        paths: {
+          recordsFolder: recordsFolder.value,
+          settingsFile: settingsFile.value,
+          projectionFile: projectionFile.value,
+          vendor: vendor.value,
+          versionOneSettings: versionOneSettings.value,
+        },
+        readToolCatalogue: () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1751,7 +2312,6 @@ describe("the debt the record commands record", () => {
       selected: [
         {
           address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
-          check: LOOP_CHECK,
           exceptions: "allowed",
           binding: {
             address: LOOP_ADDRESS,
@@ -1759,7 +2319,7 @@ describe("the debt the record commands record", () => {
             engine: "walker",
             pieceRoot: "/install/loop",
             settings: {},
-            checkSettings: {},
+            settingValues: {},
             anchor: { kind: "file" },
             edition,
           },
@@ -1787,7 +2347,6 @@ describe("the debt the record commands record", () => {
     comparedOutputs: [],
     slices: [],
     measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
-    nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
   });
@@ -1808,6 +2367,7 @@ describe("the debt the record commands record", () => {
         value: {
           tree: { tracked: [request.loopFile], unchecked: [], declaredConfigRoots: [] },
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           nestedRepositories: [],
           fixtureFiles: [],
         },
@@ -1818,21 +2378,20 @@ describe("the debt the record commands record", () => {
   });
 
   it("records debt through the record commands in the records folder it is given", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "config/records",
-        "hone.config.json",
-        "disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const versionOneSettings = createRepoPath("disciplines.json");
+    assert(versionOneSettings.outcome === "ok");
     const loopFile = createRepoPath("src/loop.ts");
     assert(loopFile.outcome === "ok");
     const edition = createEdition("1");
@@ -1842,8 +2401,14 @@ describe("the debt the record commands record", () => {
       .mockReturnValue({ outcome: "ok", value: [] });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
     const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      paths: {
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+        projectionFile: projectionFile.value,
+        vendor: vendor.value,
+        versionOneSettings: versionOneSettings.value,
+      },
       ports: {
         ...PORTS,
         recordsEditor: {

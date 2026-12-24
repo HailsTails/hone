@@ -1,8 +1,8 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
-import { mapEntryToInstallRoot } from "../../../command-line/installation/install-root.ts";
 import { createDefaultFileRemovalPort } from "../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { installFormOf } from "../../../node/modules/install-layout.ts";
+import { mapEntryToInstallRoot } from "../../../node/modules/install-root.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
@@ -29,7 +29,7 @@ const peers = mapRootResolutionToToolchainLoad({
     }),
 });
 
-export const { namedChecksRunner, namedConfigurationRun, versionOneProjectionOver } =
+export const { namedChecksRunner, namedConfigurationRun, projectionSteps } =
   createEslintRunnerModule({
     toolchain: peers.then((loaded) =>
       loaded.outcome === "failed" ? loaded : loadEslintToolchain({ peers: loaded.value }),

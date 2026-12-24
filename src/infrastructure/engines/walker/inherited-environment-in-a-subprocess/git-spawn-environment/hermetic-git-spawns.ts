@@ -31,7 +31,7 @@ const mapLineToSpawnPlacement = (request: {
     : "outside-code";
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository }) => ({
+  createPreparedCheck: ({ bindings, repository }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {

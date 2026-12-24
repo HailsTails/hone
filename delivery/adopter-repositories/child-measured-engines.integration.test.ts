@@ -22,37 +22,52 @@ const TRACKED_TEXT = [
   "hone.eslint.mjs",
 ] as const;
 
+const createProjectedEngines = async (request: {
+  readonly folder: string;
+  readonly eslintConfig: string;
+}) => {
+  const fileText = createDefaultFileTextPort({});
+  const commands = createDefaultCommandRunPort();
+  const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
+  const repo = absolutePathSchema.parse(`${installRoot}/artefacts/${request.folder}`);
+  const cli: ProcessPort = {
+    arguments: ["project", "--repo", repo],
+    writeOut: vi.fn<ProcessPort["writeOut"]>(),
+    writeError: vi.fn<ProcessPort["writeError"]>(),
+    exitWith: vi.fn<ProcessPort["exitWith"]>(),
+  };
+  commands.run({ command: "git", arguments: ["init", "--quiet", repo], directory: installRoot });
+  fileText.write({
+    path: `${repo}/hone.config.json`,
+    text: '{"version":2,"ruleSets":{},"checks":{"claimed-type#non-null-assertions":"eslint"}}',
+  });
+  fileText.write({ path: `${repo}/eslint.config.mjs`, text: request.eslintConfig });
+  fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
+  await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
+  commands.run({
+    command: "git",
+    arguments: ["--git-dir", `${repo}/.git`, "--work-tree", repo, "add", "--all"],
+    directory: repo,
+  });
+  const execution = createDefaultMeasurementExecutionPort();
+  const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
+  return {
+    repo,
+    engines: createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" }),
+  };
+};
+
 describe("an engines stage measured in a child process", () => {
   it("measures a projection rewritten in the same process, past Node's module cache", async () => {
     const check = "claimed-type#non-null-assertions";
     const fileText = createDefaultFileTextPort({});
-    const commands = createDefaultCommandRunPort();
-    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
-    const repo = absolutePathSchema.parse(`${installRoot}/artefacts/child-measured-engines`);
-    const cli: ProcessPort = {
-      arguments: ["project", "--repo", repo],
-      writeOut: vi.fn<ProcessPort["writeOut"]>(),
-      writeError: vi.fn<ProcessPort["writeError"]>(),
-      exitWith: vi.fn<ProcessPort["exitWith"]>(),
-    };
+    const { repo, engines } = await createProjectedEngines({
+      folder: "child-measured-engines",
+      eslintConfig: 'export { default } from "./hone.eslint.mjs";',
+    });
     onTestFinished(() => {
-      createDefaultDirectoryTreePort({}).remove({ path: repo });
+      createDefaultDirectoryTreePort().remove({ path: repo });
     });
-    commands.run({ command: "git", arguments: ["init", "--quiet", repo], directory: installRoot });
-    fileText.write({
-      path: `${repo}/hone.config.json`,
-      text: `{"version":2,"ruleSets":{},"checks":{"${check}":"eslint"}}`,
-    });
-    fileText.write({
-      path: `${repo}/eslint.config.mjs`,
-      text: 'export { default } from "./hone.eslint.mjs";',
-    });
-    fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
-    await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
-    commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
-    const execution = createDefaultMeasurementExecutionPort();
-    const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
-    const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const tracked = everyOk({ entries: TRACKED_TEXT, resolve: createRepoPath });
     assert(tracked.outcome === "ok");
@@ -78,36 +93,14 @@ describe("an engines stage measured in a child process", () => {
   });
 
   it("decodes the measurement while the adopter's config prints to standard output", async () => {
-    const fileText = createDefaultFileTextPort({});
-    const commands = createDefaultCommandRunPort();
-    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
-    const repo = absolutePathSchema.parse(
-      `${installRoot}/artefacts/child-measured-engines-printing`,
-    );
-    const cli: ProcessPort = {
-      arguments: ["project", "--repo", repo],
-      writeOut: vi.fn<ProcessPort["writeOut"]>(),
-      writeError: vi.fn<ProcessPort["writeError"]>(),
-      exitWith: vi.fn<ProcessPort["exitWith"]>(),
-    };
+    const { repo, engines } = await createProjectedEngines({
+      folder: "child-measured-engines-printing",
+      eslintConfig:
+        'console.log("adopter config loaded");\nexport { default } from "./hone.eslint.mjs";',
+    });
     onTestFinished(() => {
-      createDefaultDirectoryTreePort({}).remove({ path: repo });
+      createDefaultDirectoryTreePort().remove({ path: repo });
     });
-    commands.run({ command: "git", arguments: ["init", "--quiet", repo], directory: installRoot });
-    fileText.write({
-      path: `${repo}/hone.config.json`,
-      text: '{"version":2,"ruleSets":{},"checks":{"claimed-type#non-null-assertions":"eslint"}}',
-    });
-    fileText.write({
-      path: `${repo}/eslint.config.mjs`,
-      text: 'console.log("adopter config loaded");\nexport { default } from "./hone.eslint.mjs";',
-    });
-    fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
-    await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
-    commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
-    const execution = createDefaultMeasurementExecutionPort();
-    const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
-    const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const tracked = everyOk({ entries: TRACKED_TEXT, resolve: createRepoPath });
     assert(tracked.outcome === "ok");
@@ -120,19 +113,34 @@ describe("an engines stage measured in a child process", () => {
       },
     });
 
-    expect(measured).toMatchObject({
+    expect(measured).toEqual({
       outcome: "ok",
       value: [
         {
+          mechanism: "eslint",
+          coverableKinds: ["config-override", "inline-disable"],
           hits: [
             {
               check: "claimed-type#non-null-assertions",
               file: "a.ts",
+              ruleSet: "hone",
               anchor: { line: 1, column: 34 },
               snippet: "export const a = (b: string[]) => b[0]!;",
             },
           ],
-          measured: [{ check: "claimed-type#non-null-assertions", file: "a.ts" }],
+          measured: [{ check: "claimed-type#non-null-assertions", file: "a.ts", ruleSet: "hone" }],
+          nativeExceptions: [],
+          projection: "current",
+          coverage: { kind: "scope-unavailable" },
+          comparedOutputs: [
+            "hone.eslint.mjs",
+            "hone.eslint.checks.mjs",
+            "hone.eslint.d.mts",
+            "hone.eslint.checks.d.mts",
+          ],
+          slices: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
         },
       ],
     });

@@ -40,5 +40,5 @@ export const createFileCreationPort = (options: {
   },
 });
 
-export const createDefaultFileCreationPort = (_options: Record<string, never>): FileCreationPort =>
+export const createDefaultFileCreationPort = (): FileCreationPort =>
   createFileCreationPort({ surface: { createExclusively: createFileExclusively } });

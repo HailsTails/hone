@@ -8,7 +8,7 @@ import type {
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
   type CheckAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import {
   type AnsweredByPlace,
@@ -18,7 +18,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { exclusionOf } from "../../../../../domain/repository/exclusion.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type {
   ProjectedFile,
   ProjectionEntry,
@@ -27,9 +27,18 @@ import type {
   ChecksProjectionProblem,
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+  type RunnerFailures,
+} from "../../../../../domain/runner/runner-failure.ts";
+import type { ProjectionState } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import {
+  SETTINGS_FILE_NAME,
+  type SettingsFileName,
+} from "../../../../../domain/settings/settings-file.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
   NamedChecksRunner,
@@ -38,18 +47,13 @@ import type {
   ProjectedRunMeasurement,
   ProjectedRunNames,
 } from "../../../protocol/checks/checks-runner-types.ts";
-import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
-import {
-  nestedVersionTwoFoldersOf,
-  SETTINGS_FILE_NAME,
-} from "../config-roots/checks-nested-repositories.ts";
 import {
   answeredWithin,
   type ChecksSlice,
   type ChecksSlices,
-  declarationPathOf,
+  createDeclarationPath,
   mapSliceToRootSpecifier,
-  slicesOf,
+  createChecksSlices,
 } from "../config-roots/checks-slices.ts";
 import {
   configLookupDeclaring,
@@ -59,22 +63,26 @@ import {
 import { cachedGoverningIgnores } from "../config-roots/governing-config.ts";
 import { findLeftOverProjectionFiles } from "../config-roots/projection-removals.ts";
 import {
-  nestedConfigurationFoldersOf,
-  unprojectedFoldersOf,
+  createNestedConfigurationFolders,
+  createUnprojectedFolders,
 } from "../config-roots/projection-slices.ts";
-import { conformedNamedCases, parsedPluginOf } from "../conformance/eslint-conform.ts";
+import { runConformOnChecks, parsedPluginOf } from "../conformance/eslint-conform.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
   eslintRuleIdsOf,
 } from "../hone-plugin/check-rule-id.ts";
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
-import { honePluginAt, honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
+import {
+  honePluginAt,
+  honePluginFailureText,
+  mapSelectionToReusedRules,
+} from "../hone-plugin/hone-plugin.ts";
 import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings.ts";
 import {
   MISNAMED_DISABLE_RULE,
   MISNAMED_DISABLE_RULE_ID,
-  misnamedDisableRule,
+  createMisnamedDisableRule,
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
@@ -84,9 +92,10 @@ import {
   type ProjectionRequest,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
-import { trackedNamedExceptionsOf } from "../native-exceptions/checks-tracked-exceptions.ts";
+import { readTrackedNamedExceptions } from "../native-exceptions/checks-tracked-exceptions.ts";
 import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
+import { createEslintBindings, type EslintBinding } from "../pieces/eslint-binding.ts";
 import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
@@ -97,7 +106,7 @@ import {
   mapRulesToNamespaceSources,
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
-import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
+import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   createChecksModuleText,
@@ -109,8 +118,9 @@ import {
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import {
   checksPluginImportOf,
-  type ProjectionFailure,
   createProjectedNamedChecks,
+  mapProjectedChecksToReusedSources,
+  mapProjectionFailureToRunnerFailure,
 } from "../projection/projected-checks.ts";
 import {
   type ChecksProjectionOutputs,
@@ -130,12 +140,7 @@ import type { QueryInstance } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
 import { checksRepositoryOver } from "./checks-repository.ts";
-import type {
-  ChecksRunFailure,
-  ChecksProjectionState,
-  SelectedNamedCheck,
-  VersionOneRuleId,
-} from "./checks-run-types.ts";
+import type { ChecksRunFailure, SelectedNamedCheck, VersionOneRuleId } from "./checks-run-types.ts";
 import { createSelectedNamedChecks } from "./checks-selection.ts";
 import {
   createIncludeProjectionInstructions,
@@ -144,7 +149,7 @@ import {
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 
-type MeasuredRun = Outcome<ProjectedRunMeasurement>;
+type MeasuredRun = Result<ProjectedRunMeasurement, RunnerFailures>;
 
 export type EslintChecksRunner = NamedChecksRunner<NamedEslintRunRequest>;
 
@@ -153,16 +158,13 @@ const measurementOf = (request: {
   readonly unappliedSlices?: readonly RepoPath[];
 }): MeasuredRun =>
   request.result.outcome === "failed"
-    ? request.result
+    ? mapFailureToFailures(request.result)
     : {
         outcome: "ok",
         value: { report: request.result.value, unappliedSlices: request.unappliedSlices ?? [] },
       };
 
-const NO_PROJECTION_REACH: Pick<
-  NamedChecksRunReport,
-  "nestedConfigurations" | "unprojectedFolders"
-> = {
+const NO_PROJECTION_REACH: ProjectionReach = {
   nestedConfigurations: [],
   unprojectedFolders: [],
 };
@@ -181,7 +183,7 @@ const reportAs = (request: {
   outcome: "ok",
   value: {
     ...NO_FINDINGS,
-    ...NO_PROJECTION_REACH,
+    unprojectedFolders: [],
     ...request.projection,
     slices: request.slices,
   },
@@ -194,33 +196,21 @@ const toolFailed = (request: {
   error: { kind: "tool-failed", detail: request.detail },
 });
 
-const projectionFailureOf = (request: { readonly failure: ProjectionFailure }): RunnerFailure => {
-  const { failure } = request;
-  switch (failure.kind) {
-    case "piece-invalid":
-      return failure;
-    case "check-unknown":
-      return {
-        kind: "tool-failed",
-        detail: `${failure.address} names no check that runs on ESLint`,
-      };
-  }
-};
-
 const toolChecksOf = (request: {
   readonly run: Pick<NamedEngineRunRequest, "checks">;
 }): readonly EngineCheck[] =>
-  (request.run.checks ?? []).filter(({ symptom }) => symptom.ruleSet === TOOL_RULE_SET);
+  (request.run.checks ?? []).filter(
+    ({ symptom }) => createRuleSetFacts(symptom).checks === "built-in",
+  );
 
-const versionOneRuleIdsOf = (
-  request: Pick<NamedEngineRunRequest, "bindings">,
-): readonly VersionOneRuleId[] => {
+const mapBindingsToVersionOneRuleIds = (request: {
+  readonly eslintBindings: readonly EslintBinding[];
+}): readonly VersionOneRuleId[] => {
   const namesByOldRule = Map.groupBy(
-    request.bindings.flatMap(({ address, settings, ruleSet }) => {
-      const parsed = eslintPieceSettingsSchema.safeParse(settings);
-      const names = checkNamesOf({ text: address });
-      if (!parsed.success || names === undefined || ruleSet !== TOOL_RULE_SET) return [];
-      const { pluginNamespace, rule } = parsed.data;
+    request.eslintBindings.flatMap(({ binding, settings }) => {
+      const names = mapTextToCheckNames({ text: binding.address });
+      if (names === undefined) return [];
+      const { pluginNamespace, rule } = settings;
       return [
         {
           ruleId: `${pluginNamespace}/${rule}`,
@@ -257,16 +247,15 @@ const lookupOf = (request: {
     declared: request.run.declaredConfigLookup,
   });
 
-const slicesOver = (request: {
+const createRunSlices = (request: {
   readonly run: NamedEngineRunRequest;
   readonly lookup: EslintConfigLookup;
   readonly configuration: RepoPath;
 }): ChecksSlices =>
-  slicesOf({
+  createChecksSlices({
     trackedPaths: request.run.trackedPaths,
     declared: request.run.declaredConfigRoots,
     lookup: request.lookup,
-    nestedRepositories: nestedVersionTwoFoldersOf({ trackedPaths: request.run.trackedPaths }),
     configuration: request.configuration,
   });
 
@@ -304,7 +293,7 @@ const loadedPlugin = (request: {
       ...request.plugin,
       rules: {
         ...request.plugin.rules,
-        [MISNAMED_DISABLE_RULE]: misnamedDisableRule({ checkRuleIds: request.checkRuleIds }),
+        [MISNAMED_DISABLE_RULE]: createMisnamedDisableRule({ checkRuleIds: request.checkRuleIds }),
       },
     },
   });
@@ -317,6 +306,7 @@ const loadedPlugin = (request: {
 
 const builtPlugin = async (request: {
   readonly run: NamedEngineRunRequest;
+  readonly projected: readonly ProjectedCheck[];
   readonly checkRuleIds: readonly string[];
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
@@ -329,7 +319,10 @@ const builtPlugin = async (request: {
     path: request.platform.path,
     modules: request.platform.modules,
     boundary: request.ports.eslint.boundary,
-    reusedRules: request.reusedRules,
+    reusedRulesFor: mapSelectionToReusedRules({
+      selectedRuleIds: new Set(request.projected.map(({ ruleId }) => ruleId)),
+      reusedRules: request.reusedRules,
+    }),
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -392,7 +385,7 @@ const createReusedPlugin = (request: {
       const reused = request.reusedRules.read({ reuses: plugin.reuses, rule });
       return reused.outcome === "failed"
         ? toolFailed({
-            detail: `the ${plugin.namespace} plugin reuses the rule ${rule}, which ${plugin.reuses} does not hold`,
+            detail: `the ${plugin.namespace} plugin cannot be built: ${mapReusedRuleFailureToText({ failure: reused.error })}`,
           })
         : { outcome: "ok", value: [rule, reused.value] };
     },
@@ -483,7 +476,7 @@ export type ProjectionStatus = {
 };
 
 const reportProjection = (request: {
-  readonly projection: ChecksProjectionState;
+  readonly projection: ProjectionState;
   readonly projectionFile: RepoPath;
   readonly judged: ProjectionMiss | undefined;
 }): ChecksRunProjection => {
@@ -571,7 +564,7 @@ const createChecksTypedFiles = (request: {
     typedFiles.configuration,
     typedFiles.checks,
     ...request.slices.packages.map((slice) =>
-      declarationPathOf({ slice, declaration: typedFiles.configuration }),
+      createDeclarationPath({ slice, declaration: typedFiles.configuration }),
     ),
   ];
 };
@@ -654,7 +647,7 @@ const buildExpectedDeclarations = (request: {
   const { declarationText } = request.boundary;
   const createDeclaration = (slice: ChecksSlice): ProjectedFile => ({
     kind: "write",
-    file: declarationPathOf({ slice, declaration }),
+    file: createDeclarationPath({ slice, declaration }),
     text: declarationText,
   });
   return [
@@ -846,7 +839,7 @@ const readTrackedExceptions = (
 ): Promise<Outcome<LintFindings["nativeExceptions"]>> => {
   const { run, ports } = request;
   const repository = ports.repositoryAt({ repoRoot: run.repoRoot });
-  return trackedNamedExceptionsOf({
+  return readTrackedNamedExceptions({
     packageScriptsAt: repository.packageScriptsAt,
     suppressionsAt: repository.suppressionsAt,
     trackedPaths: run.trackedPaths,
@@ -887,7 +880,7 @@ const createLintedReport = async (
           ],
           measured: findings.value.flatMap((found) => found.measured),
           inapplicable: [],
-          ...NO_PROJECTION_REACH,
+          unprojectedFolders: [],
           ...reportProjection({ ...request.status, judged: undefined }),
           slices: request.status.slices,
           misnamedRuleIds: findings.value.flatMap((found) => found.misnamedRuleIds),
@@ -897,7 +890,7 @@ const createLintedReport = async (
 
 const projectionWhenNotInEffect = (request: {
   readonly status: ProjectionStatus;
-}): ChecksProjectionState =>
+}): ProjectionState =>
   request.status.projection === "current" &&
   request.status.slices.every(
     (slice) => slice.state !== "out-of-date" && slice.state !== "left-over",
@@ -936,18 +929,26 @@ const createUnappliedPackageSlices = (request: {
   });
 };
 
-const createProjectionReach = (request: {
+type ProjectionReach = Pick<NamedChecksRunReport, "unprojectedFolders"> & {
+  readonly nestedConfigurations: readonly RepoPath[];
+};
+
+type ProjectionReachRequest = {
   readonly trackedPaths: readonly RepoPath[];
   readonly files: readonly RepoPath[];
-  readonly settingsFile: string;
+  readonly settingsFile: SettingsFileName;
   readonly lookup: EslintConfigLookup;
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
   readonly testFiles: TestFiles;
-}): Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders"> => {
+};
+
+type ProjectionReachRead = (request: ProjectionReachRequest) => ProjectionReach;
+
+const createProjectionReach: ProjectionReachRead = (request) => {
   if (request.lookup === "repository-root") return NO_PROJECTION_REACH;
-  const nestedConfigurations = nestedConfigurationFoldersOf(request).filter((folder) => {
+  const nestedConfigurations = createNestedConfigurationFolders(request).filter((folder) => {
     const checked = request.queried.checked.filter(
       ({ file }) => exclusionOf({ path: file, excluded: [folder] }) === "excluded",
     );
@@ -956,7 +957,7 @@ const createProjectionReach = (request: {
       createProjectionEffect({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
     );
   });
-  const unprojectedFolders = unprojectedFoldersOf(request);
+  const unprojectedFolders = createUnprojectedFolders(request);
   return { nestedConfigurations, unprojectedFolders };
 };
 
@@ -968,6 +969,7 @@ type QueriedRunRequest = Omit<
   readonly status: ProjectionStatus;
   readonly lookup: EslintConfigLookup;
   readonly names: ProjectedRunNames;
+  readonly readProjectionReach: ProjectionReachRead;
 };
 
 const queryFiles = (
@@ -991,12 +993,12 @@ const queryFiles = (
 
 const restrictReportToReach = (request: {
   readonly report: NamedChecksRunReport;
-  readonly reach: Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders">;
+  readonly reach: ProjectionReach;
 }): NamedChecksRunReport => {
   const withoutParentProjection = request.reach.unprojectedFolders.map(({ folder }) => folder);
   return {
     ...request.report,
-    ...request.reach,
+    unprojectedFolders: request.reach.unprojectedFolders,
     nativeExceptions: request.report.nativeExceptions.filter(
       (exception) =>
         exception.kind !== "config-override" ||
@@ -1028,7 +1030,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
   const { settingsFile } = request.names;
   const query = queryInstanceOf({ ...request, settingsFile });
   if (query.outcome === "failed") {
-    return query;
+    return mapFailureToFailures(query);
   }
   const projectionSelected = request.selected.map((entry) => ({
     ...entry,
@@ -1036,7 +1038,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
   }));
   const queried = await queryFiles({ ...request, query: query.value, projectionSelected });
   if (queried.outcome === "failed") {
-    return queried;
+    return mapFailureToFailures(queried);
   }
   const inspected = {
     selected: projectionSelected,
@@ -1055,8 +1057,8 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
       queried: queried.value,
     },
   });
-  if (report.outcome === "failed") return report;
-  const reach = createProjectionReach({
+  if (report.outcome === "failed") return mapFailureToFailures(report);
+  const reach = request.readProjectionReach({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
     files: request.run.files,
@@ -1100,6 +1102,7 @@ type ProjectedRunRequest = {
   readonly platform: EslintPlatformPorts;
   readonly names: ProjectedRunNames;
   readonly projectionStatusOf: ProjectionStatusRead;
+  readonly readProjectionReach: ProjectionReachRead;
 };
 
 const readProjectionStatus = (
@@ -1122,18 +1125,16 @@ const loadPlugins = async (
     readonly projected: readonly ProjectedCheck[];
     readonly checkRuleIds: readonly string[];
   },
-): Promise<Result<LintRequest["plugins"], RunnerFailure>> => {
+): Promise<Result<LintRequest["plugins"], RunnerFailures>> => {
   const reusedRules = await request.ports.eslint.reusedRuleSources.read({
-    sources: mapPieceSettingsToReusedSources({
-      settings: request.run.bindings.map(({ settings }) => settings),
-    }),
+    sources: mapProjectedChecksToReusedSources({ projected: request.projected }),
   });
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
-  if (plugin.outcome === "failed") return plugin;
+  if (plugin.outcome === "failed") return mapFailureToFailures(plugin);
   const external = await externalPluginsOf({ ...request, reusedRules: reusedRules.value });
   return external.outcome === "failed"
-    ? external
+    ? mapFailureToFailures(external)
     : {
         outcome: "ok",
         value: {
@@ -1146,21 +1147,31 @@ const loadPlugins = async (
 const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
   const { run } = request;
   const checks = run.checks ?? [];
-  const projected = createProjectedNamedChecks({ checks, bindings: run.bindings });
+  const eslintBindings = createEslintBindings(run);
+  if (eslintBindings.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: [mapProjectionFailureToRunnerFailure({ failure: eslintBindings.error })],
+    };
+  }
+  const projected = createProjectedNamedChecks({ checks, eslintBindings: eslintBindings.value });
   if (projected.outcome === "failed") {
-    return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
+    return {
+      outcome: "failed",
+      error: [mapProjectionFailureToRunnerFailure({ failure: projected.error })],
+    };
   }
   const selected = createSelectedNamedChecks({ checks, projected: projected.value });
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed"
-      ? selected
+      ? mapFailureToFailures(selected)
       : measurementOf({ result: reportAs({ projection: { projection: "current" }, slices: [] }) });
   }
   const lookup = lookupOf(request);
-  const slices = slicesOver({ run, lookup, configuration: request.names.configuration });
+  const slices = createRunSlices({ run, lookup, configuration: request.names.configuration });
   const read = readProjectionStatus({ ...request, projected: projected.value, slices });
   if (read.outcome === "failed") {
-    return read;
+    return mapFailureToFailures(read);
   }
   const status = read.value;
   if (status.projection === "missing" || status.slices.some((slice) => slice.state === "missing")) {
@@ -1183,7 +1194,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
     selected: selected.value,
     checkRuleIds,
     plugins: plugins.value,
-    versionOneRuleIds: versionOneRuleIdsOf(run),
+    versionOneRuleIds: mapBindingsToVersionOneRuleIds({ eslintBindings: eslintBindings.value }),
     status,
     lookup,
   });
@@ -1195,12 +1206,22 @@ const createProjectedFiles = (request: {
   readonly platform: EslintPlatformPorts;
   readonly projectionFiles: EslintProjectionFiles;
 }): Outcome<readonly ProjectionEntry[]> => {
+  const eslintBindings = createEslintBindings(request.run);
+  if (eslintBindings.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: mapProjectionFailureToRunnerFailure({ failure: eslintBindings.error }),
+    };
+  }
   const projected = createProjectedNamedChecks({
     checks: request.run.checks ?? [],
-    bindings: request.run.bindings,
+    eslintBindings: eslintBindings.value,
   });
   if (projected.outcome === "failed") {
-    return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
+    return {
+      outcome: "failed",
+      error: mapProjectionFailureToRunnerFailure({ failure: projected.error }),
+    };
   }
   const selected = createSelectedNamedChecks({
     checks: request.run.checks ?? [],
@@ -1209,7 +1230,7 @@ const createProjectedFiles = (request: {
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed" ? selected : { outcome: "ok", value: [] };
   }
-  const slices = slicesOver({
+  const slices = createRunSlices({
     run: request.run,
     lookup: lookupOf(request),
     configuration: mapKindToChecksProjectionOutputs({
@@ -1244,6 +1265,7 @@ export const runNamedConfiguration = (
       outcome: "ok",
       value: { projection: "current", projectionFile: request.names.configuration, slices: [] },
     }),
+    readProjectionReach: createProjectionReach,
   });
 
 const NO_RULE_IDS: ReadonlyMap<CheckAddressText, string> = new Map();
@@ -1263,15 +1285,17 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
         packageFiles: [],
       },
       projectionStatusOf: (status) => readCurrentProjectionStatus({ ...request, ...status, run }),
+      readProjectionReach: () => NO_PROJECTION_REACH,
     });
     return measured.outcome === "failed"
       ? measured
       : { outcome: "ok", value: measured.value.report };
   },
-  project: (run) => Promise.resolve(createProjectedFiles({ ...request, run })),
+  project: (run) =>
+    Promise.resolve(mapFailureToFailures(createProjectedFiles({ ...request, run }))),
   conform: (conform) =>
-    conformedNamedCases({
-      binding: conform.binding,
+    runConformOnChecks({
+      bindings: conform.bindings,
       cases: conform.cases,
       path: request.ports.path,
       eslint: request.ports.eslint,

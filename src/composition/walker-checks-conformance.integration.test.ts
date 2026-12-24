@@ -9,7 +9,7 @@ import { absolutePathSchema } from "../infrastructure/content-files/absolute-pat
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
-import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
+import { runBindingConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "../infrastructure/engines/walker/runner/create-walker-runner.ts";
 import { namedChecksRunner } from "../infrastructure/engines/walker/runner/runner.ts";
@@ -24,7 +24,7 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -52,6 +52,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "double-with-a-body#logic-in-a-passed-function",
   "double-with-a-body#stub-implementation",
   "drawer-path#drawer-names",
+  "duplicate-decision#closed-list-restated",
   "export-from-a-test#test-file-export",
   "failure-shaped-as-success#empty-catch",
   "fixture-outside-a-test#fixture-imports",
@@ -143,12 +144,12 @@ describe("the shipped walker runner conforms to its named examples", () => {
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        loadFailureDetail,
+        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()
             .mockResolvedValue({ outcome: "ok", value: walkerRunner }),
-          conform: namedCheckConformance,
+          conform: runBindingConformance,
         },
       });
 
@@ -190,12 +191,12 @@ describe("the shipped walker runner conforms to its named examples on TypeScript
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        loadFailureDetail,
+        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()
             .mockResolvedValue({ outcome: "ok", value: floorRunner }),
-          conform: namedCheckConformance,
+          conform: runBindingConformance,
         },
       });
 

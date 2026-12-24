@@ -74,6 +74,7 @@ export const statedAuthorisedLocationWireSchema = z.strictObject(
     file: repoPathSchema,
     outsideParty: outsidePartySchema.exactOptional(),
     targetType: textSchema.optional(),
+    flaggedNames: z.tuple([textSchema], textSchema).readonly().optional(),
     case: textSchema,
     owes: textSchema,
     whyChain: whyChainSchema,

@@ -9,6 +9,8 @@ type Reader =
   | { readonly kind: "a-test"; readonly testBody: SyntaxNode }
   | { readonly kind: "elsewhere" };
 
+export type ReadConstantReaders = (name: Identifier) => readonly Reader[];
+
 export const ONE_TEST_CONSTANT: TestBodyForm = {
   introducedIn: "1",
   describes: "logic",
@@ -45,33 +47,42 @@ const findTestBodyAround = (request: ConstantRequest): SyntaxNode | undefined =>
   return testBody ?? findTestBodyAround({ syntaxApi, node: node.parent });
 };
 
-const mapNodeToReaders = (request: {
+const mapNodeToIdentifiers = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-  readonly name: Identifier;
-}): readonly Reader[] => {
-  const { syntaxApi, node, name } = request;
-  if (!syntaxApi.isIdentifier(node))
-    return node
-      .getChildren()
-      .flatMap((child) => mapNodeToReaders({ syntaxApi, node: child, name }));
-  const read =
-    node !== name &&
-    node.text === name.text &&
-    mapIdentifierToRole({ syntaxApi, node }) === "a-read";
-  if (!read) return [];
-  const testBody = findTestBodyAround({ syntaxApi, node: node.parent });
-  return [testBody === undefined ? { kind: "elsewhere" } : { kind: "a-test", testBody }];
+}): readonly Identifier[] => {
+  const { syntaxApi, node } = request;
+  return syntaxApi.isIdentifier(node)
+    ? [node]
+    : node.getChildren().flatMap((child) => mapNodeToIdentifiers({ syntaxApi, node: child }));
 };
 
-export const findOneTestConstantForm = (request: ConstantRequest): TestBodyForm | undefined => {
+export const createConstantReadLookup = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly sourceFile: SyntaxNode;
+}): ReadConstantReaders => {
+  const { syntaxApi, sourceFile } = request;
+  let identifiersByText: ReadonlyMap<string, readonly Identifier[]> | undefined;
+  return (name) => {
+    identifiersByText ??= Map.groupBy(
+      mapNodeToIdentifiers({ syntaxApi, node: sourceFile }),
+      (identifier) => identifier.text,
+    );
+    return (identifiersByText.get(name.text) ?? []).flatMap((node) => {
+      const read = node !== name && mapIdentifierToRole({ syntaxApi, node }) === "a-read";
+      if (!read) return [];
+      const testBody = findTestBodyAround({ syntaxApi, node: node.parent });
+      return [testBody === undefined ? { kind: "elsewhere" } : { kind: "a-test", testBody }];
+    });
+  };
+};
+
+export const findOneTestConstantForm = (
+  request: ConstantRequest & { readonly readReaders: ReadConstantReaders },
+): TestBodyForm | undefined => {
   const name = findModuleConstantName(request);
   if (name === undefined) return undefined;
-  const readers = mapNodeToReaders({
-    syntaxApi: request.syntaxApi,
-    node: name.getSourceFile(),
-    name,
-  });
+  const readers = request.readReaders(name);
   const testBodies = new Set(
     readers.map((reader) => (reader.kind === "a-test" ? reader.testBody : undefined)),
   );

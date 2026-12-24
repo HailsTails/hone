@@ -8,11 +8,7 @@ const createManifest = (version: string): string =>
 
 const COMMIT = "d32d2530312c64d2938aeab5753737e89f972e48";
 
-const OTHER_COMMIT = "5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b";
-
 const RELEASED_TAGS = `${COMMIT}\trefs/tags/v0.1.0-pre.5\n${COMMIT}\trefs/tags/v0.1.0-pre.6`;
-
-const NEAR_MISS_TAGS = `${COMMIT}\trefs/tags/v1.0.0-pre.1\n${COMMIT}\trefs/tags/v1.0.0.backup\n${COMMIT}\trefs/tags/release-v1.0.0`;
 
 const processWith = (request: { readonly arguments: readonly string[] }): ProcessPort => ({
   arguments: request.arguments,
@@ -65,10 +61,12 @@ describe("releaseStateOf deciding the state", () => {
   });
 
   it("releases nothing when this push leaves the version as it was, even when that version has no tag", () => {
+    const unreleasedManifest = createManifest("0.1.0-pre.7");
+
     const releaseState = releaseStateOf({
       commit: COMMIT,
-      manifest: createManifest("0.1.0-pre.7"),
-      previousManifest: createManifest("0.1.0-pre.7"),
+      manifest: unreleasedManifest,
+      previousManifest: unreleasedManifest,
       remoteTags: RELEASED_TAGS,
     });
 
@@ -93,8 +91,10 @@ describe("releaseStateOf deciding the state", () => {
   });
 
   it("refuses when the version's tag names another commit, so a tag made outside the workflow cannot pass for its release", () => {
+    const otherCommit = "5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b";
+
     const releaseState = releaseStateOf({
-      commit: OTHER_COMMIT,
+      commit: otherCommit,
       manifest: createManifest("0.1.0-pre.6"),
       previousManifest: createManifest("0.1.0-pre.5"),
       remoteTags: RELEASED_TAGS,
@@ -102,7 +102,9 @@ describe("releaseStateOf deciding the state", () => {
 
     expect(releaseState).toEqual({
       outcome: "failed",
-      error: `the remote's tag v0.1.0-pre.6 names d32d2530312c64d2938aeab5753737e89f972e48, not this push's commit 5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b, so this push cannot release 0.1.0-pre.6: delete the tag if this workflow did not make it, or set package.json to a version with no tag.`,
+      error: expect.stringMatching(
+        /\bv0\.1\.0-pre\.6\b[^\n]*\bd32d2530312c64d2938aeab5753737e89f972e48\b[^\n]*\b5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b\b[^\n]*\b0\.1\.0-pre\.6\b[^\n]*\bpackage\.json\b/u,
+      ),
     });
   });
 
@@ -121,11 +123,13 @@ describe("releaseStateOf deciding the state", () => {
   });
 
   it("does not take a tag that only starts with the version's tag as its release", () => {
+    const nearMissTags = `${COMMIT}\trefs/tags/v1.0.0-pre.1\n${COMMIT}\trefs/tags/v1.0.0.backup\n${COMMIT}\trefs/tags/release-v1.0.0`;
+
     const releaseState = releaseStateOf({
       commit: COMMIT,
       manifest: createManifest("1.0.0"),
       previousManifest: createManifest("0.1.0-pre.6"),
-      remoteTags: NEAR_MISS_TAGS,
+      remoteTags: nearMissTags,
     });
 
     expect(releaseState).toEqual({ outcome: "ok", value: { tag: "v1.0.0", state: "unreleased" } });
@@ -143,23 +147,23 @@ describe("releaseStateOf refusing what it cannot decide", () => {
 
     expect(releaseState).toEqual({
       outcome: "failed",
-      error:
-        "package.json's version 1.0 is not one this workflow releases: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/\bpackage\.json\b[^\n]*\b1\.0\b.+/u),
     });
   });
 
   it("refuses an unchanged version that is not major.minor.patch with an optional -<identifier>.<number>", () => {
+    const shortManifest = createManifest("1.0");
+
     const releaseState = releaseStateOf({
       commit: COMMIT,
-      manifest: createManifest("1.0"),
-      previousManifest: createManifest("1.0"),
+      manifest: shortManifest,
+      previousManifest: shortManifest,
       remoteTags: RELEASED_TAGS,
     });
 
     expect(releaseState).toEqual({
       outcome: "failed",
-      error:
-        "package.json's version 1.0 is not one this workflow releases: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/\bpackage\.json\b[^\n]*\b1\.0\b.+/u),
     });
   });
 
@@ -173,7 +177,7 @@ describe("releaseStateOf refusing what it cannot decide", () => {
 
     expect(releaseState).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^package\.json has no readable version: .*version/s),
+      error: expect.stringMatching(/\bpackage\.json\b[^:]*: .*\bversion\b/su),
     });
   });
 
@@ -187,7 +191,7 @@ describe("releaseStateOf refusing what it cannot decide", () => {
 
     expect(releaseState).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^the previous package\.json has no readable version: /),
+      error: expect.stringMatching(/\bpackage\.json\b[^:]*: ./su),
     });
   });
 
@@ -201,7 +205,7 @@ describe("releaseStateOf refusing what it cannot decide", () => {
 
     expect(releaseState).toEqual({
       outcome: "failed",
-      error: 'cannot read the remote\'s tags: "v0.1.0-pre.6" is not a git ls-remote tag line',
+      error: expect.stringMatching(/^[^\n"]*"v0\.1\.0-pre\.6"/u),
     });
   });
 });
@@ -222,7 +226,9 @@ describe("runReleaseState printing a state", () => {
       errors: [
         [
           {
-            text: "release-state: this push changes the version to 0.1.0-pre.7 and the remote has no tag v0.1.0-pre.7, so it releases it.\n",
+            text: expect.stringMatching(
+              /^release-state: [^\n]*\b0\.1\.0-pre\.7\b[^\n]*\bv0\.1\.0-pre\.7\b/u,
+            ),
           },
         ],
       ],
@@ -231,13 +237,10 @@ describe("runReleaseState printing a state", () => {
   });
 
   it("says this push releases nothing when the version is unchanged, and exits 0", () => {
+    const releasedManifest = createManifest("0.1.0-pre.6");
+
     const output = runWith({
-      arguments: [
-        COMMIT,
-        createManifest("0.1.0-pre.6"),
-        createManifest("0.1.0-pre.6"),
-        RELEASED_TAGS,
-      ],
+      arguments: [COMMIT, releasedManifest, releasedManifest, RELEASED_TAGS],
     });
 
     expect(output).toEqual({
@@ -245,7 +248,7 @@ describe("runReleaseState printing a state", () => {
       errors: [
         [
           {
-            text: "release-state: this push leaves the version at 0.1.0-pre.6, so it releases nothing.\n",
+            text: expect.stringMatching(/^release-state: [^\n]*\b0\.1\.0-pre\.6\b/u),
           },
         ],
       ],
@@ -268,12 +271,50 @@ describe("runReleaseState printing a state", () => {
       errors: [
         [
           {
-            text: "release-state: the remote's tag v0.1.0-pre.6 already names this push's commit, so 0.1.0-pre.6 is released and this push releases nothing.\n",
+            text: expect.stringMatching(
+              /^release-state: [^\n]*\bv0\.1\.0-pre\.6\b[^\n]*\b0\.1\.0-pre\.6\b/u,
+            ),
           },
         ],
       ],
       exits: [[{ code: 0 }]],
     });
+  });
+});
+
+describe("why releaseStateOf cannot read a version", () => {
+  it("tells this push's manifest apart from the previous one", () => {
+    const manifest = createManifest("0.1.0-pre.7");
+
+    const current = releaseStateOf({
+      commit: COMMIT,
+      manifest: "{}",
+      previousManifest: manifest,
+      remoteTags: RELEASED_TAGS,
+    });
+    const previous = releaseStateOf({
+      commit: COMMIT,
+      manifest,
+      previousManifest: "{}",
+      remoteTags: RELEASED_TAGS,
+    });
+
+    expect(current).not.toEqual(previous);
+  });
+});
+
+describe("why runReleaseState releases or releases nothing", () => {
+  it("says something different for each state of one version", () => {
+    const manifest = createManifest("0.1.0-pre.6");
+    const earlierManifest = createManifest("0.1.0-pre.5");
+
+    const unchanged = runWith({ arguments: [COMMIT, manifest, manifest, RELEASED_TAGS] });
+    const released = runWith({ arguments: [COMMIT, manifest, earlierManifest, RELEASED_TAGS] });
+    const unreleased = runWith({ arguments: [COMMIT, manifest, earlierManifest, ""] });
+
+    expect(unchanged.errors).not.toEqual(released.errors);
+    expect(unchanged.errors).not.toEqual(unreleased.errors);
+    expect(released.errors).not.toEqual(unreleased.errors);
   });
 });
 
@@ -288,7 +329,7 @@ describe("runReleaseState refusing", () => {
       errors: [
         [
           {
-            text: "release-state: package.json's version 1.0 is not one this workflow releases: major.minor.patch, optionally followed by -<identifier>.<number>\n",
+            text: expect.stringMatching(/^release-state: [^\n]*\bpackage\.json\b[^\n]*\b1\.0\b.+/u),
           },
         ],
       ],
@@ -309,7 +350,9 @@ describe("runReleaseState refusing", () => {
       errors: [
         [
           {
-            text: `release-state: package.json's version 0.1.0-pre.6\ntag=v9.9.9\nstate=unreleased\nx<<state=version-unchanged is not one this workflow releases: major.minor.patch, optionally followed by -<identifier>.<number>\n`,
+            text: expect.stringMatching(
+              /^release-state: [^\n]*\bpackage\.json\b[^\n]*\b0\.1\.0-pre\.6\ntag=v9\.9\.9\nstate=unreleased\nx<<state=version-unchanged\b/u,
+            ),
           },
         ],
       ],

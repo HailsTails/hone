@@ -37,13 +37,13 @@ describe("assessmentInEffect", () => {
     },
   );
 
-  it.each<[ForfeitureAssessment, ForfeitureAssessment]>([
+  it.each([
     ["this-run", "elsewhere"],
     ["elsewhere", "this-run"],
     ["elsewhere", "elsewhere"],
     ["no-new-findings", "this-run"],
     ["this-run", "no-new-findings"],
-  ])("is the requested forfeiture %s over the configured %s", (requested, configured) => {
+  ] as const)("is the requested forfeiture %s over the configured %s", (requested, configured) => {
     const expected: Assessment = { forfeiture: requested };
 
     const inEffect = assessmentInEffect({

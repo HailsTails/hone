@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -10,23 +9,18 @@ import { mapChangesToEffects } from "./record-command-effects.ts";
 
 describe("mapChangesToEffects", () => {
   it("plans file creation after its parent and keeps the text of a removed file", () => {
-    const roots = everyOk({
-      entries: [
-        "/repo/hone-records/debt/loop-keyword.json",
-        "/repo/hone-records/debt/rebinding.json",
-        "/repo/hone-records/debt",
-        "/repo",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [keywordJson, rebindingJson, debt, repoRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "hone-records/debt/rebinding.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [created, removed] = paths.value;
+    const keywordJson = createAbsoluteRoot("/repo/hone-records/debt/loop-keyword.json");
+    assert(keywordJson.outcome === "ok");
+    const rebindingJson = createAbsoluteRoot("/repo/hone-records/debt/rebinding.json");
+    assert(rebindingJson.outcome === "ok");
+    const debt = createAbsoluteRoot("/repo/hone-records/debt");
+    assert(debt.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const created = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(created.outcome === "ok");
+    const removed = createRepoPath("hone-records/debt/rebinding.json");
+    assert(removed.outcome === "ok");
 
     const planned = mapChangesToEffects({
       queries: {
@@ -45,47 +39,43 @@ describe("mapChangesToEffects", () => {
         path: {
           join: vi
             .fn<PathPort["join"]>()
-            .mockReturnValueOnce(keywordJson)
-            .mockReturnValueOnce(rebindingJson),
+            .mockReturnValueOnce(keywordJson.value)
+            .mockReturnValueOnce(rebindingJson.value),
           relative: vi.fn<PathPort["relative"]>(),
           directoryOf: vi
             .fn<PathPort["directoryOf"]>()
-            .mockReturnValueOnce(debt)
+            .mockReturnValueOnce(debt.value)
             .mockReturnValueOnce("/repo/hone-records"),
         },
       },
-      repoRoot: repoRoot,
-      changes: { write: [{ file: created, text: "debt" }], remove: [removed] },
+      repoRoot: repoRoot.value,
+      changes: { write: [{ file: created.value, text: "debt" }], remove: [removed.value] },
     });
 
     expect(planned).toEqual({
       outcome: "ok",
       value: {
         effects: [
-          { kind: "create-directory", path: debt },
-          { kind: "create-file", path: keywordJson, text: "debt" },
-          { kind: "remove-restorable-file", path: rebindingJson, original: "pruned" },
+          { kind: "create-directory", path: debt.value },
+          { kind: "create-file", path: keywordJson.value, text: "debt" },
+          { kind: "remove-restorable-file", path: rebindingJson.value, original: "pruned" },
         ],
-        created: [created],
+        created: [created.value],
         changed: [],
-        removed: [removed],
+        removed: [removed.value],
       },
     });
   });
 
   it("keeps the original text of a replacement and skips an unchanged file", () => {
-    const roots = everyOk({
-      entries: ["/repo/hone.eslint.mjs", "/repo"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [eslintMjs, repoRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["hone.eslint.mjs", "hone.eslint.d.mts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, declaration] = paths.value;
+    const eslintMjs = createAbsoluteRoot("/repo/hone.eslint.mjs");
+    assert(eslintMjs.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const projection = createRepoPath("hone.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const declaration = createRepoPath("hone.eslint.d.mts");
+    assert(declaration.outcome === "ok");
 
     const planned = mapChangesToEffects({
       queries: {
@@ -100,17 +90,17 @@ describe("mapChangesToEffects", () => {
         path: {
           join: vi
             .fn<PathPort["join"]>()
-            .mockReturnValueOnce(eslintMjs)
+            .mockReturnValueOnce(eslintMjs.value)
             .mockReturnValueOnce("/repo/hone.eslint.d.mts"),
           relative: vi.fn<PathPort["relative"]>(),
           directoryOf: vi.fn<PathPort["directoryOf"]>(),
         },
       },
-      repoRoot: repoRoot,
+      repoRoot: repoRoot.value,
       changes: {
         write: [
-          { file: projection, text: "new projection" },
-          { file: declaration, text: "same declaration" },
+          { file: projection.value, text: "new projection" },
+          { file: declaration.value, text: "same declaration" },
         ],
         remove: [],
       },
@@ -122,25 +112,23 @@ describe("mapChangesToEffects", () => {
         effects: [
           {
             kind: "replace-file",
-            path: eslintMjs,
+            path: eslintMjs.value,
             text: "new projection",
             original: "old projection",
           },
         ],
         created: [],
-        changed: [projection],
+        changed: [projection.value],
         removed: [],
       },
     });
   });
 
   it("refuses a file it would remove that cannot be read", () => {
-    const roots = everyOk({
-      entries: ["/repo", "/repo/hone-records/debt/rebinding.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, rebindingJson] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const rebindingJson = createAbsoluteRoot("/repo/hone-records/debt/rebinding.json");
+    assert(rebindingJson.outcome === "ok");
     const removed = createRepoPath("hone-records/debt/rebinding.json");
     assert(removed.outcome === "ok");
     const changes = { write: [], remove: [removed.value] };
@@ -167,7 +155,7 @@ describe("mapChangesToEffects", () => {
           directoryOf: vi.fn<PathPort["directoryOf"]>(),
         },
       },
-      repoRoot: repoRoot,
+      repoRoot: repoRoot.value,
       changes,
     });
 
@@ -177,7 +165,7 @@ describe("mapChangesToEffects", () => {
         kind: "write-refused",
         failure: {
           kind: "removed-file-unreadable",
-          path: rebindingJson,
+          path: rebindingJson.value,
           detail: "EACCES",
         },
         unrestored: [],

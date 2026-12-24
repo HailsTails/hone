@@ -21,6 +21,7 @@ export type {
   AuthoredPointed as Pointed,
   CaseItem,
   CheckItem,
+  ExampleItem,
   RecipeItem,
   RecordKindItem,
   RecordKindName,

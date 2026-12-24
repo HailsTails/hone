@@ -6,13 +6,13 @@ describe("createTypeErrorsPort", () => {
   it("diagnoses each block as its own file under the slashed root, and names the block a diagnostic is in", () => {
     const first = {
       recipe: "assert-to-narrow",
-      anchor: "an-index",
+      example: "an-index",
       position: 1,
       source: "expect(1).toBe(1);\n",
     };
     const second = {
       recipe: "assert-to-narrow",
-      anchor: "an-option",
+      example: "an-option",
       position: 1,
       source: "expect(rows[0].id).toBe(2);\n",
     };

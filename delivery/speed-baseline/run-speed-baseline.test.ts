@@ -2,12 +2,12 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
 import type { LaunchCounts } from "./count-oxlint-launches.ts";
 import { runSpeedBaseline, type SpeedBaselinePhases } from "./run-speed-baseline.ts";
 import type {
+  SpeedBaselineArguments,
   SpeedBaselineArgumentsPort,
   SpeedMeasurement,
 } from "./speed-baseline-arguments-port.ts";
@@ -15,7 +15,7 @@ import type {
 const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
 
 const COUNTED: LaunchCounts = {
-  launches: { outcome: "ok", value: { baseline: 23, head: 21 } },
+  launches: { outcome: "ok", value: { counted: "counted", launches: { baseline: 23, head: 21 } } },
   leftovers: [],
 };
 
@@ -23,18 +23,76 @@ const TREES = { baseline: "4b825dc6", head: "5d1e0a2c" };
 
 const NOTHING_MADE = { installs: [], checkouts: [] };
 
+const createArgumentsPort = (
+  baselineArguments: SpeedBaselineArguments,
+): SpeedBaselineArgumentsPort => ({
+  read: () => ({ outcome: "ok", value: baselineArguments }),
+});
+
 const FIVE_PERCENT_ALLOWANCES: SpeedMeasurement = {
   mode: "compare",
   allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
 };
 
 describe("runSpeedBaseline", () => {
+  it("refuses as the head, and prepares nothing, when the head's sample settings cannot be read", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
+    const readSample = vi.fn<SpeedBaselinePhases["readSample"]>().mockReturnValue({
+      outcome: "failed",
+      error: {
+        kind: "sample-settings-unread",
+        path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
+        detail: "ENOENT",
+      },
+    });
+    const prepare = vi.fn<SpeedBaselinePhases["prepare"]>();
+
+    const outcome = runSpeedBaseline({
+      ports: {
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "origin/main",
+          baselineRevision: "9f1c2e7",
+          sampleSettings: settings.value,
+          measurement: { mode: "calibrate" },
+        }),
+      },
+      phases: {
+        readSample,
+        prepare,
+        measure: vi.fn<SpeedBaselinePhases["measure"]>(),
+        count: vi.fn<SpeedBaselinePhases["count"]>(),
+        cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>(),
+      },
+      pairCount: 5,
+    });
+
+    expect({ outcome, read: readSample.mock.calls, prepared: prepare.mock.calls }).toEqual({
+      outcome: {
+        kind: "unprepared",
+        refusal: {
+          side: "head",
+          failure: {
+            kind: "sample-settings-unread",
+            path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
+            detail: "ENOENT",
+          },
+        },
+        leftovers: [],
+      },
+      read: [[{ settings: "delivery/speed-baseline/oxlint-sample-settings.json" }]],
+      prepared: [],
+    });
+  });
+
   it("hands prepare the given baseline revision, the mode and the target base", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const prepare = vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
       written: {
@@ -46,20 +104,16 @@ describe("runSpeedBaseline", () => {
 
     runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "origin/main",
-              baselineRevision: "9f1c2e7",
-              sampleSettings: settings.value,
-              measurement: { mode: "calibrate" },
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "origin/main",
+          baselineRevision: "9f1c2e7",
+          sampleSettings: settings.value,
+          measurement: { mode: "calibrate" },
+        }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare,
         measure: vi.fn<SpeedBaselinePhases["measure"]>(),
         count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
@@ -80,16 +134,20 @@ describe("runSpeedBaseline", () => {
     ]);
   });
 
-  it("hands measure and the launch count each side's install and tree and the target base, counting on the sample after the pairs'", () => {
+  it("hands measure and the launch count each side's install and tree and the target base, and the count the sample's engines, counting on the sample after the pairs'", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/t"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, targetRoot] = roots.value;
-    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const installRoot = createAbsoluteRoot("/i");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/i/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/t");
+    assert(targetRoot.outcome === "ok");
+    const install = {
+      directory: installRoot.value,
+      command: installedEntry.value,
+      resolvedHone: "/i/hone",
+    };
     const installs = { baseline: install, head: install };
     const measure = vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
       run: { kind: "unprepared", refusal: { side: "head", failure: { kind: "lockfile-missing" } } },
@@ -101,20 +159,16 @@ describe("runSpeedBaseline", () => {
 
     runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "origin/main",
-              baselineRevision: "9f1c2e7",
-              sampleSettings: settings.value,
-              measurement: { mode: "calibrate" },
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "origin/main",
+          baselineRevision: "9f1c2e7",
+          sampleSettings: settings.value,
+          measurement: { mode: "calibrate" },
+        }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
           written: {
             outcome: "ok",
@@ -134,7 +188,16 @@ describe("runSpeedBaseline", () => {
         [{ repo: "/t", installs, trees: TREES, baseRevision: "origin/main", pairCount: 5 }],
       ],
       counted: [
-        [{ repo: "/t", installs, trees: TREES, baseRevision: "origin/main", sampleIndex: 5 }],
+        [
+          {
+            repo: "/t",
+            installs,
+            trees: TREES,
+            baseRevision: "origin/main",
+            sampleIndex: 5,
+            engines: ["oxlint"],
+          },
+        ],
       ],
     });
   });
@@ -142,38 +205,40 @@ describe("runSpeedBaseline", () => {
   it("hands clean-up what was prepared once the pairs end", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/t", "/b"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, targetRoot, baselineRoot] = roots.value;
-    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const installRoot = createAbsoluteRoot("/i");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/i/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/t");
+    assert(targetRoot.outcome === "ok");
+    const baselineRoot = createAbsoluteRoot("/b");
+    assert(baselineRoot.outcome === "ok");
+    const install = {
+      directory: installRoot.value,
+      command: installedEntry.value,
+      resolvedHone: "/i/hone",
+    };
     const cleanUp = vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]);
 
     runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "HEAD",
-              baselineRevision: "origin/main",
-              sampleSettings: settings.value,
-              measurement: FIVE_PERCENT_ALLOWANCES,
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "HEAD",
+          baselineRevision: "origin/main",
+          sampleSettings: settings.value,
+          measurement: FIVE_PERCENT_ALLOWANCES,
+        }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
           written: {
             outcome: "ok",
             value: {
               installs: { baseline: install, head: install },
               trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
-              made: { installs: [install.directory], checkouts: [baselineRoot] },
+              made: { installs: [install.directory], checkouts: [baselineRoot.value] },
             },
           },
           leftovers: [],
@@ -198,44 +263,43 @@ describe("runSpeedBaseline", () => {
   it("judges the measured pairs against the allowances read from the command line", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/t"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, targetRoot] = roots.value;
-    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
-    const times = {
-      cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
-      warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
+    const installRoot = createAbsoluteRoot("/i");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/i/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/t");
+    assert(targetRoot.outcome === "ok");
+    const install = {
+      directory: installRoot.value,
+      command: installedEntry.value,
+      resolvedHone: "/i/hone",
     };
+    const time = { cpuMicroseconds: 1, wallMilliseconds: 1 };
+    const times = { cold: time, warm: time };
+    const judged = { outcome: "pass", baselineMedian: 1, headMedian: 1, ratio: 1 } as const;
 
     const outcome = runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "HEAD",
-              baselineRevision: "v3.0.0",
-              sampleSettings: settings.value,
-              measurement: {
-                mode: "compare",
-                allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
-              },
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "HEAD",
+          baselineRevision: "v3.0.0",
+          sampleSettings: settings.value,
+          measurement: {
+            mode: "compare",
+            allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
+          },
+        }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
           written: {
             outcome: "ok",
             value: {
               installs: { baseline: install, head: install },
-              trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
-              made: { installs: [], checkouts: [] },
+              trees: TREES,
+              made: NOTHING_MADE,
             },
           },
           leftovers: [],
@@ -251,31 +315,41 @@ describe("runSpeedBaseline", () => {
       pairCount: 1,
     });
 
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       kind: "compared",
       verdict: {
         outcome: "pass",
         measures: [
-          { measure: "coldCpu", allowancePercent: 8 },
-          { measure: "coldWall", allowancePercent: 7 },
-          { measure: "warmCpu", allowancePercent: 6 },
-          { measure: "warmWall", allowancePercent: 6.5 },
+          { measure: "coldCpu", ...judged, allowancePercent: 8 },
+          { measure: "coldWall", ...judged, allowancePercent: 7 },
+          { measure: "warmCpu", ...judged, allowancePercent: 6 },
+          { measure: "warmWall", ...judged, allowancePercent: 6.5 },
         ],
       },
-      launches: { baseline: 23, head: 21 },
+      setUp: { medianMilliseconds: 1, sampleCount: 1 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
+      leftovers: [],
     });
   });
 
   it("measures no pairs, and still cleans up, when an Oxlint launch count fails", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/t", "/b", "/m"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, targetRoot, baselineRoot, madeRoot] = roots.value;
-    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const installRoot = createAbsoluteRoot("/i");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/i/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/t");
+    assert(targetRoot.outcome === "ok");
+    const baselineRoot = createAbsoluteRoot("/b");
+    assert(baselineRoot.outcome === "ok");
+    const madeRoot = createAbsoluteRoot("/m");
+    assert(madeRoot.outcome === "ok");
+    const install = {
+      directory: installRoot.value,
+      command: installedEntry.value,
+      resolvedHone: "/i/hone",
+    };
     const installs = { baseline: install, head: install };
     const measure = vi.fn<SpeedBaselinePhases["measure"]>();
     const count = vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue({
@@ -283,28 +357,26 @@ describe("runSpeedBaseline", () => {
         outcome: "failed",
         error: { kind: "uncounted", side: "head", failure: { kind: "cpu-time-missing" } },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: baselineRoot, detail: "EBUSY" }],
+      leftovers: [{ kind: "directory-unremoved", directory: baselineRoot.value, detail: "EBUSY" }],
     });
     const cleanUp = vi
       .fn<SpeedBaselinePhases["cleanUp"]>()
-      .mockReturnValue([{ kind: "directory-unremoved", directory: madeRoot, detail: "EPERM" }]);
+      .mockReturnValue([
+        { kind: "directory-unremoved", directory: madeRoot.value, detail: "EPERM" },
+      ]);
 
     const outcome = runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "HEAD",
-              baselineRevision: "v3.0.0",
-              sampleSettings: settings.value,
-              measurement: { mode: "calibrate" },
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "HEAD",
+          baselineRevision: "v3.0.0",
+          sampleSettings: settings.value,
+          measurement: { mode: "calibrate" },
+        }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
           written: { outcome: "ok", value: { installs, trees: TREES, made: NOTHING_MADE } },
           leftovers: [],
@@ -333,36 +405,43 @@ describe("runSpeedBaseline", () => {
   it("reports the preparation's, the count's, the pairs' and the clean-up's leftovers in that order", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/t", "/s", "/b", "/c"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, targetRoot, sampleRoot, baselineFolder, countFolder] =
-      roots.value;
+    const installRoot = createAbsoluteRoot("/i");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/i/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/t");
+    assert(targetRoot.outcome === "ok");
+    const sampleRoot = createAbsoluteRoot("/s");
+    assert(sampleRoot.outcome === "ok");
+    const baselineFolder = createAbsoluteRoot("/b");
+    assert(baselineFolder.outcome === "ok");
+    const countFolder = createAbsoluteRoot("/c");
+    assert(countFolder.outcome === "ok");
 
-    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const install = {
+      directory: installRoot.value,
+      command: installedEntry.value,
+      resolvedHone: "/i/hone",
+    };
     const installs = { baseline: install, head: install };
 
     const outcome = runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "HEAD",
-              baselineRevision: "origin/main",
-              sampleSettings: settings.value,
-              measurement: FIVE_PERCENT_ALLOWANCES,
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "HEAD",
+          baselineRevision: "origin/main",
+          sampleSettings: settings.value,
+          measurement: FIVE_PERCENT_ALLOWANCES,
+        }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
           written: { outcome: "ok", value: { installs, trees: TREES, made: NOTHING_MADE } },
-          leftovers: [{ kind: "directory-unremoved", directory: installRoot, detail: "EPERM" }],
+          leftovers: [
+            { kind: "directory-unremoved", directory: installRoot.value, detail: "EPERM" },
+          ],
         }),
         measure: vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
           run: {
@@ -370,16 +449,20 @@ describe("runSpeedBaseline", () => {
             refusal: { side: "head", failure: { kind: "lockfile-missing" } },
           },
           setUpMilliseconds: [],
-          leftovers: [{ kind: "directory-unremoved", directory: sampleRoot, detail: "EBUSY" }],
+          leftovers: [
+            { kind: "directory-unremoved", directory: sampleRoot.value, detail: "EBUSY" },
+          ],
         }),
         count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue({
           ...COUNTED,
-          leftovers: [{ kind: "directory-unremoved", directory: countFolder, detail: "ENOTEMPTY" }],
+          leftovers: [
+            { kind: "directory-unremoved", directory: countFolder.value, detail: "ENOTEMPTY" },
+          ],
         }),
         cleanUp: vi
           .fn<SpeedBaselinePhases["cleanUp"]>()
           .mockReturnValue([
-            { kind: "directory-unremoved", directory: baselineFolder, detail: "EBUSY" },
+            { kind: "directory-unremoved", directory: baselineFolder.value, detail: "EBUSY" },
           ]),
       },
       pairCount: 5,
@@ -399,12 +482,10 @@ describe("runSpeedBaseline", () => {
   it("measures nothing and reports the preparation's refusal when the sides cannot be prepared", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/work/index", "/work/large-repo"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [indexFile, targetRoot] = roots.value;
+    const indexFile = createAbsoluteRoot("/work/index");
+    assert(indexFile.outcome === "ok");
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const measure = vi.fn<SpeedBaselinePhases["measure"]>();
     const count = vi.fn<SpeedBaselinePhases["count"]>();
@@ -413,25 +494,26 @@ describe("runSpeedBaseline", () => {
         outcome: "failed",
         error: { side: "baseline", failure: { kind: "lockfile-missing" } },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+      leftovers: [{ kind: "directory-unremoved", directory: indexFile.value, detail: "EPERM" }],
     });
 
     const outcome = runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: {
-              repo: targetRoot,
-              targetBaseRevision: "HEAD",
-              baselineRevision: "origin/main",
-              sampleSettings: settings.value,
-              measurement: { mode: "calibrate" },
-            },
-          }),
-        },
+        arguments: createArgumentsPort({
+          repo: targetRoot.value,
+          targetBaseRevision: "HEAD",
+          baselineRevision: "origin/main",
+          sampleSettings: settings.value,
+          measurement: { mode: "calibrate" },
+        }),
       },
-      phases: { prepare, measure, count, cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>() },
+      phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
+        prepare,
+        measure,
+        count,
+        cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>(),
+      },
       pairCount: 5,
     });
 
@@ -470,6 +552,7 @@ describe("runSpeedBaseline", () => {
         }),
       },
       phases: {
+        readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare,
         measure: vi.fn<SpeedBaselinePhases["measure"]>(),
         count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),

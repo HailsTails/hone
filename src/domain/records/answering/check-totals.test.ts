@@ -9,12 +9,10 @@ import {
   createCheckTotals,
   mapTotalsToIncreased,
   mapTotalToStanding,
-  type TotalStanding,
 } from "./check-totals.ts";
 
 const ORDER = "src/order.ts";
 const RECEIPT = "src/receipt.ts";
-const LEDGER = "src/ledger.ts";
 const LOOP: CheckAddressText = "loop-keyword#loop-statement";
 const LOOP_DEBT = {
   kind: "debt",
@@ -28,7 +26,7 @@ const LOOP_DEBT = {
 } satisfies Omit<Debt, "file">;
 
 it("sums one check's landing counts and findings across the changed paths", () => {
-  const ledger = createRepoPath(LEDGER);
+  const ledger = createRepoPath("src/ledger.ts");
   assert(ledger.outcome === "ok");
   const receipt = createRepoPath(RECEIPT);
   assert(receipt.outcome === "ok");
@@ -158,11 +156,7 @@ it("gives a check found only at head a landing total of zero and skips whole-sym
   ]);
 });
 
-it.each<{
-  readonly name: string;
-  readonly total: Pick<CheckTotal, "landing" | "observed">;
-  readonly expected: TotalStanding;
-}>([
+it.each([
   { name: "at landing", total: { landing: 2, observed: 2 }, expected: { standing: "within" } },
   { name: "below landing", total: { landing: 2, observed: 1 }, expected: { standing: "within" } },
   {
@@ -175,7 +169,7 @@ it.each<{
     total: { landing: undefined, observed: 0 },
     expected: { standing: "unknown" },
   },
-])("judges a total $name", ({ total, expected }) => {
+] as const)("judges a total $name", ({ total, expected }) => {
   const standing = mapTotalToStanding(total);
 
   expect(standing).toEqual(expected);

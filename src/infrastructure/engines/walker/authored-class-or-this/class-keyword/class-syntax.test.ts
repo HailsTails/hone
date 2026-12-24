@@ -8,7 +8,6 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createWalkerRunner } from "../../runner/create-walker-runner.ts";
@@ -34,7 +33,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: "/install/mechanisms/audit/CD-14",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "class-syntax.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -69,7 +68,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     assert(loaded.outcome === "ok", "TypeScript loads from the development install");
 
     const conformed = await createFixtureRunner(loaded.value).conform({
-      binding: { ...CLAUSE, edition: firstEdition.value },
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       cases: [
         {
           name,
@@ -80,13 +79,17 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       ],
     });
 
-    expect(conformed).toEqual({ outcome: "ok", value: [{ caseName: name, flaggedLines: [] }] });
+    expect(conformed).toEqual({
+      outcome: "ok",
+      value: [{ check: CLAUSE.address, caseName: name, flaggedLines: [] }],
+    });
   });
 
   it("anchors a class on line 3 at its class keyword, as the fake-port runner test does", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const srcAlpha = createRepoPath("src/alpha.ts");
     assert(srcAlpha.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -99,8 +102,8 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     );
 
     const measured = await createFixtureRunner(loaded.value).run({
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       files: [srcAlpha.value],
       trackedPaths: [srcAlpha.value],
       uncheckedPaths: [],
@@ -120,7 +123,6 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       value: {
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         hits: [

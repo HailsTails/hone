@@ -14,7 +14,11 @@ import type {
 import { createFindingCounts } from "../../../domain/records/answering/finding-counts.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type ToolUpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
@@ -22,9 +26,8 @@ import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -96,8 +99,6 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
-
 const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: LOOP_KEYWORD,
@@ -129,11 +130,11 @@ const LOOP_KEYWORD_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "loop-keyw
 
 const REBINDING_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "rebinding" };
 
-const createCatalogues = (addresses: {
+const createToolCatalogue = (addresses: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
-}): readonly UpgradeCatalogue[] => {
+}): ToolUpgradeCatalogue => {
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -146,11 +147,10 @@ const createCatalogues = (addresses: {
     namedBans: [],
   };
 
-  return [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-      versionOneClauses: [
+  return {
+    catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+    versionOneClauses: createMemberClauseIndex({
+      members: [
         {
           clause: addresses.loops,
           sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
@@ -173,25 +173,11 @@ const createCatalogues = (addresses: {
           checks: [],
         },
       ],
-    },
-  ];
+    }),
+  };
 };
 
-const VERSION_ONE_FILES = [
-  "src/a.ts",
-  "discipline-exceptions/cd-15.json",
-  "discipline-exceptions",
-  "disciplines.json",
-  "disciplines.eslint.mjs",
-] as const;
-
 const VERSION_TWO_LAYOUT_FILES = ["hone.config.json", "hone-records"] as const;
-
-const VERSION_TWO_FILES = [
-  ...VERSION_TWO_LAYOUT_FILES,
-  "hone.eslint.mjs",
-  "eslint.config.mjs",
-] as const;
 
 const REPO = "/repo";
 
@@ -213,13 +199,15 @@ const createReading = (request: { readonly carveOut: FileCarveOutRecord }): Vers
   const selection: ConsumerSelectionFile = {
     version: 1,
     ruleSets: [],
-    clauses: [[request.carveOut.clause, { state: "run", mechanism: AUDIT }]],
+    clauses: createMemberClauseIndex({
+      members: [{ clause: request.carveOut.clause, choice: { state: "run", mechanism: AUDIT } }],
+    }),
     exclude: [],
     eslintConfigRoots: [],
     fileExceptionWhyChains: "required",
     reportOutput: "full",
     assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
+    clauseSettings: createMemberClauseIndex({ members: [] }),
     checkEditions: "pinned",
   };
 
@@ -234,7 +222,7 @@ const createReading = (request: { readonly carveOut: FileCarveOutRecord }): Vers
     },
   };
 
-  return { selection, heads: [carveOutHead] };
+  return { selection, stated: [], layoutText: "{}", heads: [carveOutHead] };
 };
 
 const createFoundProjections = (request: {
@@ -400,8 +388,9 @@ const outsideRecordsFolderPath = () =>
     relative: vi.fn<PathPort["relative"]>().mockReturnValue(OUTSIDE_RECORDS_FOLDER),
   });
 
-const SETTINGS_FORMAT: Pick<SettingsFileFormat, "textOf"> = {
-  textOf: () => "the settings format's text",
+const SETTINGS_FORMAT: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDocumentToText"> = {
+  mapSettingsToDocument: () => ({}),
+  mapDocumentToText: () => "the settings format's text",
 };
 
 const kindsOfEveryPlannedFileNew = () =>
@@ -583,7 +572,7 @@ const createVersionOneRepository = (request: {
   UpgradeProofRequest,
   | "reading"
   | "versionOneFiles"
-  | "catalogues"
+  | "versionOne"
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
@@ -600,7 +589,10 @@ const createVersionOneRepository = (request: {
     recordsRoot: { kind: "folder", folder: request.files.folder },
     settings: request.files.settings,
   },
-  catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
+  versionOne: createVersionOneContent({
+    tool: createToolCatalogue({ ...request, loops: request.carveOut.clause }),
+    teams: [],
+  }),
   repoRoot: request.repoRoot,
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
@@ -626,7 +618,12 @@ const createVersionOneRepository = (request: {
       outcome: "ok",
       value: {
         changes: NOTHING_CHANGED,
-        done: { debts: { removed: [], recounted: [], unraised: [] }, records: [], excludes: [] },
+        done: {
+          debts: { removed: [], recounted: [], unraised: [] },
+          records: [],
+          excludes: [],
+          fixtures: [],
+        },
       },
     }),
   },
@@ -765,8 +762,6 @@ const TEAM_FILES = {
   teamRuleFile: "/repo/acme/rules/ACME-1/discipline.json",
   teamFolder: "/repo/acme/rules/ACME-1",
 } as const;
-
-const TEAM_LAYOUT = ["acme/rules/ACME-1/discipline.json", "acme/rules/ACME-1"] as const;
 
 const createObsoleteProjectionUpgrade = (request: {
   readonly clauses: {
@@ -1054,7 +1049,10 @@ const createPrunedDebtUpgrade = (request: {
   const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
   const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
-    value: { changes: NOTHING_CHANGED, done: { debts: prunedDebts, records: [], excludes: [] } },
+    value: {
+      changes: NOTHING_CHANGED,
+      done: { debts: prunedDebts, records: [], excludes: [], fixtures: [] },
+    },
   });
   const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
   const proofRequest: UpgradeProofRequest = {
@@ -1167,19 +1165,40 @@ const createTeamRuleSetUpgrade = (request: {
 
 describe("upgradeProof", () => {
   it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
-    const carriedOver = createCarriedOver({ loops });
+    const carriedOver = createCarriedOver({ loops: loops.value });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -1187,7 +1206,13 @@ describe("upgradeProof", () => {
     apply.mockReturnValueOnce(createVersionOneRemoved(paths));
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -1196,25 +1221,48 @@ describe("upgradeProof", () => {
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     await expect(proof).resolves.toEqual({ outcome: "ok", value: carriedOver });
   });
 
   it("writes the version 2 settings at the settings file it is handed", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
@@ -1223,7 +1271,13 @@ describe("upgradeProof", () => {
     const join = joiningRecordsFolderFiles();
 
     await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       settingsFile: handed.value,
       queries: {
         fileText: {
@@ -1251,10 +1305,12 @@ describe("upgradeProof", () => {
       },
       projectionFilesOf: vi
         .fn<ProjectionFilesOf>()
-        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
+        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
       versionOneProjectionsOf: vi
         .fn<VersionOneProjectionsOf>()
-        .mockResolvedValue(createFoundProjections({ projection, teamConfig })),
+        .mockResolvedValue(
+          createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
+        ),
     });
     const [settingsJoin] = join.mock.calls;
 
@@ -1262,17 +1318,38 @@ describe("upgradeProof", () => {
   });
 
   it("plans the version 2 debt records in the records folder it is handed", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
@@ -1281,7 +1358,13 @@ describe("upgradeProof", () => {
     const join = joiningRecordsFolderFiles();
 
     await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       recordsFolder: handed.value,
       queries: {
         fileText: {
@@ -1309,10 +1392,12 @@ describe("upgradeProof", () => {
       },
       projectionFilesOf: vi
         .fn<ProjectionFilesOf>()
-        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
+        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
       versionOneProjectionsOf: vi
         .fn<VersionOneProjectionsOf>()
-        .mockResolvedValue(createFoundProjections({ projection, teamConfig })),
+        .mockResolvedValue(
+          createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
+        ),
     });
 
     expect(join).toHaveBeenCalledWith({
@@ -1321,74 +1406,106 @@ describe("upgradeProof", () => {
   });
 
   it("refuses before measuring when the engine cannot map a tracked version 1 projection's imports, applying nothing", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_LAYOUT_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const original =
-      'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
-    const mapVersionOneImports = vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
-      outcome: "failed",
-      error: { detail: "no selected check draws on the hone-cd2 rules" },
-    });
+    const original = 'import piece0 from "./cd2.eslint-plugin.js";\n';
+    const unmapped: LoadFailure = { kind: "unexpected-error", detail: "no check draws on cd2" };
+    const mapImports = vi.fn<VersionOneImportsMapping>();
+    mapImports.mockResolvedValueOnce({ outcome: "failed", error: unmapped });
     const apply = vi.fn<ProofEffects["apply"]>();
-    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>();
+    const projectionsOf = vi.fn<VersionOneProjectionsOf>();
 
     const proven = await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
-      trackedPaths: [projection],
-      mapVersionOneImports,
+      ...createVersionOneRepository({
+        repoRoot: repo.value,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
+      trackedPaths: [projection.value],
+      mapVersionOneImports: mapImports,
       queries: {
         fileText: { read: () => ({ outcome: "ok", value: original }), exists: () => "present" },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
-        path: pathOver({
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/disciplines.eslint.mjs"),
-          relative: vi.fn<PathPort["relative"]>(),
-        }),
+        path: repositoryRootPath(),
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>() },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
       projectionFilesOf: vi.fn<ProjectionFilesOf>(),
-      versionOneProjectionsOf,
+      versionOneProjectionsOf: projectionsOf,
     });
+    const calls = [mapImports.mock.calls, apply.mock.calls, projectionsOf.mock.calls];
 
-    expect(proven).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "version-one-imports-unmapped",
-        file: "disciplines.eslint.mjs",
-        detail: "no selected check draws on the hone-cd2 rules",
-        unrestored: [],
-        removedByVersionOne: [],
+    expect({ proven, calls }).toEqual({
+      proven: {
+        outcome: "failed",
+        error: {
+          kind: "version-one-imports-unmapped",
+          file: "disciplines.eslint.mjs",
+          failure: unmapped,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
       },
+      calls: [[[{ file: "disciplines.eslint.mjs", text: original }]], [], []],
     });
-    expect([
-      mapVersionOneImports.mock.calls,
-      apply.mock.calls,
-      versionOneProjectionsOf.mock.calls,
-    ]).toEqual([[[{ file: "disciplines.eslint.mjs", text: original }]], [], []]);
   });
 
   it("asks the oracle about each record, applies the patching, then the writes and obsolete projection removal, then applies the removal", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const removed = createRepoPath("hone.eslint.ts");
@@ -1396,9 +1513,20 @@ describe("upgradeProof", () => {
     const eslintTs = createAbsoluteRoot("/repo/hone.eslint.ts");
     assert(eslintTs.outcome === "ok");
     const { proofRequest, carveOut, obsolete, answer, apply } = createObsoleteProjectionUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
       removed: removed.value,
       eslintTs: eslintTs.value,
@@ -1413,15 +1541,30 @@ describe("upgradeProof", () => {
   });
 
   it("runs version 2 over every file it created when it removes an obsolete projection, undoing nothing", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const removed = createRepoPath("hone.eslint.ts");
@@ -1429,9 +1572,20 @@ describe("upgradeProof", () => {
     const eslintTs = createAbsoluteRoot("/repo/hone.eslint.ts");
     assert(eslintTs.outcome === "ok");
     const { proofRequest, undo, versionTwo } = createObsoleteProjectionUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
       removed: removed.value,
       eslintTs: eslintTs.value,
@@ -1443,17 +1597,38 @@ describe("upgradeProof", () => {
   });
 
   it("asks whether each planned file and each of its folders exists, and reads the config it replaces, before writing", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
@@ -1461,7 +1636,13 @@ describe("upgradeProof", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ);
 
     await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf },
@@ -1477,8 +1658,10 @@ describe("upgradeProof", () => {
       },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     expect([kindOf.mock.calls, read.mock.calls]).toEqual([
@@ -1497,29 +1680,61 @@ describe("upgradeProof", () => {
   });
 
   it("removes a team rule set's version 1 files after the settings file", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const team = TEAM_FILES;
     assert(areAbsolutePaths(team));
     const { teamRuleFile, teamFolder } = team;
-    const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
-    assert(teamLayout.outcome === "ok");
-    const [removedRule, removedFolder] = teamLayout.value;
+    const removedRule = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(removedRule.outcome === "ok");
+    const removedFolder = createRepoPath("acme/rules/ACME-1");
+    assert(removedFolder.outcome === "ok");
     const { proofRequest } = createTeamRuleSetUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
-      team: { teamRuleFile, teamFolder, removedRule, removedFolder },
+      team: {
+        teamRuleFile,
+        teamFolder,
+        removedRule: removedRule.value,
+        removedFolder: removedFolder.value,
+      },
     });
 
     const proof = await upgradeProof(proofRequest);
@@ -1534,29 +1749,61 @@ describe("upgradeProof", () => {
   });
 
   it("removes the team folders it emptied after the version 1 folder", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const team = TEAM_FILES;
     assert(areAbsolutePaths(team));
     const { teamRuleFile, teamFolder } = team;
-    const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
-    assert(teamLayout.outcome === "ok");
-    const [removedRule, removedFolder] = teamLayout.value;
+    const removedRule = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(removedRule.outcome === "ok");
+    const removedFolder = createRepoPath("acme/rules/ACME-1");
+    assert(removedFolder.outcome === "ok");
     const { proofRequest } = createTeamRuleSetUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
-      team: { teamRuleFile, teamFolder, removedRule, removedFolder },
+      team: {
+        teamRuleFile,
+        teamFolder,
+        removedRule: removedRule.value,
+        removedFolder: removedFolder.value,
+      },
     });
 
     const proof = await upgradeProof(proofRequest);
@@ -1566,29 +1813,61 @@ describe("upgradeProof", () => {
   });
 
   it("applies the removal of a team rule set's version 1 files after the settings file, then the team folders it emptied", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const team = TEAM_FILES;
     assert(areAbsolutePaths(team));
     const { teamRuleFile, teamFolder } = team;
-    const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
-    assert(teamLayout.outcome === "ok");
-    const [removedRule, removedFolder] = teamLayout.value;
+    const removedRule = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(removedRule.outcome === "ok");
+    const removedFolder = createRepoPath("acme/rules/ACME-1");
+    assert(removedFolder.outcome === "ok");
     const { proofRequest, apply } = createTeamRuleSetUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
-      team: { teamRuleFile, teamFolder, removedRule, removedFolder },
+      team: {
+        teamRuleFile,
+        teamFolder,
+        removedRule: removedRule.value,
+        removedFolder: removedFolder.value,
+      },
     });
 
     await upgradeProof(proofRequest);
@@ -1605,17 +1884,38 @@ describe("upgradeProof", () => {
   });
 
   it("removes the declaration file beside a version 1 projection with the projection", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
@@ -1630,7 +1930,13 @@ describe("upgradeProof", () => {
       .mockReturnValueOnce(createVersionOneRemoved(paths));
 
     await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ), exists },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -1644,10 +1950,12 @@ describe("upgradeProof", () => {
       },
       projectionFilesOf: vi
         .fn<ProjectionFilesOf>()
-        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
+        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
       versionOneProjectionsOf: vi
         .fn<VersionOneProjectionsOf>()
-        .mockResolvedValue(createFoundProjections({ projection, teamConfig })),
+        .mockResolvedValue(
+          createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
+        ),
     });
 
     expect([exists.mock.calls, apply.mock.calls[2]]).toEqual([
@@ -1712,12 +2020,12 @@ describe("upgradeProof", () => {
       createScenario: () => ({
         answered: {
           outcome: "failed",
-          error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+          error: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         },
         before: VERSION_ONE_PASSING,
         error: {
           kind: "oracle-failed",
-          failure: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+          failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
           unrestored: [],
           removedByVersionOne: [],
         },
@@ -1752,19 +2060,43 @@ describe("upgradeProof", () => {
     "refuses, writing nothing more and undoing what version 1's own project rewrote and created, $name",
     ({ createScenario, versionOneRuns }) => {
       it("reports the refusal and runs version 2 never", async () => {
-        const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-        assert(addresses.outcome === "ok");
-        const [loops, testBody, layering] = addresses.value;
-        const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-        assert(oneFiles.outcome === "ok");
-        const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-        const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-        assert(twoFiles.outcome === "ok");
-        const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-        const files = { record, folder, settings, settingsFile, recordsFolder };
-        const found = createFoundProjections({ projection, teamConfig });
-        const carveOut = createCarveOut({ loops, file: carveOutFile });
-        const { answered, before, error } = createScenario({ loops, carveOut });
+        const loops = createClauseAddress("CD-15#loops");
+        assert(loops.outcome === "ok");
+        const testBody = createClauseAddress("CD-27#test-body-logic");
+        assert(testBody.outcome === "ok");
+        const layering = createClauseAddress("CD-13#layering");
+        assert(layering.outcome === "ok");
+        const carveOutFile = createRepoPath("src/a.ts");
+        assert(carveOutFile.outcome === "ok");
+        const record = createRepoPath("discipline-exceptions/cd-15.json");
+        assert(record.outcome === "ok");
+        const folder = createRepoPath("discipline-exceptions");
+        assert(folder.outcome === "ok");
+        const settings = createRepoPath("disciplines.json");
+        assert(settings.outcome === "ok");
+        const projection = createRepoPath("disciplines.eslint.mjs");
+        assert(projection.outcome === "ok");
+        const settingsFile = createRepoPath("hone.config.json");
+        assert(settingsFile.outcome === "ok");
+        const recordsFolder = createRepoPath("hone-records");
+        assert(recordsFolder.outcome === "ok");
+        const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+        assert(versionTwoProjection.outcome === "ok");
+        const teamConfig = createRepoPath("eslint.config.mjs");
+        assert(teamConfig.outcome === "ok");
+        const files = {
+          record: record.value,
+          folder: folder.value,
+          settings: settings.value,
+          settingsFile: settingsFile.value,
+          recordsFolder: recordsFolder.value,
+        };
+        const found = createFoundProjections({
+          projection: projection.value,
+          teamConfig: teamConfig.value,
+        });
+        const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
+        const { answered, before, error } = createScenario({ loops: loops.value, carveOut });
         const paths = REFUSAL_PATHS;
         assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -1784,8 +2116,8 @@ describe("upgradeProof", () => {
           ...createVersionOneRepository({
             repoRoot: paths.repoRoot,
             carveOut,
-            testBody,
-            layering,
+            testBody: testBody.value,
+            layering: layering.value,
             files,
           }),
           queries: {
@@ -1796,7 +2128,8 @@ describe("upgradeProof", () => {
           effects: { apply, undo },
           oracle: { answer },
           runs: { versionOne, versionTwo },
-          projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+          projectionFilesOf: async () =>
+            createRootProjectionFiles({ file: versionTwoProjection.value }),
           versionOneProjectionsOf,
         });
 
@@ -1811,19 +2144,43 @@ describe("upgradeProof", () => {
       });
 
       it("undoes what version 1's own project rewrote and created", async () => {
-        const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-        assert(addresses.outcome === "ok");
-        const [loops, testBody, layering] = addresses.value;
-        const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-        assert(oneFiles.outcome === "ok");
-        const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-        const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-        assert(twoFiles.outcome === "ok");
-        const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-        const files = { record, folder, settings, settingsFile, recordsFolder };
-        const found = createFoundProjections({ projection, teamConfig });
-        const carveOut = createCarveOut({ loops, file: carveOutFile });
-        const { answered, before } = createScenario({ loops, carveOut });
+        const loops = createClauseAddress("CD-15#loops");
+        assert(loops.outcome === "ok");
+        const testBody = createClauseAddress("CD-27#test-body-logic");
+        assert(testBody.outcome === "ok");
+        const layering = createClauseAddress("CD-13#layering");
+        assert(layering.outcome === "ok");
+        const carveOutFile = createRepoPath("src/a.ts");
+        assert(carveOutFile.outcome === "ok");
+        const record = createRepoPath("discipline-exceptions/cd-15.json");
+        assert(record.outcome === "ok");
+        const folder = createRepoPath("discipline-exceptions");
+        assert(folder.outcome === "ok");
+        const settings = createRepoPath("disciplines.json");
+        assert(settings.outcome === "ok");
+        const projection = createRepoPath("disciplines.eslint.mjs");
+        assert(projection.outcome === "ok");
+        const settingsFile = createRepoPath("hone.config.json");
+        assert(settingsFile.outcome === "ok");
+        const recordsFolder = createRepoPath("hone-records");
+        assert(recordsFolder.outcome === "ok");
+        const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+        assert(versionTwoProjection.outcome === "ok");
+        const teamConfig = createRepoPath("eslint.config.mjs");
+        assert(teamConfig.outcome === "ok");
+        const files = {
+          record: record.value,
+          folder: folder.value,
+          settings: settings.value,
+          settingsFile: settingsFile.value,
+          recordsFolder: recordsFolder.value,
+        };
+        const found = createFoundProjections({
+          projection: projection.value,
+          teamConfig: teamConfig.value,
+        });
+        const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
+        const { answered, before } = createScenario({ loops: loops.value, carveOut });
         const paths = REFUSAL_PATHS;
         assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -1843,8 +2200,8 @@ describe("upgradeProof", () => {
           ...createVersionOneRepository({
             repoRoot: paths.repoRoot,
             carveOut,
-            testBody,
-            layering,
+            testBody: testBody.value,
+            layering: layering.value,
             files,
           }),
           queries: {
@@ -1855,7 +2212,8 @@ describe("upgradeProof", () => {
           effects: { apply, undo },
           oracle: { answer },
           runs: { versionOne, versionTwo },
-          projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+          projectionFilesOf: async () =>
+            createRootProjectionFiles({ file: versionTwoProjection.value }),
           versionOneProjectionsOf,
         });
 
@@ -1874,19 +2232,43 @@ describe("upgradeProof", () => {
       });
 
       it("applies nothing more, having projected before it measured", async () => {
-        const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-        assert(addresses.outcome === "ok");
-        const [loops, testBody, layering] = addresses.value;
-        const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-        assert(oneFiles.outcome === "ok");
-        const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-        const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-        assert(twoFiles.outcome === "ok");
-        const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-        const files = { record, folder, settings, settingsFile, recordsFolder };
-        const found = createFoundProjections({ projection, teamConfig });
-        const carveOut = createCarveOut({ loops, file: carveOutFile });
-        const { answered, before } = createScenario({ loops, carveOut });
+        const loops = createClauseAddress("CD-15#loops");
+        assert(loops.outcome === "ok");
+        const testBody = createClauseAddress("CD-27#test-body-logic");
+        assert(testBody.outcome === "ok");
+        const layering = createClauseAddress("CD-13#layering");
+        assert(layering.outcome === "ok");
+        const carveOutFile = createRepoPath("src/a.ts");
+        assert(carveOutFile.outcome === "ok");
+        const record = createRepoPath("discipline-exceptions/cd-15.json");
+        assert(record.outcome === "ok");
+        const folder = createRepoPath("discipline-exceptions");
+        assert(folder.outcome === "ok");
+        const settings = createRepoPath("disciplines.json");
+        assert(settings.outcome === "ok");
+        const projection = createRepoPath("disciplines.eslint.mjs");
+        assert(projection.outcome === "ok");
+        const settingsFile = createRepoPath("hone.config.json");
+        assert(settingsFile.outcome === "ok");
+        const recordsFolder = createRepoPath("hone-records");
+        assert(recordsFolder.outcome === "ok");
+        const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+        assert(versionTwoProjection.outcome === "ok");
+        const teamConfig = createRepoPath("eslint.config.mjs");
+        assert(teamConfig.outcome === "ok");
+        const files = {
+          record: record.value,
+          folder: folder.value,
+          settings: settings.value,
+          settingsFile: settingsFile.value,
+          recordsFolder: recordsFolder.value,
+        };
+        const found = createFoundProjections({
+          projection: projection.value,
+          teamConfig: teamConfig.value,
+        });
+        const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
+        const { answered, before } = createScenario({ loops: loops.value, carveOut });
         const paths = REFUSAL_PATHS;
         assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -1906,8 +2288,8 @@ describe("upgradeProof", () => {
           ...createVersionOneRepository({
             repoRoot: paths.repoRoot,
             carveOut,
-            testBody,
-            layering,
+            testBody: testBody.value,
+            layering: layering.value,
             files,
           }),
           queries: {
@@ -1918,7 +2300,8 @@ describe("upgradeProof", () => {
           effects: { apply, undo },
           oracle: { answer },
           runs: { versionOne, versionTwo },
-          projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+          projectionFilesOf: async () =>
+            createRootProjectionFiles({ file: versionTwoProjection.value }),
           versionOneProjectionsOf,
         });
 
@@ -1952,19 +2335,40 @@ describe("upgradeProof", () => {
   ] as const)(
     "continues to this version's check when version 1 reports $name",
     async ({ section, entry }) => {
-      const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [loops, testBody, layering] = addresses.value;
-      const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-      assert(oneFiles.outcome === "ok");
-      const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-      const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-      assert(twoFiles.outcome === "ok");
-      const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-      const files = { record, folder, settings, settingsFile, recordsFolder };
-      const carveOut = createCarveOut({ loops, file: carveOutFile });
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const testBody = createClauseAddress("CD-27#test-body-logic");
+      assert(testBody.outcome === "ok");
+      const layering = createClauseAddress("CD-13#layering");
+      assert(layering.outcome === "ok");
+      const carveOutFile = createRepoPath("src/a.ts");
+      assert(carveOutFile.outcome === "ok");
+      const record = createRepoPath("discipline-exceptions/cd-15.json");
+      assert(record.outcome === "ok");
+      const folder = createRepoPath("discipline-exceptions");
+      assert(folder.outcome === "ok");
+      const settings = createRepoPath("disciplines.json");
+      assert(settings.outcome === "ok");
+      const projection = createRepoPath("disciplines.eslint.mjs");
+      assert(projection.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+      assert(versionTwoProjection.outcome === "ok");
+      const teamConfig = createRepoPath("eslint.config.mjs");
+      assert(teamConfig.outcome === "ok");
+      const files = {
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+      };
+      const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
       const answered = createAnswered({ carveOut });
-      const carriedOver = createCarriedOver({ loops });
+      const carriedOver = createCarriedOver({ loops: loops.value });
       const paths = REMOVAL_PATHS;
       assert(areAbsolutePaths(paths));
       const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
@@ -1973,8 +2377,8 @@ describe("upgradeProof", () => {
         ...createVersionOneRepository({
           repoRoot: paths.repo,
           carveOut,
-          testBody,
-          layering,
+          testBody: testBody.value,
+          layering: layering.value,
           files,
         }),
         queries: {
@@ -1996,13 +2400,15 @@ describe("upgradeProof", () => {
             outcome: "ok",
             value: {
               ...VERSION_ONE_PASSING.value,
-              [section]: [{ ...entry, file: carveOutFile, clause: loops }],
+              [section]: [{ ...entry, file: carveOutFile.value, clause: loops.value }],
             },
           }),
           versionTwo,
         },
-        projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-        versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+        projectionFilesOf: async () =>
+          createRootProjectionFiles({ file: versionTwoProjection.value }),
+        versionOneProjectionsOf: async () =>
+          createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
       });
 
       expect({ proven, checkedOver: versionTwo.mock.calls }).toEqual({
@@ -2013,17 +2419,38 @@ describe("upgradeProof", () => {
   );
 
   it("refuses, writing nothing and running nothing more, when a file it would write already exists", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const roots = { repo: REPO, settingsPath: SETTINGS_PATH } as const;
     assert(areAbsolutePaths(roots));
@@ -2033,7 +2460,13 @@ describe("upgradeProof", () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
@@ -2050,8 +2483,9 @@ describe("upgradeProof", () => {
       },
       projectionFilesOf: vi
         .fn<ProjectionFilesOf>()
-        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     await expect(proof).resolves.toEqual({
@@ -2071,17 +2505,38 @@ describe("upgradeProof", () => {
   });
 
   it("undoes what it wrote, newest first, when the version 2 run fails, and removes nothing", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
@@ -2093,7 +2548,13 @@ describe("upgradeProof", () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -2108,8 +2569,10 @@ describe("upgradeProof", () => {
           error: { kind: "run-failed", detail: "config unreadable" },
         }),
       },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     await expect(proof).resolves.toEqual({
@@ -2128,31 +2591,55 @@ describe("upgradeProof", () => {
   });
 
   it("runs the record commands over what it wrote and reports the records it mapped with what the commands did", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
-    const prunedFiles = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(prunedFiles.outcome === "ok");
-    const [debtFile, goneFile] = prunedFiles.value;
-    const carriedOver = createCarriedOver({ loops });
+    const debtFile = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtFile.outcome === "ok");
+    const goneFile = createRepoPath("src/gone.ts");
+    assert(goneFile.outcome === "ok");
+    const carriedOver = createCarriedOver({ loops: loops.value });
     const { proofRequest, prunedDebt } = createPrunedDebtUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
-      debtFile,
-      goneFile,
+      debtFile: debtFile.value,
+      goneFile: goneFile.value,
     });
 
     const proven = await upgradeProof(proofRequest);
@@ -2167,30 +2654,54 @@ describe("upgradeProof", () => {
   });
 
   it("runs the check over every file the record commands left", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
-    const prunedFiles = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(prunedFiles.outcome === "ok");
-    const [debtFile, goneFile] = prunedFiles.value;
+    const debtFile = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtFile.outcome === "ok");
+    const goneFile = createRepoPath("src/gone.ts");
+    assert(goneFile.outcome === "ok");
     const { proofRequest, versionTwo } = createPrunedDebtUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
-      debtFile,
-      goneFile,
+      debtFile: debtFile.value,
+      goneFile: goneFile.value,
     });
 
     await upgradeProof(proofRequest);
@@ -2199,17 +2710,38 @@ describe("upgradeProof", () => {
   });
 
   it("undoes what it wrote and gives the check's failing lines when this version's check fails, removing nothing", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
@@ -2221,7 +2753,13 @@ describe("upgradeProof", () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proven = await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -2234,13 +2772,18 @@ describe("upgradeProof", () => {
         versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue({
           outcome: "ok",
           value: {
-            report: { ...EMPTY_AFTER, findings: [createNamedLoopFinding({ file: carveOutFile })] },
+            report: {
+              ...EMPTY_AFTER,
+              findings: [createNamedLoopFinding({ file: carveOutFile.value })],
+            },
             failing: ["findings (1)", "the finding's line"],
           },
         }),
       },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     expect({ proven, applied: apply.mock.calls, undone: undo.mock.calls }).toEqual({
@@ -2259,21 +2802,48 @@ describe("upgradeProof", () => {
   });
 
   it("stops at a record command that fails, running no later record command and no check", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const request = { repoRoot: paths.repo, carveOut, testBody, layering, files };
+    const request = {
+      repoRoot: paths.repo,
+      carveOut,
+      testBody: testBody.value,
+      layering: layering.value,
+      files,
+    };
     const repository = createVersionOneRepository(request);
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -2294,8 +2864,10 @@ describe("upgradeProof", () => {
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo },
       recordCommands: { ...repository.recordCommands, recordDebt },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     const checked = versionTwo.mock.calls;
@@ -2316,21 +2888,48 @@ describe("upgradeProof", () => {
   });
 
   it("undoes what it wrote when a record command fails", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const request = { repoRoot: paths.repo, carveOut, testBody, layering, files };
+    const request = {
+      repoRoot: paths.repo,
+      carveOut,
+      testBody: testBody.value,
+      layering: layering.value,
+      files,
+    };
     const repository = createVersionOneRepository(request);
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -2351,8 +2950,10 @@ describe("upgradeProof", () => {
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo },
       recordCommands: { ...repository.recordCommands, recordDebt },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     const undone = undo.mock.calls;
@@ -2361,21 +2962,47 @@ describe("upgradeProof", () => {
   });
 
   it("names each directive, before the check's verdict, when version 2 reports a directive naming no check", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const { proofRequest } = createDirectiveUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
     });
 
@@ -2401,21 +3028,47 @@ describe("upgradeProof", () => {
   });
 
   it("undoes what it wrote, removing nothing, when version 2 reports a directive naming no check", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const { proofRequest, undo } = createDirectiveUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
     });
 
@@ -2480,17 +3133,38 @@ describe("upgradeProof", () => {
   ] as const)(
     "leaves the version 2 files in place, undoing nothing, and reports what it removed when it cannot remove $name",
     async ({ createRemoval, failure, remaining }) => {
-      const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [loops, testBody, layering] = addresses.value;
-      const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-      assert(oneFiles.outcome === "ok");
-      const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-      const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-      assert(twoFiles.outcome === "ok");
-      const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-      const files = { record, folder, settings, settingsFile, recordsFolder };
-      const carveOut = createCarveOut({ loops, file: carveOutFile });
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const testBody = createClauseAddress("CD-27#test-body-logic");
+      assert(testBody.outcome === "ok");
+      const layering = createClauseAddress("CD-13#layering");
+      assert(layering.outcome === "ok");
+      const carveOutFile = createRepoPath("src/a.ts");
+      assert(carveOutFile.outcome === "ok");
+      const record = createRepoPath("discipline-exceptions/cd-15.json");
+      assert(record.outcome === "ok");
+      const folder = createRepoPath("discipline-exceptions");
+      assert(folder.outcome === "ok");
+      const settings = createRepoPath("disciplines.json");
+      assert(settings.outcome === "ok");
+      const projection = createRepoPath("disciplines.eslint.mjs");
+      assert(projection.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+      assert(versionTwoProjection.outcome === "ok");
+      const teamConfig = createRepoPath("eslint.config.mjs");
+      assert(teamConfig.outcome === "ok");
+      const files = {
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+      };
+      const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
       const answered = createAnswered({ carveOut });
       const paths = REMOVAL_PATHS;
       assert(areAbsolutePaths(paths));
@@ -2500,8 +3174,8 @@ describe("upgradeProof", () => {
         ...createVersionOneRepository({
           repoRoot: paths.repo,
           carveOut,
-          testBody,
-          layering,
+          testBody: testBody.value,
+          layering: layering.value,
           files,
         }),
         queries: {
@@ -2519,8 +3193,10 @@ describe("upgradeProof", () => {
         },
         oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
         runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-        projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-        versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+        projectionFilesOf: async () =>
+          createRootProjectionFiles({ file: versionTwoProjection.value }),
+        versionOneProjectionsOf: async () =>
+          createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
       });
 
       await expect(proof).resolves.toEqual({
@@ -2538,26 +3214,52 @@ describe("upgradeProof", () => {
   );
 
   it("upgrades a repository whose version 1 records sit in the single file at its root, removing no folder", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const single = createAbsoluteRoot("/repo/discipline-exceptions.json");
     assert(single.outcome === "ok");
     const recordFile = createRepoPath("discipline-exceptions.json");
     assert(recordFile.outcome === "ok");
-    const carriedOver = createCarriedOver({ loops });
+    const carriedOver = createCarriedOver({ loops: loops.value });
     const { proofRequest } = createSingleFileUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
       single: single.value,
       recordFile: recordFile.value,
@@ -2578,15 +3280,30 @@ describe("upgradeProof", () => {
   });
 
   it("removes the version 1 files of a repository whose version 1 records sit in the single file at its root, with no folder", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const single = createAbsoluteRoot("/repo/discipline-exceptions.json");
@@ -2594,9 +3311,20 @@ describe("upgradeProof", () => {
     const recordFile = createRepoPath("discipline-exceptions.json");
     assert(recordFile.outcome === "ok");
     const { proofRequest, apply } = createSingleFileUpgrade({
-      clauses: { loops, testBody, layering },
-      versionOne: { carveOutFile, record, folder, settings, projection },
-      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      clauses: { loops: loops.value, testBody: testBody.value, layering: layering.value },
+      versionOne: {
+        carveOutFile: carveOutFile.value,
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        projection: projection.value,
+      },
+      versionTwo: {
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        versionTwoProjection: versionTwoProjection.value,
+        teamConfig: teamConfig.value,
+      },
       paths,
       single: single.value,
       recordFile: recordFile.value,
@@ -2616,17 +3344,38 @@ describe("upgradeProof", () => {
   });
 
   it("refuses a version 1 records file outside its records folder", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
@@ -2635,8 +3384,8 @@ describe("upgradeProof", () => {
     const repository = createVersionOneRepository({
       repoRoot: repo.value,
       carveOut,
-      testBody,
-      layering,
+      testBody: testBody.value,
+      layering: layering.value,
       files,
     });
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -2655,8 +3404,10 @@ describe("upgradeProof", () => {
         versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
         versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
       },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     await expect(proof).resolves.toEqual({
@@ -2675,17 +3426,38 @@ describe("upgradeProof", () => {
   });
 
   it("applies nothing before it refuses a version 1 records file outside its records folder", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
@@ -2694,8 +3466,8 @@ describe("upgradeProof", () => {
     const repository = createVersionOneRepository({
       repoRoot: repo.value,
       carveOut,
-      testBody,
-      layering,
+      testBody: testBody.value,
+      layering: layering.value,
       files,
     });
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -2714,8 +3486,10 @@ describe("upgradeProof", () => {
         versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
         versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
       },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     const applied = apply.mock.calls;
@@ -2724,17 +3498,38 @@ describe("upgradeProof", () => {
   });
 
   it("undoes what it wrote, and names what it could not restore, when the version 2 run rejects", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
@@ -2744,7 +3539,13 @@ describe("upgradeProof", () => {
       .mockReturnValueOnce([]);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -2764,8 +3565,10 @@ describe("upgradeProof", () => {
           .fn<ProofRuns["versionTwo"]>()
           .mockRejectedValue(new Error("the runner threw")),
       },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
+      versionOneProjectionsOf: async () =>
+        createFoundProjections({ projection: projection.value, teamConfig: teamConfig.value }),
     });
 
     await expect(proof).resolves.toEqual({
@@ -2862,11 +3665,17 @@ describe("upgradeProof", () => {
       createReading: (): VersionOneProjectionsReading => ({
         written: [],
         removed: [],
-        outcome: { outcome: "failed", error: { kind: "project-failed", detail: "disk full" } },
+        outcome: {
+          outcome: "failed",
+          error: {
+            kind: "project-failed",
+            failure: { kind: "unexpected-error", detail: "disk full" },
+          },
+        },
       }),
       error: {
         kind: "version-one-project-failed",
-        detail: "disk full",
+        failure: { kind: "unexpected-error", detail: "disk full" },
         unrestored: [],
         removedByVersionOne: [],
       },
@@ -2874,27 +3683,45 @@ describe("upgradeProof", () => {
   ] as const)(
     "refuses, writing nothing and naming any slice version 1 removed, when $name",
     async ({ createReading, error }) => {
-      const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [loops, testBody, layering] = addresses.value;
-      const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-      assert(oneFiles.outcome === "ok");
-      const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-      const twoFiles = everyOk({
-        entries: ["hone.config.json", "hone-records", "hone.eslint.mjs"] as const,
-        resolve: createRepoPath,
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const testBody = createClauseAddress("CD-27#test-body-logic");
+      assert(testBody.outcome === "ok");
+      const layering = createClauseAddress("CD-13#layering");
+      assert(layering.outcome === "ok");
+      const carveOutFile = createRepoPath("src/a.ts");
+      assert(carveOutFile.outcome === "ok");
+      const record = createRepoPath("discipline-exceptions/cd-15.json");
+      assert(record.outcome === "ok");
+      const folder = createRepoPath("discipline-exceptions");
+      assert(folder.outcome === "ok");
+      const settings = createRepoPath("disciplines.json");
+      assert(settings.outcome === "ok");
+      const projection = createRepoPath("disciplines.eslint.mjs");
+      assert(projection.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+      assert(versionTwoProjection.outcome === "ok");
+      const files = {
+        record: record.value,
+        folder: folder.value,
+        settings: settings.value,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+      };
+      const orphan = createRepoPath("old/disciplines.eslint.mjs");
+      assert(orphan.outcome === "ok");
+      const stale = createRepoPath("stale/disciplines.eslint.mjs");
+      assert(stale.outcome === "ok");
+      const reading = createReading({
+        orphan: orphan.value,
+        stale: stale.value,
+        versionOneProjection: projection.value,
       });
-      assert(twoFiles.outcome === "ok");
-      const [settingsFile, recordsFolder, versionTwoProjection] = twoFiles.value;
-      const files = { record, folder, settings, settingsFile, recordsFolder };
-      const slices = everyOk({
-        entries: ["old/disciplines.eslint.mjs", "stale/disciplines.eslint.mjs"] as const,
-        resolve: createRepoPath,
-      });
-      assert(slices.outcome === "ok");
-      const [orphan, stale] = slices.value;
-      const reading = createReading({ orphan, stale, versionOneProjection: projection });
-      const carveOut = createCarveOut({ loops, file: carveOutFile });
+      const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
       const answered = createAnswered({ carveOut });
       const repo = createAbsoluteRoot(REPO);
       assert(repo.outcome === "ok");
@@ -2904,8 +3731,8 @@ describe("upgradeProof", () => {
         ...createVersionOneRepository({
           repoRoot: repo.value,
           carveOut,
-          testBody,
-          layering,
+          testBody: testBody.value,
+          layering: layering.value,
           files,
         }),
         queries: {
@@ -2924,7 +3751,7 @@ describe("upgradeProof", () => {
         },
         projectionFilesOf: vi
           .fn<ProjectionFilesOf>()
-          .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
+          .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
         versionOneProjectionsOf: vi.fn<VersionOneProjectionsOf>().mockResolvedValue(reading),
       });
 
@@ -2934,26 +3761,56 @@ describe("upgradeProof", () => {
   );
 
   it("names the slice version 1 removed when that slice cannot be placed in the repository", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const found = createFoundProjections({ projection, teamConfig });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const found = createFoundProjections({
+      projection: projection.value,
+      teamConfig: teamConfig.value,
+    });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: repo.value,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
@@ -2977,7 +3834,7 @@ describe("upgradeProof", () => {
       },
       projectionFilesOf: vi
         .fn<ProjectionFilesOf>()
-        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
+        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
       versionOneProjectionsOf: async () => ({ ...found, removed: [orphan.value] }),
     });
 
@@ -2993,29 +3850,59 @@ describe("upgradeProof", () => {
   });
 
   it("refuses a version 2 projection no version 1 projection stands behind, naming the slice version 1 removed to restore", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const found = createFoundProjections({ projection, teamConfig });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const found = createFoundProjections({
+      projection: projection.value,
+      teamConfig: teamConfig.value,
+    });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
     const slice = createRepoPath("packages/a/hone.eslint.mjs");
     assert(slice.outcome === "ok");
-    const rootFile = { file: versionTwoProjection, text: "projection text" };
+    const rootFile = { file: versionTwoProjection.value, text: "projection text" };
     const sliceFile = { file: slice.value, text: "slice text" };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: repo.value,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -3056,27 +3943,57 @@ describe("upgradeProof", () => {
   });
 
   it("names the slice version 1 removed to restore when a file it would write already exists", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const found = createFoundProjections({ projection, teamConfig });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const found = createFoundProjections({
+      projection: projection.value,
+      teamConfig: teamConfig.value,
+    });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const roots = { repo: REPO, settingsPath: SETTINGS_PATH } as const;
     assert(areAbsolutePaths(roots));
     const { repo, settingsPath } = roots;
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
@@ -3096,7 +4013,7 @@ describe("upgradeProof", () => {
       },
       projectionFilesOf: vi
         .fn<ProjectionFilesOf>()
-        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection })),
+        .mockResolvedValue(createRootProjectionFiles({ file: versionTwoProjection.value })),
       versionOneProjectionsOf: async () => ({ ...found, removed: [orphan.value] }),
     });
 
@@ -3112,26 +4029,56 @@ describe("upgradeProof", () => {
   });
 
   it("names the slice version 1 removed to restore, with what it rolled back, when the version 2 run fails", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const found = createFoundProjections({ projection, teamConfig });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const found = createFoundProjections({
+      projection: projection.value,
+      teamConfig: teamConfig.value,
+    });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
@@ -3155,7 +4102,8 @@ describe("upgradeProof", () => {
           error: { kind: "run-failed", detail: "config unreadable" },
         }),
       },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
       versionOneProjectionsOf: async () => ({ ...found, removed: [orphan.value] }),
     });
 
@@ -3171,27 +4119,57 @@ describe("upgradeProof", () => {
   });
 
   it("lists the slice version 1 removed among the version 1 files removed, first", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const found = createFoundProjections({ projection, teamConfig });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const found = createFoundProjections({
+      projection: projection.value,
+      teamConfig: teamConfig.value,
+    });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
-    const carriedOver = createCarriedOver({ loops });
+    const carriedOver = createCarriedOver({ loops: loops.value });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -3207,7 +4185,8 @@ describe("upgradeProof", () => {
       },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
       versionOneProjectionsOf: async () => ({ ...found, removed: [orphan.value] }),
     });
 
@@ -3229,20 +4208,44 @@ describe("upgradeProof", () => {
   });
 
   it("removes the declaration file beside a slice projection version 1's own project removed", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
-    assert(oneFiles.outcome === "ok");
-    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
-    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
-    assert(twoFiles.outcome === "ok");
-    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const found = createFoundProjections({ projection, teamConfig });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const record = createRepoPath("discipline-exceptions/cd-15.json");
+    assert(record.outcome === "ok");
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
+    const settings = createRepoPath("disciplines.json");
+    assert(settings.outcome === "ok");
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionTwoProjection = createRepoPath("hone.eslint.mjs");
+    assert(versionTwoProjection.outcome === "ok");
+    const teamConfig = createRepoPath("eslint.config.mjs");
+    assert(teamConfig.outcome === "ok");
+    const files = {
+      record: record.value,
+      folder: folder.value,
+      settings: settings.value,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
+    };
+    const found = createFoundProjections({
+      projection: projection.value,
+      teamConfig: teamConfig.value,
+    });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile.value });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
@@ -3260,7 +4263,13 @@ describe("upgradeProof", () => {
       .mockReturnValueOnce(createVersionOneRemoved(paths));
 
     await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+      ...createVersionOneRepository({
+        repoRoot: paths.repo,
+        carveOut,
+        testBody: testBody.value,
+        layering: layering.value,
+        files,
+      }),
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ), exists },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -3269,7 +4278,8 @@ describe("upgradeProof", () => {
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+      projectionFilesOf: async () =>
+        createRootProjectionFiles({ file: versionTwoProjection.value }),
       versionOneProjectionsOf: async () => ({ ...found, removed: [orphan.value] }),
     });
 

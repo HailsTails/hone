@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
+import { mapLayersToDocument, readLayersObjectForm } from "./layers-object-form.ts";
 
-describe("LAYERS_OBJECT_FORM.read", () => {
-  it("reads layers in their earlier object form, keeping the rest of the document", () => {
+describe("readLayersObjectForm", () => {
+  it("reads layers in their earlier object form", () => {
     const document = { version: 2, layers: { domain: ["src/domain"], adapters: ["src/adapters"] } };
 
-    const reading = LAYERS_OBJECT_FORM.read(document);
+    const reading = readLayersObjectForm({ document });
 
     expect(reading).toEqual({
       kind: "object-form",
       layers: { domain: ["src/domain"], adapters: ["src/adapters"] },
-      document: { version: 2, layers: { domain: ["src/domain"], adapters: ["src/adapters"] } },
     });
   });
 
@@ -21,9 +20,9 @@ describe("LAYERS_OBJECT_FORM.read", () => {
   ])("reads $name as the object form", ({ layers }) => {
     const document = { layers };
 
-    const reading = LAYERS_OBJECT_FORM.read(document);
+    const reading = readLayersObjectForm({ document });
 
-    expect(reading).toEqual({ kind: "object-form", layers, document });
+    expect(reading).toEqual({ kind: "object-form", layers });
   });
 
   it.each([
@@ -31,55 +30,56 @@ describe("LAYERS_OBJECT_FORM.read", () => {
     { name: "no layers", document: { version: 2 } },
     { name: "a document that is not an object", document: "text" },
   ])("reads $name as not the object form", ({ document }) => {
-    const reading = LAYERS_OBJECT_FORM.read(document);
+    const reading = readLayersObjectForm({ document });
 
     expect(reading).toEqual({ kind: "not-object-form" });
   });
 
-  it("refuses an object form giving one folder as text", () => {
-    const document = { version: 2, layers: { domain: "src/domain" } };
+  it.each([
+    { name: "giving one folder as text", layers: { domain: "src/domain" }, named: "domain" },
+    {
+      name: "naming a layer it never held",
+      layers: { infrastructure: ["src/infrastructure"] },
+      named: "infrastructure",
+    },
+  ])("refuses an object form $name as malformed, naming the refused key", ({ layers, named }) => {
+    const document = { version: 2, layers };
 
-    const reading = LAYERS_OBJECT_FORM.read(document);
+    const reading = readLayersObjectForm({ document });
 
-    expect(reading).toEqual({
-      kind: "malformed",
-      detail: "✖ Invalid input: expected array, received string\n  → at domain",
-    });
-  });
-
-  it("refuses an object form naming a layer it never held", () => {
-    const document = { version: 2, layers: { infrastructure: ["src/infrastructure"] } };
-
-    const reading = LAYERS_OBJECT_FORM.read(document);
-
-    expect(reading).toEqual({
-      kind: "malformed",
-      detail: '✖ Unrecognized key: "infrastructure"',
-    });
+    expect(reading).toEqual({ kind: "malformed", detail: expect.stringContaining(named) });
   });
 });
 
-describe("LAYERS_OBJECT_FORM.write", () => {
-  it("puts the listed layers in place of the object form", () => {
+describe("mapLayersToDocument", () => {
+  it("puts the listed layers in place of the object form, where the key stood", () => {
     const document = { version: 2, layers: { domain: ["src/domain"] }, forfeiture: "elsewhere" };
 
-    const written = LAYERS_OBJECT_FORM.write({
+    const mapped = mapLayersToDocument({
       document,
       layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
     });
 
-    expect(written).toEqual({
+    expect(mapped).toStrictEqual({
       version: 2,
-      forfeiture: "elsewhere",
       layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+      forfeiture: "elsewhere",
     });
   });
 
   it("drops the key when no layer was listed", () => {
-    const document = { version: 2, layers: {} };
+    const document = { version: 2, layers: {}, forfeiture: "this-run", checks: {} };
 
-    const written = LAYERS_OBJECT_FORM.write({ document, layers: [] });
+    const mapped = mapLayersToDocument({ document, layers: [] });
 
-    expect(written).toEqual({ version: 2 });
+    expect(mapped).toStrictEqual({ version: 2, forfeiture: "this-run", checks: {} });
+  });
+
+  it("hands back a document that is not an object as it was", () => {
+    const document = "text";
+
+    const mapped = mapLayersToDocument({ document, layers: [] });
+
+    expect(mapped).toBe("text");
   });
 });

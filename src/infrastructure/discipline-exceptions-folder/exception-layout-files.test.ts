@@ -38,17 +38,17 @@ describe("mapPathToRecordsFileStanding", () => {
     { path: "discipline-exceptions/notes.md", standing: "other-file" },
     { path: "src/a.json", standing: "other-file" },
   ] as const)("finds $path to be a $standing", ({ path, standing }) => {
-    const paths = everyOk({
-      entries: [path, DEFAULT_FILE, DEFAULT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [pathUnderTest, exceptionsFile, exceptionsFolder] = paths.value;
+    const pathUnderTest = createRepoPath(path);
+    assert(pathUnderTest.outcome === "ok");
+    const exceptionsFile = createRepoPath(DEFAULT_FILE);
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath(DEFAULT_FOLDER);
+    assert(exceptionsFolder.outcome === "ok");
 
     const found = mapPathToRecordsFileStanding({
-      path: pathUnderTest,
-      exceptionsFile,
-      exceptionsFolder,
+      path: pathUnderTest.value,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect(found).toBe(standing);
@@ -63,17 +63,17 @@ describe("mapPathToRecordsFileStanding", () => {
   ] as const)(
     "finds $path to be a $standing under the paths it is handed",
     ({ path, standing }) => {
-      const paths = everyOk({
-        entries: [path, CONFIG_FILE, CONFIG_FOLDER] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [pathUnderTest, exceptionsFile, exceptionsFolder] = paths.value;
+      const pathUnderTest = createRepoPath(path);
+      assert(pathUnderTest.outcome === "ok");
+      const exceptionsFile = createRepoPath(CONFIG_FILE);
+      assert(exceptionsFile.outcome === "ok");
+      const exceptionsFolder = createRepoPath(CONFIG_FOLDER);
+      assert(exceptionsFolder.outcome === "ok");
 
       const found = mapPathToRecordsFileStanding({
-        path: pathUnderTest,
-        exceptionsFile,
-        exceptionsFolder,
+        path: pathUnderTest.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
       });
 
       expect(found).toBe(standing);

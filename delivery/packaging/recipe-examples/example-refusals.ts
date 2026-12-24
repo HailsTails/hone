@@ -1,11 +1,10 @@
 import {
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type {
   AnsweredForm,
   CheckContent,
-  RecipeExample,
 } from "../../../src/domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
@@ -17,39 +16,32 @@ import type {
   TypeErrorsPort,
 } from "./block-verdicts-port.ts";
 import type { ExampleBlock } from "./example-block.ts";
+import type { ExamplePage, LocatedExample, ReadExamplePage } from "./example-pages.ts";
 import type { ListedPiece } from "./listed-piece.ts";
-import type { PageExample } from "./page-examples.ts";
 import { findPiecesNotRun, type PieceRefusal } from "./pieces-not-run.ts";
-import type { ReadRecipePage, RecipePage } from "./recipe-pages.ts";
-
-type Located = { readonly recipe: string; readonly anchor: string };
 
 type Addressed = { readonly check: CheckAddressText; readonly form: string };
 
 export type ExampleRefusal =
   | PieceRefusal
-  | { readonly kind: "page-unreadable"; readonly recipe: string; readonly detail: string }
+  | (LocatedExample & { readonly kind: "page-unreadable"; readonly detail: string })
   | (Addressed & { readonly kind: "form-without-an-example" })
-  | (Located & Addressed & { readonly kind: "example-answers-no-form" })
-  | (Located & {
-      readonly kind:
-        | "example-missing-on-page"
-        | "page-example-not-declared"
-        | "example-without-before-block"
-        | "example-without-after-block";
+  | (LocatedExample & Addressed & { readonly kind: "example-answers-no-form" })
+  | (LocatedExample & {
+      readonly kind: "example-without-before-block" | "example-without-after-block";
     })
-  | (Located &
+  | (LocatedExample &
       Addressed & {
         readonly kind: "flagged-form-not-named";
         readonly named: readonly string[];
       })
-  | (Located & {
+  | (LocatedExample & {
       readonly kind: "after-block-flagged";
       readonly position: number;
       readonly check: CheckAddressText;
       readonly lines: readonly number[];
     })
-  | (Located & {
+  | (LocatedExample & {
       readonly kind: "after-block-does-not-compile";
       readonly position: number;
       readonly message: string;
@@ -61,7 +53,7 @@ type FormedCheck = Pick<CheckContent, "name" | "symptom" | "forms">;
 
 export type ExamplesProof = {
   readonly checks: readonly FormedCheck[];
-  readonly pages: readonly RecipePage[];
+  readonly pages: readonly ExamplePage[];
   readonly typeErrors: TypeErrorsPort;
   readonly pieces: readonly ListedPiece[];
   readonly bindings: readonly CheckBinding[];
@@ -70,7 +62,7 @@ export type ExamplesProof = {
 };
 
 const mapAnswerToAddressed = (request: { readonly answer: AnsweredForm }): Addressed => ({
-  check: checkAddressTextOf({ check: request.answer.check }),
+  check: mapCheckToAddressText({ check: request.answer.check }),
   form: request.answer.form,
 });
 
@@ -78,7 +70,7 @@ const listDeclaredForms = (request: {
   readonly checks: readonly FormedCheck[];
 }): readonly Addressed[] =>
   request.checks.flatMap((check) =>
-    check.forms.map((form) => ({ check: checkAddressTextOf({ check }), form })),
+    check.forms.map((form) => ({ check: mapCheckToAddressText({ check }), form })),
   );
 
 const findAddressed = (request: {
@@ -89,10 +81,22 @@ const findAddressed = (request: {
     ({ check, form }) => check === request.wanted.check && form === request.wanted.form,
   );
 
-const listUnreadable = (request: { readonly page: RecipePage }): readonly ExampleRefusal[] =>
-  request.page.kind === "unreadable"
-    ? [{ kind: "page-unreadable", recipe: request.page.recipe, detail: request.page.detail }]
+const listUnreadable = (request: { readonly page: ExamplePage }): readonly ExampleRefusal[] => {
+  const { page } = request;
+  return page.kind === "unreadable"
+    ? [
+        {
+          kind: "page-unreadable",
+          recipe: page.recipe,
+          example: page.example,
+          detail: page.detail,
+        },
+      ]
     : [];
+};
+
+const listAnswers = (request: { readonly page: ReadExamplePage }): readonly Addressed[] =>
+  request.page.answers.map((answer) => mapAnswerToAddressed({ answer }));
 
 const listUnanswered = (request: {
   readonly declared: readonly Addressed[];
@@ -104,64 +108,31 @@ const listUnanswered = (request: {
 
 const listFormless = (request: {
   readonly declared: readonly Addressed[];
-  readonly page: ReadRecipePage;
+  readonly page: ReadExamplePage;
 }): readonly ExampleRefusal[] =>
-  request.page.declared.flatMap(({ anchor, answers }) =>
-    answers
-      .map((answer) => mapAnswerToAddressed({ answer }))
-      .filter((wanted) => findAddressed({ among: request.declared, wanted }) === undefined)
-      .map((formless) => ({
-        kind: "example-answers-no-form",
-        recipe: request.page.recipe,
-        anchor,
-        ...formless,
-      })),
-  );
+  listAnswers(request)
+    .filter((wanted) => findAddressed({ among: request.declared, wanted }) === undefined)
+    .map((formless) => ({
+      kind: "example-answers-no-form",
+      recipe: request.page.recipe,
+      example: request.page.example,
+      ...formless,
+    }));
 
-const listUnmatched = (request: { readonly page: ReadRecipePage }): readonly ExampleRefusal[] => {
-  const { recipe, declared, shown } = request.page;
-  const declaredAnchors = declared.map(({ anchor }) => anchor);
-  const shownAnchors = shown.map(({ anchor }) => anchor);
-  return [
-    ...declaredAnchors
-      .filter((anchor) => !shownAnchors.includes(anchor))
-      .map((anchor): ExampleRefusal => ({ kind: "example-missing-on-page", recipe, anchor })),
-    ...shownAnchors
-      .filter((anchor) => !declaredAnchors.includes(anchor))
-      .map((anchor): ExampleRefusal => ({ kind: "page-example-not-declared", recipe, anchor })),
-  ];
+const listBlockless = (request: { readonly page: ReadExamplePage }): readonly ExampleRefusal[] => {
+  const { after, before, example, recipe } = request.page;
+  if (before === undefined) {
+    return [{ kind: "example-without-before-block", recipe, example }];
+  }
+  return after.length === 0 ? [{ kind: "example-without-after-block", recipe, example }] : [];
 };
 
-const listBlockless = (request: { readonly page: ReadRecipePage }): readonly ExampleRefusal[] => {
-  const { recipe, shown } = request.page;
-  return [
-    ...shown
-      .filter(({ before }) => before === undefined)
-      .map(({ anchor }): ExampleRefusal => ({
-        kind: "example-without-before-block",
-        recipe,
-        anchor,
-      })),
-    ...shown
-      .filter(({ before, after }) => before !== undefined && after.length === 0)
-      .map(({ anchor }): ExampleRefusal => ({
-        kind: "example-without-after-block",
-        recipe,
-        anchor,
-      })),
-  ];
+const mapPageToAfterBlocks = (request: {
+  readonly page: ReadExamplePage;
+}): readonly ExampleBlock[] => {
+  const { after, example, recipe } = request.page;
+  return after.map((source, index) => ({ recipe, example, position: index + 1, source }));
 };
-
-const mapShownToBlocks = (request: {
-  readonly recipe: string;
-  readonly shown: PageExample;
-}): readonly ExampleBlock[] =>
-  request.shown.after.map((source, index) => ({
-    recipe: request.recipe,
-    anchor: request.shown.anchor,
-    position: index + 1,
-    source,
-  }));
 
 const mapTypeErrorToRefusal = (request: { readonly error: BlockTypeError }): ExampleRefusal => {
   const { error } = request;
@@ -170,7 +141,7 @@ const mapTypeErrorToRefusal = (request: { readonly error: BlockTypeError }): Exa
     : {
         kind: "after-block-does-not-compile",
         recipe: error.block.recipe,
-        anchor: error.block.anchor,
+        example: error.block.example,
         position: error.block.position,
         message: error.message,
       };
@@ -184,29 +155,21 @@ const mapFlagsToRefusals = (request: {
     : request.flags.value.map(({ block, check, lines }) => ({
         kind: "after-block-flagged",
         recipe: block.recipe,
-        anchor: block.anchor,
+        example: block.example,
         position: block.position,
         check,
         lines,
       }));
 
-type ProvenAnswer = Located & Addressed & { readonly source: string };
+type ProvenAnswer = LocatedExample & Addressed & { readonly source: string };
 
-const mapExampleToProvenAnswers = (request: {
-  readonly page: ReadRecipePage;
-  readonly example: RecipeExample;
+const mapPageToProvenAnswers = (request: {
+  readonly page: ReadExamplePage;
 }): readonly ProvenAnswer[] => {
-  const { page, example } = request;
-  const { anchor } = example;
-  const source = page.shown.find((shown) => shown.anchor === anchor)?.before;
-  return source === undefined
+  const { before, example, recipe } = request.page;
+  return before === undefined
     ? []
-    : example.answers.map((answer) => ({
-        recipe: page.recipe,
-        anchor,
-        source,
-        ...mapAnswerToAddressed({ answer }),
-      }));
+    : listAnswers(request).map((answer) => ({ recipe, example, source: before, ...answer }));
 };
 
 const listUnnamed = async (request: {
@@ -214,7 +177,7 @@ const listUnnamed = async (request: {
   readonly flaggedForms: FlaggedFormsPort;
   readonly bindings: readonly CheckBinding[];
 }): Promise<readonly ExampleRefusal[]> => {
-  const { recipe, anchor, source, check, form } = request.proven;
+  const { recipe, example, source, check, form } = request.proven;
   const named = await request.flaggedForms.read({
     source,
     check,
@@ -225,7 +188,7 @@ const listUnnamed = async (request: {
   }
   return named.value.includes(form)
     ? []
-    : [{ kind: "flagged-form-not-named", recipe, anchor, check, form, named: named.value }];
+    : [{ kind: "flagged-form-not-named", recipe, example, check, form, named: named.value }];
 };
 
 export const findExampleRefusals = async (
@@ -233,17 +196,9 @@ export const findExampleRefusals = async (
 ): Promise<readonly ExampleRefusal[]> => {
   const pages = proof.pages.flatMap((page) => (page.kind === "read" ? [page] : []));
   const declared = listDeclaredForms(proof);
-  const answered = pages.flatMap((page) =>
-    page.declared.flatMap(({ answers }) =>
-      answers.map((answer) => mapAnswerToAddressed({ answer })),
-    ),
-  );
-  const blocks = pages.flatMap((page) =>
-    page.shown.flatMap((shown) => mapShownToBlocks({ recipe: page.recipe, shown })),
-  );
-  const proven = pages.flatMap((page) =>
-    page.declared.flatMap((example) => mapExampleToProvenAnswers({ page, example })),
-  );
+  const answered = pages.flatMap((page) => listAnswers({ page }));
+  const blocks = pages.flatMap((page) => mapPageToAfterBlocks({ page }));
+  const proven = pages.flatMap((page) => mapPageToProvenAnswers({ page }));
   const [flags, unnamed] = await Promise.all([
     proof.flags.read({ blocks, bindings: proof.bindings }),
     Promise.all(proven.map((each) => listUnnamed({ ...proof, proven: each }))),
@@ -253,7 +208,6 @@ export const findExampleRefusals = async (
     ...proof.pages.flatMap((page) => listUnreadable({ page })),
     ...listUnanswered({ declared, answered }),
     ...pages.flatMap((page) => listFormless({ declared, page })),
-    ...pages.flatMap((page) => listUnmatched({ page })),
     ...pages.flatMap((page) => listBlockless({ page })),
     ...proof.typeErrors.read({ blocks }).map((error) => mapTypeErrorToRefusal({ error })),
     ...mapFlagsToRefusals({ flags }),

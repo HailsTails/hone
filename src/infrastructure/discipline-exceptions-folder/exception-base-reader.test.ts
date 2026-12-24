@@ -4,7 +4,6 @@ import type { GitPort, GitTreePort } from "../../application/ports/git-port.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createExceptionBaseReader } from "./exception-base-reader.ts";
 
 const SOURCE_A = "src/a.ts";
@@ -67,12 +66,14 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [SOURCE_A, DEFAULT_FILE, CONFIG_FILE, CONFIG_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [sourceA, defaultFile, configFile, configFolder] = paths.value;
+    const sourceA = createRepoPath(SOURCE_A);
+    assert(sourceA.outcome === "ok");
+    const defaultFile = createRepoPath(DEFAULT_FILE);
+    assert(defaultFile.outcome === "ok");
+    const configFile = createRepoPath(CONFIG_FILE);
+    assert(configFile.outcome === "ok");
+    const configFolder = createRepoPath(CONFIG_FOLDER);
+    assert(configFolder.outcome === "ok");
 
     const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
       outcome: "ok",
@@ -80,13 +81,13 @@ describe("createExceptionBaseReader", () => {
     });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [sourceA, defaultFile, configFile],
+      value: [sourceA.value, defaultFile.value, configFile.value],
     });
     const createReader = createExceptionBaseReader({
       git: { textInBase },
       gitTree: { pathsAt },
-      exceptionsFile: configFile,
-      exceptionsFolder: configFolder,
+      exceptionsFile: configFile.value,
+      exceptionsFolder: configFolder.value,
     });
     const reader = createReader({ repoRoot: repoRoot.value });
 
@@ -128,19 +129,16 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        CONFIG_CARVE_OUTS,
-        DEFAULT_CARVE_OUTS,
-        CONFIG_LOCATIONS,
-        CONFIG_FILE,
-        CONFIG_FOLDER,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configCarveOuts, defaultCarveOuts, configLocations, configFile, configFolder] =
-      paths.value;
+    const configCarveOuts = createRepoPath(CONFIG_CARVE_OUTS);
+    assert(configCarveOuts.outcome === "ok");
+    const defaultCarveOuts = createRepoPath(DEFAULT_CARVE_OUTS);
+    assert(defaultCarveOuts.outcome === "ok");
+    const configLocations = createRepoPath(CONFIG_LOCATIONS);
+    assert(configLocations.outcome === "ok");
+    const configFile = createRepoPath(CONFIG_FILE);
+    assert(configFile.outcome === "ok");
+    const configFolder = createRepoPath(CONFIG_FOLDER);
+    assert(configFolder.outcome === "ok");
 
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
@@ -154,13 +152,13 @@ describe("createExceptionBaseReader", () => {
       });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [configCarveOuts, defaultCarveOuts, configLocations],
+      value: [configCarveOuts.value, defaultCarveOuts.value, configLocations.value],
     });
     const createReader = createExceptionBaseReader({
       git: { textInBase },
       gitTree: { pathsAt },
-      exceptionsFile: configFile,
-      exceptionsFolder: configFolder,
+      exceptionsFile: configFile.value,
+      exceptionsFolder: configFolder.value,
     });
     const reader = createReader({ repoRoot: repoRoot.value });
 
@@ -190,12 +188,14 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [DEFAULT_CARVE_OUTS, DEFAULT_LOCATIONS, DEFAULT_FILE, DEFAULT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [defaultCarveOuts, defaultLocations, defaultFile, defaultFolder] = paths.value;
+    const defaultCarveOuts = createRepoPath(DEFAULT_CARVE_OUTS);
+    assert(defaultCarveOuts.outcome === "ok");
+    const defaultLocations = createRepoPath(DEFAULT_LOCATIONS);
+    assert(defaultLocations.outcome === "ok");
+    const defaultFile = createRepoPath(DEFAULT_FILE);
+    assert(defaultFile.outcome === "ok");
+    const defaultFolder = createRepoPath(DEFAULT_FOLDER);
+    assert(defaultFolder.outcome === "ok");
 
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
@@ -209,13 +209,13 @@ describe("createExceptionBaseReader", () => {
       });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [defaultCarveOuts, defaultLocations],
+      value: [defaultCarveOuts.value, defaultLocations.value],
     });
     const createReader = createExceptionBaseReader({
       git: { textInBase },
       gitTree: { pathsAt },
-      exceptionsFile: defaultFile,
-      exceptionsFolder: defaultFolder,
+      exceptionsFile: defaultFile.value,
+      exceptionsFolder: defaultFolder.value,
     });
     const reader = createReader({ repoRoot: repoRoot.value });
 
@@ -244,22 +244,22 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [SOURCE_A, DEFAULT_FILE, DEFAULT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [sourceA, defaultFile, defaultFolder] = paths.value;
+    const sourceA = createRepoPath(SOURCE_A);
+    assert(sourceA.outcome === "ok");
+    const defaultFile = createRepoPath(DEFAULT_FILE);
+    assert(defaultFile.outcome === "ok");
+    const defaultFolder = createRepoPath(DEFAULT_FOLDER);
+    assert(defaultFolder.outcome === "ok");
 
     const textInBase = vi.fn<GitPort["textInBase"]>();
     const pathsAt = vi
       .fn<GitTreePort["pathsAt"]>()
-      .mockReturnValue({ outcome: "ok", value: [sourceA] });
+      .mockReturnValue({ outcome: "ok", value: [sourceA.value] });
     const createReader = createExceptionBaseReader({
       git: { textInBase },
       gitTree: { pathsAt },
-      exceptionsFile: defaultFile,
-      exceptionsFolder: defaultFolder,
+      exceptionsFile: defaultFile.value,
+      exceptionsFolder: defaultFolder.value,
     });
     const reader = createReader({ repoRoot: repoRoot.value });
 
@@ -276,16 +276,14 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [DEFAULT_FILE, DEFAULT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [defaultFile, defaultFolder] = paths.value;
+    const defaultFile = createRepoPath(DEFAULT_FILE);
+    assert(defaultFile.outcome === "ok");
+    const defaultFolder = createRepoPath(DEFAULT_FOLDER);
+    assert(defaultFolder.outcome === "ok");
 
     const createReader = createExceptionBaseReader({
-      exceptionsFile: defaultFile,
-      exceptionsFolder: defaultFolder,
+      exceptionsFile: defaultFile.value,
+      exceptionsFolder: defaultFolder.value,
       git: { textInBase: vi.fn<GitPort["textInBase"]>() },
       gitTree: {
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({

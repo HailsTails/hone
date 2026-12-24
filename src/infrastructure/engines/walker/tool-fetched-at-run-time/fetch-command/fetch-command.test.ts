@@ -16,23 +16,6 @@ const MANIFEST = repoPathSchema.parse("packages/orders/package.json");
 const WORKFLOW = repoPathSchema.parse(".github/workflows/ci.yml");
 const SHELL = repoPathSchema.parse("delivery/check.sh");
 const ADDRESS = "tool-fetched-at-run-time#fetch-command";
-const BINDING: CheckBinding = {
-  address: ADDRESS,
-  ruleSet: "hone",
-  engine: "walker",
-  anchor: { kind: "file" },
-  pieceRoot: "/install/walker/tool-fetched-at-run-time/fetch-command",
-  checkSettings: {},
-  edition: FIRST_EDITION,
-  settings: { module: "fetch-command.ts" },
-};
-
-const loadedParse = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
 
 describe("fetch-command", () => {
   it.each([
@@ -270,10 +253,26 @@ describe("fetch-command", () => {
       source: "- run: |\n    pnpm exec vitest run\n    pnpm run lint\n",
       expected: [],
     },
-  ])("$name", ({ file, source, expected }) => {
+  ])("$name", async ({ file, source, expected }) => {
+    const binding: CheckBinding = {
+      address: ADDRESS,
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/tool-fetched-at-run-time/fetch-command",
+      settingValues: {},
+      edition: FIRST_EDITION,
+      settings: { module: "fetch-command.ts" },
+    };
+    const loadedParse = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
-      bindings: [BINDING],
+    const prepared = check.createPreparedCheck({
+      bindings: [binding],
       repository: {
         files: [file],
         readPresence: () => "present",
@@ -294,7 +293,7 @@ describe("fetch-command", () => {
       pieces: [
         {
           modulePath: "/install/walker/tool-fetched-at-run-time/fetch-command/fetch-command.ts",
-          bindings: [BINDING],
+          bindings: [binding],
           check: prepared.value,
         },
       ],

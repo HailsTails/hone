@@ -20,7 +20,8 @@
     }
   ],
   "breachUsuallySits": "where the decision's home should be; a clone only surfaces a candidate",
-  "seenBy": ["person"],
+  "seenBy": ["syntax", "person"],
+  "reports": "seen",
   "recipes": ["entity-module", "screaming-folders"],
   "correctUses": [],
   "howItIsSeen": "clone tools surface candidates."

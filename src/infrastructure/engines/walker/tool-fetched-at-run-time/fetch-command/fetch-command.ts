@@ -180,7 +180,7 @@ const fileCommandsOf = (file: WalkerFile & { readonly kind: CommandFile }): Comm
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {

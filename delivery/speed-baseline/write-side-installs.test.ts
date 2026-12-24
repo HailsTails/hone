@@ -1,35 +1,33 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSideInstallStage, writeSideInstalls } from "./write-side-installs.ts";
 
 describe("writeSideInstalls", () => {
   it("installs the baseline, then the head, each from its own tarball with the one tree", () => {
-    const roots = everyOk({
-      entries: [
-        "/work/head",
-        "/work/head/hone.js",
-        "/work/b.tgz",
-        "/work/h.tgz",
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/large-repo",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [head, headEntry, baselineTarball, headTarball, baseline, baselineEntry, repoRoot] =
-      roots.value;
+    const head = createAbsoluteRoot("/work/head");
+    assert(head.outcome === "ok");
+    const headEntry = createAbsoluteRoot("/work/head/hone.js");
+    assert(headEntry.outcome === "ok");
+    const baselineTarball = createAbsoluteRoot("/work/b.tgz");
+    assert(baselineTarball.outcome === "ok");
+    const headTarball = createAbsoluteRoot("/work/h.tgz");
+    assert(headTarball.outcome === "ok");
+    const baseline = createAbsoluteRoot("/work/baseline");
+    assert(baseline.outcome === "ok");
+    const baselineEntry = createAbsoluteRoot("/work/baseline/hone.js");
+    assert(baselineEntry.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
     const headInstall = {
-      directory: head,
-      command: headEntry,
+      directory: head.value,
+      command: headEntry.value,
       resolvedHone: "/work/head/node_modules/hone",
     };
-    const tarballs = { baseline: baselineTarball, head: headTarball };
+    const tarballs = { baseline: baselineTarball.value, head: headTarball.value };
     const baselineInstall = {
-      directory: baseline,
-      command: baselineEntry,
+      directory: baseline.value,
+      command: baselineEntry.value,
       resolvedHone: "/work/baseline/node_modules/hone",
     };
     const writeSideInstall = vi
@@ -45,7 +43,7 @@ describe("writeSideInstalls", () => {
 
     const installs = writeSideInstalls({
       writeSideInstall,
-      repo: repoRoot,
+      repo: repoRoot.value,
       tarballs,
       tree: "4b825dc6",
     });
@@ -63,22 +61,20 @@ describe("writeSideInstalls", () => {
   });
 
   it("installs no head when the baseline cannot be installed, keeping the baseline's worktree to remove", () => {
-    const roots = everyOk({
-      entries: [
-        "/work/b.tgz",
-        "/work/h.tgz",
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/large-repo",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineTarball, headTarball, baseline, baselineEntry, repoRoot] = roots.value;
-    const tarballs = { baseline: baselineTarball, head: headTarball };
+    const baselineTarball = createAbsoluteRoot("/work/b.tgz");
+    assert(baselineTarball.outcome === "ok");
+    const headTarball = createAbsoluteRoot("/work/h.tgz");
+    assert(headTarball.outcome === "ok");
+    const baseline = createAbsoluteRoot("/work/baseline");
+    assert(baseline.outcome === "ok");
+    const baselineEntry = createAbsoluteRoot("/work/baseline/hone.js");
+    assert(baselineEntry.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
+    const tarballs = { baseline: baselineTarball.value, head: headTarball.value };
     const baselineInstall = {
-      directory: baseline,
-      command: baselineEntry,
+      directory: baseline.value,
+      command: baselineEntry.value,
       resolvedHone: "/work/baseline/node_modules/hone",
     };
     const writeSideInstall = vi.fn<WriteSideInstallStage>().mockReturnValue({
@@ -91,7 +87,7 @@ describe("writeSideInstalls", () => {
 
     const installs = writeSideInstalls({
       writeSideInstall,
-      repo: repoRoot,
+      repo: repoRoot.value,
       tarballs,
       tree: "4b825dc6",
     });

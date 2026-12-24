@@ -132,4 +132,76 @@ describe("code lines", () => {
       { source: "", code: "" },
     ]);
   });
+
+  it("blanks a documentation comment that ends the file", () => {
+    const source = "const value = 1;\n/** for (x) */\n";
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/text.ts",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+
+    const codeLines = createCodeLines({ sourceFile, syntaxApi: SYNTAX_API });
+
+    expect(codeLines).toEqual([
+      { source: "const value = 1;", code: "const value = 1;" },
+      { source: "/** for (x) */", code: "              " },
+      { source: "", code: "" },
+    ]);
+  });
+
+  it("blanks a comment before a string literal", () => {
+    const source = "call(/* for (x) */ 'y');\n";
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/text.ts",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+
+    const codeLines = createCodeLines({ sourceFile, syntaxApi: SYNTAX_API });
+
+    expect(codeLines).toEqual([
+      { source: "call(/* for (x) */ 'y');", code: "call(              ' ');" },
+      { source: "", code: "" },
+    ]);
+  });
+
+  it("blanks a JSX attribute's text and keeps its quotes", () => {
+    const source = "const view = <p title='for (x)' />;\n";
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/view.tsx",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+
+    const codeLines = createCodeLines({ sourceFile, syntaxApi: SYNTAX_API });
+
+    expect(codeLines).toEqual([
+      {
+        source: "const view = <p title='for (x)' />;",
+        code: "const view = <p title='       ' />;",
+      },
+      { source: "", code: "" },
+    ]);
+  });
+
+  it("blanks a string literal in a nullable type", () => {
+    const source = "let text: ?'for (x)';\n";
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/text.ts",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+
+    const codeLines = createCodeLines({ sourceFile, syntaxApi: SYNTAX_API });
+
+    expect(codeLines).toEqual([
+      { source: "let text: ?'for (x)';", code: "let text: ?'       ';" },
+      { source: "", code: "" },
+    ]);
+  });
 });

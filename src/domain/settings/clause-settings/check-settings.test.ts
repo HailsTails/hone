@@ -1,14 +1,29 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "../../rule-set/create-edition.ts";
-import type { ClauseSettingDeclarations } from "../../rule-set/rule-set-types.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
-import { type SettledCheckSettings, settledCheckSettings } from "./check-settings.ts";
+import type { CheckSettingDeclarations } from "./check-setting-declarations.ts";
+import { type SettledCheckSettings, createSettledCheckSettings } from "./check-settings.ts";
 
-const CONFINED: ClauseSettingDeclarations = { confinedOutsideDependencies: { default: [] } };
+const CONFINED: CheckSettingDeclarations = {
+  confinedOutsideDependencies: {
+    declared: { kind: "text-list", default: [] },
+    default: { kind: "text-list", value: [] },
+  },
+};
 
-const MODE: ClauseSettingDeclarations = {
-  mode: { default: "strict", choices: ["strict", "loose"] },
+const TRACKERS: CheckSettingDeclarations = {
+  trackerPatterns: {
+    declared: { kind: "pattern-list", default: [] },
+    default: { kind: "pattern-list", value: [] },
+  },
+};
+
+const MODE: CheckSettingDeclarations = {
+  mode: {
+    declared: { default: "strict", choices: ["strict", "loose"] },
+    default: { kind: "value", value: "strict" },
+  },
 };
 
 const ADDRESS = "outside-import-past-a-boundary#import-or-require";
@@ -18,7 +33,7 @@ const givenOn = (values: GivenCheckSettings["values"]): GivenCheckSettings => ({
   values,
 });
 
-describe("settledCheckSettings", () => {
+describe("createSettledCheckSettings", () => {
   it("gives the piece's defaults and its default edition when no settings are given", () => {
     const first = createEdition("1");
     assert(first.outcome === "ok");
@@ -30,7 +45,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: undefined,
       declarations: CONFINED,
       editions,
@@ -39,7 +54,10 @@ describe("settledCheckSettings", () => {
 
     expect(settled).toEqual<{ readonly outcome: "ok"; readonly value: SettledCheckSettings }>({
       outcome: "ok",
-      value: { clauseSettings: { confinedOutsideDependencies: [] }, edition: first.value },
+      value: {
+        checkSettings: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
+        edition: first.value,
+      },
     });
   });
 
@@ -54,7 +72,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: undefined,
       declarations: {},
       editions,
@@ -63,7 +81,7 @@ describe("settledCheckSettings", () => {
 
     expect(settled).toEqual({
       outcome: "ok",
-      value: { clauseSettings: {}, edition: second.value },
+      value: { checkSettings: {}, edition: second.value },
     });
   });
 
@@ -78,7 +96,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn({ edition: "2" }),
       declarations: {},
       editions,
@@ -87,7 +105,7 @@ describe("settledCheckSettings", () => {
 
     expect(settled).toEqual({
       outcome: "ok",
-      value: { clauseSettings: {}, edition: second.value },
+      value: { checkSettings: {}, edition: second.value },
     });
   });
 
@@ -102,7 +120,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn({ confinedOutsideDependencies: ["uuid"] }),
       declarations: CONFINED,
       editions,
@@ -111,47 +129,134 @@ describe("settledCheckSettings", () => {
 
     expect(settled).toEqual({
       outcome: "ok",
-      value: { clauseSettings: { confinedOutsideDependencies: ["uuid"] }, edition: first.value },
+      value: {
+        checkSettings: { confinedOutsideDependencies: { kind: "text-list", value: ["uuid"] } },
+        edition: first.value,
+      },
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly given: { readonly [key: string]: string | readonly string[] | number };
-    readonly declarations: ClauseSettingDeclarations;
-    readonly refusal: string;
-  }>([
+  it("compiles the tracker patterns given into the patterns the piece reads", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const editions = { declared: [first.value], default: first.value, latest: first.value };
+
+    const settled = createSettledCheckSettings({
+      given: givenOn({ trackerPatterns: ["^\\(OPS-\\d+\\)$"] }),
+      declarations: TRACKERS,
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual({
+      outcome: "ok",
+      value: {
+        checkSettings: { trackerPatterns: { kind: "pattern-list", value: [/^\(OPS-\d+\)$/] } },
+        edition: first.value,
+      },
+    });
+  });
+
+  it("keeps a value setting given within its choices", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const editions = { declared: [first.value], default: first.value, latest: first.value };
+
+    const settled = createSettledCheckSettings({
+      given: givenOn({ mode: "loose" }),
+      declarations: MODE,
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual({
+      outcome: "ok",
+      value: { checkSettings: { mode: { kind: "value", value: "loose" } }, edition: first.value },
+    });
+  });
+
+  it.each([
     {
       name: "an edition the piece does not declare",
-      given: { edition: "3" },
+      createGiven: (): GivenCheckSettings["values"] => ({ edition: "3" }),
       declarations: {},
-      refusal: `checkSettings for ${ADDRESS}: edition must be one of "1", "2"`,
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: edition must be one of "1", "2"`,
+      },
     },
     {
       name: "a setting on a check whose piece takes none",
-      given: { mode: "strict" },
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: {},
-      refusal: `checkSettings for ${ADDRESS}: its check takes no settings`,
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: its check takes no settings`,
+      },
     },
     {
       name: "a setting the piece does not declare, naming those it takes in version 2's words",
-      given: { mode: "strict" },
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: CONFINED,
-      refusal: `checkSettings for ${ADDRESS}: its check takes no mode; it takes confinedOutsideDependencies`,
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: its check takes no mode; it takes confinedOutsideDependencies`,
+      },
     },
     {
-      name: "a setting of another kind than its default",
-      given: { confinedOutsideDependencies: 3 },
+      name: "a value setting of another JSON kind than its default",
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: 3 }),
+      declarations: MODE,
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: mode must be a string, as its default is`,
+      },
+    },
+    {
+      name: "a text list that is not a list",
+      createGiven: (): GivenCheckSettings["values"] => ({ confinedOutsideDependencies: "uuid" }),
       declarations: CONFINED,
-      refusal: `checkSettings for ${ADDRESS}: confinedOutsideDependencies must be an array, as its default is`,
+      refusal: {
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: { kind: "not-a-text-list", setting: "confinedOutsideDependencies" },
+      },
+    },
+    {
+      name: "a text list holding empty text",
+      createGiven: (): GivenCheckSettings["values"] => ({ confinedOutsideDependencies: [""] }),
+      declarations: CONFINED,
+      refusal: {
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: { kind: "not-a-text-list", setting: "confinedOutsideDependencies" },
+      },
+    },
+    {
+      name: "a pattern that does not compile",
+      createGiven: (): GivenCheckSettings["values"] => ({ trackerPatterns: ["("] }),
+      declarations: TRACKERS,
+      refusal: {
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: {
+          kind: "not-a-pattern",
+          setting: "trackerPatterns",
+          entry: "(",
+          engine: { kind: "parser-text", parser: "regular-expression", text: expect.any(String) },
+        },
+      },
     },
     {
       name: "a setting outside its choices",
-      given: { mode: "lax" },
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: "lax" }),
       declarations: MODE,
-      refusal: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"`,
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"`,
+      },
     },
-  ])("refuses $name", ({ given, declarations, refusal }) => {
+  ] as const)("refuses $name", ({ createGiven, declarations, refusal }) => {
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
@@ -162,8 +267,8 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
-      given: givenOn(given),
+    const settled = createSettledCheckSettings({
+      given: givenOn(createGiven()),
       declarations,
       editions,
       checkEditions: "pinned",

@@ -38,7 +38,15 @@ describe("Oxlint naming convention adapter", () => {
 
     expect(sites).toEqual({
       outcome: "ok",
-      value: [{ rule: "hone-naming/naming-convention", index: 0, line: 1, column: 7 }],
+      value: [
+        {
+          rule: "hone-naming/naming-convention",
+          index: 0,
+          line: 1,
+          column: 7,
+          spanText: "Cached_Value",
+        },
+      ],
     });
   });
 });

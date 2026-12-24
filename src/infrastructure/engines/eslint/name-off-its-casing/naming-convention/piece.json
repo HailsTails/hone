@@ -9,5 +9,7 @@
     "pluginNamespace": "hone-cd6",
     "reuses": "typescript-eslint",
     "rule": "naming-convention"
-  }
+  },
+  "editions": ["1", "2"],
+  "findingSpecificsFrom": { "flagged-name": "2" }
 }

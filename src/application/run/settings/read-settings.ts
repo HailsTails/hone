@@ -1,15 +1,19 @@
+import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import {
-  checkAddressTextOf,
-  checkNamesOf,
-} from "../../../domain/language-layer/check-address-text.ts";
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
-import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+  createRuleSetsInEffect,
+  type RuleSetCatalogue,
+  type RuleSetsInEffect,
+} from "../../../domain/language-layer/rule-sets-in-effect.ts";
+import type {
+  CheckAddress,
+  SymptomCatalogue,
+} from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
+import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -21,11 +25,8 @@ import {
   type CheckChoiceRefusal,
   type ChosenCheck,
   createNamedCheckChoices,
-  type NamedCheckChoices,
-  type RuleSetCatalogue,
-  sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
-import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
+import { createSettledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -60,8 +61,9 @@ const ruleSetsListed = (request: {
   ].map((address) => address.ruleSet);
   return ruleSets.filter(
     (ruleSet, index) =>
-      ruleSets.findIndex((earlier) => sameRuleSet({ left: earlier, right: ruleSet }) === "same") ===
-      index,
+      ruleSets.findIndex(
+        (earlier) => compareRuleSets({ left: earlier, right: ruleSet }) === "same",
+      ) === index,
   );
 };
 
@@ -71,7 +73,7 @@ const cataloguesHeld = (
   const held = everyOk({
     entries: ruleSetsListed(request),
     resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
-      if (ruleSet === TOOL_RULE_SET) {
+      if (createRuleSetFacts({ ruleSet }).filesRoot === "install-root") {
         return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
       }
       const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
@@ -94,6 +96,18 @@ const cataloguesHeld = (
   return held.outcome === "failed" ? held : { outcome: "ok", value: held.value.flat() };
 };
 
+const createSettingsMalformed = (request: {
+  readonly path: string;
+  readonly text: string;
+}): Result<never, VersionTwoLoadFailure> => ({
+  outcome: "failed",
+  error: {
+    kind: "file-malformed",
+    path: request.path,
+    detail: { kind: "unconverted", text: request.text },
+  },
+});
+
 const parsedSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
 ): Result<
@@ -114,16 +128,12 @@ const parsedSettingsFile = (
       error: { kind: "upgrade-needed", path: document.value.path, outdated: "layers-object-form" },
     };
   return file.error.kind === "malformed"
-    ? {
-        outcome: "failed",
-        error: { kind: "file-malformed", path: document.value.path, detail: file.error.detail },
-      }
+    ? createSettingsMalformed({ path: document.value.path, text: file.error.detail })
     : { outcome: "failed", error: file.error };
 };
 
 type SelectedCheck = {
   readonly address: ListedAddress;
-  readonly check: Check;
   readonly exceptions: ClauseExceptions;
   readonly binding: CheckBinding;
   readonly editions: ClauseEditions;
@@ -132,15 +142,14 @@ type SelectedCheck = {
 };
 
 export type NamedSettingsReading = {
-  readonly externalCatalogues?: readonly RuleSetCatalogue[];
   readonly runSettings: RunSettings<VersionTwoReportOutput>;
   readonly eslintConfigLookup: EslintConfigLookupChoice;
   readonly eslintProjectionKind: VersionTwoSettingsFile["eslintProjectionKind"];
   readonly target: VersionTwoSettingsFile["target"];
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
-  readonly available: readonly Check[];
-  readonly content: NamedCheckChoices["content"];
+  readonly available: readonly CheckAddress[];
+  readonly content: RuleSetsInEffect;
   readonly selection: {
     readonly selected: readonly SelectedCheck[];
     readonly notRun: readonly ChosenCheck[];
@@ -149,14 +158,6 @@ export type NamedSettingsReading = {
     readonly eslintConfigRoots: VersionTwoSettingsFile["eslintConfigRoots"];
   };
 };
-
-export const listRuleSetCatalogues = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly settings: Pick<NamedSettingsReading, "externalCatalogues">;
-}): readonly RuleSetCatalogue[] => [
-  { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue },
-  ...(request.settings.externalCatalogues ?? []),
-];
 
 type NamedSettingsRequest = {
   readonly catalogue: SymptomCatalogue;
@@ -177,16 +178,12 @@ const createSelectedCheck = (
     return { outcome: "ok", value: [] };
   }
   const { mechanism, settings, forfeiture } = chosen.choice;
-  const names = checkNamesOf({ text: chosen.address.check });
+  const names = mapTextToCheckNames({ text: chosen.address.check });
   if (names === undefined) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: request.settingsPath,
-        detail: `invalid check address ${chosen.address.check}`,
-      },
-    };
+    return createSettingsMalformed({
+      path: request.settingsPath,
+      text: `invalid check address ${chosen.address.check}`,
+    });
   }
   const ruleSetRoot = request.sources.ruleSetRoot({
     ruleSet: chosen.address.ruleSet,
@@ -195,7 +192,7 @@ const createSelectedCheck = (
   if (ruleSetRoot.outcome === "failed") return ruleSetRoot;
   const piece = request.readPiece({ names, ruleSetRoot: ruleSetRoot.value, mechanism });
   if (piece.outcome === "failed") return piece;
-  const settled = settledCheckSettings({
+  const settled = createSettledCheckSettings({
     given: settings,
     declarations: piece.value.declarations,
     editions: piece.value.editions,
@@ -212,7 +209,6 @@ const createSelectedCheck = (
     value: [
       {
         address: chosen.address,
-        check: chosen.check,
         exceptions: piece.value.exceptions,
         editions: piece.value.editions,
         ...(forfeiture === undefined ? {} : { forfeiture }),
@@ -227,33 +223,12 @@ const createSelectedCheck = (
           conventions: piece.value.conventions,
           scope: piece.value.scope,
           findingSpecificsFrom: piece.value.findingSpecificsFrom,
-          checkSettings: settled.value.clauseSettings,
+          settingValues: settled.value.checkSettings,
           edition: settled.value.edition,
         }),
       },
     ],
   };
-};
-
-const checkSharedAcrossRuleSetsOf = (request: {
-  readonly catalogues: readonly RuleSetCatalogue[];
-}): VersionTwoLoadFailure | undefined => {
-  const held = request.catalogues.flatMap(({ ruleSet, catalogue }) =>
-    catalogue.checks.map((check) => ({
-      address: checkAddressTextOf({ check }),
-      owner: ruleSet === TOOL_RULE_SET ? TOOL_RULE_SET : ruleSet.name,
-    })),
-  );
-  const [shared] = held.flatMap((each) =>
-    held
-      .filter((other) => other.address === each.address && other.owner !== each.owner)
-      .map((other): VersionTwoLoadFailure => ({
-        kind: "rule-sets-share-a-check",
-        check: each.address,
-        ruleSets: [each.owner, other.owner],
-      })),
-  );
-  return shared;
 };
 
 const bindNamedSettings = (
@@ -266,17 +241,10 @@ const bindNamedSettings = (
   const { file, path } = request;
   const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
   if (held.outcome === "failed") return held;
-  const externalCatalogues = held.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
-  const catalogues = held.value;
-  const shared = checkSharedAcrossRuleSetsOf({ catalogues });
-  if (shared !== undefined) {
-    return { outcome: "failed", error: shared };
-  }
+  const ruleSets = createRuleSetsInEffect({ tool: request.catalogue, listed: held.value });
+  if (ruleSets.outcome === "failed") return ruleSets;
   const choices = createNamedCheckChoices({
-    catalogues,
-    content: createRuleContent({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }, ...externalCatalogues],
-    }),
+    content: ruleSets.value,
     checks: file.checks,
     checkSettings: file.checkSettings,
     forfeitureOverrides: file.forfeitureOverrides,
@@ -288,7 +256,7 @@ const bindNamedSettings = (
   });
   if (selected.outcome === "failed") return selected;
   const notes = mapConventionReadersToSettingsOutcome({
-    declared: file.conventions.declared,
+    reading: file.conventions,
     readers: selected.value.flat().map(({ binding }) => ({
       address: binding.address,
       conventions: binding.conventions ?? [],
@@ -310,8 +278,7 @@ const bindNamedSettings = (
       conventions: file.conventions.conventions,
       notes: notes.value,
       available: choices.value.available,
-      content: choices.value.content,
-      ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
+      content: ruleSets.value,
     },
   };
 };

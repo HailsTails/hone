@@ -4,7 +4,7 @@ import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { CheckConformanceFailure } from "../../../domain/runner/conformance-types.ts";
-import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionKind } from "../settings/settings-file-format.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "./engine-run.ts";
 import type { RunnerLocation } from "./runner-location.ts";
@@ -18,7 +18,7 @@ export type NamedConformancePort = {
     readonly binding: CheckBinding;
     readonly cases: readonly SourceCase[];
     readonly runner: { readonly conform: RunnerCall };
-  }) => Promise<Result<readonly CheckConformanceFailure[], RunnerFailure>>;
+  }) => Promise<Result<readonly CheckConformanceFailure[], RunnerFailures>>;
 };
 
 export type NamedEngineFailure = Extract<

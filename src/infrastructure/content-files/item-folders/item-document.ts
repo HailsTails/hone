@@ -1,10 +1,11 @@
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckAddressText,
   type CheckNames,
-  checkNamesOf,
+  mapCheckToAddressText,
+  createCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -52,29 +53,27 @@ const allAssembled = <Value>(assembled: readonly Assembled<Value>[]): Assembled<
       };
 };
 
-export type ReadCheckForms = (
-  check: CheckNames,
-) => Result<readonly string[], VersionTwoLoadFailure>;
+export type ReadCheckForms = (check: CheckNames) => Result<readonly string[], CatalogueReadFailure>;
 
 export const readFormsOfCheckItems = (request: {
   readonly items: readonly PlacedItem[];
   readonly readCheckForms: ReadCheckForms;
-}): Result<ReadonlyMap<CheckAddressText, readonly string[]>, VersionTwoLoadFailure> => {
+}): Result<ReadonlyMap<CheckAddressText, readonly string[]>, CatalogueReadFailure> => {
   const held = everyOk({
     entries: request.items.flatMap((placed) => {
       const check =
-        placed.item.kind === "check"
-          ? checkNamesOf({ text: `${placed.within}#${placed.name}` })
+        placed.item.kind === "check" && placed.within !== undefined
+          ? createCheckNames({ symptom: placed.within, check: placed.name })
           : undefined;
       return check === undefined ? [] : [check];
     }),
     resolve: (
       check,
-    ): Result<readonly [CheckAddressText, readonly string[]], VersionTwoLoadFailure> => {
+    ): Result<readonly [CheckAddressText, readonly string[]], CatalogueReadFailure> => {
       const forms = request.readCheckForms(check);
       return forms.outcome === "failed"
         ? forms
-        : { outcome: "ok", value: [checkAddressOfNames(check), forms.value] };
+        : { outcome: "ok", value: [mapCheckNamesToAddressText(check), forms.value] };
     },
   });
   return held.outcome === "failed"
@@ -108,13 +107,13 @@ const ruleOf = (placed: OfKind<"rule">): CatalogueFile["rules"][number] => ({
   standing: placed.item.facts.standing,
 });
 
-const checkOf = (request: {
+const createCatalogueCheck = (request: {
   readonly placed: OfKind<"check">;
   readonly beside: HeldBesideItems;
 }): CatalogueFile["checks"][number] => {
   const symptom = request.placed.within ?? "";
   const name = request.placed.name;
-  const address: CheckAddressText = `${symptom}#${name}`;
+  const address = mapCheckToAddressText({ check: { name, symptom: { name: symptom } } });
   const clause = request.beside.clauseOfCheck.get(address);
   const forms = request.beside.checkForms.get(address);
   return {
@@ -126,11 +125,45 @@ const checkOf = (request: {
   };
 };
 
-const unheldChecksOf = (request: {
+type ExampleWire = NonNullable<CatalogueFile["recipes"][number]["examples"]>[number];
+
+const listExamplesOfRecipe = (request: {
+  readonly examples: readonly OfKind<"example">[];
+  readonly recipe: string;
+}): ExampleWire[] =>
+  request.examples
+    .filter(({ within }) => within === request.recipe)
+    .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts }));
+
+const createCatalogueRecipe = (request: {
+  readonly placed: OfKind<"recipe">;
+  readonly examples: readonly OfKind<"example">[];
+}): CatalogueFile["recipes"][number] => {
+  const { placed } = request;
+  const examples = listExamplesOfRecipe({ examples: request.examples, recipe: placed.name });
+  return {
+    name: placed.name,
+    title: placed.title,
+    ...placed.item.facts,
+    ...(examples.length === 0 ? {} : { examples }),
+  };
+};
+
+const findExampleWithoutRecipe = (request: {
+  readonly examples: readonly OfKind<"example">[];
+  readonly recipes: readonly OfKind<"recipe">[];
+}): OfKind<"example"> | undefined =>
+  request.examples.find(({ within }) => !request.recipes.some(({ name }) => name === within));
+
+const mapChecksToUnheld = (request: {
   readonly checks: readonly CatalogueFile["checks"][number][];
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
 }): readonly string[] => {
-  const held = new Set(request.checks.map((check) => `${check.symptom}#${check.name}`));
+  const held = new Set<string>(
+    request.checks.map((check) =>
+      mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom } } }),
+    ),
+  );
   return [...request.clauseOfCheck.keys()].filter((address) => !held.has(address));
 };
 
@@ -147,10 +180,21 @@ export const catalogueFileOf = (request: {
   if (recordKinds.outcome === "failed") {
     return recordKinds;
   }
-  const checks = items.filter(ofKind("check")).map((placed) => checkOf({ placed, beside }));
-  const [unheld] = unheldChecksOf({ checks, clauseOfCheck: beside.clauseOfCheck });
+  const checks = items
+    .filter(ofKind("check"))
+    .map((placed) => createCatalogueCheck({ placed, beside }));
+  const [unheld] = mapChecksToUnheld({ checks, clauseOfCheck: beside.clauseOfCheck });
   if (unheld !== undefined) {
     return { outcome: "failed", error: `the version 1 names give ${unheld}, which no item holds` };
+  }
+  const recipes = items.filter(ofKind("recipe"));
+  const examples = items.filter(ofKind("example"));
+  const stray = findExampleWithoutRecipe({ examples, recipes });
+  if (stray !== undefined) {
+    return {
+      outcome: "failed",
+      error: `the example ${stray.name} sits in the folder of ${stray.within ?? "no recipe"}, which no item holds`,
+    };
   }
   const rules = items.filter(ofKind("rule"));
   return {
@@ -164,9 +208,7 @@ export const catalogueFileOf = (request: {
       cases: items
         .filter(ofKind("case"))
         .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),
-      recipes: items
-        .filter(ofKind("recipe"))
-        .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),
+      recipes: recipes.map((placed) => createCatalogueRecipe({ placed, examples })),
       recordKinds: recordKinds.value,
       symptoms: items
         .filter(ofKind("symptom"))

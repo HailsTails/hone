@@ -27,8 +27,8 @@ describe("runOxlint", () => {
     expect(sites).toEqual({
       outcome: "ok",
       value: [
-        { rule: "typescript/no-explicit-any", index: 1, line: 2, column: 13 },
-        { rule: "typescript/no-explicit-any", index: 1, line: 3, column: 35 },
+        { rule: "typescript/no-explicit-any", index: 1, line: 2, column: 13, spanText: "any" },
+        { rule: "typescript/no-explicit-any", index: 1, line: 3, column: 35, spanText: "any" },
       ],
     });
   });
@@ -58,8 +58,14 @@ describe("runOxlint", () => {
     expect(sites).toEqual({
       outcome: "ok",
       value: [
-        { rule: "eslint/max-params", index: 0, line: 1, column: 16 },
-        { rule: "eslint/no-param-reassign", index: 0, line: 2, column: 3 },
+        {
+          rule: "eslint/max-params",
+          index: 0,
+          line: 1,
+          column: 16,
+          spanText: "(this: void, a: number, b: number)",
+        },
+        { rule: "eslint/no-param-reassign", index: 0, line: 2, column: 3, spanText: "a" },
       ],
     });
   });
@@ -85,13 +91,14 @@ describe("runOxlint", () => {
 
     expect(sites).toEqual({
       outcome: "ok",
-      value: [{ rule: "hone-filename/filename-case", index: 0, line: 1, column: 1 }],
+      value: [{ rule: "hone-filename/filename-case", index: 0, line: 1, column: 1, spanText: "" }],
     });
   });
 
   it("registers a shared plugin once when two selected checks use it", async () => {
     const module = `${import.meta.dirname}/../../../protocol/plugin-rules/test-modifiers.ts`;
     const namespace = "hone-test-modifiers";
+
     const sites = await runOxlint({
       cli,
       resolveFrom: absolutePathSchema.parse(import.meta.dirname),
@@ -116,8 +123,20 @@ describe("runOxlint", () => {
     expect(sites).toEqual({
       outcome: "ok",
       value: [
-        { rule: "hone-test-modifiers/focused-tests", index: 0, line: 1, column: 6 },
-        { rule: "hone-test-modifiers/skipped-tests", index: 0, line: 2, column: 6 },
+        {
+          rule: "hone-test-modifiers/focused-tests",
+          index: 0,
+          line: 1,
+          column: 6,
+          spanText: "only",
+        },
+        {
+          rule: "hone-test-modifiers/skipped-tests",
+          index: 0,
+          line: 2,
+          column: 6,
+          spanText: "todo",
+        },
       ],
     });
   });

@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { PlacedRecord, Debt, AuthorisedLocation } from "../hone-records/hone-record.ts";
 import {
   createCarriedJudgement,
@@ -289,15 +288,13 @@ describe("createCarriedJudgement", () => {
   const THIS_RUN: TouchedSet = { measured: "yes", paths: new Set() };
 
   it("says nothing-carried when no record is carried, whatever the base", () => {
-    const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", FILE_A] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, fileA] = paths.value;
+    const recordsFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const statedDebt: PlacedRecord = {
-      place: { file: recordsFile, index: 0 },
-      record: { ...STATED_DEBT, file: fileA },
+      place: { file: recordsFile.value, index: 0 },
+      record: { ...STATED_DEBT, file: fileA.value },
     };
 
     const judgement = createCarriedJudgement({
@@ -310,15 +307,13 @@ describe("createCarriedJudgement", () => {
   });
 
   it("says judged when the base was measured, whatever forfeiture does", () => {
-    const paths = everyOk({
-      entries: ["hone-records/authorised-locations/claimed-type.json", FILE_A] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, fileA] = paths.value;
+    const recordsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const carriedLocation: PlacedRecord = {
-      place: { file: recordsFile, index: 0 },
-      record: { ...CARRIED_LOCATION, file: fileA },
+      place: { file: recordsFile.value, index: 0 },
+      record: { ...CARRIED_LOCATION, file: fileA.value },
     };
 
     const judgement = createCarriedJudgement({
@@ -331,15 +326,13 @@ describe("createCarriedJudgement", () => {
   });
 
   it("says unmeasured, naming the base, when carried records exist and no base was given while forfeiture is assessed in this run", () => {
-    const paths = everyOk({
-      entries: ["hone-records/authorised-locations/claimed-type.json", FILE_A] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, fileA] = paths.value;
+    const recordsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const carriedLocation: PlacedRecord = {
-      place: { file: recordsFile, index: 0 },
-      record: { ...CARRIED_LOCATION, file: fileA },
+      place: { file: recordsFile.value, index: 0 },
+      record: { ...CARRIED_LOCATION, file: fileA.value },
     };
 
     const judgement = createCarriedJudgement({
@@ -352,15 +345,13 @@ describe("createCarriedJudgement", () => {
   });
 
   it("says left-elsewhere, counting the carried records, only when no base was given and forfeiture is left to another run", () => {
-    const paths = everyOk({
-      entries: ["hone-records/authorised-locations/claimed-type.json", FILE_A] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, fileA] = paths.value;
+    const recordsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const carriedLocation: PlacedRecord = {
-      place: { file: recordsFile, index: 0 },
-      record: { ...CARRIED_LOCATION, file: fileA },
+      place: { file: recordsFile.value, index: 0 },
+      record: { ...CARRIED_LOCATION, file: fileA.value },
     };
 
     const judgement = createCarriedJudgement({

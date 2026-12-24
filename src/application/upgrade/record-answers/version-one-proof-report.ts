@@ -4,11 +4,11 @@ import type {
 } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { applyGovernance } from "../../../domain/records/discipline-exceptions/governance.ts";
 import type { CheckReport } from "../../../domain/report/check-report.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
-import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
+import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
+import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 
 type ProofInput = {
   readonly selection: SelectionReading;
@@ -18,26 +18,19 @@ type ProofInput = {
   readonly unmeasured: CheckReport["unmeasured"];
 };
 
-const failed = (failure: EnginePassFailure): Result<never, LoadFailure> => ({
-  outcome: "failed",
-  error: {
-    kind: "file-malformed",
-    path: "disciplines.json",
-    detail:
-      failure.kind === "version-one-run-failed"
-        ? failure.detail
-        : `${failure.file} is ${failure.state}`,
-  },
-});
-
-export const versionOneProofReportOf = async (
+export const createVersionOneProofReport = async (
   request: ProofInput & {
     readonly pass: EnginePass;
   },
-): Promise<Result<CheckReport, LoadFailure>> => {
+): Promise<Result<CheckReport, VersionOneProofFailure>> => {
   const records: readonly ExceptionRecord[] = request.exceptions.records;
   const engine = await request.pass.findingsFor({ records });
-  if (engine.outcome === "failed") return failed(engine.error);
+  if (engine.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { kind: "pass-failed", failure: engine.error },
+    };
+  }
   const governed = applyGovernance({ ...engine.value, records, touched: request.touched });
   return {
     outcome: "ok",

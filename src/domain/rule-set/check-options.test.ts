@@ -77,6 +77,6 @@ describe("resolveCheckOptions", () => {
       edition: edition.value,
     });
 
-    expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "none" } });
+    expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "piece" } });
   });
 });

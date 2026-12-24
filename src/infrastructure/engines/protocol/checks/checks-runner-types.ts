@@ -14,10 +14,9 @@ import type {
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
-
-export type ChecksRunFailure = RunnerFailure;
+import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
+import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { SettingsFileName } from "../../../../domain/settings/settings-file.ts";
 
 export type ChecksRunProjection =
   | { readonly projection: "current"; readonly projectionFile?: RepoPath }
@@ -41,7 +40,7 @@ export type NamedChecksRunReport = ChecksRunProjection & {
   >;
 
 export type ProjectedRunNames = {
-  readonly settingsFile: string;
+  readonly settingsFile: SettingsFileName;
   readonly configuration: RepoPath;
   readonly ruleIds: ReadonlyMap<CheckAddressText, string>;
   readonly packageFiles: readonly RepoPath[];
@@ -55,15 +54,15 @@ export type ProjectedRunMeasurement = {
 export type NamedConfigurationRun = (request: {
   readonly run: NamedEngineRunRequest;
   readonly names: ProjectedRunNames;
-}) => Promise<Result<ProjectedRunMeasurement, RunnerFailure>>;
+}) => Promise<Result<ProjectedRunMeasurement, RunnerFailures>>;
 
 export type NamedChecksRunner<Request extends NamedEngineRunRequest = NamedEngineRunRequest> = {
-  readonly run: (request: Request) => Promise<Result<NamedChecksRunReport, ChecksRunFailure>>;
+  readonly run: (request: Request) => Promise<Result<NamedChecksRunReport, RunnerFailures>>;
   readonly conform: (request: {
-    readonly binding: CheckBinding;
+    readonly bindings: readonly CheckBinding[];
     readonly cases: readonly SourceCase[];
-  }) => Promise<Result<readonly CaseVerdict[], RunnerFailure>>;
+  }) => Promise<Result<readonly CheckCaseVerdict[], RunnerFailures>>;
   readonly project: (
     request: Request,
-  ) => Promise<Result<readonly ProjectionEntry[], ChecksRunFailure>>;
+  ) => Promise<Result<readonly ProjectionEntry[], RunnerFailures>>;
 };

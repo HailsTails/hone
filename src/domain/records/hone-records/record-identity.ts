@@ -41,6 +41,10 @@ type SpecificSameness = {
 const SPECIFIC_SAMENESS: SpecificSameness = {
   "outside-party": sameOutsideParty,
   "target-type": ({ left, right }) => (left === right ? "same" : "different"),
+  "flagged-name": ({ left, right }) =>
+    left.every((name) => right.includes(name)) && right.every((name) => left.includes(name))
+      ? "same"
+      : "different",
 };
 
 const mapSpecificToSameness = <Bound extends Specific>(request: {

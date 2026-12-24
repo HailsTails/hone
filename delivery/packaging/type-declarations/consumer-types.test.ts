@@ -6,11 +6,11 @@ describe("createConsumerTypesPort", () => {
   it("gives back the failure when TypeScript cannot be loaded", async () => {
     const load = vi.fn<LoadParsePort>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "typescript could not be loaded" },
+      error: [{ kind: "tool-failed", detail: "typescript could not be loaded" }],
     });
 
     const diagnostics = await createConsumerTypesPort({ load }).read({
-      entry: "entry.ts",
+      entries: ["entry.ts"],
       resolution: "bundler",
       form: "typescript",
       texts: [{ path: "entry.ts", text: "export const count = 1;\n" }],
@@ -19,7 +19,7 @@ describe("createConsumerTypesPort", () => {
 
     expect(diagnostics).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "typescript could not be loaded" },
+      error: [{ kind: "tool-failed", detail: "typescript could not be loaded" }],
     });
     expect(load).toHaveBeenCalledExactlyOnceWith();
   });

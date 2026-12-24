@@ -1,5 +1,7 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { COMMANDS_AFTERWARDS } from "../../../../domain/runner/checks-run-report.ts";
+import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
 import {
   checksProjectResultSchema,
   namedChecksRunnerModuleSchema,
@@ -30,7 +32,6 @@ const REPORT = {
   inapplicable: [],
   projection: "current",
   slices: [{ file: "packages/web/hone.eslint.mjs", state: "out-of-date" }],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [
     {
@@ -56,13 +57,11 @@ describe("the checks runner's ties to its module schema", () => {
   });
 
   it("holds the same slice problem, misnamed rule id and projected file as the types", () => {
-    const accepted = [
+    expect([
       isChecksSliceProblemSchemaEqual,
       isMisnamedRuleIdSchemaEqual,
       isProjectedFileSchemaEqual,
-    ];
-
-    expect(accepted).toEqual([true, true, true]);
+    ]).toEqual([true, true, true]);
   });
 });
 
@@ -75,36 +74,42 @@ const MISNAMED_SITE = {
 
 describe("misnamedRuleIdSchema", () => {
   it("accepts a version 1 id naming the version 2 ids to write, and an id naming no check", () => {
-    const accepted = [
-      misnamedRuleIdSchema.safeParse({
-        kind: "version-1-id",
-        ...MISNAMED_SITE,
-        replacedBy: ["hone/a#first", "hone/a#second"],
-      }).success,
-      misnamedRuleIdSchema.safeParse({ kind: "names-no-check", ...MISNAMED_SITE }).success,
-    ];
+    const versionOne = {
+      kind: "version-1-id",
+      ...MISNAMED_SITE,
+      replacedBy: ["hone/a#first", "hone/a#second"],
+    };
+    const namesNoCheck = { kind: "names-no-check", ...MISNAMED_SITE };
 
-    expect(accepted).toEqual([true, true]);
+    const parsedVersionOne = misnamedRuleIdSchema.safeParse(versionOne);
+    const parsedNamesNoCheck = misnamedRuleIdSchema.safeParse(namesNoCheck);
+
+    expect([parsedVersionOne, parsedNamesNoCheck]).toEqual([
+      { success: true, data: versionOne },
+      { success: true, data: namesNoCheck },
+    ]);
   });
 
   it("rejects a version 1 id that names no version 2 id to write", () => {
-    const accepted = [
-      misnamedRuleIdSchema.safeParse({ kind: "version-1-id", ...MISNAMED_SITE, replacedBy: [] })
-        .success,
-      misnamedRuleIdSchema.safeParse({ kind: "version-1-id", ...MISNAMED_SITE }).success,
-      misnamedRuleIdSchema.safeParse({ kind: "version-1-id", ...MISNAMED_SITE, replacedBy: [""] })
-        .success,
-    ];
+    const empty = { kind: "version-1-id", ...MISNAMED_SITE, replacedBy: [] };
+    const absent = { kind: "version-1-id", ...MISNAMED_SITE };
+    const blank = { kind: "version-1-id", ...MISNAMED_SITE, replacedBy: [""] };
 
-    expect(accepted).toEqual([false, false, false]);
+    const parsedEmpty = misnamedRuleIdSchema.safeParse(empty);
+    const parsedAbsent = misnamedRuleIdSchema.safeParse(absent);
+    const parsedBlank = misnamedRuleIdSchema.safeParse(blank);
+
+    expect([parsedEmpty.success, parsedAbsent.success, parsedBlank.success]).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("rejects an id naming no check that carries a version 2 id", () => {
-    const parsed = misnamedRuleIdSchema.safeParse({
-      kind: "names-no-check",
-      ...MISNAMED_SITE,
-      replacedBy: ["hone/a#first"],
-    });
+    const id = { kind: "names-no-check", ...MISNAMED_SITE, replacedBy: ["hone/a#first"] };
+
+    const parsed = misnamedRuleIdSchema.safeParse(id);
 
     expect(parsed.success).toBe(false);
   });
@@ -126,13 +131,15 @@ describe("namedChecksRunnerModuleSchema", () => {
   });
 
   it("rejects a module whose run is not a function", () => {
-    const parsed = namedChecksRunnerModuleSchema.safeParse({
+    const module = {
       fileScope: "tracked",
       projectedKinds: [],
       run: "run",
       conform: () => Promise.resolve(undefined),
       project: () => Promise.resolve(undefined),
-    });
+    };
+
+    const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
     expect(parsed.success).toBe(false);
   });
@@ -147,22 +154,19 @@ describe("namedChecksRunnerModuleSchema", () => {
 
     const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
-    assert(!parsed.success);
-    const [issue] = parsed.error.issues;
-    assert.isDefined(issue);
-
-    expect(parsed.error.issues).toHaveLength(1);
-    expect(issue.path).toEqual(["conform"]);
+    expect(parsed.error).toHaveProperty("issues.0.path", ["conform"]);
   });
 
   it("rejects a module whose conform is not a function", () => {
-    const parsed = namedChecksRunnerModuleSchema.safeParse({
+    const module = {
       fileScope: "tracked",
       projectedKinds: [],
       run: () => Promise.resolve(undefined),
       conform: "conform",
       project: () => Promise.resolve(undefined),
-    });
+    };
+
+    const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
     expect(parsed.success).toBe(false);
   });
@@ -177,22 +181,19 @@ describe("namedChecksRunnerModuleSchema", () => {
 
     const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
-    assert(!parsed.success);
-    const [issue] = parsed.error.issues;
-    assert.isDefined(issue);
-
-    expect(parsed.error.issues).toHaveLength(1);
-    expect(issue.path).toEqual(["project"]);
+    expect(parsed.error).toHaveProperty("issues.0.path", ["project"]);
   });
 
   it("rejects a module whose project is not a function", () => {
-    const parsed = namedChecksRunnerModuleSchema.safeParse({
+    const module = {
       fileScope: "tracked",
       projectedKinds: [],
       run: () => Promise.resolve(undefined),
       conform: () => Promise.resolve(undefined),
       project: "project",
-    });
+    };
+
+    const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
     expect(parsed.success).toBe(false);
   });
@@ -225,7 +226,7 @@ describe("checksProjectResultSchema", () => {
   });
 
   it("accepts a runner failure", () => {
-    const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "disk full" } };
+    const failed = { outcome: "failed", error: [{ kind: "tool-failed", detail: "disk full" }] };
 
     const parsed = checksProjectResultSchema.safeParse(failed);
 
@@ -235,10 +236,12 @@ describe("checksProjectResultSchema", () => {
   it("rejects the retired configuration roots failure", () => {
     const notReady = {
       outcome: "failed",
-      error: {
-        kind: "not-ready-yet",
-        what: { thing: "eslint-config-roots", paths: ["packages/web"] },
-      },
+      error: [
+        {
+          kind: "not-ready-yet",
+          what: { thing: "eslint-config-roots", paths: ["packages/web"] },
+        },
+      ],
     };
 
     const parsed = checksProjectResultSchema.safeParse(notReady);
@@ -247,13 +250,23 @@ describe("checksProjectResultSchema", () => {
   });
 
   it("rejects a value that is not a list of files to write", () => {
-    const parsed = checksProjectResultSchema.safeParse({ outcome: "ok", value: "written" });
+    const projected = { outcome: "ok", value: "written" };
+
+    const parsed = checksProjectResultSchema.safeParse(projected);
 
     expect(parsed.success).toBe(false);
   });
 });
 
 describe("namedChecksRunResultSchema", () => {
+  it("rejects a current projection with an undefined file", () => {
+    const report = { ...REPORT, projectionFile: undefined };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("accepts a report naming checks and misnamed rule ids, keeping every field", () => {
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: REPORT });
 
@@ -264,37 +277,33 @@ describe("namedChecksRunResultSchema", () => {
   });
 
   it("accepts a runner failure", () => {
-    const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "ESLint stopped" } };
+    const failed = {
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+    };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);
 
     expect(parsed).toEqual({ success: true, data: failed });
   });
 
-  it("requires both fields that describe where projection applies", () => {
-    const { nestedConfigurations: _nested, ...withoutNested } = REPORT;
+  it("requires the folders the projection does not reach", () => {
     const { unprojectedFolders: _folders, ...withoutFolders } = REPORT;
 
-    const missingNested = namedChecksRunResultSchema.safeParse({
-      outcome: "ok",
-      value: withoutNested,
-    });
-    const missingFolders = namedChecksRunResultSchema.safeParse({
-      outcome: "ok",
-      value: withoutFolders,
-    });
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: withoutFolders });
 
-    expect(missingNested.success).toBe(false);
-    expect(missingFolders.success).toBe(false);
+    expect(parsed.success).toBe(false);
   });
 
   it("rejects the retired configuration roots failure", () => {
     const failed = {
       outcome: "failed",
-      error: {
-        kind: "not-ready-yet",
-        what: { thing: "eslint-config-roots", paths: ["packages/web"] },
-      },
+      error: [
+        {
+          kind: "not-ready-yet",
+          what: { thing: "eslint-config-roots", paths: ["packages/web"] },
+        },
+      ],
     };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);
@@ -307,14 +316,6 @@ describe("namedChecksRunResultSchema", () => {
       ...REPORT,
       misnamedRuleIds: [{ ...REPORT.misnamedRuleIds[0], kind: "misspelt" }],
     };
-
-    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("rejects a current projection with an undefined file", () => {
-    const report = { ...REPORT, projectionFile: undefined };
 
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
@@ -356,7 +357,7 @@ describe("namedChecksRunResultSchema", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("preserves nested folder reach as report metadata and validates repository paths", () => {
+  it("keeps the folders the projection does not reach as report metadata", () => {
     const report = {
       ...REPORT,
       projection: "not-included",
@@ -373,19 +374,12 @@ describe("namedChecksRunResultSchema", () => {
           },
         },
       ],
-      nestedConfigurations: ["pkg"],
       unprojectedFolders: [{ folder: "pkg/src", selectionFolder: "pkg" }],
     };
 
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
-    const absolute = namedChecksRunResultSchema.safeParse({
-      outcome: "ok",
-      value: { ...report, nestedConfigurations: ["/pkg"] },
-    });
-
     expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
-    expect(absolute.success).toBe(false);
   });
 
   it("decodes an obsolete output as its own file", () => {
@@ -412,12 +406,13 @@ describe("namedChecksRunResultSchema", () => {
       slices: [{ file: "packages/web/hone.eslint.mjs", state: "nested-configuration" }],
     };
 
-    const accepted = [
-      namedChecksRunResultSchema.safeParse({ outcome: "ok", value: notApplied }).success,
-      namedChecksRunResultSchema.safeParse({ outcome: "ok", value: nested }).success,
-    ];
+    const parsedNotApplied = namedChecksRunResultSchema.safeParse({
+      outcome: "ok",
+      value: notApplied,
+    });
+    const parsedNested = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: nested });
 
-    expect(accepted).toEqual([false, false]);
+    expect([parsedNotApplied.success, parsedNested.success]).toEqual([false, false]);
   });
 
   it("accepts a package file that is missing, out of date, or that nothing loads", () => {
@@ -511,3 +506,39 @@ it("preserves valid inapplicability across the runner boundary", () => {
 
   expect(parsed).toEqual({ success: true, data: input });
 });
+
+it.each(STALE_PROJECTION_STATES)("accepts a slice problem whose file is %s", (state) => {
+  const report = { ...REPORT, slices: [{ file: "packages/a/hone.eslint.mjs", state }] };
+
+  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+  expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
+});
+
+it.each(STALE_PROJECTION_STATES)("accepts a report whose projection is %s", (projection) => {
+  const report = { ...REPORT, projection, projectionFile: "hone.eslint.mjs" };
+
+  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+  expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
+});
+
+it.each(COMMANDS_AFTERWARDS)(
+  "accepts a slice nothing loads whose instructions name %s afterwards",
+  (afterwards) => {
+    const report = {
+      ...REPORT,
+      slices: [
+        {
+          file: "packages/c/hone.eslint.mjs",
+          state: "unconfigured",
+          recovery: { kind: "engine-instructions", detail: "add a configuration", afterwards },
+        },
+      ],
+    };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
+  },
+);

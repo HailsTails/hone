@@ -8,10 +8,10 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { upgradeRuleSetCataloguesOf } from "./upgrade-rule-set-catalogues.ts";
@@ -38,13 +38,13 @@ const createSelection = (request: {
 }): ConsumerSelectionFile => ({
   version: 1,
   ruleSets: [[request.acme, { location: "folder", path: request.acmeFolder }]],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "required",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 });
 
@@ -54,7 +54,9 @@ const createUsingAcme = (request: {
   readonly consoleCalls: ClauseAddress;
 }): ConsumerSelectionFile => ({
   ...createSelection(request),
-  clauses: [[request.consoleCalls, { state: "run", mechanism: "eslint" }]],
+  clauses: createMemberClauseIndex({
+    members: [{ clause: request.consoleCalls, choice: { state: "run", mechanism: "eslint" } }],
+  }),
 });
 
 const createSources = (request: {
@@ -101,12 +103,10 @@ const createAcmeReads = (request: {
 describe("upgradeRuleSetCataloguesOf", () => {
   it("reads no catalogue when the selection uses no team rule set", () => {
     const read = vi.fn<FileTextPort["read"]>();
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
     const acme = createRuleSetName("acme");
@@ -114,8 +114,8 @@ describe("upgradeRuleSetCataloguesOf", () => {
     const sources = createSources({
       read,
       selection: createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       list: vi.fn<DirectoryPort["list"]>(),
     });
 
@@ -146,6 +146,9 @@ describe("upgradeRuleSetCataloguesOf", () => {
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
     });
+    const versionOneClauses = createMemberClauseIndex({
+      members: [{ clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+    });
 
     const catalogues = upgradeRuleSetCataloguesOf(sources);
 
@@ -172,9 +175,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
             checks: [],
             namedBans: [],
           },
-          versionOneClauses: [
-            { clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] },
-          ],
+          versionOneClauses,
         },
       ],
     });
@@ -225,12 +226,10 @@ describe("upgradeRuleSetCataloguesOf", () => {
 
   it("refuses at the team's version 1 names when it is malformed", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" });
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
     const acme = createRuleSetName("acme");
@@ -244,8 +243,8 @@ describe("upgradeRuleSetCataloguesOf", () => {
         acmeFolder: acmeFolder.value,
         consoleCalls: consoleCalls.value,
       }),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       list: vi.fn<DirectoryPort["list"]>(),
     });
 
@@ -256,7 +255,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/acme/rules/version-one-names.json",
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });

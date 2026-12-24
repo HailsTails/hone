@@ -11,8 +11,18 @@ import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ShownPathOf } from "../installation/shown-path-of.ts";
+import type { EnginePassFailure } from "./engine-pass.ts";
 
-export type ProofRunFailure = { readonly kind: "run-failed"; readonly detail: string };
+export type ProofRunFailure =
+  | { readonly kind: "run-failed"; readonly detail: string }
+  | { readonly kind: "load-failed"; readonly failure: LoadFailure }
+  | { readonly kind: "run-load-failed"; readonly failure: RunLoadFailure }
+  | { readonly kind: "pass-failed"; readonly failure: EnginePassFailure };
+
+export type VersionOneProofFailure = Extract<
+  ProofRunFailure,
+  { readonly kind: "load-failed" | "pass-failed" }
+>;
 
 export type ProofWritten = { readonly written: readonly RepoPath[] };
 
@@ -30,7 +40,7 @@ export type CheckReportPointers = {
 };
 
 export type ProofRunSources = {
-  readonly versionOne: () => Promise<Result<CheckReport, LoadFailure>>;
+  readonly versionOne: () => Promise<Result<CheckReport, VersionOneProofFailure>>;
   readonly versionTwo: (request: ProofWritten) => Promise<
     Result<
       {

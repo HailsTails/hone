@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createMemberClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
 import { mapSelectionToVersionTwo, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
@@ -23,21 +23,16 @@ const createSelection = (
   checkEditions: "pinned",
 });
 
-const IMPORT_BOUNDARIES_CHECKS: ClauseChecks = new Map([
-  [
-    "CD-19#import-boundaries",
-    [
-      {
-        name: "import-or-require",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-        page: "outside-import-past-a-boundary/import-or-require.md",
-        engines: [{ name: "walker" }],
-        forms: [],
-        findingSpecifics: [],
-      } satisfies Check,
-    ],
-  ],
-]);
+const IMPORT_BOUNDARIES_CHECKS = [
+  {
+    name: "import-or-require",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
+    page: "outside-import-past-a-boundary/import-or-require.md",
+    engines: [{ name: "walker" }],
+    forms: [],
+    findingSpecifics: [],
+  } satisfies Check,
+];
 
 const EXPECTED_VERSION_TWO = {
   exclude: [],
@@ -66,7 +61,7 @@ const EXPECTED_VERSION_TWO = {
         folders: [],
         integrationSuffixes: ["integration"],
       },
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [],
     },
     declared: [],
   },
@@ -76,13 +71,20 @@ describe("mapSelectionToVersionTwo", () => {
   it("maps a version 1 selection's a run clause to its check's run state", () => {
     const importBoundaries = createClauseAddress("CD-19#import-boundaries");
     assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({
+      entries: [[importBoundaries.value, IMPORT_BOUNDARIES_CHECKS]],
+    });
 
     const mapped = mapSelectionToVersionTwo({
       selection: createSelection({
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
-        clauseSettings: [],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
+        clauseSettings: createMemberClauseIndex({ members: [] }),
       }),
-      clauseChecks: IMPORT_BOUNDARIES_CHECKS,
+      versionOne: { clauseChecks },
     });
 
     expect(mapped).toEqual({
@@ -94,13 +96,22 @@ describe("mapSelectionToVersionTwo", () => {
   it("maps a version 1 selection's a clause's confined packages to its check's confined outside dependencies", () => {
     const importBoundaries = createClauseAddress("CD-19#import-boundaries");
     assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({
+      entries: [[importBoundaries.value, IMPORT_BOUNDARIES_CHECKS]],
+    });
 
     const mapped = mapSelectionToVersionTwo({
       selection: createSelection({
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
-        clauseSettings: [[importBoundaries.value, { confinedPackages: ["uuid"] }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
+        clauseSettings: createMemberClauseIndex({
+          members: [{ clause: importBoundaries.value, values: { confinedPackages: ["uuid"] } }],
+        }),
       }),
-      clauseChecks: IMPORT_BOUNDARIES_CHECKS,
+      versionOne: { clauseChecks },
     });
 
     expect(mapped).toEqual({
@@ -123,21 +134,26 @@ describe("mapSelectionToVersionTwo", () => {
   it("refuses a selection whose clause has no check", () => {
     const importBoundaries = createClauseAddress("CD-19#import-boundaries");
     assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToVersionTwo({
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [],
+        clauseSettings: createMemberClauseIndex({ members: [] }),
         checkEditions: "pinned",
       },
-      clauseChecks: new Map(),
+      versionOne: { clauseChecks },
     });
 
     expect(mapped).toEqual({
@@ -156,15 +172,24 @@ describe("mapSelectionToConfinedPackages", () => {
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [
-          [importBoundaries.value, { confinedPackages: ["uuid", "zod"], edition: "1" }],
-        ],
+        clauseSettings: createMemberClauseIndex({
+          members: [
+            {
+              clause: importBoundaries.value,
+              values: { confinedPackages: ["uuid", "zod"], edition: "1" },
+            },
+          ],
+        }),
         checkEditions: "pinned",
       },
     });
@@ -180,13 +205,17 @@ describe("mapSelectionToConfinedPackages", () => {
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[loops.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [{ clause: loops.value, choice: { state: "run", mechanism: "walker" } }],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [[loops.value, { edition: "1" }]],
+        clauseSettings: createMemberClauseIndex({
+          members: [{ clause: loops.value, values: { edition: "1" } }],
+        }),
         checkEditions: "pinned",
       },
     });
@@ -195,35 +224,41 @@ describe("mapSelectionToConfinedPackages", () => {
   });
 
   it("reads every confinedPackages that is not a list of package names as unreadable, naming each clause and carrying the readable packages", () => {
-    const addresses = everyOk({
-      entries: ["CD-19#import-boundaries", "CD-15#loops", "CD-1#names"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [importBoundaries, loops, names] = addresses.value;
+    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+    assert(importBoundaries.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const names = createClauseAddress("CD-1#names");
+    assert(names.outcome === "ok");
 
     const confined = mapSelectionToConfinedPackages({
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [
-          [importBoundaries, { confinedPackages: ["uuid", 3] }],
-          [loops, { confinedPackages: "zod" }],
-          [names, { confinedPackages: ["eslint"] }],
-        ],
+        clauseSettings: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, values: { confinedPackages: ["uuid", 3] } },
+            { clause: loops.value, values: { confinedPackages: "zod" } },
+            { clause: names.value, values: { confinedPackages: ["eslint"] } },
+          ],
+        }),
         checkEditions: "pinned",
       },
     });
 
     expect(confined).toEqual({
       confined: "unreadable",
-      clauses: [importBoundaries, loops],
+      clauses: [importBoundaries.value, loops.value],
       packages: ["eslint"],
     });
   });
@@ -238,13 +273,19 @@ describe("mapSelectionToConfinedPackages", () => {
         selection: {
           version: 1,
           ruleSets: [],
-          clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
+          clauses: createMemberClauseIndex({
+            members: [
+              { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+            ],
+          }),
           exclude: [],
           eslintConfigRoots: [],
           fileExceptionWhyChains: "required",
           reportOutput: "full",
           assessment: { forfeiture: "this-run" },
-          clauseSettings: [[importBoundaries.value, { confinedPackages: [entry] }]],
+          clauseSettings: createMemberClauseIndex({
+            members: [{ clause: importBoundaries.value, values: { confinedPackages: [entry] } }],
+          }),
           checkEditions: "pinned",
         },
       });

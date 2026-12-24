@@ -4,6 +4,7 @@ import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import {
   bundledPackageCodeOf,
   listDeadLinks,
+  listUnshippedTargets,
   misplacedEntriesOf,
   undeclaredImportsOf,
   mapPinsToLockProblems,
@@ -335,5 +336,16 @@ describe("versionMentionsOf", () => {
       "ADOPTING.md names v0.1.0",
       "ADOPTING.md names v0.1.0",
     ]);
+  });
+});
+
+describe("listUnshippedTargets", () => {
+  it("names each target that is neither a shipped file nor a shipped folder", () => {
+    const targets = { page: "docs/a.md", folder: "methods", missing: "docs/b.md" };
+    const paths = ["docs/a.md", "methods/README.md"];
+
+    const unshipped = listUnshippedTargets({ targets, paths });
+
+    expect(unshipped).toEqual(["docs/b.md"]);
   });
 });

@@ -11,37 +11,15 @@ const holding = (text: string): FileTextPort => ({
   write: vi.fn<FileTextPort["write"]>(),
 });
 
-const NAMES = `{
-  "clauses": {
-    "ACME-1#console-calls": { "check": "direct-console#console-calls", "title": "Console calls" }
-  },
-  "symptoms": {
-    "direct-console": {
-      "title": "Direct console",
-      "group": "Repository health",
-      "mayIndicate": [{ "case": "changes-a-repository", "points": [{ "rule": "no-console" }] }],
-      "breachUsuallySits": "in the source change",
-      "seenBy": ["syntax"],
-      "recipes": [],
-      "correctUses": []
-    }
-  },
-  "cases": {
-    "changes-a-repository": {
-      "title": "Changes a repository",
-      "standing": "accepted",
-      "owes": [{ "principle": "repository-ready" }, { "rule": "no-console" }]
-    }
-  },
-  "principles": { "repository-ready": { "title": "Repository ready" } },
-  "rules": {
-    "no-console": { "title": "No console", "principle": "repository-ready", "standing": "accepted" }
-  }
-}`;
-
 describe("readVersionTwoNames", () => {
   it("reads each clause's check and title, and each definition with its facts and what it refers to", () => {
-    expect(readVersionTwoNames({ fileText: holding(NAMES), path: PATH })).toEqual({
+    const fileText = holding(
+      '{"clauses": {"ACME-1#console-calls": {"check": "direct-console#console-calls", "title": "Console calls"}}, "symptoms": {"direct-console": {"title": "Direct console", "group": "Repository health", "mayIndicate": [{"case": "changes-a-repository", "points": [{"rule": "no-console"}]}], "breachUsuallySits": "in the source change", "seenBy": ["syntax"], "recipes": [], "correctUses": []}}, "cases": {"changes-a-repository": {"title": "Changes a repository", "standing": "accepted", "owes": [{"principle": "repository-ready"}, {"rule": "no-console"}]}}, "principles": {"repository-ready": {"title": "Repository ready"}}, "rules": {"no-console": {"title": "No console", "principle": "repository-ready", "standing": "accepted"}}}',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "ok",
       value: {
         clauses: new Map([
@@ -109,7 +87,10 @@ describe("readVersionTwoNames", () => {
       read: vi.fn<FileTextPort["read"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(readVersionTwoNames({ fileText, path: PATH })).toEqual({
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "ok",
       value: { clauses: new Map(), definitions: [] },
     });
@@ -117,57 +98,61 @@ describe("readVersionTwoNames", () => {
   });
 
   it("refuses a check named by two clauses", () => {
-    expect(
-      readVersionTwoNames({
-        fileText: holding(
-          '{ "clauses": { "ACME-1#console-calls": { "check": "direct-console#console-calls", "title": "Console calls" }, "ACME-2#console-calls": { "check": "direct-console#console-calls", "title": "Console calls" } }, "symptoms": {}, "cases": {}, "principles": {}, "rules": {} }',
-        ),
-        path: PATH,
-      }),
-    ).toEqual({
+    const fileText = holding(
+      '{ "clauses": { "ACME-1#console-calls": { "check": "direct-console#console-calls", "title": "Console calls" }, "ACME-2#console-calls": { "check": "direct-console#console-calls", "title": "Console calls" } }, "symptoms": {}, "cases": {}, "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail: "✖ direct-console#console-calls names more than one clause\n  → at clauses",
+        detail: {
+          kind: "unconverted",
+          text: "✖ direct-console#console-calls names more than one clause\n  → at clauses",
+        },
       },
     });
   });
 
   it("refuses, before anything is written, a case whose name is not its hyphenated title", () => {
-    expect(
-      readVersionTwoNames({
-        fileText: holding(
-          '{ "clauses": {}, "symptoms": {}, "cases": { "changes-a-repo": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }] } }, "principles": {}, "rules": {} }',
-        ),
-        path: PATH,
-      }),
-    ).toEqual({
+    const fileText = holding(
+      '{ "clauses": {}, "symptoms": {}, "cases": { "changes-a-repo": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }] } }, "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail:
-          "✖ cases names changes-a-repo, which its title Changes a repository names changes-a-repository\n  → at cases",
+        detail: {
+          kind: "unconverted",
+          text: "✖ cases names changes-a-repo, which its title Changes a repository names changes-a-repository\n  → at cases",
+        },
       },
     });
   });
 
   it("refuses, before anything is written, an indication that points at what its case does not owe", () => {
-    expect(
-      readVersionTwoNames({
-        fileText: holding(
-          '{ "clauses": {}, "symptoms": { "direct-console": { "title": "Direct console", "group": "Repository health", "mayIndicate": [{ "case": "changes-a-repository", "points": [{ "rule": "no-console" }] }], "breachUsuallySits": "in the source change", "seenBy": ["syntax"], "recipes": [], "correctUses": [] } }, "cases": { "changes-a-repository": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }] } }, "principles": {}, "rules": {} }',
-        ),
-        path: PATH,
-      }),
-    ).toEqual({
+    const fileText = holding(
+      '{ "clauses": {}, "symptoms": { "direct-console": { "title": "Direct console", "group": "Repository health", "mayIndicate": [{ "case": "changes-a-repository", "points": [{ "rule": "no-console" }] }], "breachUsuallySits": "in the source change", "seenBy": ["syntax"], "recipes": [], "correctUses": [] } }, "cases": { "changes-a-repository": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }] } }, "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail:
-          "✖ direct-console points changes-a-repository at no-console, which changes-a-repository does not owe",
+        detail: {
+          kind: "unconverted",
+          text: "✖ direct-console points changes-a-repository at no-console, which changes-a-repository does not owe",
+        },
       },
     });
   });
@@ -190,62 +175,84 @@ describe("readVersionTwoNames", () => {
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail:
-          "✖ direct-console points changes-a-repository at no-console, which changes-a-repository does not owe\n✖ direct-console points changes-a-repository at no-logging, which changes-a-repository does not owe",
+        detail: {
+          kind: "unconverted",
+          text: "✖ direct-console points changes-a-repository at no-console, which changes-a-repository does not owe\n✖ direct-console points changes-a-repository at no-logging, which changes-a-repository does not owe",
+        },
       },
     });
   });
 
   it("refuses a key that is no clause", () => {
-    expect(
-      readVersionTwoNames({
-        fileText: holding(
-          '{ "clauses": { "console-calls": { "check": "direct-console#console-calls", "title": "Console calls" } }, "symptoms": {}, "cases": {}, "principles": {}, "rules": {} }',
-        ),
-        path: PATH,
-      }),
-    ).toEqual({
+    const fileText = holding(
+      '{ "clauses": { "console-calls": { "check": "direct-console#console-calls", "title": "Console calls" } }, "symptoms": {}, "cases": {}, "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail: "✖ console-calls is not a clause of the form <ID>#<clause>\n  → at clauses",
+        detail: {
+          kind: "unconverted",
+          text: "✖ console-calls is not a clause of the form <ID>#<clause>\n  → at clauses",
+        },
       },
     });
   });
 
   it("refuses a check that is no check address", () => {
-    expect(
-      readVersionTwoNames({
-        fileText: holding(
-          '{ "clauses": { "ACME-1#console-calls": { "check": "console", "title": "Console calls" } }, "symptoms": {}, "cases": {}, "principles": {}, "rules": {} }',
-        ),
-        path: PATH,
-      }),
-    ).toEqual({
+    const fileText = holding(
+      '{ "clauses": { "ACME-1#console-calls": { "check": "console", "title": "Console calls" } }, "symptoms": {}, "cases": {}, "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail:
-          '✖ console is not a check address <symptom>#<check>\n  → at clauses["ACME-1#console-calls"].check',
+        detail: {
+          kind: "unconverted",
+          text: '✖ console is not a check address <symptom>#<check>\n  → at clauses["ACME-1#console-calls"].check',
+        },
       },
     });
   });
 
   it("refuses a names file that leaves out a listing", () => {
-    expect(
-      readVersionTwoNames({
-        fileText: holding('{ "clauses": {}, "symptoms": {}, "cases": {}, "principles": {} }'),
+    const fileText = holding('{ "clauses": {}, "symptoms": {}, "cases": {}, "principles": {} }');
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
         path: PATH,
-      }),
-    ).toMatchObject({ outcome: "failed", error: { kind: "file-malformed", path: PATH } });
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid input: expected record, received undefined\n  → at rules",
+        },
+      },
+    });
   });
 
   it("refuses a names file that is not JSON", () => {
-    expect(readVersionTwoNames({ fileText: holding("{"), path: PATH })).toMatchObject({
+    const fileText = holding("{");
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: PATH },
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 });

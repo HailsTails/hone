@@ -12,13 +12,15 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type ToolUpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordAnswers } from "./record-answers.ts";
 
 const AUDIT = "walker" as const;
@@ -107,8 +109,6 @@ const NOTHING_GOVERNED: GovernanceResult = {
   unrecorded: [],
 };
 
-const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
-
 const createSettingsCatalogue = (request: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
@@ -126,14 +126,16 @@ const createSettingsCatalogue = (request: {
     namedBans: [],
   };
 
-  const catalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: settingsCatalogue,
-      versionOneClauses: [
+  const tool: ToolUpgradeCatalogue = {
+    catalogue: settingsCatalogue,
+    versionOneClauses: createMemberClauseIndex({
+      members: [
         {
           clause: request.loops,
-          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+          sight: {
+            kind: "one-symptom",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+          },
           checks: [LOOP_KEYWORD_LOOPS],
         },
         {
@@ -153,10 +155,10 @@ const createSettingsCatalogue = (request: {
           checks: [],
         },
       ],
-    },
-  ];
+    }),
+  };
 
-  return { catalogues };
+  return { tool };
 };
 
 const createFileFixtures = (request: {
@@ -205,13 +207,24 @@ const createFileFixtures = (request: {
 
 describe("createRecordAnswers crediting a file carve-out with the findings it exempted", () => {
   it("credits the check a finding names", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
@@ -220,7 +233,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -236,23 +249,34 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
   });
 
   it("credits each check of the findings a carve-out exempted, in the order the findings came", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
-    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody.value };
     const forLoop: Finding = {
       ...files.loopFinding,
-      clause: testBody,
+      clause: testBody.value,
       check: "loop-keyword#test-body",
     };
     const rebinding: Finding = {
       ...files.loopFinding,
-      clause: testBody,
+      clause: testBody.value,
       check: "rebinding#test-body",
     };
 
@@ -266,7 +290,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -285,13 +309,24 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
   });
 
   it("credits the one check of the clause run by the finding's mechanism when the finding names none", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
     const { check, ...unidentified } = files.loopFinding;
 
     const recordAnswers = createRecordAnswers({
@@ -306,7 +341,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -322,16 +357,27 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
   });
 
   it("fails when a finding names no check and its mechanism runs two checks of the clause", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
     const { check, ...unidentified } = files.loopFinding;
 
-    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody.value };
 
     const recordAnswers = createRecordAnswers({
       records: [carveOut],
@@ -339,13 +385,13 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ...NOTHING_GOVERNED,
         exempted: [
           {
-            finding: { ...unidentified, clause: testBody },
+            finding: { ...unidentified, clause: testBody.value },
             by: [carveOut],
           },
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -360,19 +406,30 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
   });
 
   it("credits the check the finding's symptom reading picks when its mechanism runs two checks of the clause", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
     const { check, ...unidentified } = files.loopFinding;
 
-    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody.value };
     const letFinding: Finding = {
       ...unidentified,
-      clause: testBody,
+      clause: testBody.value,
       remedy: { fix: "bind it once", form: "a-let" },
     };
 
@@ -380,7 +437,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -396,18 +453,29 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
   });
 
   it("fails when a finding names a check its mechanism does not run, which version 2 would never site", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
-    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody.value };
     const eslintFinding: Finding = {
       ...files.loopFinding,
-      clause: testBody,
+      clause: testBody.value,
       mechanism: ESLINT,
       check: "rebinding#test-body",
     };
@@ -416,7 +484,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -430,13 +498,61 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
     });
   });
 
-  it("fails when a finding's clause belongs to a rule set with no catalogue", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
+  it("fails when a finding's clause belongs to a team's rule set that isn't there", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
+    const teamLoops = createClauseAddress("acme/CD-15#loops");
+    assert(teamLoops.outcome === "ok");
+
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: teamLoops.value };
+    const finding: Finding = { ...files.loopFinding, clause: teamLoops.value };
+
+    const recordAnswers = createRecordAnswers({
+      records: [carveOut],
+      governed: { ...NOTHING_GOVERNED, exempted: [{ finding, by: [carveOut] }] },
+      runs: [],
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
+    });
+
+    expect(recordAnswers).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "finding-not-attributable",
+        clause: "acme/CD-15#loops",
+        file: "src/a.ts",
+        check: "loop-keyword#loops",
+      },
+    });
+  });
+
+  it("fails when a finding's clause isn't one of Hone's version 1 clauses", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
@@ -445,7 +561,23 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
       },
       runs: [],
-      catalogues: [],
+      versionOne: createVersionOneContent({
+        tool: {
+          catalogue: {
+            principles: [],
+            rules: [],
+            cases: [],
+            recipes: [],
+            recordKinds: [],
+            symptoms: [],
+            reviewOnlyChecks: [],
+            checks: [],
+            namedBans: [],
+          },
+          versionOneClauses: createMemberClauseIndex({ members: [] }),
+        },
+        teams: [],
+      }),
     });
 
     expect(recordAnswers).toEqual({
@@ -460,13 +592,24 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
   });
 
   it("fails when a finding names a check the clause does not hold", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
@@ -480,7 +623,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -497,19 +640,30 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
 
 describe("createRecordAnswers answering a file carve-out that exempted no finding", () => {
   it("answers nothing for a carve-out the governance found stale", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -519,13 +673,24 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
   });
 
   it("answers suppression-only with the check of the native suppression a carve-out held up", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
@@ -537,7 +702,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
           coverableKinds: ["inline-disable"],
         },
       ],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -553,19 +718,30 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
   });
 
   it("answers suppression-only with no check when no recordable suppression sits at the carve-out's file", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -581,16 +757,28 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
   });
 
   it("leaves a suppression in another file out of the checks a carve-out held up", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
-    const paths = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [srcA, srcB] = paths.value;
-    const files = createFileFixtures({ loops, testBody, file: srcA });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
-    const elsewhere = { ...files.suppressionInA, file: srcB };
+    const elsewhere = { ...files.suppressionInA, file: srcB.value };
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
@@ -598,7 +786,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       runs: [
         { mechanism: AUDIT, nativeExceptions: [elsewhere], coverableKinds: ["inline-disable"] },
       ],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -614,22 +802,33 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
   });
 
   it("fails for a carve-out on a clause and file an authorised location also holds", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
-        doublyHeld: [{ clause: loops, file: srcA.value, mechanism: AUDIT }],
+        doublyHeld: [{ clause: loops.value, file: srcA.value, mechanism: AUDIT }],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -641,13 +840,24 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
 
 describe("createRecordAnswers crediting an authorised location with the findings it exempted", () => {
   it("credits the check a finding names, and no other check of the clause", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.authorisedOnLoops],
@@ -656,7 +866,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         exempted: [{ finding: files.loopFinding, by: [files.authorisedOnLoops] }],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -672,22 +882,33 @@ describe("createRecordAnswers crediting an authorised location with the findings
   });
 
   it("credits each check of the findings it exempted, in the order the findings came", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const forLoop: Finding = {
       ...files.loopFinding,
-      clause: testBody,
+      clause: testBody.value,
       check: "loop-keyword#test-body",
     };
     const rebinding: Finding = {
       ...files.loopFinding,
-      clause: testBody,
+      clause: testBody.value,
       check: "rebinding#test-body",
     };
 
@@ -701,7 +922,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -720,25 +941,36 @@ describe("createRecordAnswers crediting an authorised location with the findings
   });
 
   it("keeps the whole clause for a location that exempted no finding, stale or held up by a native suppression", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const staleAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: { ...NOTHING_GOVERNED, stale: [files.authorised] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
     const unusedAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(staleAnswers).toEqual({
@@ -764,13 +996,24 @@ describe("createRecordAnswers crediting an authorised location with the findings
   });
 
   it("fails when a finding it exempted cannot be sited at a check", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
 
     const recordAnswers = createRecordAnswers({
       records: [files.authorisedOnLoops],
@@ -784,7 +1027,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -801,24 +1044,33 @@ describe("createRecordAnswers crediting an authorised location with the findings
 
 describe("createRecordAnswers over every record of the file", () => {
   it("answers each file carve-out and authorised location, in the order the records were given", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
-    const paths = everyOk({
-      entries: ["src/a.ts", "src/b.ts"] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
     });
-    assert(paths.outcome === "ok");
-    const [srcA, srcB] = paths.value;
-    const files = createFileFixtures({ loops, testBody, file: srcA });
-    const second: ExceptionRecord = { ...files.carveOut, file: srcB };
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
+    const second: ExceptionRecord = { ...files.carveOut, file: srcB.value };
 
     const recordAnswers = createRecordAnswers({
       records: [files.authorised, files.carveOut, second],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut, second] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -836,16 +1088,27 @@ describe("createRecordAnswers over every record of the file", () => {
   });
 
   it("leaves a clause-wide carve-out out of the answers", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const fixtures = createSettingsCatalogue({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+    });
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const files = createFileFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      file: srcA.value,
+    });
     const clauseWide: ExceptionRecord = {
       kind: "clause-wide-carve-out",
-      clause: loops,
+      clause: loops.value,
       mechanism: AUDIT,
       reason: "generated",
       whyChain: {
@@ -867,7 +1130,7 @@ describe("createRecordAnswers over every record of the file", () => {
       records: [clauseWide, files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({

@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import {
-  mapPiecePluginFailureToText,
-  type PiecePluginFailure,
-  readPiecePlugin,
-} from "./piece-plugin.ts";
+import { mapPiecePluginFailureToText, readPiecePlugin } from "./piece-plugin.ts";
 import type { PieceRule, ReusedRulePort } from "./reused-rule-port.ts";
 
 const createsNoVisitor = () => ({});
@@ -150,15 +146,19 @@ describe("readPiecePlugin", () => {
       reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-invalid", pluginModule: "plugin.ts" },
+      error: {
+        kind: "plugin-invalid",
+        pluginModule: "plugin.ts",
+        detail: "✖ Invalid input: expected record, received string\n  → at default.rules",
+      },
     });
   });
 });
 
 describe("mapPiecePluginFailureToText", () => {
-  it.each<{ readonly failure: PiecePluginFailure; readonly text: string }>([
+  it.each([
     {
       failure: {
         kind: "plugin-unloadable",
@@ -176,10 +176,14 @@ describe("mapPiecePluginFailureToText", () => {
       text: "the plugin module plugin.ts is not an ESLint plugin: rules: expected record",
     },
     {
+      failure: { kind: "source-unread", reuses: "typescript-eslint", rule: "max-params" },
+      text: "the reused rule max-params needs typescript-eslint, which this run did not read",
+    },
+    {
       failure: { kind: "rule-missing", reuses: "eslint", rule: "no-such-rule" },
       text: "the reused rule no-such-rule is not one eslint holds",
     },
-  ])("says $failure.kind as $text", ({ failure, text }) => {
+  ] as const)("says $failure.kind as $text", ({ failure, text }) => {
     const said = mapPiecePluginFailureToText({ failure });
 
     expect(said).toBe(text);

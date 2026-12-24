@@ -13,20 +13,20 @@ const ROOT = "/content";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
-const ROOT_ENTRIES: readonly DirectoryEntry[] = [
-  { name: "principles", kind: "directory" },
-  { name: "a-b", kind: "directory" },
-  { name: "a", kind: "directory" },
-  { name: "notes.txt", kind: "file" },
-];
-
 describe("filesUnder", () => {
   it("gives every file under the root, from nested folders too, as a relative path in code point order", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
+    const rootEntries: readonly DirectoryEntry[] = [
+      { name: "principles", kind: "directory" },
+      { name: "a-b", kind: "directory" },
+      { name: "a", kind: "directory" },
+      { name: "notes.txt", kind: "file" },
+      { name: "README.md", kind: "file" },
+    ];
     const list = vi
       .fn<DirectorySurface["list"]>()
-      .mockReturnValueOnce(ROOT_ENTRIES)
+      .mockReturnValueOnce(rootEntries)
       .mockReturnValueOnce([{ name: "b.md", kind: "file" }])
       .mockReturnValueOnce([{ name: "c.md", kind: "file" }])
       .mockReturnValueOnce([{ name: "tests-are-ours.md", kind: "file" }]);
@@ -38,7 +38,7 @@ describe("filesUnder", () => {
 
     expect(files).toEqual({
       outcome: "ok",
-      value: ["a-b/c.md", "a/b.md", "notes.txt", "principles/tests-are-ours.md"],
+      value: ["README.md", "a-b/c.md", "a/b.md", "notes.txt", "principles/tests-are-ours.md"],
     });
   });
 

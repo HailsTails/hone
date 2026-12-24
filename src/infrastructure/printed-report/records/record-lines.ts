@@ -1,3 +1,4 @@
+import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import type { SymptomAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -52,6 +53,7 @@ type BoundTexts = {
 const BOUND_TEXTS: BoundTexts = {
   "outside-party": ({ bound }) => outsidePartyText({ party: bound }),
   "target-type": ({ bound }) => `target type ${bound}`,
+  "flagged-name": ({ bound }) => `flagged names ${bound.join(", ")}`,
 };
 
 const mapSpecificToBoundText = <Bound extends Specific>(request: {
@@ -94,7 +96,7 @@ const mapRecordToHeldText = (request: { readonly record: HoneRecord }): string =
   }
 };
 
-const reachedText = (request: {
+const mapReachToText = (request: {
   readonly symptom: SymptomAddress;
   readonly reach: RecordReach;
 }): string => {
@@ -105,7 +107,9 @@ const reachedText = (request: {
     case "one-check":
       return qualifiedCheckAddressOf({ check: reach.check });
     case "unknown-check":
-      return `${ownedNameText(symptom)}#${reach.check}`;
+      return mapCheckToAddressText({
+        check: { name: reach.check, symptom: { name: ownedNameText(symptom) } },
+      });
   }
 };
 
@@ -114,7 +118,7 @@ export const mapRecordToAddressText = (request: { readonly record: HoneRecord })
   switch (record.kind) {
     case "debt":
     case "authorised-location":
-      return reachedText(record);
+      return mapReachToText(record);
     case "deviation":
       return ownedNameText(record.recipe);
     case "dependency-record":

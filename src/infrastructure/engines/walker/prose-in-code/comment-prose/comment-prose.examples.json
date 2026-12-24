@@ -37,6 +37,15 @@
       "fileName": "src/order.js",
       "source": "// A comment in JavaScript.",
       "expectedLines": []
+    },
+    {
+      "name": "line and documentation prose in a generated file",
+      "fileName": "src/order.ts",
+      "source": "// The fallback is safe.\n/** Reads an order. */\nexport const order = 1;",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

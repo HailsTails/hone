@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+
+import { STANDINGS } from "../../domain/language-layer/authored-item-types.ts";
+import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
+import { readDocumentFields } from "./document-fields.ts";
+import { clauseSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
+import { caseWireSchema } from "./symptom-catalogues/symptom-catalogue-wire.ts";
+
+describe("readDocumentFields", () => {
+  it("gives the fields the schema reads", () => {
+    const document = {
+      name: "cast-at-a-boundary",
+      title: "Cast at a boundary",
+      standing: "accepted",
+      owes: [{ rule: "types-tell-the-truth" }],
+    };
+
+    const fields = readDocumentFields({ schema: caseWireSchema, document });
+
+    expect(fields).toEqual({ outcome: "ok", value: document });
+  });
+
+  it("refuses each field for what is wrong with it, at its own path", () => {
+    const fields = readDocumentFields({
+      schema: caseWireSchema,
+      document: {
+        name: "Cast at a boundary",
+        title: "",
+        standing: "agreed",
+        owes: [{ case: "types-tell-the-truth" }],
+      },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["name"], refusal: { kind: "not-a-catalogue-name" } },
+        { kind: "field-refused", path: ["title"], refusal: { kind: "text-too-short", minimum: 1 } },
+        {
+          kind: "field-refused",
+          path: ["standing"],
+          refusal: { kind: "value-not-allowed", allowed: STANDINGS },
+        },
+        { kind: "field-refused", path: ["owes", 0], refusal: { kind: "fits-no-form" } },
+      ],
+    });
+  });
+
+  it("refuses a field of another type apart from one that isn't there", () => {
+    const fields = readDocumentFields({
+      schema: caseWireSchema,
+      document: { name: 7, title: "Cast at a boundary", owes: "types-tell-the-truth" },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["name"], refusal: { kind: "wrong-type", type: "string" } },
+        { kind: "field-refused", path: ["standing"], refusal: { kind: "missing" } },
+        { kind: "field-refused", path: ["owes"], refusal: { kind: "wrong-type", type: "array" } },
+      ],
+    });
+  });
+
+  it("refuses each key the document may not hold at that key's own path", () => {
+    const fields = readDocumentFields({
+      schema: caseWireSchema,
+      document: {
+        name: "cast-at-a-boundary",
+        title: "Cast at a boundary",
+        standing: "accepted",
+        owes: [{ rule: "types-tell-the-truth" }],
+        why: "",
+        by: "",
+      },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["why"], refusal: { kind: "key-not-allowed" } },
+        { kind: "field-refused", path: ["by"], refusal: { kind: "key-not-allowed" } },
+      ],
+    });
+  });
+
+  it("refuses a key that the record holding it does not take", () => {
+    const fields = readDocumentFields({
+      schema: clauseSettingDeclarationsSchema,
+      document: { "": { default: "src" } },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: [""], refusal: { kind: "key-not-allowed" } }],
+    });
+  });
+
+  it("gives the least a list may hold", () => {
+    const fields = readDocumentFields({
+      schema: caseWireSchema,
+      document: {
+        name: "cast-at-a-boundary",
+        title: "Cast at a boundary",
+        standing: "accepted",
+        owes: [],
+      },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["owes"],
+          refusal: { kind: "list-too-short", minimum: 1 },
+        },
+      ],
+    });
+  });
+
+  it("claims no more than a misfit for a type or a limit it has no kind for", () => {
+    const fields = readDocumentFields({
+      schema: anchorSchema,
+      document: { line: "first", column: -1 },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["line"], refusal: { kind: "fits-no-form" } },
+        { kind: "field-refused", path: ["column"], refusal: { kind: "fits-no-form" } },
+      ],
+    });
+  });
+
+  it("refuses the whole document at the empty path", () => {
+    const fields = readDocumentFields({ schema: caseWireSchema, document: "accepted" });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: [], refusal: { kind: "wrong-type", type: "object" } }],
+    });
+  });
+});

@@ -4,11 +4,11 @@ import type { PathPort } from "../../application/ports/host/path-port.ts";
 import {
   type AddressedCheck,
   type CheckAddressText,
-  checkAddressTextOf,
-  checkNamesOf,
+  mapCheckToAddressText,
+  mapTextToCheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { EngineBindings } from "../../domain/rule-set/engine-bindings.ts";
@@ -24,7 +24,7 @@ type PieceSource = {
 
 type Binding = { readonly address: CheckAddressText; readonly engine: Engine };
 
-type Bound = Result<readonly Binding[], VersionTwoLoadFailure>;
+type Bound = Result<readonly Binding[], CatalogueReadFailure>;
 
 const allBound = (bounds: readonly Bound[]): Bound => {
   const failure = bounds.find((bound) => bound.outcome === "failed");
@@ -52,8 +52,8 @@ const namedBindingOf = (request: {
   readonly engine: Engine;
   readonly check: AddressedCheck;
 }): Bound => {
-  const address = checkAddressTextOf(request);
-  const names = checkNamesOf({ text: address });
+  const address = mapCheckToAddressText(request);
+  const names = mapTextToCheckNames({ text: address });
   if (names === undefined) {
     return { outcome: "ok", value: [] };
   }
@@ -61,13 +61,16 @@ const namedBindingOf = (request: {
   if (piece.outcome === "ok") {
     return { outcome: "ok", value: [{ address, engine: request.engine }] };
   }
-  return piece.error.kind === "piece-missing" ? { outcome: "ok", value: [] } : piece;
+  const { error } = piece;
+  return error.kind === "piece-missing"
+    ? { outcome: "ok", value: [] }
+    : { outcome: "failed", error };
 };
 
 const readEngineBindings = (
   source: PieceSource,
   checks: readonly AddressedCheck[],
-): Result<EngineBindings, VersionTwoLoadFailure> => {
+): Result<EngineBindings, CatalogueReadFailure> => {
   const bound = allBound(
     ENGINE_REGISTRY.flatMap((engine) =>
       checks.map((check) => namedBindingOf({ source, engine, check })),

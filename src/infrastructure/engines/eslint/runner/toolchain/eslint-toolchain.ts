@@ -1,20 +1,18 @@
 import * as installedTypescriptParser from "@typescript-eslint/parser";
 
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailure, RunnerFailures } from "../../../../../domain/runner/runner-failure.ts";
 import type { InstallForm } from "../../../../node/modules/install-layout.ts";
-import { createDefaultPackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import {
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
 } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
 import type { ToolchainLoad } from "../../../protocol/toolchain/toolchain-load.ts";
 import {
-  gatheredPeerFailure,
+  createGatheredFailures,
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
-import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
 import {
   createEslintOn,
@@ -24,9 +22,11 @@ import {
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
-import { installedReusedRuleModules } from "./installed-reused-rules.ts";
+import {
+  createInstalledReusedRulePeers,
+  installedReusedRuleModules,
+} from "./installed-reused-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
-import { createReusedRulePort } from "./reused-rules.ts";
 
 export type EslintToolchainModules = ReusedRuleModules & {
   readonly eslint: () => Promise<EslintModule>;
@@ -41,20 +41,11 @@ export const defaultEslintToolchainModules: EslintToolchainModules = {
   typescriptParser: () => Promise.resolve(installedTypescriptParser),
 };
 
-export const readInstalledReusedRules = (modules: ReusedRuleModules): Promise<ReusedRulePort> =>
-  Promise.all([modules.eslintRules(), modules.typescriptEslintPlugin()]).then(
-    ([eslintRules, typescriptEslintPlugin]) =>
-      createReusedRulePort({
-        eslint: { state: "read", rules: eslintRules.rules },
-        "typescript-eslint": { state: "read", rules: typescriptEslintPlugin.default.rules },
-      }),
-  );
-
 export const defaultEslintToolchainPeers = (options: {
   readonly installRoot: string;
   readonly installForm: InstallForm;
 }): EslintToolchainPeers => ({
-  location: createDefaultPackageLocationPort(options),
+  ...createInstalledReusedRulePeers(options),
   modules: defaultEslintToolchainModules,
 });
 
@@ -63,10 +54,10 @@ const failureOf = <Loaded>(request: {
 }): readonly RunnerFailure[] => (request.loaded.outcome === "failed" ? [request.loaded.error] : []);
 
 const failedWith = (request: {
-  readonly failures: readonly [RunnerFailure, ...RunnerFailure[]];
-}): Result<never, RunnerFailure> => ({
+  readonly failures: RunnerFailures;
+}): Result<never, RunnerFailures> => ({
   outcome: "failed",
-  error: gatheredPeerFailure({ failures: request.failures }),
+  error: createGatheredFailures({ failures: request.failures }),
 });
 
 type BoundEslint = {
@@ -93,7 +84,7 @@ const boundEslintOf = async (request: {
 const mapLoadedToToolchain = (request: {
   readonly eslint: Result<BoundEslint, RunnerFailure>;
   readonly typescriptParser: Result<TypescriptParser, RunnerFailure>;
-}): Result<EslintToolchain, RunnerFailure> => {
+}): Result<EslintToolchain, RunnerFailures> => {
   const { eslint, typescriptParser } = request;
   if (eslint.outcome === "failed") {
     return failedWith({ failures: [eslint.error, ...failureOf({ loaded: typescriptParser })] });

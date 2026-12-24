@@ -1,5 +1,9 @@
 import type { ShownPathOf } from "../../application/ports/installation/shown-path-of.ts";
-import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
+import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
+import type {
+  DebtComparisonIssue,
+  FileWideLanding,
+} from "../../domain/records/answering/debt-comparison.ts";
 import {
   countFindingsByCheck,
   RUN_SECTION_NAMES,
@@ -203,6 +207,10 @@ const printedLines = (request: {
       return headed;
     case "actionable":
       return runSectionRoleOf({ section: request.section.name }) === "informational" ? [] : headed;
+    case "actionable-with-counts":
+      return runSectionRoleOf({ section: request.section.name }) === "informational"
+        ? [countLine(request)]
+        : headed;
     case "counts":
       return [countLine(request)];
     case "verdict-only":
@@ -218,6 +226,14 @@ export const assessmentScopeOf = (request: { readonly report: RunReport }): Asse
 const verdictLine = (request: { readonly report: RunReport }): string =>
   `verdict: ${runVerdictOf(request)}${assessmentScopeOf(request)}`;
 
+const createReportTailLines = (request: { readonly report: RunReport }): readonly string[] => [
+  ...countFindingsByCheck({ findings: request.report.findings }).map(
+    ({ check, count }) => `findings for ${check}: ${count}`,
+  ),
+  ...request.report.assessment.map((partial) => createAssessmentLine({ partial })),
+  verdictLine(request),
+];
+
 export const renderRunSectionsText = (request: RunReportRequest): string =>
   RUN_SECTION_NAMES.map((name) => createPrintedSection({ name, run: request }))
     .filter((section) => section.lines.length > 0)
@@ -232,6 +248,12 @@ export const mapRunReportToFailingLines = (
     .map((name) => createPrintedSection({ name, run: { ...request, output: "full" } }))
     .filter((section) => section.lines.length > 0)
     .flatMap((section) => [mapSectionToHeading({ section }), ...section.lines]);
+
+const FILE_WIDE_REPAIR = {
+  "file-wide": `then run ${TOOL_IDENTITY.command} record-debt to write the count`,
+  unread: "in a change that also fixes what it hid",
+  "not-file-wide": "in a change that also fixes what it hid",
+} as const satisfies Record<FileWideLanding, string>;
 
 const mapDebtIssueToLine = (
   request: PruneCommand & { readonly issue: DebtComparisonIssue },
@@ -249,9 +271,12 @@ const mapDebtIssueToLine = (
     case "no-checks":
       return "no checks selected";
     case "whole-symptom":
-      return issue.held === "on-a-touched-file"
-        ? `${issue.file} ${issue.symptom}: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run ${request.pruneCommand} to replace it with counted <symptom>#<check> debt`
-        : `${issue.file} ${issue.symptom}: debt answering the whole symptom was added or changed and holds no count per check; run ${request.pruneCommand} to replace it with counted <symptom>#<check> debt`;
+      switch (issue.held) {
+        case "on-a-touched-file":
+          return `${issue.file} ${issue.symptom}: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run ${request.pruneCommand} to replace it with counted ${CHECK_ADDRESS_FORM} debt`;
+        case "added-or-changed":
+          return `${issue.file} ${issue.symptom}: debt answering the whole symptom was added or changed and holds no count per check; run ${request.pruneCommand} to replace it with counted ${CHECK_ADDRESS_FORM} debt`;
+      }
     case "base-count-missing":
       return `${issue.file} ${issue.check}: landing count is missing`;
     case "head-record-changed":
@@ -263,9 +288,7 @@ const mapDebtIssueToLine = (
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
     case "file-wide-directive":
-      return issue.landing === "file-wide"
-        ? `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, then run ${TOOL_IDENTITY.command} record-debt to write the count`
-        : `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid`;
+      return `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, ${FILE_WIDE_REPAIR[issue.landing]}`;
     case "increased":
       return mapIncreasedToLine({ increased: issue });
   }
@@ -286,7 +309,8 @@ export const renderRunReportText = (request: RunReportTextRequest): string => {
     .map((line) => `${line}\n`)
     .join("");
   const sections = renderRunSectionsText(request);
-  const counts = countFindingsByCheck({ findings: request.report.findings });
-  const countLines = counts.map(({ check, count }) => `findings for ${check}: ${count}\n`).join("");
-  return `${baseLines}${sections}${countLines}${verdictLine(request)}\n`;
+  const tail = createReportTailLines(request)
+    .map((line) => `${line}\n`)
+    .join("");
+  return `${baseLines}${sections}${tail}`;
 };

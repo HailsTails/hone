@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { REVIEW_LENSES } from "../../../domain/language-layer/lensed-item-types.ts";
 import { itemFactsOf } from "./item-facts.ts";
 import type { ItemKind } from "./item-identity.ts";
 
@@ -84,31 +85,18 @@ describe("itemFactsOf", () => {
     expect(itemFacts).toEqual({ outcome: "ok", value: { kind, facts } });
   });
 
-  it("reads each check a recipe's example answers into its symptom and its name", () => {
-    const recipeFacts = itemFactsOf({
-      kind: "recipe",
-      facts: {
-        serves: [{ rule: "written-out-answers" }],
-        standing: "accepted",
-        reason: { text: "stub with vi.fn", standing: "accepted" },
-        examples: [{ anchor: "a-let", answers: [{ check: "rebinding#test-body", form: "a-let" }] }],
-      },
+  it("reads each check an example answers into its symptom and its name", () => {
+    const exampleFacts = itemFactsOf({
+      kind: "example",
+      facts: { answers: [{ check: "rebinding#test-body", form: "a-let" }] },
     });
 
-    expect(recipeFacts).toEqual({
+    expect(exampleFacts).toEqual({
       outcome: "ok",
       value: {
-        kind: "recipe",
+        kind: "example",
         facts: {
-          serves: [{ rule: "written-out-answers" }],
-          standing: "accepted",
-          reason: { text: "stub with vi.fn", standing: "accepted" },
-          examples: [
-            {
-              anchor: "a-let",
-              answers: [{ check: { symptom: "rebinding", check: "test-body" }, form: "a-let" }],
-            },
-          ],
+          answers: [{ check: { symptom: "rebinding", check: "test-body" }, form: "a-let" }],
         },
       },
     });
@@ -126,6 +114,17 @@ describe("itemFactsOf", () => {
       facts: { title: "Tests are ours" },
     },
     { name: "a symptom the folder already gives", kind: "check", facts: { symptom: "a" } },
+    {
+      name: "examples, which files of their own give",
+      kind: "recipe",
+      facts: {
+        serves: [{ rule: "written-out-answers" }],
+        standing: "accepted",
+        reason: { text: "stub with vi.fn", standing: "accepted" },
+        examples: [],
+      },
+    },
+    { name: "an example that answers no form", kind: "example", facts: { answers: [] } },
     { name: "a missing fact", kind: "rule", facts: { principle: "tests-are-ours" } },
     { name: "engines, which the pieces give", kind: "check", facts: { engines: ["walker"] } },
     {
@@ -173,6 +172,14 @@ describe("itemFactsOf", () => {
     const itemFacts = itemFactsOf({ kind, facts });
 
     expect(itemFacts).toEqual({ outcome: "failed", error: expect.any(String) });
+  });
+
+  it.each(REVIEW_LENSES)("takes the review lens %s on a rule", (lens) => {
+    const facts = { principle: "p", standing: "accepted", lenses: [lens] };
+
+    const itemFacts = itemFactsOf({ kind: "rule", facts });
+
+    expect(itemFacts).toEqual({ outcome: "ok", value: { kind: "rule", facts } });
   });
 
   it("refuses a lens by its version 1 name and lists the lenses it now takes", () => {

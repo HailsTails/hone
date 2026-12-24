@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../src/domain/code-unit-order.ts";
 import type { Result } from "../../src/domain/result.ts";
 import type { ChangeEntry } from "../commit-subject/conventional-subject.ts";
 
@@ -10,9 +11,13 @@ export type Version = {
   readonly preRelease: PreRelease | undefined;
 };
 
-export type ReleaseSize = "major" | "minor" | "patch";
+const SIZES_LARGEST_FIRST = ["major", "minor", "patch"] as const;
 
-export type ReleaseChannel = "pre-release" | "stable";
+export type ReleaseSize = (typeof SIZES_LARGEST_FIRST)[number];
+
+export const RELEASE_CHANNELS = ["pre-release", "stable"] as const;
+
+export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
 
 export type Release = { readonly tag: string; readonly version: Version };
 
@@ -22,8 +27,6 @@ export const RELEASE_TAG_PREFIX = "v";
 
 const VERSION_SHAPE =
   /^(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<identifier>[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)\.(?<number>0|[1-9]\d*))?$/;
-
-const SIZES_LARGEST_FIRST: readonly ReleaseSize[] = ["major", "minor", "patch"];
 
 const NEW_PRE_RELEASE_IDENTIFIER = "pre";
 
@@ -65,13 +68,6 @@ export const versionText = (request: { readonly version: Version }): string => {
 export const channelOf = (request: { readonly version: Version }): ReleaseChannel =>
   request.version.preRelease === undefined ? "stable" : "pre-release";
 
-const asciiOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left === request.right) {
-    return 0;
-  }
-  return request.left < request.right ? -1 : 1;
-};
-
 const preReleasePrecedence = (request: {
   readonly left: PreRelease | undefined;
   readonly right: PreRelease | undefined;
@@ -81,7 +77,7 @@ const preReleasePrecedence = (request: {
   }
   return request.left.identifier === request.right.identifier
     ? request.left.number - request.right.number
-    : asciiOrder({ left: request.left.identifier, right: request.right.identifier });
+    : compareCodeUnits({ left: request.left.identifier, right: request.right.identifier });
 };
 
 const precedence = (request: { readonly left: Version; readonly right: Version }): number =>

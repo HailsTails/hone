@@ -3,10 +3,10 @@ import { assert, describe, expect, it, onTestFinished } from "vitest";
 import type { CheckPiece } from "../../../../../application/ports/settings-sources.ts";
 import {
   type CheckAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { bindCheck, type CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
@@ -19,11 +19,10 @@ import { createDefaultDirectoryPort } from "../../../../node/file-system/file-sy
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
-import { eslintBoundaryFor } from "../toolchain/eslint-boundary-load.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
-import { createEslintOn, type EslintClass } from "../toolchain/eslint-instance.ts";
-import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
+import { type EslintClass, lintedFileOf } from "../toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
@@ -91,13 +90,13 @@ const bindPiece = (request: {
     anchor: request.piece.anchor,
     pieceRoot: request.piece.pieceRoot,
     settings: request.piece.settings,
-    checkSettings: {},
+    settingValues: {},
     edition: request.piece.editions.default,
   });
 
 const directory = createDefaultDirectoryPort({});
 
-const directoryTree = createDefaultDirectoryTreePort({});
+const directoryTree = createDefaultDirectoryTreePort();
 
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
@@ -105,7 +104,6 @@ const writeConfigurations = (request: {
   readonly answered: readonly AnsweredFile[];
   readonly testFiles: TestFiles;
 }) => [
-  directory.create({ path: request.scratch }),
   fileText.write({
     path: path.join({ segments: [request.scratch, "hone.eslint.checks.mjs"] }),
     text: createChecksModuleText({
@@ -138,35 +136,32 @@ const LINTED_SOURCE =
   'it.skip("a", () => {});\nexport const a = (b: string | undefined): string => b!;\nexport const c = (d: string, e: string, f: string): string => d + e + f;\n';
 
 const resolveRules = async (request: {
-  readonly eslintClass: EslintClass;
+  readonly line: (typeof ESLINT_LINES)[number];
   readonly scratch: AbsolutePath;
   readonly file: string;
 }) => {
-  const resolved = await new request.eslintClass({
+  const Eslint = await eslintClassOn({ line: request.line });
+  const resolved = await new Eslint({
     cwd: request.scratch,
     overrideConfigFile: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
   }).calculateConfigForFile(path.join({ segments: [request.scratch, request.file] }));
-  const config = resolvedConfigSchema.nonoptional().parse(resolved);
-  return config.rules;
+  const { rules } = resolvedConfigSchema.options[1].pick({ rules: true }).strip().parse(resolved);
+  return rules;
 };
 
 const lintSource = async (request: {
-  readonly eslintClass: EslintClass;
-  readonly boundary: EslintMajorBoundary;
+  readonly line: (typeof ESLINT_LINES)[number];
   readonly scratch: AbsolutePath;
   readonly file: string;
 }) => {
-  const createEslint = createEslintOn(request);
-  const eslint = createEslint({
-    options: {
-      cwd: request.scratch,
-      overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
-    },
-  });
-  return eslint.lintText({
-    code: LINTED_SOURCE,
+  const Eslint = await eslintClassOn({ line: request.line });
+  const [linted] = await new Eslint({
+    cwd: request.scratch,
+    overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
+  }).lintText(LINTED_SOURCE, {
     filePath: path.join({ segments: [request.scratch, request.file] }),
   });
+  return lintedFileOf(linted);
 };
 
 describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
@@ -178,22 +173,13 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       expected: {
         "hone/claimed-type#non-null-assertions": [
           0,
-          {
-            selector: "TSNonNullExpression",
-            message: expect.any(String),
-          },
-          {
-            selector: "[definite=true]",
-            message: expect.any(String),
-          },
+          { selector: "TSNonNullExpression", message: expect.any(String) },
+          { selector: "[definite=true]", message: expect.any(String) },
         ],
         "hone/rebinding#parameter-reassignment": [0, { props: false }],
         "hone/positional-parameters#parameter-count": [2, { max: 2, countVoidThis: true }],
-        "hone/test-switched-off#skipped-tests": [2],
         "hone/test-switched-off#focused-tests": [2],
-        "hone/authored-class-or-this#class-keyword": [2],
-        "hone/authored-class-or-this#static-members-only": expect.any(Array),
-        "hone/name-off-its-casing#naming-convention": expect.any(Array),
+        "hone/test-switched-off#skipped-tests": [2],
       },
     },
     {
@@ -201,49 +187,54 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       file: "src/skipping.test.ts",
       act: resolveRules,
       expected: {
-        "hone/test-switched-off#skipped-tests": [0],
-        "hone/test-switched-off#focused-tests": [2],
-        "hone/claimed-type#non-null-assertions": expect.any(Array),
+        "hone/claimed-type#non-null-assertions": [
+          2,
+          { selector: "TSNonNullExpression", message: expect.any(String) },
+          { selector: "[definite=true]", message: expect.any(String) },
+        ],
         "hone/rebinding#parameter-reassignment": [2, { props: false }],
         "hone/positional-parameters#parameter-count": [2, { max: 2, countVoidThis: true }],
-        "hone/authored-class-or-this#class-keyword": [2],
-        "hone/authored-class-or-this#static-members-only": expect.any(Array),
-        "hone/name-off-its-casing#naming-convention": expect.any(Array),
+        "hone/test-switched-off#focused-tests": [2],
+        "hone/test-switched-off#skipped-tests": [0],
       },
     },
     {
       name: "reports through the adopter config with the symptom titles",
       file: "src/kept.ts",
       act: lintSource,
-      expected: [
-        {
-          filePath: expect.stringMatching(/src[/\\]kept\.ts$/u),
-          messages: [
-            {
-              ruleId: "hone/test-switched-off#skipped-tests",
-              line: 1,
-              column: 4,
-              messageId: "modifiedTest",
-              message: "Test switched off: remove the skip so the test runs, or delete the test.",
-            },
-            {
-              ruleId: "hone/claimed-type#non-null-assertions",
-              line: 2,
-              column: 53,
-              messageId: "restrictedSyntax",
-              message: expect.stringMatching(/^Claimed type: /u),
-            },
-            {
-              ruleId: "hone/positional-parameters#parameter-count",
-              line: 3,
-              column: 60,
-              messageId: "exceed",
-              message:
-                "Positional parameters: Arrow function has too many parameters (3). Maximum allowed is 2.",
-            },
-          ],
-        },
-      ],
+      expected: {
+        filePath: expect.stringMatching(/[/\\]src[/\\]kept\.ts$/u),
+        messages: [
+          {
+            ruleId: "hone/test-switched-off#skipped-tests",
+            messageId: "modifiedTest",
+            line: 1,
+            column: 4,
+            endLine: 1,
+            endColumn: 8,
+            message: "Test switched off: remove the skip so the test runs, or delete the test.",
+          },
+          {
+            ruleId: "hone/claimed-type#non-null-assertions",
+            messageId: "restrictedSyntax",
+            line: 2,
+            column: 53,
+            endLine: 2,
+            endColumn: 55,
+            message: expect.stringMatching(/^Claimed type: /u),
+          },
+          {
+            ruleId: "hone/positional-parameters#parameter-count",
+            messageId: "exceed",
+            line: 3,
+            column: 60,
+            endLine: 3,
+            endColumn: 62,
+            message:
+              "Positional parameters: Arrow function has too many parameters (3). Maximum allowed is 2.",
+          },
+        ],
+      },
     },
   ])("$name", async ({ file, act, expected }) => {
     const artefacts = absolutePathSchema.parse(
@@ -261,27 +252,34 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     assert(reading.outcome === "ok");
     assert(reading.value.held === "catalogue");
     const bind = (address: CheckAddressText): CheckBinding => {
-      const names = checkNamesOf({ text: address });
+      const names = mapTextToCheckNames({ text: address });
       assert.isDefined(names);
       const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, mechanism: ESLINT });
       assert(piece.outcome === "ok");
       return bindPiece({ address, piece: piece.value });
     };
-    const legacy = repoPathOf("src/legacy.ts");
-    const wide = repoPathOf("src/wide.ts");
-    const skipping = repoPathOf("src/skipping.test.ts");
-    const projected = createProjectedNamedChecks({
-      checks: reading.value.catalogue.checks,
+    const legacyPath = createRepoPath("src/legacy.ts");
+    assert(legacyPath.outcome === "ok");
+    const legacy = legacyPath.value;
+    const widePath = createRepoPath("src/wide.ts");
+    assert(widePath.outcome === "ok");
+    const wide = widePath.value;
+    const skippingPath = createRepoPath("src/skipping.test.ts");
+    assert(skippingPath.outcome === "ok");
+    const skipping = skippingPath.value;
+    const eslintBindings = createEslintBindings({
       bindings: [
         bind("claimed-type#non-null-assertions"),
-        bind("name-off-its-casing#naming-convention"),
-        bind("authored-class-or-this#class-keyword"),
-        bind("authored-class-or-this#static-members-only"),
         bind("test-switched-off#focused-tests"),
         bind("test-switched-off#skipped-tests"),
         bind("positional-parameters#parameter-count"),
         bind("rebinding#parameter-reassignment"),
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+    const projected = createProjectedNamedChecks({
+      checks: reading.value.catalogue.checks,
+      eslintBindings: eslintBindings.value,
     });
     assert(projected.outcome === "ok");
     const written = writeConfigurations({
@@ -295,14 +293,10 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
       testFiles: DEFAULT_TEST_FILES,
     });
-    const eslintClass = await eslintClassOn({ line });
-    const boundary = await eslintBoundaryFor({ version: eslintClass.version });
-    assert(boundary.outcome === "ok");
 
-    const reported = await act({ eslintClass, boundary: boundary.value, scratch, file });
+    const reported = await act({ line, scratch, file });
 
     expect(written).toEqual([
-      { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
@@ -345,19 +339,23 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
       assert(reading.outcome === "ok");
       assert(reading.value.held === "catalogue");
       const bind = (address: CheckAddressText, scope: CheckScope): CheckBinding => {
-        const names = checkNamesOf({ text: address });
+        const names = mapTextToCheckNames({ text: address });
         assert.isDefined(names);
         const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, mechanism: ESLINT });
         assert(piece.outcome === "ok");
         return { ...bindPiece({ address, piece: piece.value }), scope };
       };
-      const projected = createProjectedNamedChecks({
-        checks: reading.value.catalogue.checks,
+      const eslintBindings = createEslintBindings({
         bindings: [
           bind("test-switched-off#skipped-tests", "tests"),
           bind("test-switched-off#focused-tests", "unit-tests"),
           bind("authored-class-or-this#class-keyword", "production"),
         ],
+      });
+      assert(eslintBindings.outcome === "ok");
+      const projected = createProjectedNamedChecks({
+        checks: reading.value.catalogue.checks,
+        eslintBindings: eslintBindings.value,
       });
       assert(projected.outcome === "ok");
       const written = writeConfigurations({
@@ -370,12 +368,10 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
           integrationSuffixes: ["integration"],
         },
       });
-      const eslintClass = await eslintClassOn({ line });
 
-      const resolved = await resolveRules({ eslintClass, scratch, file });
+      const resolved = await resolveRules({ line, scratch, file });
 
       expect(written).toEqual([
-        { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },

@@ -16,7 +16,7 @@ const TEAM_MJS_FILE_NAMES = [
   "team.checks.d.mts",
 ] as const;
 
-const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts", "team.version-one.mjs"] as const;
+const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts"] as const;
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -25,7 +25,7 @@ const createTeamProjectionFiles = (request: {
   readonly other: readonly [RepoPath, RepoPath, RepoPath];
 }): EslintProjectionFiles => {
   const [configuration, declaration, checks, checksDeclaration] = request.mjs;
-  const [tsConfiguration, tsChecks, versionOne] = request.other;
+  const [tsConfiguration, tsChecks] = request.other;
   return {
     checks: {
       mjs: {
@@ -43,7 +43,6 @@ const createTeamProjectionFiles = (request: {
         checksImport: "team.checks.js",
       },
     },
-    versionOne,
   };
 };
 
@@ -59,12 +58,12 @@ describe("findLeftOverProjectionFiles", () => {
       mjs: mjsPaths.value,
       other: otherPaths.value,
     });
-    const slicePaths = everyOk({
-      entries: ["hone.eslint.ts", "web", "web/hone.eslint.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(slicePaths.outcome === "ok");
-    const [rootConfiguration, web, webConfiguration] = slicePaths.value;
+    const rootConfiguration = createRepoPath("hone.eslint.ts");
+    assert(rootConfiguration.outcome === "ok");
+    const web = createRepoPath("web");
+    assert(web.outcome === "ok");
+    const webConfiguration = createRepoPath("web/hone.eslint.ts");
+    assert(webConfiguration.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -82,8 +81,8 @@ describe("findLeftOverProjectionFiles", () => {
       fileText: { exists },
       path,
       slices: {
-        root: { directory: undefined, file: rootConfiguration },
-        packages: [{ directory: web, file: webConfiguration }],
+        root: { directory: undefined, file: rootConfiguration.value },
+        packages: [{ directory: web.value, file: webConfiguration.value }],
       },
     });
 
@@ -108,12 +107,12 @@ describe("findLeftOverProjectionFiles", () => {
       mjs: mjsPaths.value,
       other: otherPaths.value,
     });
-    const slicePaths = everyOk({
-      entries: ["hone.eslint.ts", "web", "web/hone.eslint.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(slicePaths.outcome === "ok");
-    const [rootConfiguration, web, webConfiguration] = slicePaths.value;
+    const rootConfiguration = createRepoPath("hone.eslint.ts");
+    assert(rootConfiguration.outcome === "ok");
+    const web = createRepoPath("web");
+    assert(web.outcome === "ok");
+    const webConfiguration = createRepoPath("web/hone.eslint.ts");
+    assert(webConfiguration.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -131,8 +130,8 @@ describe("findLeftOverProjectionFiles", () => {
       fileText: { exists },
       path,
       slices: {
-        root: { directory: undefined, file: rootConfiguration },
-        packages: [{ directory: web, file: webConfiguration }],
+        root: { directory: undefined, file: rootConfiguration.value },
+        packages: [{ directory: web.value, file: webConfiguration.value }],
       },
     });
 

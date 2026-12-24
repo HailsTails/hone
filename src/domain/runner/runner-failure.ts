@@ -1,10 +1,13 @@
-import type { RunnerFailure } from "./runner-failure-types.ts";
+import type { Result } from "../result.ts";
+import type { RunnerFailure, RunnerFailures } from "./runner-failure-types.ts";
 
 export type {
+  FoundPeer,
   PeerKind,
   PieceOnOldNames,
   RenamedMember,
   RunnerFailure,
+  RunnerFailures,
   UnavailablePeer,
   UnavailablePeers,
 } from "./runner-failure-types.ts";
@@ -30,3 +33,8 @@ export const rejectedCall = (request: {
   readonly thrown: unknown;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } =>
   runnerInvalidOutput({ detail: `the runner call threw or rejected: ${thrownMessage(request)}` });
+
+export const mapFailureToFailures = <Value>(
+  single: Result<Value, RunnerFailure>,
+): Result<Value, RunnerFailures> =>
+  single.outcome === "failed" ? { outcome: "failed", error: [single.error] } : single;

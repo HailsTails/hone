@@ -13,16 +13,20 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
-import type {
-  UpgradeCatalogue,
-  VersionOneClause,
+import {
+  createVersionOneContent,
+  type ToolUpgradeCatalogue,
+  type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import {
+  TOOL_RULE_SET,
+  createMemberClauseIndex,
+  type ClauseIndex,
+} from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
@@ -123,8 +127,22 @@ const SETTINGS_TEXT = "the settings format's text";
 
 const PLANNED_SETTINGS = { file: "hone.config.json", text: SETTINGS_TEXT };
 
-const settingsFormatWriting = (): Pick<SettingsFileFormat, "textOf"> => ({
-  textOf: vi.fn<SettingsFileFormat["textOf"]>().mockReturnValue(SETTINGS_TEXT),
+const LAYOUT_TEXT = '{\n    "version": 1\n}';
+
+const createReading = (
+  request: Pick<VersionOneReading, "selection" | "heads">,
+): VersionOneReading => ({ ...request, stated: [], layoutText: LAYOUT_TEXT });
+
+const settingsFormatWriting = (): Pick<
+  SettingsFileFormat,
+  "mapSettingsToDocument" | "mapDocumentToText"
+> => ({
+  mapSettingsToDocument: vi
+    .fn<SettingsFileFormat["mapSettingsToDocument"]>()
+    .mockReturnValue({ version: 2 }),
+  mapDocumentToText: vi
+    .fn<SettingsFileFormat["mapDocumentToText"]>()
+    .mockReturnValue(SETTINGS_TEXT),
 });
 
 const PLANNED_DEBT = {
@@ -154,7 +172,7 @@ const LOOPS_SETTINGS = {
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [],
     },
     declared: [],
   },
@@ -177,7 +195,7 @@ const projecting = (planned: PlannedProjection) =>
 const createPlanRequest = (
   request: Pick<
     UpgradePlanRequest,
-    "reading" | "answered" | "catalogues" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
+    "reading" | "answered" | "versionOne" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
   > &
     Partial<Pick<UpgradePlanRequest, "settingsFormat">>,
 ): UpgradePlanRequest => ({
@@ -213,13 +231,6 @@ const OUTSIDE_IMPORT: Symptom = {
   ],
 };
 
-const SETTINGS_ADDRESSES = [
-  "CD-15#loops",
-  "CD-27#test-body-logic",
-  "CD-13#layering",
-  "CD-19#import-boundaries",
-] as const;
-
 const createSettingsCatalogue = (request: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
@@ -238,39 +249,38 @@ const createSettingsCatalogue = (request: {
     namedBans: [],
   };
 
-  const versionOneClauses: readonly VersionOneClause[] = [
-    {
-      clause: request.loops,
-      sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-      checks: [LOOP_KEYWORD_LOOPS],
-    },
-    {
-      clause: request.testBody,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
-          { form: "a-let", symptom: REBINDING_ADDRESS },
-        ],
+  const versionOneClauses: ClauseIndex<VersionOneClause> = createMemberClauseIndex({
+    members: [
+      {
+        clause: request.loops,
+        sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+        checks: [LOOP_KEYWORD_LOOPS],
       },
-      checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-    },
-    {
-      clause: request.layering,
-      sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
-      checks: [],
-    },
-  ];
+      {
+        clause: request.testBody,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [
+            { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+            { form: "a-let", symptom: REBINDING_ADDRESS },
+          ],
+        },
+        checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+      },
+      {
+        clause: request.layering,
+        sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+        checks: [],
+      },
+    ],
+  });
 
-  const catalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-      versionOneClauses,
-    },
-  ];
+  const tool: ToolUpgradeCatalogue = {
+    catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+    versionOneClauses,
+  };
 
-  return { settingsCatalogue, versionOneClauses, catalogues };
+  return { settingsCatalogue, versionOneClauses, tool };
 };
 
 const createImportFixtures = (request: {
@@ -290,26 +300,25 @@ const createImportFixtures = (request: {
     findingSpecifics: ["outside-party"],
   };
 
-  const importCatalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: {
-        ...settings.settingsCatalogue,
-        symptoms: [OUTSIDE_IMPORT],
-        reviewOnlyChecks: [],
-        checks: [importOrRequire],
-      },
-      versionOneClauses: [
+  const importTool: ToolUpgradeCatalogue = {
+    catalogue: {
+      ...settings.settingsCatalogue,
+      symptoms: [OUTSIDE_IMPORT],
+      reviewOnlyChecks: [],
+      checks: [importOrRequire],
+    },
+    versionOneClauses: createMemberClauseIndex({
+      members: [
         {
           clause: request.imports,
           sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT_ADDRESS },
           checks: [importOrRequire],
         },
       ],
-    },
-  ];
+    }),
+  };
 
-  return { ...settings, importCatalogues };
+  return { ...settings, importTool };
 };
 
 const createIdsLocation = (request: {
@@ -335,13 +344,15 @@ const createReadingFixtures = (request: {
   const selection: ConsumerSelectionFile = {
     version: 1,
     ruleSets: [],
-    clauses: [[request.loops, { state: "run", mechanism: AUDIT }]],
+    clauses: createMemberClauseIndex({
+      members: [{ clause: request.loops, choice: { state: "run", mechanism: AUDIT } }],
+    }),
     exclude: [],
     eslintConfigRoots: [],
     fileExceptionWhyChains: "required",
     reportOutput: "full",
     assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
+    clauseSettings: createMemberClauseIndex({ members: [] }),
     checkEditions: "pinned",
   };
 
@@ -364,7 +375,7 @@ const createReadingFixtures = (request: {
     },
   };
 
-  const reading: VersionOneReading = { selection: selection, heads: [carveOutHead] };
+  const reading = createReading({ selection, heads: [carveOutHead] });
 
   const findingsOnLoops = {
     kind: "file-carve-out",
@@ -375,7 +386,7 @@ const createReadingFixtures = (request: {
   const planDefaults = {
     reading: reading,
     answered: [findingsOnLoops],
-    catalogues: settings.catalogues,
+    versionOne: createVersionOneContent({ tool: settings.tool, teams: [] }),
   };
 
   return { ...settings, selection, carveOutHead, reading, planDefaults };
@@ -442,30 +453,48 @@ const IDS_ENTRY = {
 
 describe("createUpgradePlan", () => {
   it("plans a clause-wide carve-out with its check running, and the file carve-out on its clause as debt", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
-    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
         settingsFormat,
-        reading: {
-          selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
+        reading: createReading({
+          selection: {
+            ...fixtures.selection,
+            clauseSettings: createMemberClauseIndex({
+              members: [{ clause: loops.value, values: { edition: "1" } }],
+            }),
+          },
           heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
-        },
+        }),
       }),
     );
 
@@ -476,7 +505,7 @@ describe("createUpgradePlan", () => {
         lines: [
           {
             recordKind: "clause-wide-carve-out",
-            clause: loops,
+            clause: loops.value,
             newKind: "debt-by-file",
             reason: "generated code",
             owner: "the team",
@@ -491,37 +520,56 @@ describe("createUpgradePlan", () => {
   });
 
   it("hands the settings format the settings it kept for the clause-wide carve-out's check", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
-    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
     const settingsFormat = settingsFormatWriting();
 
     await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
         settingsFormat,
-        reading: {
-          selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
+        reading: createReading({
+          selection: {
+            ...fixtures.selection,
+            clauseSettings: createMemberClauseIndex({
+              members: [{ clause: loops.value, values: { edition: "1" } }],
+            }),
+          },
           heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
-        },
+        }),
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect(written).toEqual([
       [
         {
+          stated: [],
           settings: {
             ...LOOPS_SETTINGS,
             checkSettings: [
@@ -537,18 +585,31 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: ["config/hone.config.json", "config/records", PROJECTION_FILE, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
 
     const settingsFormat = settingsFormatWriting();
 
@@ -556,12 +617,12 @@ describe("createUpgradePlan", () => {
       createPlanRequest({
         ...fixtures.planDefaults,
         settingsFormat,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect({ planned, written }).toEqual({
       planned: {
@@ -577,43 +638,106 @@ describe("createUpgradePlan", () => {
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
       },
-      written: [[{ settings: LOOPS_SETTINGS }]],
+      written: [[{ stated: [], settings: LOOPS_SETTINGS }]],
+    });
+  });
+
+  it("writes the settings document in the layout of version 1's settings text, stating what version 1 stated", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
+    });
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
+    const settingsFormat = settingsFormatWriting();
+
+    await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFormat,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
+        projectionFilesOf,
+        reading: {
+          ...fixtures.reading,
+          stated: ["reportOutput", "forfeiture"],
+          layoutText: '{\r\n\t"version": 1\r\n}',
+        },
+      }),
+    );
+    const documented = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
+    const texted = vi.mocked(settingsFormat.mapDocumentToText).mock.calls;
+
+    expect({ documented, texted }).toEqual({
+      documented: [[{ stated: ["reportOutput", "forfeiture"], settings: LOOPS_SETTINGS }]],
+      texted: [[{ document: { version: 2 }, layoutText: '{\r\n\t"version": 1\r\n}' }]],
     });
   });
 
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
 
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
         settingsFormat,
-        catalogues: [
-          {
-            ruleSet: TOOL_RULE_SET,
+        versionOne: createVersionOneContent({
+          teams: [],
+          tool: {
             catalogue: fixtures.settingsCatalogue,
             versionOneClauses: fixtures.versionOneClauses,
           },
-        ],
+        }),
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect({ planned, written }).toEqual({
       planned: {
@@ -629,6 +753,7 @@ describe("createUpgradePlan", () => {
       written: [
         [
           {
+            stated: [],
             settings: {
               ...LOOPS_SETTINGS,
               checks: [
@@ -645,34 +770,49 @@ describe("createUpgradePlan", () => {
   });
 
   it("carries the declared eslintConfigRoots into the settings it plans, and into the settings the projection is asked over", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A, "packages/a"] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const packagesRoot = createRepoPath("packages/a");
+    assert(packagesRoot.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, projectionFile, srcA, packagesRoot] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
         settingsFormat,
         reading: {
           ...fixtures.reading,
-          selection: { ...fixtures.selection, eslintConfigRoots: [packagesRoot] },
+          selection: { ...fixtures.selection, eslintConfigRoots: [packagesRoot.value] },
         },
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect({ planned, written }).toEqual({
       planned: {
@@ -685,7 +825,9 @@ describe("createUpgradePlan", () => {
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
       },
-      written: [[{ settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] } }]],
+      written: [
+        [{ stated: [], settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] } }],
+      ],
     });
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] },
@@ -700,24 +842,37 @@ describe("createUpgradePlan", () => {
   });
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile.value }));
 
     await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
       }),
     );
@@ -735,47 +890,56 @@ describe("createUpgradePlan", () => {
   });
 
   it("carries a CD-19 authorised location as one record for each package its clause confined, then one for node modules", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A, IDS_FILE] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const idsFile = createRepoPath(IDS_FILE);
+    assert(idsFile.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA, idsFile] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const idsLocation = createIdsLocation({ imports, idsFile });
+    const idsLocation = createIdsLocation({ imports: imports.value, idsFile: idsFile.value });
     const address = { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require" };
-    const idsRecord = {
-      answers: "outside-import-past-a-boundary#import-or-require",
-      file: "src/adapters/ids.ts",
-      carried: IDS_ENTRY,
-    };
+    const idsRecord = { answers: address.check, file: "src/adapters/ids.ts", carried: IDS_ENTRY };
     const projectionFilesOf = projecting(NO_PROJECTION);
 
     await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf,
-        catalogues: fixtures.importCatalogues,
-        reading: {
+        versionOne: createVersionOneContent({ tool: fixtures.importTool, teams: [] }),
+        reading: createReading({
           selection: {
             ...fixtures.selection,
-            clauses: [[imports, { state: "run", mechanism: "eslint" }]],
-            clauseSettings: [[imports, { confinedPackages: ["uuid", "zod"] }]],
+            clauses: createMemberClauseIndex({
+              members: [{ clause: imports.value, choice: { state: "run", mechanism: "eslint" } }],
+            }),
+            clauseSettings: createMemberClauseIndex({
+              members: [{ clause: imports.value, values: { confinedPackages: ["uuid", "zod"] } }],
+            }),
           },
           heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
-        },
+        }),
         answered: [
-          {
-            kind: "authorised-location",
-            record: idsLocation,
-            answer: { reach: "whole-clause" },
-          },
+          { kind: "authorised-location", record: idsLocation, answer: { reach: "whole-clause" } },
         ],
       }),
     );
@@ -801,33 +965,50 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A, IDS_FILE] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const idsFile = createRepoPath(IDS_FILE);
+    assert(idsFile.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA, idsFile] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const idsLocation = createIdsLocation({ imports, idsFile });
+    const idsLocation = createIdsLocation({ imports: imports.value, idsFile: idsFile.value });
 
     const request = createPlanRequest({
       ...fixtures.planDefaults,
-      settingsFile,
-      recordsFolder,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
       projectionFilesOf: projecting(NO_PROJECTION),
-      catalogues: fixtures.importCatalogues,
-      reading: {
+      versionOne: createVersionOneContent({ tool: fixtures.importTool, teams: [] }),
+      reading: createReading({
         selection: {
           ...fixtures.selection,
-          clauses: [[imports, { state: "run", mechanism: "eslint" }]],
-          clauseSettings: [[imports, { confinedPackages: [""] }]],
+          clauses: createMemberClauseIndex({
+            members: [{ clause: imports.value, choice: { state: "run", mechanism: "eslint" } }],
+          }),
+          clauseSettings: createMemberClauseIndex({
+            members: [{ clause: imports.value, values: { confinedPackages: [""] } }],
+          }),
         },
         heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
-      },
+      }),
       answered: [
         {
           kind: "authorised-location",
@@ -849,22 +1030,33 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans no projection file when the engines project none", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const plan = createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf: projecting(NO_PROJECTION),
       }),
     );
@@ -882,16 +1074,27 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses when the projection could not be made", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const failed = vi.fn<ProjectionFilesOf>().mockResolvedValue({
       outcome: "failed",
@@ -907,8 +1110,8 @@ describe("createUpgradePlan", () => {
     const plan = createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf: failed,
       }),
     );
@@ -926,22 +1129,33 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const plan = createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf: projecting(NO_PROJECTION),
         answered: [],
       }),
@@ -954,18 +1168,29 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses an authorised location the oracle gave no answer for", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const location = createKeptLocation({ loops, file: srcA });
+    const location = createKeptLocation({ loops: loops.value, file: srcA.value });
     const head: HeadRecord = {
       kind: "authorised-location",
       record: location,
@@ -980,8 +1205,8 @@ describe("createUpgradePlan", () => {
     const plan = createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf: projecting(NO_PROJECTION),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [],
@@ -995,18 +1220,29 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with the mapping's own refusal when an authorised location is at a check whose symptom no catalogue holds", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const location = createKeptLocation({ loops, file: srcA });
+    const location = createKeptLocation({ loops: loops.value, file: srcA.value });
     const head: HeadRecord = {
       kind: "authorised-location",
       record: location,
@@ -1017,25 +1253,22 @@ describe("createUpgradePlan", () => {
         reason: "kept",
       },
     };
-    const symptomUnheldCatalogues: readonly UpgradeCatalogue[] = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: {
-          ...fixtures.settingsCatalogue,
-          symptoms: [REBINDING],
-          checks: [LOOP_KEYWORD_LOOPS],
-        },
-        versionOneClauses: fixtures.versionOneClauses,
+    const symptomUnheldTool: ToolUpgradeCatalogue = {
+      catalogue: {
+        ...fixtures.settingsCatalogue,
+        symptoms: [REBINDING],
+        checks: [LOOP_KEYWORD_LOOPS],
       },
-    ];
+      versionOneClauses: fixtures.versionOneClauses,
+    };
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf: projecting(NO_PROJECTION),
-        catalogues: symptomUnheldCatalogues,
+        versionOne: createVersionOneContent({ tool: symptomUnheldTool, teams: [] }),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
@@ -1053,37 +1286,52 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with the settings, confined packages and records refusals together, in that order", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
-    const location = createKeptLocation({ loops: layering, file: srcA });
+    const location = createKeptLocation({ loops: layering.value, file: srcA.value });
     const request = createPlanRequest({
       ...fixtures.planDefaults,
-      settingsFile,
-      recordsFolder,
+      settingsFile: settingsFile.value,
+      recordsFolder: recordsFolder.value,
       projectionFilesOf: projecting(NO_PROJECTION),
-      catalogues: [
-        {
-          ruleSet: TOOL_RULE_SET,
+      versionOne: createVersionOneContent({
+        teams: [],
+        tool: {
           catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
           versionOneClauses: fixtures.versionOneClauses,
         },
-      ],
-      reading: {
+      }),
+      reading: createReading({
         selection: {
           ...fixtures.selection,
-          clauses: [
-            [loops, { state: "run", mechanism: AUDIT }],
-            [layering, { state: "run", mechanism: AUDIT }],
-          ],
-          clauseSettings: [[layering, { confinedPackages: [""] }]],
+          clauses: createMemberClauseIndex({
+            members: [
+              { clause: loops.value, choice: { state: "run", mechanism: AUDIT } },
+              { clause: layering.value, choice: { state: "run", mechanism: AUDIT } },
+            ],
+          }),
+          clauseSettings: createMemberClauseIndex({
+            members: [{ clause: layering.value, values: { confinedPackages: [""] } }],
+          }),
         },
         heads: [
           {
@@ -1097,7 +1345,7 @@ describe("createUpgradePlan", () => {
             },
           },
         ],
-      },
+      }),
       answered: [
         { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
       ],
@@ -1119,22 +1367,33 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with both the settings' and the records' own refusals when an authorised location's clause has no check", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering, imports] = addresses.value;
-    const paths = everyOk({
-      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
-      resolve: createRepoPath,
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA.value,
     });
-    assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder, srcA] = paths.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const location = {
       kind: "authorised-location",
-      clause: loops,
+      clause: loops.value,
       mechanism: AUDIT,
-      file: srcA,
+      file: srcA.value,
       reason: "the one place",
     } as const;
     const entry = {
@@ -1147,8 +1406,8 @@ describe("createUpgradePlan", () => {
     const plan = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        settingsFile: settingsFile.value,
+        recordsFolder: recordsFolder.value,
         projectionFilesOf: projecting(NO_PROJECTION),
         reading: {
           ...fixtures.reading,
@@ -1157,7 +1416,13 @@ describe("createUpgradePlan", () => {
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
         ],
-        catalogues: [],
+        versionOne: createVersionOneContent({
+          tool: {
+            catalogue: fixtures.settingsCatalogue,
+            versionOneClauses: createMemberClauseIndex({ members: [] }),
+          },
+          teams: [],
+        }),
       }),
     );
 

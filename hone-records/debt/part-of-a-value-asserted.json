@@ -3,36 +3,6 @@
   "records": [
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/adopter-repositories/child-measured-engines.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/install-proof/install-proof-ports.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/building/package-plan.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/catalogue-pages/catalogue-pages.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/published-manifest/published-manifest.test.ts",
       "findings": 6
     },
@@ -48,68 +18,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/version-two-plugin-modules.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/release/release-pull-request.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/release/release-version.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/speed-baseline/git-adapter.integration.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/speed-baseline/run-speed-baseline.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/speed-baseline/speed-baseline-report.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/version-two-repository.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/domain/runner/check-binding.test.ts",
+      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/domain/runner/checked-observations.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/installation/shown-path.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -123,16 +33,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/item-folders/item-document.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/item-folders/placed-item.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/jsonc-parse.test.ts",
       "findings": 2
     },
@@ -143,18 +43,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/named-check-examples.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/rule-sets/rule-set-files.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.test.ts",
-      "findings": 25
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -163,43 +53,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.test.ts",
-      "findings": 27
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/assessment.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
-      "findings": 21
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-reader.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-names.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -208,67 +63,17 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/conformance/eslint-conform.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/eslint-runner-module.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts",
       "findings": 3
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/piece-plugin.test.ts",
-      "findings": 1
+      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
+      "findings": 5
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/runner.test.ts",
       "findings": 1
     },
     {
@@ -288,38 +93,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/named-piece.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/project.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/runner.test.ts",
-      "findings": 5
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -333,12 +108,12 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/base-refusal-schema.test.ts",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.test.ts",
       "findings": 1
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/check-choice-refusal-schema.test.ts",
+      "file": "src/infrastructure/engines/protocol/child-measurement/base-refusal-schema.test.ts",
       "findings": 1
     },
     {
@@ -348,97 +123,7 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/run-load-failure-schema.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/conformance.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/engine-failure-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-schema.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/eslint-peer-requirements.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/double-with-a-body/stub-implementation/dependency-isolation.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/module-or-global-patched/module-mock-call/module-mocking.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.test.ts",
       "findings": 1
     },
     {
@@ -448,23 +133,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/prepare-walker-pieces.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/runner.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.test.ts",
-      "findings": 1
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -473,33 +143,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-config-file/listed-address.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-config-file/settings-file.test.ts",
-      "findings": 4
+      "file": "src/infrastructure/hone-config-file/layers.test.ts",
+      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -520,11 +165,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/node/path-port.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

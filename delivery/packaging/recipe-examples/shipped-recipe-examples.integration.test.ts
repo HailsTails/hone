@@ -16,10 +16,10 @@ import { createDefaultPathPort } from "../../../src/infrastructure/node/path-por
 import { createBlockFlagsPort } from "./block-flags.ts";
 import { createDefaultTypeErrorsPort } from "./block-type-errors.ts";
 import { readCheckBindings } from "./check-bindings.ts";
+import { readExamplePages } from "./example-pages.ts";
 import { findExampleRefusals } from "./example-refusals.ts";
 import { createDefaultFlaggedFormsPort } from "./flagged-forms.ts";
 import { readListedPieces } from "./piece-listing.ts";
-import { readRecipePages } from "./recipe-pages.ts";
 
 describe("the examples on this repository's recipe pages", () => {
   it("answer every form of every check, each before block is flagged with the form it answers, and each after block compiles and is flagged by no check", async () => {
@@ -57,7 +57,7 @@ describe("the examples on this repository's recipe pages", () => {
       checks,
       pieces: pieces.value,
       bindings: bindings.value,
-      pages: readRecipePages({ recipes, ruleSetRoot: repoRoot, fileText, path }),
+      pages: readExamplePages({ recipes, fileText }),
       typeErrors: createDefaultTypeErrorsPort({ syntaxApi: parse.value.syntaxApi, repoRoot }),
       flags: createBlockFlagsPort({
         runners: { walker: walkerRunner, eslint: eslintRunner, oxlint: oxlintRunner },

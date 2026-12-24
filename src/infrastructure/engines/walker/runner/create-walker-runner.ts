@@ -12,9 +12,12 @@ import type { Result } from "../../../../domain/result.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
-import { DEFAULT_CONVENTIONS } from "../../../../domain/settings/conventions.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+} from "../../../../domain/runner/runner-failure.ts";
+import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import { USUAL_FIXTURE_FOLDERS } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import type {
@@ -24,7 +27,7 @@ import type {
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { DirectiveEscape } from "./pieces/type-directives.ts";
-import { walkerPieceSettingsSchema } from "./pieces/walker-check-schema.ts";
+import { createWalkerBinding, mapWalkerBindingToEscape } from "./pieces/walker-binding.ts";
 import { CASE_ROOT, portsDisk, textsDisk } from "./pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
@@ -68,15 +71,15 @@ const finishedHitsSchema = runnerResultSchema({ value: z.array(checkHitSchema).r
 const thrownDetail = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 
-const settledBinding = (request: {
+const createSettledBinding = (request: {
   readonly binding: CheckBinding;
   readonly path: PathPort;
 }): Outcome<readonly SettledBindings[]> => {
-  const settings = walkerPieceSettingsSchema.safeParse(request.binding.settings);
-  if (!settings.success) {
+  const walkerBinding = createWalkerBinding(request);
+  if (walkerBinding.outcome === "failed") {
     return createPieceInvalidFailure({
       pieceRoot: request.binding.pieceRoot,
-      detail: settings.error.message,
+      detail: walkerBinding.error,
     });
   }
   return {
@@ -87,13 +90,11 @@ const settledBinding = (request: {
           {
             binding: request.binding,
             modulePath: request.path.join({
-              segments: [request.binding.pieceRoot, settings.data.module],
+              segments: [request.binding.pieceRoot, walkerBinding.value.settings.module],
             }),
           },
         ],
-        escapes: [
-          { check: request.binding.address, directives: settings.data.escapingDirectives ?? [] },
-        ],
+        escapes: [mapWalkerBindingToEscape({ walkerBinding: walkerBinding.value })],
       },
     ],
   };
@@ -104,7 +105,9 @@ const settledBindings = (request: {
   readonly path: PathPort;
 }): Outcome<SettledBindings> => {
   const settled = gatheredOutcomes({
-    outcomes: request.bindings.map((binding) => settledBinding({ binding, path: request.path })),
+    outcomes: request.bindings.map((binding) =>
+      createSettledBinding({ binding, path: request.path }),
+    ),
   });
   if (settled.outcome === "failed") return settled;
   return {
@@ -305,11 +308,11 @@ const caseFile = (request: { readonly sourceCase: SourceCase }): WalkerFile => (
   readText: () => ({ outcome: "ok", value: request.sourceCase.source }),
 });
 
-const createCaseVerdict = (request: {
+const createCaseVerdicts = (request: {
   readonly ports: WalkerPorts;
-  readonly binding: CheckBinding;
+  readonly bindings: readonly CheckBinding[];
   readonly sourceCase: SourceCase;
-}): Promise<Outcome<readonly CaseVerdict[]>> => {
+}): Promise<Outcome<readonly CheckCaseVerdict[]>> => {
   const repository: WalkerRepository = {
     files: [request.sourceCase.fileName],
     readPresence: ({ file }) => (file === request.sourceCase.fileName ? "present" : "absent"),
@@ -322,48 +325,55 @@ const createCaseVerdict = (request: {
   };
   return preparePieces({
     ports: request.ports,
-    bindings: [request.binding],
+    bindings: request.bindings,
     repository,
     mapBindingsToConventions: createConventionsByReaders({
       layers: request.sourceCase.layers ?? [],
       uncheckedFiles: [],
       generated: [],
-      fixtures: DEFAULT_CONVENTIONS.fixtures,
+      fixtures: USUAL_FIXTURE_FOLDERS,
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     const report = mapObservedToReport({
       ports: request.ports,
       prepared: prepared.value,
-      bindings: [request.binding],
+      bindings: request.bindings,
       files: [caseFile(request)],
     });
     if (report.outcome === "failed") return report;
     return {
       outcome: "ok",
-      value: [
-        {
-          caseName: request.sourceCase.name,
-          flaggedLines: [...new Set(report.value.hits.map((hit) => hit.anchor.line))],
-        },
-      ],
+      value: request.bindings.map(({ address }) => ({
+        check: address,
+        caseName: request.sourceCase.name,
+        flaggedLines: [
+          ...new Set(
+            report.value.hits
+              .filter(({ check }) => check === address)
+              .map(({ anchor }) => anchor.line),
+          ),
+        ],
+      })),
     };
   });
 };
 
 const conformCases = (request: {
   readonly ports: WalkerPorts;
-  readonly binding: CheckBinding;
+  readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
-}): Promise<Outcome<readonly CaseVerdict[]>> =>
-  request.cases.reduce<Promise<Outcome<readonly CaseVerdict[]>>>(
+}): Promise<Outcome<readonly CheckCaseVerdict[]>> =>
+  request.cases.reduce<Promise<Outcome<readonly CheckCaseVerdict[]>>>(
     (pending, sourceCase) =>
       pending.then((collected) =>
         collected.outcome === "failed"
           ? collected
-          : createCaseVerdict({ ports: request.ports, binding: request.binding, sourceCase }).then(
-              (next) => gatheredOutcomes({ outcomes: [collected, next] }),
-            ),
+          : createCaseVerdicts({
+              ports: request.ports,
+              bindings: request.bindings,
+              sourceCase,
+            }).then((next) => gatheredOutcomes({ outcomes: [collected, next] })),
       ),
     Promise.resolve({ outcome: "ok", value: [] }),
   );
@@ -371,7 +381,7 @@ const conformCases = (request: {
 export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
   run: async (request) => {
     const walked = await runOverRepository({ ports, run: request });
-    if (walked.outcome === "failed") return walked;
+    if (walked.outcome === "failed") return mapFailureToFailures(walked);
     return {
       outcome: "ok",
       value: {
@@ -379,11 +389,13 @@ export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
         projection: "none",
         slices: [],
         misnamedRuleIds: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
       },
     };
   },
-  conform: (request) => conformCases({ ports, binding: request.binding, cases: request.cases }),
+  conform: (request) =>
+    conformCases({ ports, bindings: request.bindings, cases: request.cases }).then(
+      mapFailureToFailures,
+    ),
   project: () => Promise.resolve({ outcome: "ok", value: [] }),
 });

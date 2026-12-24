@@ -1,10 +1,12 @@
+import { mapCheckToAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
+import type { CheckSettingDeclarationRefusal } from "../../../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import type { Rule } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
-import { checkRuleNameOf, type PluginCheck } from "./check-rule-id.ts";
+import { type PluginCheck } from "./check-rule-id.ts";
 
 export type PieceSource = {
   readonly check: PluginCheck;
@@ -20,6 +22,11 @@ export type ChecksPlugin = {
 
 export type ChecksPluginFailure =
   | { readonly kind: "piece-source-invalid"; readonly pieceFile: string; readonly detail: string }
+  | {
+      readonly kind: "piece-settings-refused";
+      readonly pieceFile: string;
+      readonly refusal: CheckSettingDeclarationRefusal;
+    }
   | { readonly kind: "piece-rule-missing"; readonly pieceFile: string; readonly rule: string }
   | { readonly kind: "check-rule-missing"; readonly ruleId: string };
 
@@ -109,7 +116,7 @@ const namedRuleOf = (request: {
     : {
         outcome: "ok",
         value: [
-          checkRuleNameOf({ check }),
+          mapCheckToAddressText({ check }),
           checkRuleOf({ rule, title: check.symptom.title, boundary: request.boundary }),
         ],
       };

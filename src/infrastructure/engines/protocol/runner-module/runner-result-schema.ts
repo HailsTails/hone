@@ -1,20 +1,14 @@
 import { z } from "zod";
 
-import type {
-  CaseVerdict,
-  Hit,
-  MeasuredPair,
-  ProjectionWrite,
+import {
+  type CheckCaseVerdict,
+  PROJECTION_WRITE_EFFECTS,
+  type ProjectionWrite,
 } from "../../../../domain/runner/runner-result-types.ts";
-import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { anchorSchema } from "./anchor-schema.ts";
-import { reportedSpecificsSchema } from "./reported-specifics-schema.ts";
-import { runnerFailureSchema } from "./runner-failure-schema.ts";
-import { snippetSchema } from "./snippet.ts";
+import { checkAddressSchema } from "./check-address-schema.ts";
+import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-schema.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
-
-export const reportedCheckSchema = z.string().min(1);
 
 export const nativeExceptionKindSchema = z.enum([
   "ignore",
@@ -34,50 +28,23 @@ export const remedySchema = z
   })
   .readonly();
 
-export const hitSchema = z
+export const checkCaseVerdictSchema = z
   .object({
-    clause: clauseAddressObjectSchema,
-    file: repoPathSchema,
-    anchor: anchorSchema,
-    snippet: snippetSchema,
-    remedy: remedySchema.exactOptional(),
-    specifics: reportedSpecificsSchema.exactOptional(),
-    check: reportedCheckSchema.exactOptional(),
-  })
-  .readonly();
-
-export const isHitSchemaEqual: Equal<DeepReadonly<z.output<typeof hitSchema>>, Hit> = true;
-
-export const measuredPairSchema = z
-  .object({
-    clause: clauseAddressObjectSchema,
-    file: repoPathSchema,
-  })
-  .readonly();
-
-export const isMeasuredPairSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof measuredPairSchema>>,
-  MeasuredPair
-> = true;
-
-export const measuredSchema = z.array(measuredPairSchema).readonly().optional();
-
-export const caseVerdictSchema = z
-  .object({
+    check: checkAddressSchema,
     caseName: z.string(),
     flaggedLines: z.array(z.number().int().min(1)).readonly(),
   })
   .readonly();
 
-export const isCaseVerdictSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof caseVerdictSchema>>,
-  CaseVerdict
+export const isCheckCaseVerdictSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof checkCaseVerdictSchema>>,
+  CheckCaseVerdict
 > = true;
 
 export const projectionWriteSchema = z
   .object({
     path: repoPathSchema,
-    effect: z.enum(["written", "unchanged", "removed", "left-in-place"]),
+    effect: z.enum(PROJECTION_WRITE_EFFECTS),
   })
   .readonly();
 
@@ -90,4 +57,12 @@ export const runnerResultSchema = <Value extends z.ZodType>(request: { readonly 
   z.union([
     z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
     z.object({ outcome: z.literal("failed"), error: runnerFailureSchema }).readonly(),
+  ]);
+
+export const runnerCallResultSchema = <Value extends z.ZodType>(request: {
+  readonly value: Value;
+}) =>
+  z.union([
+    z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
+    z.object({ outcome: z.literal("failed"), error: runnerFailuresSchema }).readonly(),
   ]);

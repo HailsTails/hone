@@ -1,6 +1,7 @@
 import type { UpgradeArguments } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import { moduleExtensionOf } from "../application/ports/host/module-extension.ts";
+import type { RecordsFolderContent } from "../application/ports/records/records-source-of.ts";
 import type { CheckReportPointers } from "../application/ports/upgrade/proof-runs.ts";
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
@@ -8,33 +9,24 @@ import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-t
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
-import {
-  type LayersListUpgrade,
-  runLayersListUpgrade,
-} from "../application/upgrade/settings-format/layers-list-upgrade.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
-import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { Result } from "../domain/result.ts";
 import {
   SETTINGS_FILE_NAME,
-  type SettingsFileFault,
   VERSION_ONE_PROJECTION_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
+import { createProofRuns } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
-import { readShippedCatalogues } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogue } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
-import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
-import { readVersionOne } from "../infrastructure/disciplines-file/version-one-reading.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
-import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
-import { LAYERS_OBJECT_FORM } from "../infrastructure/hone-config-file/layers-object-form.ts";
-import { readSettingsDocument } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
+import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
@@ -42,23 +34,23 @@ import {
   mapCarriedToUpgradeOutcome,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
-import type { MovedFile } from "../infrastructure/upgrade/item-facts/item-facts-moves.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
+import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
+import { readVersionOne } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
   type UpgradeInput,
   type UpgradePorts,
   runUpgrade,
 } from "../operations/upgrade/run-upgrade-command.ts";
-import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
-  type CommandFailure,
-  loadFailed,
-  createCommandRunFailure,
-  type ToolCommand,
-} from "./composed-command.ts";
-import { runItemFactsUpgrade } from "./item-facts-upgrade.ts";
+  runVersionTwoUpgrade,
+  type VersionTwoUpgrade,
+} from "../operations/upgrade/run-version-two-upgrade.ts";
+import { createCheckCommands, createReportPages } from "./check-command.ts";
+import { loadFailed, createCommandRunFailure, type ToolCommand } from "./composed-command.ts";
+import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   createRepositoryLocated,
@@ -92,10 +84,10 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     removed,
     recordsSourceOf: ports.recordsSourceOf,
     createFoundTreeRecordsSourceFactory: ports.createFoundTreeRecordsSourceFactory,
-    loadFailureDetail: ports.loadFailureDetail,
+    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     command: ports,
   });
-  const createRecordsSource = ({ catalogue }: { readonly catalogue: SymptomCatalogue }) =>
+  const createRecordsSource = ({ content }: { readonly content: RecordsFolderContent }) =>
     found.recordsSourceOf({
       fileText: ports.fileText,
       git: ports.git,
@@ -104,7 +96,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
       path: ports.path,
       repoRoot: located.repoRoot,
       installRoot: located.installRoot,
-      catalogue,
+      content,
     });
   return {
     stages: {
@@ -216,14 +208,14 @@ export const createUpgradeInput = (
     located,
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
-    catalogues: () =>
-      readShippedCatalogues({
+    readToolCatalogue: () =>
+      readShippedCatalogue({
         fileText,
         directory: ports.directory,
         path,
         installRoot: located.installRoot,
       }),
-    externalCataloguesOf: (teamRuleSets) =>
+    readTeamCatalogues: (teamRuleSets) =>
       upgradeRuleSetCataloguesOf({
         ...located,
         ...teamRuleSets,
@@ -242,11 +234,11 @@ export const createUpgradeInput = (
     createItemFileTexts,
     importsRewriterOf: createUpgradeImportsRewriter(request),
     ...createVersionOneReads(ports),
-    proofRunsOf,
+    proofRunsOf: createProofRuns,
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
     settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot, settingsFile }),
-    excludeEntriesEditor,
+    settingsListEditor,
     pointers: request.pointers,
     settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,
@@ -308,78 +300,6 @@ type SettingsFormatUpgradePorts = Pick<
   "fileText" | "directory" | "path" | "settingsFormat"
 >;
 
-type VersionTwoUpgrade = {
-  readonly layers: LayersListUpgrade;
-  readonly moved: readonly MovedFile[];
-  readonly repoRoot: AbsolutePath;
-};
-
-const mapSettingsFaultToFailure = (request: {
-  readonly fault: SettingsFileFault;
-  readonly path: string;
-}): Result<never, CommandFailure> => {
-  const { fault, path } = request;
-  switch (fault.kind) {
-    case "malformed":
-      return loadFailed({ failure: { kind: "file-malformed", path, detail: fault.detail } });
-    case "reserved-rule-set-name":
-    case "rule-set-name-collision":
-      return loadFailed({ failure: fault });
-    case "layers-object-form":
-      return createCommandRunFailure({
-        failure: {
-          context: "shared",
-          failure: { kind: "upgrade-needed", path, outdated: "layers-object-form" },
-        },
-      });
-  }
-};
-
-const upgradeLayers = (request: {
-  readonly ports: SettingsFormatUpgradePorts;
-  readonly repoRoot: AbsolutePath;
-}): Result<LayersListUpgrade, CommandFailure> => {
-  const { ports, repoRoot } = request;
-  const settings = readSettingsDocument({ fileText: ports.fileText, path: ports.path, repoRoot });
-  if (settings.outcome === "failed") return loadFailed({ failure: settings.error });
-  const upgraded = runLayersListUpgrade({
-    document: settings.value.document,
-    objectForm: LAYERS_OBJECT_FORM,
-    settingsFormat: ports.settingsFormat,
-  });
-  if (upgraded.outcome === "failed")
-    return mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path });
-  if (upgraded.value.kind === "unchanged") return upgraded;
-  const written = ports.fileText.write({ path: settings.value.path, text: upgraded.value.text });
-  return written.outcome === "failed"
-    ? loadFailed({
-        failure: {
-          kind: "file-unwritable",
-          path: written.error.path,
-          detail: written.error.detail,
-        },
-      })
-    : upgraded;
-};
-
-const upgradeItemFacts = (request: {
-  readonly ports: SettingsFormatUpgradePorts;
-  readonly located: RepositoryLocated;
-}): Result<readonly MovedFile[], CommandFailure> => {
-  const { ports, located } = request;
-  const settings = readSettingsDocument({
-    fileText: ports.fileText,
-    path: ports.path,
-    repoRoot: located.repoRoot,
-  });
-  if (settings.outcome === "failed") return loadFailed({ failure: settings.error });
-  const file = ports.settingsFormat.fileOf({ document: settings.value.document });
-  if (file.outcome === "failed")
-    return mapSettingsFaultToFailure({ fault: file.error, path: settings.value.path });
-  const moved = runItemFactsUpgrade({ ports, located, ruleSets: file.value.ruleSets });
-  return moved.outcome === "failed" ? loadFailed({ failure: moved.error }) : moved;
-};
-
 export const VERSION_TWO_UPGRADE: ToolCommand<
   UpgradeArguments,
   VersionTwoUpgrade,
@@ -395,16 +315,21 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
     });
     if (located.outcome === "failed")
       return Promise.resolve(loadFailed({ failure: located.error }));
-    const layers = upgradeLayers({ ports, repoRoot: located.value.repoRoot });
-    if (layers.outcome === "failed") return Promise.resolve(layers);
-    const moved = upgradeItemFacts({ ports, located: located.value });
+    const { repoRoot } = located.value;
+    const upgraded = runVersionTwoUpgrade({
+      ports: {
+        readSettingsFile: () =>
+          readSettingsFileText({ fileText: ports.fileText, path: ports.path, repoRoot }),
+        fileText: ports.fileText,
+        settingsFormat: ports.settingsFormat,
+        moveRuleSetItems: ({ ruleSets }) =>
+          runRuleSetItemsUpgrade({ ports, located: located.value, ruleSets }),
+      },
+      repoRoot,
+    });
+    if (upgraded.outcome === "ok") return Promise.resolve(upgraded);
     return Promise.resolve(
-      moved.outcome === "failed"
-        ? moved
-        : {
-            outcome: "ok",
-            value: { layers: layers.value, moved: moved.value, repoRoot: located.value.repoRoot },
-          },
+      createCommandRunFailure({ failure: createRunLoadFailure({ source: upgraded.error }) }),
     );
   },
   print: ({ ports, produced }) =>

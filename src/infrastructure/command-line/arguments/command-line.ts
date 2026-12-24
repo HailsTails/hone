@@ -41,6 +41,7 @@ export type ValueOptionName =
   | "--file"
   | "--outside-party"
   | "--target-type"
+  | "--flagged-name"
   | "--case"
   | "--owes"
   | "--why"
@@ -222,6 +223,15 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     occurrence: "once",
     summary:
       "the target type the location is for, as the finding reports it, when its symptom binds a target type",
+  },
+  {
+    takes: "value",
+    name: "--flagged-name",
+    value: "<name>",
+    need: "optional",
+    occurrence: "repeated",
+    summary:
+      "a name the location is for, as the finding reports it, when its symptom binds flagged names; give it once for each name",
   },
   onceRequired({
     name: "--case",

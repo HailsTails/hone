@@ -52,7 +52,9 @@ describe("readNamedPiece", () => {
         anchor: { kind: "file" },
         exceptions: "allowed",
         settings: { module: "ambient-randomness.ts" },
-        declarations: { limit: { default: 3 } },
+        declarations: {
+          limit: { declared: { default: 3 }, default: { kind: "value", value: 3 } },
+        },
         editions: {
           declared: [firstEdition.value, secondEdition.value],
           default: firstEdition.value,
@@ -102,14 +104,57 @@ describe("readNamedPiece", () => {
       fileText: { exists, read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
-        examplesPath: sharedPath,
-        pieceRoot: "/install/oxlint",
+        anchor: { kind: "file" },
+        exceptions: "allowed",
         settings: { rule: "eslint/max-params" },
+        declarations: {},
+        editions: { declared: ["1"], default: "1", latest: "1" },
+        pieceRoot: "/install/oxlint",
+        declarationPath: piecePath,
+        examplesPath: sharedPath,
+        implementation: { symptom: "positional-parameters", check: "parameter-count" },
+        exampleOwner: { symptom: "positional-parameters", check: "parameter-count" },
+        forms: {},
+        conventions: [],
       },
     });
+  });
+
+  it("looks for a check's shared examples among the installed rule set's", () => {
+    const positionalParameters = createCatalogueName("positional-parameters");
+    assert(positionalParameters.outcome === "ok");
+    const parameterCount = createCatalogueName("parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const piecePath = "/install/oxlint/piece.json";
+    const sharedPath = "/install/content-files/parameter-count.examples.json";
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(piecePath)
+      .mockReturnValueOnce("/install/oxlint/parameter-count.examples.json")
+      .mockReturnValueOnce(sharedPath)
+      .mockReturnValueOnce("/install/oxlint");
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: '{"version":2,"anchor":{"kind":"file"},"settings":{"rule":"eslint/max-params"}}',
+    });
+    const exists = vi
+      .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("present");
+
+    readNamedPiece({
+      ...SUBJECT,
+      symptom: positionalParameters.value,
+      check: parameterCount.value,
+      mechanism: "oxlint",
+      path: { join },
+      fileText: { exists, read },
+    });
+
     expect(join).toHaveBeenNthCalledWith(3, {
       segments: [
         "/install",
@@ -152,12 +197,21 @@ describe("readNamedPiece", () => {
       fileText,
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
-        declarationPath: "/install/eslint/filename-case/piece.json",
-        pieceRoot: "/install/src/infrastructure/engines/protocol/plugin-rules",
+        anchor: { kind: "file" },
+        exceptions: "allowed",
         settings: { pluginModule: "filename-case.ts" },
+        declarations: {},
+        editions: { declared: ["1"], default: "1", latest: "1" },
+        pieceRoot: "/install/src/infrastructure/engines/protocol/plugin-rules",
+        declarationPath: "/install/eslint/filename-case/piece.json",
+        examplesPath: "/install/eslint/filename-case/filename-case.examples.json",
+        implementation: { symptom: "name-off-its-casing", check: "filename-case" },
+        exampleOwner: { symptom: "name-off-its-casing", check: "filename-case" },
+        forms: {},
+        conventions: [],
       },
     });
   });
@@ -237,6 +291,7 @@ describe("readNamedPiece", () => {
           value:
             '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"],"findingSpecificsFrom":{"target-type":"2"}}',
         });
+
       const piece = readNamedPiece({
         ...SUBJECT,
         symptom: ambientRandomness.value,
@@ -245,22 +300,122 @@ describe("readNamedPiece", () => {
         fileText: { exists: () => "present", read },
       });
 
-      expect(piece).toMatchObject({
+      expect(piece).toEqual({
         outcome: "ok",
         value: {
           pieceRoot: implementationRoot,
           anchor: { kind: "keyword", keyword: "new" },
+          exceptions: "allowed",
           scope: "tests",
           findingSpecificsFrom: { "target-type": "2" },
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
-          declarations: { limit: { default: 3 } },
+          declarations: {
+            limit: { declared: { default: 3 }, default: { kind: "value", value: 3 } },
+          },
+          declarationPath: PIECE_PATH,
+          examplesPath: EXAMPLES_PATH,
           implementation: { symptom: "ambient-randomness", check: "random-call" },
+          exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
+          forms: {},
+          conventions: [],
         },
       });
       expect(read).toHaveBeenNthCalledWith(2, { path: implementationPath });
     },
   );
+
+  it("takes the kind of a setting its implementation declares", () => {
+    const untrackedEscape = createCatalogueName("untracked-escape");
+    assert(untrackedEscape.outcome === "ok");
+    const teamPointers = createCatalogueName("team-pointers");
+    assert(teamPointers.outcome === "ok");
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(PIECE_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers/piece.json")
+      .mockReturnValueOnce(EXAMPLES_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"implementation":{"symptom":"untracked-escape","check":"directive-pointers"},"checkSettings":{"trackerPatterns":{"default":["^\\\\(TEAM-\\\\d+\\\\)$"]}}}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"comments-directives.ts"},"checkSettings":{"trackerPatterns":{"kind":"pattern-list","default":[]}}}',
+      });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: untrackedEscape.value,
+      check: teamPointers.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+    assert(piece.outcome === "ok");
+
+    expect(piece.value.declarations).toEqual({
+      trackerPatterns: {
+        declared: { default: ["^\\(TEAM-\\d+\\)$"] },
+        default: { kind: "pattern-list", value: [/^\(TEAM-\d+\)$/] },
+      },
+    });
+  });
+
+  it("refuses a setting declared as another kind than its implementation declares", () => {
+    const untrackedEscape = createCatalogueName("untracked-escape");
+    assert(untrackedEscape.outcome === "ok");
+    const teamPointers = createCatalogueName("team-pointers");
+    assert(teamPointers.outcome === "ok");
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(PIECE_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers/piece.json")
+      .mockReturnValueOnce(EXAMPLES_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"implementation":{"symptom":"untracked-escape","check":"directive-pointers"},"checkSettings":{"trackerPatterns":{"kind":"text-list","default":[]}}}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"comments-directives.ts"},"checkSettings":{"trackerPatterns":{"kind":"pattern-list","default":[]}}}',
+      });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: untrackedEscape.value,
+      check: teamPointers.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: {
+          kind: "setting-declaration-refused",
+          check: "untracked-escape#team-pointers",
+          refusal: {
+            kind: "kind-disagrees",
+            setting: "trackerPatterns",
+            declared: "text-list",
+            implementation: "pattern-list",
+          },
+        },
+      },
+    });
+  });
 
   it("reports a missing implementation at the target declaration path", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
@@ -282,6 +437,7 @@ describe("readNamedPiece", () => {
       value:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"}}',
     });
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -295,7 +451,7 @@ describe("readNamedPiece", () => {
       error: {
         kind: "file-malformed",
         path: implementationPath,
-        detail: "referenced implementation is missing",
+        detail: { kind: "unconverted", text: "referenced implementation is missing" },
       },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: PIECE_PATH });
@@ -308,6 +464,7 @@ describe("readNamedPiece", () => {
     assert(directCall.outcome === "ok");
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi.fn<FileTextPort["read"]>();
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -347,14 +504,17 @@ describe("readNamedPiece", () => {
       fileText: { exists: () => "present", read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: expect.stringContaining(
-          "implementation settings belong to the referenced declaration",
-        ),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringContaining(
+            "implementation settings belong to the referenced declaration",
+          ),
+        },
       },
     });
   });
@@ -397,9 +557,13 @@ describe("readNamedPiece", () => {
       fileText: { exists: () => "present", read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: PIECE_PATH },
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 
@@ -412,6 +576,7 @@ describe("readNamedPiece", () => {
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: '{"version":1}' });
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -420,12 +585,44 @@ describe("readNamedPiece", () => {
       fileText: { exists: () => "present", read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: expect.stringContaining("ambient-randomness#direct-call"),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringContaining("ambient-randomness#direct-call"),
+        },
+      },
+    });
+  });
+
+  it("names the check beside the JSON parser's own words when the declaration is not JSON", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "no json" });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: {
+          kind: "unconverted",
+          text: expect.stringMatching(/^ambient-randomness#direct-call: .*no json/u),
+        },
       },
     });
   });

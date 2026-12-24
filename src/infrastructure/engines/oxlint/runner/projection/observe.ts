@@ -4,6 +4,7 @@ import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import { listReportedSpecifics } from "../../../../../domain/runner/check-binding.ts";
 import type {
   CheckHit,
   CheckMeasurement,
@@ -12,6 +13,7 @@ import type {
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
+import { createSpanSpecifics } from "../../../protocol/reported-span/span-specifics.ts";
 import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
@@ -199,7 +201,7 @@ const mapScopeObservations = (
     value: {
       state: "current",
       file: scope.file,
-      hits: sites.flatMap(({ rule, file, source, line, column }) => {
+      hits: sites.flatMap(({ rule, file, source, line, column, spanText }) => {
         const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
         const reached = new Set(reachedRules(file));
         return (byRule.get(rule) ?? [])
@@ -209,6 +211,7 @@ const mapScopeObservations = (
             file,
             anchor: { line, column },
             snippet,
+            ...createSpanSpecifics({ reported: listReportedSpecifics({ binding }), spanText }),
           }));
       }),
       measured,

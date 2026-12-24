@@ -6,18 +6,19 @@ import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import {
   createCheckEngines,
   createHeldCheckContent,
-  createHeldChecks,
   mapChecksToHeldChecks,
   createRuleContent,
   type HeldCheck,
-  listCheckAddresses,
+  listOtherChecksOfSymptoms,
   mapCheckToBoundEngines,
   mapCheckToEngineBinding,
   mapSymptomToPoints,
+  readEngineOfCheck,
 } from "./rule-content.ts";
 import type {
   Case,
   Check,
+  CheckAddress,
   NamedBan,
   Principle,
   Recipe,
@@ -246,6 +247,46 @@ describe("createRuleContent", () => {
           check: { name: "loops", symptom: { ruleSet: acme, name: "loop-keyword" } },
         },
       },
+    ]);
+  });
+
+  it("names a check left to review under the rule set that leaves it there, and unheld under another", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme } = createAcmeFixtures(acmeName.value);
+    const honeLoops: CheckAddress = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    };
+    const acmeTestBody: CheckAddress = {
+      name: "test-body",
+      symptom: { ruleSet: acme, name: "loop-keyword" },
+    };
+    const acmeLoops: CheckAddress = {
+      name: "loops",
+      symptom: { ruleSet: acme, name: "loop-keyword" },
+    };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { ...NO_CONTENT, reviewOnlyChecks: ["loop-keyword#loops"] },
+        },
+        {
+          ruleSet: acme,
+          catalogue: { ...NO_CONTENT, reviewOnlyChecks: ["loop-keyword#test-body"] },
+        },
+      ],
+    });
+
+    const hone = content.check(honeLoops);
+    const team = content.check(acmeTestBody);
+    const unheld = content.check(acmeLoops);
+
+    expect([hone, team, unheld]).toEqual([
+      { outcome: "failed", error: { kind: "check-left-to-review", check: honeLoops } },
+      { outcome: "failed", error: { kind: "check-left-to-review", check: acmeTestBody } },
+      { outcome: "failed", error: { kind: "check-unheld", check: acmeLoops } },
     ]);
   });
 
@@ -798,6 +839,30 @@ describe("mapCheckToBoundEngines", () => {
   });
 });
 
+describe("readEngineOfCheck", () => {
+  it("gives the engine of that name the check runs on", () => {
+    const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+    const engine = readEngineOfCheck({ check, engine: "eslint" });
+
+    expect(engine).toEqual({ outcome: "ok", value: "eslint" });
+  });
+
+  it.each(["oxlint", "biome"])(
+    "lists the engines the check runs on when %s isn't one of them",
+    (name) => {
+      const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+      const engine = readEngineOfCheck({ check, engine: name });
+
+      expect(engine).toEqual({
+        outcome: "failed",
+        error: { kind: "engine-not-of-check", engines: ["walker", "eslint"] },
+      });
+    },
+  );
+});
+
 describe("mapCheckToEngineBinding", () => {
   it.each([
     { engine: "eslint", binding: "bound" },
@@ -833,40 +898,48 @@ describe("checksOfSymptom", () => {
 describe("examplesOfForm", () => {
   it("lists once each example answering the check and the form, in recipe then example order", () => {
     const check = { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } };
+    const mapOverRows: Recipe = {
+      ruleSet: TOOL_RULE_SET,
+      name: "map-over-rows",
+      sourceFile: "recipes/map-over-rows.md",
+      title: "Map over rows",
+      standing: "accepted",
+      reason: { text: "It names the result.", standing: "accepted" },
+      examples: [
+        {
+          name: "a-for-of",
+          page: "map-over-rows/a-for-of.md",
+          answers: [
+            { check, form: "a-for-of" },
+            { check, form: "a-for-of" },
+          ],
+        },
+        {
+          name: "a-while",
+          page: "map-over-rows/a-while.md",
+          answers: [{ check, form: "a-while" }],
+        },
+      ],
+    };
+    const reduceToATotal: Recipe = {
+      ruleSet: TOOL_RULE_SET,
+      name: "reduce-to-a-total",
+      title: "Reduce to a total",
+      standing: "accepted",
+      reason: { text: "It names the total.", standing: "accepted" },
+      examples: [
+        {
+          name: "a-sum",
+          page: "reduce-to-a-total/a-sum.md",
+          answers: [{ check, form: "a-for-of" }],
+        },
+      ],
+    };
     const content = createRuleContent({
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            ...NO_CONTENT,
-            recipes: [
-              {
-                ruleSet: TOOL_RULE_SET,
-                name: "map-over-rows",
-                title: "Map over rows",
-                standing: "accepted",
-                reason: { text: "It names the result.", standing: "accepted" },
-                examples: [
-                  {
-                    anchor: "a-for-of",
-                    answers: [
-                      { check, form: "a-for-of" },
-                      { check, form: "a-for-of" },
-                    ],
-                  },
-                  { anchor: "a-while", answers: [{ check, form: "a-while" }] },
-                ],
-              },
-              {
-                ruleSet: TOOL_RULE_SET,
-                name: "reduce-to-a-total",
-                title: "Reduce to a total",
-                standing: "accepted",
-                reason: { text: "It names the total.", standing: "accepted" },
-                examples: [{ anchor: "a-sum", answers: [{ check, form: "a-for-of" }] }],
-              },
-            ],
-          },
+          catalogue: { ...NO_CONTENT, recipes: [mapOverRows, reduceToATotal] },
         },
       ],
     });
@@ -874,8 +947,19 @@ describe("examplesOfForm", () => {
     const examples = content.examplesOfForm({ check, form: "a-for-of" });
 
     expect(examples).toEqual([
-      { recipe: { ruleSet: TOOL_RULE_SET, name: "map-over-rows" }, anchor: "a-for-of" },
-      { recipe: { ruleSet: TOOL_RULE_SET, name: "reduce-to-a-total" }, anchor: "a-sum" },
+      {
+        name: "a-for-of",
+        page: "map-over-rows/a-for-of.md",
+        answers: [
+          { check, form: "a-for-of" },
+          { check, form: "a-for-of" },
+        ],
+      },
+      {
+        name: "a-sum",
+        page: "reduce-to-a-total/a-sum.md",
+        answers: [{ check, form: "a-for-of" }],
+      },
     ]);
   });
 
@@ -897,7 +981,13 @@ describe("examplesOfForm", () => {
                 title: "Map over rows",
                 standing: "accepted",
                 reason: { text: "It names the result.", standing: "accepted" },
-                examples: [{ anchor: "a-for-of", answers: [{ check, form: "a-for-of" }] }],
+                examples: [
+                  {
+                    name: "a-for-of",
+                    page: "map-over-rows/a-for-of.md",
+                    answers: [{ check, form: "a-for-of" }],
+                  },
+                ],
               },
             ],
           },
@@ -1035,23 +1125,47 @@ describe("createCheckEngines", () => {
   });
 });
 
-describe("createHeldChecks", () => {
+describe("createHeldCheckContent", () => {
+  it("finds each held check by its owner's address, apart from another owner's of the same name", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const honeHeld = { ...HONE_LOOPS, heldSymptom: HONE_LOOP_KEYWORD };
+    const acmeHeld = { ...acmeLoops, heldSymptom: acmeLoopKeyword };
+    const content = createHeldCheckContent({ checks: [honeHeld, acmeHeld] });
+
+    const found = content.check(acmeLoops);
+
+    expect(found).toEqual({ outcome: "ok", value: acmeHeld });
+  });
+
+  it("finds no check it was not given", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acmeLoops } = createAcmeFixtures(acmeName.value);
+    const content = createHeldCheckContent({
+      checks: [{ ...HONE_LOOPS, heldSymptom: HONE_LOOP_KEYWORD }],
+    });
+
+    const found = content.check(acmeLoops);
+
+    expect(found).toEqual({ outcome: "failed", error: { kind: "check-unheld", check: acmeLoops } });
+  });
+});
+
+describe("mapChecksToHeldChecks", () => {
   it("holds each check with its own owner's symptom, apart from another owner's of the same name", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
-      },
-      {
-        ruleSet: acme,
-        catalogue: { ...NO_CONTENT, symptoms: [acmeLoopKeyword], checks: [acmeLoops] },
-      },
-    ];
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD] } },
+        { ruleSet: acme, catalogue: { ...NO_CONTENT, symptoms: [acmeLoopKeyword] } },
+      ],
+    });
 
-    const held = createHeldChecks({ catalogues });
+    const held = mapChecksToHeldChecks({ content, checks: [HONE_LOOPS, acmeLoops] });
 
     expect(held).toEqual({
       outcome: "ok",
@@ -1062,88 +1176,6 @@ describe("createHeldChecks", () => {
     });
   });
 
-  it("fails naming the symptom a check names that no catalogue holds", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: acme,
-        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [acmeLoops] },
-      },
-    ];
-
-    const held = createHeldChecks({ catalogues });
-
-    expect(held).toEqual({
-      outcome: "failed",
-      error: { kind: "symptom-unheld", symptom: acmeLoopKeyword },
-    });
-  });
-});
-
-describe("createHeldCheckContent", () => {
-  it("finds each check by its owner's address, held with its own owner's symptom", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
-      },
-      {
-        ruleSet: acme,
-        catalogue: { ...NO_CONTENT, symptoms: [acmeLoopKeyword], checks: [acmeLoops] },
-      },
-    ];
-    const content = createHeldCheckContent({ catalogues });
-    assert(content.outcome === "ok");
-
-    const found = content.value.check(acmeLoops);
-
-    expect(found).toEqual({ outcome: "ok", value: { ...acmeLoops, heldSymptom: acmeLoopKeyword } });
-  });
-
-  it("finds no check its catalogues do not hold", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const { acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
-      },
-    ];
-    const content = createHeldCheckContent({ catalogues });
-    assert(content.outcome === "ok");
-
-    const found = content.value.check(acmeLoops);
-
-    expect(found).toEqual({ outcome: "failed", error: { kind: "check-unheld", check: acmeLoops } });
-  });
-
-  it("fails naming the symptom a check names that no catalogue holds", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: acme,
-        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [acmeLoops] },
-      },
-    ];
-
-    const content = createHeldCheckContent({ catalogues });
-
-    expect(content).toEqual({
-      outcome: "failed",
-      error: { kind: "symptom-unheld", symptom: acmeLoopKeyword },
-    });
-  });
-});
-
-describe("mapChecksToHeldChecks", () => {
   it("holds the checks it is handed with their symptoms from the content it is handed", () => {
     const content = createRuleContent({
       catalogues: [
@@ -1173,31 +1205,47 @@ describe("mapChecksToHeldChecks", () => {
   });
 });
 
-describe("listCheckAddresses", () => {
-  it("lists the address text of every check of every catalogue, in the order the catalogues and their checks come", () => {
+describe("listOtherChecksOfSymptoms", () => {
+  it("lists the checks that share a symptom with those given and aren't among them, in the catalogue's order", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acme, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: {
-          ...NO_CONTENT,
-          checks: [HONE_LOOPS, { ...HONE_LOOPS, name: "test-body" }],
+    const testBody: Check = { ...HONE_LOOPS, name: "test-body" };
+    const layering: Check = {
+      ...HONE_LOOPS,
+      name: "layering",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
+    };
+    const acmeLayering: Check = {
+      ...acmeLoops,
+      name: "layering",
+      symptom: { ruleSet: acme, name: "rebinding" },
+    };
+    const acmeReassignment: Check = { ...acmeLayering, name: "reassignment" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { ...NO_CONTENT, checks: [layering, testBody, HONE_LOOPS] },
         },
-      },
-      {
-        ruleSet: acme,
-        catalogue: { ...NO_CONTENT, checks: [{ ...acmeLoops, name: "for-of" }] },
-      },
-    ];
+        {
+          ruleSet: acme,
+          catalogue: { ...NO_CONTENT, checks: [acmeLoops, acmeReassignment, acmeLayering] },
+        },
+      ],
+    });
 
-    const addresses = listCheckAddresses({ catalogues });
+    const others = listOtherChecksOfSymptoms({
+      content,
+      checks: [
+        { name: "layering", symptom: { ruleSet: acme, name: "rebinding" } },
+        { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      ],
+    });
 
-    expect(addresses).toEqual([
-      "loop-keyword#loops",
-      "loop-keyword#test-body",
-      "loop-keyword#for-of",
+    expect(others).toEqual([
+      { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      { name: "reassignment", symptom: { ruleSet: acme, name: "rebinding" } },
     ]);
   });
 });

@@ -14,12 +14,7 @@ const UNMEASURED: ExceptionBaseline = { measured: "no", base: { state: "not-give
 const LEGACY_CHAIN = { whys: ["it was copied"], root: "the validator lowercases" };
 
 describe("authorisationStandingOf", () => {
-  it.each<{
-    readonly name: string;
-    readonly record: { readonly whyChain?: unknown; readonly provenance?: unknown };
-    readonly baseline: ExceptionBaseline;
-    readonly standing: "established" | "provisional";
-  }>([
+  it.each([
     {
       name: "a record with no evidence judges itself, so stands without a base",
       record: {},
@@ -50,7 +45,9 @@ describe("authorisationStandingOf", () => {
       baseline: UNMEASURED,
       standing: "provisional",
     },
-  ])("$name", ({ record, baseline, standing }) => {
-    expect(authorisationStandingOf({ record, baseline })).toBe(standing);
+  ] as const)("$name", ({ record, baseline, standing }) => {
+    const judged = authorisationStandingOf({ record, baseline });
+
+    expect(judged).toBe(standing);
   });
 });

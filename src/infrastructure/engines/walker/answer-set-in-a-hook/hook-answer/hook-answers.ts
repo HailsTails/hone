@@ -44,7 +44,7 @@ const answerSetter = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefine
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => ({
+  createPreparedCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: () => ({

@@ -12,7 +12,7 @@ import type {
 import type { Result } from "../../../../domain/result.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { mapReportToEngineRun, type ReportingEngine } from "../engine-run/engine-run.ts";
-import { runnerFailureSchema } from "../runner-module/runner-failure-schema.ts";
+import { runnerFailuresSchema } from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { loadRunnerModule, runRunnerCall } from "../runner-module/runner-outcome.ts";
 import {
@@ -43,7 +43,7 @@ const namedConfigurationResultSchema = z.discriminatedUnion("outcome", [
         .readonly(),
     })
     .readonly(),
-  z.strictObject({ outcome: z.literal("failed"), error: runnerFailureSchema }).readonly(),
+  z.strictObject({ outcome: z.literal("failed"), error: runnerFailuresSchema }).readonly(),
 ]);
 
 const createRunNamedConfiguration =

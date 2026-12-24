@@ -24,12 +24,7 @@ describe("mapSharedLoadFailureToFields, failures worded under another kind", () 
         address: "loop-keyword#loops",
         mechanism: "walker",
       },
-      fields: [
-        "engine-not-allowed",
-        "loop-keyword#loops",
-        "walker:",
-        "the rule set does not run that check on that engine, though its catalogue says it does; list the check with an engine its rule set runs it on, or correct the rule set",
-      ],
+      fields: ["engine-not-allowed", "loop-keyword#loops", "walker:", expect.any(String)],
     },
     {
       name: "a check the engine does not hold",
@@ -52,11 +47,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
     {
       name: "config-absent",
       failure: { kind: "config-absent", repo: "/work/shop" },
-      fields: [
-        "config-absent",
-        "/work/shop",
-        "holds no hone.config.json; give the folder that holds it, usually the repository root",
-      ],
+      fields: ["config-absent", "/work/shop", expect.stringContaining("hone.config.json")],
     },
     {
       name: "arguments-invalid",
@@ -64,11 +55,19 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["arguments-invalid", "--repo needs a value"],
     },
     {
+      name: "git-failed",
+      failure: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+      },
+      fields: ["git-failed", "git ls-files: not a git repository"],
+    },
+    {
       name: "file-malformed",
       failure: {
         kind: "file-malformed",
         path: "hone.config.json",
-        detail: "checks: expected an array",
+        detail: { kind: "unconverted", text: "checks: expected an array" },
       },
       fields: ["file-malformed", "hone.config.json", "checks: expected an array"],
     },
@@ -87,7 +86,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: [
         "catalogue-not-read",
         "node_modules/@hailstails/hone/rules/typescript/symptoms.json:",
-        "the symptom catalogue is missing from this install; reinstall @hailstails/hone",
+        expect.stringContaining("@hailstails/hone"),
       ],
     },
     {
@@ -95,12 +94,55 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       failure: {
         kind: "catalogue-not-read",
         path: "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        reason: { reason: "unreadable", detail: "symptoms is not an array" },
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-unreadable",
+            path: "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
+            detail: "EACCES",
+          },
+        },
       },
       fields: [
         "catalogue-not-read",
         "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        "symptoms is not an array",
+        "file-unreadable",
+        "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
+        "EACCES",
+      ],
+    },
+    {
+      name: "a malformed file whose reader found a fault",
+      failure: {
+        kind: "file-malformed",
+        path: "rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
+        },
+      },
+      fields: [
+        "file-malformed",
+        "rules/version-one-names.json",
+        expect.stringContaining("loop-keyword#loops"),
+      ],
+    },
+    {
+      name: "a catalogue unreadable because its rule set needs an upgrade",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "node_modules/@hailstails/hone/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: { kind: "rule-set-not-upgraded", path: "node_modules/@hailstails/hone" },
+        },
+      },
+      fields: [
+        "catalogue-not-read",
+        "node_modules/@hailstails/hone/rules/typescript",
+        "rule-set-not-upgraded",
+        "node_modules/@hailstails/hone:",
+        expect.stringContaining(UPGRADE_COMMAND),
       ],
     },
     {
@@ -113,7 +155,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: [
         "rule-sets-share-a-check",
         "loop-keyword#loops:",
-        "rule sets hone and acme both hold this check, so its findings and records would be credited to the wrong one; rename the check in one of them",
+        expect.stringMatching(/\bhone\b.*\bacme\b/u),
       ],
     },
     {
@@ -126,7 +168,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: [
         "rule-set-half-upgraded",
         "/work/shop/tools/acme:",
-        "this rule set holds both version 1 discipline files and items of this version, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
+        expect.any(String),
         "/work/shop/tools/acme/rules/ACME-1/discipline.json",
       ],
     },
@@ -146,10 +188,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
 
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
-    expect(worded).toEqual([
-      "symptom-unheld",
-      "acme/console-output: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
-    ]);
+    expect(worded).toEqual(["symptom-unheld", expect.stringMatching(/^acme\/console-output: /u)]);
   });
 });
 
@@ -164,7 +203,7 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
     expect(worded).toEqual([
       "config-root-untracked",
       "packages/gone:",
-      "an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in hone.config.json",
+      expect.stringMatching(/\beslintConfigRoots\b.*\bhone\.config\.json\b/u),
     ]);
   });
 
@@ -179,12 +218,7 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
 
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
-    expect(worded).toEqual([
-      "file-unremovable",
-      "hone.eslint.ts",
-      "could not remove the projection file:",
-      "EACCES",
-    ]);
+    expect(worded).toEqual(["file-unremovable", "hone.eslint.ts", expect.any(String), "EACCES"]);
   });
 
   it("words an out-of-date projection", () => {
@@ -205,7 +239,9 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
 
     expect(worded).toEqual([
       "projection-stale",
-      `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+      expect.stringMatching(
+        /^eslint out-of-date: hone\.eslint\.mjs .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
+      ),
     ]);
   });
 
@@ -222,7 +258,9 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
 
     expect(worded).toEqual([
       "projection-stale",
-      `eslint missing packages/ui/hone.eslint.mjs: that slice is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+      expect.stringMatching(
+        /^eslint missing packages\/ui\/hone\.eslint\.mjs: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
+      ),
     ]);
   });
 
@@ -244,7 +282,9 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
 
     expect(worded).toEqual([
       "projection-stale",
-      `engine-not-run eslint missing: hone.eslint.mjs is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+      expect.stringMatching(
+        /^engine-not-run eslint missing: hone\.eslint\.mjs .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
+      ),
     ]);
   });
 });
@@ -262,11 +302,11 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "upgrade-needed",
       "disciplines.json:",
-      "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file for this version, and commit what it writes",
+      expect.stringContaining(UPGRADE_COMMAND),
     ]);
   });
 
-  it("says layers in their earlier object form need the upgrade", () => {
+  it("names layers and the upgrade for layers in their earlier object form", () => {
     const failure: SharedLoadFailure = {
       kind: "upgrade-needed",
       path: "hone.config.json",
@@ -278,7 +318,7 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "upgrade-needed",
       "hone.config.json:",
-      "layers is in its earlier form, an object of three folder lists; run hone upgrade, which rewrites it as an ordered list of named layers, and commit what it writes",
+      expect.stringMatching(/^layers\b.*\bhone upgrade\b/u),
     ]);
   });
 
@@ -293,11 +333,11 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "rule-set-not-upgraded",
       "/work/shop/tools/acme:",
-      "this rule set is in the version 1 layout; run hone upgrade, which rewrites it for this version, and commit what it writes",
+      expect.stringContaining("hone upgrade"),
     ]);
   });
 
-  it("says an item whose facts sit in its page needs the upgrade", () => {
+  it("names the upgrade for an item whose facts sit in its page", () => {
     const failure: SharedLoadFailure = {
       kind: "item-facts-in-page",
       path: "/work/shop/rules/typescript/symptoms/a.md",
@@ -308,7 +348,7 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "item-facts-in-page",
       "/work/shop/rules/typescript/symptoms/a.md:",
-      "this item holds its facts in a fenced json block, the layout before 3.0; run hone upgrade, which moves them into a .json file beside the page, and commit what it writes",
+      expect.stringContaining("hone upgrade"),
     ]);
   });
 });

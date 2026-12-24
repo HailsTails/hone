@@ -7,7 +7,6 @@ import type { RecordsFolderPorts } from "../../../application/ports/records/reco
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
@@ -308,12 +307,10 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming a folder it cannot list", () => {
-    const roots = everyOk({
-      entries: [REPO, "/repo/hone-records"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, records] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const records = createAbsoluteRoot("/repo/hone-records");
+    assert(records.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
@@ -324,13 +321,13 @@ describe("createRecordsFolder, read", () => {
           outcome: "failed",
           error: {
             kind: "directory-unreadable",
-            path: records,
+            path: records.value,
             detail: "EACCES",
           },
         }),
         ...UNUSED_BASE,
       }),
-      repoRoot: repo,
+      repoRoot: repo.value,
       recordsFolder: recordsFolder.value,
     });
 
@@ -420,19 +417,15 @@ describe("createRecordsFolder, readAt", () => {
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "config/records",
-        "config/records/debt/claimed-type.json",
-        "hone-records/debt/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, handedDebtJson, claimedTypeJson] = paths.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const handedDebtJson = createRepoPath("config/records/debt/claimed-type.json");
+    assert(handedDebtJson.outcome === "ok");
+    const claimedTypeJson = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeJson.outcome === "ok");
     const pathsAt = vi
       .fn<GitTreePort["pathsAt"]>()
-      .mockReturnValue({ outcome: "ok", value: [handedDebtJson, claimedTypeJson] });
+      .mockReturnValue({ outcome: "ok", value: [handedDebtJson.value, claimedTypeJson.value] });
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
@@ -445,7 +438,7 @@ describe("createRecordsFolder, readAt", () => {
         textInBase,
       }),
       repoRoot: repo.value,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
     });
 
     const reading = folder.readAt({ commit: commit.value });
@@ -469,19 +462,15 @@ describe("createRecordsFolder, readAt", () => {
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/debt/claimed-type.json",
-        "hone-records/acme/debt/console-output.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtJson, acmeDebtJson] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtJson = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtJson.outcome === "ok");
+    const acmeDebtJson = createRepoPath("hone-records/acme/debt/console-output.json");
+    assert(acmeDebtJson.outcome === "ok");
     const pathsAt = vi
       .fn<GitTreePort["pathsAt"]>()
-      .mockReturnValue({ outcome: "ok", value: [debtJson, acmeDebtJson] });
+      .mockReturnValue({ outcome: "ok", value: [debtJson.value, acmeDebtJson.value] });
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
@@ -494,7 +483,7 @@ describe("createRecordsFolder, readAt", () => {
         textInBase,
       }),
       repoRoot: repo.value,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
     });
 
     const documents = folder.readAt({ commit: commit.value });
@@ -522,20 +511,17 @@ describe("createRecordsFolder, readAt", () => {
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "src/a.ts",
-        "hone-records/debt/claimed-type.json",
-        "hone-records/README.md",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, source, debtJson, readme] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const debtJson = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtJson.outcome === "ok");
+    const readme = createRepoPath("hone-records/README.md");
+    assert(readme.outcome === "ok");
     const pathsAt = vi
       .fn<GitTreePort["pathsAt"]>()
-      .mockReturnValue({ outcome: "ok", value: [source, debtJson, readme] });
+      .mockReturnValue({ outcome: "ok", value: [source.value, debtJson.value, readme.value] });
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
@@ -548,7 +534,7 @@ describe("createRecordsFolder, readAt", () => {
         textInBase,
       }),
       repoRoot: repo.value,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
     });
 
     const documents = folder.readAt({ commit: commit.value });
@@ -613,12 +599,10 @@ describe("createRecordsFolder, readAt", () => {
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/dependency-records.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, dependencyRecords] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const dependencyRecords = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecords.outcome === "ok");
     const folder = createRecordsFolder({
       ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -626,14 +610,14 @@ describe("createRecordsFolder, readAt", () => {
         list: vi.fn<DirectoryPort["list"]>(),
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
           outcome: "ok",
-          value: [dependencyRecords],
+          value: [dependencyRecords.value],
         }),
         textInBase: vi
           .fn<GitPort["textInBase"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "[" } }),
       }),
       repoRoot: repo.value,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
     });
 
     const exceptions = folder.readAt({ commit: commit.value });

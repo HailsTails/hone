@@ -1,3 +1,5 @@
+import { isAlias, isMap, isScalar, LineCounter, parseDocument } from "yaml";
+
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
@@ -8,7 +10,14 @@ import {
 import { mapFileToFolderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
+export const DEPENDENCY_SECTIONS: readonly string[] = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+];
+
 export const PACKAGE_MANIFEST = /(?:^|\/)package\.json$/;
+export const PNPM_WORKSPACE = /(?:^|\/)pnpm-workspace\.yaml$/;
 export const WORKFLOW =
   /^(?:\.github\/workflows\/.*\.ya?ml|(?<gitlab>\.gitlab-ci\.ya?ml)|azure-pipelines\.ya?ml)$/;
 
@@ -111,5 +120,65 @@ export const locatedPackageManifestOf = (file: WalkerFile): ReadFile<LocatedMani
   return {
     outcome: "ok",
     value: locatedFieldsOf({ node: parsed.value, locations: { source, starts } }),
+  };
+};
+
+type LocatedCatalogSpecifier = {
+  readonly specifier: string;
+  readonly anchor: Anchor;
+  readonly snippet: string;
+};
+
+export const readPnpmCatalogSpecifiers = (
+  file: WalkerFile,
+): ReadFile<readonly LocatedCatalogSpecifier[]> => {
+  const text = dependencySourceOf({ ...file, accepts: PNPM_WORKSPACE });
+  if (text.outcome === "failed") return text;
+  if (text.value === undefined) return { outcome: "ok", value: undefined };
+  const source = text.value;
+  const lines = new LineCounter();
+  const document = parseDocument(source, { lineCounter: lines, stringKeys: true });
+  const [error] = document.errors;
+  if (error !== undefined) return unparseableManifest(file, error.message);
+
+  const resolveNode = (node: unknown): unknown => (isAlias(node) ? node.resolve(document) : node);
+  const defaultCatalog = resolveNode(document.get("catalog", true));
+  const defaultEntries = isMap(defaultCatalog)
+    ? resolveNode(defaultCatalog.get("entries", true))
+    : undefined;
+  const named = resolveNode(document.get("catalogs", true));
+  const catalogs = [
+    isMap(defaultEntries) ? defaultEntries : defaultCatalog,
+    ...(isMap(named) ? named.items.map((catalogEntry) => catalogEntry.value) : []),
+  ];
+  const entries = catalogs.flatMap((catalog) => {
+    const map = resolveNode(catalog);
+    return isMap(map) ? map.items : [];
+  });
+
+  return {
+    outcome: "ok",
+    value: [...new Set(entries)].flatMap(({ key, value: declaration }) => {
+      const version = resolveNode(declaration);
+      if (
+        !isScalar(key) ||
+        typeof key.value !== "string" ||
+        !key.range ||
+        !isScalar(version) ||
+        typeof version.value !== "string" ||
+        !version.range
+      )
+        return [];
+      const { line, col } = lines.linePos(key.range[0]);
+      const nameToken = source.slice(key.range[0], key.range[1]);
+      const versionToken = source.slice(version.range[0], version.range[1]);
+      return [
+        {
+          specifier: version.value,
+          anchor: { line, column: col - 1 },
+          snippet: `${nameToken}: ${versionToken}`,
+        },
+      ];
+    }),
   };
 };

@@ -1,6 +1,8 @@
 export type SpeedSide = "baseline" | "head";
 
-export type SpeedMeasure = "coldCpu" | "coldWall" | "warmCpu" | "warmWall";
+export const SPEED_MEASURES = ["coldCpu", "coldWall", "warmCpu", "warmWall"] as const;
+
+export type SpeedMeasure = (typeof SPEED_MEASURES)[number];
 
 export type CheckTime = { readonly cpuMicroseconds: number; readonly wallMilliseconds: number };
 

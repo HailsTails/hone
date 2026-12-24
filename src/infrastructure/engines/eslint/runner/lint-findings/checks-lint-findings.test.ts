@@ -2,18 +2,17 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { MisnamedRuleId, SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
-import { createNamedLintedFindings, measuredOn, parseableFile } from "./checks-lint-findings.ts";
+import { createNamedLintedFindings, parseableFile } from "./checks-lint-findings.ts";
 import type { LinesReader } from "./source-lines.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: TOOL_RULE_SET,
+  reported: [],
   address: "untyped-value#explicit-any",
   symptom: "untyped-value",
   ruleId: "hone/untyped-value#explicit-any",
@@ -65,6 +64,54 @@ describe("createNamedLintedFindings", () => {
             anchor: { line: 3, column: 9 },
             snippet: "const a: any = 1;",
             check: "untyped-value#explicit-any",
+          },
+        ],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+  });
+
+  it("names the flagged text of a spanned message for a check that reports flagged names", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createNamedLintedFindings({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [
+          {
+            ruleId: EXPLICIT_ANY.ruleId,
+            line: 1,
+            column: 5,
+            endLine: 1,
+            endColumn: 15,
+            message: "misnamed",
+          },
+        ],
+      },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines: vi
+        .fn<LinesReader>()
+        .mockReturnValue({ outcome: "ok", value: ["let item_count = 0;"] }),
+      selected: [{ ...EXPLICIT_ANY, reported: ["flagged-name"] }],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toStrictEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/a.ts",
+            anchor: { line: 1, column: 4 },
+            snippet: "let item_count = 0;",
+            check: "untyped-value#explicit-any",
+            specifics: { "flagged-name": "item_count" },
           },
         ],
         nativeExceptions: [],
@@ -156,6 +203,46 @@ describe("createNamedLintedFindings", () => {
     });
   });
 
+  it("gives a hit ESLint reports under a Windows path at its POSIX repository path", () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
+    const sourceLines = vi
+      .fn<LinesReader>()
+      .mockReturnValue({ outcome: "ok", value: ["", "", "  const a: any = 1;"] });
+
+    const findings = createNamedLintedFindings({
+      linted: {
+        filePath: "C:\\repo\\src\\a.ts",
+        messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
+      },
+      path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
+      repoRoot: repoRoot.value,
+      sourceLines,
+      selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/a.ts",
+            anchor: { line: 3, column: 9 },
+            snippet: "const a: any = 1;",
+            check: "untyped-value#explicit-any",
+          },
+        ],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+    expect(sourceLines).toHaveBeenCalledExactlyOnceWith({ file: "src/a.ts" });
+  });
+
   it("fails as an unparseable file when a message is fatal", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -227,40 +314,5 @@ describe("parseableFile", () => {
       outcome: "failed",
       error: { kind: "file-unparseable", file: "src/a.ts", detail: "Parsing error" },
     });
-  });
-});
-
-describe("measuredOn", () => {
-  it("measures each distinct clause once on the file", () => {
-    const explicitAny = createClauseAddress("CD-1#explicit-any");
-    assert(explicitAny.outcome === "ok");
-    const srcA = createRepoPath("src/a.ts");
-    assert(srcA.outcome === "ok");
-
-    const measured = measuredOn({
-      file: srcA.value,
-      linted: { filePath: "/repo/src/a.ts", messages: [] },
-      clauses: [explicitAny.value, explicitAny.value],
-    });
-
-    expect(measured).toEqual([{ clause: explicitAny.value, file: "src/a.ts" }]);
-  });
-
-  it("measures nothing when a message names no rule", () => {
-    const explicitAny = createClauseAddress("CD-1#explicit-any");
-    assert(explicitAny.outcome === "ok");
-    const srcA = createRepoPath("src/a.ts");
-    assert(srcA.outcome === "ok");
-
-    const measured = measuredOn({
-      file: srcA.value,
-      linted: {
-        filePath: "/repo/src/a.ts",
-        messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
-      },
-      clauses: [explicitAny.value],
-    });
-
-    expect(measured).toEqual([]);
   });
 });

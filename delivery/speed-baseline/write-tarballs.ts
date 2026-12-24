@@ -7,14 +7,9 @@ import type { SpeedBaselineMode } from "./speed-baseline-arguments-port.ts";
 import type { PreparationFailure, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 
-export type PackedSide = {
-  readonly tarball: AbsolutePath;
-  readonly root: AbsolutePath;
-};
-
 export type Tarballs = {
   readonly checkouts: readonly AbsolutePath[];
-  readonly tarballs: Result<Readonly<Record<SpeedSide, PackedSide>>, PreparationRefusal>;
+  readonly tarballs: Result<Readonly<Record<SpeedSide, AbsolutePath>>, PreparationRefusal>;
 };
 
 type TarballPorts = {
@@ -38,7 +33,7 @@ const writeBaselineTarball = (request: {
   readonly revision: string;
 }): {
   readonly checkouts: readonly AbsolutePath[];
-  readonly tarball: Result<PackedSide, PreparationRefusal>;
+  readonly tarball: Result<AbsolutePath, PreparationRefusal>;
 } => {
   const directory = request.ports.checkouts.read({ revision: request.revision });
   if (directory.outcome === "failed") {
@@ -63,7 +58,7 @@ const writeBaselineTarball = (request: {
     tarball:
       tarball.outcome === "failed"
         ? { outcome: "failed", error: { side: "baseline", failure: tarball.error } }
-        : { outcome: "ok", value: { tarball: tarball.value, root: directory.value } },
+        : { outcome: "ok", value: tarball.value },
   };
 };
 
@@ -96,7 +91,7 @@ export const writeTarballs = (request: {
             outcome: "ok",
             value: {
               baseline: baseline.tarball.value,
-              head: { tarball: head.value, root: request.headRoot },
+              head: head.value,
             },
           },
   };

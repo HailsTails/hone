@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { SpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
 import { mapSpeedBaselineOutcomeToReport } from "./speed-baseline-report.ts";
 
@@ -47,7 +46,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 21_000, sampleCount: 3 },
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
     };
 
@@ -68,9 +67,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("exits 1 when a verdict fails, and names what it left behind", () => {
-    const roots = everyOk({ entries: ["/work/copy"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [sampleCopy] = roots.value;
+    const sampleCopy = createAbsoluteRoot("/work/copy");
+    assert(sampleCopy.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "compared",
@@ -88,8 +86,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
-      launches: { baseline: 23, head: 21 },
-      leftovers: [{ kind: "directory-unremoved", directory: sampleCopy, detail: "EBUSY" }],
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
+      leftovers: [{ kind: "directory-unremoved", directory: sampleCopy.value, detail: "EBUSY" }],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
@@ -102,6 +100,59 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
       error: "speed-baseline: /work/copy could not be removed: EBUSY\n",
       exitCode: 1,
+    });
+  });
+
+  it("prints the Oxlint launches as not applicable when the sample runs no check on oxlint", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "compared",
+      verdict: {
+        outcome: "pass",
+        measures: [
+          {
+            measure: "warmWall",
+            outcome: "pass",
+            baselineMedian: 40_000,
+            headMedian: 40_400,
+            ratio: 1.01,
+            allowancePercent: 6,
+          },
+        ],
+      },
+      setUp: { medianMilliseconds: 20_000, sampleCount: 10 },
+      launches: { counted: "not-applicable" },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: expect.stringContaining("Oxlint launches per check: not applicable"),
+      error: "",
+      exitCode: 0,
+    });
+  });
+
+  it("names the head's sample settings Hone refuses, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "head",
+        failure: {
+          kind: "sample-settings-refused",
+          path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
+          fault: { kind: "reserved-rule-set-name", name: "hone" },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error: expect.stringMatching(/oxlint-sample-settings\.json[\s\S]*reserved rule set hone/),
+      exitCode: 3,
     });
   });
 
@@ -129,12 +180,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("prints a registered checkout beside its original Git failure", () => {
-    const roots = everyOk({
-      entries: ["/work/hone/baseline"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineCheckout] = roots.value;
+    const baselineCheckout = createAbsoluteRoot("/work/hone/baseline");
+    assert(baselineCheckout.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
@@ -142,7 +189,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         side: "baseline",
         failure: {
           kind: "baseline-checkout-left-registered",
-          directory: baselineCheckout,
+          directory: baselineCheckout.value,
           command: { kind: "exited", status: 1, output: "hook refused\n" },
         },
       },
@@ -151,9 +198,11 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
-    expect(report).toMatchObject({ out: "", exitCode: 3 });
-    expect(report.error).toContain("exited 1: hook refused");
-    expect(report.error).toContain("/work/hone/baseline");
+    expect(report).toEqual({
+      out: "",
+      error: expect.stringMatching(/hook refused[\s\S]*\/work\/hone\/baseline/),
+      exitCode: 3,
+    });
   });
 
   it("prints each measure's spread and exits 0 when calibrating", () => {
@@ -163,7 +212,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         { measure: "warmWall", spreadPercent: 3.2, widestPairPercent: 7.5, allowancePercent: 4 },
       ],
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
     };
 
@@ -219,12 +268,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("refuses with exit 3 when a sample's Hone resolves to a different file from its side's install", () => {
-    const roots = everyOk({
-      entries: ["/work/hone-speed-head"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [headTree] = roots.value;
+    const headTree = createAbsoluteRoot("/work/hone-speed-head");
+    assert(headTree.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
@@ -234,7 +279,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
           kind: "hone-outside-install",
           resolved: "/work/large-repo/node_modules/@hailstails/hone/package.json",
           installResolved: "/work/hone-speed-head/node_modules/@hailstails/hone/package.json",
-          install: headTree,
+          install: headTree.value,
         },
       },
       leftovers: [],
@@ -297,14 +342,41 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("names the sample settings a side could not read, and exits 3", () => {
+  it("names the check in the head's sample that the baseline's Hone cannot run, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "baseline",
+        failure: {
+          kind: "hone-command-failed",
+          subcommand: "project",
+          command: {
+            kind: "exited",
+            status: 2,
+            output: "load failure: unknown-check wide-input#unread-parameter\n",
+          },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error: expect.stringContaining("wide-input#unread-parameter"),
+      exitCode: 3,
+    });
+  });
+
+  it("names the head's sample settings when they cannot be read, and exits 3", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
       refusal: {
         side: "baseline",
         failure: {
           kind: "sample-settings-unread",
-          path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
+          path: "/work/hone/delivery/speed-baseline/sample-settings.json",
           detail: "ENOENT",
         },
       },
@@ -316,7 +388,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out: "",
       error:
-        "speed-baseline: the baseline was not set up: the side's sample settings /work/baseline/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
+        "speed-baseline: the baseline was not set up: the head's sample settings /work/hone/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
       exitCode: 3,
     });
   });
@@ -346,13 +418,12 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("exits 3, as unmeasured and not as a slowdown, when only the head could not check", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: targetRoot,
+      repo: targetRoot.value,
       runs: {
         baseline: {
           outcome: "ok",
@@ -376,13 +447,12 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("says the baseline fails where the head passes, and exits 3, when only the baseline could not check", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: targetRoot,
+      repo: targetRoot.value,
       runs: {
         baseline: {
           outcome: "failed",
@@ -410,13 +480,12 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("names one failure for both sides, and exits 3, when they exited with the same status", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: targetRoot,
+      repo: targetRoot.value,
       runs: {
         baseline: {
           outcome: "failed",
@@ -440,13 +509,12 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("names each side's failure, and exits 3, when they failed differently", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: targetRoot,
+      repo: targetRoot.value,
       runs: {
         baseline: { outcome: "failed", error: { kind: "cpu-time-missing" } },
         head: { outcome: "failed", error: { kind: "check-exited", status: 2, output: "crash" } },
@@ -465,15 +533,14 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("names the side whose check failed while its Oxlint launches were counted, with the leftovers, and exits 3", () => {
-    const roots = everyOk({ entries: ["/work/count"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [countSample] = roots.value;
+    const countSample = createAbsoluteRoot("/work/count");
+    assert(countSample.outcome === "ok");
 
     const outcome: SpeedBaselineOutcome = {
       kind: "uncounted",
       side: "head",
       failure: { kind: "oxlint-launches-unread", path: "/t/oxlint-launches", detail: "ENOENT" },
-      leftovers: [{ kind: "directory-unremoved", directory: countSample, detail: "EBUSY" }],
+      leftovers: [{ kind: "directory-unremoved", directory: countSample.value, detail: "EBUSY" }],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });

@@ -6,7 +6,7 @@ import { distTagOf, releaseTextOf, runReleaseText } from "./release-text.ts";
 const IDENTITY = {
   name: "Tool",
   packageName: "tooled",
-  command: "tool",
+  command: "tool-cli",
   ownRuleSet: "tool",
   reservedEslintNamespace: "tooled",
   description: "Checks.",
@@ -37,16 +37,20 @@ describe("releaseTextOf", () => {
   it("notes, without naming the version, how to install a pre-release from npm or the attached tarball and the command it provides", () => {
     const releaseText = releaseTextOf({ identity: IDENTITY, tag: "v0.1.0-pre.1", part: "notes" });
 
-    expect(releaseText).toBe(
-      "Install it with `npm install --save-dev tooled@next` once it is approved on npm, or install the attached tarball. The package is tooled, not the unscoped tool, which is an unrelated npm package; it provides the command tool.",
+    expect(releaseText).toEqual(
+      expect.stringMatching(
+        /^(?![\s\S]*0\.1\.0-pre\.1)[\s\S]*\bnpm install --save-dev tooled@next\b[^\n]*\btooled\b[^\n]*\btool\b(?!-)[^\n]*\btool-cli\b/u,
+      ),
     );
   });
 
   it("notes a stable release's install under the latest dist-tag", () => {
     const releaseText = releaseTextOf({ identity: IDENTITY, tag: "v1.0.0", part: "notes" });
 
-    expect(releaseText).toBe(
-      "Install it with `npm install --save-dev tooled@latest` once it is approved on npm, or install the attached tarball. The package is tooled, not the unscoped tool, which is an unrelated npm package; it provides the command tool.",
+    expect(releaseText).toEqual(
+      expect.stringMatching(
+        /\bnpm install --save-dev tooled@latest\b[^\n]*\btooled\b[^\n]*\btool\b(?!-)[^\n]*\btool-cli\b/u,
+      ),
     );
   });
 });

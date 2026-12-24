@@ -1,6 +1,7 @@
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -58,7 +59,7 @@ export type GitPrePushQuery = {
   readonly updates: string;
 };
 
-export type GitPrePushResult = Result<PrePushScope, { readonly detail: string }>;
+export type GitPrePushResult = Result<PrePushScope, GitFailure | PushRefusal>;
 
 export type GitPrePushPort = {
   readonly resolveScope: (request: GitPrePushQuery) => GitPrePushResult;

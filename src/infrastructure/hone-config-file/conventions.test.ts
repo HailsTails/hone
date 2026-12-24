@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { type ConventionsReading, DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { mapDocumentToConventions, mapConventionsReadingToWire } from "./conventions.ts";
 
 describe("mapDocumentToConventions", () => {
@@ -15,13 +14,22 @@ describe("mapDocumentToConventions", () => {
     });
   });
 
+  it("names no fixture folder when the file declares none", () => {
+    const read = mapDocumentToConventions({ document: {} });
+
+    assert(read.outcome === "ok");
+    expect(read.value.conventions.fixtures).toEqual([]);
+  });
+
   it("reads every declared key into typed values, in place of its default, and names each one declared", () => {
-    const folders = everyOk({
-      entries: ["src/domain", "src/application", "src/adapters", "web/adapters"] as const,
-      resolve: createRepoPath,
-    });
-    assert(folders.outcome === "ok");
-    const [domain, application, adapters, webAdapters] = folders.value;
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const application = createRepoPath("src/application");
+    assert(application.outcome === "ok");
+    const adapters = createRepoPath("src/adapters");
+    assert(adapters.outcome === "ok");
+    const webAdapters = createRepoPath("web/adapters");
+    assert(webAdapters.outcome === "ok");
 
     const read = mapDocumentToConventions({
       document: {
@@ -57,17 +65,17 @@ describe("mapDocumentToConventions", () => {
             },
           ],
           layers: [
-            { name: "domain", role: "domain", folders: [domain], reaches: [] },
+            { name: "domain", role: "domain", folders: [domain.value], reaches: [] },
             {
               name: "application",
               role: "application",
-              folders: [application],
+              folders: [application.value],
               reaches: ["domain"],
             },
             {
               name: "adapters",
               role: "adapters",
-              folders: [adapters, webAdapters],
+              folders: [adapters.value, webAdapters.value],
               reaches: ["domain"],
             },
           ],
@@ -185,17 +193,30 @@ describe("mapDocumentToConventions", () => {
     });
   });
 
-  it.each([
-    { name: "layers in their earlier object form", layers: { domain: ["src/domain"] } },
-    { name: "an earlier object form naming a misspelt layer", layers: { domian: ["src/domain"] } },
-    { name: "an earlier object form giving one folder as text", layers: { domain: "src/domain" } },
-  ])("refuses $name as needing the upgrade", ({ layers }) => {
-    const document = { layers };
+  it("refuses layers in their earlier object form as needing the upgrade", () => {
+    const document = { layers: { domain: ["src/domain"] } };
 
     const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
   });
+
+  it.each([
+    { name: "naming a misspelt layer", layers: { domian: ["src/domain"] }, named: "domian" },
+    { name: "giving one folder as text", layers: { domain: "src/domain" }, named: "domain" },
+  ])(
+    "refuses an earlier object form $name as malformed, naming the key, since the upgrade cannot read it either",
+    ({ layers, named }) => {
+      const document = { layers };
+
+      const reading = mapDocumentToConventions({ document });
+
+      expect(reading).toEqual({
+        outcome: "failed",
+        error: { kind: "malformed", detail: expect.stringContaining(named) },
+      });
+    },
+  );
 
   it.each([
     {
@@ -356,20 +377,18 @@ describe("mapConventionsReadingToWire", () => {
   });
 
   it("writes the generated files, the layers, the test files and the fixture folders that were declared, each under its own key", () => {
-    const folders = everyOk({
-      entries: ["src/domain", "src/adapters"] as const,
-      resolve: createRepoPath,
-    });
-    assert(folders.outcome === "ok");
-    const [domain, adapters] = folders.value;
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const adapters = createRepoPath("src/adapters");
+    assert(adapters.outcome === "ok");
 
     const wire = mapConventionsReadingToWire({
       reading: {
         conventions: {
           generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
           layers: [
-            { name: "domain", role: "domain", folders: [domain], reaches: [] },
-            { name: "adapters", role: "adapters", folders: [adapters], reaches: [] },
+            { name: "domain", role: "domain", folders: [domain.value], reaches: [] },
+            { name: "adapters", role: "adapters", folders: [adapters.value], reaches: [] },
           ],
           testFiles: {
             suffixes: ["spec"],

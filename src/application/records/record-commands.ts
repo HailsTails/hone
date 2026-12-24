@@ -32,6 +32,7 @@ import type {
 } from "../../domain/records/hone-records/records-edit.ts";
 import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
+import type { GitFailedDetail } from "../../domain/report/git-failed-detail.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { RevisionWithoutMergeBase } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
@@ -52,7 +53,7 @@ export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
   | RevisionWithoutMergeBase
-  | { readonly kind: "git-failed"; readonly detail: string };
+  | { readonly kind: "git-failed"; readonly detail: GitFailedDetail };
 
 export type RecordDebtPorts = {
   readonly recordsFolder: RepoPath;
@@ -130,7 +131,10 @@ const mapUnresolvedBaseToCommanded = (request: {
     case "not-given":
       return { outcome: "ok", value: undefined };
     case "git-failed":
-      return { outcome: "failed", error: { kind: "git-failed", detail: base.gitMessage } };
+      return {
+        outcome: "failed",
+        error: { kind: "git-failed", detail: { kind: "unconverted", text: base.gitMessage } },
+      };
     case "without-merge-base":
       return {
         outcome: "failed",

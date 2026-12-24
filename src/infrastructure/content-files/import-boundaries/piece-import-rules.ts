@@ -4,18 +4,23 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { isDisciplineId } from "../../../domain/rule-set/identifiers.ts";
-import { engineIdSchema, versionOneEngineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { engineIdSchema } from "../../hone-config-file/identifiers.ts";
 import {
   createRunnerFolderSegments,
   INSTALL_INFRASTRUCTURE_SEGMENTS,
+  INSTALL_SOURCE_FOLDER,
+  RUNNER_FOLDER,
 } from "../../node/modules/install-layout.ts";
+import { versionOneEngineIdSchema } from "../../upgrade/version-one-rule-sets/version-one-engine-id.ts";
+import {
+  createPieceFolderSegments,
+  createVersionOneEnginesFolderSegments,
+} from "../../upgrade/version-one-rule-sets/version-one-piece-folder.ts";
+import { parsedJson } from "../parsed-json.ts";
 import {
   createEnginesFolderSegments,
   createNamedPieceFolderSegments,
-  createPieceFolderSegments,
-  createVersionOneEnginesFolderSegments,
 } from "../rule-sets/piece-folder.ts";
-import { parsedJson } from "../rule-sets/rule-set-reader.ts";
 import { pieceTypePackagesSchema } from "./piece-type-packages-schema.ts";
 
 export type PieceLocation = {
@@ -87,8 +92,6 @@ const folderPrefixOf = (request: { readonly root: string }): string => {
   const root = normalisedOf({ text: request.root });
   return root === "" ? "" : `${root}/`;
 };
-
-const RUNNER_FOLDER = "runner";
 
 type PieceLocations = Result<readonly PieceLocation[], PieceImportFindingsFailure>;
 
@@ -271,7 +274,7 @@ const specifierKindOf = (request: { readonly specifier: string }): "relative" | 
     ? "relative"
     : "package";
 
-const relativeRefusal = (request: {
+const findRelativeRefusals = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
   readonly piece: PieceLocation;
@@ -291,8 +294,8 @@ const relativeRefusal = (request: {
       installRoot: request.installRoot,
       mechanism: request.piece.mechanism,
     }),
-    [request.installRoot, "src", "domain"],
-    [request.installRoot, "src", "application", "ports"],
+    [request.installRoot, INSTALL_SOURCE_FOLDER, "domain"],
+    [request.installRoot, INSTALL_SOURCE_FOLDER, "application", "ports"],
     [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "content-files"],
     [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "discipline-exceptions-folder"],
   ].map((segments) => `${request.path.joinRepository({ segments })}/`);
@@ -329,7 +332,7 @@ const importRefusal = (request: {
     return dynamicRefusal({ specifier });
   }
   if (specifierKindOf({ specifier }) === "relative") {
-    return relativeRefusal({
+    return findRelativeRefusals({
       path: request.path,
       installRoot: request.installRoot,
       piece: request.piece,

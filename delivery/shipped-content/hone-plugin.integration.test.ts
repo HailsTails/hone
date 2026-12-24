@@ -3,45 +3,33 @@ import { assert, describe, expect, it } from "vitest";
 import { mapToolCatalogueToEngineChecks } from "../../src/application/run/engines/tool-engine-checks.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createBoundCatalogueOf } from "../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { honePluginAt } from "../../src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.ts";
-import { loadInstalledEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
-import {
-  defaultEslintToolchainModules,
-  readInstalledReusedRules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createPluginAt } from "../../src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts";
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 
-const path = createDefaultPathPort({});
-
-const fileText = createDefaultFileTextPort({});
-
-const REPOSITORY_ROOT = absolutePathSchema.parse(
-  path.join({ segments: [import.meta.dirname, "..", ".."] }),
-);
-
-describe("honePluginAt, over this repository's catalogue and pieces", () => {
+describe("createPluginAt, over this repository's catalogue and pieces", () => {
   it("loads the one plugin, holding a rule under the id of every check the catalogue runs on ESLint and no other", async () => {
+    const path = createDefaultPathPort({});
+    const fileText = createDefaultFileTextPort({});
+    const repositoryRoot = absolutePathSchema.parse(
+      path.join({ segments: [import.meta.dirname, "..", ".."] }),
+    );
     const checks = mapToolCatalogueToEngineChecks({
       boundCatalogueOf: createBoundCatalogueOf({ directory: createDefaultDirectoryPort({}) }),
       fileText,
       path,
-      installRoot: REPOSITORY_ROOT,
+      installRoot: repositoryRoot,
     });
     assert(checks.outcome === "ok", "this repository's catalogue reads into checks");
-    const boundary = await loadInstalledEslintBoundary();
-    assert(boundary.outcome === "ok", "the installed ESLint has a boundary");
 
-    const plugin = await honePluginAt({
+    const plugin = await createPluginAt({
       checks: checks.value,
-      installRoot: REPOSITORY_ROOT,
+      installRoot: repositoryRoot,
       fileText,
       path,
       modules: createDefaultModuleLoaderPort({}),
-      boundary: boundary.value,
-      reusedRules: await readInstalledReusedRules(defaultEslintToolchainModules),
     });
 
     expect(plugin).toEqual({
@@ -65,6 +53,11 @@ describe("honePluginAt, over this repository's catalogue and pieces", () => {
           "wide-input#unread-parameter": expect.anything(),
           "work-inside-a-condition#else-after-an-exit": expect.anything(),
           "rebinding#parameter-reassignment": expect.anything(),
+          "answer-set-in-a-hook#hook-answer": expect.anything(),
+          "double-with-a-body#stub-implementation": expect.anything(),
+          "export-from-a-test#test-file-export": expect.anything(),
+          "module-or-global-patched#module-mock-call": expect.anything(),
+          "throw-or-catch-in-a-test#throw-statement": expect.anything(),
         },
       },
     });

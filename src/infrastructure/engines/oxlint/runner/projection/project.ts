@@ -66,7 +66,7 @@ export const createProjectionPlan = (
   }
 };
 
-const readProjectedRule = (
+export const readProjectedRule = (
   request: Parameters<typeof readRule>[0],
 ): Result<ProjectionRule, RunnerFailure> => {
   const rule = readRule(request);

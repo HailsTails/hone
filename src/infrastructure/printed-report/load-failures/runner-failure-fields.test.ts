@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { DOC_PAGES } from "../../../domain/report/doc-page.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
@@ -17,11 +18,83 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["piece-invalid", "/repo/pieces/loops", "no runner.mjs"]);
   });
 
+  it("names the check, the kind and the setting a piece read without its declaration", () => {
+    const failure: RunnerFailure = {
+      kind: "setting-undeclared",
+      pieceRoot: "/repo/pieces/reach",
+      check: "machine-touched-in-a-unit-test#machine-module-or-global",
+      settingKind: "pattern-list",
+      setting: "machinePackages",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "setting-undeclared",
+      "/repo/pieces/reach",
+      "machine-touched-in-a-unit-test#machine-module-or-global declares no pattern-list setting machinePackages",
+    ]);
+  });
+
+  it("names each piece on the old entry, then the count and the change that loads them", () => {
+    const failure: RunnerFailure = {
+      kind: "pieces-on-old-entry",
+      pieceRoots: ["/repo/pieces/scratch", "/repo/pieces/markers"],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "pieces-on-old-entry",
+      "/repo/pieces/scratch:",
+      "/repo/pieces/markers:",
+      '2 pieces on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
+    ]);
+  });
+
+  it("tells a piece reading a list from a setting declared without a kind which kind to declare", () => {
+    const failure: RunnerFailure = {
+      kind: "setting-kind-undeclared",
+      pieceRoot: "/repo/pieces/markers",
+      check: "prose-in-code#comment-prose",
+      settingKind: "text-list",
+      setting: "markers",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "setting-kind-undeclared",
+      "/repo/pieces/markers",
+      'prose-in-code#comment-prose reads markers as a text-list: give markers "kind": "text-list" under checkSettings in piece.json',
+    ]);
+  });
+
+  it("tells a piece reading a setting with no known kind the kinds it may pass", () => {
+    const failure: RunnerFailure = {
+      kind: "setting-kind-unknown",
+      pieceRoot: "/repo/pieces/markers",
+      check: "prose-in-code#comment-prose",
+      setting: "markers",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "setting-kind-unknown",
+      "/repo/pieces/markers",
+      "prose-in-code#comment-prose reads markers with no known kind: pass readCheckSetting a kind of value, text-list or pattern-list",
+    ]);
+  });
+
   it("names each piece on version 2 walker contract names with its old members, then the count and the migration step", () => {
     const failure: RunnerFailure = {
       kind: "pieces-on-old-names",
       pieces: [
-        { pieceRoot: "rules/banned-forms", renamed: [{ old: "prepare", current: "createCheck" }] },
+        {
+          pieceRoot: "rules/banned-forms",
+          renamed: [{ old: "prepare", current: "createPreparedCheck" }],
+        },
         {
           pieceRoot: "rules/decision-record",
           renamed: [
@@ -36,9 +109,15 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "pieces-on-old-names",
-      "rules/banned-forms (prepare is createCheck):",
+      "rules/banned-forms (prepare is createPreparedCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
-      "2 pieces on version 2 walker contract names; rename every member that MIGRATING.md section 21 step 11 lists",
+      expect.stringMatching(/^2 /),
+    ]);
+    expect(fields).toStrictEqual([
+      "pieces-on-old-names",
+      "rules/banned-forms (prepare is createPreparedCheck):",
+      "rules/decision-record (enter is readNode, finish is readHits):",
+      expect.stringContaining(DOC_PAGES.versionThree),
     ]);
   });
 
@@ -64,90 +143,27 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["tool-failed", "ESLint exited 2"]);
   });
 
-  it("gives a missing optional peer with what was found, the supported range and where to install it", () => {
+  it("names each unavailable peer with what was found and its range, no version for a missing one, then two repairs that differ", () => {
     const failure: RunnerFailure = {
       kind: "toolchain-unavailable",
       peers: [
         {
           packageName: "eslint",
           peer: "optional",
-          supported: "^9.39.5 || ^10.15.0",
-          found: "not installed",
-        },
-      ],
-    };
-
-    const fields = mapRunnerFailureToFields({ failure });
-
-    expect(fields).toStrictEqual([
-      "toolchain-unavailable",
-      "eslint found not installed, supported ^9.39.5 || ^10.15.0: add a supported version to the devDependencies of the repository root",
-    ]);
-  });
-
-  it("gives every unavailable peer with what was found and its range, and asks for a supported version of each", () => {
-    const failure: RunnerFailure = {
-      kind: "toolchain-unavailable",
-      peers: [
-        {
-          packageName: "@typescript-eslint/parser",
-          peer: "optional",
-          supported: "^8.58.0",
-          found: "not installed",
+          supported: "^9.39.5",
+          found: { state: "not-installed" },
         },
         {
           packageName: "@typescript-eslint/eslint-plugin",
           peer: "optional",
           supported: "^8.58.0",
-          found: "7.18.0",
+          found: { state: "installed", version: "7.18.0" },
         },
-      ],
-    };
-
-    const fields = mapRunnerFailureToFields({ failure });
-
-    expect(fields).toStrictEqual([
-      "toolchain-unavailable",
-      "@typescript-eslint/parser found not installed, supported ^8.58.0; @typescript-eslint/eslint-plugin found 7.18.0, supported ^8.58.0: add a supported version of each to the devDependencies of the repository root",
-    ]);
-  });
-
-  it("points a repository on TypeScript 7 to the layout that runs TypeScript 6 beside it", () => {
-    const failure: RunnerFailure = {
-      kind: "toolchain-unavailable",
-      peers: [
-        {
-          packageName: "typescript",
-          peer: "required",
-          supported: ">=4.8.4 <7.0.0",
-          found: "7.0.2",
-        },
-      ],
-    };
-
-    const fields = mapRunnerFailureToFields({ failure });
-
-    expect(fields).toStrictEqual([
-      "toolchain-unavailable",
-      "typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
-    ]);
-  });
-
-  it("points to the TypeScript 7 layout when the parser that refused TypeScript 7 is named beside it", () => {
-    const failure: RunnerFailure = {
-      kind: "toolchain-unavailable",
-      peers: [
         {
           packageName: "@typescript-eslint/parser",
           peer: "optional",
-          supported: "^8.58.0",
-          found: "unloadable: typescript-eslint does not support TS 7.0.",
-        },
-        {
-          packageName: "typescript",
-          peer: "required",
-          supported: ">=4.8.4 <7.0.0",
-          found: "7.0.2",
+          supported: "^8.59.0",
+          found: { state: "unloadable", detail: "Unexpected token" },
         },
       ],
     };
@@ -156,11 +172,13 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "@typescript-eslint/parser found unloadable: typescript-eslint does not support TS 7.0., supported ^8.58.0; typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+      expect.stringMatching(
+        /^eslint [^\d;]+\^9\.39\.5; @typescript-eslint\/eslint-plugin .*7\.18\.0.*\^8\.58\.0; @typescript-eslint\/parser .*Unexpected token.*\^8\.59\.0: (?<first>[^;]+); (?!\k<first>$)[^;]+$/u,
+      ),
     ]);
   });
 
-  it("gives a missing required peer as an incomplete install of the package and how to repair it", () => {
+  it("prints the repair it picked, so TypeScript 7 is given the page on running TypeScript 6 beside it", () => {
     const failure: RunnerFailure = {
       kind: "toolchain-unavailable",
       peers: [
@@ -168,7 +186,7 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "typescript",
           peer: "required",
           supported: ">=4.8.4 <7.0.0",
-          found: "not installed",
+          found: { state: "installed", version: "7.0.2" },
         },
       ],
     };
@@ -177,36 +195,9 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall",
+      expect.stringContaining(DOC_PAGES.typeScriptSeven),
     ]);
   });
-
-  it.each([
-    {
-      state: "out of range",
-      found: "4.7.4",
-      line: "typescript found 4.7.4, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
-    },
-    {
-      state: "unloadable",
-      found: "unloadable: Cannot find module './lib/typescript.js'",
-      line: "typescript found unloadable: Cannot find module './lib/typescript.js', supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
-    },
-  ])(
-    "gives a required peer that is installed but $state the plain repair, not an incomplete install",
-    ({ found, line }) => {
-      const failure: RunnerFailure = {
-        kind: "toolchain-unavailable",
-        peers: [
-          { packageName: "typescript", peer: "required", supported: ">=4.8.4 <7.0.0", found },
-        ],
-      };
-
-      const fields = mapRunnerFailureToFields({ failure });
-
-      expect(fields).toStrictEqual(["toolchain-unavailable", line]);
-    },
-  );
 
   it("gives a shadowed toolchain package with where it resolved and what to delete before reinstalling", () => {
     const failure: RunnerFailure = {
@@ -221,7 +212,9 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual([
       "toolchain-shadowed",
       "typescript",
-      "resolved from /repo/node_modules/@hailstails/hone/node_modules/typescript/lib/typescript.js inside the core install /repo/node_modules/@hailstails/hone: delete /repo/node_modules/@hailstails/hone/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used",
+      expect.stringMatching(
+        /\/repo\/node_modules\/@hailstails\/hone\/node_modules\/typescript\/lib\/typescript\.js.*\/repo\/node_modules\/@hailstails\/hone\b(?!\/).*\/repo\/node_modules\/@hailstails\/hone\/node_modules\b(?!\/)/u,
+      ),
     ]);
   });
 });

@@ -49,8 +49,22 @@ export type RuleMeta = {
 
 export type FileSite = SyntaxNode;
 
+type FunctionSiteTypes = readonly [
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+];
+
+export type FunctionSiteType = FunctionSiteTypes[number];
+
+export const FUNCTION_SITE_TYPES: FunctionSiteTypes = [
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+];
+
 export type FunctionSite = SyntaxNode & {
-  readonly type: "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression";
+  readonly type: FunctionSiteType;
   readonly body: SyntaxNode;
 };
 
@@ -104,14 +118,12 @@ export type SiteRuleDefinition = {
   readonly observe: (context: RuleContext) => SiteObservers;
 };
 
-const listenerOf = (observers: SiteObservers) =>
+const createSiteListener = (observers: SiteObservers) =>
   Object.fromEntries(
     (
       [
         ["Program", observers.file],
-        ["FunctionDeclaration", observers.functions],
-        ["FunctionExpression", observers.functions],
-        ["ArrowFunctionExpression", observers.functions],
+        ...FUNCTION_SITE_TYPES.map((type) => [type, observers.functions] as const),
         ["ClassDeclaration", observers.classes],
         ["ClassExpression", observers.classes],
         ["CallExpression", observers.calls],
@@ -123,15 +135,10 @@ const listenerOf = (observers: SiteObservers) =>
   );
 
 export const isFunctionSite = (node: SyntaxNode): node is FunctionSite => {
-  return (
-    (node.type === "FunctionDeclaration" ||
-      node.type === "FunctionExpression" ||
-      node.type === "ArrowFunctionExpression") &&
-    isSyntaxNode(node["body"])
-  );
+  return FUNCTION_SITE_TYPES.some((type) => type === node.type) && isSyntaxNode(node["body"]);
 };
 
 export const siteRule = (definition: SiteRuleDefinition) => ({
   meta: definition.meta,
-  create: (context: RuleContext) => listenerOf(definition.observe(context)),
+  create: (context: RuleContext) => createSiteListener(definition.observe(context)),
 });

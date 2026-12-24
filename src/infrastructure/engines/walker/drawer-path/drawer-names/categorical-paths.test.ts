@@ -29,7 +29,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-7",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "categorical-paths.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -49,7 +49,8 @@ describe("CD-7 existing categorical path checks", () => {
     const file = createRepoPath("src/common/helpers/types.ts");
     assert(file.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -72,6 +73,8 @@ describe("CD-7 existing categorical path checks", () => {
 
     const observation = prepared.value.createFileCheck({ file: file.value, readText });
 
+    const finished = prepared.value.readHits();
+
     expect(observation).toEqual({
       outcome: "ok",
       value: {
@@ -92,8 +95,6 @@ describe("CD-7 existing categorical path checks", () => {
     });
     expect(readText).not.toHaveBeenCalled();
 
-    const finished = prepared.value.readHits();
-
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
@@ -109,7 +110,8 @@ describe("CD-7 existing categorical path checks", () => {
       });
 
       assert(loadedParsePort.outcome === "ok");
-      const prepared = check.createCheck({
+
+      const prepared = check.createPreparedCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
@@ -296,7 +298,8 @@ describe("CD-7 existing categorical path checks", () => {
     });
 
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -351,7 +354,8 @@ describe("drawer-names edition 2", () => {
     assert(bindingEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: bindingEdition.value }],
       repository: {
         files: [file],
@@ -381,7 +385,8 @@ describe("drawer-names edition 2", () => {
     const file = createRepoPath("src/testing/build-order.ts");
     assert(file.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [
         { ...CLAUSE, address: "drawer-path#first", edition: firstEdition.value },
         { ...CLAUSE, address: "drawer-path#second", edition: secondEdition.value },

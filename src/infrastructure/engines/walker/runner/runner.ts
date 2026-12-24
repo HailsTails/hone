@@ -1,10 +1,11 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
 import type { Result } from "../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import { mapEntryToInstallRoot } from "../../../command-line/installation/install-root.ts";
+import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import { createDefaultEntryKindPort } from "../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { installFormOf } from "../../../node/modules/install-layout.ts";
+import { mapEntryToInstallRoot } from "../../../node/modules/install-root.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type {
@@ -53,7 +54,7 @@ export const namedChecksRunner = toolchainBoundNamedChecksRunner({
 });
 
 export const loadImportSpecifierSites = (): Promise<
-  Result<ParseImportSpecifierSites, RunnerFailure>
+  Result<ParseImportSpecifierSites, RunnerFailures>
 > =>
   parsePort.then((parse) =>
     parse.outcome === "failed"
@@ -61,11 +62,11 @@ export const loadImportSpecifierSites = (): Promise<
       : { outcome: "ok", value: createImportSpecifierSites({ parse: parse.value }) },
   );
 
-export const loadLandingDirectives = (): Promise<
-  Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailure>
-> =>
+export const loadLandingDirectives = (request: {
+  readonly bindings: readonly CheckBinding[];
+}): Promise<Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailures>> =>
   parsePort.then((parse) =>
     parse.outcome === "failed"
       ? parse
-      : { outcome: "ok", value: createLandingDirectivesReader({ parse: parse.value }) },
+      : { outcome: "ok", value: createLandingDirectivesReader({ parse: parse.value, ...request }) },
   );

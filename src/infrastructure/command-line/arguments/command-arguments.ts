@@ -12,10 +12,7 @@ import type {
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import {
-  FORFEITURE_ASSESSMENTS,
-  WAIVED_CLAUSES_REPLACEMENT,
-} from "../../../domain/settings/assessment.ts";
+import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { type ArgumentProblem, argumentsInvalid } from "./argument-problem.ts";
 import {
@@ -57,10 +54,6 @@ const JOINED_VALUE_MARKER = "=";
 
 const END_OF_OPTIONS = "--";
 
-const REMOVED_OPTIONS: ReadonlyMap<string, string> = new Map([
-  ["--waived-clauses", WAIVED_CLAUSES_REPLACEMENT],
-]);
-
 const failedWith = (request: {
   readonly problem: ArgumentProblem;
 }): { readonly outcome: "failed"; readonly error: LoadFailure } => argumentsInvalid(request);
@@ -85,16 +78,6 @@ const unknownArgumentProblem = (request: {
   return joined?.takes === "value"
     ? { kind: "option-joined", option: joined, given: request.given }
     : { kind: "option-unknown", ...request };
-};
-
-const removedOptionProblem = (request: {
-  readonly arguments: readonly string[];
-}): ArgumentProblem | undefined => {
-  const removed = request.arguments.find((argument) => REMOVED_OPTIONS.has(argument));
-  const instead = removed === undefined ? undefined : REMOVED_OPTIONS.get(removed);
-  return removed === undefined || instead === undefined
-    ? undefined
-    : { kind: "option-removed", given: removed, instead };
 };
 
 type GivenOption = { readonly name: string; readonly given: string | undefined };
@@ -181,26 +164,21 @@ const readOptions = (request: {
     : readOptions({ ...request, remaining: rest, read: read.value });
 };
 
-const givenOptions = (request: {
+const mapArgumentsToGivenOptions = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
-}): Result<GivenOptions, LoadFailure> => {
-  const removed = removedOptionProblem(request);
-  if (removed !== undefined) {
-    return failedWith({ problem: removed });
-  }
-  return readOptions({
+}): Result<GivenOptions, LoadFailure> =>
+  readOptions({
     subcommand: request.subcommand,
     remaining: readGivenOptions({ subcommand: request.subcommand, remaining: request.arguments }),
     read: NO_OPTIONS,
   });
-};
 
 const givenOptionValues = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
 }): Result<OptionValues, LoadFailure> => {
-  const given = givenOptions(request);
+  const given = mapArgumentsToGivenOptions(request);
   return given.outcome === "failed" ? given : { outcome: "ok", value: given.value.values };
 };
 
@@ -400,7 +378,10 @@ export const parseUpgradeArguments = (request: {
 export const parseAuthoriseArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<AuthoriseArguments, LoadFailure> => {
-  const given = givenOptions({ subcommand: "authorise", arguments: request.arguments });
+  const given = mapArgumentsToGivenOptions({
+    subcommand: "authorise",
+    arguments: request.arguments,
+  });
   if (given.outcome === "failed") {
     return given;
   }
@@ -418,7 +399,7 @@ export const parseAuthoriseArguments = (request: {
 export const parseExplainArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<ExplainArguments, LoadFailure> => {
-  const given = givenOptions({ subcommand: "explain", arguments: request.arguments });
+  const given = mapArgumentsToGivenOptions({ subcommand: "explain", arguments: request.arguments });
   if (given.outcome === "failed") {
     return given;
   }

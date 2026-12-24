@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
+import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
@@ -24,6 +26,285 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
 describe("runLoadFailureSchema, a failure no context owns yet", () => {
   it("reads a load failure back with its kind", () => {
     const failure = { context: "shared", failure: { kind: "config-absent", repo: "/repo" } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a malformed file's detail back whole", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: { kind: "unconverted", text: "form a names unregistered check b#c" },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
+    { kind: "unconverted", text: "git ls-files: not a git repository" },
+    { kind: "pushed-refs-unreadable" },
+    { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
+    { kind: "tracked-file-skipped", file: "src/hidden.ts" },
+    { kind: "tracked-file-assumed-unchanged", file: "src/hidden.ts" },
+    { kind: "tracked-files-changed" },
+  ])("reads a git failure's $kind back whole", (detail) => {
+    const failure = { context: "shared", failure: { kind: "git-failed", detail } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a pattern refusal back with the regular-expression parser's words", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: {
+              kind: "parser-text",
+              parser: "regular-expression",
+              text: "unterminated group",
+            },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a pattern refusal whose words name no parser", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: { kind: "unconverted", text: "unterminated group" },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    {
+      kind: "check-setting-refused",
+      check: "loop-keyword#loops",
+      refusal: { kind: "not-a-text-list", setting: "names" },
+    },
+    {
+      kind: "setting-declaration-refused",
+      check: "banned-forms",
+      refusal: {
+        kind: "kind-disagrees",
+        setting: "names",
+        declared: "pattern-list",
+        implementation: "text-list",
+      },
+    },
+    {
+      kind: "setting-declaration-refused",
+      check: "banned-forms",
+      refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
+    },
+    {
+      kind: "setting-declaration-refused",
+      check: "banned-forms",
+      refusal: { kind: "default-refused", refusal: { kind: "not-a-text-list", setting: "names" } },
+    },
+  ])("reads a setting refusal $refusal.kind back whole", (detail) => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "file-malformed", path: "/repo/rules/banned-forms/piece.json", detail },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses choices on a setting that holds one value", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/banned-forms/piece.json",
+        detail: {
+          kind: "setting-declaration-refused",
+          check: "banned-forms",
+          refusal: { kind: "choices-on-a-list", setting: "mode", settingKind: "value" },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("refuses a malformed file's detail that says where no words came from", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "file-malformed", path: "/repo/hone.config.json", detail: "not JSON" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    { kind: "clause-address-malformed", clause: "CD-1 first" },
+    {
+      kind: "check-address-malformed",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+      check: "loops",
+    },
+    { kind: "check-named-twice", check: "loop-keyword#loops" },
+    {
+      kind: "clause-listed-twice",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "check-without-anchor",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "anchor-without-check",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "clause-of-another-rule-set",
+      clause: { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "first" },
+    },
+  ])("reads the version 1 names' fault $kind back with its data", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: { kind: "version-one-names", faults: [fault] },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each(FIELD_TYPES)("reads back a field that must be of type %s", (type) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            { kind: "field-refused", path: ["clauses", 0], refusal: { kind: "wrong-type", type } },
+          ],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
+    { kind: "text-too-short", minimum: 7 },
+    { kind: "list-too-short", minimum: 7 },
+    { kind: "value-not-allowed", allowed: [1, "none-yet"] },
+  ])("reads a field refused as $kind back with what it should hold", (refusal) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["clauses", 0], refusal }],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a field that must be of a type Hone doesn't name", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0],
+              refusal: { kind: "wrong-type", type: "tuple" },
+            },
+          ],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads an unreadable catalogue back with the failure of the file behind it", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-malformed",
+            path: "/install/rules/version-one-names.json",
+            detail: {
+              kind: "version-one-names",
+              faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
+            },
+          },
+        },
+      },
+    };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
@@ -126,12 +407,23 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it.each(OUTDATED_FORMS)("reads an upgrade needed for the %s back with its path", (outdated) => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "upgrade-needed", path: "/repo/hone.config.json", outdated },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses a kind no shared failure has", () => {
     const failure = { context: "shared", failure: { kind: "engine-exploded" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed.success).toBe(false);
   });
 });
 
@@ -142,7 +434,7 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
+        failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
       },
     };
 
@@ -198,6 +490,6 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed.success).toBe(false);
   });
 });

@@ -4,7 +4,6 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createCachedRuleSetFiles } from "./cached-rule-set-files.ts";
 import type { RuleSetFiles } from "./rule-set-files.ts";
 
@@ -39,12 +38,10 @@ describe("createCachedRuleSetFiles", () => {
   it("reads a discipline id once under each rule set root that holds it", () => {
     const cd14 = createDisciplineId("CD-14");
     assert(cd14.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/install", "/repo/team-rules"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, rules] = roots.value;
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const rules = createAbsoluteRoot("/repo/team-rules");
+    assert(rules.outcome === "ok");
     const discipline = vi
       .fn<RuleSetFiles["discipline"]>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "absent" } })
@@ -58,13 +55,13 @@ describe("createCachedRuleSetFiles", () => {
 
     const reads = [
       files.discipline({
-        ruleSetRoot: installRoot,
-        installRoot: installRoot,
+        ruleSetRoot: installRoot.value,
+        installRoot: installRoot.value,
         discipline: cd14.value,
       }),
       files.discipline({
-        ruleSetRoot: rules,
-        installRoot: installRoot,
+        ruleSetRoot: rules.value,
+        installRoot: installRoot.value,
         discipline: cd14.value,
       }),
     ];

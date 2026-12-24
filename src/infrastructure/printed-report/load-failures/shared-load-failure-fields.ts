@@ -9,9 +9,11 @@ import {
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
-import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
+import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
 
@@ -19,9 +21,9 @@ const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
-const mapCatalogueNotReadToFields = (request: {
-  readonly failure: CatalogueNotRead;
-}): readonly string[] => {
+const mapCatalogueNotReadToFields = (
+  request: UpgradeWording & { readonly failure: CatalogueNotRead },
+): readonly string[] => {
   const { failure } = request;
   switch (failure.reason.reason) {
     case "absent":
@@ -31,7 +33,11 @@ const mapCatalogueNotReadToFields = (request: {
         `the symptom catalogue is missing from this install; reinstall ${TOOL_IDENTITY.packageName}`,
       ];
     case "unreadable":
-      return [failure.kind, failure.path, failure.reason.detail];
+      return [
+        failure.kind,
+        failure.path,
+        ...mapSharedLoadFailureToFields({ ...request, failure: failure.reason.failure }),
+      ];
   }
 };
 
@@ -63,11 +69,15 @@ const mapNameToFields = (request: {
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
   "arguments-invalid": mapDetailToFields,
-  "git-failed": mapDetailToFields,
+  "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "unexpected-error": mapDetailToFields,
   "install-root-unresolvable": ({ failure }) => [failure.kind, failure.url, failure.detail],
   "file-unreadable": mapPathAndDetailToFields,
-  "file-malformed": mapPathAndDetailToFields,
+  "file-malformed": ({ failure }) => [
+    failure.kind,
+    failure.path,
+    mapMalformedDetailToText(failure),
+  ],
   "file-unwritable": mapPathAndDetailToFields,
   "rule-set-invalid": mapPathAndDetailToFields,
   "file-unremovable": ({ failure }) => [
@@ -143,7 +153,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     "this rule set holds both version 1 discipline files and items of this version, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
     ...failure.files,
   ],
-  "symptom-unheld": ({ failure }) => [failure.kind, symptomUnheldText({ failure })],
+  "symptom-unheld": ({ failure }) => [failure.kind, mapSymptomUnheldToText({ failure })],
 };
 
 export const mapSharedLoadFailureToFields = (request: {

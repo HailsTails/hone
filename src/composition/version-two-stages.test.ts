@@ -30,7 +30,6 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
@@ -38,7 +37,6 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
@@ -313,8 +311,6 @@ const REPO = "/repo";
 
 const INSTALL = "/install";
 
-const ROOTS = [REPO, INSTALL] as const;
-
 const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -336,8 +332,23 @@ const createGitListing = (request: { readonly tracked: GitPort["trackedPaths"] }
     .mockReturnValue({ outcome: "ok", value: new Map() }),
 });
 
-const createVersionTwoPorts = (request: { readonly git: GitPort }): VersionTwoPorts => {
-  const recordsFolder = repoPathOf("hone-records");
+const RECORDS_FOLDER = "hone-records";
+
+const CLAIMED_TYPE_PLACE = "hone-records/debt/claimed-type.json";
+
+const CLOCK_FILE = "src/clock.ts";
+
+const CART_FILE = "src/cart.ts";
+
+const BASKET_FILE = "src/basket.ts";
+
+const CHANGED_FILE = "src/a.ts";
+
+const createVersionTwoPorts = (request: {
+  readonly git: GitPort;
+  readonly recordsFolder: RepoPath;
+}): VersionTwoPorts => {
+  const { recordsFolder } = request;
   return {
     fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -356,12 +367,13 @@ const createVersionTwoPorts = (request: { readonly git: GitPort }): VersionTwoPo
   };
 };
 
-const GIT_LISTING_NOTHING = createGitListing({
+const GIT_EMPTY = createGitListing({
   tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
 const createStages = (request: {
   readonly git: GitPort;
+  readonly recordsFolder: RepoPath;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly settingsFile: RepoPath;
@@ -396,21 +408,25 @@ const SETTINGS: NamedSettingsReading = {
 
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const clockFile = repoPathOf("src/clock.ts");
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const clockFile = createRepoPath(CLOCK_FILE);
+    assert(clockFile.outcome === "ok");
+    const claimedTypePlace = createRepoPath(CLAIMED_TYPE_PLACE);
+    assert(claimedTypePlace.outcome === "ok");
     const stage = {
       settings: SETTINGS,
       records: {
         records: [
           {
-            place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+            place: { file: claimedTypePlace.value, index: 0 },
             record: {
               kind: "debt",
               symptom: CLAIMED_TYPE,
               reach: WHOLE_SYMPTOM,
-              file: clockFile,
+              file: clockFile.value,
               holding: { held: "stated" },
             },
           },
@@ -438,19 +454,23 @@ describe("mapEngineStageToEnginesRequest", () => {
 
     const mapped = mapEngineStageToEnginesRequest({
       ports,
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
       stage,
     });
 
     expect(mapped).toEqual({
       ...stage,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       path: ports.path,
       modules: ports.modules,
       engine: ports.namedEngine,
-      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: clockFile }],
+      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: clockFile.value }],
     });
   });
 });
@@ -458,9 +478,10 @@ describe("mapEngineStageToEnginesRequest", () => {
 describe("createCatalogueStages", () => {
   it("reads the settings through the settings sources it is handed, with only the file, path, directory and settings ports", () => {
     const catalogue = createReportCatalogue();
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const ports = {
       fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -479,7 +500,11 @@ describe("createCatalogueStages", () => {
     };
     const stages = createCatalogueStages({
       ports,
-      locations: { repoRoot, installRoot, moduleExtension: ".js" },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".js",
+      },
     });
 
     const settings = stages.settings({ catalogue });
@@ -492,8 +517,8 @@ describe("createCatalogueStages", () => {
       fileText: ports.fileText,
       directory: ports.directory,
       path: ports.path,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".js",
       toolRecordKinds: catalogue.recordKinds,
     });
@@ -508,28 +533,42 @@ describe("createVersionTwoStages", () => {
       ruleSet: TOOL_RULE_SET,
       anchor: { kind: "file" },
       pieceRoot: "/install/pieces",
-      checkSettings: {},
+      settingValues: {},
       settings: {},
     } satisfies Omit<CheckBinding, "edition">;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const clockFile = createRepoPath(CLOCK_FILE);
+    assert(clockFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
     const toolFailed = { kind: "tool-failed", detail: "stopped" } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failure: toolFailed },
+      error: { kind: "runner-failed", mechanism: "walker", failures: [toolFailed] },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const stages = createVersionTwoStages({
-      settingsFile: repoPathOf("hone.config.json"),
-      ports: { ...createVersionTwoPorts({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      settingsFile: settingsFile.value,
+      ports: {
+        ...createVersionTwoPorts({ git: GIT_EMPTY, recordsFolder: recordsFolder.value }),
+        namedEngine: { load },
+      },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
     });
 
     const outcome = await stages.engines({
@@ -540,20 +579,20 @@ describe("createVersionTwoStages", () => {
         conventions: DEFAULT_CONVENTIONS,
       },
       records: { records: [] },
-      tree: { tracked: [repoPathOf("src/clock.ts")], unchecked: [], declaredConfigRoots: [] },
+      tree: { tracked: [clockFile.value], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [check],
     });
     const [first, ...otherRuns] = run.mock.calls;
     assert.isDefined(first);
-    const [{ checks, files }] = first;
+    const [handed] = first;
 
-    expect({ outcome, otherRuns, checks, files }).toEqual({
+    expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
       outcome: {
         outcome: "failed",
         error: {
           context: "engines",
-          failure: { kind: "engine-failed", engine: "walker", failure: toolFailed },
+          failure: { kind: "engine-failed", engine: "walker", failures: [toolFailed] },
         },
       },
       otherRuns: [],
@@ -563,16 +602,20 @@ describe("createVersionTwoStages", () => {
   });
 
   it("fails as a catalogue not read, absent, when the install holds nothing", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
 
     const catalogue = createStages({
-      git: GIT_LISTING_NOTHING,
-      repoRoot,
-      installRoot,
+      recordsFolder: recordsFolder.value,
+      git: GIT_EMPTY,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       settingsFile: settingsFile.value,
     }).catalogue();
 
@@ -591,16 +634,20 @@ describe("createVersionTwoStages", () => {
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
     const catalogue = createReportCatalogue();
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
 
     const settings = createStages({
-      git: GIT_LISTING_NOTHING,
-      repoRoot,
-      installRoot,
+      recordsFolder: recordsFolder.value,
+      git: GIT_EMPTY,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       settingsFile: settingsFile.value,
     }).settings({
       catalogue,
@@ -614,12 +661,18 @@ describe("createVersionTwoStages", () => {
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
     const catalogue = createReportCatalogue();
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const ports = createVersionTwoPorts({
+      git: GIT_EMPTY,
+      recordsFolder: recordsFolder.value,
+    });
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
         outcome: "failed",
@@ -632,8 +685,8 @@ describe("createVersionTwoStages", () => {
       settingsFile: settingsFile.value,
       ports: { ...ports, settingsSourcesOf },
       locations: {
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         moduleExtension: ".ts",
       },
     });
@@ -648,8 +701,8 @@ describe("createVersionTwoStages", () => {
       fileText: ports.fileText,
       directory: ports.directory,
       path: ports.path,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: catalogue.recordKinds,
     });
@@ -660,11 +713,14 @@ describe("createVersionTwoStages", () => {
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
     });
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const recordsReadingOf = vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -677,10 +733,14 @@ describe("createVersionTwoStages", () => {
     const stages = createVersionTwoStages({
       settingsFile: settingsFile.value,
       ports: {
-        ...createVersionTwoPorts({ git: GIT_LISTING_NOTHING }),
+        ...createVersionTwoPorts({ git: GIT_EMPTY, recordsFolder: recordsFolder.value }),
         recordsReader: { recordsReadingOf },
       },
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
     });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
 
@@ -698,15 +758,19 @@ describe("createVersionTwoStages", () => {
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
     });
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const stages = createStages({
-      git: GIT_LISTING_NOTHING,
-      repoRoot,
-      installRoot,
+      recordsFolder: recordsFolder.value,
+      git: GIT_EMPTY,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       settingsFile: settingsFile.value,
     });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
@@ -729,11 +793,14 @@ describe("createVersionTwoStages", () => {
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
     });
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -742,12 +809,19 @@ describe("createVersionTwoStages", () => {
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
-    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({
+      git: GIT_EMPTY,
+      recordsFolder: recordsFolder.value,
+    });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] });
     const stages = createVersionTwoStages({
       settingsFile: settingsFile.value,
       ports: { ...ports, gitTree: { pathsAt } },
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
     });
 
     const reads = stages.reads({ base });
@@ -764,16 +838,19 @@ describe("createVersionTwoStages", () => {
           base: { measured: "yes", placements: [] },
         },
       },
-      pathsAt: [[{ repoRoot, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+      pathsAt: [[{ repoRoot: repoRoot.value, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
     });
   });
 
   it("fails as a git failure when git cannot list the tracked files", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const failing = createGitListing({
       tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
         outcome: "failed",
@@ -782,9 +859,10 @@ describe("createVersionTwoStages", () => {
     });
 
     const tree = createStages({
+      recordsFolder: recordsFolder.value,
       git: failing,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       settingsFile: settingsFile.value,
     }).tree({ settings: SETTINGS });
 
@@ -792,22 +870,29 @@ describe("createVersionTwoStages", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: { kind: "git-failed", detail: "git ls-files: not a repository" },
+        failure: {
+          kind: "git-failed",
+          detail: { kind: "unconverted", text: "git ls-files: not a repository" },
+        },
       },
     });
   });
 
   it("holds a file in a declared fixture folder unchecked, out of the files the engines are given", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const orderFixture = repoPathOf("src/testdata/order.ts");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const orderFixture = createRepoPath("src/testdata/order.ts");
+    assert(orderFixture.outcome === "ok");
     const listing = createGitListing({
       tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
         outcome: "ok",
-        value: [orderFixture],
+        value: [orderFixture.value],
       }),
     });
     const settings: NamedSettingsReading = {
@@ -816,17 +901,19 @@ describe("createVersionTwoStages", () => {
     };
 
     const tree = createStages({
+      recordsFolder: recordsFolder.value,
       git: listing,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       settingsFile: settingsFile.value,
     }).tree({ settings });
 
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
+        tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -834,11 +921,18 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const cartFile = createRepoPath(CART_FILE);
+    assert(cartFile.outcome === "ok");
+    const basketFile = createRepoPath(BASKET_FILE);
+    assert(basketFile.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -851,12 +945,18 @@ describe("createVersionTwoStages", () => {
       outcome: "ok",
       value: { presence: "absent-from-base" },
     });
-    const stages = createStages({ git, repoRoot, installRoot, settingsFile: settingsFile.value });
+    const stages = createStages({
+      git,
+      recordsFolder: recordsFolder.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      settingsFile: settingsFile.value,
+    });
     const reads = stages.reads({ base });
     const pair = {
       check: "claimed-type#unlisted-cast-site",
-      file: repoPathOf("src/cart.ts"),
-      landingFile: repoPathOf("src/basket.ts"),
+      file: cartFile.value,
+      landingFile: basketFile.value,
       ruleSet: "hone",
     } as const;
 
@@ -867,17 +967,30 @@ describe("createVersionTwoStages", () => {
     expect({ landing, asked }).toEqual({
       landing: [],
       asked: [
-        [{ repoRoot, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e", file: "src/basket.ts" }],
+        [
+          {
+            repoRoot: repoRoot.value,
+            commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+            file: "src/basket.ts",
+          },
+        ],
       ],
     });
   });
 
   it("asks git once for the renames since the commit the base measures changes from", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const cart = createRepoPath(CART_FILE);
+    assert(cart.outcome === "ok");
+    const basket = createRepoPath(BASKET_FILE);
+    assert(basket.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -887,33 +1000,40 @@ describe("createVersionTwoStages", () => {
       target: "refs/remotes/origin/HEAD",
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
-    const cart = repoPathOf("src/cart.ts");
-    const basket = repoPathOf("src/basket.ts");
     vi.mocked(git.renamedSince).mockReturnValue({
       outcome: "ok",
-      value: new Map([[cart, { basePath: basket, content: "unchanged" }]]),
+      value: new Map([[cart.value, { basePath: basket.value, content: "unchanged" }]]),
     });
-    const stages = createStages({ git, repoRoot, installRoot, settingsFile: settingsFile.value });
+    const stages = createStages({
+      git,
+      recordsFolder: recordsFolder.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      settingsFile: settingsFile.value,
+    });
     const reads = stages.reads({ base });
 
     const renamed = stages.renamed({ renamedSinceBase: reads.renamed });
 
     expect(renamed).toEqual({
       measured: "yes",
-      renamed: new Map([[cart, { basePath: basket, content: "unchanged" }]]),
+      renamed: new Map([[cart.value, { basePath: basket.value, content: "unchanged" }]]),
     });
     expect(git.renamedSince).toHaveBeenCalledExactlyOnceWith({
-      repoRoot,
+      repoRoot: repoRoot.value,
       since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
     });
   });
 
   it("touches nothing when no record is debt, without asking git", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -929,7 +1049,13 @@ describe("createVersionTwoStages", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    const stages = createStages({ git, repoRoot, installRoot, settingsFile: settingsFile.value });
+    const stages = createStages({
+      git,
+      recordsFolder: recordsFolder.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      settingsFile: settingsFile.value,
+    });
     const reads = stages.reads({ base });
 
     const touched = stages.touched({
@@ -947,11 +1073,18 @@ describe("createVersionTwoStages", () => {
   });
 
   it("measures the files changed since the base revision when a record is debt", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtPlace = createRepoPath(CLAIMED_TYPE_PLACE);
+    assert(debtPlace.outcome === "ok");
+    const changedFile = createRepoPath(CHANGED_FILE);
+    assert(changedFile.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -961,8 +1094,7 @@ describe("createVersionTwoStages", () => {
       target: "refs/remotes/origin/HEAD",
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
-    const changedFile = repoPathOf("src/a.ts");
-    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile] });
+    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile.value] });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", text: "{}" },
@@ -970,12 +1102,12 @@ describe("createVersionTwoStages", () => {
     const records: RecordsReading = {
       records: [
         {
-          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+          place: { file: debtPlace.value, index: 0 },
           record: {
             kind: "debt",
             symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
             reach: WHOLE_SYMPTOM,
-            file: changedFile,
+            file: changedFile.value,
             holding: { held: "stated" },
           },
         },
@@ -984,7 +1116,13 @@ describe("createVersionTwoStages", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    const stages = createStages({ git, repoRoot, installRoot, settingsFile: settingsFile.value });
+    const stages = createStages({
+      git,
+      recordsFolder: recordsFolder.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      settingsFile: settingsFile.value,
+    });
     const reads = stages.reads({ base });
 
     const touched = stages.touched({
@@ -997,16 +1135,23 @@ describe("createVersionTwoStages", () => {
 
     expect(touched).toEqual({
       measured: "yes",
-      paths: new Set([changedFile]),
+      paths: new Set([changedFile.value]),
     });
   });
 
   it("leaves forfeiture to a later change when the base holds no hone.config.json", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtPlace = createRepoPath(CLAIMED_TYPE_PLACE);
+    assert(debtPlace.outcome === "ok");
+    const changedFile = createRepoPath(CHANGED_FILE);
+    assert(changedFile.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -1016,8 +1161,7 @@ describe("createVersionTwoStages", () => {
       target: "refs/remotes/origin/HEAD",
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
-    const changedFile = repoPathOf("src/a.ts");
-    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile] });
+    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile.value] });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },
@@ -1025,12 +1169,12 @@ describe("createVersionTwoStages", () => {
     const records: RecordsReading = {
       records: [
         {
-          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+          place: { file: debtPlace.value, index: 0 },
           record: {
             kind: "debt",
             symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
             reach: WHOLE_SYMPTOM,
-            file: changedFile,
+            file: changedFile.value,
             holding: { held: "stated" },
           },
         },
@@ -1039,7 +1183,13 @@ describe("createVersionTwoStages", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    const stages = createStages({ git, repoRoot, installRoot, settingsFile: settingsFile.value });
+    const stages = createStages({
+      git,
+      recordsFolder: recordsFolder.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      settingsFile: settingsFile.value,
+    });
     const reads = stages.reads({ base });
 
     const touched = stages.touched({
@@ -1054,13 +1204,16 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads whether the base holds the settings file it is handed", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const base: ResolvedBase = {
       measured: "yes",
       commit: baseCommit.value,
@@ -1071,7 +1224,13 @@ describe("createVersionTwoStages", () => {
       outcome: "ok",
       value: { presence: "absent-from-base" },
     });
-    const stages = createStages({ git, repoRoot, installRoot, settingsFile: settingsFile.value });
+    const stages = createStages({
+      git,
+      recordsFolder: recordsFolder.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      settingsFile: settingsFile.value,
+    });
     const reads = stages.reads({ base });
 
     const comparability = reads.comparability();
@@ -1094,14 +1253,17 @@ describe("createVersionTwoStages", () => {
 
 describe("createChildMeasuredStagesOver", () => {
   it("builds the engines stage over the run's locations", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const engines = vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
+      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
     });
     const createEngines = vi
       .fn<
@@ -1110,7 +1272,10 @@ describe("createChildMeasuredStagesOver", () => {
         ) => VersionTwoStages["engines"]
       >()
       .mockReturnValue(engines);
-    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({
+      git: GIT_EMPTY,
+      recordsFolder: recordsFolder.value,
+    });
     const childMeasuredStagesOver = createChildMeasuredStagesOver({
       settingsFile: settingsFile.value,
       createEngines,
@@ -1118,8 +1283,8 @@ describe("createChildMeasuredStagesOver", () => {
     const stages = childMeasuredStagesOver({
       ports,
       locations: {
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         moduleExtension: ".ts",
       },
     });
@@ -1134,23 +1299,26 @@ describe("createChildMeasuredStagesOver", () => {
 
     expect(runs).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
+      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
     });
     expect(createEngines).toHaveBeenCalledExactlyOnceWith({
       path: ports.path,
-      installRoot,
-      repoRoot,
+      installRoot: installRoot.value,
+      repoRoot: repoRoot.value,
       moduleExtension: ".ts",
     });
   });
   it("hands the settings file it is given to the reads of the stages it builds", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const base: ResolvedBase = {
       measured: "yes",
       commit: baseCommit.value,
@@ -1172,8 +1340,12 @@ describe("createChildMeasuredStagesOver", () => {
       createEngines,
     });
     const stages = childMeasuredStagesOver({
-      ports: createVersionTwoPorts({ git }),
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      ports: createVersionTwoPorts({ git, recordsFolder: recordsFolder.value }),
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
     });
     const reads = stages.reads({ base });
 

@@ -14,8 +14,9 @@ import type {
 } from "../../application/ports/records/exception-repository.ts";
 import {
   type DebtPair,
-  debtPairKey,
-  entryPairKey,
+  createDebtPairs,
+  readDebtPair,
+  readEntryDebtPair,
 } from "../../domain/records/discipline-exceptions/debt-pair.ts";
 import type {
   PlacedEntry,
@@ -29,7 +30,7 @@ import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../content-files/absolute-path.ts";
-import { readVersionOneJson } from "../content-files/rule-sets/rule-set-reader.ts";
+import { readVersionOneJson } from "../content-files/rule-sets/rule-set-documents.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import { sortInTextOrder, RECORDS_FILE_EXTENSION } from "./exception-layout-files.ts";
@@ -162,7 +163,10 @@ const createStrayFailure = (request: Pathed & { readonly file: string }): PathLi
   error: {
     kind: "file-malformed",
     path: mapFileToAbsolutePath(request),
-    detail: `is not a records file: ${request.exceptionsFolder} holds only the folders ${KIND_FOLDERS.join(", ")}, each holding one <discipline>${RECORDS_FILE_EXTENSION} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`,
+    detail: {
+      kind: "unconverted",
+      text: `is not a records file: ${request.exceptionsFolder} holds only the folders ${KIND_FOLDERS.join(", ")}, each holding one <discipline>${RECORDS_FILE_EXTENSION} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`,
+    },
   },
 });
 
@@ -239,7 +243,14 @@ const readRecordsDocument = (
   }
   const entries = exceptionEntriesOfDocument({ document: document.value });
   return entries.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "file-malformed", path, detail: entries.error.detail } }
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path,
+          detail: { kind: "unconverted", text: entries.error.detail },
+        },
+      }
     : {
         outcome: "ok",
         value: {
@@ -303,7 +314,11 @@ const readSplitFileEntries = (
       }
     : {
         outcome: "failed",
-        error: { kind: "file-malformed", path: mapFileToAbsolutePath(request), detail: misplaced },
+        error: {
+          kind: "file-malformed",
+          path: mapFileToAbsolutePath(request),
+          detail: { kind: "unconverted", text: misplaced },
+        },
       };
 };
 
@@ -403,7 +418,11 @@ const writeGroup = (
   if (text.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path, detail: text.error.detail },
+      error: {
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: text.error.detail },
+      },
     };
   }
   const folder =
@@ -512,7 +531,11 @@ const writeIndexes = (
   if (text.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path, detail: text.error.detail },
+      error: {
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: text.error.detail },
+      },
     };
   }
   const written = request.fileText.write({ path, text: text.value });
@@ -521,15 +544,16 @@ const writeIndexes = (
     : written;
 };
 
-const heldFileCarveOuts = (request: {
+const mapPairsToHeldCarveOuts = (request: {
   readonly placed: readonly PlacedEntry[];
   readonly pairs: readonly DebtPair[];
 }): readonly PlacedEntry[] => {
-  const removing = new Set(request.pairs.map((pair) => debtPairKey(pair)));
-  return request.placed.filter(({ entry }) => {
-    const key = entryPairKey({ entry });
-    return entry.kind === "file-carve-out" && key !== undefined && removing.has(key);
-  });
+  const removing = createDebtPairs({ pairs: request.pairs });
+  return request.placed.filter(
+    ({ entry }) =>
+      entry.kind === "file-carve-out" &&
+      readEntryDebtPair({ pairs: removing, entry }) !== undefined,
+  );
 };
 
 const removeRecordsFile = (
@@ -575,7 +599,7 @@ const removePairs = (
   if (placed.outcome === "failed") {
     return placed;
   }
-  const held = heldFileCarveOuts({ placed: placed.value, pairs: request.pairs });
+  const held = mapPairsToHeldCarveOuts({ placed: placed.value, pairs: request.pairs });
   const byFile = [...Map.groupBy(held, ({ place }) => place.file)];
   const written = byFile.reduce<Result<void, LoadFailure>>(
     (sofar, [file, entries]) =>
@@ -587,8 +611,14 @@ const removePairs = (
   if (written.outcome === "failed") {
     return written;
   }
-  const heldKeys = new Set(held.flatMap(({ entry }) => entryPairKey({ entry }) ?? []));
-  return { outcome: "ok", value: request.pairs.filter((pair) => heldKeys.has(debtPairKey(pair))) };
+  const requested = createDebtPairs({ pairs: request.pairs });
+  const removed = createDebtPairs({
+    pairs: held.flatMap(({ entry }) => readEntryDebtPair({ pairs: requested, entry }) ?? []),
+  });
+  return {
+    outcome: "ok",
+    value: request.pairs.filter((pair) => readDebtPair({ pairs: removed, pair }) !== undefined),
+  };
 };
 
 const createForeignKeysRefusal = (

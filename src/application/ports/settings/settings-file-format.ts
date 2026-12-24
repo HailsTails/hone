@@ -1,17 +1,51 @@
+import type { LayersObjectForm } from "../../../domain/records/upgrade/layers-mapping.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { DeclaredLayer } from "../../../domain/settings/conventions.ts";
 import type { SettingsFile, SettingsFileFault } from "../../../domain/settings/settings-file.ts";
 
-export type ProjectionKind = "mjs" | "ts";
+type ProjectionKinds = readonly ["mjs", "ts"];
+
+export type ProjectionKind = ProjectionKinds[number];
+
+export const PROJECTION_KINDS: ProjectionKinds = ["mjs", "ts"];
 
 export type VersionTwoSettingsFile = SettingsFile & {
   readonly eslintProjectionKind: ProjectionKind;
   readonly target: string | undefined;
 };
 
+type VersionTwoOnlySetting =
+  | "forfeitureOverrides"
+  | "conventions"
+  | "eslintProjectionKind"
+  | "target";
+
+export type StatedSetting =
+  | "version"
+  | Exclude<keyof VersionTwoSettingsFile, VersionTwoOnlySetting>;
+
+export type LayersObjectFormReading =
+  | { readonly kind: "not-object-form" }
+  | { readonly kind: "malformed"; readonly detail: string }
+  | { readonly kind: "object-form"; readonly layers: LayersObjectForm };
+
 export type SettingsFileFormat = {
   readonly fileOf: (request: {
     readonly document: unknown;
   }) => Result<VersionTwoSettingsFile, SettingsFileFault>;
-  readonly documentOf: (request: { readonly settings: VersionTwoSettingsFile }) => unknown;
-  readonly textOf: (request: { readonly settings: VersionTwoSettingsFile }) => string;
+  readonly mapSettingsToDocument: (request: {
+    readonly settings: VersionTwoSettingsFile;
+    readonly stated: readonly StatedSetting[];
+  }) => unknown;
+  readonly mapDocumentToText: (request: {
+    readonly document: unknown;
+    readonly layoutText: string;
+  }) => string;
+  readonly readLayersObjectForm: (request: {
+    readonly document: unknown;
+  }) => LayersObjectFormReading;
+  readonly mapLayersToDocument: (request: {
+    readonly document: unknown;
+    readonly layers: readonly DeclaredLayer[];
+  }) => unknown;
 };

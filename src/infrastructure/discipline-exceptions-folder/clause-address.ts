@@ -1,18 +1,22 @@
 import { z } from "zod";
 
 import type { ClauseAddress, ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET, clauseAddressPartsOf } from "../../domain/rule-set/clause-address.ts";
+import {
+  CLAUSE_ADDRESS_FORM,
+  TOOL_RULE_SET,
+  clauseAddressPartsOf,
+} from "../../domain/rule-set/clause-address.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
-  teamRuleSetSchema,
+  ruleSetIdentitySchema,
 } from "../hone-config-file/identifiers.ts";
 
 export const isToolRuleSetEqual: Equal<typeof TOOL_RULE_SET, ToolRuleSet> = true;
 
 export const clauseAddressObjectSchema = z.object({
-  ruleSet: z.union([z.literal(TOOL_RULE_SET), teamRuleSetSchema]),
+  ruleSet: ruleSetIdentitySchema,
   discipline: disciplineIdSchema,
   clause: clauseIdSchema,
 });
@@ -29,7 +33,7 @@ export const clauseAddressSchema = z
     if (parts === "not-a-clause-address") {
       context.addIssue({
         code: "custom",
-        message: "is not a clause address of the form [<ruleSet>/]<discipline>#<clause>",
+        message: `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
       });
       return z.NEVER;
     }

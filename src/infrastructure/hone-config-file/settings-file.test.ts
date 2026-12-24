@@ -1,17 +1,20 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { VersionTwoSettingsFile } from "../../application/ports/settings/settings-file-format.ts";
+import {
+  PROJECTION_KINDS,
+  type VersionTwoSettingsFile,
+} from "../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
-import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
-import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
-import { mapDocumentToSettingsFile, settingsTextOf, settingsWireOf } from "./settings-file.ts";
-
-const RULE_SET_NAMES = ["team", "local"] as const;
+import {
+  mapDocumentToSettingsFile,
+  mapDocumentToSettingsText,
+  mapSettingsToDocument,
+  SETTINGS_FILE_FORMAT,
+} from "./settings-file.ts";
 
 const SMALLEST_DOCUMENT = { version: 2, ruleSets: {}, checks: {} };
 
@@ -41,11 +44,7 @@ describe("mapDocumentToSettingsFile", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly document: ReadonlyJsonValue;
-    readonly file: VersionTwoSettingsFile;
-  }>([
+  it.each([
     {
       name: "the forfeiture",
       document: { version: 2, ruleSets: {}, checks: {}, forfeiture: "elsewhere" },
@@ -142,24 +141,25 @@ describe("mapDocumentToSettingsFile", () => {
       },
     },
     {
-      name: "the explicit mjs projection kind",
-      document: { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "mjs" },
-      file: SMALLEST_FILE,
-    },
-    {
       name: "the target",
       document: { version: 2, ruleSets: {}, checks: {}, target: "origin/main" },
       file: { ...SMALLEST_FILE, target: "origin/main" },
     },
-    {
-      name: "the ts projection kind",
-      document: { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "ts" },
-      file: { ...SMALLEST_FILE, eslintProjectionKind: "ts" },
-    },
-  ])("reads $name", ({ document, file }) => {
+  ] as const)("reads $name", ({ document, file }) => {
     const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: file });
+  });
+
+  it.each(PROJECTION_KINDS)("reads the %s projection kind", (kind) => {
+    const document = { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: kind };
+
+    const read = mapDocumentToSettingsFile({ document });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { ...SMALLEST_FILE, eslintProjectionKind: kind },
+    });
   });
 
   it.each([
@@ -285,10 +285,11 @@ describe("mapDocumentToSettingsFile", () => {
   ] as const)("reads $name", ({ document, path, fileAt }) => {
     const built = createRepoPath(path);
     assert(built.outcome === "ok");
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-    const expected = fileAt({ path: built.value, team, local });
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const expected = fileAt({ path: built.value, team: team.value, local: local.value });
 
     const read = mapDocumentToSettingsFile({ document });
 
@@ -325,11 +326,15 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         conventions: {
-          conventions: { generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }] },
+          conventions: {
+            ...DEFAULT_CONVENTIONS,
+            generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
+          },
           declared: ["generated"],
         },
       },
@@ -344,11 +349,13 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         conventions: {
           conventions: {
+            ...DEFAULT_CONVENTIONS,
             layers: [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: [] }],
           },
           declared: ["layers"],
@@ -377,11 +384,13 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         conventions: {
           conventions: {
+            ...DEFAULT_CONVENTIONS,
             testFiles: {
               suffixes: ["spec"],
               folders: ["__tests__"],
@@ -404,9 +413,10 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         checkSettings: [
           {
             address: { ruleSet: "hone", check: "untracked-escape#directive-pointers" },
@@ -417,45 +427,14 @@ describe("mapDocumentToSettingsFile", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly document: ReadonlyJsonValue;
-    readonly fault: SettingsFileFault;
-  }>([
+  it.each([
     {
-      name: "the reason-only option, which version 2 does not have",
-      document: { ...SMALLEST_DOCUMENT, fileExceptionWhyChains: "optional" },
+      name: "keys from an earlier version, refused like any other",
+      document: { ...SMALLEST_DOCUMENT, clauses: {}, assessment: {} },
       fault: {
         kind: "malformed",
         detail:
-          '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
-      },
-    },
-    {
-      name: "version 1's clauses, which version 2 calls checks",
-      document: { ...SMALLEST_DOCUMENT, clauses: {} },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "clauses" is "checks" in version 2, addressed <symptom>#<check>\n  → at clauses',
-      },
-    },
-    {
-      name: "version 1's clauseSettings, which version 2 calls checkSettings",
-      document: { ...SMALLEST_DOCUMENT, clauseSettings: {} },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "clauseSettings" is "checkSettings" in version 2, addressed <symptom>#<check>\n  → at clauseSettings',
-      },
-    },
-    {
-      name: "version 1's assessment, whose forfeiture is a top-level key in version 2",
-      document: { ...SMALLEST_DOCUMENT, assessment: { forfeiture: "elsewhere" } },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "assessment" is "forfeiture" in version 2, at the top level\n  → at assessment',
+          '✖ not a settings key: "clauses", "assessment"; hone upgrade rewrites a settings file from an earlier version',
       },
     },
     {
@@ -476,7 +455,11 @@ describe("mapDocumentToSettingsFile", () => {
     {
       name: "a key the file does not define",
       document: { ...SMALLEST_DOCUMENT, numbers: [] },
-      fault: { kind: "malformed", detail: '✖ Unrecognized key: "numbers"' },
+      fault: {
+        kind: "malformed",
+        detail:
+          '✖ not a settings key: "numbers"; hone upgrade rewrites a settings file from an earlier version',
+      },
     },
     {
       name: "a version other than 2",
@@ -534,7 +517,7 @@ describe("mapDocumentToSettingsFile", () => {
       fault: {
         kind: "malformed",
         detail:
-          '✖ Invalid option: expected one of "full"|"actionable"|"counts"|"verdict-only"\n  → at reportOutput',
+          '✖ Invalid option: expected one of "full"|"actionable"|"actionable-with-counts"|"counts"|"verdict-only"\n  → at reportOutput',
       },
     },
     {
@@ -550,20 +533,17 @@ describe("mapDocumentToSettingsFile", () => {
       },
     },
     {
-      name: "version 1's conventions key, whose generated is a top-level key in version 2",
-      document: {
-        ...SMALLEST_DOCUMENT,
-        conventions: { generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }] },
-      },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "conventions" is gone in version 2; its "generated" is a top-level key\n  → at conventions',
-      },
-    },
-    {
       name: "a rule set named as Hone's own",
       document: { ...SMALLEST_DOCUMENT, ruleSets: { "hone-team": "tools/team" } },
+      fault: { kind: "reserved-rule-set-name", name: "hone-team" },
+    },
+    {
+      name: "a rule set named as Hone's own, before the check addresses that name it",
+      document: {
+        ...SMALLEST_DOCUMENT,
+        ruleSets: { "hone-team": "tools/team" },
+        checks: { "hone-team/loop-keyword#loop-statement": "walker" },
+      },
       fault: { kind: "reserved-rule-set-name", name: "hone-team" },
     },
     {
@@ -576,20 +556,12 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, ruleSets: { team: "tools/team", "team-web": "tools/web" } },
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
-  ])("refuses $name", ({ document, fault }) => {
+  ] as const)("refuses $name", ({ document, fault }) => {
     const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "failed", error: fault });
   });
 });
-
-const FULL_FILE_PATHS = [
-  "vendor",
-  "tools/hone-rules",
-  "web",
-  "src/domain",
-  "src/adapters",
-] as const;
 
 const createFullSettings = (request: {
   readonly team: RuleSetName;
@@ -673,44 +645,9 @@ const createFullSettings = (request: {
   },
 });
 
-const createUnsortedFile = (request: {
-  readonly team: RuleSetName;
-  readonly local: RuleSetName;
-  readonly teamRules: RepoPath;
-}): VersionTwoSettingsFile => ({
-  ...SMALLEST_FILE,
-  ruleSets: [
-    { name: request.team, location: { location: "folder", path: request.teamRules } },
-    { name: request.local, location: { location: "repo-root" } },
-  ],
-  checks: [
-    {
-      address: { ruleSet: "hone", check: "loop-keyword#loop-statement" },
-      state: { state: "not-adopted" },
-    },
-    {
-      address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
-      state: { state: "run", engine: "walker" },
-    },
-  ],
-});
-
-const UNSORTED_TEXT = `{
-  "version": 2,
-  "ruleSets": {
-    "local": ".",
-    "team": "tools/hone-rules"
-  },
-  "checks": {
-    "date-used-directly#clock-sources": "walker",
-    "loop-keyword#loop-statement": "not-adopted"
-  }
-}
-`;
-
-describe("settingsWireOf", () => {
+describe("mapSettingsToDocument", () => {
   it("writes only the version, the rule sets and the checks for the smallest file, every default left out", () => {
-    const wire = settingsWireOf({ settings: SMALLEST_FILE });
+    const wire = mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [] });
 
     expect(wire).toEqual({
       version: 2,
@@ -720,15 +657,31 @@ describe("settingsWireOf", () => {
   });
 
   it("writes every field of a full settings file", () => {
-    const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [vendor, teamRules, web, domain, adapters] = built.value;
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-    const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const teamRules = createRepoPath("tools/hone-rules");
+    assert(teamRules.outcome === "ok");
+    const web = createRepoPath("web");
+    assert(web.outcome === "ok");
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const adapters = createRepoPath("src/adapters");
+    assert(adapters.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const fullFile = createFullSettings({
+      team: team.value,
+      local: local.value,
+      vendor: vendor.value,
+      teamRules: teamRules.value,
+      web: web.value,
+      domain: domain.value,
+      adapters: adapters.value,
+    });
 
-    const wire = settingsWireOf({ settings: fullFile });
+    const wire = mapSettingsToDocument({ settings: fullFile, stated: [] });
 
     expect(wire).toEqual({
       version: 2,
@@ -772,15 +725,33 @@ describe("settingsWireOf", () => {
   });
 
   it("is read back by mapDocumentToSettingsFile as the same full settings file", () => {
-    const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [vendor, teamRules, web, domain, adapters] = built.value;
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-    const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const teamRules = createRepoPath("tools/hone-rules");
+    assert(teamRules.outcome === "ok");
+    const web = createRepoPath("web");
+    assert(web.outcome === "ok");
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const adapters = createRepoPath("src/adapters");
+    assert(adapters.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const fullFile = createFullSettings({
+      team: team.value,
+      local: local.value,
+      vendor: vendor.value,
+      teamRules: teamRules.value,
+      web: web.value,
+      domain: domain.value,
+      adapters: adapters.value,
+    });
 
-    const read = mapDocumentToSettingsFile({ document: settingsWireOf({ settings: fullFile }) });
+    const read = mapDocumentToSettingsFile({
+      document: mapSettingsToDocument({ settings: fullFile, stated: [] }),
+    });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -790,7 +761,7 @@ describe("settingsWireOf", () => {
 
   it("is read back by mapDocumentToSettingsFile as the same smallest settings file", () => {
     const read = mapDocumentToSettingsFile({
-      document: settingsWireOf({ settings: SMALLEST_FILE }),
+      document: mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [] }),
     });
 
     expect(read).toEqual({
@@ -798,20 +769,182 @@ describe("settingsWireOf", () => {
       value: SMALLEST_FILE,
     });
   });
-});
-
-describe("settingsTextOf", () => {
-  it("writes rule sets and checks in key order, indented by two spaces, with a closing newline", () => {
-    const teamRules = createRepoPath("tools/hone-rules");
-    assert(teamRules.outcome === "ok");
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-
-    const text = settingsTextOf({
-      settings: createUnsortedFile({ team, local, teamRules: teamRules.value }),
+  it("writes a setting the team stated even where it holds the default", () => {
+    const wire = mapSettingsToDocument({
+      settings: SMALLEST_FILE,
+      stated: ["forfeiture", "reportOutput", "checkEditions"],
     });
 
-    expect(text).toBe(UNSORTED_TEXT);
+    expect(wire).toEqual({
+      version: 2,
+      ruleSets: {},
+      checks: {},
+      forfeiture: "this-run",
+      reportOutput: "full",
+      checkEditions: "pinned",
+    });
+  });
+
+  it.each([
+    { stated: "forfeiture", written: { forfeiture: "this-run" } },
+    { stated: "reportOutput", written: { reportOutput: "full" } },
+    { stated: "checkEditions", written: { checkEditions: "pinned" } },
+    { stated: "exclude", written: { exclude: [] } },
+    { stated: "eslintConfigRoots", written: { eslintConfigRoots: [] } },
+    { stated: "checkSettings", written: { checkSettings: {} } },
+  ] as const)("writes only $stated when only $stated is stated", ({ stated, written }) => {
+    const wire = mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [stated] });
+
+    expect(wire).toStrictEqual({ version: 2, ruleSets: {}, checks: {}, ...written });
+  });
+
+  it("keeps the order the rule sets and checks are given in", () => {
+    const teamRules = createRepoPath("tools/hone-rules");
+    assert(teamRules.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const unsortedFile: VersionTwoSettingsFile = {
+      ...SMALLEST_FILE,
+      ruleSets: [
+        { name: team.value, location: { location: "folder", path: teamRules.value } },
+        { name: local.value, location: { location: "repo-root" } },
+      ],
+      checks: [
+        {
+          address: { ruleSet: "hone", check: "loop-keyword#loop-statement" },
+          state: { state: "not-adopted" },
+        },
+        {
+          address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
+          state: { state: "run", engine: "walker" },
+        },
+      ],
+    };
+    const givenOrderText = `{
+  "version": 2,
+  "ruleSets": {
+    "team": "tools/hone-rules",
+    "local": "."
+  },
+  "checks": {
+    "loop-keyword#loop-statement": "not-adopted",
+    "date-used-directly#clock-sources": "walker"
+  }
+}
+`;
+
+    const text = mapDocumentToSettingsText({
+      document: mapSettingsToDocument({ settings: unsortedFile, stated: [] }),
+      layoutText: givenOrderText,
+    });
+
+    expect(text).toBe(givenOrderText);
+  });
+
+  it("writes the settings the team stated in the team's order, then the rest", () => {
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const givenOrderText = `{
+  "checkEditions": "pinned",
+  "checks": {},
+  "version": 2,
+  "ruleSets": {},
+  "exclude": [
+    "vendor"
+  ]
+}
+`;
+
+    const text = mapDocumentToSettingsText({
+      document: mapSettingsToDocument({
+        settings: { ...SMALLEST_FILE, exclude: [vendor.value] },
+        stated: ["checkEditions", "checks", "version"],
+      }),
+      layoutText: givenOrderText,
+    });
+
+    expect(text).toBe(givenOrderText);
+  });
+});
+
+describe("mapDocumentToSettingsText", () => {
+  it("writes a team's four-space, CRLF file back as it was: stated defaults, key order and list order kept", () => {
+    const layoutText =
+      '{\r\n    "version": 2,\r\n    "checks": {\r\n        "loop-keyword#loop-statement": "walker",\r\n        "date-used-directly#clock-sources": "walker"\r\n    },\r\n    "ruleSets": {\r\n        "team": "tools/hone-rules"\r\n    },\r\n    "forfeiture": "this-run",\r\n    "exclude": [\r\n        "vendor",\r\n        "build"\r\n    ]\r\n}\r\n';
+    const document = {
+      version: 2,
+      checks: {
+        "loop-keyword#loop-statement": "walker",
+        "date-used-directly#clock-sources": "walker",
+      },
+      ruleSets: { team: "tools/hone-rules" },
+      forfeiture: "this-run",
+      exclude: ["vendor", "build"],
+    };
+
+    const text = mapDocumentToSettingsText({ document, layoutText });
+
+    expect(text).toBe(layoutText);
+  });
+
+  it.each([
+    {
+      layout: "tab indentation with no closing line ending",
+      layoutText: '{\n\t"version": 1\n}',
+      written: '{\n\t"version": 2\n}',
+    },
+    {
+      layout: "one line, which states no indentation",
+      layoutText: '{ "version": 1 }\n',
+      written: '{\n  "version": 2\n}\n',
+    },
+  ])("writes in the layout of $layout", ({ layoutText, written }) => {
+    const document = { version: 2 };
+
+    const text = mapDocumentToSettingsText({ document, layoutText });
+
+    expect(text).toBe(written);
+  });
+});
+
+describe("SETTINGS_FILE_FORMAT", () => {
+  it("reads layers in their earlier object form from the settings document", () => {
+    const document = { version: 2, layers: { domain: ["src/domain"] } };
+
+    const reading = SETTINGS_FILE_FORMAT.readLayersObjectForm({ document });
+
+    expect(reading).toEqual({ kind: "object-form", layers: { domain: ["src/domain"] } });
+  });
+
+  it("puts the listed layers in the settings document in place of the object form", () => {
+    const document = { version: 2, layers: { domain: ["src/domain"] } };
+
+    const mapped = SETTINGS_FILE_FORMAT.mapLayersToDocument({
+      document,
+      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+    });
+
+    expect(mapped).toStrictEqual({
+      version: 2,
+      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+    });
+  });
+
+  it("writes the listed layers where the object form stood, in the file's own key order", () => {
+    const mapped = SETTINGS_FILE_FORMAT.mapLayersToDocument({
+      document: { checks: {}, layers: { domain: ["src/domain"] }, version: 2 },
+      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+    });
+
+    const written = SETTINGS_FILE_FORMAT.mapDocumentToText({
+      document: mapped,
+      layoutText: "{}\n",
+    });
+
+    expect(written).toBe(
+      '{\n  "checks": {},\n  "layers": [\n    {\n      "name": "domain",\n      "role": "domain",\n      "folders": [\n        "src/domain"\n      ]\n    }\n  ],\n  "version": 2\n}\n',
+    );
   });
 });

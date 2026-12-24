@@ -10,6 +10,7 @@ import {
   mapManifestToDependencyPins,
   mapPinsToPublishedRanges,
 } from "../packaging/published-manifest/published-manifest.ts";
+import type { CommandRunPort, ProofCommand } from "./command-run-port.ts";
 import {
   type CommandScript,
   consumerSettingsOf,
@@ -26,7 +27,7 @@ import {
   type StepRun,
   toolchainPinsOf,
 } from "./install-proof-plan.ts";
-import type { CommandRunPort, ProofCommand, ScratchFilesPort } from "./install-proof-ports.ts";
+import type { ScratchFilesPort } from "./install-proof-ports.ts";
 import type { InstallProofReadsPort } from "./install-proof-reads-port.ts";
 
 export type InstallProofRequest = {

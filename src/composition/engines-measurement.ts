@@ -40,7 +40,13 @@ const measureInProcess = async (request: {
       engines: stages.engines,
       tree: () => ({
         outcome: "ok",
-        value: { tree, nestedRepositories: [], unmatchedExcludes: [], fixtureFiles: [] },
+        value: {
+          tree,
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+          unmatchedFixtures: [],
+          fixtureFiles: [],
+        },
       }),
     },
   });

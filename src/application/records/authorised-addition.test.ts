@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
@@ -17,15 +16,13 @@ const WHYS: AuthoriseRequest["whys"] = [
 
 describe("the record a person's authorise arguments state", () => {
   it("states the entry for the symptom's authorised-locations file, its why chain as given", () => {
-    const paths = everyOk({
-      entries: ["hone-records", "src/adapters/webhook.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("src/adapters/webhook.ts");
+    assert(file.outcome === "ok");
     const request: AuthoriseRequest = {
       answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
-      file,
+      file: file.value,
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
       whys: WHYS,
@@ -35,7 +32,7 @@ describe("the record a person's authorise arguments state", () => {
       owner: "capture 01a0b421",
     };
 
-    const addition = createAuthorisedAddition({ request, recordsFolder });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "ok",
@@ -59,15 +56,13 @@ describe("the record a person's authorise arguments state", () => {
   });
 
   it("files the entry under the records folder it is given", () => {
-    const paths = everyOk({
-      entries: ["config/records", "src/adapters/webhook.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook] = paths.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const webhook = createRepoPath("src/adapters/webhook.ts");
+    assert(webhook.outcome === "ok");
     const request: AuthoriseRequest = {
       answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
-      file: webhook,
+      file: webhook.value,
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
       whys: WHYS,
@@ -77,7 +72,7 @@ describe("the record a person's authorise arguments state", () => {
       owner: "capture 01a0b421",
     };
 
-    const addition = createAuthorisedAddition({ request, recordsFolder });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     assert(addition.outcome === "ok");
     expect(addition.value.file).toBe("config/records/authorised-locations/claimed-type.json");
@@ -86,15 +81,13 @@ describe("the record a person's authorise arguments state", () => {
   it("states a team's outside party and files it in the team's folder", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone-records", "src/adapters/schemas.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("src/adapters/schemas.ts");
+    assert(file.outcome === "ok");
     const request: AuthoriseRequest = {
       answers: { ruleSet: { name: acme.value }, name: "outside-import" },
-      file,
+      file: file.value,
       outsideParty: "zod",
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
@@ -105,7 +98,7 @@ describe("the record a person's authorise arguments state", () => {
       owner: "capture 01a0b421",
     };
 
-    const addition = createAuthorisedAddition({ request, recordsFolder });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "ok",
@@ -130,15 +123,13 @@ describe("the record a person's authorise arguments state", () => {
   });
 
   it("states the target type a cast location binds", () => {
-    const paths = everyOk({
-      entries: ["hone-records", "src/adapters/webhook.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("src/adapters/webhook.ts");
+    assert(file.outcome === "ok");
     const request: AuthoriseRequest = {
       answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#unlisted-cast-site" },
-      file,
+      file: file.value,
       targetType: "Event",
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
@@ -149,7 +140,7 @@ describe("the record a person's authorise arguments state", () => {
       owner: "capture 01a0b421",
     };
 
-    const addition = createAuthorisedAddition({ request, recordsFolder });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "ok",
@@ -173,16 +164,15 @@ describe("the record a person's authorise arguments state", () => {
     });
   });
 
-  it("refuses a symptom whose name cannot name a records file", () => {
-    const paths = everyOk({
-      entries: ["hone-records", "src/adapters/webhook.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+  it("states the flagged names a location binds", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("src/adapters/webhook.ts");
+    assert(file.outcome === "ok");
     const request: AuthoriseRequest = {
-      answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },
-      file,
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#unlisted-cast-site" },
+      file: file.value,
+      flaggedNames: ["GIT_DIR", "PATH"],
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
       whys: WHYS,
@@ -192,7 +182,48 @@ describe("the record a person's authorise arguments state", () => {
       owner: "capture 01a0b421",
     };
 
-    const addition = createAuthorisedAddition({ request, recordsFolder });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
+
+    expect(addition).toEqual({
+      outcome: "ok",
+      value: {
+        file: "hone-records/authorised-locations/claimed-type.json",
+        entry: {
+          answers: "claimed-type#unlisted-cast-site",
+          file: "src/adapters/webhook.ts",
+          flaggedNames: ["GIT_DIR", "PATH"],
+          case: "gives-a-value-its-type",
+          owes: "declared-not-asserted",
+          whyChain: {
+            whys: WHYS,
+            rootCause: "The root.",
+            rootEvidence: "`git grep root` shows src/root.ts:9",
+            readback: "The root, therefore five.",
+            owner: "capture 01a0b421",
+          },
+        },
+      },
+    });
+  });
+
+  it("refuses a symptom whose name cannot name a records file", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("src/adapters/webhook.ts");
+    assert(file.outcome === "ok");
+    const request: AuthoriseRequest = {
+      answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },
+      file: file.value,
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+      whys: WHYS,
+      rootCause: "The root.",
+      rootEvidence: "`git grep root` shows src/root.ts:9",
+      readback: "The root, therefore five.",
+      owner: "capture 01a0b421",
+    };
+
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "failed",

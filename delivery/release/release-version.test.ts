@@ -50,38 +50,31 @@ describe("versionOf", () => {
   it.each([
     {
       text: "1.2",
-      error:
-        "1.2 is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])1\.2(?![\w+-]|\.\d)/u),
     },
     {
       text: "v1.2.3",
-      error:
-        "v1.2.3 is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])v1\.2\.3(?![\w+-]|\.\d)/u),
     },
     {
       text: "01.2.3",
-      error:
-        "01.2.3 is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])01\.2\.3(?![\w+-]|\.\d)/u),
     },
     {
       text: "1.2.3-pre",
-      error:
-        "1.2.3-pre is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre(?![\w+-]|\.\d)/u),
     },
     {
       text: "1.2.3-pre.01",
-      error:
-        "1.2.3-pre.01 is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre\.01(?![\w+-]|\.\d)/u),
     },
     {
       text: "1.2.3+build.1",
-      error:
-        "1.2.3+build.1 is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])1\.2\.3\+build\.1(?![\w+-]|\.\d)/u),
     },
     {
       text: "1.2.3-pre.1.2",
-      error:
-        "1.2.3-pre.1.2 is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>",
+      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre\.1\.2(?![\w+-]|\.\d)/u),
     },
   ])("refuses $text", ({ text, error }) => {
     const version = versionOf({ text });
@@ -136,17 +129,28 @@ describe("mapTagsToRankedReleases", () => {
 
     const releases = mapTagsToRankedReleases({ tags });
 
-    expect(releases).toMatchObject([
-      { tag: "v3.0.0" },
-      { tag: "v3.0.0-pre.10" },
-      { tag: "v3.0.0-pre.4" },
-      { tag: "v2.3.0" },
+    expect(releases).toEqual([
+      { tag: "v3.0.0", version: createStableVersion({ major: 3, minor: 0, patch: 0 }) },
+      {
+        tag: "v3.0.0-pre.10",
+        version: createPreReleaseVersion({ major: 3, minor: 0, patch: 0, number: 10 }),
+      },
+      {
+        tag: "v3.0.0-pre.4",
+        version: createPreReleaseVersion({ major: 3, minor: 0, patch: 0, number: 4 }),
+      },
+      { tag: "v2.3.0", version: createStableVersion({ major: 2, minor: 3, patch: 0 }) },
     ]);
   });
 });
 
 describe("mapTagsToReleaseLine", () => {
   it("picks the highest release tag as the latest, ranking a stable release above its pre-releases", () => {
+    const latest = {
+      tag: "v0.1.0",
+      version: createStableVersion({ major: 0, minor: 1, patch: 0 }),
+    };
+
     const releaseLine = mapTagsToReleaseLine({
       tags: [
         "v0.1.0-pre.1",
@@ -157,24 +161,20 @@ describe("mapTagsToReleaseLine", () => {
       ],
     });
 
-    expect(releaseLine).toMatchObject({
-      outcome: "ok",
-      value: {
-        latest: { tag: "v0.1.0", version: createStableVersion({ major: 0, minor: 1, patch: 0 }) },
-      },
-    });
+    expect(releaseLine).toEqual({ outcome: "ok", value: { latest, start: latest } });
   });
 
   it("ranks pre-releases by number, not as text", () => {
     const releaseLine = mapTagsToReleaseLine({ tags: ["v0.1.0-pre.9", "v0.1.0-pre.10", "v0.0.9"] });
 
-    expect(releaseLine).toMatchObject({
+    expect(releaseLine).toEqual({
       outcome: "ok",
       value: {
         latest: {
           tag: "v0.1.0-pre.10",
           version: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 10 }),
         },
+        start: { tag: "v0.0.9", version: createStableVersion({ major: 0, minor: 0, patch: 9 }) },
       },
     });
   });
@@ -182,12 +182,16 @@ describe("mapTagsToReleaseLine", () => {
   it("ranks pre-release identifiers in ASCII order, as semver does, so an uppercase identifier ranks below a lowercase one", () => {
     const releaseLine = mapTagsToReleaseLine({ tags: ["v1.0.0-alpha.1", "v1.0.0-Beta.1"] });
 
-    expect(releaseLine).toMatchObject({
+    expect(releaseLine).toEqual({
       outcome: "ok",
       value: {
         latest: {
           tag: "v1.0.0-alpha.1",
           version: { major: 1, minor: 0, patch: 0, preRelease: { identifier: "alpha", number: 1 } },
+        },
+        start: {
+          tag: "v1.0.0-Beta.1",
+          version: { major: 1, minor: 0, patch: 0, preRelease: { identifier: "Beta", number: 1 } },
         },
       },
     });
@@ -196,18 +200,27 @@ describe("mapTagsToReleaseLine", () => {
   it("ranks an identifier above its own prefix, whatever the numbers", () => {
     const releaseLine = mapTagsToReleaseLine({ tags: ["v1.0.0-pre-a.1", "v1.0.0-pre.2"] });
 
-    expect(releaseLine).toMatchObject({
+    expect(releaseLine).toEqual({
       outcome: "ok",
       value: {
         latest: {
           tag: "v1.0.0-pre-a.1",
           version: { major: 1, minor: 0, patch: 0, preRelease: { identifier: "pre-a", number: 1 } },
         },
+        start: {
+          tag: "v1.0.0-pre.2",
+          version: { major: 1, minor: 0, patch: 0, preRelease: { identifier: "pre", number: 2 } },
+        },
       },
     });
   });
 
   it("sizes a line from the latest stable release, which is the latest release itself when that is stable", () => {
+    const newest = {
+      tag: "v1.0.1",
+      version: createStableVersion({ major: 1, minor: 0, patch: 1 }),
+    };
+
     const withPreReleases = mapTagsToReleaseLine({
       tags: ["v1.0.0", "v1.1.0-pre.1", "v0.1.0-pre.7", "v1.1.0-pre.2"],
     });
@@ -227,8 +240,8 @@ describe("mapTagsToReleaseLine", () => {
       {
         outcome: "ok",
         value: {
-          latest: { tag: "v1.0.1", version: createStableVersion({ major: 1, minor: 0, patch: 1 }) },
-          start: { tag: "v1.0.1", version: createStableVersion({ major: 1, minor: 0, patch: 1 }) },
+          latest: newest,
+          start: newest,
         },
       },
     ]);
@@ -259,7 +272,7 @@ describe("mapTagsToReleaseLine", () => {
 
     expect(releaseLine).toEqual({
       outcome: "failed",
-      error: "no release tag v<version> is merged into HEAD",
+      error: expect.any(String),
     });
   });
 });

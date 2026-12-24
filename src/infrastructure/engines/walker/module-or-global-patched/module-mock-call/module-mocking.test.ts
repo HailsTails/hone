@@ -5,7 +5,6 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -34,7 +33,7 @@ const BINDING = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-26",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "module-mocking.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -60,7 +59,7 @@ describe("Existing literal module-mock observations", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -83,9 +82,9 @@ describe("Existing literal module-mock observations", () => {
 
     const preparedFile = prepared.value.createFileCheck({ file, readText });
 
-    expect(preparedFile).toMatchObject({
+    expect(preparedFile).toEqual({
       outcome: "ok",
-      value: { kind: "syntax" },
+      value: { kind: "syntax", createObservers: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
   });
@@ -93,7 +92,7 @@ describe("Existing literal module-mock observations", () => {
   it("skips a file without a read when it has no bindings", () => {
     const file = repoPathSchema.parse(FILE);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [],
       repository: {
         files: [file],
@@ -126,7 +125,7 @@ describe("Existing literal module-mock observations", () => {
       "vi.mock('module');\nvi.mock();\nconst marker = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -191,7 +190,7 @@ describe("Existing literal module-mock observations", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: firstEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
 
     const finished = prepared.value.readHits();
@@ -214,7 +213,7 @@ describe("Existing literal module-mock observations", () => {
     const source = "const vi = local;\nvi.mock('module');\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -261,7 +260,7 @@ describe("Existing literal module-mock observations", () => {
       "jest.mock('module');\nvitest.mock('module');\nvi['mock']('module');\nvi.doMock('module');\nvi.fn(() => 1);\nmock.mockImplementation(() => 1);\nvi.mock;\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -318,7 +317,7 @@ describe("Global patches in edition 2", () => {
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: rowEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -360,7 +359,7 @@ describe("Global patches in edition 2", () => {
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: secondEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -419,7 +418,7 @@ describe("Global patches in edition 2", () => {
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: rowEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -443,71 +442,115 @@ describe("Global patches in edition 2", () => {
   });
 });
 
-it.each<{
-  readonly edition: WrittenEdition;
-  readonly hits: readonly { readonly anchor: Pick<Anchor, "line"> }[];
-}>([
-  { edition: "1", hits: [{ anchor: { line: 1 } }] },
-  { edition: "2", hits: [{ anchor: { line: 1 } }] },
+it.each([
+  {
+    edition: "1",
+    hits: [
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.mock('./store'); jest.mock('./store'); jest.doMock('./store'); jest.unstable_…",
+      },
+    ],
+  },
+  {
+    edition: "2",
+    hits: [
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.mock('./store'); jest.mock('./store'); jest.doMock('./store'); jest.unstable_…",
+      },
+    ],
+  },
   {
     edition: "3",
     hits: [
-      { anchor: { line: 1 } },
-      { anchor: { line: 2 } },
-      { anchor: { line: 3 } },
-      { anchor: { line: 4 } },
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.mock('./store'); jest.mock('./store'); jest.doMock('./store'); jest.unstable_…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet:
+          "jest.mock('./store'); jest.doMock('./store'); jest.unstable_mockModule('./store'…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet:
+          "jest.doMock('./store'); jest.unstable_mockModule('./store', () => ({})); jest.sp…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet:
+          "jest.unstable_mockModule('./store', () => ({})); jest.spyOn(globalThis, 'fetch')…",
+      },
     ],
   },
-])("uses edition $edition to decide which module calls are findings", ({ edition, hits }) => {
-  const file = createRepoPath(FILE);
-  assert(file.outcome === "ok");
-  const selectedEdition = createEdition(edition);
-  assert(selectedEdition.outcome === "ok");
-  assert(parsed.outcome === "ok");
-  const { syntaxApi } = parsed.value;
-  const source = `vi.mock('./store');
+] as const)(
+  "uses edition $edition to decide which module calls are findings",
+  ({ edition, hits }) => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const selectedEdition = createEdition(edition);
+    assert(selectedEdition.outcome === "ok");
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const source = `vi.mock('./store');
 jest.mock('./store');
 jest.doMock('./store');
 jest.unstable_mockModule('./store', () => ({}));
 jest.spyOn(globalThis, 'fetch').mockImplementation(() => response);`;
-  const prepared = check.createCheck({
-    bindings: [{ ...BINDING, edition: selectedEdition.value }],
-    repository: {
-      files: [file.value],
-      readPresence: () => "present",
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
-    syntaxApi,
-  });
-  assert(prepared.outcome === "ok");
-  const selected = prepared.value.createFileCheck({
-    file: file.value,
-    readText: () => ({ outcome: "ok", value: source }),
-  });
-  assert(selected.outcome === "ok");
-  assert(selected.value.kind === "syntax");
-  const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-  const observers = selected.value.createObservers({
-    sourceFile: tree,
-    createAnchor: ({ position }) => {
-      const { line, character } = tree.getLineAndCharacterOfPosition(position);
-      return { line: line + 1, column: character };
-    },
-  });
-  const { readNode } = observers;
-  assert.isDefined(readNode);
-  const read = (node: SyntaxNode): void => {
-    readNode({ node });
-    node.forEachChild(read);
-  };
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...BINDING, edition: selectedEdition.value }],
+      repository: {
+        files: [file.value],
+        readPresence: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({
+      file: file.value,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const observers = selected.value.createObservers({
+      sourceFile: tree,
+      createAnchor: ({ position }) => {
+        const { line, character } = tree.getLineAndCharacterOfPosition(position);
+        return { line: line + 1, column: character };
+      },
+    });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+    const read = (node: SyntaxNode): void => {
+      readNode({ node });
+      node.forEachChild(read);
+    };
 
-  read(tree);
-  const findings = observers.readHits();
+    read(tree);
+    const findings = observers.readHits();
 
-  expect(findings).toMatchObject(hits);
-});
+    expect(findings).toEqual(hits);
+  },
+);
 
 it("reports a Jest module mock only for the edition 3 binding in a mixed selection", () => {
   const earlier = createEdition("2");
@@ -518,7 +561,7 @@ it("reports a Jest module mock only for the edition 3 binding in a mixed selecti
   const file = repoPathSchema.parse(FILE);
   const { syntaxApi } = parsed.value;
   const source = "jest.mock('./store');";
-  const prepared = check.createCheck({
+  const prepared = check.createPreparedCheck({
     bindings: [
       {
         ...BINDING,

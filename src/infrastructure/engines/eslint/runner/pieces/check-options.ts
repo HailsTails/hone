@@ -1,10 +1,8 @@
 import {
-  resolveCheckOptions,
   type CheckOptionBinding,
   type HoneCheckOptions,
   nonNullAssertionMessage,
 } from "../../../../../domain/rule-set/check-options.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type {
   EslintPieceSettings,
@@ -42,21 +40,5 @@ export const readEslintCheckOptions = (request: {
   readonly checkOptions: CheckOptionBinding["checkOptions"];
 }): RuleOptions => {
   const { checkOptions } = request;
-  if (checkOptions.kind === "none") return [];
   return checkOptions.kind === "piece" ? ruleOptionsOf(request) : eslintArguments(checkOptions);
-};
-
-export const readLegacyEslintCheckOptions = (request: {
-  readonly address: ClauseAddress;
-  readonly settings: EslintPieceSettings;
-  readonly edition: Edition;
-}): RuleOptions => {
-  const named = request.settings.authoredCheck;
-  if (named === undefined) return ruleOptionsOf(request);
-  const { checkOptions } = resolveCheckOptions({
-    address: named,
-    ruleSet: request.address.ruleSet,
-    edition: request.edition,
-  });
-  return readEslintCheckOptions({ ...request, checkOptions });
 };

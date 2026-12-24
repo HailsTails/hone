@@ -24,7 +24,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/throw-between-our-units/throw-statement",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "throws-in-production.ts" },
 };
@@ -40,7 +40,7 @@ describe("throws in production", () => {
   it("reports a production throw at the keyword", () => {
     const source = "function readOrder() {\n  throw new Error('missing order');\n}";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -81,7 +81,7 @@ describe("throws in production", () => {
   it("passes returned failures", () => {
     const source = "function readOrder() { return { outcome: 'failed' }; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -116,7 +116,7 @@ describe("throws in production", () => {
     const source =
       'function readOrder() {\n  throw new Error(\n    "1234567890123456789012345678901234567890123456789012345678901234567890",\n  );\n}';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -159,7 +159,7 @@ describe("throws in production", () => {
     const testFile = repoPathSchema.parse("src/read-order.test.ts");
     const source = "throw new Error('test setup');";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [testFile],
@@ -200,7 +200,7 @@ describe("throws in production", () => {
   it("does not follow calls into another unit that might throw", () => {
     const source = "return parseOrder(input);";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -234,7 +234,7 @@ describe("throws in production", () => {
   it("raises the production throw in an exception adapter", () => {
     const source = "throw new Error('legacy failure');";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [ADAPTER_FILE],

@@ -1,4 +1,4 @@
-import { checkAddressTextOf } from "../../language-layer/check-address-text.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
@@ -33,7 +33,7 @@ const checkKey = (request: {
   addressKey({
     address: {
       ruleSet: request.symptom.ruleSet,
-      name: checkAddressTextOf({ check: { name: request.check, symptom: request.symptom } }),
+      name: mapCheckToAddressText({ check: { name: request.check, symptom: request.symptom } }),
     },
   });
 

@@ -29,38 +29,44 @@ const mapBindingToClockReads = (request: { readonly binding: CheckBinding }): re
     ? WHOLE_CLOCK_READS
     : FIRST_EDITION_CLOCK_READS;
 
+type ClockReader = { readonly check: CheckBinding["address"]; readonly reads: readonly RegExp[] };
+
 const mapLineToHits = (request: {
-  readonly bindings: readonly CheckBinding[];
+  readonly readers: readonly ClockReader[];
   readonly line: CodeLine;
   readonly index: number;
 }): readonly PieceHit[] =>
-  request.bindings
-    .filter((binding) =>
-      mapBindingToClockReads({ binding }).some((clockRead) => clockRead.test(request.line.code)),
-    )
-    .map((binding) => ({
-      check: binding.address,
+  request.readers
+    .filter(({ reads }) => reads.some((clockRead) => clockRead.test(request.line.code)))
+    .map(({ check }) => ({
+      check,
       anchor: { line: request.index + 1, column: 0 },
       snippet: request.line.source.trim(),
     }));
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
-    outcome: "ok",
-    value: {
-      createFileCheck: ({ file }) => {
-        if (sourceEligibility({ file }) === "excluded")
-          return { outcome: "ok", value: { kind: "skipped" } };
-        return {
-          outcome: "ok",
-          value: {
-            kind: "code-lines",
-            mapCodeLinesToHits: ({ codeLines }) =>
-              codeLines.flatMap((line, index) => mapLineToHits({ bindings, line, index })),
-          },
-        };
+  createPreparedCheck: ({ bindings }) => {
+    const readers = bindings.map((binding): ClockReader => ({
+      check: binding.address,
+      reads: mapBindingToClockReads({ binding }),
+    }));
+    return {
+      outcome: "ok",
+      value: {
+        createFileCheck: ({ file }) => {
+          if (sourceEligibility({ file }) === "excluded")
+            return { outcome: "ok", value: { kind: "skipped" } };
+          return {
+            outcome: "ok",
+            value: {
+              kind: "code-lines",
+              mapCodeLinesToHits: ({ codeLines }) =>
+                codeLines.flatMap((line, index) => mapLineToHits({ readers, line, index })),
+            },
+          };
+        },
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
-    },
-  }),
+    };
+  },
 };

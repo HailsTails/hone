@@ -89,7 +89,7 @@ describe("toolCatalogueOf", () => {
     });
   });
 
-  it("fails as a catalogue not read, unreadable, with the reader's words when the catalogue cannot be read", () => {
+  it("fails as a catalogue not read, unreadable, with the failure of the file that stopped the read", () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
     const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
@@ -115,70 +115,14 @@ describe("toolCatalogueOf", () => {
         failure: {
           kind: "catalogue-not-read",
           path: CATALOGUE_PATH,
-          reason: { reason: "unreadable", detail: "EACCES" },
-        },
-      },
-    });
-  });
-
-  it("fails as a catalogue not read, unreadable, naming each check whose clause no piece runs", () => {
-    const install = createAbsoluteRoot(INSTALL);
-    assert(install.outcome === "ok");
-    const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: CATALOGUE_PATH,
-        detail: "no piece runs the clause of date-used-directly#clock-sources",
-      },
-    });
-
-    const catalogue = toolCatalogueOf({
-      boundCatalogueOf,
-      fileText: FILE_TEXT,
-      path: POSIX,
-      installRoot: install.value,
-    });
-
-    expect(catalogue).toEqual({
-      outcome: "failed",
-      error: {
-        context: "shared",
-        failure: {
-          kind: "catalogue-not-read",
-          path: CATALOGUE_PATH,
           reason: {
             reason: "unreadable",
-            detail: "no piece runs the clause of date-used-directly#clock-sources",
+            failure: {
+              kind: "file-unreadable",
+              path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+              detail: "EACCES",
+            },
           },
-        },
-      },
-    });
-  });
-
-  it("fails as a catalogue not read, unreadable, naming the kind of a failure that carries no words", () => {
-    const install = createAbsoluteRoot(INSTALL);
-    assert(install.outcome === "ok");
-    const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
-      outcome: "failed",
-      error: { kind: "unsupported-version", path: CATALOGUE_PATH, found: 2 },
-    });
-
-    const catalogue = toolCatalogueOf({
-      boundCatalogueOf,
-      fileText: FILE_TEXT,
-      path: POSIX,
-      installRoot: install.value,
-    });
-
-    expect(catalogue).toEqual({
-      outcome: "failed",
-      error: {
-        context: "shared",
-        failure: {
-          kind: "catalogue-not-read",
-          path: CATALOGUE_PATH,
-          reason: { reason: "unreadable", detail: "unsupported-version" },
         },
       },
     });

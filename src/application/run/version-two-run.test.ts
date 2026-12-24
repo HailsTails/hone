@@ -303,11 +303,11 @@ const CAST_BINDING = {
   address: "claimed-type#cast-expressions",
   ruleSet: TOOL_RULE_SET,
   engine: ESLINT,
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces",
   settings: {},
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const UNSELECTED_SETTINGS = {
@@ -342,7 +342,6 @@ const createSettings = (request: { readonly edition: Edition }): NamedSettingsRe
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: CAST_CHECK,
         exceptions: "allowed",
         binding: { ...CAST_BINDING, edition: request.edition },
         editions: {
@@ -460,7 +459,6 @@ const RUN: NamedEngineRun = {
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -515,6 +513,7 @@ const createStubStages = ({
       tree: { tracked, unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),
@@ -582,6 +581,7 @@ describe("runVersionTwo", () => {
           tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [nested.value],
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           fixtureFiles: [],
         },
       }),
@@ -601,10 +601,11 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({ entries: ["src/a.ts", "dist"] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [source, dist] = paths.value;
-    const hit: BoundCheckHit = { ...HIT, file: source };
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+    const hit: BoundCheckHit = { ...HIT, file: source.value };
     const finding = { ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
     const settings = createSettings({ edition: firstEdition.value });
     const stages = createStubStages({
@@ -612,7 +613,7 @@ describe("runVersionTwo", () => {
       edition: firstEdition.value,
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
-        value: { ...settings, selection: { ...settings.selection, excluded: [dist] } },
+        value: { ...settings, selection: { ...settings.selection, excluded: [dist.value] } },
       }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
@@ -629,7 +630,7 @@ describe("runVersionTwo", () => {
     expect(run.value.output).toEqual("actionable");
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
-      excluded: [dist],
+      excluded: [dist.value],
       findings: [finding],
       debtFindingCounts: createFindingCounts({ findings: [finding] }),
       symptoms: [{ ruleSet: TOOL_RULE_SET, name: "claimed-type" }],
@@ -722,15 +723,13 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, debtFile] = paths.value;
-    const hit: BoundCheckHit = { ...HIT, file: source };
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const hit: BoundCheckHit = { ...HIT, file: source.value };
     const finding = { ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
-    const debt = createClaimedTypeDebt({ debtFile, sourceFile: source });
+    const debt = createClaimedTypeDebt({ debtFile: debtFile.value, sourceFile: source.value });
     const engines = vi
       .fn<VersionTwoStages["engines"]>()
       .mockResolvedValue({ outcome: "ok", value: [{ ...RUN, hits: [hit], measured: [hit] }] });
@@ -740,7 +739,7 @@ describe("runVersionTwo", () => {
       engines,
       touched: vi
         .fn<VersionTwoStages["touched"]>()
-        .mockReturnValue({ measured: "yes", paths: new Set([source]) }),
+        .mockReturnValue({ measured: "yes", paths: new Set([source.value]) }),
       baseCommit: baseCommit.value,
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -788,13 +787,11 @@ describe("runVersionTwo", () => {
       assert(baseCommit.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const paths = everyOk({
-        entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [source, debtFile] = paths.value;
-      const debt = createClaimedTypeDebt({ debtFile, sourceFile: source });
+      const source = createRepoPath("src/a.ts");
+      assert(source.outcome === "ok");
+      const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+      assert(debtFile.outcome === "ok");
+      const debt = createClaimedTypeDebt({ debtFile: debtFile.value, sourceFile: source.value });
       const [placed] = debt.records;
       assert.isDefined(placed);
       const expected = createExpected([placed]);
@@ -805,7 +802,7 @@ describe("runVersionTwo", () => {
           .mockReturnValue({ outcome: "ok", value: debt }),
         touched: vi
           .fn<VersionTwoStages["touched"]>()
-          .mockReturnValue({ measured: "yes", paths: new Set([source]) }),
+          .mockReturnValue({ measured: "yes", paths: new Set([source.value]) }),
         baseCommit: baseCommit.value,
       });
       const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -886,22 +883,21 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("lists the declared fixture folders the tree found files in, and debt on one stale as file-fixture", async () => {
+  it("lists the declared fixture folders the tree found files in, debt on one stale as file-fixture, and notes each fixtures name the tree found unmatched", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "src/testdata/order.ts",
-        "src/testdata",
-        "hone-records/debt/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
+    const orderFixture = createRepoPath("src/testdata/order.ts");
+    assert(orderFixture.outcome === "ok");
+    const fixtureFolder = createRepoPath("src/testdata");
+    assert(fixtureFolder.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const debt = createClaimedTypeDebt({
+      debtFile: debtFile.value,
+      sourceFile: orderFixture.value,
     });
-    assert(paths.outcome === "ok");
-    const [orderFixture, fixtureFolder, debtFile] = paths.value;
-    const debt = createClaimedTypeDebt({ debtFile, sourceFile: orderFixture });
     const settings = createSettings({
       edition: firstEdition.value,
     });
@@ -917,10 +913,11 @@ describe("runVersionTwo", () => {
       tree: () => ({
         outcome: "ok",
         value: {
-          tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
+          tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
-          fixtureFiles: [orderFixture],
+          unmatchedFixtures: ["samples"],
+          fixtureFiles: [orderFixture.value],
         },
       }),
     });
@@ -932,7 +929,8 @@ describe("runVersionTwo", () => {
     assert(run.outcome === "ok");
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
-      fixtures: [{ folder: fixtureFolder, files: 1 }],
+      fixtures: [{ folder: fixtureFolder.value, files: 1 }],
+      "settings-notes": [{ kind: "unmatched-fixture", name: "samples" }],
       stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
     });
   });
@@ -942,19 +940,19 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, debtFile, basket] = paths.value;
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const basket = createRepoPath("src/basket.ts");
+    assert(basket.outcome === "ok");
     const held = {
-      place: { file: debtFile, index: 0 },
+      place: { file: debtFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: basket,
+        file: basket.value,
         holding: { held: "stated" },
       },
     } as const;
@@ -968,9 +966,9 @@ describe("runVersionTwo", () => {
       records: () => ({ outcome: "ok", value: onDisk }),
       renamed: () => ({
         measured: "yes",
-        renamed: new Map([[source, { basePath: basket, content: "edited" }]]),
+        renamed: new Map([[source.value, { basePath: basket.value, content: "edited" }]]),
       }),
-      touched: () => ({ measured: "yes", paths: new Set([source]) }),
+      touched: () => ({ measured: "yes", paths: new Set([source.value]) }),
       baseCommit: baseCommit.value,
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -985,10 +983,12 @@ describe("runVersionTwo", () => {
       forfeited: run.value.report.forfeited,
       refused: run.value.report.refused,
     }).toEqual({
-      moved: [{ place: held.place, file: source }],
-      changed: new Set([source, basket]),
-      forfeited: [{ place: held.place, record: { ...held.record, file: source } }],
-      refused: [{ place: held.place, refusals: [{ kind: "held-at-moved-path", movedTo: source }] }],
+      moved: [{ place: held.place, file: source.value }],
+      changed: new Set([source.value, basket.value]),
+      forfeited: [{ place: held.place, record: { ...held.record, file: source.value } }],
+      refused: [
+        { place: held.place, refusals: [{ kind: "held-at-moved-path", movedTo: source.value }] },
+      ],
     });
   });
 
@@ -1052,19 +1052,19 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", "src/basket.ts", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtFile, basketFile, source] = paths.value;
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const basketFile = createRepoPath("src/basket.ts");
+    assert(basketFile.outcome === "ok");
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
     const debtAtBase = {
-      place: { file: debtFile, index: 0 },
+      place: { file: debtFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: basketFile,
+        file: basketFile.value,
         holding: { held: "stated" },
       },
     } as const;
@@ -1080,7 +1080,7 @@ describe("runVersionTwo", () => {
       }),
       renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
         measured: "yes",
-        renamed: new Map([[source, { basePath: basketFile, content: "edited" }]]),
+        renamed: new Map([[source.value, { basePath: basketFile.value, content: "edited" }]]),
       }),
       baseCommit: baseCommit.value,
     });
@@ -1091,7 +1091,7 @@ describe("runVersionTwo", () => {
 
     assert(run.outcome === "ok", "the run completes");
     expect(run.value.records).toEqual([
-      { place: debtAtBase.place, record: { ...debtAtBase.record, file: source } },
+      { place: debtAtBase.place, record: { ...debtAtBase.record, file: source.value } },
     ]);
   });
 
@@ -1533,7 +1533,7 @@ describe("runVersionTwo", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint could not check the file" },
+        failures: [{ kind: "tool-failed", detail: "ESLint could not check the file" }],
       },
     };
     const stages = createStubStages({
@@ -1576,7 +1576,12 @@ describe("measureEngines", () => {
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
-    const noPaths = { unmatchedExcludes: [], nestedRepositories: [], fixtureFiles: [] };
+    const noPaths = {
+      unmatchedExcludes: [],
+      unmatchedFixtures: [],
+      nestedRepositories: [],
+      fixtureFiles: [],
+    };
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
 
@@ -1654,7 +1659,7 @@ describe("measureEngines", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
+        failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
       },
     };
     const stages = createStubStages({
@@ -1779,7 +1784,6 @@ describe("createVersionTwoInputs rule content", () => {
               ...externalCatalogues,
             ],
           }),
-          externalCatalogues,
         },
       }),
       baseCommit: baseCommit.value,
@@ -1820,7 +1824,6 @@ describe("readSettledCatalogue", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }, ...externalCatalogues],
       }),
-      externalCatalogues,
     };
     const stages = createStubStages({
       edition: firstEdition.value,
@@ -1957,16 +1960,14 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
-  const paths = everyOk({
-    entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
-    resolve: createRepoPath,
-  });
-  assert(paths.outcome === "ok");
-  const [source, debtFile] = paths.value;
+  const source = createRepoPath("src/a.ts");
+  assert(source.outcome === "ok");
+  const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+  assert(debtFile.outcome === "ok");
   const landing = vi
     .fn<BaseReads["landing"]>()
     .mockResolvedValue([
-      { check: HIT.check, file: source, ruleSet: HIT.ruleSet, landing: "file-wide" },
+      { check: HIT.check, file: source.value, ruleSet: HIT.ruleSet, landing: "file-wide" },
     ]);
   const stages = createStubStages({
     baseCommit: base.value,
@@ -1974,11 +1975,11 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
     reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, landing }),
     records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
       outcome: "ok",
-      value: createCastDebtBaselined({ debtFile, sourceFile: source }),
+      value: createCastDebtBaselined({ debtFile: debtFile.value, sourceFile: source.value }),
     }),
     touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
       measured: "pinned-ancestor",
-      paths: new Set([source]),
+      paths: new Set([source.value]),
       landingRevision: landingRevisionCommit.value,
     }),
   });
@@ -1993,13 +1994,20 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
     asked: [
       [
         {
-          pairs: [{ check: HIT.check, file: source, landingFile: source, ruleSet: HIT.ruleSet }],
+          pairs: [
+            {
+              check: HIT.check,
+              file: source.value,
+              landingFile: source.value,
+              ruleSet: HIT.ruleSet,
+            },
+          ],
           bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
           checks: STAGE_CHECKS,
         },
       ],
     ],
-    baselined: [{ check: HIT.check, file: source }],
+    baselined: [{ check: HIT.check, file: source.value }],
   });
 });
 
@@ -2031,12 +2039,10 @@ it.each([
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
-  const paths = everyOk({
-    entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
-    resolve: createRepoPath,
-  });
-  assert(paths.outcome === "ok");
-  const [source, debtFile] = paths.value;
+  const source = createRepoPath("src/a.ts");
+  assert(source.outcome === "ok");
+  const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+  assert(debtFile.outcome === "ok");
   const landing = vi.fn<BaseReads["landing"]>().mockResolvedValue([]);
   const stages = createStubStages({
     baseCommit: base.value,
@@ -2044,9 +2050,9 @@ it.each([
     reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, landing }),
     records: () => ({
       outcome: "ok",
-      value: createCastDebtBaselined({ debtFile, sourceFile: source }),
+      value: createCastDebtBaselined({ debtFile: debtFile.value, sourceFile: source.value }),
     }),
-    touched: () => touched({ source, landingRevision: landingRevisionCommit.value }),
+    touched: () => touched({ source: source.value, landingRevision: landingRevisionCommit.value }),
   });
   const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");

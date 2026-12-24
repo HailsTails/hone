@@ -1,13 +1,13 @@
-import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
+import { createOutermostFolders } from "../../../../../domain/repository/outermost-folders.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
-import {
-  VERSION_ONE_PROJECTION_FILE_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../../../../../domain/settings/settings-file.ts";
+import { createNestedRepositories } from "../../../../../domain/settings/nested-repositories.ts";
+import type { SettingsFileName } from "../../../../../domain/settings/settings-file.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { configuredDirectoriesOf } from "./checks-config-roots.ts";
+import { createConfiguredDirectories } from "./checks-config-roots.ts";
 import { directoryOf, fileNameOf } from "./checks-paths.ts";
 
 export type ConfigRoot =
@@ -24,16 +24,7 @@ const within = (request: {
     ? "within"
     : "outside";
 
-export const nestedRepositoryFoldersOf = (request: {
-  readonly trackedPaths: readonly RepoPath[];
-  readonly settingsFile: string;
-}): readonly string[] =>
-  request.trackedPaths
-    .filter((path) => fileNameOf({ path }) === request.settingsFile)
-    .map((path) => directoryOf({ path }))
-    .filter((directory) => directory !== "");
-
-const insideNestedRepository = (request: {
+const mapDirectoryToNesting = (request: {
   readonly directory: string;
   readonly nested: readonly string[];
 }): "nested" | "own" =>
@@ -43,35 +34,29 @@ const insideNestedRepository = (request: {
     ? "nested"
     : "own";
 
-const codeUnitOrder = (left: string, right: string): number => {
-  if (left < right) {
-    return -1;
-  }
-  return left > right ? 1 : 0;
-};
-
 type RootsRequest = {
+  readonly settingsFile: SettingsFileName;
   readonly trackedPaths: readonly RepoPath[];
   readonly declared: readonly RepoPath[];
   readonly lookup: EslintConfigLookup;
 };
 
-const packageDirectories = (request: RootsRequest): readonly RepoPath[] => {
-  const nested = nestedRepositoryFoldersOf({
-    ...request,
-    settingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
+const createPackageDirectories = (request: RootsRequest): readonly RepoPath[] => {
+  const nested = createNestedRepositories({
+    tracked: request.trackedPaths,
+    settingsFile: request.settingsFile,
   });
-  const configured = configuredDirectoriesOf(request);
+  const configured = createConfiguredDirectories(request);
   return [...new Set([...configured, ...request.declared])]
     .filter((directory) => directory !== "")
-    .filter((directory) => insideNestedRepository({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .filter((directory) => mapDirectoryToNesting({ directory, nested }) === "own")
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((directory) => repoPathSchema.parse(directory));
 };
 
-export const configRootsOf = (request: RootsRequest): readonly ConfigRoot[] => [
+export const createConfigRoots = (request: RootsRequest): readonly ConfigRoot[] => [
   REPOSITORY_ROOT,
-  ...packageDirectories(request).map((directory): ConfigRoot => ({
+  ...createPackageDirectories(request).map((directory): ConfigRoot => ({
     placement: "package",
     directory,
   })),
@@ -85,53 +70,33 @@ export const mapRootToSlicePath = (request: {
     ? request.projectionFile
     : repoPathSchema.parse(`${request.root.directory}/${request.projectionFile}`);
 
-const packageRecord = (request: {
-  readonly record: ExceptionRecord;
+const createPackageOffBlock = (request: {
+  readonly block: OffBlock;
   readonly directory: RepoPath;
-}): readonly ExceptionRecord[] => {
-  const record = request.record;
-  if (record.kind === "clause-wide-carve-out") {
-    return [record];
+}): readonly OffBlock[] => {
+  const { block } = request;
+  if (block.scope.kind === "every-file") {
+    return [block];
   }
-  return within({ path: record.file, directory: request.directory }) === "within"
-    ? [{ ...record, file: repoPathSchema.parse(record.file.slice(request.directory.length + 1)) }]
-    : [];
+  const files = block.scope.files
+    .filter((file) => within({ path: file, directory: request.directory }) === "within")
+    .map((file) => repoPathSchema.parse(file.slice(request.directory.length + 1)));
+  return files.length === 0 ? [] : [{ ...block, scope: { kind: "files", files } }];
 };
 
-export const sliceRecordsOf = (request: {
+export const createSliceOffBlocks = (request: {
   readonly root: ConfigRoot;
-  readonly records: readonly ExceptionRecord[];
-}): readonly ExceptionRecord[] => {
+  readonly offBlocks: readonly OffBlock[];
+}): readonly OffBlock[] => {
   const root = request.root;
   return root.placement === "repository"
-    ? request.records
-    : request.records.flatMap((record) => packageRecord({ record, directory: root.directory }));
+    ? request.offBlocks
+    : request.offBlocks.flatMap((block) =>
+        createPackageOffBlock({ block, directory: root.directory }),
+      );
 };
 
-export const packageFoldersOf = (request: {
-  readonly roots: readonly ConfigRoot[];
-}): ReadonlySet<string> =>
-  new Set(request.roots.flatMap((root) => (root.placement === "package" ? [root.directory] : [])));
-
-export const governingPackageOf = (request: {
-  readonly file: RepoPath;
-  readonly packages: ReadonlySet<string>;
-}): string | undefined => {
-  const folders = request.file.split("/").slice(0, -1);
-  return folders
-    .map((_, index) => folders.slice(0, folders.length - index).join("/"))
-    .find((folder) => request.packages.has(folder));
-};
-
-const outermostOf = (request: { readonly nested: readonly string[] }): readonly string[] =>
-  request.nested.filter(
-    (folder) =>
-      !request.nested.some(
-        (other) => other !== folder && within({ path: folder, directory: other }) === "within",
-      ),
-  );
-
-const holdingOf = (request: {
+const mapFolderToHolding = (request: {
   readonly paths: readonly string[];
   readonly folder: string;
 }): "holds" | "holds-none" =>
@@ -139,32 +104,33 @@ const holdingOf = (request: {
     ? "holds"
     : "holds-none";
 
-export const nestedConfigurationFoldersOf = (request: {
+export const createNestedConfigurationFolders = (request: {
   readonly trackedPaths: readonly RepoPath[];
-  readonly settingsFile: string;
+  readonly settingsFile: SettingsFileName;
   readonly files: readonly RepoPath[];
 }): readonly RepoPath[] =>
-  outermostOf({ nested: nestedRepositoryFoldersOf(request) })
-    .filter((folder) => holdingOf({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
-    .map((folder) => repoPathSchema.parse(folder));
+  createNestedRepositories({ tracked: request.trackedPaths, settingsFile: request.settingsFile })
+    .filter((folder) => mapFolderToHolding({ paths: request.files, folder }) === "holds")
+    .toSorted((left, right) => compareCodeUnits({ left, right }));
 
-export const unprojectedFoldersOf = (request: {
+export const createUnprojectedFolders = (request: {
   readonly trackedPaths: readonly RepoPath[];
-  readonly settingsFile: string;
+  readonly settingsFile: SettingsFileName;
   readonly files: readonly RepoPath[];
   readonly lookup: EslintConfigLookup;
 }): readonly UnprojectedFolderReport[] => {
-  const nested = nestedRepositoryFoldersOf(request);
-  const outermostNested = outermostOf({ nested });
-  const ownConfigured = configuredDirectoriesOf(request).filter(
-    (directory) => directory !== "" && insideNestedRepository({ directory, nested }) === "nested",
+  const nested = createNestedRepositories({
+    tracked: request.trackedPaths,
+    settingsFile: request.settingsFile,
+  });
+  const ownConfigured = createConfiguredDirectories(request).filter(
+    (directory) => directory !== "" && mapDirectoryToNesting({ directory, nested }) === "nested",
   );
-  return outermostOf({ nested: ownConfigured })
-    .filter((folder) => holdingOf({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
+  return createOutermostFolders({ folders: ownConfigured })
+    .filter((folder) => mapFolderToHolding({ paths: request.files, folder }) === "holds")
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .flatMap((folder) => {
-      const selectionFolder = outermostNested.find(
+      const selectionFolder = nested.find(
         (candidate) => within({ path: folder, directory: candidate }) === "within",
       );
       return selectionFolder === undefined
@@ -172,28 +138,31 @@ export const unprojectedFoldersOf = (request: {
         : [
             {
               folder: repoPathSchema.parse(folder),
-              selectionFolder: repoPathSchema.parse(selectionFolder),
+              selectionFolder,
             },
           ];
     });
 };
 
-export const orphanedSliceDirectoriesOf = (request: {
+export const createOrphanedSliceDirectories = (request: {
+  readonly settingsFile: SettingsFileName;
+  readonly projectionFile: RepoPath;
   readonly trackedPaths: readonly RepoPath[];
   readonly roots: readonly ConfigRoot[];
 }): readonly RepoPath[] => {
-  const nested = nestedRepositoryFoldersOf({
-    ...request,
-    settingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
+  const nested = createNestedRepositories({
+    tracked: request.trackedPaths,
+    settingsFile: request.settingsFile,
   });
+  const projectionFileName = fileNameOf({ path: request.projectionFile });
   const rooted = new Set<string>(
     request.roots.flatMap((root) => (root.placement === "package" ? [root.directory] : [])),
   );
   return request.trackedPaths
-    .filter((path) => fileNameOf({ path }) === VERSION_ONE_PROJECTION_FILE_NAME)
+    .filter((path) => fileNameOf({ path }) === projectionFileName)
     .map((path) => directoryOf({ path }))
     .filter((directory) => directory !== "" && !rooted.has(directory))
-    .filter((directory) => insideNestedRepository({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .filter((directory) => mapDirectoryToNesting({ directory, nested }) === "own")
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((directory) => repoPathSchema.parse(directory));
 };

@@ -5,7 +5,6 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -33,7 +32,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-25",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "dependency-isolation.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -54,7 +53,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -73,7 +72,10 @@ describe("CD-25 existing dependency-isolation observations", () => {
 
     const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind: "syntax" } });
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: { kind: "syntax", createObservers: expect.any(Function) },
+    });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -86,7 +88,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
       "vi.fn(() => 1);\ncustom.mockImplementation(() => 2);\nconst marker = 'abcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -142,7 +144,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -172,7 +174,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const source = "vi.fn(7);\nforeign.mockImplementation();\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -227,7 +229,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
       "vi.fn();\nvi.fn().mockReturnValue(1);\nvi.fn().mockResolvedValue(1);\nvi.fn().mockReturnValueOnce(1);\nmock.mockImplementationOnce(() => 1);\nvitest.fn(() => 1);\nvi['fn'](() => 1);\nvi.mock('module');\nrows.filter(predicate);\nthrow failure;\nvi.fn;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -276,24 +278,60 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 });
 
-it.each<{
-  readonly edition: WrittenEdition;
-  readonly hits: readonly { readonly anchor: Pick<Anchor, "line"> }[];
-}>([
+it.each([
   {
     edition: "1",
-    hits: [{ anchor: { line: 1 } }, { anchor: { line: 3 } }, { anchor: { line: 4 } }],
+    hits: [
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.fn(() => 1); jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.sp…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet:
+          "jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now').mockImplementati…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet:
+          "jest.spyOn(clock, 'now').mockImplementation(() => 4); jest.fn().mockReturnValue(…",
+      },
+    ],
   },
   {
     edition: "2",
     hits: [
-      { anchor: { line: 1 } },
-      { anchor: { line: 2 } },
-      { anchor: { line: 3 } },
-      { anchor: { line: 4 } },
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.fn(() => 1); jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.sp…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet:
+          "jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now'…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet:
+          "jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now').mockImplementati…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet:
+          "jest.spyOn(clock, 'now').mockImplementation(() => 4); jest.fn().mockReturnValue(…",
+      },
     ],
   },
-])(
+] as const)(
   "uses edition $edition to decide which stub implementations are findings",
   ({ edition, hits }) => {
     const file = createRepoPath(FILE);
@@ -307,7 +345,7 @@ jest.fn(() => 2);
 jest.fn().mockImplementation(() => 3);
 jest.spyOn(clock, 'now').mockImplementation(() => 4);
 jest.fn().mockReturnValue(5);`;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
       repository: {
         files: [file.value],
@@ -347,6 +385,6 @@ jest.fn().mockReturnValue(5);`;
     read(tree);
     const findings = observers.readHits();
 
-    expect(findings).toMatchObject(hits);
+    expect(findings).toEqual(hits);
   },
 );

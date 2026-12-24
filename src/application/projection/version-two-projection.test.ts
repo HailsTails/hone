@@ -14,7 +14,6 @@ import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectedFile } from "../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { NamedSettingsReading } from "../run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../run/version-two-run.ts";
@@ -124,6 +123,7 @@ const createStubStages = (request: {
       tree: createTree(request.tracked),
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),
@@ -140,10 +140,15 @@ const createStubStages = (request: {
 
 describe("createVersionTwoProjection", () => {
   it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
-    const stages = createStubStages({ tracked, written, overrides: {} });
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
+    const stages = createStubStages({
+      tracked: tracked.value,
+      written: written.value,
+      overrides: {},
+    });
 
     const projection = await createVersionTwoProjection({ stages });
     const projectionCalls = vi.mocked(stages.projections).mock.calls;
@@ -165,10 +170,15 @@ describe("createVersionTwoProjection", () => {
   });
 
   it("asks for no base and reads the records with the base left unmeasured", async () => {
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
-    const stages = createStubStages({ tracked, written, overrides: {} });
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
+    const stages = createStubStages({
+      tracked: tracked.value,
+      written: written.value,
+      overrides: {},
+    });
 
     await createVersionTwoProjection({ stages });
     const baseCalls = vi.mocked(stages.base).mock.calls;
@@ -183,10 +193,15 @@ describe("createVersionTwoProjection", () => {
   });
 
   it("runs no engine and measures nothing", async () => {
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
-    const stages = createStubStages({ tracked, written, overrides: {} });
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
+    const stages = createStubStages({
+      tracked: tracked.value,
+      written: written.value,
+      overrides: {},
+    });
 
     await createVersionTwoProjection({ stages });
     const enginesCalls = vi.mocked(stages.engines).mock.calls;
@@ -201,9 +216,10 @@ describe("createVersionTwoProjection", () => {
   });
 
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", async () => {
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
     const catalogueUnread: RunLoadFailure = {
       context: "shared",
       failure: {
@@ -213,8 +229,8 @@ describe("createVersionTwoProjection", () => {
       },
     };
     const stages = createStubStages({
-      tracked,
-      written,
+      tracked: tracked.value,
+      written: written.value,
       overrides: {
         catalogue: vi
           .fn<VersionTwoStages["catalogue"]>()
@@ -233,16 +249,17 @@ describe("createVersionTwoProjection", () => {
   });
 
   it("fails with the settings' failure and projects nothing when the settings cannot be read", async () => {
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
     const settingsAbsent: RunLoadFailure = {
       context: "shared",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const stages = createStubStages({
-      tracked,
-      written,
+      tracked: tracked.value,
+      written: written.value,
       overrides: {
         settings: vi
           .fn<VersionTwoStages["settings"]>()
@@ -270,12 +287,13 @@ describe("createVersionTwoProjection", () => {
         refusals: [{ kind: "not-a-records-file", file: notes.value }],
       },
     };
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
     const stages = createStubStages({
-      tracked,
-      written,
+      tracked: tracked.value,
+      written: written.value,
       overrides: {
         records: vi
           .fn<VersionTwoStages["records"]>()
@@ -300,12 +318,13 @@ describe("createVersionTwoProjection", () => {
       context: "shared",
       failure: { kind: "config-root-untracked", root: web.value },
     };
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
     const stages = createStubStages({
-      tracked,
-      written,
+      tracked: tracked.value,
+      written: written.value,
       overrides: {
         tree: vi
           .fn<VersionTwoStages["tree"]>()
@@ -329,15 +348,16 @@ describe("createVersionTwoProjection", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint could not produce a projection" },
+        failures: [{ kind: "tool-failed", detail: "ESLint could not produce a projection" }],
       },
     };
-    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [tracked, written] = paths.value;
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
     const stages = createStubStages({
-      tracked,
-      written,
+      tracked: tracked.value,
+      written: written.value,
       overrides: {
         projections: vi
           .fn<VersionTwoStages["projections"]>()

@@ -6,7 +6,7 @@ import type { FileTextPort } from "../../src/application/ports/file-system/file-
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import type { ReadModuleImports } from "./module-imports.ts";
-import { readSourceImports } from "./source-imports.ts";
+import { createRepositoryImportsReader, readSourceImports } from "./source-imports.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -98,5 +98,26 @@ describe("readSourceImports", () => {
     });
 
     expect(sources).toEqual({ outcome: "failed", error: "/repo: EACCES" });
+  });
+});
+
+describe("createRepositoryImportsReader when TypeScript cannot be loaded", () => {
+  it("names each failure on its own line", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const load = vi
+      .fn<Parameters<typeof createRepositoryImportsReader>[0]["load"]>()
+      .mockResolvedValue({
+        outcome: "failed",
+        error: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "plugin-conflict", detail: "two plugins named acme" },
+        ],
+      });
+    const readImports = createRepositoryImportsReader({ load });
+
+    const sources = await readImports({ repoRoot: repoRoot.value });
+
+    expect(sources).toEqual({ outcome: "failed", error: "tool-failed\nplugin-conflict" });
   });
 });

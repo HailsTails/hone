@@ -1,43 +1,50 @@
-import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
+import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
 import type {
+  FoundPeer,
   RunnerFailure,
   UnavailablePeer,
   UnavailablePeers,
 } from "../../../domain/runner/runner-failure.ts";
-import {
-  NOT_INSTALLED,
-  versionSupport,
-} from "../../engines/protocol/toolchain/toolchain-requirement.ts";
-import { TYPESCRIPT_7_LINE } from "../../engines/protocol/toolchain/typescript-peer-requirement.ts";
 import { counted } from "../printed-text.ts";
+import { mapToolchainRepairToText } from "./toolchain-repair-text.ts";
+import { mapPeersToRepairs } from "./toolchain-repair.ts";
 
-const SUPPORTED_VERSION_REPAIR =
-  "add a supported version to the devDependencies of the repository root";
-
-const EACH_SUPPORTED_VERSION_REPAIR =
-  "add a supported version of each to the devDependencies of the repository root";
-
-const TYPESCRIPT_7_REPAIR =
-  "TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows";
-
-const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): string =>
-  request.peer.peer === "required" && request.peer.found === NOT_INSTALLED
-    ? `${request.peer.packageName} is a required peer of ${TOOL_IDENTITY.packageName}, so this install is incomplete; ${SUPPORTED_VERSION_REPAIR} and reinstall`
-    : SUPPORTED_VERSION_REPAIR;
-
-const mapPeersToRepair = (request: { readonly peers: UnavailablePeers }): string => {
-  const [first, ...rest] = request.peers;
-  const typescript7 = request.peers.find(
-    ({ packageName, found }) =>
-      packageName === TYPESCRIPT_7_LINE.packageName &&
-      versionSupport({ requirement: TYPESCRIPT_7_LINE, version: found }) === "supported",
-  );
-  if (typescript7 !== undefined) return TYPESCRIPT_7_REPAIR;
-  return rest.length === 0 ? unavailablePeerRepair({ peer: first }) : EACH_SUPPORTED_VERSION_REPAIR;
+const mapFoundPeerToText = (request: { readonly found: FoundPeer }): string => {
+  const { found } = request;
+  switch (found.state) {
+    case "not-installed":
+      return "not installed";
+    case "installed":
+      return found.version;
+    case "unloadable":
+      return `unloadable: ${found.detail}`;
+  }
 };
 
 const unavailablePeerText = (request: { readonly peer: UnavailablePeer }): string =>
-  `${request.peer.packageName} found ${request.peer.found}, supported ${request.peer.supported}`;
+  `${request.peer.packageName} found ${mapFoundPeerToText({ found: request.peer.found })}, supported ${request.peer.supported}`;
+
+const mapPeersToRepairsText = (request: { readonly peers: UnavailablePeers }): string =>
+  mapPeersToRepairs(request)
+    .map((repair) => mapToolchainRepairToText({ repair }))
+    .join("; ");
+
+type SettingReadFailure = Extract<
+  RunnerFailure,
+  { readonly kind: "setting-undeclared" | "setting-kind-undeclared" | "setting-kind-unknown" }
+>;
+
+const mapSettingFailureToText = (request: { readonly failure: SettingReadFailure }): string => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "setting-undeclared":
+      return `${failure.check} declares no ${failure.settingKind} setting ${failure.setting}`;
+    case "setting-kind-undeclared":
+      return `${failure.check} reads ${failure.setting} as a ${failure.settingKind}: give ${failure.setting} "kind": "${failure.settingKind}" under checkSettings in piece.json`;
+    case "setting-kind-unknown":
+      return `${failure.check} reads ${failure.setting} with no known kind: pass readCheckSetting a kind of value, text-list or pattern-list`;
+  }
+};
 
 export const mapRunnerFailureToFields = (request: {
   readonly failure: RunnerFailure;
@@ -46,6 +53,16 @@ export const mapRunnerFailureToFields = (request: {
   switch (failure.kind) {
     case "piece-invalid":
       return [failure.kind, failure.pieceRoot, failure.detail];
+    case "setting-undeclared":
+    case "setting-kind-undeclared":
+    case "setting-kind-unknown":
+      return [failure.kind, failure.pieceRoot, mapSettingFailureToText({ failure })];
+    case "pieces-on-old-entry":
+      return [
+        failure.kind,
+        ...failure.pieceRoots.map((pieceRoot) => `${pieceRoot}:`),
+        `${counted({ count: failure.pieceRoots.length, noun: "piece" })} on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"`,
+      ];
     case "pieces-on-old-names":
       return [
         failure.kind,
@@ -53,7 +70,7 @@ export const mapRunnerFailureToFields = (request: {
           ({ pieceRoot, renamed }) =>
             `${pieceRoot} (${renamed.map(({ old, current }) => `${old} is ${current}`).join(", ")}):`,
         ),
-        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that MIGRATING.md section 21 step 11 lists`,
+        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that ${mapDocPageToText({ page: DOC_PAGES.versionThree })} lists, and read each setting with readCheckSetting({ binding, name, kind }) in place of binding.checkSettings, as it describes`,
       ];
     case "file-unreadable":
     case "file-unparseable":
@@ -61,7 +78,7 @@ export const mapRunnerFailureToFields = (request: {
     case "toolchain-unavailable":
       return [
         failure.kind,
-        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${mapPeersToRepair({ peers: failure.peers })}`,
+        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${mapPeersToRepairsText({ peers: failure.peers })}`,
       ];
     case "toolchain-shadowed":
       return [

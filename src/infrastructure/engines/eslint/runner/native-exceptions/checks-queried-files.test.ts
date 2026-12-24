@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
+import { DOC_PAGES } from "../../../../../domain/report/doc-page.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
@@ -8,7 +9,6 @@ import type { Result } from "../../../../../domain/result.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
@@ -30,6 +30,7 @@ import type { CheckedFile } from "./checks-rule-effects.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: "hone",
+  reported: [],
   address: "untyped-value#explicit-any",
   symptom: "untyped-value",
   ruleId: "hone/untyped-value#explicit-any",
@@ -63,13 +64,6 @@ const UNTYPED_VALUE_ANSWER = {
   symptom: "untyped-value",
 } satisfies Omit<AnsweredFile, "file">;
 
-const ignoredOutcome = (request: {
-  readonly state: IgnoredState;
-}): Result<IgnoredState, RunnerFailure> => ({
-  outcome: "ok",
-  value: request.state,
-});
-
 const REPO = "/repo";
 
 const BROKEN_FIXTURE_FILE = "fixtures/bad/b.ts";
@@ -78,8 +72,6 @@ const BROKEN_CONFIG: ConfigFileSearch = {
   kind: "found",
   path: "/repo/fixtures/bad/eslint.config.mjs",
 };
-
-const ROOT_CONFIG: ConfigFileSearch = { kind: "found", path: "/repo/eslint.config.mjs" };
 
 const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
   outcome: "failed",
@@ -102,14 +94,15 @@ describe("queriedFiles", () => {
   it("splits the files into ignored ones and checked ones with the state of each selected rule", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, b] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
     const query: QueryInstance = {
       ignoredState: vi
         .fn<QueryInstance["ignoredState"]>()
-        .mockResolvedValueOnce(ignoredOutcome({ state: "ignored" }))
-        .mockResolvedValueOnce(ignoredOutcome({ state: "checked" })),
+        .mockResolvedValueOnce({ outcome: "ok", value: "ignored" })
+        .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
       ruleState: vi
         .fn<QueryInstance["ruleState"]>()
         .mockResolvedValueOnce({ outcome: "ok", value: ENFORCED }),
@@ -118,14 +111,14 @@ describe("queriedFiles", () => {
 
     const queried = await queriedFiles({
       query,
-      files: [a, b],
+      files: [a.value, b.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
     });
 
     expect(queried).toEqual({
       outcome: "ok",
-      value: { ignored: [a], checked: [checkedWith({ file: b, state: ENFORCED })] },
+      value: { ignored: [a.value], checked: [checkedWith({ file: b.value, state: ENFORCED })] },
     });
   });
 
@@ -170,7 +163,7 @@ describe("queriedFiles", () => {
       configFileOf: vi
         .fn<QueryInstance["configFileOf"]>()
         .mockResolvedValueOnce(BROKEN_CONFIG)
-        .mockResolvedValueOnce(ROOT_CONFIG),
+        .mockResolvedValueOnce({ kind: "found", path: "/repo/eslint.config.mjs" }),
     };
     const location = createLocation({
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
@@ -218,6 +211,196 @@ describe("queriedFiles", () => {
     });
   });
 
+  it("fails naming the repository root's config, offering no exclude, when that config does not load", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const governingIgnoreOf = vi.fn<GoverningIgnores>();
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "/repo/eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+      },
+    });
+    expect(governingIgnoreOf).not.toHaveBeenCalled();
+  });
+
+  it("does not repeat the full stop of an ESLint message that ends in one", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
+        outcome: "failed",
+        error: { kind: "team-config-unloadable", detail: "Config file is not an array." },
+      }),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "/repo/eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Config file is not an array. Fix that config.",
+      },
+    });
+  });
+
+  it("fails naming a config above the repository by its absolute path, offering no exclude", async () => {
+    const repoRoot = createAbsoluteRoot("/workspace/repo");
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "/workspace/eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "/workspace/eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+      },
+    });
+  });
+
+  it("fails naming a config on another drive by its absolute path, offering no exclude", async () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "D:\\eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: {
+        path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
+        repoRoot: repoRoot.value,
+        governingIgnoreOf: IGNORES_NOTHING,
+        names: { settingsFile: "hone.config.json", projectionFile: "hone.eslint.mjs" },
+      },
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "D:\\eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+      },
+    });
+  });
+
+  it("gives back unchanged a plugin conflict the query meets on a file", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const configFileOf = vi.fn<QueryInstance["configFileOf"]>();
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
+        outcome: "failed",
+        error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
+      }),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf,
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
+    });
+    expect(configFileOf).not.toHaveBeenCalled();
+  });
+
+  it("gives back unchanged an invalid output the query meets reading a rule's state", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const configFileOf = vi.fn<QueryInstance["configFileOf"]>();
+    const query: QueryInstance = {
+      ignoredState: vi
+        .fn<QueryInstance["ignoredState"]>()
+        .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
+      ruleState: vi.fn<QueryInstance["ruleState"]>().mockResolvedValueOnce({
+        outcome: "failed",
+        error: { kind: "runner-invalid-output", detail: "rules: expected array" },
+      }),
+      configFileOf,
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-invalid-output", detail: "rules: expected array" },
+    });
+    expect(configFileOf).not.toHaveBeenCalled();
+  });
+
   it("names the configured projection file to spread when no ESLint config applies to a file", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
@@ -243,8 +426,14 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "no eslint.config.* applies to src/a.ts. Create one at the repository root that spreads hone.eslint.ts last, as ADOPTING.md step 4a shows.",
+        detail: expect.stringMatching(/src\/a\.ts.*hone\.eslint\.ts/),
+      },
+    });
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail: expect.stringContaining(DOC_PAGES.eslintChecks),
       },
     });
   });
@@ -252,20 +441,21 @@ describe("queriedFiles", () => {
 
 describe("createNamedQueryExceptions", () => {
   it("reports an ignored file as an ignore and a weakened rule as a config override, each naming the check", () => {
-    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, b] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
 
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
-      queried: { ignored: [a], checked: [checkedWith({ file: b, state: OFF })] },
+      queried: { ignored: [a.value], checked: [checkedWith({ file: b.value, state: OFF })] },
     });
 
     expect(namedQueryExceptions).toEqual([
-      { kind: "ignore", file: a, check: "untyped-value#explicit-any" },
-      { kind: "config-override", file: b, check: "untyped-value#explicit-any" },
+      { kind: "ignore", file: a.value, check: "untyped-value#explicit-any" },
+      { kind: "config-override", file: b.value, check: "untyped-value#explicit-any" },
     ]);
   });
 
@@ -286,22 +476,28 @@ describe("createNamedQueryExceptions", () => {
   });
 
   it("reports the off state of a file only the answers at other files name", () => {
-    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, b] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
 
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [{ ...UNTYPED_VALUE_ANSWER, file: b }] }),
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+      }),
       queried: {
         ignored: [],
-        checked: [checkedWith({ file: a, state: OFF }), checkedWith({ file: b, state: OFF })],
+        checked: [
+          checkedWith({ file: a.value, state: OFF }),
+          checkedWith({ file: b.value, state: OFF }),
+        ],
       },
     });
 
     expect(namedQueryExceptions).toEqual([
-      { kind: "config-override", file: a, check: "untyped-value#explicit-any" },
+      { kind: "config-override", file: a.value, check: "untyped-value#explicit-any" },
     ]);
   });
 
@@ -339,23 +535,31 @@ describe("createNamedQueryExceptions", () => {
     expect(namedQueryExceptions).toEqual([]);
   });
   it("reports a test-scoped check's ignore and config override only at test files", () => {
-    const paths = everyOk({ entries: [A, A_TEST, B, B_TEST] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, aTest, b, bTest] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const aTest = createRepoPath(A_TEST);
+    assert(aTest.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+    const bTest = createRepoPath(B_TEST);
+    assert(bTest.outcome === "ok");
 
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: {
-        ignored: [a, aTest],
-        checked: [checkedWith({ file: b, state: OFF }), checkedWith({ file: bTest, state: OFF })],
+        ignored: [a.value, aTest.value],
+        checked: [
+          checkedWith({ file: b.value, state: OFF }),
+          checkedWith({ file: bTest.value, state: OFF }),
+        ],
       },
     });
 
     expect(namedQueryExceptions).toEqual([
-      { kind: "ignore", file: aTest, check: "untyped-value#explicit-any" },
-      { kind: "config-override", file: bTest, check: "untyped-value#explicit-any" },
+      { kind: "ignore", file: aTest.value, check: "untyped-value#explicit-any" },
+      { kind: "config-override", file: bTest.value, check: "untyped-value#explicit-any" },
     ]);
   });
 });
@@ -422,9 +626,10 @@ describe("createProjectionEffect", () => {
   });
 
   it("is not in effect when a test-scoped rule is configured only on production files", () => {
-    const paths = everyOk({ entries: [A, A_TEST] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, aTest] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const aTest = createRepoPath(A_TEST);
+    assert(aTest.outcome === "ok");
 
     const projectionEffect = createProjectionEffect({
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
@@ -433,8 +638,8 @@ describe("createProjectionEffect", () => {
       queried: {
         ignored: [],
         checked: [
-          checkedWith({ file: a, state: OFF }),
-          checkedWith({ file: aTest, state: ABSENT }),
+          checkedWith({ file: a.value, state: OFF }),
+          checkedWith({ file: aTest.value, state: ABSENT }),
         ],
       },
     });
@@ -443,19 +648,22 @@ describe("createProjectionEffect", () => {
   });
 
   it("is in effect when a test-scoped rule is on at an answered production file it does not reach", () => {
-    const paths = everyOk({ entries: [B, B_TEST] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [b, bTest] = paths.value;
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+    const bTest = createRepoPath(B_TEST);
+    assert(bTest.outcome === "ok");
 
     const projectionEffect = createProjectionEffect({
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [{ ...UNTYPED_VALUE_ANSWER, file: b }] }),
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+      }),
       queried: {
         ignored: [],
         checked: [
-          checkedWith({ file: b, state: ENFORCED }),
-          checkedWith({ file: bTest, state: ENFORCED }),
+          checkedWith({ file: b.value, state: ENFORCED }),
+          checkedWith({ file: bTest.value, state: ENFORCED }),
         ],
       },
     });
@@ -465,16 +673,21 @@ describe("createProjectionEffect", () => {
 });
 
 describe("listProjectionMisses", () => {
-  it("names no miss when the projection is in effect", () => {
+  it("names no miss for an answered file outside the checked files", () => {
+    const a = createRepoPath(A);
     const b = createRepoPath(B);
+    assert(a.outcome === "ok");
     assert(b.outcome === "ok");
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
-        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+        answered: [
+          { ...UNTYPED_VALUE_ANSWER, file: a.value },
+          { ...UNTYPED_VALUE_ANSWER, file: b.value },
+        ],
       }),
-      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+      queried: { ignored: [a.value], checked: [checkedWith({ file: b.value, state: OFF })] },
       testFiles: DEFAULT_TEST_FILES,
     });
 
@@ -562,6 +775,7 @@ describe("listProjectionMisses", () => {
 
 const NON_NULL_ASSERTIONS: SelectedNamedCheck = {
   ruleSet: "hone",
+  reported: [],
   address: "claimed-type#non-null-assertions",
   symptom: "claimed-type",
   ruleId: "hone/claimed-type#non-null-assertions",

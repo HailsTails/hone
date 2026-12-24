@@ -16,6 +16,7 @@ const EXPLICIT_ANY: PluginCheck = {
 
 const createTeamProjected = (request: { readonly team: TeamRuleSet }) => ({
   ruleSet: request.team,
+  reported: [],
   symptom: "untyped-value",
   check: "explicit-any",
   ruleId: "team/no-any",
@@ -52,6 +53,7 @@ describe("createSelectedNamedChecks", () => {
     const projected = [
       {
         ruleSet: "hone",
+        reported: [],
         symptom: "untyped-value",
         check: "explicit-any",
         ruleId: "hone/untyped-value#explicit-any",
@@ -67,11 +69,41 @@ describe("createSelectedNamedChecks", () => {
       value: [
         {
           ruleSet: "hone",
+          reported: [],
           address: "untyped-value#explicit-any",
           symptom: "untyped-value",
           ruleId: "hone/untyped-value#explicit-any",
           options: [],
           scope: "unit-tests",
+        },
+      ],
+    });
+  });
+
+  it("carries what a projected check reports", () => {
+    const projected = [
+      {
+        ruleSet: "hone",
+        reported: ["flagged-name"],
+        symptom: "untyped-value",
+        check: "explicit-any",
+        ruleId: "hone/untyped-value#explicit-any",
+        options: [],
+      },
+    ] as const;
+
+    const selected = createSelectedNamedChecks({ checks: [EXPLICIT_ANY], projected });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: "hone",
+          reported: ["flagged-name"],
+          address: "untyped-value#explicit-any",
+          symptom: "untyped-value",
+          ruleId: "hone/untyped-value#explicit-any",
+          options: [],
         },
       ],
     });
@@ -83,6 +115,7 @@ describe("createSelectedNamedChecks", () => {
       projected: [
         {
           ruleSet: "hone",
+          reported: [],
           symptom: "untyped-value",
           check: "explicit-any",
           ruleId: "hone/untyped-value#explicit-any",
@@ -96,6 +129,7 @@ describe("createSelectedNamedChecks", () => {
       value: [
         {
           ruleSet: "hone",
+          reported: [],
           address: "untyped-value#explicit-any",
           symptom: "untyped-value",
           ruleId: "hone/untyped-value#explicit-any",
@@ -111,6 +145,7 @@ describe("createSelectedNamedChecks", () => {
       projected: [
         {
           ruleSet: "hone",
+          reported: [],
           symptom: "untyped-value",
           check: "gone",
           ruleId: "hone/untyped-value#gone",
@@ -167,6 +202,7 @@ describe("createSelectedNamedChecks", () => {
       value: [
         {
           ruleSet: { name: "team" },
+          reported: [],
           address: "untyped-value#explicit-any",
           symptom: "untyped-value",
           ruleId: "team/no-any",

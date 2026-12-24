@@ -1,32 +1,25 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import SHIPPED_NAMES from "./version-one-names.json" with { type: "json" };
 import {
+  mapClauseToNamedChecks,
   locateVersionOneNames,
   readVersionOneNames,
   VERSION_ONE_NAMES_SEGMENTS,
-  versionOneNamesOf,
+  mapDocumentToVersionOneNames,
 } from "./version-one-names.ts";
 
 const PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
 
-const fileTextHolding = (request: { readonly text: string }): FileTextPort => ({
+const createHoldingFileText = (request: { readonly text: string }): FileTextPort => ({
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.text }),
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
   write: vi.fn<FileTextPort["write"]>(),
 });
-
-const UNREADABLE: FileTextPort = {
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "unreadable", path: PATH, detail: "EACCES" },
-  }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-  write: vi.fn<FileTextPort["write"]>(),
-};
 
 describe("VERSION_ONE_NAMES_SEGMENTS", () => {
   it("places the map beside the version 1 selection reader", () => {
@@ -39,9 +32,9 @@ describe("VERSION_ONE_NAMES_SEGMENTS", () => {
   });
 });
 
-describe("versionOneNamesOf", () => {
+describe("mapDocumentToVersionOneNames", () => {
   it("reads the map Hone ships, giving each record kind it names its format of today", () => {
-    const names = versionOneNamesOf({ document: SHIPPED_NAMES });
+    const names = mapDocumentToVersionOneNames({ document: SHIPPED_NAMES, path: PATH });
 
     assert(names.outcome === "ok", "the shipped map reads");
     expect(names.value.formatsOfToday).toEqual({
@@ -51,7 +44,21 @@ describe("versionOneNamesOf", () => {
   });
 
   it("gives each clause its sight, a mechanical clause the checks it names, each check named under a clause that clause, and each record kind its format of today", () => {
-    const names = versionOneNamesOf({
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const namedClauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: clockSources.value,
+          kind: "mechanical",
+          anchor: { kind: "file" },
+          checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+        },
+      ],
+    });
+
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -71,55 +78,87 @@ describe("versionOneNamesOf", () => {
       value: {
         clauses: [
           {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
-            },
+            clause: clockSources.value,
             sight: { kind: "outside-the-cases" },
           },
         ],
         claimsPieceForms: [],
-        namedClauses: [
-          {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
-            },
-            kind: "mechanical",
-            anchor: { kind: "file" },
-            checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
-          },
-        ],
-        clauseOfCheck: new Map([
-          [
-            "date-used-directly#clock-sources",
-            {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
-            },
-          ],
-        ]),
+        namedClauses,
+        clauseOfCheck: new Map([["date-used-directly#clock-sources", clockSources.value]]),
         formatsOfToday: { debt: "file-carve-out" },
       },
     });
   });
 
   it("fails when a record kind is given none-yet, which a kind the map leaves out already has", () => {
-    const names = versionOneNamesOf({
+    const names = mapDocumentToVersionOneNames({
       document: { version: 1, clauses: [], recordKinds: { debt: "none-yet" } },
+      path: PATH,
     });
 
     expect(names).toEqual({
       outcome: "failed",
-      error: expect.stringContaining("recordKinds.debt"),
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["recordKinds", "debt"],
+              refusal: {
+                kind: "value-not-allowed",
+                allowed: ["authorised-location", "file-carve-out"],
+              },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("fails when one clause is listed twice", () => {
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
+      document: {
+        version: 1,
+        clauses: [
+          {
+            clause: "CD-17#clock-sources",
+            sight: { kind: "outside-the-cases" },
+            checks: ["a#b"],
+            anchor: { kind: "file" },
+          },
+          {
+            clause: "CD-17#clock-sources",
+            sight: { kind: "outside-the-cases" },
+            checks: ["c#d"],
+            anchor: { kind: "file" },
+          },
+        ],
+        recordKinds: {},
+      },
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "clause-listed-twice", clause: clockSources.value }],
+        },
+      },
     });
   });
 
   it("fails when one check is named by two clauses", () => {
-    const names = versionOneNamesOf({
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -140,11 +179,28 @@ describe("versionOneNamesOf", () => {
       },
     });
 
-    expect(names).toEqual({ outcome: "failed", error: "✖ a#b is named by more than one clause" });
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "check-named-twice", check: "a#b" }],
+        },
+      },
+    });
   });
 
   it("names a clause with no checks and no anchor a judgement clause", () => {
-    const names = versionOneNamesOf({
+    const outside = createClauseAddress("CD-32#outside");
+    assert(outside.outcome === "ok");
+    const namedClauses = createMemberClauseIndex({
+      members: [{ clause: outside.value, kind: "judgement" }],
+    });
+
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [{ clause: "CD-32#outside", sight: { kind: "outside-the-cases" }, checks: [] }],
@@ -152,25 +208,27 @@ describe("versionOneNamesOf", () => {
       },
     });
 
-    expect(names).toMatchObject({
+    expect(names).toEqual({
       outcome: "ok",
       value: {
-        namedClauses: [
-          {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-32",
-              clause: "outside",
-            },
-            kind: "judgement",
-          },
-        ],
+        clauses: [{ clause: outside.value, sight: { kind: "outside-the-cases" } }],
+        claimsPieceForms: [],
+        namedClauses,
+        clauseOfCheck: new Map(),
+        formatsOfToday: {},
       },
     });
   });
 
   it("reads a clause outside the cases that carries its review line", () => {
-    const names = versionOneNamesOf({
+    const citeById = createClauseAddress("CD-39#cite-by-id");
+    assert(citeById.outcome === "ok");
+    const namedClauses = createMemberClauseIndex({
+      members: [{ clause: citeById.value, kind: "judgement" }],
+    });
+
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -185,25 +243,21 @@ describe("versionOneNamesOf", () => {
       },
     });
 
-    expect(names).toMatchObject({
+    expect(names).toEqual({
       outcome: "ok",
       value: {
-        namedClauses: [
-          {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-39",
-              clause: "cite-by-id",
-            },
-            kind: "judgement",
-          },
-        ],
+        clauses: [{ clause: citeById.value, sight: { kind: "outside-the-cases" } }],
+        claimsPieceForms: [],
+        namedClauses,
+        clauseOfCheck: new Map(),
+        formatsOfToday: {},
       },
     });
   });
 
   it("fails when a review line is empty", () => {
-    const names = versionOneNamesOf({
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -218,11 +272,30 @@ describe("versionOneNamesOf", () => {
       },
     });
 
-    expect(names).toMatchObject({ outcome: "failed" });
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "review"],
+              refusal: { kind: "text-too-short", minimum: 1 },
+            },
+          ],
+        },
+      },
+    });
   });
 
   it("fails when a clause names a check without an anchor", () => {
-    const names = versionOneNamesOf({
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -238,12 +311,22 @@ describe("versionOneNamesOf", () => {
 
     expect(names).toEqual({
       outcome: "failed",
-      error: "✖ CD-17#clock-sources needs an anchor exactly when it names a check",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "check-without-anchor", clause: clockSources.value }],
+        },
+      },
     });
   });
 
   it("fails when a clause has an anchor but names no check", () => {
-    const names = versionOneNamesOf({
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -260,12 +343,22 @@ describe("versionOneNamesOf", () => {
 
     expect(names).toEqual({
       outcome: "failed",
-      error: "✖ CD-17#clock-sources needs an anchor exactly when it names a check",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "anchor-without-check", clause: clockSources.value }],
+        },
+      },
     });
   });
 
   it("fails when a check is no check address", () => {
-    const names = versionOneNamesOf({
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
       document: {
         version: 1,
         clauses: [
@@ -273,6 +366,7 @@ describe("versionOneNamesOf", () => {
             clause: "CD-17#clock-sources",
             sight: { kind: "outside-the-cases" },
             checks: ["clock-sources"],
+            anchor: { kind: "file" },
           },
         ],
         recordKinds: {},
@@ -281,16 +375,200 @@ describe("versionOneNamesOf", () => {
 
     expect(names).toEqual({
       outcome: "failed",
-      error: expect.stringContaining("is not a check address of the form <symptom>#<check>"),
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "check-address-malformed",
+              clause: clockSources.value,
+              check: "clock-sources",
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("gives every fault of the map at once, each repeat once and before the clauses' own", () => {
+    const first = createClauseAddress("CD-1#first");
+    assert(first.outcome === "ok");
+    const second = createClauseAddress("CD-2#second");
+    assert(second.outcome === "ok");
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
+      document: {
+        version: 1,
+        clauses: [
+          {
+            clause: "CD-1#first",
+            sight: { kind: "outside-the-cases" },
+            checks: ["loops", "a#b", "a#b"],
+          },
+          {
+            clause: "CD-2#second",
+            sight: { kind: "outside-the-cases" },
+            checks: ["a#b"],
+            anchor: { kind: "file" },
+          },
+          {
+            clause: "CD-2#second",
+            sight: { kind: "outside-the-cases" },
+            checks: [],
+            anchor: { kind: "file" },
+          },
+        ],
+        recordKinds: {},
+      },
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            { kind: "check-named-twice", check: "a#b" },
+            { kind: "clause-listed-twice", clause: second.value },
+            { kind: "check-address-malformed", clause: first.value, check: "loops" },
+            { kind: "check-without-anchor", clause: first.value },
+            { kind: "anchor-without-check", clause: second.value },
+          ],
+        },
+      },
+    });
+  });
+
+  it("fails at each key the map does not have", () => {
+    const names = mapDocumentToVersionOneNames({
+      document: {
+        version: 1,
+        clauses: [
+          {
+            clause: "CD-32#outside",
+            sight: { kind: "outside-the-cases" },
+            checks: [],
+            why: "",
+            by: "",
+          },
+        ],
+        recordKinds: {},
+      },
+      path: PATH,
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "why"],
+              refusal: { kind: "key-not-allowed" },
+            },
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "by"],
+              refusal: { kind: "key-not-allowed" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("fails with each clause that is no clause address, before the faults of the clauses that are", () => {
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
+      document: {
+        version: 1,
+        clauses: [
+          {
+            clause: "CD-17#clock-sources",
+            sight: { kind: "outside-the-cases" },
+            checks: [],
+            anchor: { kind: "file" },
+          },
+          { clause: "CD-18 other", sight: { kind: "outside-the-cases" }, checks: [] },
+        ],
+        recordKinds: {},
+      },
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            { kind: "clause-address-malformed", clause: "CD-18 other" },
+            { kind: "anchor-without-check", clause: clockSources.value },
+          ],
+        },
+      },
+    });
+  });
+
+  it("refuses record kinds that are not held by name", () => {
+    const names = mapDocumentToVersionOneNames({
+      document: { version: 1, clauses: [], recordKinds: ["debt"] },
+      path: PATH,
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["recordKinds"],
+              refusal: { kind: "wrong-type", type: "object" },
+            },
+          ],
+        },
+      },
     });
   });
 
   it("fails with the reason when the document is not the names map", () => {
-    const names = versionOneNamesOf({ document: { version: 2, clauses: [], recordKinds: {} } });
+    const names = mapDocumentToVersionOneNames({
+      document: { version: 2, clauses: [], recordKinds: {} },
+      path: PATH,
+    });
 
     expect(names).toEqual({
       outcome: "failed",
-      error: "✖ Invalid input: expected 1\n  → at version",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["version"],
+              refusal: { kind: "value-not-allowed", allowed: [1] },
+            },
+          ],
+        },
+      },
     });
   });
 });
@@ -311,18 +589,24 @@ describe("locateVersionOneNames", () => {
 
 describe("readVersionOneNames", () => {
   it("fails file-malformed naming each clause of another rule set, for Hone's names as for a team's", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const consoleCalls = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const processCalls = createClauseAddress("acme/ACME-2#process-calls");
+    assert(processCalls.outcome === "ok");
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
     const text =
-      '{ "version": 1, "clauses": [{ "clause": "acme/ACME-1#console-calls", "sight": { "kind": "one-symptom", "symptom": "direct-console" }, "checks": ["direct-console#console-calls"], "anchor": { "kind": "file" } }, { "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loops"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+      '{ "version": 1, "clauses": [{ "clause": "acme/ACME-1#console-calls", "sight": { "kind": "one-symptom", "symptom": "direct-console" }, "checks": ["direct-console#console-calls"], "anchor": { "kind": "file" } }, { "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loops"], "anchor": { "kind": "file" } }, { "clause": "acme/ACME-2#process-calls", "sight": { "kind": "one-symptom", "symptom": "direct-process" }, "checks": ["direct-process#process-calls"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
 
     const asTeam = readVersionOneNames({
-      fileText: fileTextHolding({ text }),
+      fileText: createHoldingFileText({ text }),
       path: PATH,
       ruleSet: { name: acmeRuleSet.value },
     });
     const asTool = readVersionOneNames({
-      fileText: fileTextHolding({ text }),
+      fileText: createHoldingFileText({ text }),
       path: PATH,
       ruleSet: TOOL_RULE_SET,
     });
@@ -333,7 +617,10 @@ describe("readVersionOneNames", () => {
         error: {
           kind: "file-malformed",
           path: PATH,
-          detail: "✖ CD-15#loops is not a clause of this rule set",
+          detail: {
+            kind: "version-one-names",
+            faults: [{ kind: "clause-of-another-rule-set", clause: loops.value }],
+          },
         },
       },
       {
@@ -341,18 +628,36 @@ describe("readVersionOneNames", () => {
         error: {
           kind: "file-malformed",
           path: PATH,
-          detail: "✖ acme/ACME-1#console-calls is not a clause of this rule set",
+          detail: {
+            kind: "version-one-names",
+            faults: [
+              { kind: "clause-of-another-rule-set", clause: consoleCalls.value },
+              { kind: "clause-of-another-rule-set", clause: processCalls.value },
+            ],
+          },
         },
       },
     ]);
   });
 
   it("gives the names the map's text holds", () => {
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
     const text =
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "one-symptom", "symptom": "date-used-directly" }, "checks": ["date-used-directly#clock-sources"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+    const namedClauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: clockSources.value,
+          kind: "mechanical",
+          anchor: { kind: "file" },
+          checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+        },
+      ],
+    });
 
     const names = readVersionOneNames({
-      fileText: fileTextHolding({ text }),
+      fileText: createHoldingFileText({ text }),
       path: PATH,
       ruleSet: TOOL_RULE_SET,
     });
@@ -362,37 +667,13 @@ describe("readVersionOneNames", () => {
       value: {
         clauses: [
           {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
-            },
+            clause: clockSources.value,
             sight: { kind: "one-symptom", symptom: "date-used-directly" },
           },
         ],
         claimsPieceForms: [],
-        namedClauses: [
-          {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
-            },
-            kind: "mechanical",
-            anchor: { kind: "file" },
-            checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
-          },
-        ],
-        clauseOfCheck: new Map([
-          [
-            "date-used-directly#clock-sources",
-            {
-              ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
-            },
-          ],
-        ]),
+        namedClauses,
+        clauseOfCheck: new Map([["date-used-directly#clock-sources", clockSources.value]]),
         formatsOfToday: {},
       },
     });
@@ -417,7 +698,16 @@ describe("readVersionOneNames", () => {
   });
 
   it("fails file-unreadable when the map cannot be read", () => {
-    const names = readVersionOneNames({ fileText: UNREADABLE, path: PATH, ruleSet: TOOL_RULE_SET });
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path: PATH, detail: "EACCES" },
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const names = readVersionOneNames({ fileText, path: PATH, ruleSet: TOOL_RULE_SET });
 
     expect(names).toEqual({
       outcome: "failed",
@@ -430,7 +720,7 @@ describe("readVersionOneNames", () => {
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "outside-the-cases" }, "checks": ["a#b"], "anchor": { "kind": "file" } }, { "clause": "CD-18#other", "sight": { "kind": "outside-the-cases" }, "checks": ["a#b"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
 
     const names = readVersionOneNames({
-      fileText: fileTextHolding({ text }),
+      fileText: createHoldingFileText({ text }),
       path: PATH,
       ruleSet: TOOL_RULE_SET,
     });
@@ -440,8 +730,43 @@ describe("readVersionOneNames", () => {
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail: "✖ a#b is named by more than one clause",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "check-named-twice", check: "a#b" }],
+        },
       },
     });
+  });
+});
+
+describe("mapClauseToNamedChecks", () => {
+  it("names the checks of the clause with the same parts, and none of another rule set's", () => {
+    const owned = createClauseAddress("hone/CD-17#clock-sources");
+    assert(owned.outcome === "ok");
+    const team = createClauseAddress("acme/CD-17#clock-sources");
+    assert(team.outcome === "ok");
+    const names = mapDocumentToVersionOneNames({
+      path: PATH,
+      document: {
+        version: 1,
+        clauses: [
+          {
+            clause: "CD-17#clock-sources",
+            sight: { kind: "outside-the-cases" },
+            checks: ["date-used-directly#clock-sources"],
+            anchor: { kind: "file" },
+          },
+        ],
+        recordKinds: {},
+      },
+    });
+    assert(names.outcome === "ok");
+
+    const named = [
+      mapClauseToNamedChecks({ names: names.value, clause: owned.value }),
+      mapClauseToNamedChecks({ names: names.value, clause: team.value }),
+    ];
+
+    expect(named).toEqual([[{ symptom: "date-used-directly", check: "clock-sources" }], []]);
   });
 });

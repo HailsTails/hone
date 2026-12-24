@@ -12,15 +12,12 @@ import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts"
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
-import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
 import { createNamedEnginePort, createRunnerLoader, mapReportToEngineRun } from "./engine-run.ts";
 
 const REPO = "/repo";
 const INSTALL = "/install";
 
-const ROOTS = [REPO, INSTALL] as const;
 const FILE_A = "src/a.ts";
 
 const namedRunner = () => ({
@@ -51,9 +48,15 @@ describe("createRunnerLoader", () => {
 
     const loadedRunner = loadedNamedRunnerOf({ ...LOCATION, installRoot: installRoot.value });
 
-    await expect(loadedRunner).resolves.toMatchObject({
+    await expect(loadedRunner).resolves.toEqual({
       outcome: "ok",
-      value: { fileScope: "tracked", projectedKinds: [] },
+      value: {
+        fileScope: "tracked",
+        projectedKinds: [],
+        run: expect.any(Function),
+        conform: expect.any(Function),
+        project: expect.any(Function),
+      },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       ...LOCATION,
@@ -62,14 +65,30 @@ describe("createRunnerLoader", () => {
   });
 
   it.each([
-    { field: "namedChecksRunner", exported: {} },
+    {
+      field: "namedChecksRunner",
+      exported: {},
+      detail: "✖ Invalid input: expected object, received undefined\n  → at namedChecksRunner",
+    },
     {
       field: "fileScope",
       exported: { namedChecksRunner: { ...namedRunner(), fileScope: "unknown" } },
+      detail:
+        '✖ Invalid option: expected one of "tracked"|"typescript"\n  → at namedChecksRunner.fileScope',
     },
-    { field: "conform", exported: { namedChecksRunner: { ...namedRunner(), conform: undefined } } },
-    { field: "project", exported: { namedChecksRunner: { ...namedRunner(), project: undefined } } },
-  ])("refuses an invalid runner export at $field", async ({ field, exported }) => {
+    {
+      field: "conform",
+      exported: { namedChecksRunner: { ...namedRunner(), conform: undefined } },
+      detail:
+        "✖ Invalid input: expected function, received undefined\n  → at namedChecksRunner.conform",
+    },
+    {
+      field: "project",
+      exported: { namedChecksRunner: { ...namedRunner(), project: undefined } },
+      detail:
+        "✖ Invalid input: expected function, received undefined\n  → at namedChecksRunner.project",
+    },
+  ])("refuses an invalid runner export at $field", async ({ exported, detail }) => {
     const installRoot = createAbsoluteRoot(INSTALL);
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi
@@ -79,13 +98,9 @@ describe("createRunnerLoader", () => {
 
     const loadedRunner = loadedNamedRunnerOf({ ...LOCATION, installRoot: installRoot.value });
 
-    await expect(loadedRunner).resolves.toMatchObject({
+    await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
-        detail: expect.stringContaining(field),
-      },
+      error: { kind: "runner-invalid", mechanism: "walker", detail },
     });
   });
 
@@ -114,7 +129,7 @@ const BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces/debug-call",
   settings: { module: "debug-call.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 const CONFIG = "tsconfig.json";
@@ -123,7 +138,7 @@ const ESLINT_BINDING = {
   ruleSet: "hone",
   address: "leftover-debugging#debug-statement",
   engine: "eslint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 const REQUEST = {
   answered: [],
@@ -160,7 +175,6 @@ const MEASURED_REPORT = {
   measured: [{ check: BINDING.address, file: CONFIG }],
   projection: "none",
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -184,9 +198,10 @@ describe("createNamedEnginePort", () => {
   });
 
   it("passes only the engine's named bindings and accepts a walker measurement on a tracked config file", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -195,7 +210,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const inapplicable = [{ check: BINDING.address, file: FILE_A }];
@@ -215,7 +235,7 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
@@ -238,15 +258,16 @@ describe("createNamedEnginePort", () => {
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     expect(run).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
   });
 
   it("honors the runner's TypeScript scope even when the mechanism is walker", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -255,7 +276,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -263,17 +289,7 @@ describe("createNamedEnginePort", () => {
       projectedKinds: [],
       run: vi.fn<RunnerCall>().mockResolvedValue({
         outcome: "ok",
-        value: {
-          hits: [],
-          nativeExceptions: [],
-          measured: [{ check: BINDING.address, file: CONFIG }],
-          inapplicable: [],
-          projection: "none",
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-        },
+        value: { ...MEASURED_REPORT, inapplicable: [] },
       }),
       conform: vi.fn(),
       project: vi.fn(),
@@ -283,26 +299,33 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output" },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail:
+              "a measured pair names leftover-debugging#debug-call in tsconfig.json, which the request did not hold",
+          },
+        ],
       },
     });
   });
 
   it("refuses a version one slice result during a regular named run", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -311,7 +334,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -326,7 +354,6 @@ describe("createNamedEnginePort", () => {
           inapplicable: [],
           projection: "none",
           slices: [{ file: "packages/example/disciplines.eslint.mjs", state: "not-applied" }],
-          nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
         },
@@ -339,7 +366,7 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
       mechanism: "eslint",
       projectionKind: "mjs",
     });
@@ -352,18 +379,16 @@ describe("createNamedEnginePort", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "runner-invalid-output",
-          detail: expect.stringContaining("slices"),
-        },
+        failures: [{ kind: "runner-invalid-output", detail: expect.stringContaining("slices") }],
       },
     });
   });
 
   it("refuses a measurement for a check selected on a different engine", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -372,7 +397,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const report = {
@@ -382,7 +412,6 @@ describe("createNamedEnginePort", () => {
       inapplicable: [],
       projection: "none",
       slices: [],
-      nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
     };
@@ -399,7 +428,7 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
@@ -410,19 +439,22 @@ describe("createNamedEnginePort", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: {
-          kind: "runner-invalid-output",
-          detail:
-            "a measured pair names leftover-debugging#debug-statement in src/a.ts, which the request did not hold",
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail:
+              "a measured pair names leftover-debugging#debug-statement in src/a.ts, which the request did not hold",
+          },
+        ],
       },
     });
   });
 
   it("refuses a finding outside the requested files", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -431,7 +463,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -439,6 +476,7 @@ describe("createNamedEnginePort", () => {
       run: vi.fn().mockResolvedValue({
         outcome: "ok",
         value: {
+          ...MEASURED_REPORT,
           hits: [
             {
               check: BINDING.address,
@@ -447,14 +485,8 @@ describe("createNamedEnginePort", () => {
               snippet: "class Found {}",
             },
           ],
-          nativeExceptions: [],
           measured: [],
           inapplicable: [],
-          projection: "none",
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
         },
       }),
     };
@@ -463,26 +495,33 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output" },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail:
+              "a hit names leftover-debugging#debug-call in src/elsewhere.ts, which the request did not hold",
+          },
+        ],
       },
     });
   });
 
   it("rejects the retired configuration roots failure as invalid runner output", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -491,7 +530,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const notReady = {
@@ -507,26 +551,32 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output" },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: "✖ Invalid input: expected tuple, received object\n  → at error",
+          },
+        ],
       },
     });
   });
 
   it("reports a rejected runner call as invalid output", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -535,7 +585,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -547,29 +602,32 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: {
-          kind: "runner-invalid-output",
-          detail: expect.stringContaining("engine crashed"),
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: "the runner call threw or rejected: engine crashed",
+          },
+        ],
       },
     });
   });
 
   it("projects only the selected engine’s bindings and returns its requested writes", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -578,7 +636,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const response = {
@@ -592,7 +655,7 @@ describe("createNamedEnginePort", () => {
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
@@ -601,15 +664,16 @@ describe("createNamedEnginePort", () => {
     expect(projectedFiles).toEqual(response);
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     expect(project).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
   });
 
   it("keeps the declared ESLint scope when no check is inapplicable", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -618,28 +682,33 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
-    const report: NamedChecksRunReport = {
+    const observed = {
       projection: "current",
       slices: [],
       measured: [],
-      inapplicable: [],
       hits: [],
       nativeExceptions: [],
-      nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
     };
-    const run = vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: report });
+    const run = vi
+      .fn<RunnerCall>()
+      .mockResolvedValue({ outcome: "ok", value: { ...observed, inapplicable: [] } });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: { namedChecksRunner: { ...namedRunner(), run } },
     });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
       mechanism: "eslint",
       projectionKind: "ts",
     });
@@ -647,16 +716,23 @@ describe("createNamedEnginePort", () => {
 
     const scopedRun = await engine.value.run(request);
 
-    expect(scopedRun).toMatchObject({
+    expect(scopedRun).toEqual({
       outcome: "ok",
-      value: { coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] } },
+      value: {
+        ...observed,
+        mechanism: "eslint",
+        coverableKinds: [],
+        coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] },
+        comparedOutputs: [],
+      },
     });
   });
 
   it("passes the required projection kind only into the named ESLint runner request", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -667,8 +743,8 @@ describe("createNamedEnginePort", () => {
     const runRequest = createRequest({
       file: file.value,
       config: config.value,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
     const request: NamedEngineRunRequest = {
       ...runRequest,
@@ -681,7 +757,7 @@ describe("createNamedEnginePort", () => {
     });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
       mechanism: "eslint",
       projectionKind: "ts",
     });
@@ -692,7 +768,7 @@ describe("createNamedEnginePort", () => {
     expect(projected).toEqual({ outcome: "ok", value: [] });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
       mechanism: "eslint",
     });
     expect(project).toHaveBeenCalledExactlyOnceWith({
@@ -703,9 +779,10 @@ describe("createNamedEnginePort", () => {
   });
 
   it("refuses a projection result that contains no file path", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath(FILE_A);
@@ -714,7 +791,12 @@ describe("createNamedEnginePort", () => {
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const project = vi.fn().mockResolvedValue({ outcome: "ok", value: [{ text: "no file" }] });
@@ -724,7 +806,7 @@ describe("createNamedEnginePort", () => {
     });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
-      installRoot,
+      installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
 
@@ -735,7 +817,7 @@ describe("createNamedEnginePort", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
       },
     });
   });
@@ -743,16 +825,17 @@ describe("createNamedEnginePort", () => {
 
 describe("mapReportToEngineRun", () => {
   it("names the engine, the kinds it covers and the files it ran on beside what the report found", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const file = createRepoPath(FILE_A);
     assert(file.outcome === "ok");
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const requested: NamedEngineRunRequest = {
-      repoRoot: repo,
-      installRoot: install,
+      repoRoot: repo.value,
+      installRoot: install.value,
       ...REQUEST,
       files: [file.value],
       trackedPaths: [file.value],
@@ -771,7 +854,6 @@ describe("mapReportToEngineRun", () => {
         projection: "current",
         projectionFile: projectionFile.value,
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
       },
@@ -786,7 +868,6 @@ describe("mapReportToEngineRun", () => {
         projection: "current-with-file",
         projectionFile: "disciplines.eslint.mjs",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         mechanism: "eslint",

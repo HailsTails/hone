@@ -80,12 +80,10 @@ describe("mentionsInText", () => {
 
 describe("versionOneMentionsOf", () => {
   it("reads each tracked file, dot-folders included, drops a file the upgrade removed without reading it, and names a file it cannot read", () => {
-    const roots = everyOk({
-      entries: ["/repo", "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, disciplinesJson] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
     const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
     assert(tracked.outcome === "ok");
     const read = vi
@@ -109,8 +107,8 @@ describe("versionOneMentionsOf", () => {
 
     const mentions = versionOneMentionsOf({
       tracked: tracked.value,
-      removed: [disciplinesJson],
-      repoRoot,
+      removed: [disciplinesJson.value],
+      repoRoot: repoRoot.value,
       fileText: { read },
       path: { join },
     });

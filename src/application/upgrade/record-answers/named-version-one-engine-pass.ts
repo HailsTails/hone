@@ -1,12 +1,8 @@
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
-import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
-import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
   EngineFindings,
   EnginePass,
@@ -16,7 +12,7 @@ import type {
   CheckedVersionOneProjection,
   MeasureVersionOneProjection,
 } from "../../ports/upgrade/version-one-measurement.ts";
-import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
+import { mapHeldChecksToEngineChecks } from "../../run/engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "../../run/engines/named-engines-run.ts";
 import { runLoadedEngine, runProjectedEngines } from "../../run/engines/named-engines-run.ts";
 import {
@@ -25,7 +21,7 @@ import {
 } from "../../run/settings/read-settings.ts";
 import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import {
-  versionOneAnsweredFilesOf,
+  mapRecordsToVersionOneAnsweredFiles,
   createVersionOneNames,
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
@@ -36,48 +32,36 @@ export type NamedVersionOnePassRequest = Omit<
 > &
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
-    readonly selection: Parameters<typeof mappedSettings>[0]["selection"];
-    readonly catalogues: readonly UpgradeCatalogue[];
+    readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
+    readonly versionOne: VersionOneContent;
     readonly settingsPath: string;
-    readonly loadFailureDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
     readonly checkProjection: (
       request: Parameters<EnginePass["findingsFor"]>[0],
     ) => Promise<Result<CheckedVersionOneProjection | undefined, EnginePassFailure>>;
   };
 
-const refused = (detail: string): Result<never, EnginePassFailure> => ({
-  outcome: "failed",
-  error: { kind: "version-one-run-failed", detail },
-});
-
 const createSettings = (
   request: NamedVersionOnePassRequest,
 ): Result<NamedSettingsReading, EnginePassFailure> => {
-  const mapped = mappedSettings({
+  const mapped = mapSelectionToCheckSettings({
     selection: request.selection,
-    clauseChecks: createClauseChecks({
-      clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-      content: createRuleContent({ catalogues: request.catalogues }),
-    }),
+    versionOne: request.versionOne,
   });
   if (mapped.outcome === "failed") {
-    return refused(
-      `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
-    );
-  }
-  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
-  if (tool === undefined) {
-    return refused("Hone's own catalogue is not among the upgrade's catalogues");
+    return {
+      outcome: "failed",
+      error: { kind: "version-one-settings-refused", refusals: mapped.error },
+    };
   }
   const settings = readNamedSettingsFile({
     ...request,
-    catalogue: tool.catalogue,
+    catalogue: request.versionOne.toolCatalogue,
     path: request.settingsPath,
     file: createWrittenSettingsFile(mapped.value.settings),
   });
   return settings.outcome === "failed"
-    ? refused(`could not read the version one check bindings: ${settings.error.kind}`)
+    ? { outcome: "failed", error: { kind: "version-one-bindings-unread", failure: settings.error } }
     : settings;
 };
 
@@ -124,16 +108,16 @@ const readVersionOneFindings = async (
   if (names.outcome === "failed") return names;
   const checkedProjection = await request.checkProjection({ records: request.records });
   if (checkedProjection.outcome === "failed") return checkedProjection;
-  const checks = mapCataloguesToEngineChecks({ catalogues: request.catalogues });
-  if (checks.outcome === "failed") {
-    return refused(request.loadFailureDetail({ failure: checks.error }));
+  const { held } = request.versionOne;
+  if (held.outcome === "failed") {
+    return { outcome: "failed", error: { kind: "version-one-unloaded", failure: held.error } };
   }
   const projection = checkedProjection.value;
   const ran = await runProjectedEngines({
     ...request,
-    checks: checks.value,
+    checks: mapHeldChecksToEngineChecks({ checks: held.value.checks }),
     settings: settings.value,
-    answered: versionOneAnsweredFilesOf({ names: names.value, records: request.records }),
+    answered: mapRecordsToVersionOneAnsweredFiles({ names: names.value, records: request.records }),
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     runEngine: (loaded) =>
       loaded.mechanism === "eslint" && projection !== undefined
@@ -141,7 +125,7 @@ const readVersionOneFindings = async (
         : runLoadedEngine(loaded),
   });
   if (ran.outcome === "failed") {
-    return refused(request.loadFailureDetail({ failure: ran.error }));
+    return { outcome: "failed", error: { kind: "version-one-unloaded", failure: ran.error } };
   }
   const problem = mapMeasurementsToProjectionProblem({
     measurements: ran.value,

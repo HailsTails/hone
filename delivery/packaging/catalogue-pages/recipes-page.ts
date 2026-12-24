@@ -1,4 +1,4 @@
-import { checkAddressOfNames } from "../../../src/domain/language-layer/check-address-text.ts";
+import { mapCheckNamesToAddressText } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   blocksOf,
@@ -28,7 +28,7 @@ type AnsweredForm = Example["answers"][number];
 
 const mapAnswerToText = (request: { readonly answer: AnsweredForm }): string => {
   const { check, form } = request.answer;
-  return `[${checkAddressOfNames(check)} ${form}](symptoms/${check.symptom}/${check.check}.md#${form})`;
+  return `[${mapCheckNamesToAddressText(check)} ${form}](symptoms/${check.symptom}/${check.check}.md#${form})`;
 };
 
 const mapExampleToText = (request: {
@@ -37,7 +37,7 @@ const mapExampleToText = (request: {
 }): string => {
   const { recipe, example } = request;
   const answers = example.answers.map((answer) => mapAnswerToText({ answer })).join(", ");
-  return `[${example.anchor}](recipes/${recipe.name}.md#${example.anchor}) answers ${answers}`;
+  return `[${example.title}](recipes/${recipe.name}/${example.name}.md) answers ${answers}`;
 };
 
 const mapRecipeToExamplesText = (request: { readonly recipe: Recipe }): string => {
@@ -52,24 +52,45 @@ const PROSE_HEADING = /^(?=##+ )/gm;
 const nestProse = (request: { readonly prose: string; readonly level: string }): string =>
   request.prose.replace(PROSE_HEADING, request.level.slice(1));
 
-const recipeBlockOf = (
-  request: PageSource & { readonly recipe: Recipe; readonly level: string },
-): string =>
+type RecipeSource = PageSource & { readonly recipe: Recipe; readonly level: string };
+
+const createNestedProse = (request: RecipeSource & { readonly itemPath: string }): string =>
+  nestProse({
+    level: request.level,
+    prose: proseAt({
+      path: request.path,
+      prose: request.prose,
+      itemPath: request.itemPath,
+      pagePath: PAGE,
+    }),
+  });
+
+const createExampleBlock = (request: RecipeSource & { readonly example: Example }): string => {
+  const { example, recipe } = request;
+  const level = `${request.level}#`;
+  return blocksOf({
+    blocks: [
+      `${level} ${example.title}`,
+      createNestedProse({
+        ...request,
+        level,
+        itemPath: itemPaths.example({ recipe: recipe.name, name: example.name }),
+      }),
+    ],
+  });
+};
+
+const recipeBlockOf = (request: RecipeSource): string =>
   blocksOf({
     blocks: [
       `${request.level} ${request.recipe.title}`,
       [reasonOf(request), mapRecipeToExamplesText(request)]
         .filter((line) => line.length > 0)
         .join("\n"),
-      nestProse({
-        level: request.level,
-        prose: proseAt({
-          path: request.path,
-          prose: request.prose,
-          itemPath: itemPaths.recipe(request.recipe),
-          pagePath: PAGE,
-        }),
-      }),
+      createNestedProse({ ...request, itemPath: itemPaths.recipe(request.recipe) }),
+      ...(request.recipe.examples ?? []).map((example) =>
+        createExampleBlock({ ...request, example }),
+      ),
     ],
   });
 

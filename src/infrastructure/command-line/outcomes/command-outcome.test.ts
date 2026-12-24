@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   loadFailureOutcome,
   projectCommandOutcome,
@@ -16,7 +15,7 @@ describe("loadFailureOutcome", () => {
       failure: {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
-        detail: "Unexpected end",
+        detail: { kind: "unconverted", text: "Unexpected end" },
       },
     });
 
@@ -42,7 +41,7 @@ describe("loadFailureOutcome", () => {
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failure: { kind: "runner-invalid-output", detail: "run rejected" },
+        failures: [{ kind: "runner-invalid-output", detail: "run rejected" }],
       },
     });
 
@@ -61,19 +60,17 @@ describe("projectCommandOutcome", () => {
   });
 
   it("exits 0 and prints one <path> <effect> line per projection write", () => {
-    const paths = everyOk({
-      entries: ["eslint.discipline.config.mjs", "config/eslint.discipline.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [written, unchanged] = paths.value;
+    const written = createRepoPath("eslint.discipline.config.mjs");
+    assert(written.outcome === "ok");
+    const unchanged = createRepoPath("config/eslint.discipline.mjs");
+    assert(unchanged.outcome === "ok");
 
     const outcome = projectCommandOutcome({
       result: {
         outcome: "ok",
         value: [
-          { path: written, effect: "written" },
-          { path: unchanged, effect: "unchanged" },
+          { path: written.value, effect: "written" },
+          { path: unchanged.value, effect: "unchanged" },
         ],
       },
     });

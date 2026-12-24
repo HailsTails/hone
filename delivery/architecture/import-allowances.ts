@@ -1,5 +1,5 @@
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
-import type { ImportForm, ModuleImport } from "./module-imports.ts";
+import { IMPORT_FORMS, type ImportForm, type ModuleImport } from "./module-imports.ts";
 
 export type ImportAllowance =
   | {
@@ -15,7 +15,7 @@ const RELATIVE_SPECIFIER = /^\.\.?\//;
 
 export const STATIC_FORMS: readonly ImportForm[] = ["value", "type-only"];
 
-export const EVERY_FORM: readonly ImportForm[] = ["value", "type-only", "dynamic"];
+export const EVERY_FORM: readonly ImportForm[] = IMPORT_FORMS;
 
 export const RELATIVE_IMPORT: ImportAllowance = {
   kind: "specifier",

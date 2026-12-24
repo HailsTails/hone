@@ -1,14 +1,19 @@
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { onOneLine } from "../printed-text.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
-import { mapEngineFailureToFields } from "./engine-failure-fields.ts";
+import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
+import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
-type Context = RunLoadFailure["context"];
+type EachRunLoadFailure =
+  | Exclude<RunLoadFailure, { readonly context: "engines" }>
+  | { readonly context: "engines"; readonly failure: EachEngineFailure };
 
-type ContextFailure<Each extends Context> = Extract<RunLoadFailure, { readonly context: Each }>;
+type Context = EachRunLoadFailure["context"];
+
+type ContextFailure<Each extends Context> = Extract<EachRunLoadFailure, { readonly context: Each }>;
 
 type ContextFields = {
   readonly [Each in Context]: (request: {
@@ -16,8 +21,6 @@ type ContextFields = {
     readonly upgradeCommand: string | undefined;
   }) => readonly string[];
 };
-
-const LOAD_FAILURE_LEAD = "load failure:";
 
 const CONTEXT_FIELDS: ContextFields = {
   records: ({ failure }) => mapHoneRecordsFailureToFields({ failure: failure.failure }),
@@ -36,11 +39,42 @@ const mapRunLoadFailureToFields = <Each extends Context>(request: {
   return mapContextToFields(request);
 };
 
-export const runLoadFailureLine = (request: {
-  readonly failure: RunLoadFailure;
+type EachRunLoadFailures = readonly [EachRunLoadFailure, ...EachRunLoadFailure[]];
+
+const mapRunLoadFailureToEachFailure = (failure: RunLoadFailure): EachRunLoadFailures => {
+  if (failure.context !== "engines") return [failure];
+  if (failure.failure.kind !== "engine-failed") {
+    return [{ context: "engines", failure: failure.failure }];
+  }
+  const { failures, ...engine } = failure.failure;
+  const [first, ...rest] = failures;
+  return [
+    { context: "engines", failure: { ...engine, failure: first } },
+    ...rest.map((each): EachRunLoadFailure => ({
+      context: "engines",
+      failure: { ...engine, failure: each },
+    })),
+  ];
+};
+
+const mapEachFailureToLine = (request: {
+  readonly failure: EachRunLoadFailure;
   readonly upgradeCommand: string | undefined;
 }): string =>
-  [
-    LOAD_FAILURE_LEAD,
-    ...mapRunLoadFailureToFields(request).map((text) => onOneLine({ text })),
-  ].join(" ");
+  mapDetailToLoadFailureLine({
+    detail: mapRunLoadFailureToFields(request)
+      .map((text) => onOneLine({ text }))
+      .join(" "),
+  });
+
+export const mapRunLoadFailureToLines = (request: {
+  readonly failure: RunLoadFailure;
+  readonly upgradeCommand: string | undefined;
+}): readonly [string, ...string[]] => {
+  const [first, ...rest] = mapRunLoadFailureToEachFailure(request.failure);
+  const { upgradeCommand } = request;
+  return [
+    mapEachFailureToLine({ failure: first, upgradeCommand }),
+    ...rest.map((failure) => mapEachFailureToLine({ failure, upgradeCommand })),
+  ];
+};

@@ -31,6 +31,15 @@
       "fileName": "generic.ts",
       "source": "export type Result<Factory extends () => unknown> = ReturnType<Factory>;\n",
       "expectedLines": []
+    },
+    {
+      "name": "ReturnType of a factory in a generated file",
+      "fileName": "client.ts",
+      "source": "declare const createClient: () => unknown;\nexport type Client = ReturnType<typeof createClient>;\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

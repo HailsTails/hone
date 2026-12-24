@@ -27,8 +27,11 @@ describe("createCheckBinding", () => {
         scope: "tests",
         findingSpecificsFrom: { "target-type": secondEdition.value },
         declarations: {
-          threshold: { default: 5 },
-          label: { default: "draft" },
+          threshold: { declared: { default: 5 }, default: { kind: "value", value: 5 } },
+          owners: {
+            declared: { kind: "text-list", default: ["platform"] },
+            default: { kind: "text-list", value: ["platform"] },
+          },
         },
         editions: {
           declared: [firstEdition.value, secondEdition.value],
@@ -51,7 +54,10 @@ describe("createCheckBinding", () => {
       conventions: ["layers"],
       scope: "tests",
       findingSpecificsFrom: { "target-type": "2" },
-      checkSettings: { threshold: 5, label: "draft" },
+      settingValues: {
+        threshold: { kind: "value", value: 5 },
+        owners: { kind: "text-list", value: ["platform"] },
+      },
       edition: "1",
     });
   });

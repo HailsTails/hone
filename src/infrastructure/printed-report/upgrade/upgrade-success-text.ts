@@ -1,11 +1,12 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { UpgradeCarriedOver } from "../../../application/ports/upgrade/upgrade-carried-over.ts";
-import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/version-one-names-location.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandOutcome } from "../../command-line/outcomes/command-outcome.ts";
 import {
   debtOutcomeLine,
@@ -22,7 +23,7 @@ const NOTHING_TO_UPGRADE: CommandOutcome = {
 
 const LAYERS_LIST_WRITTEN: CommandOutcome = {
   code: 0,
-  text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+  text: `rewrote layers in ${SETTINGS_FILE_NAME} from the earlier object form, with no change in meaning; commit what it wrote\n`,
 };
 
 const shownOf = (request: {
@@ -49,7 +50,7 @@ export const mapVersionTwoUpgradeToOutcome = (request: {
       ? ""
       : [
           ...request.moved.map((target) => `wrote ${shownOf({ ...request, target })}\n`),
-          `items whose facts moved out of their page into the .json file beside it: ${request.moved.length / 2}; commit what it wrote\n`,
+          "moved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
         ].join("");
   return { code: 0, text: `${layers}${moved}` };
 };
@@ -70,7 +71,7 @@ const recordLineOf = (request: { readonly record: RecordLine }): string => {
     case "debt":
     case "authorised-location": {
       const party = record.outsideParty === undefined ? "" : ` for ${record.outsideParty}`;
-      return `${record.recordKind} ${clause} ${record.file} -> ${record.newKind} ${checkAddressOf({ check: record.check })}${party}`;
+      return `${record.recordKind} ${clause} ${record.file} -> ${record.newKind} ${mapCheckToAddressText({ check: record.check })}${party}`;
     }
   }
 };
@@ -78,7 +79,7 @@ const recordLineOf = (request: { readonly record: RecordLine }): string => {
 const carriedLinesOf = (request: { readonly records: readonly RecordLine[] }): readonly string[] =>
   request.records.flatMap((record) =>
     "holding" in record && record.holding === "carried"
-      ? [`carried ${checkAddressOf({ check: record.check })} ${record.file}`]
+      ? [`carried ${mapCheckToAddressText({ check: record.check })} ${record.file}`]
       : [],
   );
 

@@ -1,7 +1,6 @@
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { pieceRuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import type { ReusedRulesPlugin } from "./reused-rules-plugin.ts";
 
 export type ReusedRuleSourceState =
@@ -20,7 +19,7 @@ export const createReusedRulePort = (states: ReusedRuleSourceStates): ReusedRule
   read: (request) => {
     const source = states[request.reuses];
     if (source.state === "unread") {
-      return { outcome: "ok", value: RULE_WITHOUT_SOURCE };
+      return { outcome: "failed", error: { kind: "source-unread", ...request } };
     }
     const rule = pieceRuleSchema.safeParse(
       readOwnRule({ rules: source.rules, rule: request.rule }),

@@ -17,8 +17,10 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import type { Layer } from "../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
+import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
+import { createWalkerBinding } from "./pieces/walker-binding.ts";
 import { CASE_ROOT } from "./pieces/walker-disk.ts";
 import type { PreparedFileCheck, PreparedWalkerCheck, WalkerPiece } from "./pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
@@ -31,8 +33,6 @@ import {
 const INSTALL_ROOT = "/install";
 
 const REPO_ROOT = "/repo";
-
-const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 
 const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 const defaultParsePort = createParsePort({ syntaxApi });
@@ -53,7 +53,7 @@ const clauseFor = (request: {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
-  checkSettings: {},
+  settingValues: {},
   edition: request.edition,
   settings: { module: request.module },
 });
@@ -73,6 +73,22 @@ const RUN = {
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
 >;
 
+const DISK_READS = { readKind: expect.any(Function), readText: expect.any(Function) };
+const RUN_REPOSITORY = {
+  readPresence: expect.any(Function),
+  disk: { root: REPO_ROOT, ...DISK_READS },
+  testFiles: RUN.testFiles,
+  readChangedFiles: RUN.readChangedFiles,
+};
+const ALPHA_PREPARATION = { repository: { ...RUN_REPOSITORY, files: [ALPHA] }, syntaxApi };
+const CASE_REPOSITORY = {
+  files: [CONFIG],
+  readPresence: expect.any(Function),
+  disk: { root: CASE_ROOT, ...DISK_READS },
+  testFiles: RUN.testFiles,
+  readChangedFiles: expect.any(Function),
+};
+
 const SOURCE = "const a = 1;\nlet b = 2;\n";
 
 const fileTextOf = (request: { readonly read: FileTextPort["read"] }): FileTextPort => ({
@@ -89,8 +105,13 @@ const modulesOf = (request: { readonly check: unknown }): ModuleLoaderPort => ({
 
 const LET_POSITION = 13;
 
+const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
+  outcome: "ok",
+  value: { kind: "skipped" },
+};
+
 const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
-  createCheck: () => ({
+  createPreparedCheck: () => ({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -140,51 +161,6 @@ const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
   }),
 });
 
-const createFirstClauseLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
-  createCheck: () => ({
-    outcome: "ok",
-    value: {
-      createFileCheck: vi
-        .fn<PreparedWalkerCheck["createFileCheck"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: {
-            kind: "syntax",
-            createObservers: ({ createAnchor }) => ({
-              readHits: () => [
-                {
-                  check: FIRST,
-                  anchor: createAnchor({ position: LET_POSITION }),
-                  snippet: "let b = 2;",
-                },
-                { check: FIRST, anchor: createAnchor({ position: 0 }), snippet: "const a = 1;" },
-              ],
-            }),
-          },
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: {
-            kind: "complete",
-            hits: [{ check: FIRST, anchor: { line: 1, column: 0 }, snippet: CONFIG }],
-          },
-        })
-        .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-      readHits: () => ({
-        outcome: "ok",
-        value: [
-          {
-            check: SECOND,
-            file: config,
-            anchor: { line: 1, column: 0 },
-            snippet: "repository-wide",
-          },
-        ],
-      }),
-    },
-  }),
-});
-
 const runnerWith = (request: {
   readonly fileText: FileTextPort;
   readonly modules: ModuleLoaderPort;
@@ -198,7 +174,7 @@ const runnerWith = (request: {
   });
 
 const createSkippingCheck = () =>
-  vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
+  vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -219,21 +195,21 @@ it("loads TypeScript 6 from the development install", async () => {
   });
 
   assert(loaded.outcome === "ok");
+  const { version } = loaded.value.syntaxApi;
 
-  expect(loaded.value.syntaxApi.version).toMatch(/^6\./);
+  expect(version).toMatch(/^6\./);
 });
 
 describe("createWalkerRunner run", () => {
   it("walks every tracked path and reports each file's hits in source then clause order, then each piece's finishing hits", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -250,15 +226,15 @@ describe("createWalkerRunner run", () => {
       fileText: fileTextOf({
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SOURCE }),
       }),
-      modules: modulesOf({ check: createLetKeywordPiece(config) }),
+      modules: modulesOf({ check: createLetKeywordPiece(config.value) }),
     });
 
     const runOutcome = await runner.run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
@@ -268,7 +244,6 @@ describe("createWalkerRunner run", () => {
       value: {
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         hits: [
@@ -297,15 +272,14 @@ describe("createWalkerRunner run", () => {
   });
 
   it("names skipped pairs separately from completed measurements", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -321,13 +295,13 @@ describe("createWalkerRunner run", () => {
 
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck: createSkippingCheck() } }),
+      modules: modulesOf({ check: { createPreparedCheck: createSkippingCheck() } }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
@@ -346,7 +320,6 @@ describe("createWalkerRunner run", () => {
         ],
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
       },
@@ -354,15 +327,14 @@ describe("createWalkerRunner run", () => {
   });
 
   it("reads a file under the repository root", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -379,13 +351,13 @@ describe("createWalkerRunner run", () => {
 
     await runnerWith({
       fileText: fileTextOf({ read }),
-      modules: modulesOf({ check: createLetKeywordPiece(config) }),
+      modules: modulesOf({ check: createLetKeywordPiece(config.value) }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
@@ -394,15 +366,14 @@ describe("createWalkerRunner run", () => {
   });
 
   it("loads a module two bindings share once from the piece folder and prepares it with both bindings over the tracked paths", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -415,25 +386,15 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        createFileCheck: vi
-          .fn<PreparedWalkerCheck["createFileCheck"]>()
-          .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-        readHits: vi
-          .fn<PreparedWalkerCheck["readHits"]>()
-          .mockReturnValue({ outcome: "ok", value: [] }),
-      },
-    });
-    const modules = modulesOf({ check: { createCheck } });
+    const createPreparedCheck = createSkippingCheck();
+    const modules = modulesOf({ check: { createPreparedCheck } });
 
     await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
@@ -441,25 +402,26 @@ describe("createWalkerRunner run", () => {
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
       path: "/install/mechanisms/audit/XX-1/shared.ts",
     });
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.bindings).toEqual([firstClause, secondClause]);
-    expect(prepared.repository.files).toEqual([ALPHA, CONFIG]);
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [firstClause, secondClause],
+          repository: { ...RUN_REPOSITORY, files: [ALPHA, CONFIG] },
+          syntaxApi,
+        },
+      ],
+    ]);
   });
 
   it("prepares each piece over the disk around the repository root", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -472,33 +434,37 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.repository.disk.root).toEqual("/repo");
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [firstClause, secondClause],
+          repository: { ...RUN_REPOSITORY, files: [ALPHA, CONFIG] },
+          syntaxApi,
+        },
+      ],
+    ]);
   });
 
   it("prepares each piece with the test files the run declares", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const alpha = createRepoPath(ALPHA);
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -508,48 +474,42 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
-
-    await runnerWith({
-      fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
-    }).run({
-      repoRoot,
-      installRoot,
-      files: [alpha.value],
-      trackedPaths: [alpha.value],
-      uncheckedPaths: [],
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: {
-        suffixes: ["spec"],
-        folders: ["__tests__"],
-        integrationSuffixes: ["integration"],
-      },
-      layers: [],
-      generated: [],
-      fixtures: [],
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      bindings: [firstClause],
-    });
-
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.repository.testFiles).toEqual({
+    const createPreparedCheck = createSkippingCheck();
+    const testFiles: TestFiles = {
       suffixes: ["spec"],
       folders: ["__tests__"],
       integrationSuffixes: ["integration"],
+    };
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    }).run({
+      ...RUN,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      testFiles,
+      bindings: [firstClause],
     });
+
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [firstClause],
+          repository: { ...RUN_REPOSITORY, files: [ALPHA], testFiles },
+          syntaxApi,
+        },
+      ],
+    ]);
   });
 
   it("hands each piece the run's read of the changed files, leaving it unread until a piece reads it", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const alpha = createRepoPath(ALPHA);
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -559,45 +519,49 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
     const readChangedFiles = vi.fn<NamedEngineRunRequest["readChangedFiles"]>();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       files: [alpha.value],
       trackedPaths: [alpha.value],
       readChangedFiles,
       bindings: [firstClause],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.repository.readChangedFiles).toBe(readChangedFiles);
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [firstClause],
+          repository: { ...RUN_REPOSITORY, files: [ALPHA], readChangedFiles },
+          syntaxApi,
+        },
+      ],
+    ]);
     expect(readChangedFiles).not.toHaveBeenCalled();
   });
 
   it("hands the run's declared layers and generated files to a piece whose check reads them, and none to one that does not", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, "src/domain", "delivery/proof.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, domainFolder, proof] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const proof = createRepoPath("delivery/proof.ts");
+    assert(proof.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
+      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
     const reading = {
@@ -605,46 +569,47 @@ describe("createWalkerRunner run", () => {
       conventions: ["generated", "layers"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     const report = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha],
-      uncheckedPaths: [proof],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      uncheckedPaths: [proof.value],
       layers,
       generated,
       bindings: [reading, other],
     });
 
-    const [readingCall, otherCall] = createCheck.mock.calls;
-    assert.isDefined(readingCall);
-    assert.isDefined(otherCall);
-
     expect(report.outcome).toBe("ok");
-    expect(readingCall[0].bindings).toEqual([reading]);
-    expect(readingCall[0].layers).toEqual(layers);
-    expect(readingCall[0].uncheckedFiles).toEqual([proof]);
-    expect(readingCall[0].generated).toEqual(generated);
-    expect(otherCall[0]).not.toHaveProperty("layers");
-    expect(otherCall[0]).not.toHaveProperty("generated");
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          ...ALPHA_PREPARATION,
+          bindings: [reading],
+          layers,
+          uncheckedFiles: [proof.value],
+          generated,
+        },
+      ],
+      [{ ...ALPHA_PREPARATION, bindings: [other] }],
+    ]);
   });
 
   it("hands the run's declared fixture folders and unchecked files to a piece whose check reads fixtures, and none to one that does not", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, "src/basket/testdata/order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, orderFixture] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const orderFixture = createRepoPath("src/basket/testdata/order.ts");
+    assert(orderFixture.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const reading = {
@@ -652,76 +617,82 @@ describe("createWalkerRunner run", () => {
       conventions: ["fixtures"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     const report = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha],
-      uncheckedPaths: [orderFixture],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      uncheckedPaths: [orderFixture.value],
       fixtures: ["testdata"],
       bindings: [reading, other],
     });
 
-    const [readingCall, otherCall] = createCheck.mock.calls;
-    assert.isDefined(readingCall);
-    assert.isDefined(otherCall);
-
     expect(report.outcome).toBe("ok");
-    expect(readingCall[0].bindings).toEqual([reading]);
-    expect(readingCall[0].fixtures).toEqual(["testdata"]);
-    expect(readingCall[0].uncheckedFiles).toEqual([orderFixture]);
-    expect(otherCall[0]).not.toHaveProperty("fixtures");
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          ...ALPHA_PREPARATION,
+          bindings: [reading],
+          fixtures: ["testdata"],
+          uncheckedFiles: [orderFixture.value],
+        },
+      ],
+      [{ ...ALPHA_PREPARATION, bindings: [other] }],
+    ]);
   });
 
   it("is piece-invalid without loading anything when a clause's settings name a module outside its piece folder", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const modules = modulesOf({ check: createLetKeywordPiece(config) });
+    const modules = modulesOf({ check: createLetKeywordPiece(config.value) });
+    const escaping = clauseFor({
+      address: FIRST,
+      module: "../escape.ts",
+      edition: firstEdition.value,
+    });
+    const refused = createWalkerBinding({ binding: escaping });
+    assert(refused.outcome === "failed");
 
     const outcome = await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [
-        clauseFor({ address: FIRST, module: "../escape.ts", edition: firstEdition.value }),
-      ],
+      bindings: [escaping],
     });
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
+      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: refused.error }],
     });
     expect(modules.load).not.toHaveBeenCalled();
   });
 
   it("is file-unreadable with the port's detail when a file a piece reads cannot be read", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -741,33 +712,32 @@ describe("createWalkerRunner run", () => {
 
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read }),
-      modules: modulesOf({ check: createLetKeywordPiece(config) }),
+      modules: modulesOf({ check: createLetKeywordPiece(config.value) }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
     expect(runOutcome).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: ALPHA, detail: "denied" },
+      error: [{ kind: "file-unreadable", file: ALPHA, detail: "denied" }],
     });
   });
 
   it("is piece-invalid when a piece's readHits throws", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [ALPHA, CONFIG] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -781,7 +751,7 @@ describe("createWalkerRunner run", () => {
       edition: firstEdition.value,
     });
     const throwingPiece: WalkerPiece = {
-      createCheck: () => ({
+      createPreparedCheck: () => ({
         outcome: "ok",
         value: {
           createFileCheck: () => ({ outcome: "ok", value: { kind: "skipped" } }),
@@ -795,80 +765,70 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: throwingPiece }),
     }).run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
     expect(runOutcome).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "readHits broke" },
+      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "readHits broke" }],
     });
   });
   it("names every piece on version 2 names across files in one failure, each piece once", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: [ALPHA, CONFIG] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [alpha, config] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const oldFileCheck = { outcome: "ok", value: { kind: "code-lines", finish: () => [] } };
-    const readHits = () => ({ outcome: "ok", value: [] });
-    const first = vi.fn().mockReturnValue(oldFileCheck);
-    const second = vi
-      .fn()
-      .mockReturnValueOnce({ outcome: "ok", value: { kind: "skipped" } })
-      .mockReturnValue(oldFileCheck);
-    const firstCheck = {
-      createCheck: () => ({ outcome: "ok", value: { createFileCheck: first, readHits } }),
-    };
-    const secondCheck = {
-      createCheck: () => ({ outcome: "ok", value: { createFileCheck: second, readHits } }),
-    };
+    const createPiece = (createFileCheck: () => unknown) => ({
+      createPreparedCheck: () => ({
+        outcome: "ok",
+        value: { createFileCheck, readHits: () => ({ outcome: "ok", value: [] }) },
+      }),
+    });
+    const skippingFirst = vi.fn().mockReturnValueOnce(SKIPPED_FILE).mockReturnValue(oldFileCheck);
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValueOnce({ outcome: "ok", value: { check: firstCheck } })
-      .mockResolvedValueOnce({ outcome: "ok", value: { check: secondCheck } });
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: createPiece(() => oldFileCheck) } })
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: createPiece(skippingFirst) } });
+    const first = clauseFor({ address: FIRST, module: "first.ts", edition: firstEdition.value });
+    const second = clauseFor({ address: SECOND, module: "second.ts", edition: firstEdition.value });
+    const runner = runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules: { load } });
 
-    const outcome = await runnerWith({
-      fileText: fileTextOf({ read: vi.fn() }),
-      modules: { load },
-    }).run({
+    const outcome = await runner.run({
       ...RUN,
-      repoRoot,
-      installRoot,
-      files: [alpha],
-      trackedPaths: [alpha, config],
-      uncheckedPaths: [],
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
       bindings: [
-        {
-          ...clauseFor({ address: FIRST, module: "first.ts", edition: firstEdition.value }),
-          pieceRoot: "/team/first",
-        },
-        {
-          ...clauseFor({ address: SECOND, module: "second.ts", edition: firstEdition.value }),
-          pieceRoot: "/team/second",
-        },
+        { ...first, pieceRoot: "/team/first" },
+        { ...second, pieceRoot: "/team/second" },
       ],
     });
 
+    const renamed = [{ old: "finish", current: "mapCodeLinesToHits" }];
     expect(outcome).toEqual({
       outcome: "failed",
-      error: {
-        kind: "pieces-on-old-names",
-        pieces: [
-          { pieceRoot: "/team/first", renamed: [{ old: "finish", current: "mapCodeLinesToHits" }] },
-          {
-            pieceRoot: "/team/second",
-            renamed: [{ old: "finish", current: "mapCodeLinesToHits" }],
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "pieces-on-old-names",
+          pieces: [
+            { pieceRoot: "/team/first", renamed },
+            { pieceRoot: "/team/second", renamed },
+          ],
+        },
+      ],
     });
   });
 });
@@ -878,7 +838,7 @@ const IGNORE = "@ts-" + "ignore";
 const NOCHECK = "@ts-" + "nocheck";
 const BETA = "src/beta.ts";
 const SKIPPED = "src/skipped.ts";
-const DIRECTIVE_PATHS = [ALPHA, BETA, SKIPPED, CONFIG] as const;
+const DIRECTIVE_FILES = [ALPHA, BETA, SKIPPED] as const;
 
 const DIRECTIVE_SOURCE = `// ${NOCHECK}\n// ${EXPECTATION} legacy\nexport const a: number = "x";\n// ${IGNORE} reason (#42)\nexport const b = 1;\n// ordinary\n`;
 
@@ -887,13 +847,8 @@ const SYNTAX_FILE: Result<PreparedFileCheck, PieceFailure> = {
   value: { kind: "syntax", createObservers: () => ({ readHits: () => [] }) },
 };
 
-const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
-  outcome: "ok",
-  value: { kind: "skipped" },
-};
-
 const pieceReadingAlphaThenBeta = (): WalkerPiece => ({
-  createCheck: vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
+  createPreparedCheck: vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -920,7 +875,6 @@ const escapingClause = (request: {
 const NOTHING_HIT = {
   projection: "none",
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   hits: [],
@@ -928,11 +882,11 @@ const NOTHING_HIT = {
 
 const runDirectiveRepository = (request: {
   readonly bindings: readonly CheckBinding[];
-  readonly paths: readonly [RepoPath, RepoPath, RepoPath, RepoPath];
+  readonly files: readonly RepoPath[];
+  readonly config: RepoPath;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
 }) => {
-  const [alpha, beta, skipped, config] = request.paths;
   return runnerWith({
     fileText: fileTextOf({
       read: vi
@@ -944,8 +898,8 @@ const runDirectiveRepository = (request: {
     ...RUN,
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
-    files: [alpha, beta, skipped],
-    trackedPaths: [alpha, beta, skipped, config],
+    files: request.files,
+    trackedPaths: [...request.files, request.config],
     uncheckedPaths: [],
     bindings: request.bindings,
   });
@@ -978,16 +932,20 @@ const BOTH_CLAUSES_ON_SKIPPED_PATHS = [
 
 describe("createWalkerRunner run, type directives a clause declares as its escapes", () => {
   it("reports each declared directive, tracked reference or not, as an inline disable of that clause in every file its piece reads", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const files = everyOk({ entries: DIRECTIVE_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const directiveOutcome = await runDirectiveRepository({
-      paths: paths.value,
+      files: files.value,
+      config: config.value,
       bindings: [
         escapingClause({
           address: FIRST,
@@ -995,8 +953,8 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
           edition: firstEdition.value,
         }),
       ],
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(directiveOutcome).toEqual({
@@ -1030,16 +988,20 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
   });
 
   it("reports only the directives each clause declares, and none for a clause that declares none", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const files = everyOk({ entries: DIRECTIVE_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const directiveOutcome = await runDirectiveRepository({
-      paths: paths.value,
+      files: files.value,
+      config: config.value,
       bindings: [
         escapingClause({
           address: FIRST,
@@ -1048,8 +1010,8 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
         }),
         clauseFor({ address: SECOND, module: "shared.ts", edition: firstEdition.value }),
       ],
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(directiveOutcome).toEqual({
@@ -1057,7 +1019,6 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
       value: {
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         hits: [],
@@ -1074,16 +1035,20 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
 
 describe("createWalkerRunner run, type directives several bindings or conform meet", () => {
   it("reports one inline disable per declaring clause, in clause order, for a directive two bindings declare", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const files = everyOk({ entries: DIRECTIVE_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const directiveOutcome = await runDirectiveRepository({
-      paths: paths.value,
+      files: files.value,
+      config: config.value,
       bindings: [
         escapingClause({
           address: FIRST,
@@ -1096,8 +1061,8 @@ describe("createWalkerRunner run, type directives several bindings or conform me
           edition: firstEdition.value,
         }),
       ],
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(directiveOutcome).toEqual({
@@ -1127,11 +1092,13 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     });
 
     const conformance = await runner.conform({
-      binding: escapingClause({
-        address: FIRST,
-        escapingDirectives: [IGNORE],
-        edition: firstEdition.value,
-      }),
+      bindings: [
+        escapingClause({
+          address: FIRST,
+          escapingDirectives: [IGNORE],
+          edition: firstEdition.value,
+        }),
+      ],
       cases: [
         { name: "a directive", fileName: alpha.value, source: DIRECTIVE_SOURCE, expectedLines: [] },
       ],
@@ -1139,21 +1106,25 @@ describe("createWalkerRunner run, type directives several bindings or conform me
 
     expect(conformance).toEqual({
       outcome: "ok",
-      value: [{ caseName: "a directive", flaggedLines: [] }],
+      value: [{ check: FIRST, caseName: "a directive", flaggedLines: [] }],
     });
   });
 
   it("is piece-invalid when a clause declares an escape the compiler does not honour", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const files = everyOk({ entries: DIRECTIVE_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const directiveOutcome = await runDirectiveRepository({
-      paths: paths.value,
+      files: files.value,
+      config: config.value,
       bindings: [
         escapingClause({
           address: FIRST,
@@ -1161,25 +1132,23 @@ describe("createWalkerRunner run, type directives several bindings or conform me
           edition: firstEdition.value,
         }),
       ],
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(directiveOutcome).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
+      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
     });
   });
 });
 
 describe("createWalkerRunner conform", () => {
   it("returns each case's flagged lines in case order from its own source, reading no file", async () => {
-    const paths = everyOk({
-      entries: [CONFIG, ALPHA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [config, alpha] = paths.value;
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause = clauseFor({
@@ -1188,18 +1157,50 @@ describe("createWalkerRunner conform", () => {
       edition: firstEdition.value,
     });
     const read = vi.fn<FileTextPort["read"]>();
+    const createPreparedCheck: WalkerPiece["createPreparedCheck"] = () => ({
+      outcome: "ok",
+      value: {
+        createFileCheck: () => ({
+          outcome: "ok",
+          value: {
+            kind: "syntax",
+            createObservers: ({ createAnchor }) => ({
+              readHits: () => [
+                {
+                  check: FIRST,
+                  anchor: createAnchor({ position: LET_POSITION }),
+                  snippet: "let b = 2;",
+                },
+                { check: FIRST, anchor: createAnchor({ position: 0 }), snippet: "const a = 1;" },
+              ],
+            }),
+          },
+        }),
+        readHits: () => ({
+          outcome: "ok",
+          value: [
+            {
+              check: SECOND,
+              file: config.value,
+              anchor: { line: 1, column: 0 },
+              snippet: "repository-wide",
+            },
+          ],
+        }),
+      },
+    });
     const runner = runnerWith({
       fileText: fileTextOf({ read }),
-      modules: modulesOf({ check: createFirstClauseLetKeywordPiece(config) }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     });
 
     const conformance = await runner.conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [
-        { name: "let on line two", fileName: alpha, source: SOURCE, expectedLines: [1, 2] },
+        { name: "let on line two", fileName: alpha.value, source: SOURCE, expectedLines: [1, 2] },
         {
           name: "let on line one",
-          fileName: alpha,
+          fileName: alpha.value,
           source: "let b = 2;",
           expectedLines: [1],
         },
@@ -1209,8 +1210,8 @@ describe("createWalkerRunner conform", () => {
     expect(conformance).toEqual({
       outcome: "ok",
       value: [
-        { caseName: "let on line two", flaggedLines: [1, 2] },
-        { caseName: "let on line one", flaggedLines: [1] },
+        { check: FIRST, caseName: "let on line two", flaggedLines: [1, 2] },
+        { check: FIRST, caseName: "let on line one", flaggedLines: [1] },
       ],
     });
     expect(read).not.toHaveBeenCalled();
@@ -1222,23 +1223,107 @@ describe("createWalkerRunner conform", () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const binding = clauseFor({ address: FIRST, module: "shared.ts", edition: edition.value });
+    const createPreparedCheck: WalkerPiece["createPreparedCheck"] = () => ({
+      outcome: "ok",
+      value: {
+        createFileCheck: () => ({
+          outcome: "ok",
+          value: {
+            kind: "complete",
+            hits: [
+              { check: FIRST, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" },
+              { check: FIRST, anchor: { line: 2, column: 0 }, snippet: "let b = 2;" },
+            ],
+          },
+        }),
+        readHits: () => ({
+          outcome: "ok",
+          value: [
+            {
+              check: SECOND,
+              file: config.value,
+              anchor: { line: 3, column: 0 },
+              snippet: "const c = 3;",
+            },
+          ],
+        }),
+      },
+    });
     const runner = runnerWith({
       fileText: fileTextOf({ read: vi.fn<FileTextPort["read"]>() }),
-      modules: modulesOf({ check: createFirstClauseLetKeywordPiece(config.value) }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     });
     const example = {
-      name: "both lines",
+      name: "first two lines",
       fileName: config.value,
-      source: SOURCE,
+      source: "const a = 1;\nlet b = 2;\nconst c = 3;\n",
       expectedLines: [1, 2],
     };
 
-    const conformance = await runner.conform({ binding, cases: [example] });
+    const conformance = await runner.conform({ bindings: [binding], cases: [example] });
 
     expect(conformance).toEqual({
       outcome: "ok",
-      value: [{ caseName: "both lines", flaggedLines: [1, 2] }],
+      value: [{ check: FIRST, caseName: "first two lines", flaggedLines: [1, 2] }],
     });
+  });
+
+  it("prepares a case once for several checks and gives each check the lines of its own hits", async () => {
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const createPreparedCheck = vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        createFileCheck: () => ({
+          outcome: "ok",
+          value: {
+            kind: "syntax",
+            createObservers: ({ createAnchor }) => ({
+              readHits: () => [
+                {
+                  check: SECOND,
+                  anchor: createAnchor({ position: LET_POSITION }),
+                  snippet: "let b = 2;",
+                },
+              ],
+            }),
+          },
+        }),
+        readHits: () => ({ outcome: "ok", value: [] }),
+      },
+    });
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    });
+
+    const conformance = await runner.conform({
+      bindings: [firstClause, secondClause],
+      cases: [
+        { name: "let on line two", fileName: alpha.value, source: SOURCE, expectedLines: [2] },
+      ],
+    });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [
+        { check: FIRST, caseName: "let on line two", flaggedLines: [] },
+        { check: SECOND, caseName: "let on line two", flaggedLines: [2] },
+      ],
+    });
+    expect(createPreparedCheck).toHaveBeenCalledOnce();
   });
 
   it("prepares each case over a disk holding only that case's file under the case root", async () => {
@@ -1251,22 +1336,19 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.repository.disk.root).toEqual(CASE_ROOT);
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi }],
+    ]);
   });
 
   it("hands a case's declared layers to a piece that reads them", async () => {
@@ -1284,27 +1366,26 @@ describe("createWalkerRunner conform", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
+
+    const binding: CheckBinding = { ...firstClause, conventions: ["layers"] };
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: { ...firstClause, conventions: ["layers"] },
+      bindings: [binding],
       cases: [
         { name: "config", fileName: configPath.value, source: "{}", expectedLines: [], layers },
       ],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.layers).toEqual(layers);
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [{ bindings: [binding], repository: CASE_REPOSITORY, syntaxApi, layers, uncheckedFiles: [] }],
+    ]);
   });
 
-  it("hands a case the default fixture folder names when its piece reads fixtures", async () => {
+  it("hands a case the usual fixture folder names when its piece reads fixtures", async () => {
     const configPath = createRepoPath(CONFIG);
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1314,22 +1395,29 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
+
+    const binding: CheckBinding = { ...firstClause, conventions: ["fixtures"] };
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: { ...firstClause, conventions: ["fixtures"] },
+      bindings: [binding],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.fixtures).toEqual(["fixtures", "__fixtures__", "test-fixtures"]);
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [binding],
+          repository: CASE_REPOSITORY,
+          syntaxApi,
+          fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+          uncheckedFiles: [],
+        },
+      ],
+    ]);
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {
@@ -1342,26 +1430,32 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.repository.testFiles).toEqual({
-      suffixes: ["test", "spec"],
-      folders: [],
-      integrationSuffixes: ["integration"],
-    });
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [firstClause],
+          repository: {
+            ...CASE_REPOSITORY,
+            testFiles: {
+              suffixes: ["test", "spec"],
+              folders: [],
+              integrationSuffixes: ["integration"],
+            },
+          },
+          syntaxApi,
+        },
+      ],
+    ]);
   });
 
   it("prepares each case over a repository whose changed files are unavailable, since a case has no base revision", async () => {
@@ -1374,16 +1468,16 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
-    const [checkCall] = createCheck.mock.calls;
+    const [checkCall] = createPreparedCheck.mock.calls;
     assert.isDefined(checkCall);
     const [{ repository }] = checkCall;
     const changed = repository.readChangedFiles();
@@ -1401,32 +1495,18 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        createFileCheck: vi
-          .fn<PreparedWalkerCheck["createFileCheck"]>()
-          .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-        readHits: vi
-          .fn<PreparedWalkerCheck["readHits"]>()
-          .mockReturnValue({ outcome: "ok", value: [] }),
-      },
-    });
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    const [call] = createCheck.mock.calls;
-    assert.isDefined(call);
-    const [prepared] = call;
-
-    expect(createCheck).toHaveBeenCalledTimes(1);
-    expect(prepared.bindings).toEqual([firstClause]);
-    expect(prepared.repository.files).toEqual([CONFIG]);
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi }],
+    ]);
   });
 });

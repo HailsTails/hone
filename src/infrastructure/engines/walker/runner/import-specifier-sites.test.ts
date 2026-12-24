@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ImportSpecifierSite } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createImportSpecifierSites } from "./import-specifier-sites.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
@@ -11,11 +10,7 @@ const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 const SCRIPT = "acme/mechanisms/eslint/ACME-1/draft.ts";
 
 describe("createImportSpecifierSites", () => {
-  it.each<{
-    readonly name: string;
-    readonly text: string;
-    readonly sites: readonly ImportSpecifierSite[];
-  }>([
+  it.each([
     {
       name: "an import, an export of everything and a type-only export",
       text: 'import { names } from "./names.ts";\nexport * from "./helpers/names.ts";\nexport type { Names } from "./types.ts";\n',
@@ -81,7 +76,7 @@ describe("createImportSpecifierSites", () => {
       text: '// import "./a.ts";\nconst path = "./a.ts";\n',
       sites: [],
     },
-  ])("finds each literal module specifier a script writes: $name", ({ text, sites }) => {
+  ] as const)("finds each literal module specifier a script writes: $name", ({ text, sites }) => {
     const script = createRepoPath(SCRIPT);
     assert(script.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });

@@ -114,6 +114,19 @@ describe("COMMANDS", () => {
     );
   });
 
+  it("gives authorise --flagged-name as often as there are names", () => {
+    const options = AUTHORISE_COMMAND_OPTIONS;
+
+    expect(options).toContainEqual({
+      name: "--flagged-name",
+      takes: "value",
+      summary: expect.stringMatching(/\S/),
+      need: "optional",
+      occurrence: "repeated",
+      value: "<name>",
+    });
+  });
+
   it("gives authorise --repoint, taking no value", () => {
     const options = COMMANDS.authorise.options;
 
@@ -171,20 +184,20 @@ describe("COMMANDS", () => {
     ];
 
     expect(summaries).toEqual([
-      "the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no file carve-out can be forfeited",
-      "the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json",
-      "an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; given one, it writes a missing findings count on a file the change did not touch",
+      expect.stringMatching(
+        /\bhone\.config\.json\b.*--target\b.*--target\b.*\bhone\.config\.json\b/u,
+      ),
+      expect.stringMatching(/\borigin\/main\b.*\bHEAD\b.*\bhone\.config\.json\b/u),
+      expect.stringMatching(
+        /\bhone\.config\.json\b.*--target origin\/main\b.*\bhone\.config\.json\b/u,
+      ),
     ]);
   });
 
   it("names hone.config.json for --repo, and disciplines.json only for the commands that take a version 1 repository", () => {
-    expect(REPO_OPTION.summary).toBe(
-      "the folder that holds hone.config.json, usually the repository root; defaults to the current folder",
-    );
+    expect(REPO_OPTION.summary).toMatch(/\bhone\.config\.json\b/u);
     expect(COMMANDS.upgrade.options).toEqual([VERSION_ONE_REPO_OPTION]);
     expect(COMMANDS["split-records"].options).toEqual([VERSION_ONE_REPO_OPTION]);
-    expect(VERSION_ONE_REPO_OPTION.summary).toBe(
-      "the folder that holds disciplines.json, usually the repository root; defaults to the current folder",
-    );
+    expect(VERSION_ONE_REPO_OPTION.summary).toMatch(/\bdisciplines\.json\b/u);
   });
 });

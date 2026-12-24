@@ -179,24 +179,32 @@ describe("readOxlintDiagnostics", () => {
 });
 
 describe("mapDiagnosticsToSites", () => {
-  it("maps byte offsets to source columns", () => {
+  it("maps a byte span to its source column and its text", () => {
     const sites = mapDiagnosticsToSites({
       diagnostics: [
         {
           filename: "sources/0/value.ts",
           message: "Unexpected any",
           code: "typescript(no-explicit-any)",
-          labels: [{ span: { offset: 13, line: 1, length: 3 } }],
+          labels: [{ span: { offset: 18, line: 1, length: 10 } }],
         },
       ],
       files: ["sources/0/value.ts"],
-      sources: [{ fileName: "src/value.ts", source: "const café: any = 1;" }],
+      sources: [{ fileName: "src/value.ts", source: "const é = 1; let item_count = 0;" }],
       rules: ["typescript/no-explicit-any"],
     });
 
     expect(sites).toEqual({
       outcome: "ok",
-      value: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 13 }],
+      value: [
+        {
+          rule: "typescript/no-explicit-any",
+          index: 0,
+          line: 1,
+          column: 18,
+          spanText: "item_count",
+        },
+      ],
     });
   });
 });

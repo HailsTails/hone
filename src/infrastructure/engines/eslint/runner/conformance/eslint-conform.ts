@@ -5,50 +5,38 @@ import type {
   ModuleLoaderPort,
 } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
+import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
-import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
-import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+  type RunnerFailures,
+} from "../../../../../domain/runner/runner-failure.ts";
+import type {
+  CaseVerdict,
+  CheckCaseVerdict,
+} from "../../../../../domain/runner/runner-result-types.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
-import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import type {
   EslintPieceSettings,
-  ReusedRuleSource,
   RuleOptions,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { readEslintCheckOptions, readLegacyEslintCheckOptions } from "../pieces/check-options.ts";
+import { readEslintCheckOptions } from "../pieces/check-options.ts";
+import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
-import { namespaceOwnershipRefusal } from "../pieces/namespace-ownership.ts";
 import { mapPiecePluginFailureToText, readPiecePlugin } from "../pieces/piece-plugin.ts";
-import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
-import { type EslintPort, reservedNamespace } from "../toolchain/eslint-instance.ts";
+import type { EslintPort } from "../toolchain/eslint-instance.ts";
 
 export type Outcome<Value> = Result<Value, RunnerFailure>;
-
-export type PieceSource =
-  | { readonly kind: "module"; readonly modulePath: string }
-  | { readonly kind: "reused"; readonly reuses: ReusedRuleSource };
-
-export type ConfiguredClause = {
-  readonly clause: RunnerClause;
-  readonly settings: EslintPieceSettings;
-  readonly ruleId: string;
-  readonly source: PieceSource;
-};
-
-export const mapPieceSourceToKey = (source: PieceSource): string =>
-  source.kind === "module" ? source.modulePath : source.reuses;
-
-export type LoadedClause<Clause extends ConfiguredClause> = Clause & {
-  readonly plugin: LoadedEslintPlugin;
-};
 
 export type ParsedPlugin = Result<LoadedEslintPlugin, { readonly detail: string }>;
 
@@ -59,49 +47,6 @@ export const pieceInvalid = (request: {
   outcome: "failed",
   error: { kind: "piece-invalid", pieceRoot: request.pieceRoot, detail: request.detail },
 });
-
-export const configuredClause = (request: {
-  readonly clause: RunnerClause;
-  readonly path: PathPort;
-}): Outcome<ConfiguredClause> => {
-  const settings = eslintPieceSettingsSchema.safeParse(request.clause.settings);
-  if (!settings.success) {
-    return pieceInvalid({
-      pieceRoot: request.clause.pieceRoot,
-      detail: z.prettifyError(settings.error),
-    });
-  }
-  const refusal = namespaceOwnershipRefusal({
-    address: request.clause.address,
-    pluginNamespace: settings.data.pluginNamespace,
-  });
-  if (refusal !== undefined) {
-    return pieceInvalid({ pieceRoot: request.clause.pieceRoot, detail: refusal });
-  }
-  if (settings.data.pluginNamespace === reservedNamespace) {
-    return pieceInvalid({
-      pieceRoot: request.clause.pieceRoot,
-      detail: `the plugin namespace ${reservedNamespace} is reserved for ${TOOL_IDENTITY.command}'s own rules`,
-    });
-  }
-  return {
-    outcome: "ok",
-    value: {
-      clause: request.clause,
-      settings: settings.data,
-      ruleId: `${settings.data.pluginNamespace}/${settings.data.rule}`,
-      source:
-        settings.data.reuses === undefined
-          ? {
-              kind: "module",
-              modulePath: request.path.join({
-                segments: [request.clause.pieceRoot, settings.data.pluginModule],
-              }),
-            }
-          : { kind: "reused", reuses: settings.data.reuses },
-    },
-  };
-};
 
 export const parsedPluginOf = (request: { readonly loaded: ModuleLoad }): ParsedPlugin => {
   if (request.loaded.outcome === "failed") {
@@ -114,132 +59,126 @@ export const parsedPluginOf = (request: { readonly loaded: ModuleLoad }): Parsed
   return { outcome: "ok", value: parsed.data.default };
 };
 
-export const pluginOf = <Clause extends ConfiguredClause>(request: {
-  readonly parsed: ParsedPlugin;
-  readonly configured: Clause;
-}): Outcome<LoadedClause<Clause>> => {
-  const pieceRoot = request.configured.clause.pieceRoot;
-  if (request.parsed.outcome === "failed") {
-    return pieceInvalid({ pieceRoot, detail: request.parsed.error.detail });
-  }
-  if (!Object.hasOwn(request.parsed.value.rules, request.configured.settings.rule)) {
-    return pieceInvalid({
-      pieceRoot,
-      detail: `the plugin has no rule named ${request.configured.settings.rule}`,
-    });
-  }
-  return { outcome: "ok", value: { ...request.configured, plugin: request.parsed.value } };
-};
-
-const lintedSourceCases = (request: {
+const lintedSourceCases = async (request: {
   readonly selected: Outcome<{
     readonly plugin: LoadedEslintPlugin;
     readonly settings: EslintPieceSettings;
   }>;
   readonly cwd: AbsolutePath;
   readonly cases: readonly SourceCase[];
+  readonly scope: CheckScope | undefined;
   readonly options: RuleOptions;
   readonly eslint: Pick<EslintPort, "lintSourceCases">;
 }): Promise<Outcome<readonly CaseVerdict[]>> => {
   if (request.selected.outcome === "failed") {
-    return Promise.resolve(request.selected);
+    return request.selected;
   }
-  return request.eslint.lintSourceCases({
+  const reach = Map.groupBy(request.cases, (sourceCase) =>
+    mapFileToCheckReach({
+      file: sourceCase.fileName,
+      testFiles: DEFAULT_TEST_FILES,
+      scope: request.scope,
+    }),
+  );
+  const linted = await request.eslint.lintSourceCases({
     cwd: request.cwd,
     plugin: request.selected.value.plugin,
     pluginNamespace: request.selected.value.settings.pluginNamespace,
     rule: request.selected.value.settings.rule,
     options: request.options,
-    cases: request.cases,
+    cases: reach.get("reached") ?? [],
   });
+  if (linted.outcome === "failed") return linted;
+  const outside = (reach.get("outside") ?? []).map((sourceCase) => ({
+    caseName: sourceCase.name,
+    flaggedLines: [],
+  }));
+  return { outcome: "ok", value: [...linted.value, ...outside] };
 };
 
-export type LoadConfiguredPlugin = (request: {
-  readonly configured: ConfiguredClause;
-}) => Promise<Outcome<LoadedClause<ConfiguredClause>>>;
-
-export const conformedCases = (request: {
-  readonly clause: RunnerClause;
-  readonly cases: readonly SourceCase[];
-  readonly path: PathPort;
-  readonly eslint: Pick<EslintPort, "lintSourceCases">;
-  readonly loadedPlugin: LoadConfiguredPlugin;
-}): Promise<Outcome<readonly CaseVerdict[]>> => {
-  const configured = configuredClause({ clause: request.clause, path: request.path });
-  if (configured.outcome === "failed") {
-    return Promise.resolve(configured);
-  }
-  const cwd = absolutePathSchema.safeParse(request.clause.pieceRoot);
-  if (!cwd.success) {
-    return Promise.resolve(
-      pieceInvalid({ pieceRoot: request.clause.pieceRoot, detail: z.prettifyError(cwd.error) }),
-    );
-  }
-  return request.loadedPlugin({ configured: configured.value }).then((selected) =>
-    lintedSourceCases({
-      selected,
-      cwd: cwd.data,
-      options: readLegacyEslintCheckOptions({
-        address: request.clause.address,
-        settings: configured.value.settings,
-        edition: request.clause.edition,
-      }),
-      cases: request.cases,
-      eslint: request.eslint,
-    }),
-  );
-};
-
-export const conformedNamedCases = async (request: {
-  readonly binding: CheckBinding;
+type EslintConformRequest = {
   readonly cases: readonly SourceCase[];
   readonly path: PathPort;
   readonly eslint: Pick<EslintPort, "lintSourceCases" | "reusedRuleSources">;
   readonly modules: ModuleLoaderPort;
-}): Promise<Outcome<readonly CaseVerdict[]>> => {
+};
+
+export const runConformOnCheck = async (
+  request: EslintConformRequest & { readonly binding: CheckBinding },
+): Promise<Result<readonly CaseVerdict[], RunnerFailures>> => {
   const { binding } = request;
   if (binding.engine !== "eslint") {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" });
+    return mapFailureToFailures(
+      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" }),
+    );
   }
-  const settings = eslintPieceSettingsSchema.safeParse(binding.settings);
-  if (!settings.success) {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(settings.error) });
+  const settings = createEslintPieceSettings({ settings: binding.settings });
+  if (settings.outcome === "failed") {
+    return mapFailureToFailures(
+      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: settings.error }),
+    );
   }
   const cwd = absolutePathSchema.safeParse(binding.pieceRoot);
   if (!cwd.success) {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) });
+    return mapFailureToFailures(
+      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) }),
+    );
   }
   const reusedRules = await request.eslint.reusedRuleSources.read({
-    sources: mapPieceSettingsToReusedSources({ settings: [settings.data] }),
+    sources: settings.value.reuses === undefined ? [] : [settings.value.reuses],
   });
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await readPiecePlugin({
     ...request,
     reusedRules: reusedRules.value,
-    settings: settings.data,
+    settings: settings.value,
     pieceRoot: binding.pieceRoot,
   });
   if (plugin.outcome === "failed") {
-    return pieceInvalid({
-      pieceRoot: binding.pieceRoot,
-      detail: mapPiecePluginFailureToText({ failure: plugin.error }),
-    });
+    return mapFailureToFailures(
+      pieceInvalid({
+        pieceRoot: binding.pieceRoot,
+        detail: mapPiecePluginFailureToText({ failure: plugin.error }),
+      }),
+    );
   }
-  if (!Object.hasOwn(plugin.value.rules, settings.data.rule)) {
-    return pieceInvalid({
-      pieceRoot: binding.pieceRoot,
-      detail: `the plugin has no rule named ${settings.data.rule}`,
-    });
+  if (!Object.hasOwn(plugin.value.rules, settings.value.rule)) {
+    return mapFailureToFailures(
+      pieceInvalid({
+        pieceRoot: binding.pieceRoot,
+        detail: `the plugin has no rule named ${settings.value.rule}`,
+      }),
+    );
   }
   return lintedSourceCases({
-    selected: { outcome: "ok", value: { plugin: plugin.value, settings: settings.data } },
+    selected: { outcome: "ok", value: { plugin: plugin.value, settings: settings.value } },
     cwd: cwd.data,
     options: readEslintCheckOptions({
-      settings: settings.data,
+      settings: settings.value,
       edition: binding.edition,
       checkOptions: binding.checkOptions,
     }),
     cases: request.cases,
+    scope: binding.scope,
     eslint: request.eslint,
-  });
+  }).then(mapFailureToFailures);
+};
+
+export const runConformOnChecks = async (
+  request: EslintConformRequest & { readonly bindings: readonly CheckBinding[] },
+): Promise<Result<readonly CheckCaseVerdict[], RunnerFailures>> => {
+  const conformed = await Promise.all(
+    request.bindings.map((binding) =>
+      runConformOnCheck({ ...request, binding }).then(
+        (verdicts): Result<readonly CheckCaseVerdict[], RunnerFailures> =>
+          verdicts.outcome === "failed"
+            ? verdicts
+            : {
+                outcome: "ok",
+                value: verdicts.value.map((verdict) => ({ ...verdict, check: binding.address })),
+              },
+      ),
+    ),
+  );
+  return gatheredOutcomes({ outcomes: conformed });
 };

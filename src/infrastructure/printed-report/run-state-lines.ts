@@ -8,11 +8,9 @@ import type {
   RunProjectionProblem,
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
-import { NESTED_CONFIGURATION_ISSUE } from "../command-line/nested-configuration-issue.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
@@ -70,11 +68,6 @@ const sliceNote = (request: EngineRequest & { readonly engine: Engine }): string
     ? `; the ${request.engine.name} lines under projection-problems name the package slices involved`
     : "";
 
-const nestedNote = (request: ProjectCommand & { readonly folders: readonly RepoPath[] }): string =>
-  request.folders.length === 0
-    ? ""
-    : `; ${request.folders.join(", ")} hold their own ${SETTINGS_FILE_NAME}, and nested Hone configurations are not supported yet (${NESTED_CONFIGURATION_ISSUE}): to govern such a folder from this repository, remove its ${SETTINGS_FILE_NAME} and keep its records here, then run ${request.projectCommand}, which writes its slice`;
-
 const measuredNothingNextStep = (request: EngineRequest & { readonly engine: Engine }): string =>
   request.problems.some((problem) => problem.engine.name === request.engine.name)
     ? `the ${request.engine.name} lines under projection-problems name what to fix`
@@ -98,7 +91,7 @@ const mapEngineNotRunToLine = (
     case "measured-nothing":
       return `${unmeasured.kind} ${engine.name} measured-nothing: the ${engine.name} engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; ${measuredNothingNextStep({ ...request, engine })}`;
     case "not-included":
-      return `${unmeasured.kind} ${engine.name} not-included: ${unmeasured.recovery.detail}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
+      return `${unmeasured.kind} ${engine.name} not-included: ${unmeasured.recovery.detail}${sliceNote({ ...request, engine })}`;
   }
 };
 
@@ -155,7 +148,7 @@ const createForfeitureAssessmentLine = (request: {
   const unchecked = `${counted({ count: partial.debts, noun: "debt record" })} not checked for forfeiture in this run`;
   switch (partial.assessedBy) {
     case "elsewhere":
-      return `forfeiture elsewhere: ${unchecked}`;
+      return `forfeiture elsewhere: ${unchecked}; a run given a base revision that assesses forfeiture checks them`;
     case "later-change":
       return `forfeiture later-change: ${unchecked}, because the base revision holds no ${SETTINGS_FILE_NAME}; a later change whose base holds it checks them`;
   }
@@ -167,9 +160,7 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
     case "forfeiture":
       return createForfeitureAssessmentLine({ partial });
     case "carried-standing":
-      return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run`;
-    case "nested-projection":
-      return `${partial.engine.name} not-included: the parent projection is out of effect under ${partial.folders.join(", ")}, where this run found local ${SETTINGS_FILE_NAME} files`;
+      return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run; a run given a base revision checks them`;
   }
 };
 
@@ -178,8 +169,15 @@ const NOTE_KEY_TEXTS: Readonly<Record<UnreadConventionKey, string>> = {
   layers: "layers",
 };
 
-export const settingsNoteText = (request: { readonly note: SettingsNote }): string =>
-  `${NOTE_KEY_TEXTS[request.note.key]} is declared; no check reads it yet`;
+export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }): string => {
+  const { note } = request;
+  switch (note.kind) {
+    case "declared-not-read":
+      return `${NOTE_KEY_TEXTS[note.key]} is declared; no check reads it yet`;
+    case "unmatched-fixture":
+      return `fixtures lists ${note.name}, which matches no folder this run checks`;
+  }
+};
 
 export const settingsNoteLine = (request: { readonly note: SettingsNote }): string =>
-  settingsNoteText(request);
+  mapSettingsNoteToText(request);

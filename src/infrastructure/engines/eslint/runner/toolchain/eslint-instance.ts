@@ -31,7 +31,7 @@ export const reservedNamespace = TOOL_IDENTITY.reservedEslintNamespace;
 
 const INLINE_CONFIG_RULE = "inline-config";
 
-const WHOLE_FILE_LISTENER = "Program";
+export const WHOLE_FILE_LISTENER = "Program";
 
 export const INLINE_CONFIG_RULE_ID = `${reservedNamespace}/${INLINE_CONFIG_RULE}`;
 
@@ -104,6 +104,8 @@ export type LintedMessage = {
   readonly messageId?: string;
   readonly line: number;
   readonly column: number;
+  readonly endLine?: number;
+  readonly endColumn?: number;
   readonly message: string;
   readonly fatal?: true;
 };
@@ -679,6 +681,8 @@ const lintedMessageOf = (message: ESLint.LintResult["messages"][number]): Linted
   ...(message.messageId === undefined ? {} : { messageId: message.messageId }),
   line: message.line,
   column: message.column,
+  ...(message.endLine === undefined ? {} : { endLine: message.endLine }),
+  ...(message.endColumn === undefined ? {} : { endColumn: message.endColumn }),
   message: message.message,
   ...(message.fatal === true ? { fatal: true } : {}),
 });

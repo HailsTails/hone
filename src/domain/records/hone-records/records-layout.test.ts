@@ -3,8 +3,11 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../settings/every-ok.ts";
-import { createNamedRecordsFile, mapRecordsFileToStanding } from "./records-layout.ts";
+import {
+  createNamedRecordsFile,
+  createRecordsPathBeneath,
+  mapRecordsFileToStanding,
+} from "./records-layout.ts";
 
 const ACME_TEXT = { name: "acme" };
 
@@ -59,11 +62,15 @@ describe("mapRecordsFileToStanding", () => {
       standing: { standing: "single", kind: "dependency-records" },
     },
   ] as const)("reads $file as a records file of its folder", ({ file, standing }) => {
-    const paths = everyOk({ entries: [RECORDS_FOLDER, file] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, recordsFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const recordsFile = createRepoPath(file);
+    assert(recordsFile.outcome === "ok");
 
-    const recordsFileStanding = mapRecordsFileToStanding({ recordsFolder, file: recordsFile });
+    const recordsFileStanding = mapRecordsFileToStanding({
+      recordsFolder: recordsFolder.value,
+      file: recordsFile.value,
+    });
 
     expect(recordsFileStanding).toEqual(standing);
   });
@@ -112,24 +119,29 @@ describe("mapRecordsFileToStanding", () => {
     },
     { file: "hone-records", why: "the records folder itself" },
   ] as const)("reads $file as no records file: $why", ({ file }) => {
-    const paths = everyOk({ entries: [RECORDS_FOLDER, file] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, recordsFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const recordsFile = createRepoPath(file);
+    assert(recordsFile.outcome === "ok");
 
-    const recordsFileStanding = mapRecordsFileToStanding({ recordsFolder, file: recordsFile });
+    const recordsFileStanding = mapRecordsFileToStanding({
+      recordsFolder: recordsFolder.value,
+      file: recordsFile.value,
+    });
 
     expect(recordsFileStanding).toEqual({ standing: "not-a-records-file" });
   });
 
   it("reads a records file under the records folder it is handed", () => {
-    const paths = everyOk({
-      entries: [HANDED_FOLDER, "config/records/acme/debt/console-output.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+    const recordsFolder = createRepoPath(HANDED_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("config/records/acme/debt/console-output.json");
+    assert(file.outcome === "ok");
 
-    const recordsFileStanding = mapRecordsFileToStanding({ recordsFolder, file });
+    const recordsFileStanding = mapRecordsFileToStanding({
+      recordsFolder: recordsFolder.value,
+      file: file.value,
+    });
 
     expect(recordsFileStanding).toEqual({
       standing: "named",
@@ -140,30 +152,58 @@ describe("mapRecordsFileToStanding", () => {
   });
 
   it("reads a file in the default records folder as no records file when handed another", () => {
-    const paths = everyOk({
-      entries: [HANDED_FOLDER, "hone-records/debt/console-output.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+    const recordsFolder = createRepoPath(HANDED_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("hone-records/debt/console-output.json");
+    assert(file.outcome === "ok");
 
-    const recordsFileStanding = mapRecordsFileToStanding({ recordsFolder, file });
+    const recordsFileStanding = mapRecordsFileToStanding({
+      recordsFolder: recordsFolder.value,
+      file: file.value,
+    });
 
     expect(recordsFileStanding).toEqual({ standing: "not-a-records-file" });
   });
 
   it("reads a sibling folder that shares the records folder's name as its start as no records file", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records-old/debt/console-output.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, file] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const file = createRepoPath("hone-records-old/debt/console-output.json");
+    assert(file.outcome === "ok");
 
-    const recordsFileStanding = mapRecordsFileToStanding({ recordsFolder, file });
+    const recordsFileStanding = mapRecordsFileToStanding({
+      recordsFolder: recordsFolder.value,
+      file: file.value,
+    });
 
     expect(recordsFileStanding).toEqual({ standing: "not-a-records-file" });
   });
+});
+
+describe("createRecordsPathBeneath", () => {
+  it("names the path of an entry beneath a records folder", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
+    const recordsPath = createRecordsPathBeneath({ folder: recordsFolder.value, name: "acme" });
+
+    expect(recordsPath).toEqual({ outcome: "ok", value: "hone-records/acme" });
+  });
+
+  it.each([{ name: ".." }, { name: "." }, { name: "" }, { name: "a\\b" }])(
+    "names no path for an entry written $name, and carries the folder it sat in",
+    ({ name }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
+      const recordsPath = createRecordsPathBeneath({ folder: recordsFolder.value, name });
+
+      expect(recordsPath).toEqual({
+        outcome: "failed",
+        error: { kind: "not-a-records-name", folder: "hone-records", name },
+      });
+    },
+  );
 });
 
 describe("createNamedRecordsFile", () => {

@@ -18,7 +18,6 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createSymptomCatalogueRepository } from "./read-symptom-catalogue.ts";
 
@@ -245,8 +244,6 @@ const SYMPTOMS_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
   { name: "rebinding.json", kind: "file" },
 ];
 
-const TEAM_ROOTS = [TEAM_ROOT, INSTALL_ROOT] as const;
-
 const createPieceFormsPorts = (): {
   readonly fileText: FileTextPort;
   readonly directory: DirectoryPort;
@@ -354,7 +351,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(held).toEqual({
       outcome: "ok",
@@ -396,7 +393,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(fileText.read).toHaveBeenNthCalledWith(1, {
       path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
@@ -421,7 +418,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(held).toEqual({
       outcome: "ok",
@@ -463,7 +460,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(fileText.read).toHaveBeenLastCalledWith({
       path: "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json",
@@ -578,24 +575,25 @@ const readTeamCatalogue = (request: {
     path: PATH,
     ruleSet: request.team,
     inheritedRecordKinds: [AUTHORISED_LOCATION, DEBT],
-  }).read({});
+  }).read();
 
 describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("reads a symptom kept under a language folder other than typescript as the team's, naming its page by where it sits, with the record kinds it inherits as its own", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const teamRuleSet: TeamRuleSet = { name: team.value };
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const { fileText, directory } = createTeamSqlPorts();
 
     const held = readTeamCatalogue({
       team: teamRuleSet,
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(held).toEqual({
@@ -623,17 +621,18 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("reads the symptom page from the team's language folder", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const { fileText, directory } = createTeamSqlPorts();
 
     readTeamCatalogue({
       team: { name: team.value },
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(fileText.read).toHaveBeenNthCalledWith(5, {
@@ -645,17 +644,18 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const teamRuleSet: TeamRuleSet = { name: team.value };
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const { fileText, directory } = createTeamClausePorts();
 
     const read = readTeamCatalogue({
       team: teamRuleSet,
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(read).toEqual({
@@ -683,17 +683,18 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("reads the team's own version 1 names first", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const { fileText, directory } = createTeamClausePorts();
 
     readTeamCatalogue({
       team: { name: team.value },
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(fileText.read).toHaveBeenNthCalledWith(1, {
@@ -704,9 +705,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("fails file-malformed at the team's version 1 names when they are malformed", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
@@ -723,8 +725,8 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       team: { name: team.value },
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(read).toEqual({
@@ -732,7 +734,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/team-rules/rules/version-one-names.json",
-        detail: "✖ Invalid input: expected record, received undefined\n  → at recordKinds",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } }],
+        },
       },
     });
   });
@@ -740,9 +745,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("fails rule-set-not-upgraded naming the rule set when its rules folder still holds version 1 discipline files and no items", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -765,13 +771,13 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       team: { name: team.value },
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(held).toEqual({
       outcome: "failed",
-      error: { kind: "rule-set-not-upgraded", path: ruleSetRoot },
+      error: { kind: "rule-set-not-upgraded", path: ruleSetRoot.value },
     });
     expect(fileText.exists).toHaveBeenLastCalledWith({
       path: "/repo/team-rules/rules/ACME-1/discipline.json",
@@ -781,9 +787,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("holds no catalogue when its rules folder holds neither items nor version 1 discipline files", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -805,8 +812,8 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       team: { name: team.value },
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(held).toEqual({
@@ -821,12 +828,12 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("fails file-unreadable naming the rules folder when it cannot list it to look for version 1 discipline files", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [TEAM_ROOT, INSTALL_ROOT, "/repo/team-rules/rules"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot, rulesFolder] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const rulesFolder = createAbsoluteRoot("/repo/team-rules/rules");
+    assert(rulesFolder.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -843,7 +850,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
           outcome: "failed",
           error: {
             kind: "directory-unreadable",
-            path: rulesFolder,
+            path: rulesFolder.value,
             detail: "EACCES",
           },
         }),
@@ -854,8 +861,8 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       team: { name: team.value },
       fileText,
       directory,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(held).toEqual({

@@ -1,7 +1,17 @@
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-outcomes.ts";
+import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
+import type { Result } from "../../../../domain/result.ts";
+import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
+import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
+import { createConformBatches } from "../../../../domain/runner/conform-batches.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+} from "../../../../domain/runner/runner-failure.ts";
+import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
@@ -12,17 +22,17 @@ import type {
 } from "../../protocol/checks/checks-runner-types.ts";
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
-import { createProjectionPlan } from "./projection/project.ts";
+import type { ProjectionRule } from "./projection/oxlint-projection.ts";
+import { createProjectionPlan, readProjectedRule } from "./projection/project.ts";
 import { findUntrackedConfig, OXLINT_PROJECTION } from "./projection/scopes.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
-import { listPeerFolders, readRule } from "./selected-rule.ts";
+import { listPeerFolders } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
+import { createDisableInspectionSegments } from "./toolchain/disable-inspection.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
 import { readOxlintToolchain, type OxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
 const path = createDefaultPathPort({});
-const DISABLE_CONFIGURATION =
-  "src/infrastructure/engines/oxlint/runner/toolchain/disable-inspection.json";
 
 const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): string => {
   const separator = file.lastIndexOf("/");
@@ -81,7 +91,6 @@ const createReport = (request: {
       }
       return [{ file, state: observation.state }];
     }),
-    nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
     hits: request.observations.flatMap(({ hits }) => hits),
@@ -95,8 +104,8 @@ const createReport = (request: {
 };
 
 const createRun =
-  (ports: OxlintRunnerPorts): NamedChecksRunner["run"] =>
-  async (request: NamedEngineRunRequest) => {
+  (ports: OxlintRunnerPorts) =>
+  async (request: NamedEngineRunRequest): Promise<Result<NamedChecksRunReport, RunnerFailure>> => {
     const untracked = findUntrackedConfig({
       ...request,
       exists: (file) =>
@@ -115,7 +124,7 @@ const createRun =
     const { scopes, rules } = planned.value;
     const peerFolders = listPeerFolders(rules.map(({ rule }) => rule));
     const disableConfiguration = path.join({
-      segments: [request.installRoot, DISABLE_CONFIGURATION],
+      segments: createDisableInspectionSegments({ installRoot: request.installRoot }),
     });
     let toolchain: OxlintToolchain | undefined;
     const resolveCli = () =>
@@ -152,18 +161,63 @@ const createRun =
     };
   };
 
-const project: NamedChecksRunner["project"] = (request) => {
+const project = (
+  request: NamedEngineRunRequest,
+): Promise<Result<readonly ProjectionEntry[], RunnerFailure>> => {
   const planned = createProjectionPlan(request);
   return Promise.resolve(
     planned.outcome === "failed" ? planned : { outcome: "ok", value: planned.value.entries },
   );
 };
 
+const lintRuleGroup = async (request: {
+  readonly ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">;
+  readonly workingDirectory: AbsolutePath;
+  readonly group: readonly ProjectionRule[];
+  readonly cases: readonly SourceCase[];
+}): Promise<Result<readonly CheckCaseVerdict[], RunnerFailure>> => {
+  const rules = request.group.map(({ rule }) => rule);
+  const toolchain = request.ports.readToolchain({
+    folder: request.workingDirectory,
+    peerFolders: listPeerFolders(rules),
+  });
+  if (toolchain.outcome === "failed") return toolchain;
+  const linted = await request.ports.lint({
+    cli: toolchain.value,
+    resolveFrom: request.workingDirectory,
+    rules,
+    sources: request.cases,
+  });
+  return linted.outcome === "failed"
+    ? linted
+    : {
+        outcome: "ok",
+        value: request.group.flatMap(({ binding, rule }) =>
+          request.cases.map(({ name }, index) => ({
+            check: binding.address,
+            caseName: name,
+            flaggedLines: linted.value
+              .filter((site) => site.index === index && site.rule === rule.id)
+              .map(({ line }) => line),
+          })),
+        ),
+      };
+};
+
 const createConform =
-  (ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">): NamedChecksRunner["conform"] =>
-  async ({ binding, cases }) => {
-    const rule = readRule({ binding });
-    if (rule.outcome === "failed") return rule;
+  (ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">) =>
+  async ({
+    bindings,
+    cases,
+  }: Parameters<NamedChecksRunner["conform"]>[0]): Promise<
+    Result<readonly CheckCaseVerdict[], RunnerFailure>
+  > => {
+    const bound = gatheredOutcomes({
+      outcomes: bindings.map((binding) =>
+        listedOutcome({ outcome: readProjectedRule({ binding }) }),
+      ),
+    });
+    if (bound.outcome === "failed") return bound;
     const workingDirectory = path.resolve({ path: "." });
     if (workingDirectory.outcome === "failed") {
       return {
@@ -171,29 +225,12 @@ const createConform =
         error: { kind: "tool-failed", detail: "Hone cannot resolve the working directory" },
       };
     }
-    const rules = [rule.value];
-    const toolchain = ports.readToolchain({
-      folder: workingDirectory.value,
-      peerFolders: listPeerFolders(rules),
-    });
-    if (toolchain.outcome === "failed") return toolchain;
-    const linted = await ports.lint({
-      cli: toolchain.value,
-      resolveFrom: workingDirectory.value,
-      rules,
-      sources: cases,
-    });
-    return linted.outcome === "failed"
-      ? linted
-      : {
-          outcome: "ok",
-          value: cases.map(({ name }, index) => ({
-            caseName: name,
-            flaggedLines: linted.value
-              .filter((site) => site.index === index)
-              .map(({ line }) => line),
-          })),
-        };
+    const linted = await Promise.all(
+      createConformBatches({ checks: bound.value, key: ({ rule }) => rule.id }).map((group) =>
+        lintRuleGroup({ ports, workingDirectory: workingDirectory.value, group, cases }),
+      ),
+    );
+    return gatheredOutcomes({ outcomes: linted });
   };
 
 type OxlintRunnerPorts = {
@@ -208,13 +245,17 @@ export const createOxlintRunner = (
 ): NamedChecksRunner & {
   readonly fileScope: RunnerFileScope;
   readonly projectedKinds: readonly ["inline-disable"];
-} => ({
-  fileScope: "typescript",
-  projectedKinds: ["inline-disable"],
-  run: createRun(ports),
-  conform: createConform(ports),
-  project,
-});
+} => {
+  const run = createRun(ports);
+  const conform = createConform(ports);
+  return {
+    fileScope: "typescript",
+    projectedKinds: ["inline-disable"],
+    run: (request) => run(request).then(mapFailureToFailures),
+    conform: (request) => conform(request).then(mapFailureToFailures),
+    project: (request) => project(request).then(mapFailureToFailures),
+  };
+};
 
 export const namedChecksRunner = createOxlintRunner({
   lint: runOxlint,

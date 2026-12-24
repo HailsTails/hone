@@ -1,4 +1,5 @@
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import type { Specific } from "../../../../../domain/language-layer/specifics.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { MisnamedRuleId } from "../../../../../domain/runner/checks-run-report.ts";
@@ -9,12 +10,11 @@ export type { MisnamedRuleId };
 
 export type VersionOneRuleId = { readonly ruleId: string; readonly replacedBy: readonly string[] };
 
-export type ChecksProjectionState = "current" | "out-of-date" | "missing" | "not-included";
-
 export type ChecksRunFailure = RunnerFailure;
 
 export type SelectedNamedCheck = {
   readonly ruleSet: RuleSetIdentity;
+  readonly reported: readonly Specific[];
   readonly address: CheckAddressText;
   readonly symptom: string;
   readonly ruleId: string;

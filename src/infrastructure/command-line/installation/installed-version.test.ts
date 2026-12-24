@@ -6,73 +6,87 @@ import { installedVersionOf } from "./installed-version.ts";
 
 const PACKAGE_PATH = "/install/package.json";
 
-const UNREAD: ReturnType<FileTextPort["read"]> = {
-  outcome: "failed",
-  error: { kind: "unreadable", path: "", detail: "ENOENT" },
-};
+const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
-const filesWith = (request: { readonly read: ReturnType<FileTextPort["read"]> }): FileTextPort => ({
-  read: ({ path }) => ({ [PACKAGE_PATH]: request.read })[path] ?? UNREAD,
+const MODULE_URL = "file:///install/src/hone.ts";
+
+const createFileText = (request: { readonly read: FileTextPort["read"] }): FileTextPort => ({
+  read: request.read,
   exists: vi.fn<FileTextPort["exists"]>(),
   write: vi.fn<FileTextPort["write"]>(),
 });
 
-const versionFrom = (request: { readonly read: ReturnType<FileTextPort["read"]> }) =>
-  installedVersionOf({
-    fileText: filesWith(request),
-    path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-    moduleUrl: "file:///install/src/hone.ts",
-  });
-
 describe("installedVersionOf", () => {
   it("reads the version from the package.json of the install the command runs from", () => {
-    expect(
-      versionFrom({
-        read: {
-          outcome: "ok",
-          value: JSON.stringify({ name: "@hailstails/hone", version: "1.0.0" }),
-        },
-      }),
-    ).toEqual({
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
-      value: "1.0.0",
+      value: '{"name":"@hailstails/hone","version":"1.0.0"}',
     });
+
+    const version = installedVersionOf({
+      fileText: createFileText({ read }),
+      path: PATH,
+      moduleUrl: MODULE_URL,
+    });
+
+    expect(version).toEqual({ outcome: "ok", value: "1.0.0" });
+    expect(read).toHaveBeenCalledExactlyOnceWith({ path: PACKAGE_PATH });
   });
 
   it("is file-unreadable when the install's package.json cannot be read", () => {
-    expect(
-      versionFrom({
-        read: {
-          outcome: "failed",
-          error: { kind: "unreadable", path: PACKAGE_PATH, detail: "EACCES" },
-        },
-      }),
-    ).toEqual({
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unreadable", path: PACKAGE_PATH, detail: "EACCES" },
+    });
+
+    const version = installedVersionOf({
+      fileText: createFileText({ read }),
+      path: PATH,
+      moduleUrl: MODULE_URL,
+    });
+
+    expect(version).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: PACKAGE_PATH, detail: "EACCES" },
     });
   });
 
-  it("is file-malformed saying so when the install's package.json is not JSON", () => {
-    expect(versionFrom({ read: { outcome: "ok", value: "{" } })).toEqual({
+  it("is file-malformed when the install's package.json is not JSON", () => {
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" });
+
+    const version = installedVersionOf({
+      fileText: createFileText({ read }),
+      path: PATH,
+      moduleUrl: MODULE_URL,
+    });
+
+    expect(version).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PACKAGE_PATH,
-        detail: expect.stringMatching(/^package\.json is not valid JSON: /),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
 
   it("is file-malformed when the install's package.json holds no version", () => {
-    expect(
-      versionFrom({ read: { outcome: "ok", value: JSON.stringify({ name: "@hailstails/hone" }) } }),
-    ).toEqual({
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: '{"name":"@hailstails/hone"}' });
+
+    const version = installedVersionOf({
+      fileText: createFileText({ read }),
+      path: PATH,
+      moduleUrl: MODULE_URL,
+    });
+
+    expect(version).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PACKAGE_PATH,
-        detail: "package.json holds no version",
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -80,15 +94,20 @@ describe("installedVersionOf", () => {
 
 describe("installedVersionOf on Windows", () => {
   it("names the install's package.json with forward slashes when it cannot be read", () => {
-    expect(
-      installedVersionOf({
-        fileText: filesWith({ read: { outcome: "ok", value: "{}" } }),
-        path: createPathPort({ flavour: "windows", workingDirectory: () => "C:/work" }),
-        moduleUrl: "file:///C:/hone/src/hone.ts",
-      }),
-    ).toMatchObject({
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "C:/hone/package.json" },
+      error: { kind: "unreadable", path: "C:/hone/package.json", detail: "ENOENT" },
+    });
+
+    const version = installedVersionOf({
+      fileText: createFileText({ read }),
+      path: createPathPort({ flavour: "windows", workingDirectory: () => "C:/work" }),
+      moduleUrl: "file:///C:/hone/src/hone.ts",
+    });
+
+    expect(version).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", path: "C:/hone/package.json", detail: "ENOENT" },
     });
   });
 });

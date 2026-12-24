@@ -1,13 +1,17 @@
 import { z } from "zod";
 
-import type {
-  RunLoadFailure,
-  SharedLoadFailure,
+import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
+import {
+  OUTDATED_FORMS,
+  type RunLoadFailure,
+  type SharedLoadFailure,
 } from "../../../../domain/report/run-load-failure.ts";
 import type {
   MissingProjection,
   RunProjectionProblem,
 } from "../../../../domain/report/run-report.ts";
+import { CHECK_SETTING_KINDS } from "../../../../domain/rule-set/authored-rule-set-types.ts";
+import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
@@ -41,18 +45,123 @@ const projectionProblemSchema = z.union([
   }),
 ]);
 
+const fieldRefusalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("missing") }),
+  z.strictObject({ kind: z.literal("wrong-type"), type: z.enum(FIELD_TYPES) }),
+  z.strictObject({ kind: z.literal("text-too-short"), minimum: z.number() }),
+  z.strictObject({ kind: z.literal("list-too-short"), minimum: z.number() }),
+  z.strictObject({
+    kind: z.literal("value-not-allowed"),
+    allowed: z.array(z.union([z.string(), z.number()])).readonly(),
+  }),
+  z.strictObject({ kind: z.literal("not-a-catalogue-name") }),
+  z.strictObject({ kind: z.literal("fits-no-form") }),
+  z.strictObject({ kind: z.literal("key-not-allowed") }),
+]);
+
+const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("field-refused"),
+    path: z.array(z.union([z.string(), z.number()])).readonly(),
+    refusal: fieldRefusalSchema,
+  }),
+  z.strictObject({ kind: z.literal("clause-address-malformed"), clause: z.string() }),
+  z.strictObject({
+    kind: z.literal("check-address-malformed"),
+    clause: clauseAddressObjectSchema,
+    check: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("check-named-twice"), check: z.string() }),
+  z.strictObject({ kind: z.literal("clause-listed-twice"), clause: clauseAddressObjectSchema }),
+  z.strictObject({ kind: z.literal("check-without-anchor"), clause: clauseAddressObjectSchema }),
+  z.strictObject({ kind: z.literal("anchor-without-check"), clause: clauseAddressObjectSchema }),
+  z.strictObject({
+    kind: z.literal("clause-of-another-rule-set"),
+    clause: clauseAddressObjectSchema,
+  }),
+]);
+
+const unconvertedTextSchema = z.strictObject({ kind: z.literal("unconverted"), text: z.string() });
+
+const checkSettingValueRefusalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("not-a-text-list"), setting: z.string() }),
+  z.strictObject({
+    kind: z.literal("not-a-pattern"),
+    setting: z.string(),
+    entry: z.string(),
+    engine: z.strictObject({
+      kind: z.literal("parser-text"),
+      parser: z.literal("regular-expression"),
+      text: z.string(),
+    }),
+  }),
+]);
+
+const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("kind-disagrees"),
+    setting: z.string(),
+    declared: z.enum(CHECK_SETTING_KINDS),
+    implementation: z.enum(CHECK_SETTING_KINDS),
+  }),
+  z.strictObject({
+    kind: z.literal("choices-on-a-list"),
+    setting: z.string(),
+    settingKind: z.enum(CHECK_SETTING_KINDS).exclude(["value"]),
+  }),
+  z.strictObject({ kind: z.literal("default-refused"), refusal: checkSettingValueRefusalSchema }),
+]);
+
+const malformedDetailSchema = z.discriminatedUnion("kind", [
+  unconvertedTextSchema,
+  z.strictObject({
+    kind: z.literal("check-setting-refused"),
+    check: z.string(),
+    refusal: checkSettingValueRefusalSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("setting-declaration-refused"),
+    check: z.string(),
+    refusal: checkSettingDeclarationRefusalSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("version-one-names"),
+    faults: z.array(versionOneNamesFaultSchema).readonly(),
+  }),
+]);
+
+const gitFailedDetailSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
+  z.strictObject({ kind: z.literal("pushed-refs-unreadable") }),
+  z.strictObject({ kind: z.literal("pushed-ref-not-checked-out"), ref: z.string() }),
+  z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),
+  z.strictObject({ kind: z.literal("tracked-file-skipped"), file: z.string() }),
+  z.strictObject({ kind: z.literal("tracked-files-changed") }),
+]);
+
+const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("file-unreadable"), path: z.string(), detail: z.string() }),
+  z.strictObject({
+    kind: z.literal("file-malformed"),
+    path: z.string(),
+    detail: malformedDetailSchema,
+  }),
+  z.strictObject({ kind: z.literal("unsupported-version"), path: z.string(), found: z.unknown() }),
+  z.strictObject({ kind: z.literal("rule-set-invalid"), path: z.string(), detail: z.string() }),
+  z.strictObject({ kind: z.literal("rule-set-not-upgraded"), path: z.string() }),
+  z.strictObject({ kind: z.literal("item-facts-in-page"), path: z.string() }),
+]);
+
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
+  ...catalogueReadFailureSchema.options,
   z.strictObject({ kind: z.literal("arguments-invalid"), detail: z.string() }),
   z.strictObject({
     kind: z.literal("install-root-unresolvable"),
     url: z.string(),
     detail: z.string(),
   }),
-  z.strictObject({ kind: z.literal("file-unreadable"), path: z.string(), detail: z.string() }),
-  z.strictObject({ kind: z.literal("file-malformed"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),
-  z.strictObject({ kind: z.literal("unsupported-version"), path: z.string(), found: z.unknown() }),
   z.strictObject({ kind: z.literal("reserved-rule-set-name"), name: z.string() }),
   z.strictObject({
     kind: z.literal("rule-set-name-collision"),
@@ -65,9 +174,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     ruleSets: z.tuple([z.string(), z.string()]).readonly(),
   }),
   z.strictObject({ kind: z.literal("unknown-rule-set"), name: z.string() }),
-  z.strictObject({ kind: z.literal("rule-set-invalid"), path: z.string(), detail: z.string() }),
-  z.strictObject({ kind: z.literal("rule-set-not-upgraded"), path: z.string() }),
-  z.strictObject({ kind: z.literal("item-facts-in-page"), path: z.string() }),
   z.strictObject({
     kind: z.literal("rule-set-half-upgraded"),
     path: z.string(),
@@ -83,7 +189,7 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     address: z.string(),
     mechanism: engineIdSchema,
   }),
-  z.strictObject({ kind: z.literal("git-failed"), detail: z.string() }),
+  z.strictObject({ kind: z.literal("git-failed"), detail: gitFailedDetailSchema }),
   z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
   z.strictObject({ kind: z.literal("unexpected-error"), detail: z.string() }),
   z.strictObject({ kind: z.literal("config-absent"), repo: z.string() }),
@@ -102,13 +208,13 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     path: z.string(),
     reason: z.discriminatedUnion("reason", [
       z.strictObject({ reason: z.literal("absent") }),
-      z.strictObject({ reason: z.literal("unreadable"), detail: z.string() }),
+      z.strictObject({ reason: z.literal("unreadable"), failure: catalogueReadFailureSchema }),
     ]),
   }),
   z.strictObject({
     kind: z.literal("upgrade-needed"),
     path: z.string(),
-    outdated: z.enum(["version-one-file", "layers-object-form"]),
+    outdated: z.enum(OUTDATED_FORMS),
   }),
   z.strictObject({
     kind: z.literal("symptom-unheld"),

@@ -31,6 +31,15 @@
       "fileName": "src/price.test.ts",
       "source": "export const price = 1;\n",
       "expectedLines": []
+    },
+    {
+      "name": "runtime const export without sibling in a generated file",
+      "fileName": "src/price.ts",
+      "source": "export const price = 1;\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

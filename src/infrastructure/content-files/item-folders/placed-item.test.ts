@@ -32,16 +32,7 @@ describe("createPlacedItem", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly files: ItemFiles;
-    readonly page: string;
-    readonly facts:
-      | { readonly file: "present"; readonly text: string }
-      | { readonly file: "absent" };
-    readonly path: string;
-    readonly refusal: string;
-  }>([
+  it.each([
     {
       name: "a page that still holds a facts block",
       files: {
@@ -68,11 +59,17 @@ describe("createPlacedItem", () => {
       path: "principles/a.md",
       refusal: "has no a.json beside it to hold its facts",
     },
-  ])("refuses $name, naming the file at fault", ({ files, page, facts, path, refusal }) => {
-    const prosedItem = createPlacedItem({ files, page, facts });
+  ] as const)(
+    "refuses $name, naming the file at fault",
+    ({ files, page, facts, path, refusal }) => {
+      const prosedItem = createPlacedItem({ files, page, facts });
 
-    expect(prosedItem).toEqual({ outcome: "failed", error: { kind: "malformed", path, refusal } });
-  });
+      expect(prosedItem).toEqual({
+        outcome: "failed",
+        error: { kind: "malformed", path, refusal },
+      });
+    },
+  );
 
   it("refuses facts that are not JSON, naming the JSON file and the parse failure", () => {
     const files: ItemFiles = {
@@ -88,7 +85,7 @@ describe("createPlacedItem", () => {
       facts: { file: "present", text: "{ nope" },
     });
 
-    expect(prosedItem).toMatchObject({
+    expect(prosedItem).toEqual({
       outcome: "failed",
       error: {
         kind: "malformed",

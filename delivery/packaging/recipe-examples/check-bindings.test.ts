@@ -21,7 +21,7 @@ describe("readCheckBindings", () => {
       settings: { module: "lets.ts" },
       pieceRoot: "/repo/src/infrastructure/engines/walker/rebinding/test-body",
       anchor: { kind: "file" },
-      checkSettings: {},
+      settingValues: {},
       forms: { "a-let": "rebinding#test-body" },
     };
 
@@ -77,7 +77,7 @@ describe("readCheckBindings", () => {
             "/repo/src/infrastructure/engines/walker/throw-between-our-units/throw-statement",
           anchor: { kind: "file" },
           scope: "production",
-          checkSettings: {},
+          settingValues: {},
           forms: {},
         },
       ],

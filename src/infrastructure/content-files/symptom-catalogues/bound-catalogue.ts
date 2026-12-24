@@ -8,13 +8,16 @@ import {
   mapContentToCatalogue,
   type RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import { createChecks } from "../../../domain/rule-set/engine-bindings.ts";
+import { type ChecksUnrun, createChecks } from "../../../domain/rule-set/engine-bindings.ts";
 import { createEngineBindingsRepository } from "../../engines/piece-engines.ts";
 import { createSymptomCatalogueRepository } from "./read-symptom-catalogue.ts";
+
+const mapChecksUnrunToText = (request: { readonly unrun: ChecksUnrun }): string =>
+  `no piece runs the clause of ${request.unrun.checks.join(", ")}`;
 
 type BoundCatalogueSource = {
   readonly fileText: FileTextPort;
@@ -28,8 +31,8 @@ type BoundCatalogueSource = {
 
 export const readBoundCatalogue = (
   source: BoundCatalogueSource,
-): Result<CatalogueHolding, VersionTwoLoadFailure> => {
-  const holding = createSymptomCatalogueRepository(source).read({});
+): Result<CatalogueHolding, CatalogueReadFailure> => {
+  const holding = createSymptomCatalogueRepository(source).read();
   if (holding.outcome === "failed") {
     return holding;
   }
@@ -45,7 +48,7 @@ export const readBoundCatalogue = (
         error: {
           kind: "file-malformed",
           path: source.path.join({ segments: [source.ruleSetRoot, ...SYMPTOM_CATALOGUE_SEGMENTS] }),
-          detail: bound.error,
+          detail: { kind: "unconverted", text: mapChecksUnrunToText({ unrun: bound.error }) },
         },
       }
     : {

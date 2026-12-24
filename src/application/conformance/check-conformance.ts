@@ -1,11 +1,14 @@
 import { gatheredOutcomes } from "../../domain/gathered-outcomes.ts";
-import { checkNamesOf } from "../../domain/language-layer/check-address-text.ts";
+import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
+import {
+  createTeamRuleSet,
+  RULE_SET_SUFFIX_SEPARATOR,
+} from "../../domain/rule-set/rule-set-facts.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../ports/engine/runner-location.ts";
@@ -30,7 +33,7 @@ type ExamplesRequest = CheckRequest & {
   readonly installRoot: RunnerLocation["installRoot"];
   readonly path: Pick<PathPort, "resolve">;
   readonly examples: NamedCheckExamplesRepository;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
 };
 
 type PlacedRuleSet = { readonly identity: RuleSetIdentity; readonly root: AbsolutePath };
@@ -52,7 +55,7 @@ const mapTeamRuleSetToPlacedRuleSet = (request: {
   const identity = createTeamRuleSet({ name });
   if (identity === undefined) {
     return createRuleSetInvalid({
-      detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and not ${TOOL_RULE_SET}`,
+      detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and neither ${TOOL_RULE_SET} nor a name starting ${TOOL_RULE_SET}${RULE_SET_SUFFIX_SEPARATOR}`,
     });
   }
   if (!isRepoPath(root)) {
@@ -71,12 +74,12 @@ const mapTeamRuleSetToPlacedRuleSet = (request: {
 const mapRuleSetToPlacedRuleSet = (
   request: ExamplesRequest,
 ): Result<PlacedRuleSet, ConformanceSetupFailure> =>
-  request.ruleSet === TOOL_RULE_SET
-    ? { outcome: "ok", value: { identity: TOOL_RULE_SET, root: request.installRoot } }
-    : mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path });
+  typeof request.ruleSet === "object"
+    ? mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path })
+    : { outcome: "ok", value: { identity: request.ruleSet, root: request.installRoot } };
 
 const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
-  if (checkNamesOf({ text: request.check }) === undefined) {
+  if (mapTextToCheckNames({ text: request.check }) === undefined) {
     return { outcome: "failed", error: { kind: "address-invalid", detail: request.check } };
   }
   const placed = mapRuleSetToPlacedRuleSet(request);
@@ -94,7 +97,7 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
     outcome: "failed",
     error: {
       kind: read.error.kind === "piece-missing" ? "check-missing" : "rule-set-unloadable",
-      detail: request.loadFailureDetail({ failure: read.error }),
+      detail: request.mapLoadFailureToDetail({ failure: read.error }),
     },
   };
 };
@@ -146,7 +149,7 @@ export const runCheckConformance = async (
       outcome: "failed",
       error: {
         kind: "runner-unloadable",
-        detail: request.loadFailureDetail({ failure: runner.error }),
+        detail: request.mapLoadFailureToDetail({ failure: runner.error }),
       },
     };
   }
@@ -175,8 +178,8 @@ export const runCheckConformance = async (
         outcome: "failed",
         error: {
           kind: "runner-refused",
-          detail: request.loadFailureDetail({
-            failure: { kind: "runner-failed", mechanism, failure: conformed.error },
+          detail: request.mapLoadFailureToDetail({
+            failure: { kind: "runner-failed", mechanism, failures: conformed.error },
           }),
         },
       };

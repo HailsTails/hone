@@ -123,7 +123,7 @@ const fixedOptions: Readonly<Partial<Record<CheckAddressText, HoneCheckOptions>>
 export type CheckOptionBinding =
   | {
       readonly ruleSet: ToolRuleSet;
-      readonly checkOptions: HoneCheckOptions | { readonly kind: "none" };
+      readonly checkOptions: HoneCheckOptions | { readonly kind: "piece" };
     }
   | {
       readonly ruleSet: TeamRuleSet;
@@ -147,5 +147,5 @@ export const resolveCheckOptions = (request: {
         : "skips-and-fixmes";
     return { ruleSet, checkOptions: { kind: "skipped-tests", coverage } };
   }
-  return { ruleSet, checkOptions: fixedOptions[request.address] ?? { kind: "none" } };
+  return { ruleSet, checkOptions: fixedOptions[request.address] ?? { kind: "piece" } };
 };

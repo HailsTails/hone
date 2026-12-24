@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import { type CommandShimLaunch, createCommandShimLaunch } from "./command-shim-launch.ts";
 import { openReplyPipe, readReplyPipe } from "./reply-pipe.ts";
 
 export type ExecutionEnvironment = Readonly<Record<string, string | undefined>>;
@@ -231,17 +232,22 @@ const createStdio = (request: {
   return request.replyPipe === "opened" ? openReplyPipe({ standardStreams }) : [...standardStreams];
 };
 
-const COMMAND_SHIM_SHELL_PLATFORM: NodeJS.Platform = "win32";
+const COMMAND_SHIM_PLATFORM: NodeJS.Platform = "win32";
 
-type ExecutionSpawnRoute = "through-shell" | "direct";
+type SpawnRoute = "through-command-processor" | "direct";
 
-const mapLaunchToSpawnRoute = (request: {
+type SpawnLaunch = CommandShimLaunch & { readonly route: SpawnRoute };
+
+const createSpawnLaunch = (request: {
+  readonly executable: string;
+  readonly arguments: readonly string[];
+  readonly environment: ExecutionEnvironment;
   readonly launch: ExecutionLaunch;
   readonly platform: NodeJS.Platform;
-}): ExecutionSpawnRoute =>
-  request.launch === "command-shim" && request.platform === COMMAND_SHIM_SHELL_PLATFORM
-    ? "through-shell"
-    : "direct";
+}): SpawnLaunch =>
+  request.launch === "command-shim" && request.platform === COMMAND_SHIM_PLATFORM
+    ? { ...createCommandShimLaunch(request), route: "through-command-processor" }
+    : { command: request.executable, commandArguments: request.arguments, route: "direct" };
 
 export const createExecutionSpawn =
   (options: {
@@ -250,10 +256,11 @@ export const createExecutionSpawn =
   }): ExecutionSpawner =>
   (request) => {
     try {
+      const launched = createSpawnLaunch({ ...request, platform: options.platform });
       return nativeOutcome({
         spawned: options.spawnProvider({
-          command: request.executable,
-          commandArguments: request.arguments,
+          command: launched.command,
+          commandArguments: launched.commandArguments,
           options: {
             encoding: "utf8",
             ...(request.cwd === undefined ? {} : { cwd: request.cwd }),
@@ -261,9 +268,7 @@ export const createExecutionSpawn =
             env: request.environment,
             stdio: createStdio(request),
             windowsHide: true,
-            shell:
-              mapLaunchToSpawnRoute({ launch: request.launch, platform: options.platform }) ===
-              "through-shell",
+            windowsVerbatimArguments: launched.route === "through-command-processor",
             timeout: request.timeoutMilliseconds,
             killSignal: "SIGKILL",
             maxBuffer: request.maximumOutputBytes,
@@ -362,7 +367,7 @@ export const createExecutionPort = <
   };
 };
 
-const createHostExecutionPort = <
+export const createHostExecutionPort = <
   Stdout extends ExecutionStdout,
   ReplyPipe extends ExecutionReplyPipe,
 >(options: {
@@ -387,11 +392,3 @@ export const createDefaultExecutionPort = <
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
 }): ExecutionPort<Stdout, ReplyPipe> =>
   createHostExecutionPort({ policy: options.policy, launch: "direct" });
-
-export const createDefaultCommandShimExecutionPort = <
-  Stdout extends ExecutionStdout,
-  ReplyPipe extends ExecutionReplyPipe,
->(options: {
-  readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
-}): ExecutionPort<Stdout, ReplyPipe> =>
-  createHostExecutionPort({ policy: options.policy, launch: "command-shim" });

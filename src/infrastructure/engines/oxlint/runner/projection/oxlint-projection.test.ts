@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createOxlintProjection } from "./oxlint-projection.ts";
@@ -11,37 +10,38 @@ import { createOxlintProjection } from "./oxlint-projection.ts";
 const EXPLICIT_ANY_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   address: "untyped-value#explicit-any",
   pieceRoot: "/install/explicit-any",
   anchor: { kind: "keyword", keyword: "any" },
   settings: { rule: "typescript/no-explicit-any" },
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 const PARAMETER_COUNT_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   address: "positional-parameters#parameter-count",
   pieceRoot: "/install/parameter-count",
   anchor: { kind: "keyword", keyword: "function" },
   settings: { rule: "eslint/max-params" },
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 const PARAMETER_REASSIGNMENT_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   address: "rebinding#parameter-reassignment",
   pieceRoot: "/install/parameter-reassignment",
   anchor: { kind: "keyword", keyword: "function" },
   settings: { rule: "eslint/no-param-reassign" },
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
-const ORDERED_PROJECTION_TEXT = `{
+describe("createOxlintProjection", () => {
+  const orderedProjectionText = `{
   "jsPlugins": [],
   "overrides": [
     {
@@ -108,20 +108,6 @@ const ORDERED_PROJECTION_TEXT = `{
 }
 `;
 
-const PRODUCTION_EXCLUDES = [
-  "**/*.d.ts",
-  "**/*.d.mts",
-  "**/*.d.cts",
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/build/**",
-  "**/coverage/**",
-  "**/.git/**",
-  "**/*.test.{ts,tsx,mts,cts}",
-  "**/*.spec.{ts,tsx,mts,cts}",
-];
-
-describe("createOxlintProjection", () => {
   it("limits selected rules to TypeScript and projects answers relative to the package", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -152,12 +138,12 @@ describe("createOxlintProjection", () => {
           binding: {
             ruleSet: TOOL_RULE_SET,
             engine: "oxlint",
-            checkOptions: { kind: "none" },
+            checkOptions: { kind: "piece" },
             address: "untyped-value#explicit-any",
             pieceRoot: "/install/explicit-any",
             anchor: { kind: "keyword", keyword: "any" },
             settings: { rule: "typescript/no-explicit-any" },
-            checkSettings: {},
+            settingValues: {},
             edition: firstEdition.value,
           },
         },
@@ -186,12 +172,10 @@ describe("createOxlintProjection", () => {
   it("turns a scoped rule off for every file and on in an override for its scope, relative to the package", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["packages/app/.oxlintrc.json", "packages/app/hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const config = createRepoPath("packages/app/.oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("packages/app/hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
     const directory = createRepoPath("packages/app");
     assert(directory.outcome === "ok");
 
@@ -199,7 +183,12 @@ describe("createOxlintProjection", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: directory.value, config, file: projectionFile, files: [] },
+      scope: {
+        directory: directory.value,
+        config: config.value,
+        file: projectionFile.value,
+        files: [],
+      },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -223,7 +212,18 @@ describe("createOxlintProjection", () => {
         },
         {
           files: ["**/*.{ts,tsx,mts,cts}"],
-          excludeFiles: PRODUCTION_EXCLUDES,
+          excludeFiles: [
+            "**/*.d.ts",
+            "**/*.d.mts",
+            "**/*.d.cts",
+            "**/node_modules/**",
+            "**/dist/**",
+            "**/build/**",
+            "**/coverage/**",
+            "**/.git/**",
+            "**/*.test.{ts,tsx,mts,cts}",
+            "**/*.spec.{ts,tsx,mts,cts}",
+          ],
           rules: { "eslint/max-params": ["error", { max: 2 }] },
         },
       ],
@@ -233,18 +233,16 @@ describe("createOxlintProjection", () => {
   it("orders scoped overrides by scope and their rules by id, whatever order the rules come in", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: undefined, config, file: projectionFile, files: [] },
+      scope: { directory: undefined, config: config.value, file: projectionFile.value, files: [] },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -267,18 +265,16 @@ describe("createOxlintProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
     });
 
-    expect(projection.file.text).toBe(ORDERED_PROJECTION_TEXT);
+    expect(projection.file.text).toBe(orderedProjectionText);
   });
 
   it("writes no override for a scope that reaches nothing in a slice inside a test folder", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/__tests__/.oxlintrc.json", "src/__tests__/hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const config = createRepoPath("src/__tests__/.oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("src/__tests__/hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
     const directory = createRepoPath("src/__tests__");
     assert(directory.outcome === "ok");
 
@@ -286,7 +282,12 @@ describe("createOxlintProjection", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: directory.value, config, file: projectionFile, files: [] },
+      scope: {
+        directory: directory.value,
+        config: config.value,
+        file: projectionFile.value,
+        files: [],
+      },
       rules: [
         {
           rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },

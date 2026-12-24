@@ -64,7 +64,7 @@ provedEqual({
         pieceRoot: SCRATCH_PIECE_ROOT,
         settings: scratchPiece.settings,
         forms: {},
-        checkSettings: {},
+        settingValues: {},
         edition: "1",
       },
       examples: [

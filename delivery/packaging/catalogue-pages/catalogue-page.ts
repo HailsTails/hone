@@ -17,18 +17,13 @@ export type PageSource = {
 
 export type Pointed = CatalogueFile["cases"][number]["owes"][number];
 
-export const anchorOf = (request: { readonly title: string }): string =>
-  request.title
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .trim()
-    .replace(/\s/g, "-");
-
 export const itemPaths = {
   principle: (request: { readonly name: string }): string => `principles/${request.name}.md`,
   rule: (request: { readonly name: string }): string => `rules/${request.name}.md`,
   case: (request: { readonly name: string }): string => `cases/${request.name}.md`,
   recipe: (request: { readonly name: string }): string => `typescript/recipes/${request.name}.md`,
+  example: (request: { readonly recipe: string; readonly name: string }): string =>
+    `typescript/recipes/${request.recipe}/${request.name}.md`,
   symptom: (request: { readonly name: string }): string => `typescript/symptoms/${request.name}.md`,
   check: (request: { readonly symptom: string; readonly name: string }): string =>
     `typescript/symptoms/${request.symptom}/${request.name}.md`,

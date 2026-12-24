@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import {
   type LaunchCountFailure,
   mapLaunchCountFailureToOutcome,
@@ -11,12 +10,10 @@ import type { createSpeedVerdict } from "./speed-verdict.ts";
 
 describe("mapPairsRunToSpeedBaselineOutcome", () => {
   it("gives the verdict on the measured pairs, with the median set-up time and the leftovers, when comparing", () => {
-    const roots = everyOk({
-      entries: ["/work/large-repo", "/work/index"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [targetRoot, indexFile] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
+    const indexFile = createAbsoluteRoot("/work/index");
+    assert(indexFile.outcome === "ok");
 
     const createVerdict = vi
       .fn<typeof createSpeedVerdict>()
@@ -38,10 +35,10 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         mode: "compare",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
       },
-      repo: targetRoot,
+      repo: targetRoot.value,
       setUpMilliseconds: [12_000, 16_000, 13_000],
-      launches: { baseline: 23, head: 21 },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
+      leftovers: [{ kind: "directory-unremoved", directory: indexFile.value, detail: "EPERM" }],
       createVerdict,
     });
 
@@ -50,7 +47,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         kind: "compared",
         verdict: { outcome: "pass", measures: [] },
         setUp: { medianMilliseconds: 13_000, sampleCount: 3 },
-        launches: { baseline: 23, head: 21 },
+        launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
         leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: "EPERM" }],
       },
       judged: [
@@ -65,9 +62,8 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
   });
 
   it("gives each measure's spread, with no verdict, when calibrating", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const createVerdict = vi.fn<typeof createSpeedVerdict>();
 
@@ -88,9 +84,9 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         ],
       },
       measurement: { mode: "calibrate" },
-      repo: targetRoot,
+      repo: targetRoot.value,
       setUpMilliseconds: [12_000],
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
       createVerdict,
     });
@@ -105,7 +101,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
           { measure: "warmWall", spreadPercent: 0, widestPairPercent: 0, allowancePercent: 0 },
         ],
         setUp: { medianMilliseconds: 12_000, sampleCount: 1 },
-        launches: { baseline: 23, head: 21 },
+        launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
         leftovers: [],
       },
       judged: [],
@@ -113,9 +109,8 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
   });
 
   it("keeps each side's check result when a check failed", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const targetRoot = createAbsoluteRoot("/work/large-repo");
+    assert(targetRoot.outcome === "ok");
 
     const outcome = mapPairsRunToSpeedBaselineOutcome({
       run: {
@@ -135,9 +130,9 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         mode: "compare",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
       },
-      repo: targetRoot,
+      repo: targetRoot.value,
       setUpMilliseconds: [],
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
       createVerdict: vi.fn<typeof createSpeedVerdict>(),
     });

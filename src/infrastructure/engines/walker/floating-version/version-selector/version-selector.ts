@@ -2,9 +2,12 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
+  DEPENDENCY_SECTIONS,
   dependencySourceOf,
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
+  PNPM_WORKSPACE,
+  readPnpmCatalogSpecifiers,
   WORKFLOW,
 } from "../../runner/pieces/dependency-files.ts";
 import type { WalkerFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -51,13 +54,13 @@ const mapManifestToFloatingVersions = (file: WalkerFile): Versions => {
   const { value: packageManifest } = manifest;
   if (packageManifest === undefined) return { outcome: "ok", value: undefined };
   const sections =
-    packageManifest.get("private")?.value === true
-      ? ["dependencies", "devDependencies", "optionalDependencies"]
-      : ["devDependencies"];
+    packageManifest.get("private")?.value === true ? DEPENDENCY_SECTIONS : ["devDependencies"];
   const floating = sections.flatMap((section) =>
     Array.from(packageManifest.get(section)?.fields.values() ?? []).filter(
       ({ value: version }) =>
-        typeof version === "string" && mapSpecifierToFloating(version) === "floating",
+        typeof version === "string" &&
+        !version.trim().startsWith("catalog:") &&
+        mapSpecifierToFloating(version) === "floating",
     ),
   );
   const packageManager = packageManifest.get("packageManager");
@@ -70,6 +73,18 @@ const mapManifestToFloatingVersions = (file: WalkerFile): Versions => {
     floating.push(packageManager);
   }
   return { outcome: "ok", value: floating };
+};
+
+const mapCatalogToFloatingVersions = (file: WalkerFile): Versions => {
+  const catalog = readPnpmCatalogSpecifiers(file);
+  return catalog.outcome === "failed"
+    ? catalog
+    : {
+        outcome: "ok",
+        value: catalog.value?.filter(
+          ({ specifier }) => mapSpecifierToFloating(specifier) === "floating",
+        ),
+      };
 };
 
 const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
@@ -89,13 +104,15 @@ const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {
         const versions = PACKAGE_MANIFEST.test(file.file)
           ? mapManifestToFloatingVersions(file)
-          : mapWorkflowToFloatingVersions(file);
+          : PNPM_WORKSPACE.test(file.file)
+            ? mapCatalogToFloatingVersions(file)
+            : mapWorkflowToFloatingVersions(file);
         if (versions.outcome === "failed") return versions;
         if (versions.value === undefined) return { outcome: "ok", value: { kind: "skipped" } };
         const hits = versions.value.flatMap(({ anchor, snippet }) =>

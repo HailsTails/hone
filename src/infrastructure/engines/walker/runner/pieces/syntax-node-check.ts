@@ -19,7 +19,7 @@ export const createSyntaxNodeCheck = (request: {
     visit: SyntaxVisit,
   ) => { readonly at: SyntaxNode; readonly snippet: string } | undefined;
 }): WalkerPiece => ({
-  createCheck: ({ bindings, repository, syntaxApi }) => ({
+  createPreparedCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) =>

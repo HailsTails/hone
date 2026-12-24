@@ -1,5 +1,5 @@
 import type { Result } from "../../../src/domain/result.ts";
-import type { RunnerFailure } from "../../../src/domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../src/domain/runner/runner-failure.ts";
 
 export type ConsumerText = { readonly path: string; readonly text: string };
 
@@ -22,7 +22,7 @@ export type ConsumerResolution = "bundler" | "nodenext";
 export type ConsumerForm = "typescript" | "checked-javascript";
 
 export type ConsumerProgram = ConsumerContents & {
-  readonly entry: string;
+  readonly entries: readonly string[];
   readonly resolution: ConsumerResolution;
   readonly form: ConsumerForm;
 };
@@ -36,5 +36,5 @@ export type ConsumerDiagnostic = {
 export type ConsumerTypesPort = {
   readonly read: (
     program: ConsumerProgram,
-  ) => Promise<Result<readonly ConsumerDiagnostic[], RunnerFailure>>;
+  ) => Promise<Result<readonly ConsumerDiagnostic[], RunnerFailures>>;
 };

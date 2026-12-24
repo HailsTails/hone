@@ -4,7 +4,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import { mapRunToGeneratedScope } from "./generated-scope.ts";
 
@@ -15,7 +14,6 @@ const EMPTY_RUN: NamedEngineRun = {
   coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   hits: [],
@@ -30,19 +28,17 @@ const NAMING_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/name-off-its-casing/naming-convention",
   settings: { module: "naming-convention.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 describe("mapRunToGeneratedScope", () => {
   it("makes a generated file inapplicable to a check that reads generated, keeping authored files and other checks", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/generated/client.ts", "src/order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [client, order] = paths.value;
+    const client = createRepoPath("src/generated/client.ts");
+    assert(client.outcome === "ok");
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
     const reading: CheckBinding = {
       ...NAMING_BINDING,
       conventions: ["generated"],
@@ -58,14 +54,32 @@ describe("mapRunToGeneratedScope", () => {
     const run: NamedEngineRun = {
       ...EMPTY_RUN,
       hits: [
-        { check: reading.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "a_b" },
-        { check: reading.address, ruleSet: TOOL_RULE_SET, file: order, anchor, snippet: "c_d" },
-        { check: other.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "any" },
+        {
+          check: reading.address,
+          ruleSet: TOOL_RULE_SET,
+          file: client.value,
+          anchor,
+          snippet: "a_b",
+        },
+        {
+          check: reading.address,
+          ruleSet: TOOL_RULE_SET,
+          file: order.value,
+          anchor,
+          snippet: "c_d",
+        },
+        {
+          check: other.address,
+          ruleSet: TOOL_RULE_SET,
+          file: client.value,
+          anchor,
+          snippet: "any",
+        },
       ],
       measured: [
-        { check: reading.address, file: client, ruleSet: TOOL_RULE_SET },
-        { check: reading.address, file: order, ruleSet: TOOL_RULE_SET },
-        { check: other.address, file: client, ruleSet: TOOL_RULE_SET },
+        { check: reading.address, file: client.value, ruleSet: TOOL_RULE_SET },
+        { check: reading.address, file: order.value, ruleSet: TOOL_RULE_SET },
+        { check: other.address, file: client.value, ruleSet: TOOL_RULE_SET },
       ],
     };
 
@@ -80,17 +94,29 @@ describe("mapRunToGeneratedScope", () => {
     expect(scoped).toEqual({
       ...EMPTY_RUN,
       hits: [
-        { check: reading.address, ruleSet: TOOL_RULE_SET, file: order, anchor, snippet: "c_d" },
-        { check: other.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "any" },
+        {
+          check: reading.address,
+          ruleSet: TOOL_RULE_SET,
+          file: order.value,
+          anchor,
+          snippet: "c_d",
+        },
+        {
+          check: other.address,
+          ruleSet: TOOL_RULE_SET,
+          file: client.value,
+          anchor,
+          snippet: "any",
+        },
       ],
       measured: [
-        { check: reading.address, file: order, ruleSet: TOOL_RULE_SET },
-        { check: other.address, file: client, ruleSet: TOOL_RULE_SET },
+        { check: reading.address, file: order.value, ruleSet: TOOL_RULE_SET },
+        { check: other.address, file: client.value, ruleSet: TOOL_RULE_SET },
       ],
       coverage: {
         kind: "scoped",
         candidateFiles: [],
-        inapplicable: [{ check: reading.address, file: client, ruleSet: TOOL_RULE_SET }],
+        inapplicable: [{ check: reading.address, file: client.value, ruleSet: TOOL_RULE_SET }],
       },
     });
   });
@@ -98,12 +124,12 @@ describe("mapRunToGeneratedScope", () => {
   it("drops a reading check's native exceptions in a generated file, keeping the rest", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/generated/client.ts", "src/order.ts", "package.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [client, order, manifest] = paths.value;
+    const client = createRepoPath("src/generated/client.ts");
+    assert(client.outcome === "ok");
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const manifest = createRepoPath("package.json");
+    assert(manifest.outcome === "ok");
     const reading: CheckBinding = {
       ...NAMING_BINDING,
       conventions: ["generated"],
@@ -113,7 +139,7 @@ describe("mapRunToGeneratedScope", () => {
       kind: "command-line-option",
       check: reading.address,
       ruleSet: TOOL_RULE_SET,
-      location: manifest,
+      location: manifest.value,
       script: "lint",
       option: "--quiet",
       cause: { kind: "weakens-run" },
@@ -122,12 +148,12 @@ describe("mapRunToGeneratedScope", () => {
       kind: "ignore",
       check: reading.address,
       ruleSet: TOOL_RULE_SET,
-      file: order,
+      file: order.value,
     } as const;
     const run: NamedEngineRun = {
       ...EMPTY_RUN,
       nativeExceptions: [
-        { kind: "ignore", check: reading.address, ruleSet: TOOL_RULE_SET, file: client },
+        { kind: "ignore", check: reading.address, ruleSet: TOOL_RULE_SET, file: client.value },
         kept,
         option,
       ],

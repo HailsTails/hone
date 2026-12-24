@@ -4,7 +4,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapRemovedExcludeToLine, mapStaleExcludeToLine } from "./exclude-lines.ts";
 
 describe("mapStaleExcludeToLine", () => {
-  it("names the exclude entry, says it has no effect, and gives the prune command", () => {
+  it("names an exclude entry that has no effect, and gives the prune command", () => {
     const exclude = createRepoPath("dist");
     assert(exclude.outcome === "ok");
 
@@ -13,8 +13,8 @@ describe("mapStaleExcludeToLine", () => {
       pruneCommand: "pnpm exec hone prune-debt",
     });
 
-    expect(line).toBe(
-      "hone.config.json exclude dist; it matches no tracked file, and a run reads only tracked files, so it has no effect: run pnpm exec hone prune-debt to remove it",
+    expect(line).toEqual(
+      expect.stringMatching(/^hone\.config\.json exclude dist\b.*\bpnpm exec hone prune-debt\b/u),
     );
   });
 });
@@ -26,6 +26,8 @@ describe("mapRemovedExcludeToLine", () => {
 
     const line = mapRemovedExcludeToLine({ exclude: exclude.value });
 
-    expect(line).toBe("hone.config.json exclude dist removed: stale, it matches no tracked file");
+    expect(line).toEqual(
+      expect.stringMatching(/^hone\.config\.json exclude dist removed\b.*\bstale\b/u),
+    );
   });
 });

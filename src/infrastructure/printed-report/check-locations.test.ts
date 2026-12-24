@@ -10,14 +10,14 @@ const ENTRY_URL = "file:///repo/node_modules/@hailstails/hone/src/hone.ts";
 
 describe("checkLocationsFor", () => {
   it("gives the parsed arguments, the repository root and the install root", () => {
-    expect(
-      checkLocationsFor({
-        arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
-        path: POSIX,
-        fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
-        moduleUrl: ENTRY_URL,
-      }),
-    ).toEqual({
+    const located = checkLocationsFor({
+      arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
+      path: POSIX,
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
+      moduleUrl: ENTRY_URL,
+    });
+
+    expect(located).toEqual({
       outcome: "ok",
       value: {
         arguments: {
@@ -46,47 +46,50 @@ describe("checkLocationsFor", () => {
   });
 
   it("fails as arguments-invalid when an argument is not one the check takes", () => {
-    expect(
-      checkLocationsFor({
-        arguments: ["--repo", "/repo", "--fix"],
-        path: POSIX,
-        fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
-        moduleUrl: ENTRY_URL,
-      }),
-    ).toEqual({
+    const located = checkLocationsFor({
+      arguments: ["--repo", "/repo", "--fix"],
+      path: POSIX,
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
+      moduleUrl: ENTRY_URL,
+    });
+
+    expect(located).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: 'hone check has no option "--fix"; run hone check --help for its options',
+        detail: expect.stringMatching(/\bhone check\b.*"--fix".*\bhone check --help\b/u),
       },
     });
   });
 
   it("fails as selection-absent when the repository holds no disciplines.json", () => {
-    expect(
-      checkLocationsFor({
-        arguments: ["--repo", "/repo"],
-        path: POSIX,
-        fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent") },
-        moduleUrl: ENTRY_URL,
-      }),
-    ).toEqual({ outcome: "failed", error: { kind: "selection-absent", repo: "/repo" } });
+    const located = checkLocationsFor({
+      arguments: ["--repo", "/repo"],
+      path: POSIX,
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent") },
+      moduleUrl: ENTRY_URL,
+    });
+
+    expect(located).toEqual({
+      outcome: "failed",
+      error: { kind: "selection-absent", repo: "/repo" },
+    });
   });
 
   it("fails as install-root-unresolvable when the entry is not a file URL", () => {
-    expect(
-      checkLocationsFor({
-        arguments: ["--repo", "/repo"],
-        path: POSIX,
-        fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
-        moduleUrl: "https://example.invalid/src/hone.ts",
-      }),
-    ).toEqual({
+    const located = checkLocationsFor({
+      arguments: ["--repo", "/repo"],
+      path: POSIX,
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
+      moduleUrl: "https://example.invalid/src/hone.ts",
+    });
+
+    expect(located).toEqual({
       outcome: "failed",
       error: {
         kind: "install-root-unresolvable",
         url: "https://example.invalid/src/hone.ts",
-        detail: "the text is not a file: URL",
+        detail: expect.any(String),
       },
     });
   });

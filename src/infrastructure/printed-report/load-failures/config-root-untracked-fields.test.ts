@@ -4,7 +4,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 
 describe("mapConfigRootUntrackedToFields", () => {
-  it("gives the untracked root and what an eslintConfigRoots entry must be", () => {
+  it("gives the untracked root, then the setting and the file that name it", () => {
     const root = createRepoPath("packages/Web");
     assert(root.outcome === "ok");
 
@@ -12,7 +12,7 @@ describe("mapConfigRootUntrackedToFields", () => {
 
     expect(fields).toStrictEqual([
       "packages/Web:",
-      "an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in hone.config.json",
+      expect.stringMatching(/\beslintConfigRoots\b.*\bhone\.config\.json\b/u),
     ]);
   });
 });

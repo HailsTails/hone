@@ -11,8 +11,6 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ClauseBinding } from "../../../domain/settings/selection/selection.ts";
-import { selectionFrom } from "../../disciplines-file/consumer-selection.ts";
-import { selectionFileOf } from "../../disciplines-file/selection-file.ts";
 import { createWalkerRunner } from "../../engines/walker/runner/create-walker-runner.ts";
 import {
   defaultTypeScriptPeers,
@@ -21,6 +19,8 @@ import {
 import * as exportTestSibling from "../../engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../node/path-port.ts";
+import { selectionFrom } from "../../upgrade/version-one-settings/consumer-selection.ts";
+import { createSelectionFile } from "../../upgrade/version-one-settings/selection-file.ts";
 import * as noTmpFiles from "./probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts";
 import { createRuleSetFiles } from "./rule-set-files.ts";
 
@@ -61,7 +61,7 @@ const createSourceFiles = (): FileTextPort => ({
 
 const SELECTION_FILE_PATH = path.join({ segments: [import.meta.dirname, "disciplines.json"] });
 
-const selectionFile = selectionFileOf({
+const selectionFile = createSelectionFile({
   path: SELECTION_FILE_PATH,
   document: {
     version: 1,
@@ -131,7 +131,7 @@ const createRunRequest = (request: {
       address: PROBE_ADDRESS,
       ruleSet: "hone",
       engine: "walker",
-      checkSettings: request.probeBinding.clause.clauseSettings,
+      settingValues: {},
       pieceRoot: request.probeBinding.clause.pieceRoot,
       anchor: request.probeBinding.clause.anchor,
       edition: request.probeBinding.clause.edition,
@@ -141,7 +141,7 @@ const createRunRequest = (request: {
       address: EXPORT_TEST_SIBLING_ADDRESS,
       ruleSet: "hone",
       engine: "walker",
-      checkSettings: request.exportTestSiblingBinding.clause.clauseSettings,
+      settingValues: {},
       pieceRoot: request.exportTestSiblingBinding.clause.pieceRoot,
       anchor: request.exportTestSiblingBinding.clause.anchor,
       edition: request.exportTestSiblingBinding.clause.edition,

@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../repository/repo-path.ts";
 import {
   createRunLoadFailure,
+  OUTDATED_FORMS,
   type RunLoadFailure,
   type RunLoadFailureSource,
 } from "./run-load-failure.ts";
@@ -93,10 +94,13 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     },
     {
       name: "git-failed",
-      source: { kind: "git-failed", detail: "not a git repository" },
+      source: { kind: "git-failed", detail: { kind: "unconverted", text: "not a git repository" } },
       failure: {
         context: "shared",
-        failure: { kind: "git-failed", detail: "not a git repository" },
+        failure: {
+          kind: "git-failed",
+          detail: { kind: "unconverted", text: "not a git repository" },
+        },
       },
     },
     {
@@ -283,14 +287,14 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
       source: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint stopped" },
+        failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
       },
       failure: {
         context: "engines",
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failure: { kind: "tool-failed", detail: "ESLint stopped" },
+          failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
         },
       },
     },
@@ -299,4 +303,8 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
 
     expect(tagged).toEqual(failure);
   });
+});
+
+it("lists the outdated settings forms that need an upgrade", () => {
+  expect(OUTDATED_FORMS).toEqual(["version-one-file", "layers-object-form"]);
 });

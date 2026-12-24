@@ -31,7 +31,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-43",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "boolean-signatures.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -64,7 +64,8 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -83,11 +84,11 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi.fn<WalkerFile["readText"]>();
 
     const preparedFile = prepared.value.createFileCheck({ file, readText });
+    assert(preparedFile.outcome === "ok");
+    assert(preparedFile.value.kind === "syntax");
+    const { createObservers } = preparedFile.value;
 
-    expect(preparedFile).toMatchObject({
-      outcome: "ok",
-      value: { kind: "syntax" },
-    });
+    expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "syntax", createObservers } });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -100,7 +101,8 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -136,7 +138,8 @@ describe("CD43 existing authored boolean signatures", () => {
     const source = "function f(flag: boolean): boolean {}\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -167,6 +170,8 @@ describe("CD43 existing authored boolean signatures", () => {
 
     const hits = observers.readHits();
 
+    const finished = prepared.value.readHits();
+
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([
       {
@@ -177,8 +182,6 @@ describe("CD43 existing authored boolean signatures", () => {
       { check: ADDRESS, anchor: { line: 1, column: 11 }, snippet: "flag: boolean): boolean {} " },
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 11 }]]);
-
-    const finished = prepared.value.readHits();
 
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
@@ -192,7 +195,8 @@ describe("CD43 existing authored boolean signatures", () => {
     const source = "interface Input { enabled: boolean | null | undefined }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -241,7 +245,8 @@ describe("CD43 existing authored boolean signatures", () => {
     const source = "interface Factory { enabled(): boolean; (value): boolean | undefined; }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -302,7 +307,8 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(parsed.outcome === "ok");
     const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -353,7 +359,8 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(parsed.outcome === "ok");
     const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -395,7 +402,8 @@ describe("CD43 existing authored boolean signatures", () => {
       "function f(): boolean {}\n0123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,

@@ -12,17 +12,17 @@ import type { RecordKind } from "../../../domain/language-layer/symptom-catalogu
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   readVersionOneTeamLayout,
-  usedTeamRuleSetsOf,
+  findUsedTeamRuleSets,
   versionOneTeamLayoutsOf,
 } from "./version-one-team-layout.ts";
 
@@ -212,9 +212,12 @@ describe("readVersionOneTeamLayout", () => {
   it("reads each mechanical clause with its name, summary, cases and piece, every file of the piece's folder, the team's definitions, and the version 1 files", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, root] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -223,10 +226,10 @@ describe("readVersionOneTeamLayout", () => {
         { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
         { "/repo/acme/version-two-names.json": "present" },
       ),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
-      root,
+      root: root.value,
     });
 
     expect(layout).toEqual({ outcome: "ok", value: LAYOUT });
@@ -235,18 +238,21 @@ describe("readVersionOneTeamLayout", () => {
   it("leaves a clause unnamed when the rule set holds no names file", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, root] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
     const layout = readVersionOneTeamLayout({
       ...createHeldSources(FILES),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
-      root,
+      root: root.value,
     });
 
     expect(layout).toEqual({
@@ -262,9 +268,12 @@ describe("readVersionOneTeamLayout", () => {
   it("refuses a name given to no mechanical clause of the rule set", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, root] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -281,10 +290,10 @@ describe("readVersionOneTeamLayout", () => {
         },
         { "/repo/acme/version-two-names.json": "present" },
       ),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
-      root,
+      root: root.value,
     });
 
     expect(layout).toEqual({
@@ -299,9 +308,12 @@ describe("readVersionOneTeamLayout", () => {
   it("reads a piece folder several clauses share as each clause's piece, with that clause's own module", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, root] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -309,6 +321,9 @@ describe("readVersionOneTeamLayout", () => {
       '{ "version": 1, "id": "ACME-1", "clauses": [{ "kind": "mechanical", "id": "scratch-files", "summary": "no scratch file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }, { "kind": "mechanical", "id": "draft-files", "summary": "no draft file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }] }';
     const sharedPiece =
       '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": { "module": "scratch.ts" } }, { "clause": "draft-files", "settings": { "module": "helpers/pattern.ts" } }] }';
+    const [scratchPiece] = SCRATCH.pieces;
+    assert.isDefined(scratchPiece);
+    const unnamed = { naming: "unnamed" };
 
     const layout = readVersionOneTeamLayout({
       ...createHeldSources({
@@ -316,38 +331,46 @@ describe("readVersionOneTeamLayout", () => {
         "/repo/acme/rules/ACME-1/discipline.json": { outcome: "ok", value: sharing },
         "/repo/acme/mechanisms/audit/ACME-1/piece.json": { outcome: "ok", value: sharedPiece },
       }),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
-      root,
+      root: root.value,
     });
 
-    assert(layout.outcome === "ok");
-    const [scratch, draft] = layout.value.clauses;
-    assert.isDefined(scratch);
-    assert.isDefined(draft);
-    const [scratchPiece] = scratch.pieces;
-    const [draftPiece] = draft.pieces;
-    assert.isDefined(scratchPiece);
-    assert.isDefined(draftPiece);
-
-    expect(layout.value.clauses).toHaveLength(2);
-    expect(scratch.clause).toEqual(SCRATCH_CLAUSE);
-    expect(scratch.pieces).toHaveLength(1);
-    expect(scratchPiece.folder).toBe("acme/mechanisms/audit/ACME-1");
-    expect(scratchPiece.module).toBe("scratch.ts");
-    expect(draft.clause).toEqual({ ...SCRATCH_CLAUSE, clause: "draft-files" });
-    expect(draft.pieces).toHaveLength(1);
-    expect(draftPiece.folder).toBe("acme/mechanisms/audit/ACME-1");
-    expect(draftPiece.module).toBe("helpers/pattern.ts");
+    expect(layout).toEqual({
+      outcome: "ok",
+      value: {
+        ...LAYOUT,
+        clauses: [
+          { ...SCRATCH, naming: unnamed },
+          {
+            ...SCRATCH,
+            clause: { ...SCRATCH_CLAUSE, clause: "draft-files" },
+            naming: unnamed,
+            summary: "no draft file is committed",
+            pieces: [
+              {
+                ...scratchPiece,
+                module: "helpers/pattern.ts",
+                settings: { module: "helpers/pattern.ts" },
+              },
+            ],
+          },
+        ],
+        definitions: [],
+      },
+    });
   });
 
   it("refuses Oxlint as a version one piece mechanism", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, root] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -360,23 +383,31 @@ describe("readVersionOneTeamLayout", () => {
             '{ "version": 1, "discipline": "ACME-1", "mechanism": "oxlint", "clauses": [{ "clause": "scratch-files", "settings": { "module": "check.ts" } }] }',
         },
       }),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
-      root,
+      root: root.value,
     });
 
-    assert(layout.outcome === "failed");
-
-    expect(layout.error).toHaveProperty("path", "/repo/acme/mechanisms/audit/ACME-1/piece.json");
+    expect(layout).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/mechanisms/audit/ACME-1/piece.json",
+        detail: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+      },
+    });
   });
 
   it("refuses a piece whose settings name no module", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, root] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -389,10 +420,10 @@ describe("readVersionOneTeamLayout", () => {
             '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": {} }] }',
         },
       }),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
-      root,
+      root: root.value,
     });
 
     expect(layout).toEqual({
@@ -412,13 +443,13 @@ const createSelection = (request: {
 }): ConsumerSelectionFile => ({
   version: 1,
   ruleSets: [[request.acme, { location: "folder", path: request.acmeFolder }]],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "required",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 });
 
@@ -428,9 +459,10 @@ describe("versionOneTeamLayoutsOf", () => {
     assert(acme.outcome === "ok");
     const acmeScratchFiles = createClauseAddress("acme/ACME-1#scratch-files");
     assert(acmeScratchFiles.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -439,11 +471,15 @@ describe("versionOneTeamLayoutsOf", () => {
         { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
         { "/repo/acme/version-two-names.json": "present" },
       ),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       selection: {
         ...createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
-        clauses: [[acmeScratchFiles.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: acmeScratchFiles.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
       },
     });
 
@@ -455,9 +491,10 @@ describe("versionOneTeamLayoutsOf", () => {
     assert(acme.outcome === "ok");
     const acmeScratchFiles = createClauseAddress("acme/ACME-1#scratch-files");
     assert(acmeScratchFiles.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
@@ -487,11 +524,15 @@ describe("versionOneTeamLayoutsOf", () => {
           ],
         },
       }),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       selection: {
         ...createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
-        clauses: [[acmeScratchFiles.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: acmeScratchFiles.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
       },
     });
 
@@ -508,16 +549,17 @@ describe("versionOneTeamLayoutsOf", () => {
   it("reads no team rule set the selection does not use", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
     const layouts = versionOneTeamLayoutsOf({
       ...createHeldSources(FILES),
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       selection: createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
     });
 
@@ -528,7 +570,7 @@ describe("versionOneTeamLayoutsOf", () => {
   });
 });
 
-describe("usedTeamRuleSetsOf", () => {
+describe("findUsedTeamRuleSets", () => {
   it("takes the declared team rule sets a clause uses, and never Hone's own", () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -542,45 +584,45 @@ describe("usedTeamRuleSetsOf", () => {
     assert(acme1.outcome === "ok");
     const scratchFiles = createClauseId("scratch-files");
     assert(scratchFiles.outcome === "ok");
-    const paths = everyOk({
-      entries: ["acme", "unused"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [acme, unused] = paths.value;
+    const acme = createRepoPath("acme");
+    assert(acme.outcome === "ok");
+    const unused = createRepoPath("unused");
+    assert(unused.outcome === "ok");
     const selection: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [
-        [acmeRuleSet.value, { location: "folder", path: acme }],
-        [unusedRuleSet.value, { location: "folder", path: unused }],
+        [acmeRuleSet.value, { location: "folder", path: acme.value }],
+        [unusedRuleSet.value, { location: "folder", path: unused.value }],
       ],
-      clauses: [
-        [
-          { ruleSet: "hone", discipline: cd1.value, clause: castsClause.value },
-          { state: "run", mechanism: "walker" },
-        ],
-        [
+      clauses: createMemberClauseIndex({
+        members: [
           {
-            ruleSet: { name: acmeRuleSet.value },
-            discipline: acme1.value,
-            clause: scratchFiles.value,
+            clause: { ruleSet: "hone", discipline: cd1.value, clause: castsClause.value },
+            choice: { state: "run", mechanism: "walker" },
           },
-          { state: "run", mechanism: "walker" },
+          {
+            clause: {
+              ruleSet: { name: acmeRuleSet.value },
+              discipline: acme1.value,
+              clause: scratchFiles.value,
+            },
+            choice: { state: "run", mechanism: "walker" },
+          },
         ],
-      ],
+      }),
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     };
 
-    const used = usedTeamRuleSetsOf(selection);
+    const used = findUsedTeamRuleSets(selection);
 
     expect(used).toEqual([
-      { name: acmeRuleSet.value, location: { location: "folder", path: acme } },
+      { name: acmeRuleSet.value, location: { location: "folder", path: acme.value } },
     ]);
   });
 });

@@ -6,7 +6,6 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Layer } from "../../../../../domain/settings/conventions.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
@@ -24,7 +23,7 @@ const BINDING = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/inner-layer-imports-outer/layer-directions",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "layer-directions.ts" },
   conventions: ["layers"],
 } satisfies Omit<CheckBinding, "edition">;
@@ -94,24 +93,35 @@ describe("layer-directions", () => {
   ] as const)("finds $name", ({ file, source, target, position, snippet }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const folders = everyOk({
-      entries: ["src/domain", "src/application", "src/infrastructure"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(folders.outcome === "ok");
-    const [domain, application, infrastructure] = folders.value;
-    const paths = everyOk({ entries: [file, target] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [filePath, targetPath] = paths.value;
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const application = createRepoPath("src/application");
+    assert(application.outcome === "ok");
+    const infrastructure = createRepoPath("src/infrastructure");
+    assert(infrastructure.outcome === "ok");
+    const filePath = createRepoPath(file);
+    assert(filePath.outcome === "ok");
+    const targetPath = createRepoPath(target);
+    assert(targetPath.outcome === "ok");
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domain], reaches: [] },
-      { name: "application", role: "application", folders: [application], reaches: ["domain"] },
-      { name: "infrastructure", role: "adapters", folders: [infrastructure], reaches: ["domain"] },
+      { name: "domain", role: "domain", folders: [domain.value], reaches: [] },
+      {
+        name: "application",
+        role: "application",
+        folders: [application.value],
+        reaches: ["domain"],
+      },
+      {
+        name: "infrastructure",
+        role: "adapters",
+        folders: [infrastructure.value],
+        reaches: ["domain"],
+      },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [filePath, targetPath],
+        files: [filePath.value, targetPath.value],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
@@ -122,7 +132,7 @@ describe("layer-directions", () => {
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
-      file: filePath,
+      file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(fileCheck.outcome === "ok");
@@ -184,7 +194,7 @@ describe("layer-directions", () => {
         reaches: ["domain"],
       },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -235,13 +245,13 @@ describe("layer-directions", () => {
     };
     const binding = { ...BINDING, edition: firstEdition.value };
     const readText = () => ({ outcome: "ok" as const, value: "" });
-    const withLayers = check.createCheck({
+    const withLayers = check.createPreparedCheck({
       bindings: [binding],
       repository,
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
     });
-    const withoutLayers = check.createCheck({
+    const withoutLayers = check.createPreparedCheck({
       bindings: [binding],
       repository,
       syntaxApi: SYNTAX_API,
@@ -262,25 +272,26 @@ describe("layer-directions", () => {
   ] as const)("skips $name", ({ file }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({ entries: ["src/domain", file] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [domainFolder, filePath] = paths.value;
-    const prepared = check.createCheck({
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const filePath = createRepoPath(file);
+    assert(filePath.outcome === "ok");
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [filePath],
+        files: [filePath.value],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
     });
     assert(prepared.outcome === "ok");
 
     const fileCheck = prepared.value.createFileCheck({
-      file: filePath,
+      file: filePath.value,
       readText: () => ({ outcome: "ok", value: 'import "../infrastructure/orders-file.ts";\n' }),
     });
 
@@ -288,23 +299,24 @@ describe("layer-directions", () => {
   });
 
   it("finds an import once for each binding of the check", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [firstEdition, secondEdition] = editions.value;
-    const paths = everyOk({
-      entries: ["src/domain", "src/infrastructure", "src/domain/order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [domainFolder, infrastructureFolder, order] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const infrastructureFolder = createRepoPath("src/infrastructure");
+    assert(infrastructureFolder.outcome === "ok");
+    const order = createRepoPath("src/domain/order.ts");
+    assert(order.outcome === "ok");
     const source = 'import "../infrastructure/orders-file.ts";\n';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [
-        { ...BINDING, edition: firstEdition },
-        { ...BINDING, address: "team#layer-directions", edition: secondEdition },
+        { ...BINDING, edition: firstEdition.value },
+        { ...BINDING, address: "team#layer-directions", edition: secondEdition.value },
       ],
       repository: {
-        files: [order],
+        files: [order.value],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
@@ -312,13 +324,18 @@ describe("layer-directions", () => {
       },
       syntaxApi: SYNTAX_API,
       layers: [
-        { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
-        { name: "infrastructure", role: "adapters", folders: [infrastructureFolder], reaches: [] },
+        { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+        {
+          name: "infrastructure",
+          role: "adapters",
+          folders: [infrastructureFolder.value],
+          reaches: [],
+        },
       ],
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
-      file: order,
+      file: order.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(fileCheck.outcome === "ok");
@@ -353,34 +370,31 @@ describe("layer-directions", () => {
   it("passes an import of a generated file in no layer, and skips a generated file in a layer", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "src/domain",
-        "src/domain/order.ts",
-        "src/domain/api/client.ts",
-        "generated/api.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [domainFolder, order, client, api] = paths.value;
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const order = createRepoPath("src/domain/order.ts");
+    assert(order.outcome === "ok");
+    const client = createRepoPath("src/domain/api/client.ts");
+    assert(client.outcome === "ok");
+    const api = createRepoPath("generated/api.ts");
+    assert(api.outcome === "ok");
     const source = 'import { readOrders } from "../../generated/api.ts";\n';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [order, client, api],
+        files: [order.value, client.value, api.value],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
       generated: [{ files: ["generated/**", "src/domain/api/**"], outsideParty: "openapi" }],
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
-      file: order,
+      file: order.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(fileCheck.outcome === "ok");
@@ -395,7 +409,7 @@ describe("layer-directions", () => {
     readNode({ node: statement });
     const hits = observers.readHits();
     const generatedFile = prepared.value.createFileCheck({
-      file: client,
+      file: client.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
 
@@ -406,29 +420,29 @@ describe("layer-directions", () => {
   it("finds an import of a file that exclude leaves out and no layer holds", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/domain", "src/domain/order.ts", "delivery/proof/orders.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [domainFolder, order, proof] = paths.value;
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const order = createRepoPath("src/domain/order.ts");
+    assert(order.outcome === "ok");
+    const proof = createRepoPath("delivery/proof/orders.ts");
+    assert(proof.outcome === "ok");
     const source = 'import { readOrders } from "../../delivery/proof/orders.ts";\n';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [order],
+        files: [order.value],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
-      uncheckedFiles: [proof],
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
+      uncheckedFiles: [proof.value],
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
-      file: order,
+      file: order.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(fileCheck.outcome === "ok");

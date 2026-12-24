@@ -9,13 +9,10 @@ import { createEngineBindingsRepository } from "../../../src/infrastructure/engi
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { DeclarationPort } from "../type-declarations/package-declarations.ts";
 import type { BundlerPort } from "./esbuild-bundler-port.ts";
-import {
-  type BuiltPackage,
-  type PublishedPackagePorts,
-  writePublishedPackage,
-} from "./published-package.ts";
+import type { BuiltPackage } from "./package-output.ts";
+import { type PublishedPackagePorts, writePublishedPackage } from "./published-package.ts";
 
-export type { BuiltPackage } from "./published-package.ts";
+export type { BuiltPackage } from "./package-output.ts";
 
 export type PackageBuildPorts = {
   readonly path: PathPort;

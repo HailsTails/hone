@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { checksProjectResultSchema } from "../checks/checks-runner-module-schema.ts";
 import {
@@ -30,7 +31,7 @@ describe("createRunnerFailed", () => {
   it("gives the failure as a failed runner of the mechanism", () => {
     const failed = createRunnerFailed({
       mechanism: "oxlint",
-      failure: { kind: "team-config-unloadable", detail: "crashed" },
+      failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
     });
 
     expect(failed).toStrictEqual({
@@ -38,7 +39,7 @@ describe("createRunnerFailed", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failure: { kind: "team-config-unloadable", detail: "crashed" },
+        failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
       },
     });
   });
@@ -91,22 +92,23 @@ describe("loadRunnerModule", () => {
     });
   });
 
-  it("gives a runner whose peer is unavailable as a failed runner of the location's mechanism", async () => {
+  it("gives a runner whose peer is unavailable as the failed runner its loader names", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
+    const unavailable: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "eslint",
+          peer: "optional",
+          supported: "^10.15.0",
+          found: { state: "not-installed" },
+        },
+      ],
+    };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "eslint",
-            peer: "optional",
-            supported: "^10.15.0",
-            found: "not installed",
-          },
-        ],
-      },
+      error: { kind: "runner-failed", mechanism: "eslint", failures: [unavailable] },
     });
 
     const loaded = await loadRunnerModule({
@@ -126,17 +128,7 @@ describe("loadRunnerModule", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "eslint",
-              peer: "optional",
-              supported: "^10.15.0",
-              found: "not installed",
-            },
-          ],
-        },
+        failures: [unavailable],
       },
     });
   });
@@ -190,7 +182,7 @@ describe("runRunnerCall", () => {
   it("gives the runner's own failure as a failed runner of the mechanism", async () => {
     const call = vi.fn().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "team-config-unloadable", detail: "crashed" },
+      error: [{ kind: "team-config-unloadable", detail: "crashed" }],
     });
 
     const called = await runRunnerCall({
@@ -204,7 +196,7 @@ describe("runRunnerCall", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failure: { kind: "team-config-unloadable", detail: "crashed" },
+        failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
       },
     });
   });
@@ -223,7 +215,7 @@ describe("runRunnerCall", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failure: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
       },
     });
   });
@@ -242,10 +234,12 @@ describe("runRunnerCall", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failure: {
-          kind: "runner-invalid-output",
-          detail: "the runner call threw or rejected: gone",
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: "the runner call threw or rejected: gone",
+          },
+        ],
       },
     });
   });

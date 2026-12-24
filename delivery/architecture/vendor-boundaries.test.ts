@@ -2,11 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { findImportsOutside } from "./import-confinement.ts";
-import type { ImportForm } from "./module-imports.ts";
 import { VENDOR_BOUNDARIES } from "./vendor-boundaries.ts";
 
 describe("VENDOR_BOUNDARIES", () => {
-  it.each<{ boundary: string; file: string; specifier: string; form: ImportForm }>([
+  it("permits YAML imports in the Walker dependency reader", () => {
+    const outside = findImportsOutside({
+      sources: [
+        {
+          file: "src/infrastructure/engines/walker/runner/pieces/dependency-files.ts",
+          imports: [{ specifier: "yaml", kind: "import", form: "value", names: ["parseDocument"] }],
+        },
+      ],
+      boundaries: VENDOR_BOUNDARIES,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+    });
+
+    expect(outside).toEqual([]);
+  });
+
+  it.each([
     {
       boundary: "core",
       file: "src/run/a.ts",
@@ -42,6 +56,12 @@ describe("VENDOR_BOUNDARIES", () => {
       boundary: "unlisted mechanisms",
       file: "src/infrastructure/engines/walker/stray.ts",
       specifier: "zod",
+      form: "value",
+    },
+    {
+      boundary: "runners",
+      file: "src/infrastructure/engines/walker/runner/pieces/source-scope.ts",
+      specifier: "yaml",
       form: "value",
     },
     {
@@ -141,7 +161,7 @@ describe("VENDOR_BOUNDARIES", () => {
       form: "value",
     },
     { boundary: "tests", file: "src/run/a.test.ts", specifier: "zod", form: "type-only" },
-  ])(
+  ] as const)(
     "refuses, for $boundary, a $form import of $specifier in $file",
     ({ boundary, file, specifier, form }) => {
       const outside = findImportsOutside({

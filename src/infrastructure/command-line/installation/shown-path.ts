@@ -57,7 +57,17 @@ const mapRunnerFailureToShown = (
   const { failure } = request;
   switch (failure.kind) {
     case "piece-invalid":
+    case "setting-undeclared":
+    case "setting-kind-undeclared":
+    case "setting-kind-unknown":
       return { ...failure, pieceRoot: shownPathOf({ ...request, target: failure.pieceRoot }) };
+    case "pieces-on-old-entry":
+      return {
+        ...failure,
+        pieceRoots: failure.pieceRoots.map((pieceRoot) =>
+          shownPathOf({ ...request, target: pieceRoot }),
+        ),
+      };
     case "pieces-on-old-names":
       return {
         ...failure,
@@ -96,11 +106,16 @@ export const shownFailureOf = (
         path: shownPathOf({ ...request, target: failure.path }),
         folder: shownPathOf({ ...request, target: failure.folder }),
       };
-    case "runner-failed":
+    case "runner-failed": {
+      const [first, ...rest] = failure.failures;
       return {
         ...failure,
-        failure: mapRunnerFailureToShown({ ...request, failure: failure.failure }),
+        failures: [
+          mapRunnerFailureToShown({ ...request, failure: first }),
+          ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
+        ],
       };
+    }
     default:
       return failure;
   }

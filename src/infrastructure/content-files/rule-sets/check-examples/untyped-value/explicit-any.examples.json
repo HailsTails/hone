@@ -31,6 +31,15 @@
       "fileName": "src/label.ts",
       "source": "export const label = \"any\";\n",
       "expectedLines": []
+    },
+    {
+      "name": "any return annotation in a generated file",
+      "fileName": "src/parse.ts",
+      "source": "export const parse = (text: string): any => JSON.parse(text);\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

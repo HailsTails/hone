@@ -4,7 +4,7 @@ import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.
 import type { EditionReach, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import { stringListCheckSettings } from "../../runner/pieces/piece-check-settings.ts";
+import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
@@ -164,28 +164,27 @@ const nodeSchemeHits = (request: {
   }));
 };
 
-const confinedChecksOf = (request: {
+const readConfinedChecks = (request: {
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly ConfinedCheck[], PieceFailure> =>
   gatheredOutcomes({
     outcomes: request.bindings.map((binding): Result<readonly ConfinedCheck[], PieceFailure> => {
-      const settings = stringListCheckSettings({ binding, keys: ["confinedOutsideDependencies"] });
-      if (settings.outcome === "failed") return settings;
+      const packageNames = readCheckSetting({
+        binding,
+        name: "confinedOutsideDependencies",
+        kind: "text-list",
+      });
+      if (packageNames.outcome === "failed") return packageNames;
       return {
         outcome: "ok",
-        value: [
-          createConfinedCheck({
-            binding,
-            packageNames: settings.value.confinedOutsideDependencies,
-          }),
-        ],
+        value: [createConfinedCheck({ binding, packageNames: packageNames.value })],
       };
     }),
   });
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => {
-    const settled = confinedChecksOf({ bindings });
+  createPreparedCheck: ({ bindings, syntaxApi }) => {
+    const settled = readConfinedChecks({ bindings });
     if (settled.outcome === "failed") return settled;
     const confined = settled.value;
     return {

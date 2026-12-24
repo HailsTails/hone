@@ -20,9 +20,3 @@ export const TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT: ToolchainRequirement = {
   peer: "optional",
   lines: [{ floor: "8.58.0", below: "9.0.0" }],
 };
-
-export const ESLINT_TOOLCHAIN_REQUIREMENTS: readonly ToolchainRequirement[] = [
-  ESLINT_REQUIREMENT,
-  TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
-  TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
-];

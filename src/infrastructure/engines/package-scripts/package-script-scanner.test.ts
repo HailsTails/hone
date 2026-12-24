@@ -1,39 +1,197 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { scriptCommandsOf } from "./package-script-scanner.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { isRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
+import { createPathPort } from "../../node/path-port.ts";
+import {
+  packageScriptsReaderOf,
+  scriptCommandsOf,
+  trackedPackagePaths,
+} from "./package-script-scanner.ts";
 
 describe("scriptCommandsOf", () => {
   it("splits a command into tokens on runs of whitespace", () => {
-    expect(scriptCommandsOf({ script: "eslint  src\t--max-warnings 0" })).toEqual({
-      outcome: "ok",
-      value: [["eslint", "src", "--max-warnings", "0"]],
-    });
+    const script = "eslint  src\t--max-warnings 0";
+
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({ outcome: "ok", value: [["eslint", "src", "--max-warnings", "0"]] });
   });
 
   it("keeps single- and double-quoted spans whole and removes their quotes", () => {
-    expect(
-      scriptCommandsOf({
-        script: `eslint --rule 'hone/no-class-authoring: off' --ignore-pattern "dist/**"`,
-      }),
-    ).toEqual({
+    const script = `eslint --rule 'hone/no-class-authoring: off' --ignore-pattern "dist/**"`;
+
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({
       outcome: "ok",
       value: [["eslint", "--rule", "hone/no-class-authoring: off", "--ignore-pattern", "dist/**"]],
     });
   });
 
   it("splits commands at &&, ||, ; and | standing alone", () => {
-    expect(
-      scriptCommandsOf({ script: "tsc && eslint . || echo failed ; echo done | cat" }),
-    ).toEqual({
+    const script = "tsc && eslint . || echo failed ; echo done | cat";
+
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({
       outcome: "ok",
       value: [["tsc"], ["eslint", "."], ["echo", "failed"], ["echo", "done"], ["cat"]],
     });
   });
 
   it("does not split at an operator inside quotes", () => {
-    expect(scriptCommandsOf({ script: `echo "a && b; c | d" 'e || f'` })).toEqual({
+    const script = `echo "a && b; c | d" 'e || f'`;
+
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({ outcome: "ok", value: [["echo", "a && b; c | d", "e || f"]] });
+  });
+
+  it("splits commands at the parentheses of a subshell, keeping them out of the words", () => {
+    const script = "(cd src && eslint --ignore-pattern 'legacy/**' .) && (tsc)";
+
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({
       outcome: "ok",
-      value: [["echo", "a && b; c | d", "e || f"]],
+      value: [["cd", "src"], ["eslint", "--ignore-pattern", "legacy/**", "."], ["tsc"]],
+    });
+  });
+
+  it("keeps a parenthesis inside quotes or escaped as part of its word", () => {
+    const script = String.raw`node -e "run()" ')' \(`;
+
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({ outcome: "ok", value: [["node", "-e", "run()", ")", "("]] });
+  });
+
+  it.each(["diff <(ls a) b", "tee >(cat) < input"])(
+    "refuses process substitution in %s as shell syntax",
+    (script) => {
+      const read = scriptCommandsOf({ script });
+
+      expect(read).toEqual({ outcome: "failed", error: { kind: "shell-syntax" } });
+    },
+  );
+});
+
+describe("trackedPackagePaths", () => {
+  it("keeps only the tracked files named exactly package.json", () => {
+    const tracked = {
+      root: "package.json",
+      nested: "packages/web/package.json",
+      prefixed: "packages/web/old-package.json",
+      suffixed: "package.json.bak",
+      lock: "package-lock.json",
+      folder: "package.json/index.ts",
+    } as const;
+    assert(areRepoPaths(tracked));
+
+    const packagePaths = trackedPackagePaths([
+      tracked.root,
+      tracked.nested,
+      tracked.prefixed,
+      tracked.suffixed,
+      tracked.lock,
+      tracked.folder,
+    ]);
+
+    expect(packagePaths).toEqual(["package.json", "packages/web/package.json"]);
+  });
+});
+
+describe("packageScriptsReaderOf", () => {
+  it("reads the scripts of the package.json at the repository path, joined to the repository root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "packages/web/package.json";
+    assert(isRepoPath(packagePath));
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: '{ "name": "web", "scripts": { "lint": "eslint ." } }',
+    });
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: { read },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({ outcome: "ok", value: { lint: "eslint ." } });
+    expect(read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/packages/web/package.json" });
+  });
+
+  it("gives no scripts for a package.json that has none", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "package.json";
+    assert(isRepoPath(packagePath));
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValue({ outcome: "ok", value: '{ "name": "web" }' }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({ outcome: "ok", value: {} });
+  });
+
+  it("fails as file-unreadable, naming the package.json, when it cannot be read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "package.json";
+    assert(isRepoPath(packagePath));
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/repo/package.json", detail: "EACCES" },
+        }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "package.json", detail: "EACCES" },
+    });
+  });
+
+  it("fails as tool-failed, naming the package.json, when it holds no JSON", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "package.json";
+    assert(isRepoPath(packagePath));
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{ name" }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "package.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+      },
     });
   });
 });

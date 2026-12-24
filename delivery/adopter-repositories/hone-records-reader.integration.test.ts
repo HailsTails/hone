@@ -4,10 +4,11 @@ import {
   readHoneRecords,
   readRecordsAtBase,
 } from "../../src/application/records/read-hone-records.ts";
-import { createRuleContent } from "../../src/domain/language-layer/rule-content.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createToolRuleSetInEffect } from "../../src/domain/language-layer/rule-sets-in-effect.ts";
+import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { readShippedCatalogues } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogue } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
 import {
   createDefaultGitCommitPort,
   createDefaultGitPort,
@@ -41,7 +42,15 @@ const BASE_JUDGED = absolutePathSchema.parse(
 
 const AUTHORISED_IMPORTS = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
 
+const GIT_INIT = ["init", "-q", BASE_JUDGED];
+
+const GIT_ADD = ["--git-dir", `${BASE_JUDGED}/.git`, "--work-tree", BASE_JUDGED, "add", "-A"];
+
 const GIT_COMMIT = [
+  "--git-dir",
+  `${BASE_JUDGED}/.git`,
+  "--work-tree",
+  BASE_JUDGED,
   "-c",
   "user.name=hone-records",
   "-c",
@@ -60,17 +69,18 @@ const WRITTEN = { outcome: "ok", value: undefined };
 
 const EXITED = { outcome: "exited", exitCode: 0, output: "" };
 
-const RECORDS_FOLDER = repoPathOf("hone-records");
+const RECORDS_FOLDER_TEXT = "hone-records";
 
-const SOURCE = createRecordsFolder({
-  fileText,
-  directory,
-  git: createDefaultGitPort(),
-  gitTree: createDefaultGitTreePort(),
-  path,
-  repoRoot: BASE_JUDGED,
-  recordsFolder: RECORDS_FOLDER,
-});
+const createSource = (input: { readonly recordsFolder: RepoPath }) =>
+  createRecordsFolder({
+    fileText,
+    directory,
+    git: createDefaultGitPort(),
+    gitTree: createDefaultGitTreePort(),
+    path,
+    repoRoot: BASE_JUDGED,
+    recordsFolder: input.recordsFolder,
+  });
 
 const BASE_TEXT =
   '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"date-fns stays at the clock source.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';
@@ -112,14 +122,17 @@ afterAll(() => {
 
 describe("Hone's records over a real hone-records folder with a real git base", () => {
   it("holds the carried record the base revision holds", () => {
-    const shipped = readShippedCatalogues({ fileText, directory, path, installRoot: INSTALL_ROOT });
+    const shipped = readShippedCatalogue({ fileText, directory, path, installRoot: INSTALL_ROOT });
     assert(shipped.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER_TEXT);
+    assert(recordsFolder.outcome === "ok");
+    const source = createSource({ recordsFolder: recordsFolder.value });
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
       scratch.makeDirectory({ path: `${BASE_JUDGED}/hone-records/authorised-locations` }),
-      commands.run({ command: "git", arguments: ["init", "-q"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_INIT, directory: INSTALL_ROOT }),
       fileText.write({ path: `${BASE_JUDGED}/${AUTHORISED_IMPORTS}`, text: BASE_TEXT }),
-      commands.run({ command: "git", arguments: ["add", "-A"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_ADD, directory: BASE_JUDGED }),
       commands.run({ command: "git", arguments: GIT_COMMIT, directory: BASE_JUDGED }),
     ];
     const head = createDefaultGitCommitPort().readCommit({
@@ -129,10 +142,10 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(head.outcome === "ok", "git reads HEAD as a commit");
 
     const reading = readHoneRecords({
-      recordsReader: createRecordsReader({ recordsFolder: RECORDS_FOLDER }),
-      source: SOURCE,
-      readAtBase: () => readRecordsAtBase({ source: SOURCE, recordsAt: head.value }),
-      content: createRuleContent({ catalogues: shipped.value }),
+      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      source,
+      readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
+      content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
     });
 
     expect(made).toEqual([OK, OK, EXITED, WRITTEN, EXITED, EXITED]);
@@ -148,16 +161,19 @@ describe("Hone's records over a real hone-records folder with a real git base", 
   });
 
   it("refuses the carried record reworded since the base revision", () => {
-    const shipped = readShippedCatalogues({ fileText, directory, path, installRoot: INSTALL_ROOT });
+    const shipped = readShippedCatalogue({ fileText, directory, path, installRoot: INSTALL_ROOT });
     assert(shipped.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER_TEXT);
+    assert(recordsFolder.outcome === "ok");
+    const source = createSource({ recordsFolder: recordsFolder.value });
     const reworded =
       '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"Reworded since the base.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
       scratch.makeDirectory({ path: `${BASE_JUDGED}/hone-records/authorised-locations` }),
-      commands.run({ command: "git", arguments: ["init", "-q"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_INIT, directory: INSTALL_ROOT }),
       fileText.write({ path: `${BASE_JUDGED}/${AUTHORISED_IMPORTS}`, text: BASE_TEXT }),
-      commands.run({ command: "git", arguments: ["add", "-A"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_ADD, directory: BASE_JUDGED }),
       commands.run({ command: "git", arguments: GIT_COMMIT, directory: BASE_JUDGED }),
       fileText.write({ path: `${BASE_JUDGED}/${AUTHORISED_IMPORTS}`, text: reworded }),
     ];
@@ -168,10 +184,10 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(head.outcome === "ok", "git reads HEAD as a commit");
 
     const reading = readHoneRecords({
-      recordsReader: createRecordsReader({ recordsFolder: RECORDS_FOLDER }),
-      source: SOURCE,
-      readAtBase: () => readRecordsAtBase({ source: SOURCE, recordsAt: head.value }),
-      content: createRuleContent({ catalogues: shipped.value }),
+      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      source,
+      readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
+      content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
     });
 
     expect(made).toEqual([OK, OK, EXITED, WRITTEN, EXITED, EXITED, WRITTEN]);

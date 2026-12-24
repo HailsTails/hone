@@ -57,7 +57,11 @@ export type WrittenCount = Required<Pick<Debt, "findings">>;
 
 export type StatedDebt = Debt & { readonly holding: Stated };
 
-export type AuthorisedLocationLack = "case" | "owes" | "whyChain";
+type AuthorisedLocationLacks = readonly ["case", "owes", "whyChain"];
+
+export type AuthorisedLocationLack = AuthorisedLocationLacks[number];
+
+export const AUTHORISED_LOCATION_LACKS: AuthorisedLocationLacks = ["case", "owes", "whyChain"];
 
 export type CatalogueNote =
   | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }
@@ -70,9 +74,12 @@ export type Owing =
 
 export type StatedOutsideParty = Exclude<OutsideParty, { readonly kind: "scheme" }>;
 
+export type FlaggedNames = readonly [string, ...string[]];
+
 export type BoundValues<Party extends OutsideParty> = {
   readonly "outside-party": Party;
   readonly "target-type": string;
+  readonly "flagged-name": FlaggedNames;
 };
 
 export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Partial<

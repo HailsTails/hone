@@ -7,14 +7,14 @@ import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { runnerModuleSegmentsOf } from "../../node/modules/install-layout.ts";
 import { readHeldDiscipline } from "../../upgrade/version-one-rule-sets/held-discipline.ts";
 import { readLocatedPieceFile } from "../../upgrade/version-one-rule-sets/located-piece-file.ts";
+import { pieceFilePath } from "../../upgrade/version-one-rule-sets/version-one-rule-set-reader.ts";
 import { readInstallChecks } from "./install-checks.ts";
-import { pieceFilePath } from "./rule-set-reader.ts";
 
 export type HeldResult<File> = Result<Held<File>, LoadFailure>;
 
@@ -83,7 +83,7 @@ export const createRuleSetFiles = (options: {
     });
   },
   checks: ({ installRoot, clause }) =>
-    clause.ruleSet === TOOL_RULE_SET
+    createRuleSetFacts(clause).checks === "built-in"
       ? readInstallChecks({ fileText: options.fileText, path: options.path, installRoot, clause })
       : { outcome: "ok", value: [] },
   runner: ({ installRoot, mechanism, moduleExtension }) =>

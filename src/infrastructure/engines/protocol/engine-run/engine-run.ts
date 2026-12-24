@@ -93,7 +93,7 @@ export const mapReportToEngineRun = (request: {
     },
   });
   if (checked.outcome === "failed") {
-    return createRunnerFailed({ mechanism: engine.mechanism, failure: checked.error });
+    return createRunnerFailed({ mechanism: engine.mechanism, failures: [checked.error] });
   }
   const { inapplicable, ...bound } = checked.value;
   return {

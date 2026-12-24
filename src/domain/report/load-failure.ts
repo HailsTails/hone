@@ -1,12 +1,15 @@
+import type { SharedCheck } from "../language-layer/rule-sets-in-effect.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
-import type { RunnerFailure } from "../runner/runner-failure.ts";
+import type { RunnerFailures } from "../runner/runner-failure.ts";
+import type { GitFailedDetail } from "./git-failed-detail.ts";
+import type { MalformedDetail } from "./malformed-detail.ts";
 
 export type LoadFailure =
   | { readonly kind: "arguments-invalid"; readonly detail: string }
   | { readonly kind: "install-root-unresolvable"; readonly url: string; readonly detail: string }
   | { readonly kind: "file-unreadable"; readonly path: string; readonly detail: string }
-  | { readonly kind: "file-malformed"; readonly path: string; readonly detail: string }
+  | { readonly kind: "file-malformed"; readonly path: string; readonly detail: MalformedDetail }
   | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }
   | { readonly kind: "why-chains-required"; readonly path: string }
   | { readonly kind: "records-in-both-layouts"; readonly path: string; readonly folder: string }
@@ -14,11 +17,7 @@ export type LoadFailure =
   | { readonly kind: "unsupported-version"; readonly path: string; readonly found: unknown }
   | { readonly kind: "reserved-rule-set-name"; readonly name: string }
   | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
-  | {
-      readonly kind: "rule-sets-share-a-check";
-      readonly check: string;
-      readonly ruleSets: readonly [string, string];
-    }
+  | SharedCheck
   | {
       readonly kind: "duplicate-clause";
       readonly address: string;
@@ -45,15 +44,28 @@ export type LoadFailure =
       readonly path: string;
       readonly files: readonly string[];
     }
-  | { readonly kind: "git-failed"; readonly detail: string }
+  | { readonly kind: "git-failed"; readonly detail: GitFailedDetail }
   | { readonly kind: "config-root-untracked"; readonly root: RepoPath }
   | { readonly kind: "selection-absent"; readonly repo: string }
   | { readonly kind: "unexpected-error"; readonly detail: string }
   | {
       readonly kind: "runner-failed";
       readonly mechanism: EngineId;
-      readonly failure: RunnerFailure;
+      readonly failures: RunnerFailures;
     };
+
+export type CatalogueReadFailure = Extract<
+  LoadFailure,
+  {
+    readonly kind:
+      | "file-unreadable"
+      | "file-malformed"
+      | "unsupported-version"
+      | "item-facts-in-page"
+      | "rule-set-not-upgraded"
+      | "rule-set-invalid";
+  }
+>;
 
 type RemovedKind = "why-chains-required" | "records-in-both-layouts" | "records-unsplittable";
 

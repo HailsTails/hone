@@ -14,7 +14,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
 import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
 import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
@@ -430,19 +429,17 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture, import and legacy-chain unmeasured together, in that order", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const paths = everyOk({
-      entries: [LEGACY_FILE, FACTORY_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [legacyFile, factoryFile] = paths.value;
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
     const carveOuts = createCarveOutFixtures({
       classSyntax: classSyntax.value,
-      legacyFile: legacyFile,
+      legacyFile: legacyFile.value,
     });
     const locations = createLocationFixtures({
       classSyntax: classSyntax.value,
-      factoryFile: factoryFile,
+      factoryFile: factoryFile.value,
     });
 
     const unmeasured = unmeasuredOf({
@@ -461,19 +458,17 @@ describe("unmeasuredOf", () => {
   it("lists import and legacy-chain unmeasured when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const paths = everyOk({
-      entries: [LEGACY_FILE, FACTORY_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [legacyFile, factoryFile] = paths.value;
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
     const carveOuts = createCarveOutFixtures({
       classSyntax: classSyntax.value,
-      legacyFile: legacyFile,
+      legacyFile: legacyFile.value,
     });
     const locations = createLocationFixtures({
       classSyntax: classSyntax.value,
-      factoryFile: factoryFile,
+      factoryFile: factoryFile.value,
     });
 
     const unmeasured = unmeasuredOf({
@@ -513,19 +508,17 @@ describe("partialAssessmentsOf", () => {
   it("reports the file carve-outs it did not check for decay when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const paths = everyOk({
-      entries: [LEGACY_FILE, FACTORY_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [legacyFile, factoryFile] = paths.value;
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
     const carveOuts = createCarveOutFixtures({
       classSyntax: classSyntax.value,
-      legacyFile: legacyFile,
+      legacyFile: legacyFile.value,
     });
     const locations = createLocationFixtures({
       classSyntax: classSyntax.value,
-      factoryFile: factoryFile,
+      factoryFile: factoryFile.value,
     });
     const clauseWideCarveOut = createClauseWideCarveOut({ classSyntax: classSyntax.value });
 

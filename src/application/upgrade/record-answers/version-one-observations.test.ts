@@ -2,15 +2,21 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import {
+  createMemberClauseIndex,
+  readClauseEntries,
+} from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
-  versionOneAnsweredFilesOf,
+  mapRecordsToVersionOneAnsweredFiles,
   createVersionOneNames,
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
@@ -118,14 +124,15 @@ describe("versionOneObservationsOf", () => {
     expect(observed).toEqual({
       outcome: "failed",
       error: {
-        kind: "version-one-run-failed",
-        detail: "eslint reported rebinding#test-body without a selected version one clause",
+        kind: "check-without-version-one-clause",
+        mechanism: "eslint",
+        check: "rebinding#test-body",
       },
     });
   });
 });
 
-describe("versionOneAnsweredFilesOf", () => {
+describe("mapRecordsToVersionOneAnsweredFiles", () => {
   it("answers a carve-out's file with each check of its clause, owned by the clause's rule set", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
@@ -135,7 +142,7 @@ describe("versionOneAnsweredFilesOf", () => {
     assert(acme.outcome === "ok");
     const teamClause: ClauseAddress = { ...testBody.value, ruleSet: { name: acme.value } };
 
-    const answered = versionOneAnsweredFilesOf({
+    const answered = mapRecordsToVersionOneAnsweredFiles({
       names: new Map([[WALKER, new Map([[CHECK, teamClause]])]]),
       records: [
         { kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: path.value },
@@ -171,13 +178,15 @@ const createNamingCatalogue = (request: { readonly testBody: ClauseAddress }): U
       checks: [REBINDING_TEST_BODY],
       namedBans: [],
     },
-    versionOneClauses: [
-      {
-        clause: request.testBody,
-        sight: { kind: "sees-no-symptom" },
-        checks: [REBINDING_TEST_BODY],
-      },
-    ],
+    versionOneClauses: createMemberClauseIndex({
+      members: [
+        {
+          clause: request.testBody,
+          sight: { kind: "sees-no-symptom" },
+          checks: [REBINDING_TEST_BODY],
+        },
+      ],
+    }),
   };
 };
 
@@ -191,108 +200,175 @@ describe("createVersionOneNames", () => {
     const upgradeCatalogue = createNamingCatalogue({ testBody: testBody.value });
     const expected = createNames({ testBody: testBody.value });
 
-    const names = createVersionOneNames({ selected, catalogues: [upgradeCatalogue] });
+    const names = createVersionOneNames({
+      selected,
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
+    });
 
     expect(names).toEqual({ outcome: "ok", value: expected });
   });
 
   it("refuses a selected clause that maps to no check", () => {
-    const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBody, loops] = addresses.value;
-    const selected = [{ address: loops, mechanism: WALKER, exceptions: "allowed" as const }];
-    const upgradeCatalogue = createNamingCatalogue({ testBody });
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const selected = [{ address: loops.value, mechanism: WALKER, exceptions: "allowed" as const }];
+    const upgradeCatalogue = createNamingCatalogue({ testBody: testBody.value });
 
-    const names = createVersionOneNames({ selected, catalogues: [upgradeCatalogue] });
+    const names = createVersionOneNames({
+      selected,
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
+    });
 
     expect(names).toEqual({
       outcome: "failed",
-      error: { kind: "version-one-run-failed", detail: "CD-15#loops maps to no check" },
+      error: {
+        kind: "version-one-names-refused",
+        refusals: [{ kind: "clause-without-check", clause: loops.value }],
+      },
+    });
+  });
+
+  it("keeps every refusal in selection order when a repeat comes before a clause with no check", () => {
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const namingCatalogue = createNamingCatalogue({ testBody: testBody.value });
+    const catalogue: UpgradeCatalogue = {
+      ...namingCatalogue,
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
+          {
+            clause: loops.value,
+            sight: { kind: "sees-no-symptom" },
+            checks: [REBINDING_TEST_BODY],
+          },
+        ],
+      }),
+    };
+    const clauses = [
+      { address: testBody.value, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: loops.value, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: clockSources.value, mechanism: WALKER, exceptions: "allowed" as const },
+    ];
+
+    const names = createVersionOneNames({
+      selected: clauses,
+      versionOne: createVersionOneContent({ tool: catalogue, teams: [] }),
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-names-refused",
+        refusals: [
+          { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
+          { kind: "clause-without-check", clause: clockSources.value },
+        ],
+      },
     });
   });
 
   it.each([
     {
-      name: "a repeat selected before a clause with no check, by the repeat",
-      first: "testBody",
-      second: "loops",
-      third: "clockSources",
-      detail: "rebinding#test-body maps to more than one selected clause on walker",
-    },
-    {
-      name: "a clause with no check selected before a check name's first use, by that clause",
+      name: "before a check name's first use",
       first: "clockSources",
       second: "testBody",
-      third: "loops",
-      detail: "CD-17#clock-sources maps to no check",
     },
     {
-      name: "a clause with no check selected between a check name's first use and its repeat, by that clause",
+      name: "between a check name's first use and its repeat",
       first: "testBody",
       second: "clockSources",
-      third: "loops",
-      detail: "CD-17#clock-sources maps to no check",
     },
   ] as const)(
-    "refuses the first refusal in selection order: $name",
-    ({ first, second, third, detail }) => {
-      const addresses = everyOk({
-        entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
-        resolve: createClauseAddress,
-      });
-      assert(addresses.outcome === "ok");
-      const [testBody, loops, clockSources] = addresses.value;
-      const clauseOf = { testBody, loops, clockSources };
-      const namingCatalogue = createNamingCatalogue({ testBody });
+    "keeps every refusal in selection order when a clause with no check comes $name",
+    ({ first, second }) => {
+      const testBody = createClauseAddress("CD-27#test-body-logic");
+      assert(testBody.outcome === "ok");
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const clockSources = createClauseAddress("CD-17#clock-sources");
+      assert(clockSources.outcome === "ok");
+      const clauseOf = { testBody: testBody.value, clockSources: clockSources.value };
+      const namingCatalogue = createNamingCatalogue({ testBody: testBody.value });
       const catalogue: UpgradeCatalogue = {
         ...namingCatalogue,
-        versionOneClauses: [
-          ...namingCatalogue.versionOneClauses,
-          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
-        ],
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
+            {
+              clause: loops.value,
+              sight: { kind: "sees-no-symptom" },
+              checks: [REBINDING_TEST_BODY],
+            },
+          ],
+        }),
       };
       const clauses = [
         { address: clauseOf[first], mechanism: WALKER, exceptions: "allowed" as const },
         { address: clauseOf[second], mechanism: WALKER, exceptions: "allowed" as const },
-        { address: clauseOf[third], mechanism: WALKER, exceptions: "allowed" as const },
+        { address: loops.value, mechanism: WALKER, exceptions: "allowed" as const },
       ];
 
       const names = createVersionOneNames({
         selected: clauses,
-        catalogues: [catalogue],
+        versionOne: createVersionOneContent({ tool: catalogue, teams: [] }),
       });
 
       expect(names).toEqual({
         outcome: "failed",
-        error: { kind: "version-one-run-failed", detail },
+        error: {
+          kind: "version-one-names-refused",
+          refusals: [
+            { kind: "clause-without-check", clause: clockSources.value },
+            { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
+          ],
+        },
       });
     },
   );
 
   it("refuses a check name two selected clauses give on one engine", () => {
-    const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBody, loops] = addresses.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const selected = [
-      { address: testBody, mechanism: WALKER, exceptions: "allowed" as const },
-      { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: testBody.value, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: loops.value, mechanism: WALKER, exceptions: "allowed" as const },
     ];
-    const namingCatalogue = createNamingCatalogue({ testBody });
+    const namingCatalogue = createNamingCatalogue({ testBody: testBody.value });
     const catalogue: UpgradeCatalogue = {
       ...namingCatalogue,
-      versionOneClauses: [
-        ...namingCatalogue.versionOneClauses,
-        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
-      ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
+          {
+            clause: loops.value,
+            sight: { kind: "sees-no-symptom" },
+            checks: [REBINDING_TEST_BODY],
+          },
+        ],
+      }),
     };
 
-    const names = createVersionOneNames({ selected, catalogues: [catalogue] });
+    const names = createVersionOneNames({
+      selected,
+      versionOne: createVersionOneContent({ tool: catalogue, teams: [] }),
+    });
 
     expect(names).toEqual({
       outcome: "failed",
       error: {
-        kind: "version-one-run-failed",
-        detail: "rebinding#test-body maps to more than one selected clause on walker",
+        kind: "version-one-names-refused",
+        refusals: [
+          { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
+        ],
       },
     });
   });

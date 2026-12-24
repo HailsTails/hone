@@ -5,7 +5,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
-import { mapEntryToInstallRoot } from "./install-root.ts";
+import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";
 import { UNLINKED } from "./package-link.ts";
 import { shownFailureOf } from "./shown-path.ts";
 
@@ -13,29 +13,35 @@ const PACKAGE_MANIFEST = "package.json";
 
 const versionedManifestSchema = z.looseObject({ version: z.string() });
 
-const malformed = (request: {
-  readonly path: string;
-  readonly detail: string;
-}): Result<string, LoadFailure> => ({
-  outcome: "failed",
-  error: { kind: "file-malformed", path: request.path, detail: request.detail },
-});
-
 const versionIn = (request: {
   readonly path: string;
   readonly text: string;
 }): Result<string, LoadFailure> => {
   const json = parsedJson(request);
   if (json.outcome === "failed") {
-    return malformed({
-      path: request.path,
-      detail: `${PACKAGE_MANIFEST} is not valid JSON: ${json.error}`,
-    });
+    return {
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: request.path,
+        detail: {
+          kind: "unconverted",
+          text: `${PACKAGE_MANIFEST} is not valid JSON: ${json.error}`,
+        },
+      },
+    };
   }
   const manifest = versionedManifestSchema.safeParse(json.value);
   return manifest.success
     ? { outcome: "ok", value: manifest.data.version }
-    : malformed({ path: request.path, detail: `${PACKAGE_MANIFEST} holds no version` });
+    : {
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path: request.path,
+          detail: { kind: "unconverted", text: `${PACKAGE_MANIFEST} holds no version` },
+        },
+      };
 };
 
 const versionAt = (request: {

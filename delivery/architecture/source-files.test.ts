@@ -4,7 +4,6 @@ import type { DirectoryPort } from "../../src/application/ports/file-system/dire
 import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { listSourceFiles } from "./source-files.ts";
 
@@ -21,6 +20,7 @@ describe("listSourceFiles", () => {
         { name: ".hidden.ts", kind: "file" },
         { name: "README.md", kind: "file" },
         { name: "artefacts", kind: "directory" },
+        { name: "dist", kind: "directory" },
         { name: "node_modules", kind: "directory" },
         { name: "src", kind: "directory" },
         { name: "vitest.config.ts", kind: "file" },
@@ -31,6 +31,7 @@ describe("listSourceFiles", () => {
       value: [
         { path: ".cache/a.ts", name: "a.ts", kind: "file" },
         { path: "artefacts/a.ts", name: "a.ts", kind: "file" },
+        { path: "dist/a.js", name: "a.js", kind: "file" },
         { path: "engines", name: "engines", kind: "directory" },
         { path: "engines/node_modules/zod/index.js", name: "index.js", kind: "file" },
         { path: "engines/run.cjs", name: "run.cjs", kind: "file" },
@@ -50,6 +51,7 @@ describe("listSourceFiles", () => {
       outcome: "ok",
       value: [
         "src/artefacts/a.ts",
+        "src/dist/a.js",
         "src/engines/run.cjs",
         "src/engines/view.tsx",
         "vitest.config.ts",
@@ -104,12 +106,10 @@ describe("listSourceFiles", () => {
   });
 
   it("fails naming a folder it cannot list", () => {
-    const roots = everyOk({
-      entries: ["/repo/src", "/repo"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [sourceFolder, repoRoot] = roots.value;
+    const sourceFolder = createAbsoluteRoot("/repo/src");
+    assert(sourceFolder.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [{ name: "src", kind: "directory" }],
@@ -118,13 +118,13 @@ describe("listSourceFiles", () => {
       outcome: "failed",
       error: {
         kind: "directory-tree-unreadable",
-        path: sourceFolder,
+        path: sourceFolder.value,
         detail: "EACCES",
       },
     });
 
     const files = listSourceFiles({
-      repoRoot,
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: listTree },
       path: PATH,

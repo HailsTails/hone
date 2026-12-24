@@ -45,15 +45,15 @@ import {
   createRepositoryCommand,
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapRecordCommandToOutcome,
   splitRecordsCommandOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
-import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
+import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
+import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {
@@ -67,6 +67,7 @@ import {
   mapUnraisedToLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
+import { mapRemovedFixtureToLine } from "../infrastructure/printed-report/settings/fixture-lines.ts";
 import { projectAfterRecords } from "../operations/project/project-after-records.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
@@ -146,7 +147,7 @@ const createRecordInput = (request: {
     stages: createRepositoryStages({ ports, moduleUrl: request.command.moduleUrl, located }),
     repoRoot: located.repoRoot,
     requested: createRequestedBase({ options: request.options, fallback: { kind: "none" } }),
-    recordsSourceFor: ({ catalogue }) =>
+    recordsSourceFor: ({ content }) =>
       ports.recordsSourceOf({
         fileText,
         git,
@@ -155,7 +156,7 @@ const createRecordInput = (request: {
         path,
         repoRoot: located.repoRoot,
         installRoot: located.installRoot,
-        catalogue,
+        content,
       }),
     recordsStoreOf: ({ repoRoot }) =>
       createRecordsStore({
@@ -410,7 +411,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         repoRoot: located.value.repoRoot,
         settingsFile: settingsFile.value,
       }),
-      excludeEntriesEditor,
+      settingsListEditor,
     });
     if (pruned.outcome === "failed") {
       return createCommandRunFailure({ failure: pruned.error });
@@ -434,6 +435,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         ...produced.debts.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
         ...produced.debts.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
         ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
+        ...produced.fixtures.map((fixture) => mapRemovedFixtureToLine({ fixture })),
       ],
       projection: produced.projection,
       projectCommand: produced.projectCommand,

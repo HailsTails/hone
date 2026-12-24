@@ -7,7 +7,7 @@ describe("createDefaultConsumerTypesPort, over the real TypeScript", () => {
     const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
 
     const diagnostics = await port.read({
-      entry: "entry.ts",
+      entries: ["entry.ts"],
       resolution: "bundler",
       form: "typescript",
       texts: [
@@ -31,11 +31,37 @@ describe("createDefaultConsumerTypesPort, over the real TypeScript", () => {
     expect(diagnostics).toEqual({ outcome: "ok", value: [] });
   });
 
+  it("reads every entry it is given, not only the first", async () => {
+    const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
+
+    const diagnostics = await port.read({
+      entries: ["first.ts", "second.ts"],
+      resolution: "bundler",
+      form: "typescript",
+      texts: [
+        { path: "first.ts", text: "export const first: number = 1;\n" },
+        { path: "second.ts", text: 'export const second: number = "two";\n' },
+      ],
+      packages: [],
+    });
+
+    expect(diagnostics).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          path: "second.ts",
+          code: 2322,
+          message: "Type 'string' is not assignable to type 'number'.",
+        },
+      ],
+    });
+  });
+
   it("reads a package the consumer does not have as unresolved, though the repository has it installed", async () => {
     const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
 
     const diagnostics = await port.read({
-      entry: "entry.ts",
+      entries: ["entry.ts"],
       resolution: "bundler",
       form: "typescript",
       texts: [{ path: "entry.ts", text: 'export type { ZodType } from "zod";\n' }],
@@ -58,7 +84,7 @@ describe("createDefaultConsumerTypesPort, over the real TypeScript", () => {
     const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
 
     const diagnostics = await port.read({
-      entry: "entry.ts",
+      entries: ["entry.ts"],
       resolution: "bundler",
       form: "typescript",
       texts: [{ path: "entry.ts", text: 'export type { ZodType } from "renamed";\n' }],
@@ -79,7 +105,7 @@ describe("createDefaultConsumerTypesPort, over the real TypeScript", () => {
     const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
 
     const diagnostics = await port.read({
-      entry: "entry.mts",
+      entries: ["entry.mts"],
       resolution: "nodenext",
       form: "typescript",
       texts: [
@@ -106,7 +132,7 @@ describe("createDefaultConsumerTypesPort, over the real TypeScript", () => {
     const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
 
     const diagnostics = await port.read({
-      entry: "entry.mjs",
+      entries: ["entry.mjs"],
       resolution: "bundler",
       form: "checked-javascript",
       texts: [

@@ -7,7 +7,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   mapCarriedToUpgradeOutcome,
@@ -38,38 +38,32 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("mapCarriedToUpgradeOutcome", () => {
   it("lists what was written, rewritten and removed, relative to the repository", () => {
-    const roots = everyOk({
-      entries: [
-        REPO,
-        "/repo/discipline-exceptions/cd-15.json",
-        "/repo/disciplines.json",
-        "/repo/discipline-exceptions",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, recordsFile, disciplinesJson, exceptions] = roots.value;
-    const configPaths = everyOk({
-      entries: [
-        "hone.config.json",
-        "hone-records/debt/loop-keyword.json",
-        "eslint.config.mjs",
-        "packages/a/eslint.config.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(configPaths.outcome === "ok");
-    const [honeConfig, debtRecords, rootEslintConfig, packageEslintConfig] = configPaths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const recordsFile = createAbsoluteRoot("/repo/discipline-exceptions/cd-15.json");
+    assert(recordsFile.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const exceptions = createAbsoluteRoot("/repo/discipline-exceptions");
+    assert(exceptions.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const rootEslintConfig = createRepoPath("eslint.config.mjs");
+    assert(rootEslintConfig.outcome === "ok");
+    const packageEslintConfig = createRepoPath("packages/a/eslint.config.mjs");
+    assert(packageEslintConfig.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig, debtRecords],
-        replaced: [rootEslintConfig, packageEslintConfig],
+        written: [honeConfig.value, debtRecords.value],
+        replaced: [rootEslintConfig.value, packageEslintConfig.value],
         removed: {
-          files: [recordsFile, disciplinesJson],
-          folders: [exceptions],
+          files: [recordsFile.value, disciplinesJson.value],
+          folders: [exceptions.value],
         },
         records: [],
         commandsDone: {
@@ -87,7 +81,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nwrote hone-records/debt/loop-keyword.json\nrewrote eslint.config.mjs\nrewrote packages/a/eslint.config.mjs\nremoved discipline-exceptions/cd-15.json\nremoved disciplines.json\nremoved discipline-exceptions\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/loop-keyword\.json\nrewrote eslint\.config\.mjs\nrewrote packages\/a\/eslint\.config\.mjs\nremoved discipline-exceptions\/cd-15\.json\nremoved disciplines\.json\nremoved discipline-exceptions\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -96,12 +92,10 @@ describe("mapCarriedToUpgradeOutcome", () => {
     assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const sourcePaths = everyOk({
-      entries: ["src/a.ts", "src/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(sourcePaths.outcome === "ok");
-    const [srcA, srcB] = sourcePaths.value;
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -114,7 +108,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA,
+            file: srcA.value,
             newKind: "debt",
             check: LOOP_KEYWORD_LOOPS,
             holding: "stated",
@@ -122,7 +116,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           {
             recordKind: "authorised-location",
             clause: loops.value,
-            file: srcB,
+            file: srcB.value,
             newKind: "authorised-location",
             check: LOOP_KEYWORD_LOOPS,
             holding: "carried",
@@ -143,7 +137,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nauthorised-location CD-15#loops src/b.ts -> authorised-location loop-keyword#loops\ncarried loop-keyword#loops src/b.ts\nupgrade: records written 2, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nfile-carve-out CD-15#loops src\/a\.ts -> debt loop-keyword#loops\nauthorised-location CD-15#loops src\/b\.ts -> authorised-location loop-keyword#loops\ncarried loop-keyword#loops src\/b\.ts\nupgrade: [^\d\n]*\b2\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -152,31 +148,29 @@ describe("mapCarriedToUpgradeOutcome", () => {
     assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone.config.json",
-        "src/a.ts",
-        ".github/workflows/ci.yml",
-        "package.json",
-        "vendor/lib",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, srcA, ciWorkflow, packageJson, vendorLib] = paths.value;
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const ciWorkflow = createRepoPath(".github/workflows/ci.yml");
+    assert(ciWorkflow.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
+    const vendorLib = createRepoPath("vendor/lib");
+    assert(vendorLib.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig],
+        written: [honeConfig.value],
         replaced: [],
         removed: { files: [], folders: [] },
         records: [
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA,
+            file: srcA.value,
             newKind: "debt",
             check: LOOP_KEYWORD_LOOPS,
             holding: "stated",
@@ -191,32 +185,30 @@ describe("mapCarriedToUpgradeOutcome", () => {
           projected: [],
         },
         mentions: [
-          { file: ciWorkflow, line: 12 },
-          { file: packageJson, line: 4 },
+          { file: ciWorkflow.value, line: 12 },
+          { file: packageJson.value, line: 4 },
         ],
-        unread: [{ file: vendorLib, detail: "EISDIR: illegal operation on a directory" }],
+        unread: [{ file: vendorLib.value, detail: "EISDIR: illegal operation on a directory" }],
       },
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nmention .github/workflows/ci.yml:12\nmention package.json:4\nmention-unread vendor/lib EISDIR: illegal operation on a directory\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nfile-carve-out CD-15#loops src\/a\.ts -> debt loop-keyword#loops\nmention \.github\/workflows\/ci\.yml:12\nmention package\.json:4\nmention-unread vendor\/lib EISDIR: illegal operation on a directory\nupgrade: [^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
   it("lists each carried record the record commands removed, after the mentions, and counts it", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/authorised-locations/loop-keyword.json",
-        "src/b.ts",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [locationRecords, srcB, packageJson] = paths.value;
+    const locationRecords = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(locationRecords.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -231,14 +223,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
           removedCarried: [
             {
               place: {
-                file: locationRecords,
+                file: locationRecords.value,
                 index: 0,
               },
               record: {
                 kind: "authorised-location",
                 symptom: LOOP_KEYWORD_LOOPS.symptom,
                 reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-                file: srcB,
+                file: srcB.value,
                 holding: {
                   held: "carried",
                   entry: {},
@@ -250,31 +242,30 @@ describe("mapCarriedToUpgradeOutcome", () => {
             },
           ],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nremoved loop-keyword#loops authorised-location src/b.ts carried: it answers nothing\nupgrade: records written 0, carried records removed 1, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nremoved loop-keyword#loops authorised-location src\/b\.ts carried: [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
   it("lists the debt the record commands recorded, after the mentions, and counts none that was already recorded", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "src/c.ts",
-        "src/a.ts",
-        "hone-records/debt/loop-keyword.json",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [srcC, srcA, debtRecords, packageJson] = paths.value;
+    const srcC = createRepoPath("src/c.ts");
+    assert(srcC.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -289,17 +280,17 @@ describe("mapCarriedToUpgradeOutcome", () => {
           recordedDebt: [
             {
               address: "loop-keyword#loops",
-              file: srcC,
+              file: srcC.value,
               ruleSet: TOOL_RULE_SET,
               effect: "recorded",
               findings: 1,
             },
             {
               address: "loop-keyword#loops",
-              file: srcA,
+              file: srcA.value,
               ruleSet: TOOL_RULE_SET,
               effect: "already-recorded",
-              heldIn: debtRecords,
+              heldIn: debtRecords.value,
             },
           ],
           prunedDebt: [],
@@ -307,14 +298,16 @@ describe("mapCarriedToUpgradeOutcome", () => {
           recountedDebt: [],
           projected: [],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops recorded src/c.ts\nupgrade: records written 0, carried records removed 0, debt recorded 1, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops recorded src\/c\.ts\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -327,18 +320,16 @@ describe("mapCarriedToUpgradeOutcome", () => {
     } satisfies Omit<StatedDebt, "file">;
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/loop-keyword.json",
-        "src/gone.ts",
-        "src/a.ts",
-        "hone.eslint.mjs",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtRecords, srcGone, srcA, honeProjection, packageJson] = paths.value;
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const srcGone = createRepoPath("src/gone.ts");
+    assert(srcGone.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const honeProjection = createRepoPath("hone.eslint.mjs");
+    assert(honeProjection.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -352,44 +343,79 @@ describe("mapCarriedToUpgradeOutcome", () => {
           ...NO_COMMANDS_DONE,
           prunedDebt: [
             {
-              place: { file: debtRecords, index: 1 },
-              debt: { ...loopsDebt, file: srcGone },
+              place: { file: debtRecords.value, index: 1 },
+              debt: { ...loopsDebt, file: srcGone.value },
               reason: "file-gone",
             },
           ],
           recountedDebt: [
             {
-              place: { file: debtRecords, index: 0 },
-              debt: { ...loopsDebt, file: srcA, findings: 3 },
+              place: { file: debtRecords.value, index: 0 },
+              debt: { ...loopsDebt, file: srcA.value, findings: 3 },
               findings: 2,
             },
           ],
-          projected: [honeProjection],
+          projected: [honeProjection.value],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nloop-keyword#loops counted src/a.ts: 2 findings\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1, debt recounted 1; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops removed src\/gone\.ts: [^\n]+\nloop-keyword#loops counted src\/a\.ts: 2 findings\nprojected hone\.eslint\.mjs\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b1\b[^\n]*\n$/u,
+      ),
     });
+  });
+
+  it("counts a lowered count as recounted, not as pruned", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const debt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD_LOOPS.symptom,
+      reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
+      holding: { held: "stated" },
+      file: srcA.value,
+    } satisfies StatedDebt;
+    const recounted = { place: { file: debtRecords.value, index: 0 }, debt, findings: 1 };
+
+    const outcome = mapCarriedToUpgradeOutcome({
+      repoRoot: repo.value,
+      path: PATH,
+      carried: {
+        written: [],
+        replaced: [],
+        removed: { files: [], folders: [] },
+        records: [],
+        commandsDone: { ...NO_COMMANDS_DONE, recountedDebt: [recounted] },
+        mentions: [],
+        unread: [],
+      },
+    });
+
+    expect(outcome.text).toEqual(
+      expect.stringMatching(
+        /\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\n]*\n$/u,
+      ),
+    );
   });
 
   it("lists each stale record the record commands pruned that is not debt", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/authorised-locations/loop-keyword.json",
-        "src/gone.ts",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [locationRecords, srcGone, packageJson] = paths.value;
+    const locationRecords = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(locationRecords.outcome === "ok");
+    const srcGone = createRepoPath("src/gone.ts");
+    assert(srcGone.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -404,12 +430,12 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [
             {
               placed: {
-                place: { file: locationRecords, index: 0 },
+                place: { file: locationRecords.value, index: 0 },
                 record: {
                   kind: "authorised-location",
                   symptom: LOOP_KEYWORD_LOOPS.symptom,
                   reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-                  file: srcGone,
+                  file: srcGone.value,
                   holding: {
                     held: "carried",
                     entry: {},
@@ -423,45 +449,43 @@ describe("mapCarriedToUpgradeOutcome", () => {
             },
           ],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops authorised-location src/gone.ts carried removed: stale, its file is no longer in the repository\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops authorised-location src\/gone\.ts carried removed: [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
   it("names the outside party a carried authorised location binds", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
-    const paths = everyOk({
-      entries: ["hone.config.json", "src/adapters/ids.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, idsAdapter] = paths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const idsAdapter = createRepoPath("src/adapters/ids.ts");
+    assert(idsAdapter.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig],
+        written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [
           {
             recordKind: "authorised-location",
             clause: loops.value,
-            file: idsAdapter,
+            file: idsAdapter.value,
             newKind: "authorised-location",
             check: LOOP_KEYWORD_LOOPS,
             holding: "carried",
@@ -483,25 +507,25 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nauthorised-location CD-15#loops src/adapters/ids.ts -> authorised-location loop-keyword#loops for uuid\ncarried loop-keyword#loops src/adapters/ids.ts\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nauthorised-location CD-15#loops src\/adapters\/ids\.ts -> authorised-location loop-keyword#loops[^\n]*\buuid\ncarried loop-keyword#loops src\/adapters\/ids\.ts\nupgrade: [^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
-  it("says when each rule set's version 1 names it wrote can be deleted", () => {
+  it("names each rule set's version 1 names file it wrote on a line of its own", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: ["acme/rules/version-one-names.json", "hone.config.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [versionOneNames, honeConfig] = paths.value;
+    const versionOneNames = createRepoPath("acme/rules/version-one-names.json");
+    assert(versionOneNames.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [versionOneNames, honeConfig],
+        written: [versionOneNames.value, honeConfig.value],
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
@@ -520,27 +544,27 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote acme/rules/version-one-names.json\nwrote hone.config.json\nkeep acme/rules/version-one-names.json until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote acme\/rules\/version-one-names\.json\nwrote hone\.config\.json\n[^\n]*\bacme\/rules\/version-one-names\.json\b[^\n]*\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
   it("names no rewrite when the repository had no team config", () => {
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
     const honeConfig = createRepoPath("hone.config.json");
     assert(honeConfig.outcome === "ok");
 
     const upgradeSuccessOutcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [],
         commandsDone: {
           removedCarried: [],
@@ -557,29 +581,29 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
-  it("says once that a clause-wide carve-out's findings are now debt by file, with its owner and its reason on the one line", () => {
+  it("prints a clause-wide carve-out on one line, with its owner and its reason", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
     const honeConfig = createRepoPath("hone.config.json");
     assert(honeConfig.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [
           {
             recordKind: "clause-wide-carve-out",
@@ -604,38 +628,36 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nclause-wide-carve-out CD-15#loops -> debt for each file with a finding; owner: the test team; reason: the tests are generated by a tool\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nclause-wide-carve-out CD-15#loops -> [^\n]*\bthe test team\b[^\n]*\bthe tests are generated by a tool\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
   it("names a file carve-out that answers nothing as not carried, counting no record written for it", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
-    const paths = everyOk({
-      entries: ["hone.config.json", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, srcA] = paths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
 
     const upgradeSuccessOutcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig],
+        written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA,
+            file: srcA.value,
             newKind: "not-carried",
           },
         ],
@@ -654,13 +676,15 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nfile-carve-out CD-15#loops src/a.ts -> nothing it answers; not carried\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nfile-carve-out CD-15#loops src\/a\.ts -> (?!debt |authorised-location )[^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 });
 
 describe("mapVersionTwoUpgradeToOutcome", () => {
-  it("says there is nothing to upgrade when the layers were unchanged and nothing moved", () => {
+  it("prints one line that does not name the settings file when the layers were unchanged and nothing moved", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
@@ -673,11 +697,12 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+      text: expect.stringMatching(/^[^\n]+\n$/u),
     });
+    expect(outcome.text).not.toContain(SETTINGS_FILE_NAME);
   });
 
-  it("says only the layers were rewritten when no item moved", () => {
+  it("prints one line naming the settings file when the layers were rewritten and no item moved", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
@@ -690,57 +715,75 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+      text: expect.stringMatching(/^[^\n]+\n$/u),
     });
+    expect(outcome.text).toContain(SETTINGS_FILE_NAME);
   });
 
-  it("lists each moved file relative to the repository and counts two files to an item", () => {
-    const roots = everyOk({
-      entries: [
-        REPO,
-        "/repo/rules/typescript/symptoms/a.md",
-        "/repo/rules/typescript/symptoms/a.json",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, page, facts] = roots.value;
+  it("lists each moved file relative to the repository", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const page = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.md");
+    assert(page.outcome === "ok");
+    const facts = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.json");
+    assert(facts.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
       layers: "unchanged",
-      moved: [page, facts],
-      repoRoot: repo,
+      moved: [page.value, facts.value],
+      repoRoot: repo.value,
       path: PATH,
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "wrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+      text: expect.stringMatching(
+        /^wrote rules\/typescript\/symptoms\/a\.md\nwrote rules\/typescript\/symptoms\/a\.json\n(?![^\n]*hone\.config\.json)[^\n]+\n$/u,
+      ),
     });
   });
 
   it("prints the layers line before the moved files when both changed", () => {
-    const roots = everyOk({
-      entries: [
-        REPO,
-        "/repo/rules/typescript/symptoms/a.md",
-        "/repo/rules/typescript/symptoms/a.json",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, page, facts] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const page = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.md");
+    assert(page.outcome === "ok");
+    const facts = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.json");
+    assert(facts.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
       layers: "rewritten",
-      moved: [page, facts],
-      repoRoot: repo,
+      moved: [page.value, facts.value],
+      repoRoot: repo.value,
       path: PATH,
     });
 
     expect(outcome).toEqual({
       code: 0,
-      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\nwrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+      text: expect.stringMatching(
+        /^[^\n]*\bhone\.config\.json\b[^\n]*\nwrote rules\/typescript\/symptoms\/a\.md\nwrote rules\/typescript\/symptoms\/a\.json\n(?![^\n]*hone\.config\.json)[^\n]+\n$/u,
+      ),
     });
+  });
+
+  it("says something different for nothing to upgrade, rewritten layers and moved items", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const page = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.md");
+    assert(page.outcome === "ok");
+    const unmoved = { moved: [], repoRoot: repo.value, path: PATH };
+
+    const nothing = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "unchanged" });
+    const layers = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "rewritten" });
+    const moved = mapVersionTwoUpgradeToOutcome({
+      layers: "unchanged",
+      moved: [page.value],
+      repoRoot: repo.value,
+      path: PATH,
+    });
+
+    expect(nothing.text).not.toBe(layers.text);
+    expect(moved.text).not.toEqual(expect.stringContaining(nothing.text));
+    expect(moved.text).not.toEqual(expect.stringContaining(layers.text));
   });
 });

@@ -19,7 +19,6 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import {
@@ -343,21 +342,21 @@ const createReadingHolding = (record: PlacedRecord): RecordsReading => ({
 
 describe("readingFollowingRenames", () => {
   it("points each record on a file git saw renamed at the file's path now, and refuses it where it is held", () => {
-    const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", "src/a.ts", "src/moved/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, file, movedFile] = paths.value;
-    const debt = createDebtOnA({ recordsFile, file });
+    const recordsFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const movedFile = createRepoPath("src/moved/a.ts");
+    assert(movedFile.outcome === "ok");
+    const debt = createDebtOnA({ recordsFile: recordsFile.value, file: file.value });
 
     const reading = readingFollowingRenames({
       reading: createReadingHolding(debt),
       renamed: {
         measured: "yes",
-        renamed: new Map([[movedFile, { basePath: file, content: "unchanged" }]]),
+        renamed: new Map([[movedFile.value, { basePath: file.value, content: "unchanged" }]]),
       },
-      moved: [{ place: { file: recordsFile, index: 0 }, file: movedFile }],
+      moved: [{ place: { file: recordsFile.value, index: 0 }, file: movedFile.value }],
     });
 
     expect(reading).toEqual({
@@ -385,13 +384,11 @@ describe("readingFollowingRenames", () => {
   });
 
   it("follows no rename and leaves the base unmeasured, carrying git's message, when the renames are unmeasured", () => {
-    const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, file] = paths.value;
-    const debt = createDebtOnA({ recordsFile, file });
+    const recordsFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const debt = createDebtOnA({ recordsFile: recordsFile.value, file: file.value });
 
     const reading = readingFollowingRenames({
       reading: createReadingHolding(debt),
@@ -414,14 +411,12 @@ describe("readingFollowingRenames", () => {
   });
 
   it("keeps the reading's own unmeasured base when no base revision was given", () => {
-    const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, file] = paths.value;
+    const recordsFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
     const unmeasured: RecordsReading = {
-      ...createReadingHolding(createDebtOnA({ recordsFile, file })),
+      ...createReadingHolding(createDebtOnA({ recordsFile: recordsFile.value, file: file.value })),
       base: { measured: "no", base: { state: "not-given" } },
     };
 

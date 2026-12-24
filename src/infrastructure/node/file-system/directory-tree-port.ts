@@ -138,12 +138,10 @@ export const createDirectoryTreePort = (options: TreePorts): DirectoryTreePort =
       : removedWithin({ ...options, folder: request.path }),
 });
 
-export const createDefaultDirectoryTreePort = (
-  _options: Record<string, never>,
-): DirectoryTreePort =>
+export const createDefaultDirectoryTreePort = (): DirectoryTreePort =>
   createDirectoryTreePort({
     directory: createDefaultDirectoryPort({}),
     fileRemoval: createDefaultFileRemovalPort({}),
-    directoryRemoval: createDefaultDirectoryRemovalPort({}),
+    directoryRemoval: createDefaultDirectoryRemovalPort(),
     entryKind: createDefaultEntryKindPort({}),
   });

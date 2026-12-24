@@ -29,7 +29,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-10",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "throws-in-tests.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -47,7 +47,7 @@ describe("CD-10 existing test throw observation", () => {
     const file = createRepoPath("src/example.test.tsx");
     assert(file.outcome === "ok");
     const source = "throw first;\nthrow second;\n";
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -105,7 +105,7 @@ describe("CD-10 existing test throw observation", () => {
     const file = createRepoPath("src/example.test.ts");
     assert(file.outcome === "ok");
     const source = "assert.fail('failure');\n";
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -160,7 +160,7 @@ describe("CD-10 existing test throw observation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const file = repoPathSchema.parse(fileName);
     const source = "throw failure;\n";
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -204,7 +204,7 @@ describe("CD-10 existing test throw observation", () => {
     assert(parsed.outcome === "ok");
     const file = createRepoPath("src/vendor/example.test.ts");
     assert(file.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -226,11 +226,11 @@ describe("CD-10 existing test throw observation", () => {
     });
 
     const selected = prepared.value.createFileCheck({ file: file.value, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const { createObservers } = selected.value;
 
-    expect(selected).toMatchObject({
-      outcome: "ok",
-      value: { kind: "syntax", createObservers: expect.any(Function) },
-    });
+    expect(selected).toEqual({ outcome: "ok", value: { kind: "syntax", createObservers } });
     expect(readText).not.toHaveBeenCalled();
   });
 });

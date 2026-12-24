@@ -1,12 +1,21 @@
 import type { PieceFailure } from "./piece-failure-types.ts";
 
-export type PeerKind = "required" | "optional";
+type PeerKinds = readonly ["required", "optional"];
+
+export type PeerKind = PeerKinds[number];
+
+export const PEER_KINDS: PeerKinds = ["required", "optional"];
+
+export type FoundPeer =
+  | { readonly state: "not-installed" }
+  | { readonly state: "installed"; readonly version: string }
+  | { readonly state: "unloadable"; readonly detail: string };
 
 export type UnavailablePeer = {
   readonly packageName: string;
   readonly peer: PeerKind;
   readonly supported: string;
-  readonly found: string;
+  readonly found: FoundPeer;
 };
 
 export type UnavailablePeers = readonly [UnavailablePeer, ...UnavailablePeer[]];
@@ -21,6 +30,7 @@ export type PieceOnOldNames = {
 export type RunnerFailure =
   | PieceFailure
   | { readonly kind: "pieces-on-old-names"; readonly pieces: readonly PieceOnOldNames[] }
+  | { readonly kind: "pieces-on-old-entry"; readonly pieceRoots: readonly string[] }
   | { readonly kind: "tool-failed"; readonly detail: string }
   | { readonly kind: "plugin-conflict"; readonly detail: string }
   | { readonly kind: "team-config-unloadable"; readonly detail: string }
@@ -32,3 +42,5 @@ export type RunnerFailure =
       readonly location: string;
       readonly installRoot: string;
     };
+
+export type RunnerFailures = readonly [RunnerFailure, ...RunnerFailure[]];

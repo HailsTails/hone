@@ -5,6 +5,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
+import { DEPENDENCY_SECTIONS } from "../../runner/pieces/dependency-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
@@ -14,6 +15,7 @@ import { check } from "./version-selector.ts";
 
 const MANIFEST = repoPathSchema.parse("packages/orders/package.json");
 const WORKFLOW = repoPathSchema.parse(".github/workflows/ci.yml");
+const WORKSPACE = repoPathSchema.parse("pnpm-workspace.yaml");
 const ADDRESS = "floating-version#version-selector";
 const BINDING: CheckBinding = {
   address: ADDRESS,
@@ -21,7 +23,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/floating-version/version-selector",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "version-selector.ts" },
 };
@@ -68,6 +70,33 @@ describe("version-selector", () => {
       source:
         '{"devDependencies":{"local":"file:../local","link":"link:../tool","workspace":"workspace:*","git":"git+https://example.test/tool#0123456789abcdef0123456789abcdef01234567","preview":"v1.2.3-rc.1+build","equal":"=1.2.3"}}',
       expected: [],
+    },
+    {
+      name: "passes default and named catalog references in package manifests",
+      file: MANIFEST,
+      source:
+        '{"private":true,"dependencies":{"default-tool":"catalog:","named-tool":"catalog:tools"}}',
+      expected: [],
+    },
+    {
+      name: "reports floating catalog declarations in both catalog forms",
+      file: WORKSPACE,
+      source:
+        "catalog:\n  fixed: 1.2.3\n  moving: ^1.2.3\ncatalogs:\n  tools:\n    fixed: 4.5.6\n    moving: latest\n",
+      expected: [
+        {
+          file: WORKSPACE,
+          check: ADDRESS,
+          anchor: { line: 3, column: 2 },
+          snippet: "moving: ^1.2.3",
+        },
+        {
+          file: WORKSPACE,
+          check: ADDRESS,
+          anchor: { line: 7, column: 4 },
+          snippet: "moving: latest",
+        },
+      ],
     },
     {
       name: "passes peer ranges",
@@ -128,7 +157,7 @@ describe("version-selector", () => {
     },
   ])("$name", ({ file, source, expected }) => {
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -161,4 +190,51 @@ describe("version-selector", () => {
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual(expected);
   });
+
+  it.each(DEPENDENCY_SECTIONS)(
+    "reports a floating version in %s of a private package",
+    (section) => {
+      const source = `{\n  "private": true,\n  "${section}": {\n    "some-tool": "^1.2.3"\n  }\n}`;
+      assert(loadedParse.outcome === "ok");
+      const prepared = check.createPreparedCheck({
+        bindings: [BINDING],
+        repository: {
+          files: [MANIFEST],
+          readPresence: () => "present",
+          disk: textsDisk({ root: "/repo", texts: {} }),
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: loadedParse.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const observed = observeWalkerFile({
+        file: { file: MANIFEST, readText: () => ({ outcome: "ok", value: source }) },
+        pieces: [
+          {
+            modulePath: "/install/walker/floating-version/version-selector/version-selector.ts",
+            bindings: [BINDING],
+            check: prepared.value,
+          },
+        ],
+        parse: loadedParse.value,
+        escapes: [],
+      });
+
+      assert(observed.outcome === "ok");
+      expect(observed.value.hits).toEqual([
+        {
+          file: MANIFEST,
+          check: ADDRESS,
+          anchor: { line: 4, column: 4 },
+          snippet: '"some-tool": "^1.2.3"',
+        },
+      ]);
+    },
+  );
 });

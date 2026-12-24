@@ -1,15 +1,14 @@
 import type { AnchorKind } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { SpecificEditions } from "../language-layer/specifics.ts";
+import { SPECIFICS, type Specific, type SpecificEditions } from "../language-layer/specifics.ts";
 import type { CheckScope } from "../rule-set/authored-rule-set-types.ts";
 import { type CheckOptionBinding, resolveCheckOptions } from "../rule-set/check-options.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import { mapEditionToReach } from "../rule-set/edition-reach.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
+import type { CheckSettingValues } from "../settings/clause-settings/check-setting-values.ts";
 import type { ConventionKey } from "../settings/conventions.ts";
-import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
-
-export type CheckSettingValues = Readonly<Record<string, ReadonlyJsonValue>>;
 
 type CheckBindingFields = {
   readonly address: CheckAddressText;
@@ -19,7 +18,7 @@ type CheckBindingFields = {
   readonly forms?: Readonly<Record<string, CheckAddressText>>;
   readonly conventions?: readonly ConventionKey[];
   readonly scope?: CheckScope;
-  readonly checkSettings: CheckSettingValues;
+  readonly settingValues: CheckSettingValues;
   readonly edition: Edition;
   readonly findingSpecificsFrom?: SpecificEditions;
 };
@@ -53,3 +52,14 @@ export const bindCheck = (
     ? { ...fields, engine }
     : { ...fields, ...resolveCheckOptions(request), engine };
 };
+
+export const listReportedSpecifics = (request: {
+  readonly binding: Pick<CheckBindingFields, "edition" | "findingSpecificsFrom">;
+}): readonly Specific[] =>
+  SPECIFICS.filter((specific) => {
+    const introducedIn = request.binding.findingSpecificsFrom?.[specific];
+    return (
+      introducedIn !== undefined &&
+      mapEditionToReach({ edition: request.binding.edition, introducedIn }) === "reached"
+    );
+  });

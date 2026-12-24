@@ -1,11 +1,10 @@
+import { compareCodeUnits } from "../../code-unit-order.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
-import { codePointOrder } from "../code-point-order.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
-import type { ClauseChecks } from "./clause-checks.ts";
 import {
   type BaseSelection,
   type ConfinedAtBase,
@@ -13,7 +12,6 @@ import {
   mapConfinedToPackages,
 } from "./confined-at-base.ts";
 import {
-  type AuthorisedClauseCheck,
   type CarriedEntry,
   type MappedRecords,
   createMappedRecords,
@@ -21,12 +19,13 @@ import {
   type RecordInput,
 } from "./records-mapping.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
+import type { HeldVersionOneContent } from "./version-one-clauses.ts";
 
 export type BaseEntryRequest = {
   readonly recordsFolder: RepoPath;
   readonly selection: BaseSelection;
   readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
+  readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
 };
 
 export type BaseEntryStanding =
@@ -72,7 +71,7 @@ export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntrySta
   const mapped = createMappedRecords({
     recordsFolder: request.recordsFolder,
     inputs: [request.input],
-    clauseChecks: request.clauseChecks,
+    versionOne: request.versionOne,
     confinedOutsideDependencies: mapConfinedToPackages({ confined }),
   });
   return mapMappedRecordsToBaseEntryStanding({
@@ -95,7 +94,7 @@ export const mapStandingsToHeldDocuments = (request: {
   );
   const files: readonly RepoPath[] = [...new Set(held.map(({ file }) => file))];
   return files
-    .toSorted((left, right) => codePointOrder({ left, right }))
+    .toSorted((left, right) => compareCodeUnits({ left, right }))
     .map((file) => ({
       file,
       version: RECORDS_VERSION,
@@ -110,20 +109,20 @@ export const createBaseStandingRecords = (request: {
   readonly inputs: readonly BaseEntryRequest["input"][];
   readonly unreadable: readonly ReadonlyJsonValue[];
   readonly carveOuts: readonly CarriedCarveOut[];
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
+  readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
 }): RecordsAtRevision => {
   const { base } = request;
   const debt = createCarriedDebtAtBase({
     recordsFolder: request.recordsFolder,
     carveOuts: request.carveOuts,
-    clauseChecks: request.clauseChecks,
+    versionOne: request.versionOne,
   });
   const standings = request.inputs.map((input) =>
     createBaseEntryStanding({
       recordsFolder: request.recordsFolder,
       selection: request.selection,
       input,
-      clauseChecks: request.clauseChecks,
+      versionOne: request.versionOne,
     }),
   );
   const heldAtBase = new Set(base.documents.map(({ file }) => file));

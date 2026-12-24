@@ -5,8 +5,9 @@ import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
-import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseIndex, readClauseEntry } from "../../../domain/rule-set/clause-address.ts";
+import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
@@ -15,9 +16,15 @@ import {
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
+import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
+import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
-import type { VersionOneProjectionPort } from "../../ports/upgrade/version-one-projection-port.ts";
+import type {
+  ClauseRuleId,
+  VersionOneProjectionPort,
+  VersionTwoImports,
+} from "../../ports/upgrade/version-one-projection-port.ts";
 import { readCheckedTree } from "../../run/checked-tree-of.ts";
 import { createFoundTreeCheckReach } from "../found-tree/found-tree-reach.ts";
 import {
@@ -32,19 +39,14 @@ import {
 } from "./named-version-one-engine-pass.ts";
 import type { VersionOneCheckInput } from "./version-one-check-input.ts";
 import { createVersionOneNames } from "./version-one-observations.ts";
-import { versionOneProofReportOf } from "./version-one-proof-report.ts";
+import { createVersionOneProofReport } from "./version-one-proof-report.ts";
 
 type BeforeInput = Pick<
   NamedVersionOnePassRequest,
-  | "sources"
-  | "readPiece"
-  | "selection"
-  | "catalogues"
-  | "loadFailureDetail"
-  | "measureVersionOne"
-  | "engine"
+  "sources" | "readPiece" | "selection" | "versionOne" | "measureVersionOne" | "engine"
 > & {
   readonly check: VersionOneCheckInput;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly projection: VersionOneProjectionPort;
   readonly projectionFile: RepoPath;
 };
@@ -85,10 +87,23 @@ const projectRequestOf = (request: {
   };
 };
 
-const validationFailed = (detail: string): Result<never, EnginePassFailure> => ({
-  outcome: "failed",
-  error: { kind: "version-one-run-failed", detail },
-});
+export const mapClauseRuleIdsToCheckRules = (request: {
+  readonly checks: readonly (readonly [CheckAddressText, ClauseAddress])[];
+  readonly clauseRuleIds: readonly ClauseRuleId[];
+}): Result<readonly (readonly [CheckAddressText, string])[], EnginePassFailure> => {
+  const clauseRuleIds = createClauseIndex({
+    entries: request.clauseRuleIds.map(({ clause, ruleId }) => [clause, ruleId]),
+  });
+  return everyOk({
+    entries: request.checks,
+    resolve: ([check, clause]): Result<readonly [CheckAddressText, string], EnginePassFailure> => {
+      const id = readClauseEntry({ index: clauseRuleIds, clause });
+      return id === undefined
+        ? { outcome: "failed", error: { kind: "check-without-projected-rule", check } }
+        : { outcome: "ok", value: [check, id] };
+    },
+  });
+};
 
 const createCheckedProjection = async (
   request: BeforeInput & { readonly ready: Ready; readonly records: readonly ExceptionRecord[] },
@@ -97,25 +112,22 @@ const createCheckedProjection = async (
   if (projection.clauses.length === 0) return { outcome: "ok", value: undefined };
   const inspected = await request.projection.inspect(projection);
   if (inspected.outcome === "failed") {
-    return validationFailed(
-      request.loadFailureDetail({
-        failure: { kind: "runner-failed", mechanism: ESLINT, failure: inspected.error },
-      }),
-    );
+    return {
+      outcome: "failed",
+      error: {
+        kind: "version-one-unloaded",
+        failure: { kind: "runner-failed", mechanism: ESLINT, failures: inspected.error },
+      },
+    };
   }
   const names = createVersionOneNames({
     selected: request.ready.selected.selection.selected,
-    catalogues: request.catalogues,
+    versionOne: request.versionOne,
   });
   if (names.outcome === "failed") return names;
-  const rules = everyOk({
-    entries: [...(names.value.get(ESLINT) ?? [])],
-    resolve: ([check, clause]): Result<readonly [CheckAddressText, string], EnginePassFailure> => {
-      const id = inspected.value.ruleIds.get(clauseAddressText({ address: clause }));
-      return id === undefined
-        ? validationFailed(`the version one projection names no rule for ${check}`)
-        : { outcome: "ok", value: [check, id] };
-    },
+  const rules = mapClauseRuleIdsToCheckRules({
+    checks: [...(names.value.get(ESLINT) ?? [])],
+    clauseRuleIds: inspected.value.clauseRuleIds,
   });
   if (rules.outcome === "failed") return rules;
   return {
@@ -129,19 +141,18 @@ const createCheckedProjection = async (
   };
 };
 
-const namedPassOf = (request: BeforeInput & { readonly ready: Ready }): EnginePass =>
+const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): EnginePass =>
   createNamedVersionOneEnginePass({
     ...request.check,
     measureVersionOne: request.measureVersionOne,
     engine: request.engine,
     selected: request.ready.selected.selection.selected,
     selection: request.selection,
-    catalogues: request.catalogues,
+    versionOne: request.versionOne,
     tree: request.ready.tree,
     sources: request.sources,
     readPiece: request.readPiece,
     settingsPath: SETTINGS_FILE_NAME,
-    loadFailureDetail: request.loadFailureDetail,
     checkProjection: ({ records }) => createCheckedProjection({ ...request, records }),
   });
 
@@ -153,13 +164,13 @@ type ProjectionImports = {
 
 export type UpgradeBefore = {
   readonly enginePass: EnginePass;
-  readonly report: () => Promise<Result<CheckReport, LoadFailure>>;
+  readonly report: () => Promise<Result<CheckReport, VersionOneProofFailure>>;
   readonly prepareProjections: (
     records: readonly ExceptionRecord[],
   ) => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
   readonly mapProjectionImports: (
     request: ProjectionImports,
-  ) => Promise<Result<string, LoadFailure>>;
+  ) => Promise<Result<VersionTwoImports, LoadFailure>>;
 };
 
 type ReadBefore = {
@@ -167,14 +178,14 @@ type ReadBefore = {
   readonly readReady: () => Result<Ready, LoadFailure>;
 };
 
-const mapRunnerFailureToLoadFailure = <Value>(request: {
-  readonly projected: Result<Value, RunnerFailure>;
+const mapRunnerFailuresToLoadFailure = <Value>(request: {
+  readonly projected: Result<Value, RunnerFailures>;
 }): Result<Value, LoadFailure> => {
   const { projected } = request;
   if (projected.outcome === "ok") return projected;
   return {
     outcome: "failed",
-    error: { kind: "runner-failed", mechanism: ESLINT, failure: projected.error },
+    error: { kind: "runner-failed", mechanism: ESLINT, failures: projected.error },
   };
 };
 
@@ -182,22 +193,29 @@ const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass 
   findingsFor: (given) => {
     const ready = readReady();
     return ready.outcome === "failed"
-      ? Promise.resolve(validationFailed(request.loadFailureDetail({ failure: ready.error })))
-      : namedPassOf({ ...request, ready: ready.value }).findingsFor(given);
+      ? Promise.resolve({
+          outcome: "failed",
+          error: { kind: "version-one-unloaded", failure: ready.error },
+        })
+      : createNamedPass({ ...request, ready: ready.value }).findingsFor(given);
   },
 });
 
 const createProofReport = async ({
   request,
   readReady,
-}: ReadBefore): Promise<Result<CheckReport, LoadFailure>> => {
+}: ReadBefore): Promise<Result<CheckReport, VersionOneProofFailure>> => {
   const ready = readReady();
-  if (ready.outcome === "failed") return ready;
-  const pass = namedPassOf({ ...request, ready: ready.value });
+  if (ready.outcome === "failed") {
+    return { outcome: "failed", error: { kind: "load-failed", failure: ready.error } };
+  }
+  const pass = createNamedPass({ ...request, ready: ready.value });
   const { check } = request;
   const reach = createFoundTreeCheckReach(request);
   const entries = reach.exceptions.read();
-  if (entries.outcome === "failed") return entries;
+  if (entries.outcome === "failed") {
+    return { outcome: "failed", error: { kind: "load-failed", failure: entries.error } };
+  }
   const selection = ready.value.selected;
   const exceptionBaseline = createExceptionBaseline({
     reach: { ...reach, repoRoot: check.repoRoot },
@@ -212,7 +230,7 @@ const createProofReport = async ({
   });
   const records = exceptions.records;
   const touched = createUpgradeTouchedSet({ assessment: check.assessment });
-  return versionOneProofReportOf({
+  return createVersionOneProofReport({
     selection,
     exceptions,
     touched,
@@ -234,12 +252,12 @@ const createProjectionWrites = async (
   });
   if (projection.clauses.length === 0) return { outcome: "ok", value: [] };
   const prepared = await before.request.projection.prepare(projection);
-  return mapRunnerFailureToLoadFailure({ projected: prepared });
+  return mapRunnerFailuresToLoadFailure({ projected: prepared });
 };
 
 const mapProjectionImportsToVersionTwo = async (
   before: ReadBefore & ProjectionImports,
-): Promise<Result<string, LoadFailure>> => {
+): Promise<Result<VersionTwoImports, LoadFailure>> => {
   const ready = before.readReady();
   if (ready.outcome === "failed") return ready;
   const mapped = await before.request.projection.mapImportsToVersionTwo({
@@ -251,7 +269,7 @@ const mapProjectionImportsToVersionTwo = async (
     file: before.file,
     text: before.text,
   });
-  return mapRunnerFailureToLoadFailure({ projected: mapped });
+  return mapRunnerFailuresToLoadFailure({ projected: mapped });
 };
 
 export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {

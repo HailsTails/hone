@@ -1,15 +1,17 @@
+import { createOutermostFolders } from "../repository/outermost-folders.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import { isRepoPath } from "../repository/repo-path.ts";
-import { SETTINGS_FILE_NAME } from "./settings-file.ts";
-
-const NESTED_SETTINGS_FILE = `/${SETTINGS_FILE_NAME}`;
+import type { SettingsFileName } from "./settings-file.ts";
 
 export const createNestedRepositories = (request: {
   readonly tracked: readonly RepoPath[];
+  readonly settingsFile: SettingsFileName;
 }): readonly RepoPath[] => {
-  const folders = request.tracked
-    .filter((path) => path.endsWith(NESTED_SETTINGS_FILE))
-    .map((path) => path.slice(0, -NESTED_SETTINGS_FILE.length))
-    .filter(isRepoPath);
-  return folders.filter((folder) => folders.every((outer) => !folder.startsWith(`${outer}/`)));
+  const nestedSettingsFile = `/${request.settingsFile}`;
+  return createOutermostFolders({
+    folders: request.tracked
+      .filter((path) => path.endsWith(nestedSettingsFile))
+      .map((path) => path.slice(0, -nestedSettingsFile.length))
+      .filter(isRepoPath),
+  });
 };

@@ -10,8 +10,6 @@ import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
   countFindingsByCheck,
   RUN_SECTION_NAMES,
-  type RunSectionName,
-  type RunSectionRole,
   runSectionRoleOf,
   runVerdictOf,
   summariseRunFailures,
@@ -135,18 +133,18 @@ describe("RUN_SECTION_NAMES", () => {
       "paid",
       "refused",
       "unmeasured",
-      "projection-problems",
       "assessment",
       "settings-notes",
       "record-notes",
       "carried",
       "symptoms",
+      "projection-problems",
     ]);
   });
 });
 
 describe("runSectionRoleOf", () => {
-  it.each<{ readonly section: RunSectionName; readonly role: RunSectionRole }>([
+  it.each([
     { section: "findings", role: "failing" },
     { section: "nested-repositories", role: "informational" },
     { section: "fixtures", role: "informational" },
@@ -160,7 +158,7 @@ describe("runSectionRoleOf", () => {
     { section: "record-notes", role: "informational" },
     { section: "carried", role: "informational" },
     { section: "symptoms", role: "guidance" },
-  ])("gives $section the role $role", ({ section, role }) => {
+  ] as const)("gives $section the role $role", ({ section, role }) => {
     const runSectionRole = runSectionRoleOf({ section });
 
     expect(runSectionRole).toBe(role);

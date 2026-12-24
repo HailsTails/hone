@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { InstallForm } from "../../../node/modules/install-layout.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
 import {
+  createGatheredFailures,
   loadedPeer,
   supportedRange,
   type ToolchainRequirement,
@@ -52,6 +53,93 @@ const createPeerRequest = (request: {
   location: request.location,
   load: () => Promise.resolve({ version: request.version }),
   versionOf: (peer: { readonly version: string }) => peer.version,
+});
+
+describe("createGatheredFailures", () => {
+  it("gives a shadowed plugin and the missing eslint and parser together, the missing peers merged into one entry ahead of it", () => {
+    const failures = [
+      {
+        kind: "toolchain-shadowed",
+        packageName: "@typescript-eslint/eslint-plugin",
+        location: "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        installRoot: INSTALL_ROOT,
+      },
+      {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.28.0",
+            found: { state: "not-installed" },
+          },
+        ],
+      },
+      {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/parser",
+            peer: "optional",
+            supported: "^8.58.0",
+            found: { state: "installed", version: "7.0.0" },
+          },
+        ],
+      },
+    ] as const;
+
+    const gathered = createGatheredFailures({ failures });
+
+    expect(gathered).toEqual([
+      {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.28.0",
+            found: { state: "not-installed" },
+          },
+          {
+            packageName: "@typescript-eslint/parser",
+            peer: "optional",
+            supported: "^8.58.0",
+            found: { state: "installed", version: "7.0.0" },
+          },
+        ],
+      },
+      {
+        kind: "toolchain-shadowed",
+        packageName: "@typescript-eslint/eslint-plugin",
+        location: "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        installRoot: INSTALL_ROOT,
+      },
+    ]);
+  });
+
+  it("gives every failure in its order when no peer is unavailable", () => {
+    const failures = [
+      { kind: "tool-failed", detail: "the boundary could not be read" },
+      {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+        installRoot: INSTALL_ROOT,
+      },
+    ] as const;
+
+    const gathered = createGatheredFailures({ failures });
+
+    expect(gathered).toEqual([
+      { kind: "tool-failed", detail: "the boundary could not be read" },
+      {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+        installRoot: INSTALL_ROOT,
+      },
+    ]);
+  });
 });
 
 describe("supportedRange", () => {
@@ -134,7 +222,7 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -162,7 +250,7 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: "unloadable: [object Object]",
+            found: { state: "unloadable", detail: "[object Object]" },
           },
         ],
       },
@@ -198,7 +286,7 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: "unloadable: node:eslint (the text is not a file: URL)",
+            found: { state: "unloadable", detail: "node:eslint (the text is not a file: URL)" },
           },
         ],
       },
@@ -252,7 +340,15 @@ describe("loadedPeer", () => {
 
     const found = await loadedPeer(request);
 
-    expect(found).toMatchObject({ outcome: "failed", error: { kind: "toolchain-shadowed" } });
+    expect(found).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: "C:\\repo\\tools\\hone\\node_modules\\eslint\\lib\\api.js",
+        installRoot: "C:\\repo\\tools\\hone",
+      },
+    });
   });
 
   it("does not take a sibling folder sharing the install's name as a prefix for the install", async () => {
@@ -265,7 +361,7 @@ describe("loadedPeer", () => {
 
     const found = await loadedPeer(request);
 
-    expect(found).toMatchObject({ outcome: "ok" });
+    expect(found).toEqual({ outcome: "ok", value: { version: "10.11.0" } });
   });
 
   it("names the installed version when it is outside the supported range", async () => {
@@ -282,7 +378,7 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: "8.57.1",
+            found: { state: "installed", version: "8.57.1" },
           },
         ],
       },
@@ -298,11 +394,18 @@ describe("loadedPeer", () => {
 
     const found = await loadedPeer({ ...request, load });
 
-    expect(found).toMatchObject({
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-unavailable",
-        peers: [{ found: "unloadable: [object Object]" }],
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.28.0 || ^10.0.0",
+            found: { state: "unloadable", detail: "[object Object]" },
+          },
+        ],
       },
     });
   });
@@ -314,9 +417,19 @@ describe("loadedPeer", () => {
 
     const found = await loadedPeer({ ...request, versionOf });
 
-    expect(found).toMatchObject({
+    expect(found).toEqual({
       outcome: "failed",
-      error: { peers: [{ found: "unloadable: no version export" }] },
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.28.0 || ^10.0.0",
+            found: { state: "unloadable", detail: "no version export" },
+          },
+        ],
+      },
     });
   });
 });

@@ -8,7 +8,6 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
@@ -34,7 +33,7 @@ const SETTINGS: VersionTwoSettingsFile = {
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [],
     },
     declared: [],
   },
@@ -84,7 +83,13 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
   moduleUrl: "file:///install/src/hone.ts",
 };
 
-const UNUSED_SETTINGS_FORMAT = { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() };
+const UNUSED_SETTINGS_FORMAT = {
+  fileOf: vi.fn(),
+  mapSettingsToDocument: vi.fn(),
+  mapDocumentToText: vi.fn(),
+  readLayersObjectForm: vi.fn(),
+  mapLayersToDocument: vi.fn(),
+};
 
 const NOTHING_CATALOGUED: SymptomCatalogue = {
   principles: [],
@@ -100,40 +105,41 @@ const NOTHING_CATALOGUED: SymptomCatalogue = {
 
 describe("planProjectionEntries", () => {
   it("preserves writes and removal alongside the replacement configuration", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.mjs", "hone.eslint.d.mts", "hone.eslint.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, declaration, removed] = paths.value;
+    const projection = createRepoPath("hone.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const declaration = createRepoPath("hone.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const removed = createRepoPath("hone.eslint.ts");
+    assert(removed.outcome === "ok");
 
     const planned = planProjectionEntries([
-      { kind: "write", file: projection, text: "export default [];" },
-      { kind: "write", file: declaration, text: "export {};" },
-      { kind: "remove", file: removed },
+      { kind: "write", file: projection.value, text: "export default [];" },
+      { kind: "write", file: declaration.value, text: "export {};" },
+      { kind: "remove", file: removed.value },
     ]);
 
     expect(planned).toEqual({
       entries: [
-        { kind: "write", file: projection, text: "export default [];" },
-        { kind: "write", file: declaration, text: "export {};" },
+        { kind: "write", file: projection.value, text: "export default [];" },
+        { kind: "write", file: declaration.value, text: "export {};" },
         { kind: "remove", file: "hone.eslint.ts" },
       ],
-      projections: [{ file: projection, text: "export default [];" }],
+      projections: [{ file: projection.value, text: "export default [];" }],
     });
   });
 });
 
 describe("createPlannedProjection", () => {
   it("fails with the load failure itself when the tool's own symptom catalogue cannot be read", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const command = EMPTY_REPOSITORY_COMMAND;
     const plan = createPlannedProjection({
       command,
-      repoRoot: repoRoot,
-      installRoot: installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({ outcome: "ok", value: { held: "none" } }),
@@ -163,14 +169,15 @@ describe("createPlannedProjection", () => {
   });
 
   it("fails naming the symptom a check names and no catalogue holds, and loads no engine", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const load = vi.fn();
     const plan = createPlannedProjection({
       command: EMPTY_REPOSITORY_COMMAND,
-      repoRoot: repoRoot,
-      installRoot: installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({
@@ -218,18 +225,17 @@ describe("createPlannedProjection", () => {
   });
 
   it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["src/testdata", "src/testdata/order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [testdataFolder, orderFixture] = paths.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const testdataFolder = createRepoPath("src/testdata");
+    assert(testdataFolder.outcome === "ok");
+    const orderFixture = createRepoPath("src/testdata/order.ts");
+    assert(orderFixture.outcome === "ok");
     const settings: VersionTwoSettingsFile = {
       ...SETTINGS,
-      eslintConfigRoots: [testdataFolder],
+      eslintConfigRoots: [testdataFolder.value],
       conventions: {
         conventions: { ...SETTINGS.conventions.conventions, fixtures: ["testdata"] },
         declared: ["fixtures"],
@@ -241,11 +247,11 @@ describe("createPlannedProjection", () => {
         fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
         git: {
           ...EMPTY_REPOSITORY_COMMAND.git,
-          trackedPaths: () => ({ outcome: "ok", value: [orderFixture] }),
+          trackedPaths: () => ({ outcome: "ok", value: [orderFixture.value] }),
         },
       },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: {
         recordsReadingOf: () => ({
@@ -278,7 +284,7 @@ describe("createPlannedProjection", () => {
         kind: "projection-failed",
         failure: {
           context: "shared",
-          failure: { kind: "config-root-untracked", root: testdataFolder },
+          failure: { kind: "config-root-untracked", root: testdataFolder.value },
         },
       },
     });

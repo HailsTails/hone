@@ -22,6 +22,11 @@ export type MeasuredBaseline = Extract<ExceptionBaseline, { readonly measured: "
 
 export type JudgedEvidence = { readonly whyChain?: unknown; readonly provenance?: unknown };
 
+export const EVIDENCE_FIELDS = {
+  whyChain: "whyChain",
+  provenance: "provenance",
+} satisfies { readonly [Field in keyof JudgedEvidence]-?: Field };
+
 const evidenceJudgedBy = (request: { readonly evidence: JudgedEvidence }): "itself" | "the-base" =>
   (
     request.evidence.whyChain === undefined

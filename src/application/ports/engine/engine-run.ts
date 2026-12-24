@@ -16,7 +16,7 @@ import type {
   EngineInstructions,
 } from "../../../domain/runner/checks-run-report.ts";
 import type { UnprojectedFolderReport } from "../../../domain/runner/mechanism-run.ts";
-import type { ProjectionState } from "../../../domain/runner/runner-result-types.ts";
+import type { StaleProjectionState } from "../../../domain/runner/runner-result-types.ts";
 import type { GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../../domain/settings/eslint-config-lookup.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
@@ -55,7 +55,7 @@ export type NamedEngineProjection =
   | { readonly projection: "current" }
   | { readonly projection: "current-with-file"; readonly projectionFile: RepoPath }
   | {
-      readonly projection: Exclude<ProjectionState, "current" | "not-included">;
+      readonly projection: StaleProjectionState;
       readonly projectionFile: RepoPath;
     }
   | {
@@ -79,7 +79,6 @@ export type NamedEngineRun = NamedEngineProjection & {
   readonly coverableKinds: readonly BoundCheckException["kind"][];
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
   readonly slices: readonly ChecksProjectionProblem[];
-  readonly nestedConfigurations: readonly RepoPath[];
   readonly unprojectedFolders: readonly UnprojectedFolderReport[];
   readonly hits: readonly BoundCheckHit[];
   readonly nativeExceptions: readonly BoundCheckException[];

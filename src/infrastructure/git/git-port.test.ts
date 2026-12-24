@@ -33,6 +33,12 @@ const EXITED_WITH_LISTING = {
   stderr: "",
 } satisfies GitRun;
 
+const GIT_EXECUTION = {
+  file: "git",
+  maxBuffer: 256 * 1024 * 1024,
+  environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+};
+
 const EXITED_EMPTY = { outcome: "exited", status: 0, stdout: "", stderr: "" } satisfies GitRun;
 
 const EXITED_NOT_A_REPOSITORY = {
@@ -54,17 +60,37 @@ describe("the pre-push Git boundary", () => {
   const update = `refs/heads/topic ${head} refs/heads/topic ${absent}\n`;
 
   it("asks for the remote default branch as the base for multiple updates of the same detached HEAD", () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const repoRoot = createAbsoluteRoot("/repo/pkg");
     assert(repoRoot.outcome === "ok");
     const spawn = vi
       .fn<GitSpawn>()
-      .mockReturnValueOnce({
-        ...EXITED_EMPTY,
-        stdout: `${head}\n`,
-      })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0" })
       .mockReturnValueOnce(EXITED_EMPTY);
     const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const readHead = {
+      ...GIT_EXECUTION,
+      arguments: ["-C", "/repo/pkg", "rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
+    };
+    const readIndex = {
+      ...GIT_EXECUTION,
+      arguments: ["-C", "/repo/pkg", "ls-files", "-v", "-z"],
+    };
+    const diffPushedTree = {
+      ...GIT_EXECUTION,
+      arguments: [
+        "-C",
+        "/repo/pkg",
+        "diff",
+        "--name-only",
+        "--relative",
+        "-z",
+        "--end-of-options",
+        head,
+        "--",
+      ],
+    };
 
     const resolved = git.resolveScope({
       repoRoot: repoRoot.value,
@@ -73,43 +99,8 @@ describe("the pre-push Git boundary", () => {
     });
 
     expect({ resolved, asked: spawn.mock.calls }).toEqual({
-      resolved: {
-        outcome: "ok",
-        value: { kind: "check" },
-      },
-      asked: [
-        [
-          {
-            file: "git",
-            arguments: [
-              "-C",
-              "/repo",
-              "rev-parse",
-              "--verify",
-              "--end-of-options",
-              "HEAD^{commit}",
-            ],
-            maxBuffer: 256 * 1024 * 1024,
-            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-          },
-        ],
-        [
-          {
-            file: "git",
-            arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
-            maxBuffer: 256 * 1024 * 1024,
-            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-          },
-        ],
-        [
-          {
-            file: "git",
-            arguments: ["-C", "/repo", "diff", "--name-only", "-z", "--end-of-options", head, "--"],
-            maxBuffer: 256 * 1024 * 1024,
-            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-          },
-        ],
-      ],
+      resolved: { outcome: "ok", value: { kind: "check" } },
+      asked: [[readHead], [readIndex], [diffPushedTree]],
     });
   });
 
@@ -124,7 +115,7 @@ describe("the pre-push Git boundary", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { detail: expect.stringContaining("pre-push input") },
+      error: { kind: "pushed-refs-unreadable" },
     });
     expect(spawn).not.toHaveBeenCalled();
   });
@@ -161,18 +152,82 @@ describe("the pre-push Git boundary", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { detail: expect.stringContaining("Check out the commit being pushed") },
+      error: { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
     });
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses to rely on a diff that would skip an assume-unchanged file", () => {
+  it.each([
+    { entry: "h src/hidden file.ts", kind: "tracked-file-assumed-unchanged" },
+    { entry: "S src/hidden file.ts", kind: "tracked-file-skipped" },
+    { entry: "s src/hidden file.ts", kind: "tracked-file-skipped" },
+  ])(
+    "refuses to rely on a diff that leaves out a file git does not check, $entry: $kind",
+    ({ entry, kind }) => {
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const spawn = vi
+        .fn<GitSpawn>()
+        .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+        .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `H src/checked.ts\0${entry}\0` });
+      const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+      const resolved = git.resolveScope({
+        repoRoot: repoRoot.value,
+        remote: "origin",
+        updates: update,
+      });
+
+      expect(resolved).toEqual({
+        outcome: "failed",
+        error: { kind, file: "src/hidden file.ts" },
+      });
+      expect(spawn).toHaveBeenLastCalledWith({
+        ...GIT_EXECUTION,
+        arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
+      });
+    },
+  );
+
+  it("refuses tracked files that differ from the pushed commit", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0h src/hidden file.ts\0" });
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0" })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/checked.ts\0" });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({
+      repoRoot: repoRoot.value,
+      remote: "origin",
+      updates: update,
+    });
+
+    expect(resolved).toEqual({ outcome: "failed", error: { kind: "tracked-files-changed" } });
+  });
+
+  it("refuses updates that aren't what git gives its pre-push hook, without asking git", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>();
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({
+      repoRoot: repoRoot.value,
+      remote: "origin",
+      updates: "refs/heads/topic\n",
+    });
+
+    expect(resolved).toEqual({ outcome: "failed", error: { kind: "pushed-refs-unreadable" } });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("gives git's own failure when HEAD cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValueOnce(ERRORED_ON_BUFFER);
     const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
 
     const resolved = git.resolveScope({
@@ -183,13 +238,11 @@ describe("the pre-push Git boundary", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { detail: expect.stringContaining('"src/hidden file.ts" assume-unchanged') },
-    });
-    expect(spawn).toHaveBeenLastCalledWith({
-      file: "git",
-      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-      maxBuffer: 268435456,
-      arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
+      error: {
+        kind: "git-failed",
+        command: "git -C /repo rev-parse --verify --end-of-options HEAD^{commit}",
+        detail: "spawnSync git ENOBUFS",
+      },
     });
   });
 });
@@ -357,9 +410,7 @@ describe("createGitPort trackedPaths", () => {
     gitOver(spawn).trackedPaths({ repoRoot: repoRoot.value });
 
     expect(spawn).toHaveBeenCalledWith({
-      file: "git",
-      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-      maxBuffer: 268435456,
+      ...GIT_EXECUTION,
       arguments: ["-C", "/repo", "ls-files", "-z"],
     });
   });
@@ -372,9 +423,7 @@ describe("createGitPort trackedPaths", () => {
     gitOver(spawn).trackedPaths({ repoRoot: repoRoot.value });
 
     expect(spawn).toHaveBeenCalledWith({
-      file: "git",
-      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-      maxBuffer: 268435456,
+      ...GIT_EXECUTION,
       arguments: ["-C", "/repo", "ls-files", "-z"],
     });
   });
@@ -579,9 +628,15 @@ describe("createGitPort changedSince", () => {
       since: sinceCommit.value,
     });
 
-    assert(changedListing.outcome === "failed");
-    expect(changedListing.error.kind).toBe("git-failed");
-    expect(changedListing.error.detail).toBe("fatal: not a git repository");
+    expect(changedListing).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo diff --name-only --relative -z --end-of-options cccccccccccccccccccccccccccccccccccccccc..HEAD",
+        detail: "fatal: not a git repository",
+      },
+    });
   });
 
   it("fails without returning a successful prefix when the untracked operation cannot complete", () => {
@@ -911,9 +966,7 @@ describe("createGitTreePort pathsAt", () => {
       calls: [
         [
           {
-            file: "git",
-            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-            maxBuffer: 268435456,
+            ...GIT_EXECUTION,
             arguments: [
               "-C",
               "/repo",
@@ -944,9 +997,7 @@ describe("createGitTreePort pathsAt", () => {
     });
 
     expect(treeSpawn).toHaveBeenCalledWith({
-      file: "git",
-      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-      maxBuffer: 268435456,
+      ...GIT_EXECUTION,
       arguments: [
         "-C",
         "/repo",
@@ -1003,9 +1054,7 @@ describe("createGitHistoryPort mergedTags", () => {
 
     expect(tags).toEqual({ outcome: "ok", value: ["v0.1.0-pre.1", "v0.1.0-pre.2"] });
     expect(spawn).toHaveBeenCalledWith({
-      file: "git",
-      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-      maxBuffer: 268435456,
+      ...GIT_EXECUTION,
       arguments: ["-C", "/repo", "tag", "--list", "--merged", "HEAD", "v*"],
     });
   });
@@ -1057,9 +1106,7 @@ describe("createGitHistoryPort commitsAfter", () => {
       ],
     });
     expect(spawn).toHaveBeenCalledWith({
-      file: "git",
-      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-      maxBuffer: 268435456,
+      ...GIT_EXECUTION,
       arguments: [
         "-C",
         "/repo",

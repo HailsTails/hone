@@ -10,7 +10,6 @@ import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ImportsRewrittenOf,
   CreateItemFileTexts,
@@ -40,17 +39,11 @@ const UNREAD_PLAN_INPUTS = {
   importsRewrittenOf: importsRewritten,
 } satisfies Omit<TeamLayoutPlanRequest, "layouts">;
 
-const LAYOUT_ADDRESSES = ["acme/ACME-1#console-calls", "acme/ACME-1#draft-calls"] as const;
-
-const CATALOGUE_NAMES = ["direct-console", "console-calls", "draft-calls"] as const;
-
 const LAYOUT_FILE_PATHS = [
   "acme/version-two-names.json",
   "acme/rules/ACME-1/discipline.json",
   "acme/mechanisms/eslint/ACME-1/piece.json",
 ] as const;
-
-const LAYOUT_PATHS = ["acme", ...LAYOUT_FILE_PATHS, "src/a.ts"] as const;
 
 const PIECE_PATHS = ["acme/mechanisms/eslint/ACME-1", "plugin.ts", "helpers/names.ts"] as const;
 
@@ -58,8 +51,6 @@ const CONSOLE_PLUGIN = "acme/engines/eslint/direct-console/console-calls/plugin.
 const CONSOLE_PLUGIN_TEST = "acme/engines/eslint/direct-console/console-calls/plugin.test.ts";
 const DRAFT_PLUGIN = "acme/engines/eslint/direct-console/draft-calls/draft.ts";
 const SHARED_NAMES = "acme/engines/eslint/direct-console/console-calls/helpers/names.ts";
-
-const SHARING_PIECE_PATHS = [...PIECE_PATHS, "plugin.test.ts", "draft.ts"] as const;
 
 const createConsolePieces = (request: {
   readonly edition: Edition;
@@ -304,30 +295,60 @@ describe("teamLayoutPlanOf", () => {
   it("writes the team's definitions, a page per check, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names] = pieceResult.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      paths: { root, namesFile, disciplineFile, pieceFile, caseFile, folder, plugin, names },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+      },
     });
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
 
     const plan = teamLayoutPlanOf({
-      layouts: [createNamedLayout({ ...fixtures, directConsole, consoleCalls, draftCalls })],
+      layouts: [
+        createNamedLayout({
+          ...fixtures,
+          directConsole: directConsole.value,
+          consoleCalls: consoleCalls.value,
+          draftCalls: draftCalls.value,
+        }),
+      ],
       toolChecks: [],
       createItemFileTexts: mapTitleToItemFileTexts,
       importsRewrittenOf: importsRewritten,
@@ -381,29 +402,57 @@ describe("teamLayoutPlanOf", () => {
   it("removes the version 1 files and the folders they leave, deepest first", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names] = pieceResult.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      paths: { root, namesFile, disciplineFile, pieceFile, caseFile, folder, plugin, names },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+      },
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
-    const layout = createNamedLayout({ ...fixtures, directConsole, consoleCalls, draftCalls });
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      ...fixtures,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
 
     const plan = teamLayoutPlanOf({
       layouts: [layout],
@@ -434,14 +483,17 @@ describe("teamLayoutPlanOf", () => {
   it("places the layout of a rule set kept at the repository root at the root", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const files = everyOk({ entries: LAYOUT_FILE_PATHS, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [namesFile, disciplineFile, pieceFile] = files.value;
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
     const teamLayout = {
       ...LAYOUT,
       ruleSet: { name: acme.value },
-      namesFile,
-      versionOneFiles: [disciplineFile, pieceFile],
+      namesFile: namesFile.value,
+      versionOneFiles: [disciplineFile.value, pieceFile.value],
     };
 
     const plan = teamLayoutPlanOf({
@@ -470,32 +522,53 @@ describe("teamLayoutPlanOf", () => {
   it("refuses every unnamed clause and every definition the named clauses need but the names file lacks, of every rule set, together", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
-    const ruleSets = everyOk({ entries: ["acme", "docs"] as const, resolve: createRuleSetName });
-    assert(ruleSets.outcome === "ok");
-    const [acme, docs] = ruleSets.value;
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({
-      entries: [...PIECE_PATHS, "docs/version-two-names.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names, docsNames] = pieceResult.value;
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, , draftCalls] = catalogues.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const docs = createRuleSetName("docs");
+    assert(docs.outcome === "ok");
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
+    const docsNames = createRepoPath("docs/version-two-names.json");
+    assert(docsNames.outcome === "ok");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
     const { console, draft, teamLayout } = createLayoutFixtures({
       edition: firstEdition.value,
-      acme,
-      consoleClause,
-      draftClause,
-      paths: { root, namesFile, disciplineFile, pieceFile, caseFile, folder, plugin, names },
+      acme: acme.value,
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+      },
     });
-    const check = { symptom: directConsole, check: draftCalls };
+    const check = { symptom: directConsole.value, check: draftCalls.value };
     const namedDraft: VersionOneTeamClause = { ...draft, naming: { ...DRAFT_NAMING, check } };
 
     const plan = teamLayoutPlanOf({
@@ -507,8 +580,8 @@ describe("teamLayoutPlanOf", () => {
         },
         {
           ...teamLayout,
-          ruleSet: { name: docs },
-          namesFile: docsNames,
+          ruleSet: { name: docs.value },
+          namesFile: docsNames.value,
           clauses: [{ ...draft, naming: { naming: "unnamed" } }],
           definitions: [],
         },
@@ -521,14 +594,22 @@ describe("teamLayoutPlanOf", () => {
       error: {
         kind: "team-names-missing",
         missing: [
-          { missing: "clause", clause: consoleClause, namesFile: "acme/version-two-names.json" },
+          {
+            missing: "clause",
+            clause: consoleClause.value,
+            namesFile: "acme/version-two-names.json",
+          },
           { missing: "definition", definition: CASE_REF, namesFile: "acme/version-two-names.json" },
           {
             missing: "definition",
             definition: PRINCIPLE_REF,
             namesFile: "acme/version-two-names.json",
           },
-          { missing: "clause", clause: draftClause, namesFile: "docs/version-two-names.json" },
+          {
+            missing: "clause",
+            clause: draftClause.value,
+            namesFile: "docs/version-two-names.json",
+          },
         ],
       },
     });
@@ -537,29 +618,57 @@ describe("teamLayoutPlanOf", () => {
   it("refuses a symptom a named clause sees that the names file does not define", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names] = pieceResult.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      paths: { root, namesFile, disciplineFile, pieceFile, caseFile, folder, plugin, names },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+      },
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
-    const layout = createNamedLayout({ ...fixtures, directConsole, consoleCalls, draftCalls });
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      ...fixtures,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
 
     const plan = teamLayoutPlanOf({
       layouts: [{ ...layout, definitions: [PRINCIPLE, CASE] }],
@@ -586,28 +695,62 @@ describe("teamLayoutPlanOf", () => {
   it("moves each clause's module and its test to the clause's own check, the rest of a shared piece folder once to the first clause by name", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: SHARING_PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names, pluginTest, draftModule] = pieceResult.value;
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
+    const pluginTest = createRepoPath("plugin.test.ts");
+    assert(pluginTest.outcome === "ok");
+    const draftModule = createRepoPath("draft.ts");
+    assert(draftModule.outcome === "ok");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
     const sharingLayout = createSharingLayout({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      checkNames: { directConsole, consoleCalls, draftCalls },
-      layoutPaths: { root, namesFile, disciplineFile, pieceFile, caseFile },
-      piecePaths: { folder, plugin, names, pluginTest, draftModule },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      checkNames: {
+        directConsole: directConsole.value,
+        consoleCalls: consoleCalls.value,
+        draftCalls: draftCalls.value,
+      },
+      layoutPaths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+      },
+      piecePaths: {
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+        pluginTest: pluginTest.value,
+        draftModule: draftModule.value,
+      },
     });
 
     const plan = teamLayoutPlanOf({
@@ -645,28 +788,62 @@ describe("teamLayoutPlanOf", () => {
     ]);
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: SHARING_PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names, pluginTest, draftModule] = pieceResult.value;
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
+    const pluginTest = createRepoPath("plugin.test.ts");
+    assert(pluginTest.outcome === "ok");
+    const draftModule = createRepoPath("draft.ts");
+    assert(draftModule.outcome === "ok");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
     const sharingLayout = createSharingLayout({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      checkNames: { directConsole, consoleCalls, draftCalls },
-      layoutPaths: { root, namesFile, disciplineFile, pieceFile, caseFile },
-      piecePaths: { folder, plugin, names, pluginTest, draftModule },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      checkNames: {
+        directConsole: directConsole.value,
+        consoleCalls: consoleCalls.value,
+        draftCalls: draftCalls.value,
+      },
+      layoutPaths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+      },
+      piecePaths: {
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+        pluginTest: pluginTest.value,
+        draftModule: draftModule.value,
+      },
     });
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
@@ -690,28 +867,62 @@ describe("teamLayoutPlanOf", () => {
   it("refuses a shared piece folder whose imports the rewriter cannot follow, naming the folder, the file and the line", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: SHARING_PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names, pluginTest, draftModule] = pieceResult.value;
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
+    const pluginTest = createRepoPath("plugin.test.ts");
+    assert(pluginTest.outcome === "ok");
+    const draftModule = createRepoPath("draft.ts");
+    assert(draftModule.outcome === "ok");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
     const sharingLayout = createSharingLayout({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      checkNames: { directConsole, consoleCalls, draftCalls },
-      layoutPaths: { root, namesFile, disciplineFile, pieceFile, caseFile },
-      piecePaths: { folder, plugin, names, pluginTest, draftModule },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      checkNames: {
+        directConsole: directConsole.value,
+        consoleCalls: consoleCalls.value,
+        draftCalls: draftCalls.value,
+      },
+      layoutPaths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+      },
+      piecePaths: {
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+        pluginTest: pluginTest.value,
+        draftModule: draftModule.value,
+      },
     });
 
     const plan = teamLayoutPlanOf({
@@ -740,29 +951,57 @@ describe("teamLayoutPlanOf", () => {
   it("refuses a team check named with an address Hone's catalogue already holds", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names] = pieceResult.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      paths: { root, namesFile, disciplineFile, pieceFile, caseFile, folder, plugin, names },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+      },
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
-    const layout = createNamedLayout({ ...fixtures, directConsole, consoleCalls, draftCalls });
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      ...fixtures,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
 
     const plan = teamLayoutPlanOf({
       layouts: [layout],
@@ -790,28 +1029,56 @@ describe("teamLayoutPlanOf", () => {
   it("hands each definition and check its title and facts, the symptom seeing its clauses' summaries", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [consoleClause, draftClause] = addresses.value;
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const layoutResult = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
-    assert(layoutResult.outcome === "ok");
-    const [root, namesFile, disciplineFile, pieceFile, caseFile] = layoutResult.value;
-    const pieceResult = everyOk({ entries: PIECE_PATHS, resolve: createRepoPath });
-    assert(pieceResult.outcome === "ok");
-    const [folder, plugin, names] = pieceResult.value;
+    const root = createRepoPath("acme");
+    assert(root.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
+    const disciplineFile = createRepoPath("acme/rules/ACME-1/discipline.json");
+    assert(disciplineFile.outcome === "ok");
+    const pieceFile = createRepoPath("acme/mechanisms/eslint/ACME-1/piece.json");
+    assert(pieceFile.outcome === "ok");
+    const caseFile = createRepoPath("src/a.ts");
+    assert(caseFile.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/eslint/ACME-1");
+    assert(folder.outcome === "ok");
+    const plugin = createRepoPath("plugin.ts");
+    assert(plugin.outcome === "ok");
+    const names = createRepoPath("helpers/names.ts");
+    assert(names.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      consoleClause,
-      draftClause,
-      paths: { root, namesFile, disciplineFile, pieceFile, caseFile, folder, plugin, names },
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: {
+        root: root.value,
+        namesFile: namesFile.value,
+        disciplineFile: disciplineFile.value,
+        pieceFile: pieceFile.value,
+        caseFile: caseFile.value,
+        folder: folder.value,
+        plugin: plugin.value,
+        names: names.value,
+      },
     });
-    const catalogues = everyOk({ entries: CATALOGUE_NAMES, resolve: createCatalogueName });
-    assert(catalogues.outcome === "ok");
-    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
-    const layout = createNamedLayout({ ...fixtures, directConsole, consoleCalls, draftCalls });
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      ...fixtures,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
 
     teamLayoutPlanOf({

@@ -31,7 +31,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-6",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "identifier-names.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -50,21 +50,15 @@ describe("CD-6 existing binding-name capability", () => {
     {
       name: "all-depth excluded directory",
       fileName: "src/node_modules/example.ts",
-      kind: "skipped",
     },
-    { name: "root-only excluded directory", fileName: "vendor/example.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/example.ts", kind: "syntax" },
-    { name: "TSX source", fileName: "src/example.tsx", kind: "syntax" },
-    { name: "test source", fileName: "src/example.test.ts", kind: "syntax" },
-    { name: "declaration source", fileName: "src/example.d.ts", kind: "syntax" },
-    { name: "physical scripts source", fileName: "scripts/task.ts", kind: "syntax" },
-    { name: "non-TypeScript candidate", fileName: "src/example.js", kind: "skipped" },
-  ])("preserves source eligibility without a read for $name", ({ fileName, kind }) => {
+    { name: "root-only excluded directory", fileName: "vendor/example.ts" },
+    { name: "non-TypeScript candidate", fileName: "src/example.js" },
+  ])("skips without a read for $name", ({ fileName }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -87,10 +81,48 @@ describe("CD-6 existing binding-name capability", () => {
 
     const preparedFile = prepared.value.createFileCheck({ file, readText });
 
-    expect(preparedFile).toMatchObject({
-      outcome: "ok",
-      value: { kind },
+    expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(readText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "nested root-only directory", fileName: "src/vendor/example.ts" },
+    { name: "TSX source", fileName: "src/example.tsx" },
+    { name: "test source", fileName: "src/example.test.ts" },
+    { name: "declaration source", fileName: "src/example.d.ts" },
+    { name: "physical scripts source", fileName: "scripts/task.ts" },
+  ])("preserves source eligibility without a read for $name", ({ fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = repoPathSchema.parse(fileName);
+    assert(parsed.outcome === "ok");
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+    });
+
+    const preparedFile = prepared.value.createFileCheck({ file, readText });
+    assert(preparedFile.outcome === "ok");
+    assert(preparedFile.value.kind === "syntax");
+    const { createObservers } = preparedFile.value;
+
+    expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "syntax", createObservers } });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -110,7 +142,7 @@ describe("CD-6 existing binding-name capability", () => {
     const source = "const data = 1;\nfunction cb(value: number) {}\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -174,7 +206,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const Data = 1;\nconst _data = 2;\nfunction render(accountData: number) {}\nconst profile = { data: 1 };\nprofile.data;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -216,7 +248,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const { data: accountData, profile: { body }, ...payload } = response;\nconst [, info, ...details] = records;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
     const pieces = [
@@ -280,7 +312,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const { data = (() => { const result = 1; return result; })(), body } = report;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -341,7 +373,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const data = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()

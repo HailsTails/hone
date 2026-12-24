@@ -5,9 +5,9 @@ import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../src/domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import type { BlockFlagsPort, FlaggedFormsPort, TypeErrorsPort } from "./block-verdicts-port.ts";
+import type { ExamplePage } from "./example-pages.ts";
 import { type ExampleRefusal, findExampleRefusals } from "./example-refusals.ts";
 import type { ListedPiece } from "./listed-piece.ts";
-import type { RecipePage } from "./recipe-pages.ts";
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -28,25 +28,21 @@ const LET_BINDING = {
   settings: {},
   pieceRoot: "/repo/rebinding/test-body",
   anchor: { kind: "file" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
-const STUB_PAGE: RecipePage = {
+const STUB_PAGE: ExamplePage = {
   kind: "read",
   recipe: "stub-with-vi-fn",
-  declared: [{ anchor: "a-let", answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }] }],
-  shown: [
-    {
-      anchor: "a-let",
-      before: "let a = 1;\n",
-      after: ["const a = 1;\n", "const [a] = [1];\n"],
-    },
-  ],
+  example: "a-let",
+  answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }],
+  before: "let a = 1;\n",
+  after: ["const a = 1;\n", "const [a] = [1];\n"],
 };
 
 type StructureRow = {
   readonly name: string;
-  readonly pages: readonly RecipePage[];
+  readonly pages: readonly ExamplePage[];
   readonly refusals: readonly ExampleRefusal[];
 };
 
@@ -66,8 +62,8 @@ describe("findExampleRefusals", () => {
         .mockResolvedValue({ outcome: "ok", value: ["a-let"] }),
     };
     const blocks = [
-      { recipe: "stub-with-vi-fn", anchor: "a-let", position: 1, source: "const a = 1;\n" },
-      { recipe: "stub-with-vi-fn", anchor: "a-let", position: 2, source: "const [a] = [1];\n" },
+      { recipe: "stub-with-vi-fn", example: "a-let", position: 1, source: "const a = 1;\n" },
+      { recipe: "stub-with-vi-fn", example: "a-let", position: 2, source: "const [a] = [1];\n" },
     ];
 
     const refusals = await findExampleRefusals({
@@ -93,9 +89,11 @@ describe("findExampleRefusals", () => {
   it.each<StructureRow>([
     {
       name: "a page it could not read, and the form left without an example",
-      pages: [{ kind: "unreadable", recipe: "stub-with-vi-fn", detail: "EACCES" }],
+      pages: [
+        { kind: "unreadable", recipe: "stub-with-vi-fn", example: "a-let", detail: "EACCES" },
+      ],
       refusals: [
-        { kind: "page-unreadable", recipe: "stub-with-vi-fn", detail: "EACCES" },
+        { kind: "page-unreadable", recipe: "stub-with-vi-fn", example: "a-let", detail: "EACCES" },
         { kind: "form-without-an-example", check: "rebinding#test-body", form: "a-let" },
       ],
     },
@@ -106,41 +104,28 @@ describe("findExampleRefusals", () => {
         {
           kind: "read",
           recipe: "assert-to-narrow",
-          declared: [{ anchor: "a-var", answers: [{ check: REBINDING_TEST_BODY, form: "a-var" }] }],
-          shown: [{ anchor: "a-var", before: "var a = 1;\n", after: ["const a = 1;\n"] }],
+          example: "a-var",
+          answers: [{ check: REBINDING_TEST_BODY, form: "a-var" }],
+          before: "var a = 1;\n",
+          after: ["const a = 1;\n"],
         },
       ],
       refusals: [
         {
           kind: "example-answers-no-form",
           recipe: "assert-to-narrow",
-          anchor: "a-var",
+          example: "a-var",
           check: "rebinding#test-body",
           form: "a-var",
         },
         {
           kind: "flagged-form-not-named",
           recipe: "assert-to-narrow",
-          anchor: "a-var",
+          example: "a-var",
           check: "rebinding#test-body",
           form: "a-var",
           named: ["a-let"],
         },
-      ],
-    },
-    {
-      name: "a declared example its page does not show, and a shown one it does not declare",
-      pages: [
-        {
-          kind: "read",
-          recipe: "stub-with-vi-fn",
-          declared: [{ anchor: "a-let", answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }] }],
-          shown: [{ anchor: "a-const", before: "const a = 1;\n", after: ["const b = 1;\n"] }],
-        },
-      ],
-      refusals: [
-        { kind: "example-missing-on-page", recipe: "stub-with-vi-fn", anchor: "a-let" },
-        { kind: "page-example-not-declared", recipe: "stub-with-vi-fn", anchor: "a-const" },
       ],
     },
     {
@@ -149,12 +134,14 @@ describe("findExampleRefusals", () => {
         {
           kind: "read",
           recipe: "stub-with-vi-fn",
-          declared: [{ anchor: "a-let", answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }] }],
-          shown: [{ anchor: "a-let", before: undefined, after: [] }],
+          example: "a-let",
+          answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }],
+          before: undefined,
+          after: [],
         },
       ],
       refusals: [
-        { kind: "example-without-before-block", recipe: "stub-with-vi-fn", anchor: "a-let" },
+        { kind: "example-without-before-block", recipe: "stub-with-vi-fn", example: "a-let" },
       ],
     },
     {
@@ -163,12 +150,14 @@ describe("findExampleRefusals", () => {
         {
           kind: "read",
           recipe: "stub-with-vi-fn",
-          declared: [{ anchor: "a-let", answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }] }],
-          shown: [{ anchor: "a-let", before: "let a = 1;\n", after: [] }],
+          example: "a-let",
+          answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }],
+          before: "let a = 1;\n",
+          after: [],
         },
       ],
       refusals: [
-        { kind: "example-without-after-block", recipe: "stub-with-vi-fn", anchor: "a-let" },
+        { kind: "example-without-after-block", recipe: "stub-with-vi-fn", example: "a-let" },
       ],
     },
   ])("refuses $name", async ({ pages, refusals }) => {
@@ -203,7 +192,7 @@ describe("findExampleRefusals", () => {
     const letBinding: CheckBinding = { ...LET_BINDING, edition: firstEdition.value };
     const block = {
       recipe: "stub-with-vi-fn",
-      anchor: "a-let",
+      example: "a-let",
       position: 2,
       source: "const [a] = [1];\n",
     };
@@ -236,7 +225,7 @@ describe("findExampleRefusals", () => {
       {
         kind: "after-block-does-not-compile",
         recipe: "stub-with-vi-fn",
-        anchor: "a-let",
+        example: "a-let",
         position: 2,
         message: "Object is possibly 'undefined'.",
       },
@@ -244,7 +233,7 @@ describe("findExampleRefusals", () => {
       {
         kind: "after-block-flagged",
         recipe: "stub-with-vi-fn",
-        anchor: "a-let",
+        example: "a-let",
         position: 2,
         check: "loop-keyword#loop-statement",
         lines: [2],
@@ -252,7 +241,7 @@ describe("findExampleRefusals", () => {
       {
         kind: "flagged-form-not-named",
         recipe: "stub-with-vi-fn",
-        anchor: "a-let",
+        example: "a-let",
         check: "rebinding#test-body",
         form: "a-let",
         named: ["a-ternary"],

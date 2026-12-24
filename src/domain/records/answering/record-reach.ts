@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
 import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
@@ -145,6 +145,7 @@ const SPECIFIC_MATCHES: SpecificMatches = {
   "outside-party": ({ bound, reported }) =>
     partyNamesSpecifier({ party: bound, specifier: reported }),
   "target-type": ({ bound, reported }) => sameName({ left: bound, right: reported }),
+  "flagged-name": ({ bound, reported }) => (bound.includes(reported) ? "holds" : "does-not-hold"),
 };
 
 const mapSpecificToHolding = <Bound extends Specific>(request: {
@@ -328,7 +329,7 @@ export const mapSiteToUnreportedSpecifics = (
         site.specifics[specific] === undefined &&
         record.holding.binding[specific] !== undefined,
     )
-    .map((specific) => ({ specific, check: checkAddressTextOf({ check: site.check }) }));
+    .map((specific) => ({ specific, check: mapCheckToAddressText({ check: site.check }) }));
 };
 
 export const holdsAt = (

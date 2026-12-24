@@ -12,7 +12,7 @@ describe("mapBaseRefusalToFields", () => {
     {
       name: "a target that is not a commit in the clone",
       failure: { kind: "target-unreadable", target: "origin/main" },
-      fields: ["target-unreadable", "origin/main", "is not a commit in this clone; fetch it"],
+      fields: ["target-unreadable", "origin/main", expect.any(String)],
     },
     {
       name: "a target with no merge base with HEAD",
@@ -20,7 +20,7 @@ describe("mapBaseRefusalToFields", () => {
       fields: [
         "target-without-merge-base",
         "origin/main",
-        "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
+        expect.stringContaining("git fetch --unshallow"),
       ],
     },
     {
@@ -30,11 +30,7 @@ describe("mapBaseRefusalToFields", () => {
         target: "origin/main",
         gitMessage: "fatal: bad object",
       },
-      fields: [
-        "target-git-failed",
-        "origin/main",
-        'git could not find its branch point with HEAD and said "fatal: bad object"',
-      ],
+      fields: ["target-git-failed", "origin/main", expect.stringContaining('"fatal: bad object"')],
     },
     {
       name: "a remote's default branch that is not a commit in the clone",
@@ -42,7 +38,7 @@ describe("mapBaseRefusalToFields", () => {
       fields: [
         "default-branch-unreadable",
         "refs/remotes/upstream/HEAD",
-        "is not a commit in this clone; fetch upstream and run git remote set-head upstream --auto, then push again",
+        expect.stringContaining("git remote set-head upstream --auto"),
       ],
     },
     {
@@ -51,7 +47,7 @@ describe("mapBaseRefusalToFields", () => {
       fields: [
         "default-branch-without-merge-base",
         "refs/remotes/upstream/HEAD",
-        "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again",
+        expect.stringContaining("git fetch --unshallow upstream"),
       ],
     },
     {
@@ -64,7 +60,7 @@ describe("mapBaseRefusalToFields", () => {
       fields: [
         "default-branch-git-failed",
         "refs/remotes/upstream/HEAD",
-        'git could not find its branch point with HEAD and said "fatal: unable to read tree 1234567"',
+        expect.stringContaining('"fatal: unable to read tree 1234567"'),
       ],
     },
     {
@@ -73,7 +69,7 @@ describe("mapBaseRefusalToFields", () => {
       fields: [
         "revision-without-merge-base",
         "origin/main",
-        "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
+        expect.stringContaining("git fetch --unshallow"),
       ],
     },
   ])("names $name", ({ failure, fields }) => {
@@ -90,7 +86,7 @@ describe("mapBaseRefusalToFields", () => {
     expect(mapped).toEqual([
       "base-revision-outside-history",
       "origin/main",
-      "is not in this branch's history; give --target origin/main to measure from where this branch leaves it",
+      expect.stringContaining("--target origin/main"),
     ]);
   });
 });

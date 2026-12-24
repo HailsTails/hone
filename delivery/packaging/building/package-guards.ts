@@ -121,6 +121,14 @@ const linkTargetOf = (request: {
     ? "shipped"
     : "dead";
 
+export const listUnshippedTargets = (request: {
+  readonly targets: Readonly<Record<string, string>>;
+  readonly paths: readonly string[];
+}): readonly string[] =>
+  Object.values(request.targets).filter(
+    (target) => linkTargetOf({ target, paths: request.paths }) === "dead",
+  );
+
 const mapPageToProse = (request: { readonly text: string }): string =>
   request.text.replace(CODE_BLOCK, "").replace(CODE_SPAN, "");
 

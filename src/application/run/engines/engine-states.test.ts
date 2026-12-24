@@ -5,7 +5,6 @@ import type { RunMeasurement } from "../../../domain/records/measurement/measure
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
@@ -35,7 +34,6 @@ const ESLINT_RUN: NamedEngineRun = {
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -65,16 +63,14 @@ const TRACKED = "src/a.ts";
 
 describe("engineUnmeasuredOf", () => {
   it("names the engine a run left out of effect because its projection is not written", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile] = paths.value;
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = engineUnmeasuredOf({
-      runs: [createMissingProjection(projectionFile)],
-      tracked: [source],
+      runs: [createMissingProjection(projectionFile.value)],
+      tracked: [source.value],
       selected: [],
     });
 
@@ -83,22 +79,20 @@ describe("engineUnmeasuredOf", () => {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: projectionFile,
+        file: projectionFile.value,
       },
     ]);
   });
 
   it("names the engine a run left out of effect because the team's configuration does not include its projection", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile] = paths.value;
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = engineUnmeasuredOf({
-      runs: [createNotIncludedProjection(projectionFile)],
-      tracked: [source],
+      runs: [createNotIncludedProjection(projectionFile.value)],
+      tracked: [source.value],
       selected: [],
     });
 
@@ -107,68 +101,30 @@ describe("engineUnmeasuredOf", () => {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "not-included",
-        file: projectionFile,
-        nestedConfigurations: [],
-        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-      },
-    ]);
-  });
-
-  it("names a nested folder beyond all measured coverage when projection is not-included", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile, folder] = paths.value;
-
-    const engineUnmeasured = engineUnmeasuredOf({
-      runs: [
-        {
-          ...ESLINT_RUN,
-          projection: "not-included",
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-          projectionFile,
-          nestedConfigurations: [folder],
-        },
-      ],
-      tracked: [source],
-      selected: [],
-    });
-
-    expect(engineUnmeasured).toEqual([
-      {
-        kind: "engine-not-run",
-        engine: ESLINT_ENGINE,
-        projection: "not-included",
-        file: projectionFile,
-        nestedConfigurations: [folder],
+        file: projectionFile.value,
         recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
       },
     ]);
   });
 
   it.each([{ projection: "current-with-file" }, { projection: "out-of-date" }] as const)(
-    "reports measured-nothing for a run that measured no file under nested configurations when projection is $projection",
+    "reports measured-nothing for a run that measured no file when projection is $projection",
     (row) => {
-      const paths = everyOk({
-        entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [source, projectionFile, folder] = paths.value;
+      const source = createRepoPath(TRACKED);
+      assert(source.outcome === "ok");
+      const projectionFile = createRepoPath(PROJECTION_FILE);
+      assert(projectionFile.outcome === "ok");
 
       const engineUnmeasured = engineUnmeasuredOf({
         runs: [
           {
             ...ESLINT_RUN,
             ...row,
-            coverage: { kind: "scoped", candidateFiles: [source], inapplicable: [] },
-            projectionFile,
-            nestedConfigurations: [folder],
+            coverage: { kind: "scoped", candidateFiles: [source.value], inapplicable: [] },
+            projectionFile: projectionFile.value,
           },
         ],
-        tracked: [source],
+        tracked: [source.value],
         selected: [{ address: CAST, engine: ESLINT }],
       });
 
@@ -179,16 +135,14 @@ describe("engineUnmeasuredOf", () => {
   );
 
   it("names Oxlint from its run when the projection is missing", () => {
-    const paths = everyOk({
-      entries: [TRACKED, "hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile] = paths.value;
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath("hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = engineUnmeasuredOf({
-      runs: [{ ...createMissingProjection(projectionFile), mechanism: "oxlint" }],
-      tracked: [source],
+      runs: [{ ...createMissingProjection(projectionFile.value), mechanism: "oxlint" }],
+      tracked: [source.value],
       selected: [],
     });
 
@@ -197,22 +151,20 @@ describe("engineUnmeasuredOf", () => {
         kind: "engine-not-run",
         engine: { name: "oxlint" },
         projection: "missing",
-        file: projectionFile,
+        file: projectionFile.value,
       },
     ]);
   });
 
   it("names nothing for a run whose projection is current, out of date or not needed", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile] = paths.value;
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = engineUnmeasuredOf({
-      runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile), WALKER_RUN],
-      tracked: [source],
+      runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile.value), WALKER_RUN],
+      tracked: [source.value],
       selected: [],
     });
 
@@ -232,16 +184,14 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   };
 
   it("names an engine with selected checks that measured no file under a current or out-of-date projection", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile] = paths.value;
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = engineUnmeasuredOf({
-      runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile)],
-      tracked: [source],
+      runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile.value)],
+      tracked: [source.value],
       selected: SELECTED,
     });
 
@@ -262,16 +212,14 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   });
 
   it("names nothing when the only TypeScript files are the engine's own projection outputs", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.d.mts", "packages/a/hone.eslint.d.mts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [root, nested] = paths.value;
+    const root = createRepoPath("hone.eslint.d.mts");
+    assert(root.outcome === "ok");
+    const nested = createRepoPath("packages/a/hone.eslint.d.mts");
+    assert(nested.outcome === "ok");
 
     const unmeasured = engineUnmeasuredOf({
-      runs: [{ ...ESLINT_RUN, comparedOutputs: [root, nested] }],
-      tracked: [root, nested],
+      runs: [{ ...ESLINT_RUN, comparedOutputs: [root.value, nested.value] }],
+      tracked: [root.value, nested.value],
       selected: SELECTED,
     });
 
@@ -279,16 +227,14 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   });
 
   it("names nothing when the only TypeScript files are the engine's own typed projections", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.ts", "packages/a/hone.eslint.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [root, nested] = paths.value;
+    const root = createRepoPath("hone.eslint.ts");
+    assert(root.outcome === "ok");
+    const nested = createRepoPath("packages/a/hone.eslint.ts");
+    assert(nested.outcome === "ok");
 
     const unmeasured = engineUnmeasuredOf({
-      runs: [{ ...ESLINT_RUN, comparedOutputs: [root, nested] }],
-      tracked: [root, nested],
+      runs: [{ ...ESLINT_RUN, comparedOutputs: [root.value, nested.value] }],
+      tracked: [root.value, nested.value],
       selected: SELECTED,
     });
 
@@ -298,16 +244,14 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   it.each(["src/a.ts", "hone.walker.d.mts"] as const)(
     "names an engine that measured nothing when %s is tracked beside its own projection outputs",
     (text) => {
-      const paths = everyOk({
-        entries: ["hone.eslint.d.mts", text] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [output, file] = paths.value;
+      const output = createRepoPath("hone.eslint.d.mts");
+      assert(output.outcome === "ok");
+      const file = createRepoPath(text);
+      assert(file.outcome === "ok");
 
       const unmeasured = engineUnmeasuredOf({
-        runs: [{ ...ESLINT_RUN, comparedOutputs: [output] }],
-        tracked: [output, file],
+        runs: [{ ...ESLINT_RUN, comparedOutputs: [output.value] }],
+        tracked: [output.value, file.value],
         selected: SELECTED,
       });
 
@@ -316,16 +260,14 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   );
 
   it("names the missing projection and not the engine measuring nothing when both hold", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile] = paths.value;
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = engineUnmeasuredOf({
-      runs: [createMissingProjection(projectionFile)],
-      tracked: [source],
+      runs: [createMissingProjection(projectionFile.value)],
+      tracked: [source.value],
       selected: SELECTED,
     });
 
@@ -334,7 +276,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: projectionFile,
+        file: projectionFile.value,
       },
     ]);
   });
@@ -386,26 +328,28 @@ const createEslintRun = (
 
 describe("engineMeasurementOf", () => {
   it("says measured-nothing for a run with selected checks that reported no measured pair", () => {
-    const paths = everyOk({ entries: [FILE_A, FILE_B] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [fileA, fileB] = paths.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
 
     const engineMeasurement = engineMeasurementOf({
       run: createEslintRun({ selected: [CAST], measured: [] }),
-      inReach: [fileA, fileB],
+      inReach: [fileA.value, fileB.value],
     });
 
     expect(engineMeasurement).toBe("measured-nothing");
   });
 
   it("says measured-something for a run that reported a measured pair", () => {
-    const paths = everyOk({ entries: [FILE_A, FILE_B] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [fileA, fileB] = paths.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
 
     const engineMeasurement = engineMeasurementOf({
-      run: createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileA }] }),
-      inReach: [fileA, fileB],
+      run: createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileA.value }] }),
+      inReach: [fileA.value, fileB.value],
     });
 
     expect(engineMeasurement).toBe("measured-something");
@@ -421,13 +365,14 @@ describe("engineMeasurementOf", () => {
   });
 
   it("says nothing-selected for a run with no selected clause", () => {
-    const paths = everyOk({ entries: [FILE_A, FILE_B] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [fileA, fileB] = paths.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
 
     const engineMeasurement = engineMeasurementOf({
       run: createEslintRun({ selected: [], measured: [] }),
-      inReach: [fileA, fileB],
+      inReach: [fileA.value, fileB.value],
     });
 
     expect(engineMeasurement).toBe("nothing-selected");
@@ -471,23 +416,19 @@ describe("engineProblemsOf", () => {
   });
 
   it("names each package file a run found missing, out of date or not loaded, beside a current root projection", () => {
-    const paths = everyOk({
-      entries: [
-        "packages/a/hone.eslint.mjs",
-        "packages/b/hone.eslint.mjs",
-        "packages/c/hone.eslint.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [sliceA, sliceB, sliceC] = paths.value;
+    const sliceA = createRepoPath("packages/a/hone.eslint.mjs");
+    assert(sliceA.outcome === "ok");
+    const sliceB = createRepoPath("packages/b/hone.eslint.mjs");
+    assert(sliceB.outcome === "ok");
+    const sliceC = createRepoPath("packages/c/hone.eslint.mjs");
+    assert(sliceC.outcome === "ok");
     const run: NamedEngineRun = {
       ...ESLINT_RUN,
       slices: [
-        { file: sliceA, state: "missing" },
-        { file: sliceB, state: "out-of-date" },
+        { file: sliceA.value, state: "missing" },
+        { file: sliceB.value, state: "out-of-date" },
         {
-          file: sliceC,
+          file: sliceC.value,
           state: "unconfigured",
           recovery: {
             kind: "engine-instructions",
@@ -528,15 +469,13 @@ describe("engineProblemsOf", () => {
   });
 
   it("names the root projection first, then the package files, when both differ", () => {
-    const paths = everyOk({
-      entries: [PROJECTION_FILE, "packages/a/hone.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projectionFile, slice] = paths.value;
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const slice = createRepoPath("packages/a/hone.eslint.mjs");
+    assert(slice.outcome === "ok");
     const run: NamedEngineRun = {
-      ...createOutOfDateProjection(projectionFile),
-      slices: [{ file: slice, state: "out-of-date" }],
+      ...createOutOfDateProjection(projectionFile.value),
+      slices: [{ file: slice.value, state: "out-of-date" }],
     };
 
     const engineProblems = engineProblemsOf({ runs: [run] });
@@ -546,7 +485,7 @@ describe("engineProblemsOf", () => {
         scope: "projection",
         engine: ESLINT_ENGINE,
         state: "out-of-date",
-        file: projectionFile,
+        file: projectionFile.value,
       },
       {
         scope: "slice",
@@ -634,7 +573,6 @@ describe("refreshableProjectionOf", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile.value,
-          nestedConfigurations: [],
           recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],
@@ -705,16 +643,16 @@ describe("refreshableProjectionOf", () => {
 
 describe("createRunMeasurements", () => {
   it("carries the folders with their own hone.config.json and the fixture folders beside the tracked, excluded and generated paths", () => {
-    const paths = everyOk({
-      entries: ["src/a.ts", "dist", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [sourceFile, distFolder, webFolder] = paths.value;
-    const tracked = [sourceFile];
-    const excluded = [distFolder];
+    const sourceFile = createRepoPath("src/a.ts");
+    assert(sourceFile.outcome === "ok");
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+    const webFolder = createRepoPath("packages/web");
+    assert(webFolder.outcome === "ok");
+    const tracked = [sourceFile.value];
+    const excluded = [distFolder.value];
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
-    const nestedRepositories = [webFolder];
+    const nestedRepositories = [webFolder.value];
     const fixtures = ["__fixtures__"];
 
     const measurements = createRunMeasurements({

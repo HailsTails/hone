@@ -1,11 +1,11 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckAddressText,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -13,7 +13,7 @@ import { clauseAddressText, TOOL_RULE_SET } from "../../../domain/rule-set/claus
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
-  checksNamedFor,
+  mapClauseToNamedChecks,
   readVersionOneNames,
   VERSION_ONE_NAMES_SEGMENTS,
   type VersionOneNames,
@@ -34,14 +34,14 @@ type InstalledPiece = {
   readonly piece: NamedPiece;
 };
 
-type InstallPieceRead = Result<InstalledPiece | undefined, VersionTwoLoadFailure>;
+type InstallPieceRead = Result<InstalledPiece | undefined, CatalogueReadFailure>;
 
 export const installedNamesPathOf = (request: Omit<InstallFiles, "fileText">): string =>
   request.path.join({ segments: [request.installRoot, ...VERSION_ONE_NAMES_SEGMENTS] });
 
 export const readInstalledNames = (
   request: InstallFiles,
-): Result<VersionOneNames, VersionTwoLoadFailure> =>
+): Result<VersionOneNames, CatalogueReadFailure> =>
   readVersionOneNames({
     fileText: request.fileText,
     path: installedNamesPathOf(request),
@@ -54,12 +54,15 @@ const installedPieceOf = (
   const location = { ...request, ruleSetRoot: request.installRoot };
   const piece = readNamedPiece(location);
   if (piece.outcome === "failed") {
-    return piece.error.kind === "piece-missing" ? { outcome: "ok", value: undefined } : piece;
+    const { error } = piece;
+    return error.kind === "piece-missing"
+      ? { outcome: "ok", value: undefined }
+      : { outcome: "failed", error };
   }
   return {
     outcome: "ok",
     value: {
-      check: checkAddressOfNames(request),
+      check: mapCheckNamesToAddressText(request),
       mechanism: request.mechanism,
       examplesPath: piece.value.examplesPath,
       piece: piece.value,
@@ -89,7 +92,7 @@ export const firstInstalledPieceFor = (
     readonly clause: ClauseAddress;
     readonly mechanism: EngineId;
   },
-): InstallPieceRead => firstPieceFrom({ ...request, checks: checksNamedFor(request) });
+): InstallPieceRead => firstPieceFrom({ ...request, checks: mapClauseToNamedChecks(request) });
 
 export const installedPiecesFor = (
   request: InstallFiles & {
@@ -97,7 +100,7 @@ export const installedPiecesFor = (
     readonly clause: ClauseAddress;
     readonly mechanisms: readonly EngineId[];
   },
-): Result<readonly InstalledPiece[], VersionTwoLoadFailure> => {
+): Result<readonly InstalledPiece[], CatalogueReadFailure> => {
   const held = everyOk({
     entries: request.mechanisms,
     resolve: (mechanism) => firstInstalledPieceFor({ ...request, mechanism }),
@@ -114,15 +117,15 @@ const refuseUnpointedForm = (
     readonly implementation: CheckNames;
     readonly declarationPath: string;
   },
-): Result<undefined, VersionTwoLoadFailure> => {
+): Result<undefined, CatalogueReadFailure> => {
   const pointer = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
   if (pointer.outcome === "failed") {
     return pointer;
   }
   const pointsHere =
     pointer.value !== undefined &&
-    checkAddressOfNames(pointer.value.piece.implementation) ===
-      checkAddressOfNames(request.implementation);
+    mapCheckNamesToAddressText(pointer.value.piece.implementation) ===
+      mapCheckNamesToAddressText(request.implementation);
   return pointsHere
     ? { outcome: "ok", value: undefined }
     : {
@@ -130,23 +133,26 @@ const refuseUnpointedForm = (
         error: {
           kind: "file-malformed",
           path: request.declarationPath,
-          detail: `form ${request.form} names unregistered check ${checkAddressOfNames(request.check)}`,
+          detail: {
+            kind: "unconverted",
+            text: `form ${request.form} names unregistered check ${mapCheckNamesToAddressText(request.check)}`,
+          },
         },
       };
 };
 
 export const readCheckForms = (
   request: InstallFiles & { readonly check: CheckNames },
-): Result<readonly string[], VersionTwoLoadFailure> => {
+): Result<readonly string[], CatalogueReadFailure> => {
   const installed = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
   if (installed.outcome === "failed") {
     return installed;
   }
-  const address = checkAddressOfNames(request.check);
+  const address = mapCheckNamesToAddressText(request.check);
   return {
     outcome: "ok",
     value: Object.entries(installed.value?.piece.forms ?? {})
-      .filter(([, check]) => checkAddressOfNames(check) === address)
+      .filter(([, check]) => mapCheckNamesToAddressText(check) === address)
       .map(([form]) => form),
   };
 };
@@ -155,10 +161,10 @@ export const readPieceSights = (
   request: InstallFiles & {
     readonly names: Pick<VersionOneNames, "clauses" | "claimsPieceForms" | "namedClauses">;
   },
-): Result<CatalogueFile["clauses"], VersionTwoLoadFailure> => {
+): Result<CatalogueFile["clauses"], CatalogueReadFailure> => {
   const claimed = everyOk({
     entries: request.names.claimsPieceForms,
-    resolve: (clause): Result<CatalogueFile["clauses"][number], VersionTwoLoadFailure> => {
+    resolve: (clause): Result<CatalogueFile["clauses"][number], CatalogueReadFailure> => {
       const first = firstInstalledPieceFor({ ...request, clause, mechanism: "walker" });
       if (first.outcome === "failed") {
         return first;
@@ -175,12 +181,12 @@ export const readPieceSights = (
         };
       }
       const names = new Set(
-        checksNamedFor({ names: request.names, clause }).map(checkAddressOfNames),
+        mapClauseToNamedChecks({ names: request.names, clause }).map(mapCheckNamesToAddressText),
       );
-      const clauseForms = forms.filter(([, check]) => names.has(checkAddressOfNames(check)));
+      const clauseForms = forms.filter(([, check]) => names.has(mapCheckNamesToAddressText(check)));
       const { implementation, declarationPath } = first.value.piece;
       const pointed = everyOk({
-        entries: forms.filter(([, check]) => !names.has(checkAddressOfNames(check))),
+        entries: forms.filter(([, check]) => !names.has(mapCheckNamesToAddressText(check))),
         resolve: ([form, check]) =>
           refuseUnpointedForm({
             ...request,

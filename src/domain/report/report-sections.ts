@@ -56,12 +56,12 @@ export const RUN_SECTION_NAMES: readonly RunSectionName[] = [
   "paid",
   "refused",
   "unmeasured",
-  "projection-problems",
   "assessment",
   "settings-notes",
   "record-notes",
   "carried",
   "symptoms",
+  "projection-problems",
 ];
 
 export const runSectionRoleOf = (request: { readonly section: RunSectionName }): RunSectionRole =>

@@ -20,6 +20,7 @@ import {
   createTargetCopyPort,
   createTargetTreePort,
 } from "./git-adapter.ts";
+import type { HoneCommandPort } from "./hone-command-port.ts";
 import { createInstalledCommandPort } from "./installed-command-adapter.ts";
 import { createLockfilesPort } from "./lockfiles-adapter.ts";
 import {
@@ -37,7 +38,8 @@ import {
 } from "./pnpm-adapter.ts";
 import { createEnvironmentVariablePort, defaultRunningProcessSurface } from "./process-adapter.ts";
 import { readTargetTree } from "./read-target-tree.ts";
-import { removeTargetCopy } from "./remove-sample.ts";
+import { removeSample } from "./remove-sample.ts";
+import { runReportedStep } from "./reported-step.ts";
 import { runSpeedBaseline } from "./run-speed-baseline.ts";
 import { runSpeedPairs } from "./run-speed-pairs.ts";
 import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
@@ -83,12 +85,8 @@ const ports: SpeedBaselinePorts = {
     pnpm: createPnpmTargetInstallPort(pnpm),
   },
   installedCommands: createInstalledCommandPort({ path, fileText }),
-  temporaryFolders: createTemporaryFolderPort({
-    path,
-    directories,
-    allocateOutside: createTemporaryDirectoryOutside,
-  }),
-  directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort({}) }),
+  temporaryFolders: createTemporaryFolderPort({ allocateOutside: createTemporaryDirectoryOutside }),
+  directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort() }),
   resolutions: createDefaultPackageManifestPort({ path }),
   checks: createHoneCheckPort({
     createExecution: createSampleExecutionPort,
@@ -97,17 +95,30 @@ const ports: SpeedBaselinePorts = {
   clock: createClockPort(),
 };
 
+const reported = { clock: ports.clock, process: host };
+
+const honeCommands = createHoneCommandPort({
+  node: createDefaultExecutionPort({ policy: PNPM_POLICY }),
+});
+
+const reportedHoneCommands: HoneCommandPort = {
+  run: (request) =>
+    runReportedStep({
+      ...reported,
+      step: `${request.step.subcommand} in ${request.repo}`,
+      run: () => honeCommands.run(request),
+    }),
+};
+
 const sideTreePorts = {
   ...ports,
   settings: createSampleSettingsPort({ fileText, path }),
-  honeCommands: createHoneCommandPort({
-    node: createDefaultExecutionPort({ policy: PNPM_POLICY }),
-  }),
+  honeCommands: reportedHoneCommands,
 };
 
 const sampleStages: SampleStages = {
   writeSample: (request) => writeSample({ ...request, ports }),
-  removeSample: (request) => removeTargetCopy({ ...request, ports }),
+  removeSample: (request) => removeSample({ ...request, ports }),
 };
 
 const oxlintLaunches = createOxlintLaunchPort({
@@ -127,17 +138,28 @@ writeSpeedBaselineReport({
   outcome: runSpeedBaseline({
     ports,
     phases: {
+      readSample: (request) => sideTreePorts.settings.read({ ...request, honeRoot }),
       prepare: (request) =>
         writeSpeedSides({
           ...request,
           headRoot: honeRoot,
           stages: {
             readTargetTree: (target) => readTargetTree({ ...target, ports }),
-            writeTarballs: (tarballs) => writeTarballs({ ...tarballs, ports }),
+            writeTarballs: (tarballs) =>
+              runReportedStep({
+                ...reported,
+                step: "packing both sides",
+                run: () => writeTarballs({ ...tarballs, ports }),
+              }),
             writeSideInstalls: (installs) =>
               writeSideInstalls({
                 ...installs,
-                writeSideInstall: (side) => writeSideInstall({ ...side, ports }),
+                writeSideInstall: (side) =>
+                  runReportedStep({
+                    ...reported,
+                    step: `installing the ${side.side} side`,
+                    run: () => writeSideInstall({ ...side, ports }),
+                  }),
               }),
             writeSideTrees: (sides) =>
               writeSideTrees({
@@ -153,19 +175,32 @@ writeSpeedBaselineReport({
           trees: request.trees,
           pairCount: request.pairCount,
           runSample: (sample) =>
-            runSpeedSample({
-              ...sample,
-              stages: sampleStages,
-              check: (checked) => runTimedChecks({ ...checked, ports }),
-              repo: request.repo,
-              tree: sample.tree,
-              baseRevision: request.baseRevision,
+            runReportedStep({
+              ...reported,
+              step: `${sample.side} sample ${sample.sampleIndex + 1} of ${PAIR_COUNT}`,
+              run: () =>
+                runSpeedSample({
+                  ...sample,
+                  stages: sampleStages,
+                  check: (checked) => runTimedChecks({ ...checked, ports }),
+                  repo: request.repo,
+                  tree: sample.tree,
+                  baseRevision: request.baseRevision,
+                }),
             }),
         }),
       count: (request) =>
         countOxlintLaunches({
           ...request,
-          stages: { ...sampleStages, countLaunches: oxlintLaunches.count },
+          stages: {
+            ...sampleStages,
+            countLaunches: (launches) =>
+              runReportedStep({
+                ...reported,
+                step: `counting Oxlint launches in ${launches.repo}`,
+                run: () => oxlintLaunches.count(launches),
+              }),
+          },
         }),
       cleanUp,
     },

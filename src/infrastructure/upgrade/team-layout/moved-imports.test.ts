@@ -250,12 +250,12 @@ describe("createMovedImportsRewrite", () => {
   );
 
   it("refuses a file whose import specifiers cannot be read, carrying the failure", () => {
-    const built = everyOk({
-      entries: [FOLDER, DRAFT, DRAFT_MOVED_TO] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [folder, draft, draftMovedTo] = built.value;
+    const folder = createRepoPath(FOLDER);
+    assert(folder.outcome === "ok");
+    const draft = createRepoPath(DRAFT);
+    assert(draft.outcome === "ok");
+    const draftMovedTo = createRepoPath(DRAFT_MOVED_TO);
+    assert(draftMovedTo.outcome === "ok");
     const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
       readSites: () => ({
@@ -266,10 +266,10 @@ describe("createMovedImportsRewrite", () => {
 
     const outcome = importsRewrittenOf({
       text: 'import "./names.ts";\n',
-      file: draft,
-      movedTo: draftMovedTo,
-      folder,
-      moved: new Map([[draft, draftMovedTo]]),
+      file: draft.value,
+      movedTo: draftMovedTo.value,
+      folder: folder.value,
+      moved: new Map([[draft.value, draftMovedTo.value]]),
     });
 
     expect(outcome).toStrictEqual({
@@ -282,12 +282,12 @@ describe("createMovedImportsRewrite", () => {
   });
 
   it("refuses a specifier that is not literal, naming its line", () => {
-    const built = everyOk({
-      entries: [FOLDER, DRAFT, DRAFT_MOVED_TO] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [folder, draft, draftMovedTo] = built.value;
+    const folder = createRepoPath(FOLDER);
+    assert(folder.outcome === "ok");
+    const draft = createRepoPath(DRAFT);
+    assert(draft.outcome === "ok");
+    const draftMovedTo = createRepoPath(DRAFT_MOVED_TO);
+    assert(draftMovedTo.outcome === "ok");
     const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
       readSites: () => ({ outcome: "ok", value: [{ site: "computed", line: 2 }] }),
@@ -295,10 +295,10 @@ describe("createMovedImportsRewrite", () => {
 
     const outcome = importsRewrittenOf({
       text: "\nconst names = require(name);\n",
-      file: draft,
-      movedTo: draftMovedTo,
-      folder,
-      moved: new Map([[draft, draftMovedTo]]),
+      file: draft.value,
+      movedTo: draftMovedTo.value,
+      folder: folder.value,
+      moved: new Map([[draft.value, draftMovedTo.value]]),
     });
 
     expect(outcome).toStrictEqual({
@@ -308,12 +308,12 @@ describe("createMovedImportsRewrite", () => {
   });
 
   it("refuses an import of a file of the folder that is not there, naming its line", () => {
-    const built = everyOk({
-      entries: [FOLDER, DRAFT, DRAFT_MOVED_TO] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [folder, draft, draftMovedTo] = built.value;
+    const folder = createRepoPath(FOLDER);
+    assert(folder.outcome === "ok");
+    const draft = createRepoPath(DRAFT);
+    assert(draft.outcome === "ok");
+    const draftMovedTo = createRepoPath(DRAFT_MOVED_TO);
+    assert(draftMovedTo.outcome === "ok");
     const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
       readSites: () => ({
@@ -327,10 +327,10 @@ describe("createMovedImportsRewrite", () => {
 
     const outcome = importsRewrittenOf({
       text: 'import "./zod.ts";\nimport "./gone.ts";\n',
-      file: draft,
-      movedTo: draftMovedTo,
-      folder,
-      moved: new Map([[draft, draftMovedTo]]),
+      file: draft.value,
+      movedTo: draftMovedTo.value,
+      folder: folder.value,
+      moved: new Map([[draft.value, draftMovedTo.value]]),
     });
 
     expect(outcome).toStrictEqual({
@@ -340,16 +340,14 @@ describe("createMovedImportsRewrite", () => {
   });
 
   it("leaves a file with no import specifiers as it is", () => {
-    const built = everyOk({
-      entries: [
-        FOLDER,
-        "acme/mechanisms/eslint/ACME-1/data.json",
-        "acme/engines/eslint/direct-console/console-calls/data.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [folder, dataFile, dataFileMovedTo] = built.value;
+    const folder = createRepoPath(FOLDER);
+    assert(folder.outcome === "ok");
+    const dataFile = createRepoPath("acme/mechanisms/eslint/ACME-1/data.json");
+    assert(dataFile.outcome === "ok");
+    const dataFileMovedTo = createRepoPath(
+      "acme/engines/eslint/direct-console/console-calls/data.json",
+    );
+    assert(dataFileMovedTo.outcome === "ok");
     const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
       readSites: () => ({ outcome: "ok", value: [] }),
@@ -357,9 +355,9 @@ describe("createMovedImportsRewrite", () => {
 
     const outcome = importsRewrittenOf({
       text: '{ "import": "./gone.ts" }\n',
-      file: dataFile,
-      movedTo: dataFileMovedTo,
-      folder,
+      file: dataFile.value,
+      movedTo: dataFileMovedTo.value,
+      folder: folder.value,
       moved: new Map(),
     });
 

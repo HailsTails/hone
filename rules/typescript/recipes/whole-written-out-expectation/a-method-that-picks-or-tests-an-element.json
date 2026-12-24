@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "computed-value-in-a-test#test-body",
+      "form": "a-method-that-picks-or-tests-an-element"
+    }
+  ]
+}
