@@ -35,7 +35,11 @@ import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
-import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
+import {
+  type AssessingRun,
+  type AssessmentRequest,
+  mapChecksToForfeiture,
+} from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -68,9 +72,10 @@ export type EngineStageRequest = {
   readonly tree: CheckedTree;
   readonly checks: readonly EngineCheck[];
   readonly readChangedFiles: BaseReads["changedFiles"];
+  readonly typedChecks?: AssessingRun | undefined;
 };
 
-export type ProjectionStageRequest = Omit<EngineStageRequest, "readChangedFiles">;
+export type ProjectionStageRequest = Omit<EngineStageRequest, "readChangedFiles" | "typedChecks">;
 
 export type VersionTwoStages = {
   readonly catalogue: () => Result<SymptomCatalogue, RunLoadFailure>;
@@ -115,6 +120,7 @@ export type VersionTwoPlan = {
   readonly assessment: PlannedAssessment;
   readonly reportOutput: VersionTwoReportOutput;
   readonly measuring: TouchedMeasuring;
+  readonly typedChecks: AssessingRun | undefined;
 };
 
 type SelectedForfeiture = {
@@ -148,7 +154,10 @@ type ReadStageInputs = {
   readonly records: RecordsReading;
 };
 
-type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
+type Inputs = Omit<
+  EngineStageRequest,
+  "tree" | "readChangedFiles" | "typedChecks" | keyof ReadStageInputs
+> &
   ReadStageInputs & {
     readonly engines: CheckEngines<HeldCheck>;
   };
@@ -234,6 +243,7 @@ type MeasuredEngines = Inputs & {
 export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
+  readonly plan?: Pick<VersionTwoPlan, "typedChecks">;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
   const { engines, request: baseRequest, base, reads, ...stageInputs } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
@@ -244,6 +254,7 @@ export const measureEngines = async (request: {
     ...stageInputs,
     tree: tree.value.tree,
     readChangedFiles: reads.changedFiles,
+    typedChecks: request.plan?.typedChecks,
   };
   const runs = await request.stages.engines(measuring);
   return runs.outcome === "failed"
@@ -332,6 +343,7 @@ const createAssessedReport = (request: {
   readonly answer: FindingAssessment;
   readonly landing: readonly LandingEscape[];
   readonly notInGit: readonly FileNotInGit[];
+  readonly typedChecks: VersionTwoPlan["typedChecks"];
 }): RunReport => {
   const { measured, after } = request;
   return createNamedRunReport({
@@ -351,6 +363,7 @@ const createAssessedReport = (request: {
     nestedRepositories: measured.nestedRepositories,
     answer: request.answer,
     landing: request.landing,
+    typedChecks: request.typedChecks,
   });
 };
 
@@ -379,6 +392,7 @@ export const runVersionTwo = async (request: {
     answer,
     landing,
     notInGit,
+    typedChecks: request.plan.typedChecks,
   });
   return {
     outcome: "ok",

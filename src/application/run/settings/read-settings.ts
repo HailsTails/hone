@@ -222,6 +222,7 @@ const createSelectedCheck = (
           forms: piece.value.forms,
           conventions: piece.value.conventions,
           scope: piece.value.scope,
+          ...(piece.value.typeNeed === undefined ? {} : { typeNeed: piece.value.typeNeed }),
           findingSpecificsFrom: piece.value.findingSpecificsFrom,
           settingValues: settled.value.checkSettings,
           edition: settled.value.edition,

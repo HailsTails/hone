@@ -149,7 +149,12 @@ export const runVersionTwoRecordDebt = async (
     stages: request.stages,
     projectCommand: request.projectCommand,
     inputs: inputs.value,
-    plan: { assessment: planned.value, reportOutput: configured.reportOutput, measuring: "always" },
+    plan: {
+      assessment: planned.value,
+      reportOutput: configured.reportOutput,
+      measuring: "always",
+      typedChecks: undefined,
+    },
   });
   if (run.outcome === "failed") {
     return run;
@@ -239,6 +244,7 @@ export const runVersionTwoPruneDebt = async (
       assessment: planned.value,
       reportOutput: configured.reportOutput,
       measuring: "when-debt-held",
+      typedChecks: undefined,
     },
   });
   if (run.outcome === "failed") {

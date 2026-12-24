@@ -38,10 +38,10 @@ corepack pnpm install --frozen-lockfile
 
 ```bash
 corepack pnpm run check
-corepack pnpm run self-check --target origin/main
+corepack pnpm run self-check --target origin/main --typed-checks elsewhere
 ```
 
-`check` runs the type check, the oxfmt formatting check and the tests; `format` writes the formatting. `self-check` runs Hone's own disciplines on this repository against the base revision.
+`check` runs the type check, the oxfmt formatting check and the tests; `format` writes the formatting. `self-check` runs Hone's own disciplines on this repository against the base revision. It leaves the checks that read types to CI, so it needn't wait for the type checker; drop `--typed-checks elsewhere` to run them too.
 
 If you change how the package is built or what it ships, also run:
 

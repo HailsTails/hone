@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { createLoadTypedOxlint } from "./load-typed-oxlint.ts";
 
@@ -21,7 +22,11 @@ describe("createLoadTypedOxlint", () => {
       modules: { load },
     });
 
-    const runTyped = await loadTyped({ installRoot: INSTALL_ROOT, typeNeed: "needs-no-types" });
+    const runTyped = await loadTyped({
+      installRoot: INSTALL_ROOT,
+      typeNeed: "needs-no-types",
+      typedChecks: undefined,
+    });
 
     assert(runTyped.outcome === "ok");
     const observed = runTyped.value({
@@ -38,31 +43,67 @@ describe("createLoadTypedOxlint", () => {
     });
   });
 
-  it("fails naming TypeScript when a check needs types and TypeScript cannot be loaded", async () => {
-    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
-      outcome: "failed",
-      error: { kind: "module-unloadable", path: "/typescript.js", detail: "Unexpected token" },
-    });
+  it("loads no TypeScript, and leaves every file unread, when the typed checks run elsewhere", async () => {
+    const file = repoPathSchema.parse("src/value.ts");
+    const load = vi.fn<ModuleLoaderPort["load"]>();
     const loadTyped = createLoadTypedOxlint({
       packageLocation: () => LOCATION,
       modules: { load },
     });
 
-    const runTyped = await loadTyped({ installRoot: INSTALL_ROOT, typeNeed: "needs-types" });
+    const runTyped = await loadTyped({
+      installRoot: INSTALL_ROOT,
+      typeNeed: "needs-types",
+      typedChecks: "elsewhere",
+    });
 
-    expect(runTyped).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "typescript",
-            peer: "required",
-            supported: expect.any(String),
-            found: { state: "unloadable", detail: "Unexpected token" },
-          },
-        ],
-      },
+    assert(runTyped.outcome === "ok");
+    const observed = runTyped.value({
+      cli: "/oxlint",
+      folder: INSTALL_ROOT,
+      repoRoot: INSTALL_ROOT,
+      rules: [],
+      sources: [{ file, fileName: "/repo/src/value.ts", source: "" }],
+    });
+
+    expect({ observed, loads: load.mock.calls }).toEqual({
+      observed: { outcome: "ok", value: { sites: [], unread: [file], withoutTypes: [] } },
+      loads: [],
     });
   });
+
+  it.each(["this-run", undefined] as const)(
+    "fails naming TypeScript when a check needs types, TypeScript cannot be loaded and typed checks are left to %s",
+    async (typedChecks) => {
+      const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+        outcome: "failed",
+        error: { kind: "module-unloadable", path: "/typescript.js", detail: "Unexpected token" },
+      });
+      const loadTyped = createLoadTypedOxlint({
+        packageLocation: () => LOCATION,
+        modules: { load },
+      });
+
+      const runTyped = await loadTyped({
+        installRoot: INSTALL_ROOT,
+        typeNeed: "needs-types",
+        typedChecks,
+      });
+
+      expect(runTyped).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "typescript",
+              peer: "required",
+              supported: expect.any(String),
+              found: { state: "unloadable", detail: "Unexpected token" },
+            },
+          ],
+        },
+      });
+    },
+  );
 });

@@ -19,7 +19,10 @@ import {
 export type VersionTwoCheckInput = {
   readonly stages: VersionTwoStages;
   readonly requested: RequestedBase;
-  readonly arguments: Pick<CheckArguments<VersionTwoReportOutput>, "forfeiture" | "reportOutput">;
+  readonly arguments: Pick<
+    CheckArguments<VersionTwoReportOutput>,
+    "forfeiture" | "reportOutput" | "typedChecks"
+  >;
 };
 
 export const runVersionTwoCheck = async (
@@ -48,6 +51,7 @@ export const runVersionTwoCheck = async (
         configured: configured.reportOutput,
       }),
       measuring: "when-debt-held",
+      typedChecks: request.arguments.typedChecks,
     },
   });
 };

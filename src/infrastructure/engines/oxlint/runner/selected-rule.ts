@@ -10,12 +10,10 @@ import {
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import {
-  mapRuleOptionsToTypeNeed,
-  type TypeNeed,
-} from "../../protocol/plugin-settings/naming-type-filter.ts";
+import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -26,6 +24,7 @@ import {
   typescriptEslintNamingOptions,
 } from "../../protocol/plugin-settings/typescript-eslint-options.ts";
 import { REPORT_FILTERS, type ReportFilter } from "./report-filter.ts";
+import { mapRuleToTypeNeed } from "./rule-type-need.ts";
 
 const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[] => {
   switch (options.kind) {
@@ -46,13 +45,6 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
       return options.coverage === "including-conditional-and-todo" ? ["conditional-and-todo"] : [];
   }
 };
-
-export const UNTYPED_RULES = [
-  "typescript/no-explicit-any",
-  "eslint/max-params",
-  "eslint/no-param-reassign",
-  "eslint/no-nested-ternary",
-] as const;
 
 export const mapToShortRuleId = (id: string): string => id.replace(/^eslint\//u, "");
 
@@ -153,9 +145,10 @@ export const readRule = (request: {
     const native = { id, options, ...(leavesOut === undefined ? {} : { leavesOut }) };
     return {
       outcome: "ok",
-      value: UNTYPED_RULES.some((rule) => rule === id)
-        ? { kind: "native", ...native }
-        : { kind: "typed", ...native },
+      value:
+        mapRuleToTypeNeed(id) === "needs-types"
+          ? { kind: "typed", ...native }
+          : { kind: "native", ...native },
     };
   }
   if (createRuleSetFacts(binding).checks === "pieces") {

@@ -7,6 +7,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { AnsweredFile, ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
+import type { AssessingRun } from "../../../domain/settings/assessment.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookupChoice } from "../../../domain/settings/settings-file.ts";
 import type {
@@ -37,6 +38,7 @@ type EnginesRequest = Omit<RunnerLocation, "mechanism"> & {
   readonly tree: CheckedTree;
   readonly checks: readonly EngineCheck[];
   readonly answered: readonly AnsweredFile[];
+  readonly typedChecks?: AssessingRun | undefined;
   readonly readChangedFiles: NamedEngineRunRequest["readChangedFiles"];
 };
 
@@ -48,7 +50,14 @@ export type NamedEnginesRequest = EnginesRequest & {
 export const mapEnginesRequestToRunRequest = (
   request: Pick<
     EnginesRequest,
-    "repoRoot" | "installRoot" | "tree" | "settings" | "checks" | "answered" | "readChangedFiles"
+    | "repoRoot"
+    | "installRoot"
+    | "tree"
+    | "settings"
+    | "checks"
+    | "answered"
+    | "readChangedFiles"
+    | "typedChecks"
   >,
 ): NamedEngineRunRequest => ({
   repoRoot: request.repoRoot,
@@ -57,6 +66,7 @@ export const mapEnginesRequestToRunRequest = (
   trackedPaths: request.tree.tracked,
   uncheckedPaths: request.tree.unchecked,
   bindings: request.settings.selection.selected.map(({ binding }) => binding),
+  typedChecks: request.typedChecks,
   checks: request.checks,
   answered: request.answered,
   declaredConfigRoots: request.tree.declaredConfigRoots,

@@ -507,6 +507,26 @@ describe("createAssessmentLine", () => {
   });
 });
 
+it("names the typed checks left to another run and the option that left them", () => {
+  const line = createAssessmentLine({
+    partial: {
+      concern: "typed-checks",
+      assessedBy: "elsewhere",
+      checks: [
+        { name: "assigned-any", symptom: { ruleSet: "hone", name: "untyped-value" } },
+        {
+          name: "floating-promise",
+          symptom: { ruleSet: "hone", name: "failure-shaped-as-success" },
+        },
+      ],
+    },
+  });
+
+  expect(line).toMatch(
+    /^typed-checks elsewhere: 2 checks\b.*untyped-value#assigned-any, failure-shaped-as-success#floating-promise;.*--typed-checks elsewhere/u,
+  );
+});
+
 describe("settingsNoteLine", () => {
   it.each<{ readonly key: UnreadConventionKey; readonly line: RegExp }>([
     { key: "generated", line: /^generated\b./u },

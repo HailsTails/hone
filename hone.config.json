@@ -68,6 +68,7 @@
     "type-derived-from-code#factory-return-types": "walker",
     "unit-without-a-running-test#companion-test-file": "walker",
     "untracked-escape#directive-pointers": "walker",
+    "untyped-value#assigned-any": "oxlint",
     "untyped-value#explicit-any": "eslint",
     "untyped-value#implicit-any-let": "eslint",
     "value-built-twice#test-body": "walker",

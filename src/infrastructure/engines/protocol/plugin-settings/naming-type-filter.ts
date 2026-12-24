@@ -1,8 +1,7 @@
+import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 
 export const RULE_TYPED_BY_OPTIONS = "naming-convention";
-
-export type TypeNeed = "needs-types" | "needs-no-types";
 
 export const mapRuleOptionsToTypeNeed = (request: {
   readonly rule: string;

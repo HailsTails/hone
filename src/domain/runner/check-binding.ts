@@ -9,6 +9,7 @@ import type { Edition } from "../rule-set/edition-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { CheckSettingValues } from "../settings/clause-settings/check-setting-values.ts";
 import type { ConventionKey } from "../settings/conventions.ts";
+import type { TypeNeed } from "./type-need.ts";
 
 type CheckBindingFields = {
   readonly address: CheckAddressText;
@@ -18,6 +19,7 @@ type CheckBindingFields = {
   readonly forms?: Readonly<Record<string, CheckAddressText>>;
   readonly conventions?: readonly ConventionKey[];
   readonly scope?: CheckScope;
+  readonly typeNeed?: TypeNeed;
   readonly settingValues: CheckSettingValues;
   readonly edition: Edition;
   readonly findingSpecificsFrom?: SpecificEditions;
