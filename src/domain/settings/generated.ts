@@ -14,11 +14,11 @@ const mapTokenToPattern = (token: string): string => {
   return token.replaceAll(REGEX_SPECIAL, "\\$&");
 };
 
-const WILDCARD = /[*?]/;
+export const GLOB_WILDCARD = /[*?]/;
 
 const mapGlobToExpression = (glob: string): RegExp => {
   const pattern = (glob.match(GLOB_TOKEN) ?? []).map(mapTokenToPattern).join("");
-  return new RegExp(WILDCARD.test(glob) ? `^${pattern}$` : `^${pattern}(?:/.*)?$`);
+  return new RegExp(GLOB_WILDCARD.test(glob) ? `^${pattern}$` : `^${pattern}(?:/.*)?$`);
 };
 
 export const mapFileToGeneratedFiles = (request: {
