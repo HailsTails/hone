@@ -179,8 +179,8 @@ describe("createVersionOneEslintMeasurement", () => {
       loadNamedConfigurationRun: async () => ({
         outcome: "failed",
         error: {
-          kind: "runner-invalid",
-          mechanism: "eslint",
+          kind: "engine-invalid",
+          engine: "eslint",
           fault: {
             kind: "module-unloadable",
             path: "/install/runner.ts",
@@ -195,8 +195,8 @@ describe("createVersionOneEslintMeasurement", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "eslint",
+        kind: "engine-invalid",
+        engine: "eslint",
         fault: {
           kind: "module-unloadable",
           path: "/install/runner.ts",

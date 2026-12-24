@@ -57,7 +57,7 @@ const readAvailableSources = async (
 
 const createBuildFailure = (failures: RunnerFailures): Result<never, LoadFailure> => ({
   outcome: "failed",
-  error: { kind: "runner-failed", mechanism: ESLINT_MECHANISM, failures },
+  error: { kind: "engine-failed", engine: ESLINT_MECHANISM, failures },
 });
 
 export const createPluginWith = async (

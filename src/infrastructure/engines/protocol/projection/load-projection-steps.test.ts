@@ -164,8 +164,8 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "toolchain-unavailable",

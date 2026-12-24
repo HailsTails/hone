@@ -16,14 +16,14 @@ import {
 import type { RunnerModuleFault } from "../../../../domain/runner/runner-module-fault.ts";
 import { readDocumentFields } from "../../../content-files/document-fields.ts";
 
-export type RunnerFailed = Extract<NamedEngineFailure, { readonly kind: "runner-failed" }>;
+export type RunnerFailed = Extract<NamedEngineFailure, { readonly kind: "engine-failed" }>;
 
 export const createRunnerInvalid = (request: {
   readonly mechanism: EngineId;
   readonly fault: RunnerModuleFault;
 }): Result<never, RunnerInvalid> => ({
   outcome: "failed",
-  error: { kind: "runner-invalid", mechanism: request.mechanism, fault: request.fault },
+  error: { kind: "engine-invalid", engine: request.mechanism, fault: request.fault },
 });
 
 export const createRunnerFailed = (request: {
@@ -31,7 +31,7 @@ export const createRunnerFailed = (request: {
   readonly failures: RunnerFailures;
 }): Result<never, RunnerFailed> => ({
   outcome: "failed",
-  error: { kind: "runner-failed", mechanism: request.mechanism, failures: request.failures },
+  error: { kind: "engine-failed", engine: request.mechanism, failures: request.failures },
 });
 
 export const loadRunnerModule = async <Module>(request: {
@@ -42,7 +42,7 @@ export const loadRunnerModule = async <Module>(request: {
   const { mechanism } = request.location;
   const loaded = await request.runnerModuleOf(request.location);
   if (loaded.outcome === "failed") {
-    return loaded.error.kind === "runner-failed"
+    return loaded.error.kind === "engine-failed"
       ? { outcome: "failed", error: loaded.error }
       : createRunnerInvalid({ mechanism, fault: loaded.error });
   }

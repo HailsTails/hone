@@ -68,30 +68,6 @@ describe("mapVersionOneSourceToFailure, a failure the version 1 settings path na
       failure: { context: "engines", failure: { kind: "engine-missing", engine: "walker" } },
     },
     {
-      name: "an invalid runner",
-      source: {
-        kind: "runner-invalid",
-        mechanism: "walker",
-        fault: {
-          kind: "module-unloadable",
-          path: "/install/runner.ts",
-          detail: "no runner export",
-        },
-      },
-      failure: {
-        context: "engines",
-        failure: {
-          kind: "engine-invalid",
-          engine: "walker",
-          fault: {
-            kind: "module-unloadable",
-            path: "/install/runner.ts",
-            detail: "no runner export",
-          },
-        },
-      },
-    },
-    {
       name: "a failed runner",
       source: {
         kind: "runner-failed",

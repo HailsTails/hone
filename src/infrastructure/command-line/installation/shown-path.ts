@@ -106,7 +106,8 @@ export const shownFailureOf = (
         path: shownPathOf({ ...request, target: failure.path }),
         folder: shownPathOf({ ...request, target: failure.folder }),
       };
-    case "runner-failed": {
+    case "runner-failed":
+    case "engine-failed": {
       const [first, ...rest] = failure.failures;
       return {
         ...failure,

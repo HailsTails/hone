@@ -171,14 +171,14 @@ describe("shownFailureOf", () => {
     },
   );
 
-  it("shows the paths every failure of a runner failure names", () => {
+  it("shows the paths every failure of a failed engine names", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
     const shownFailure = shownFailureOf({
       failure: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           {
@@ -195,8 +195,8 @@ describe("shownFailureOf", () => {
     });
 
     expect(shownFailure).toEqual({
-      kind: "runner-failed",
-      mechanism: "eslint",
+      kind: "engine-failed",
+      engine: "eslint",
       failures: [
         { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
         {
