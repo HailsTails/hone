@@ -49,7 +49,6 @@ const CARRIED = {
     prunedRecords: [],
     recountedDebt: [],
     prunedExcludes: [],
-    prunedFixtures: [],
     projected: [],
   },
 } satisfies Omit<ProofCarriedOver, "written">;

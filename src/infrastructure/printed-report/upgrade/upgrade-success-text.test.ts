@@ -33,7 +33,6 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
   prunedRecords: [],
   recountedDebt: [],
   prunedExcludes: [],
-  prunedFixtures: [],
   projected: [],
 };
 
@@ -83,7 +82,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],
@@ -144,7 +142,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],
@@ -203,7 +200,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [
@@ -328,7 +324,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [{ file: packageJson, line: 4 }],
@@ -506,7 +501,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
     });
   });
 
-  it("names the setting it dropped, then each exclude entry and fixture folder the record commands removed", () => {
+  it("names the setting it dropped, then each exclude entry the record commands removed", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const removedExclude = createRepoPath("generated/old");
@@ -524,7 +519,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
         commandsDone: {
           ...NO_COMMANDS_DONE,
           prunedExcludes: [removedExclude.value],
-          prunedFixtures: ["samples"],
         },
         mentions: [],
         unread: [],
@@ -534,7 +528,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
     expect(outcome).toEqual({
       code: 0,
       text: expect.stringMatching(
-        /^[^\n]+\n[^\n]*\bfileExceptionWhyChains "optional"[^\n]*\n[^\n]*\bexclude generated\/old\b[^\n]*\n[^\n]*\bfixtures samples\b[^\n]*\nupgrade: [^\n]*\n$/u,
+        /^[^\n]+\n[^\n]*\bfileExceptionWhyChains "optional"[^\n]*\n[^\n]*\bexclude generated\/old\b[^\n]*\nupgrade: [^\n]*\n$/u,
       ),
     });
   });
@@ -581,7 +575,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],
@@ -623,7 +616,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],
@@ -665,7 +657,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],
@@ -717,7 +708,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],
@@ -772,7 +762,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [],
           recountedDebt: [],
           prunedExcludes: [],
-          prunedFixtures: [],
           projected: [],
         },
         mentions: [],

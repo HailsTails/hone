@@ -505,6 +505,17 @@ describe("restoredAfterRefusal", () => {
       remaining: [],
       written: [],
       replaced: [],
+      records: [],
+      drops: [],
+      commandsDone: {
+        removedCarried: [],
+        recordedDebt: [],
+        prunedDebt: [],
+        prunedRecords: [],
+        recountedDebt: [],
+        prunedExcludes: [],
+        projected: [],
+      },
     } as const;
 
     const restored = restoredAfterRefusal({

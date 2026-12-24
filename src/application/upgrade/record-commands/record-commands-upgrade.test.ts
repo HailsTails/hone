@@ -130,7 +130,6 @@ const NOTHING_DONE = {
   prunedRecords: [],
   recountedDebt: [],
   prunedExcludes: [],
-  prunedFixtures: [],
   projected: [],
 };
 
@@ -373,7 +372,7 @@ describe("runRecordCommands", () => {
     });
   });
 
-  it("keeps each exclude entry and fixture folder prune-debt removed from the settings", async () => {
+  it("keeps each exclude entry prune-debt removed from the settings", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
@@ -383,7 +382,7 @@ describe("runRecordCommands", () => {
     assert(paths.outcome === "ok");
     const [staleExclude, settings] = paths.value;
     const commands = createFakeRecordCommands({
-      pruneDebt: createDebtPruning({ excludes: [staleExclude], fixtures: ["samples"] }),
+      pruneDebt: createDebtPruning({ excludes: [staleExclude] }),
     });
 
     const commandsDone = await runRecordCommands({
@@ -403,7 +402,6 @@ describe("runRecordCommands", () => {
         commandsDone: {
           ...NOTHING_DONE,
           prunedExcludes: [staleExclude],
-          prunedFixtures: ["samples"],
         },
       },
     });

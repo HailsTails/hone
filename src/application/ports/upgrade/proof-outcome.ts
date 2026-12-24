@@ -75,23 +75,18 @@ export type RecordCommandsDone = {
   readonly prunedRecords: readonly UnansweringRecord[];
   readonly recountedDebt: readonly RecountedDebt[];
   readonly prunedExcludes: readonly RepoPath[];
-  readonly prunedFixtures: readonly string[];
   readonly projected: readonly RepoPath[];
-};
-
-export type ProofCarriedOver = {
-  readonly written: readonly RepoPath[];
-  readonly replaced: readonly RepoPath[];
-  readonly removed: Removed;
-  readonly records: readonly RecordLine[];
-  readonly drops: readonly UpgradeDrop[];
-  readonly commandsDone: RecordCommandsDone;
 };
 
 export type AfterWriting = {
   readonly written: readonly RepoPath[];
   readonly replaced: readonly RepoPath[];
+  readonly records: readonly RecordLine[];
+  readonly drops: readonly UpgradeDrop[];
+  readonly commandsDone: RecordCommandsDone;
 };
+
+export type ProofCarriedOver = AfterWriting & { readonly removed: Removed };
 
 export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "oracle-failed"; readonly failure: OracleFailure }

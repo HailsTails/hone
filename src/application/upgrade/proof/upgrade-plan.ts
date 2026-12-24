@@ -6,10 +6,8 @@ import {
   type MappedRecordsDocument,
   type RecordInput,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import {
-  mapSelectionToVersionTwo,
-  mapSelectionToConfinedPackages,
-} from "../../../domain/records/upgrade/selection-mapping.ts";
+import { mapSelectionToConfinedPackages } from "../../../domain/records/upgrade/selection-mapping.ts";
+import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
 import type {
   UpgradeDrop,
   UpgradeRefusal,
@@ -76,7 +74,7 @@ const mapInputsToVersionTwo = (request: {
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly inputs: readonly RecordInput[];
 }): Result<MappedVersionTwo, PlanRefusal> => {
-  const selection = mapSelectionToVersionTwo({
+  const selection = mapSelectionToCheckSettings({
     selection: request.selection,
     versionOne: request.versionOne,
   });

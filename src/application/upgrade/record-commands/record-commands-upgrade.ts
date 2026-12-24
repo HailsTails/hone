@@ -63,7 +63,6 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
   prunedRecords: [],
   recountedDebt: [],
   prunedExcludes: [],
-  prunedFixtures: [],
   projected: [],
 };
 
@@ -147,7 +146,6 @@ const mapCommandRanToDone = (request: {
         prunedRecords: [...commandsDone.prunedRecords, ...ran.done.records],
         recountedDebt: [...commandsDone.recountedDebt, ...ran.done.debts.recounted],
         prunedExcludes: [...commandsDone.prunedExcludes, ...ran.done.excludes],
-        prunedFixtures: [...commandsDone.prunedFixtures, ...ran.done.fixtures],
       };
   }
 };

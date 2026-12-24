@@ -749,13 +749,9 @@ const REFUSAL_PATHS = {
   createdSlice: CREATED_SLICE,
 } as const;
 
-const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
+const createAfterWriting = (addresses: { readonly loops: ClauseAddress }) => ({
   written: WRITTEN_FILES,
   replaced: ["eslint.config.mjs"],
-  removed: {
-    files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
-    folders: [VERSION_ONE_RECORDS_FOLDER],
-  },
   records: [
     {
       recordKind: "file-carve-out",
@@ -774,8 +770,15 @@ const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
     prunedRecords: [],
     recountedDebt: [],
     prunedExcludes: [],
-    prunedFixtures: [],
     projected: [],
+  },
+});
+
+const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
+  ...createAfterWriting(addresses),
+  removed: {
+    files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
+    folders: [VERSION_ONE_RECORDS_FOLDER],
   },
 });
 
@@ -2564,6 +2567,7 @@ describe("upgradeProof", () => {
       const answered = createAnswered({ carveOut });
       const paths = REMOVAL_PATHS;
       assert(isEveryValue(paths, isAbsolutePath));
+      const afterWriting = createAfterWriting({ loops });
       const undo = vi.fn<ProofEffects["undo"]>();
 
       const proof = upgradeProof({
@@ -2599,8 +2603,7 @@ describe("upgradeProof", () => {
           kind: "removal-failed",
           failure,
           remaining,
-          written: WRITTEN_FILES,
-          replaced: ["eslint.config.mjs"],
+          ...afterWriting,
         },
       });
       expect(undo).not.toHaveBeenCalled();

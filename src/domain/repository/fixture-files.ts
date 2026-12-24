@@ -43,7 +43,7 @@ export const createUnmatchedFixtures = (request: {
   readonly fixtures: readonly string[];
   readonly files: readonly RepoPath[];
 }): readonly string[] =>
-  request.fixtures.filter(
+  [...new Set(request.fixtures)].filter(
     (name) =>
       !USUAL_FIXTURE_FOLDERS.includes(name) &&
       request.files.every(

@@ -1,4 +1,5 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { AfterWriting } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { UpgradeCarriedOver } from "../../../application/ports/upgrade/upgrade-carried-over.ts";
 import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
@@ -17,7 +18,6 @@ import {
 } from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 import { mapRemovedExcludeToLine } from "../settings/exclude-lines.ts";
-import { mapRemovedFixtureToLine } from "../settings/fixture-lines.ts";
 
 const NOTHING_TO_UPGRADE: CommandOutcome = {
   code: 0,
@@ -89,10 +89,10 @@ const carriedLinesOf = (request: { readonly records: readonly RecordLine[] }): r
 const countWrittenRecords = (request: { readonly records: readonly RecordLine[] }): number =>
   request.records.filter((record) => "holding" in record).length;
 
-const mapCommandsDoneToLines = (request: {
-  readonly carried: UpgradeCarriedOver;
-}): readonly string[] => {
-  const { records, commandsDone } = request.carried;
+export const mapCommandsDoneToLines = (
+  request: Pick<AfterWriting, "records" | "commandsDone">,
+): readonly string[] => {
+  const { records, commandsDone } = request;
   const recordedDebt = commandsDone.recordedDebt.filter(({ effect }) => effect === "recorded");
   return [
     ...commandsDone.removedCarried.map(
@@ -103,13 +103,12 @@ const mapCommandsDoneToLines = (request: {
     ...commandsDone.prunedRecords.map((stale) => prunedRecordLine({ stale })),
     ...commandsDone.recountedDebt.map((recounted) => mapRecountedToLine({ recounted })),
     ...commandsDone.prunedExcludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
-    ...commandsDone.prunedFixtures.map((fixture) => mapRemovedFixtureToLine({ fixture })),
     ...commandsDone.projected.map((file) => `projected ${file}`),
     `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}, debt recounted ${commandsDone.recountedDebt.length}; this version's check passes`,
   ];
 };
 
-const mapDropToLine = (request: { readonly drop: UpgradeDrop }): string => {
+export const mapDropToLine = (request: { readonly drop: UpgradeDrop }): string => {
   switch (request.drop.kind) {
     case "file-exception-why-chains":
       return `dropped fileExceptionWhyChains "${request.drop.value}": version 2 has no setting for it`;
@@ -146,7 +145,7 @@ export const mapCarriedToUpgradeOutcome = (request: {
       ...carried.unread.map(({ file, detail }) => `mention-unread ${file} ${detail}`),
       ...createNamesLines({ written: carried.written }),
       ...carried.drops.map((drop) => mapDropToLine({ drop })),
-      ...mapCommandsDoneToLines({ carried }),
+      ...mapCommandsDoneToLines(carried),
     ]
       .map((line) => `${line}\n`)
       .join(""),
