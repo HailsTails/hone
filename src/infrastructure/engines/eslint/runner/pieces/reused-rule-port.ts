@@ -7,7 +7,7 @@ export type PieceRule = LoadedEslintPlugin["rules"][string];
 export type ReusedRuleRequest = { readonly reuses: ReusedRuleSource; readonly rule: string };
 
 export type ReusedRuleFailure = {
-  readonly kind: "rule-missing" | "source-unread";
+  readonly kind: "rule-missing" | "source-unread" | "rule-needs-types";
 } & ReusedRuleRequest;
 
 export type ReusedRulePort = {

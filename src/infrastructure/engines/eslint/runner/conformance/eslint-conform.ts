@@ -29,7 +29,7 @@ import type {
   RuleOptions,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
-import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
+import { createEslintBinding } from "../pieces/eslint-binding.ts";
 import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
@@ -115,12 +115,9 @@ export const runConformOnCheck = async (
       pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" }),
     );
   }
-  const settings = createEslintPieceSettings({ settings: binding.settings });
-  if (settings.outcome === "failed") {
-    return mapFailureToFailures(
-      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: settings.error }),
-    );
-  }
+  const eslintBinding = createEslintBinding({ binding });
+  if (eslintBinding.outcome === "failed") return mapFailureToFailures(eslintBinding);
+  const { settings } = eslintBinding.value;
   const cwd = absolutePathSchema.safeParse(binding.pieceRoot);
   if (!cwd.success) {
     return mapFailureToFailures(
@@ -128,13 +125,13 @@ export const runConformOnCheck = async (
     );
   }
   const reusedRules = await request.eslint.reusedRuleSources.read({
-    sources: settings.value.reuses === undefined ? [] : [settings.value.reuses],
+    sources: settings.reuses === undefined ? [] : [settings.reuses],
   });
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await readPiecePlugin({
     ...request,
     reusedRules: reusedRules.value,
-    settings: settings.value,
+    settings,
     pieceRoot: binding.pieceRoot,
   });
   if (plugin.outcome === "failed") {
@@ -145,19 +142,19 @@ export const runConformOnCheck = async (
       }),
     );
   }
-  if (!Object.hasOwn(plugin.value.rules, settings.value.rule)) {
+  if (!Object.hasOwn(plugin.value.rules, settings.rule)) {
     return mapFailureToFailures(
       pieceInvalid({
         pieceRoot: binding.pieceRoot,
-        detail: `the plugin has no rule named ${settings.value.rule}`,
+        detail: `the plugin has no rule named ${settings.rule}`,
       }),
     );
   }
   return lintedSourceCases({
-    selected: { outcome: "ok", value: { plugin: plugin.value, settings: settings.value } },
+    selected: { outcome: "ok", value: { plugin: plugin.value, settings } },
     cwd: cwd.data,
     options: readEslintCheckOptions({
-      settings: settings.value,
+      settings,
       edition: binding.edition,
       checkOptions: binding.checkOptions,
     }),
