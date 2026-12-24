@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "conventions": ["generated"],
+  "settings": {
+    "rule": "typescript/switch-exhaustiveness-check",
+    "options": [
+      {
+        "considerDefaultExhaustiveForUnions": true,
+        "defaultCaseCommentPattern": "(?!)"
+      }
+    ]
+  }
+}
