@@ -1,12 +1,11 @@
+import { mapRepoPathToPlace } from "../repository/installed-place.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import { mapSpecifierToPackageListing } from "./package-listing.ts";
 
 export type ModuleOrigin = "own" | "outside";
 
-const INSTALLED_PACKAGES_FOLDER = "node_modules";
-
 const mapAliasTargetToOrigin = (target: RepoPath | undefined): ModuleOrigin =>
-  target === undefined || target.split("/").includes(INSTALLED_PACKAGES_FOLDER) ? "outside" : "own";
+  target === undefined || mapRepoPathToPlace(target) === "installed" ? "outside" : "own";
 
 export const mapSpecifierToModuleOrigin = (request: {
   readonly specifier: string;

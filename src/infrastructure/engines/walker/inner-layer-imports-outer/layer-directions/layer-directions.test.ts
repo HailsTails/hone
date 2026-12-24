@@ -443,6 +443,159 @@ describe("layer-directions", () => {
     },
   );
 
+  it.each<{
+    readonly name: string;
+    readonly source: string;
+    readonly tracked: readonly (
+      | "packages/core/package.json"
+      | "packages/core/src/domain/a.ts"
+      | "packages/core/src/infra/b.ts"
+      | "test/fixtures/app/package.json"
+      | "package.json"
+    )[];
+    readonly unchecked: readonly "pkg/package.json"[];
+    readonly texts: Readonly<Record<string, string>>;
+    readonly links: Readonly<Record<string, string>>;
+    readonly hits: readonly {
+      readonly check: string;
+      readonly anchor: Anchor;
+      readonly snippet: string;
+    }[];
+  }>([
+    {
+      name: "passes an import of a linked workspace package's file in a layer the importer reaches",
+      source: 'import { a } from "@acme/core/domain/a";\n',
+      tracked: [
+        "packages/core/package.json",
+        "packages/core/src/domain/a.ts",
+        "packages/core/src/infra/b.ts",
+      ],
+      unchecked: [],
+      texts: {
+        "packages/core/package.json":
+          '{ "name": "@acme/core", "exports": { "./*": "./src/*.ts" } }',
+        "packages/core/src/domain/a.ts": "export const a = 1;\n",
+        "packages/core/src/infra/b.ts": "export const b = 1;\n",
+      },
+      links: { "packages/app/node_modules/@acme/core": "packages/core" },
+      hits: [],
+    },
+    {
+      name: "finds an import of a linked workspace package's file in a layer the importer does not reach",
+      source: 'import { b } from "@acme/core/infra/b";\n',
+      tracked: [
+        "packages/core/package.json",
+        "packages/core/src/domain/a.ts",
+        "packages/core/src/infra/b.ts",
+      ],
+      unchecked: [],
+      texts: {
+        "packages/core/package.json":
+          '{ "name": "@acme/core", "exports": { "./*": "./src/*.ts" } }',
+        "packages/core/src/domain/a.ts": "export const a = 1;\n",
+        "packages/core/src/infra/b.ts": "export const b = 1;\n",
+      },
+      links: { "packages/app/node_modules/@acme/core": "packages/core" },
+      hits: [
+        {
+          check: "inner-layer-imports-outer#layer-directions",
+          anchor: { line: 1, column: 18 },
+          snippet: "domain imports infra, which it does not reach: @acme/core/infra/b",
+        },
+      ],
+    },
+    {
+      name: "passes an installed package that a tracked fixture's manifest also names, below the repository's own manifest",
+      source: 'import { z } from "zod";\n',
+      tracked: ["package.json", "test/fixtures/app/package.json"],
+      unchecked: [],
+      texts: {
+        "package.json": '{ "name": "app" }',
+        "test/fixtures/app/package.json": '{ "name": "zod" }',
+        "node_modules/zod/package.json": '{ "name": "zod", "types": "./index.d.ts" }',
+        "node_modules/zod/index.d.ts": "export declare const z: number;\n",
+      },
+      links: {},
+      hits: [],
+    },
+    {
+      name: "finds an import of an excluded package by its name",
+      source: 'import { i } from "@acme/pkg";\n',
+      tracked: [],
+      unchecked: ["pkg/package.json"],
+      texts: { "pkg/package.json": '{ "name": "@acme/pkg" }' },
+      links: {},
+      hits: [
+        {
+          check: "inner-layer-imports-outer#layer-directions",
+          anchor: { line: 1, column: 18 },
+          snippet: "domain imports a file in no layer: @acme/pkg",
+        },
+      ],
+    },
+  ])(
+    "on its second edition, $name",
+    ({ source, tracked, unchecked, texts, links, hits: expected }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const folders = everyOk({
+        entries: [
+          "packages/app/src/domain",
+          "packages/core/src/domain",
+          "packages/app/src/infra",
+          "packages/core/src/infra",
+          "packages/app/src/domain/order.ts",
+        ] as const,
+        resolve: createRepoPath,
+      });
+      assert(folders.outcome === "ok");
+      const [appDomain, coreDomain, appInfra, coreInfra, order] = folders.value;
+      const trackedPaths = everyOk({ entries: tracked, resolve: createRepoPath });
+      const uncheckedPaths = everyOk({ entries: unchecked, resolve: createRepoPath });
+      assert(trackedPaths.outcome === "ok");
+      assert(uncheckedPaths.outcome === "ok");
+      const prepared = check.createPreparedCheck({
+        bindings: [{ ...BINDING, edition: secondEdition.value }],
+        repository: {
+          files: [order, ...trackedPaths.value],
+          readPresence: () => "present",
+          disk: textsDisk({
+            root: "/repo",
+            texts: { ...texts, "packages/app/src/domain/order.ts": source },
+            links,
+          }),
+          testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+        layers: [
+          { name: "domain", role: "domain", folders: [appDomain, coreDomain], reaches: [] },
+          { name: "infra", role: "adapters", folders: [appInfra, coreInfra], reaches: [] },
+        ],
+        uncheckedFiles: uncheckedPaths.value,
+      });
+      assert(prepared.outcome === "ok");
+      const fileCheck = prepared.value.createFileCheck({
+        file: order,
+        readText: () => ({ outcome: "ok", value: source }),
+      });
+      assert(fileCheck.outcome === "ok");
+      assert(fileCheck.value.kind === "syntax");
+      const sourceFile = parseSource({ file: "packages/app/src/domain/order.ts", source });
+      const anchor: Anchor = { line: 1, column: 18 };
+      const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
+      const [statement] = sourceFile.statements;
+      assert(statement !== undefined);
+      const { readNode } = observers;
+      assert(readNode !== undefined);
+
+      readNode({ node: statement });
+      const hits = observers.readHits();
+
+      expect(hits).toEqual(expected);
+    },
+  );
+
   it("passes an import of a generated file in no layer, and skips a generated file in a layer", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

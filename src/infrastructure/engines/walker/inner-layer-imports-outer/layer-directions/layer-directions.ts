@@ -7,14 +7,18 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { ImportForm } from "../../../../../domain/runner/written-import-types.ts";
 import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
-import { createResolvedFileReader, type ReadResolvedFile } from "../../runner/import-targets.ts";
+import {
+  createResolvedModuleReader,
+  type ReadResolvedModule,
+} from "../../runner/import-targets.ts";
 import { readOwnPackages } from "../../runner/own-packages.ts";
 import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const DECLARED_TARGETS_EDITION: WrittenEdition = "2";
@@ -24,15 +28,15 @@ type TargetReach = ImportReach["reach"];
 type ReachingBinding = { readonly binding: CheckBinding; readonly reach: TargetReach };
 
 type DeclaredTargets = {
-  readonly ownPackages: readonly OwnPackage[];
-  readonly readResolvedFile: ReadResolvedFile;
+  readonly readOwnPackages: () => readonly OwnPackage[];
+  readonly readResolvedModule: ReadResolvedModule;
 };
 
 type LayerReading = {
   readonly layers: readonly Layer[];
   readonly generated: readonly GeneratedFiles[];
   readonly files: ReadonlySet<string>;
-  readonly readDeclaredTargets: () => DeclaredTargets;
+  readonly declaredTargets: DeclaredTargets;
 };
 
 const mapBindingToReach = (binding: CheckBinding): ReachingBinding => ({
@@ -48,15 +52,17 @@ const createImportReach = (
   request: LayerReading & {
     readonly file: RepoPath;
     readonly specifier: string;
+    readonly form: ImportForm["form"];
     readonly reach: TargetReach;
   },
 ): ImportReach => {
   if (request.reach === "relative") return { reach: "relative" };
-  const { ownPackages, readResolvedFile } = request.readDeclaredTargets();
+  const { readOwnPackages, readResolvedModule } = request.declaredTargets;
+  const { file, specifier, form } = request;
   return {
     reach: "declared",
-    ownPackages,
-    readResolvedFile: () => readResolvedFile({ file: request.file, specifier: request.specifier }),
+    readOwnPackages,
+    readResolvedModule: () => readResolvedModule({ file, specifier, form }),
   };
 };
 
@@ -65,6 +71,7 @@ const mapImportToWrongTarget = (
     readonly file: RepoPath;
     readonly layer: Layer;
     readonly specifier: string;
+    readonly form: ImportForm["form"];
     readonly reach: TargetReach;
   },
 ): string | undefined => {
@@ -98,12 +105,12 @@ const mapNodeToHits = (
     readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
   },
 ): readonly PieceHit[] =>
-  mapNodeToWrittenImports(request).flatMap(({ specifier: site }) => {
+  mapNodeToWrittenImports(request).flatMap(({ specifier: site, form }) => {
     if (site.site === "computed") return [];
     const wrongTargets = new Map(
       [...new Set(request.reaching.map(({ reach }) => reach))].map((reach) => [
         reach,
-        mapImportToWrongTarget({ ...request, specifier: site.text, reach }),
+        mapImportToWrongTarget({ ...request, specifier: site.text, form, reach }),
       ]),
     );
     return request.reaching.flatMap(({ binding, reach }) => {
@@ -120,6 +127,35 @@ const mapNodeToHits = (
     });
   });
 
+const createDeclaredTargets = (request: {
+  readonly repository: WalkerRepository;
+  readonly syntaxApi: SyntaxApi;
+  readonly uncheckedFiles: readonly RepoPath[];
+}): DeclaredTargets => {
+  const { repository, syntaxApi } = request;
+  const ownPackages = new Map<"repository", readonly OwnPackage[]>();
+  const resolvedModuleReaders = new Map<"repository", ReadResolvedModule>();
+  return {
+    readOwnPackages: () => {
+      const known = ownPackages.get("repository");
+      if (known !== undefined) return known;
+      const read = readOwnPackages({
+        disk: repository.disk,
+        files: [...repository.files, ...request.uncheckedFiles],
+      });
+      ownPackages.set("repository", read);
+      return read;
+    },
+    readResolvedModule: (target) => {
+      const known = resolvedModuleReaders.get("repository");
+      if (known !== undefined) return known(target);
+      const reader = createResolvedModuleReader({ repository, syntaxApi });
+      resolvedModuleReaders.set("repository", reader);
+      return reader(target);
+    },
+  };
+};
+
 export const check: WalkerPiece = {
   createPreparedCheck: ({
     bindings,
@@ -131,17 +167,7 @@ export const check: WalkerPiece = {
   }) => {
     const files: ReadonlySet<string> = new Set([...repository.files, ...uncheckedFiles]);
     const reaching = bindings.map(mapBindingToReach);
-    const declaredTargets = new Map<"repository", DeclaredTargets>();
-    const readDeclaredTargets = (): DeclaredTargets => {
-      const known = declaredTargets.get("repository");
-      if (known !== undefined) return known;
-      const read = {
-        ownPackages: readOwnPackages({ repository }),
-        readResolvedFile: createResolvedFileReader({ repository, syntaxApi }),
-      };
-      declaredTargets.set("repository", read);
-      return read;
-    };
+    const declaredTargets = createDeclaredTargets({ repository, syntaxApi, uncheckedFiles });
     return {
       outcome: "ok",
       value: {
@@ -165,7 +191,7 @@ export const check: WalkerPiece = {
                     hits.push(
                       ...mapNodeToHits({
                         reaching,
-                        readDeclaredTargets,
+                        declaredTargets,
                         syntaxApi,
                         tree: sourceFile,
                         node,
