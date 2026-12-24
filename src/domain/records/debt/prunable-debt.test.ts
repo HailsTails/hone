@@ -18,7 +18,6 @@ import type {
   SymptomReach,
   Debt,
   AuthorisedLocation,
-  DependencyRecord,
 } from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { prunableDebtOf } from "./prunable-debt.ts";
@@ -226,13 +225,6 @@ const DATE_DEBT = {
   holding: { held: "stated" },
 } satisfies Omit<Debt, "file">;
 
-const CLAIMED_TYPE_DEBT = {
-  kind: "debt",
-  symptom: CLAIMED_TYPE,
-  reach: WHOLE_SYMPTOM,
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
-
 const AUTHORISED_LOCATION_PLACED = {
   kind: "authorised-location",
   symptom: CLAIMED_TYPE,
@@ -248,13 +240,6 @@ const AUTHORISED_LOCATION_PLACED = {
     whyChain: CAUSAL_WHY_CHAIN,
   },
 } satisfies Omit<AuthorisedLocation, "file">;
-
-const DEPENDENCY_PLACED = {
-  kind: "dependency-record",
-  dependency: "zod",
-  nativeWay: "hand-written parsing",
-  whyNotEnough: "it repeats at each adapter",
-} satisfies DependencyRecord;
 
 describe("the records prune-debt removes: those the version 2 report says to run it for", () => {
   it("removes paid debt, stale debt and forfeited debt, and says which each was", () => {
@@ -276,7 +261,13 @@ describe("the records prune-debt removes: those the version 2 report says to run
     };
     const claimedTypeDebt: PlacedRecord = {
       place: { file: debtClaimedTypeFile.value, index: 0 },
-      record: { ...CLAIMED_TYPE_DEBT, file: orderFile.value },
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: WHOLE_SYMPTOM,
+        holding: { held: "stated" },
+        file: orderFile.value,
+      },
     };
 
     const prunableDebt = prunableDebtOf({
@@ -316,6 +307,32 @@ describe("the records prune-debt removes: those the version 2 report says to run
     ]);
   });
 
+  it("orders debt by its records file in code-unit order, so an upper-case file sorts first", () => {
+    const alphaFile = createRepoPath("hone-records/debt/alpha.json");
+    assert(alphaFile.outcome === "ok");
+    const zetaFile = createRepoPath("hone-records/debt/Zeta.json");
+    assert(zetaFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const alphaDebt: PlacedRecord = {
+      place: { file: alphaFile.value, index: 0 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+    const zetaDebt: PlacedRecord = {
+      place: { file: zetaFile.value, index: 0 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+
+    const prunableDebt = prunableDebtOf({
+      report: { paid: [], stale: [], forfeited: [alphaDebt, zetaDebt] },
+    });
+
+    expect(prunableDebt).toEqual([
+      { place: zetaDebt.place, debt: zetaDebt.record, reason: "forfeited" },
+      { place: alphaDebt.place, debt: alphaDebt.record, reason: "forfeited" },
+    ]);
+  });
+
   it("leaves every record that is not debt, since its line does not say to run prune-debt", () => {
     const claimedTypeFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
     assert(claimedTypeFile.outcome === "ok");
@@ -329,7 +346,12 @@ describe("the records prune-debt removes: those the version 2 report says to run
     };
     const dependencyPlaced: PlacedRecord = {
       place: { file: dependencyRecordsFile.value, index: 0 },
-      record: DEPENDENCY_PLACED,
+      record: {
+        kind: "dependency-record",
+        dependency: "zod",
+        nativeWay: "hand-written parsing",
+        whyNotEnough: "it repeats at each adapter",
+      },
     };
 
     const prunableDebt = prunableDebtOf({

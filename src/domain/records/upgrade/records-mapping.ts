@@ -1,4 +1,3 @@
-import { compareCodeUnits } from "../../code-unit-order.ts";
 import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import {
@@ -13,7 +12,8 @@ import { clauseAddressText } from "../../rule-set/clause-address.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { ExceptionRecord } from "../discipline-exceptions/exception-record.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
-import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
+import { createNamedRecordsFile } from "../hone-records/records-layout.ts";
+import { type FiledRecordsDocument, createRecordsDocuments } from "../records-documents.ts";
 import { mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 import type { HeldVersionOneContent } from "./version-one-clauses.ts";
@@ -71,11 +71,7 @@ export type WrittenRecord =
       readonly carried: CarriedEntry;
     };
 
-export type MappedRecordsDocument = {
-  readonly file: RepoPath;
-  readonly version: typeof RECORDS_VERSION;
-  readonly records: readonly WrittenRecord[];
-};
+export type MappedRecordsDocument = FiledRecordsDocument<WrittenRecord>;
 
 export type PlacedRecordLine = {
   readonly recordKind: Exclude<ExceptionRecord["kind"], "clause-wide-carve-out">;
@@ -384,17 +380,6 @@ const mapInputToOutcome = (request: {
   }
 };
 
-const documentsOf = (request: {
-  readonly placed: readonly PlacedRecord[];
-}): readonly MappedRecordsDocument[] =>
-  [...new Set(request.placed.map(({ file }) => file))]
-    .toSorted((left, right) => compareCodeUnits({ left, right }))
-    .map((file) => ({
-      file,
-      version: RECORDS_VERSION,
-      records: request.placed.filter((placed) => placed.file === file).map(({ record }) => record),
-    }));
-
 export const createMappedRecords = (
   request: RecordsMappingRequest,
 ): Result<MappedRecords, readonly UpgradeRefusal[]> => {
@@ -414,5 +399,5 @@ export const createMappedRecords = (
   ]);
   return refusals.length > 0
     ? { outcome: "failed", error: refusals }
-    : { outcome: "ok", value: { documents: documentsOf({ placed }), lines } };
+    : { outcome: "ok", value: { documents: createRecordsDocuments({ filed: placed }), lines } };
 };
