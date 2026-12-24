@@ -390,6 +390,23 @@ describe("createCataloguePages", () => {
     });
   });
 
+  it("reads the item files in code-unit order, so it names an upper-case facts file before a lower-case one", () => {
+    const alphaFacts = { path: "rules/principles/alpha.json", text: "{}" };
+    const zetaFacts = { path: "rules/principles/Zeta.json", text: "{}" };
+
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [NAMES, alphaFacts, zetaFacts],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/^rules\/principles\/Zeta\.json /u),
+    });
+  });
+
   it("fails naming the page when it still holds its facts as a fenced json block", () => {
     const page = {
       path: "rules/principles/one-place-decides.md",

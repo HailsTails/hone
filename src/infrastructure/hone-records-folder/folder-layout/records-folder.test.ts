@@ -517,6 +517,52 @@ describe("createRecordsFolder, readAt", () => {
     });
   });
 
+  it("reads the base records files in code-unit order, so an upper-case file comes before a lower-case one", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        RECORDS_FOLDER,
+        "hone-records/debt/alpha.json",
+        "hone-records/debt/Zeta.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, alphaJson, zetaJson] = paths.value;
+    const folder = createRecordsFolder({
+      ...createRecordsFolderPorts({
+        exists: vi.fn<FileTextPort["exists"]>(),
+        read: vi.fn<FileTextPort["read"]>(),
+        list: vi.fn<DirectoryPort["list"]>(),
+        pathsAt: vi
+          .fn<GitTreePort["pathsAt"]>()
+          .mockReturnValue({ outcome: "ok", value: [alphaJson, zetaJson] }),
+        textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
+          outcome: "ok",
+          value: { presence: "present-in-base", text: '{ "version": 2, "records": [] }' },
+        }),
+      }),
+      repoRoot: repo.value,
+      recordsFolder,
+    });
+
+    const documents = folder.readAt({ commit: commit.value });
+
+    expect(documents).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          { file: "hone-records/debt/Zeta.json", document: { version: 2, records: [] } },
+          { file: "hone-records/debt/alpha.json", document: { version: 2, records: [] } },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+
   it("reads nothing the base revision holds that is not a records file", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
