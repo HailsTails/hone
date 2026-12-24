@@ -1,3 +1,4 @@
+import { RELATIVE_SPECIFIER } from "../../../src/domain/repository/relative-specifier.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { TypedExport } from "../published-manifest/published-manifest.ts";
 
@@ -43,8 +44,6 @@ const MODULE_EXTENSION = /\.js$/;
 const DECLARATION_EXTENSION = ".d.ts";
 
 const BUILT_ENTRY_EXTENSION = ".js";
-
-const RELATIVE_SPECIFIER = /^\.\.?\//;
 
 export const mapSourceToDeclarationPath = (request: { readonly source: string }): string =>
   request.source.replace(SOURCE_EXTENSION, DECLARATION_EXTENSION);
