@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
+import { LINE_BREAK } from "../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { PATH_SEPARATOR } from "../../../domain/repository/path-separator.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -210,7 +212,7 @@ const readWordPart = (match: RegExpMatchArray): WordPart => {
   }
   if (groups.escaped !== undefined) {
     const text = groups.escaped.slice(1);
-    return { text: /\r?\n/.test(text) ? "" : text, expansion: "literal", substitutions: [] };
+    return { text: LINE_BREAK.test(text) ? "" : text, expansion: "literal", substitutions: [] };
   }
   const text = groups.bare ?? "";
   return {
@@ -268,7 +270,7 @@ const appendPiece = (commands: ScriptCommands, piece: ScriptPiece): ScriptComman
 const wordsIn = (pieces: readonly ScriptPiece[]): readonly ShellToken[] =>
   pieces.flatMap((piece) => (piece.kind === "word" ? [piece.token] : []));
 
-const basename = (word: string): string => word.split(/[\\/]/).at(-1) ?? "";
+const basename = (word: string): string => word.split(PATH_SEPARATOR).at(-1) ?? "";
 
 const shellArgument = (command: ShellCommand): ShellToken | undefined => {
   const [program, option, argument] = command;

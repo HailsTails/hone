@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
+import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -262,7 +263,7 @@ const listFiles = (request: {
   const listing = runOxlintCommand({ ...request, arguments: [...request.prefix, ...files] });
   if (listing.outcome === "failed") return listing;
   const listed = listing.value
-    .split(/\r?\n/u)
+    .split(LINE_BREAK)
     .filter(Boolean)
     .map((file) => file.replaceAll("\\", "/"));
   const requested = new Set(files);
