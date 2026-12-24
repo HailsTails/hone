@@ -369,6 +369,7 @@ const RECORDS: RecordsReading = {
 const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],
@@ -507,6 +508,7 @@ const createStubStages = ({
   }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
+  notInGit: () => [],
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
@@ -593,6 +595,53 @@ describe("runVersionTwo", () => {
 
     assert(run.outcome === "ok");
     expect(run.value.report).toEqual({ ...EMPTY_REPORT, "nested-repositories": [nested.value] });
+  });
+
+  it("lists each file git does not track, read with the settings, the folders left to their own check and the files Hone writes", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["packages/web", "src/new.ts", "hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [nested, newFile, projection] = paths.value;
+    const settings = createSettings({ edition: firstEdition.value });
+    const notInGit = vi
+      .fn<VersionTwoStages["notInGit"]>()
+      .mockReturnValue([{ kind: "file", path: newFile }]);
+    const stages = createStubStages({
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+      settings: () => ({ outcome: "ok", value: settings }),
+      notInGit,
+      engines: () =>
+        Promise.resolve({ outcome: "ok", value: [{ ...RUN, comparedOutputs: [projection] }] }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [nested],
+          unmatchedExcludes: [],
+          unmatchedFixtures: [],
+          fixtureFiles: [],
+        },
+      }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok");
+    expect(run.value.report["not-in-git"]).toEqual([{ kind: "file", path: "src/new.ts" }]);
+    expect(notInGit).toHaveBeenCalledExactlyOnceWith({
+      settings,
+      nestedRepositories: [nested],
+      projectionOutputs: [projection],
+    });
   });
 
   it("reports the findings the engines raised, with the catalogue and the planned output", async () => {
@@ -1220,6 +1269,7 @@ describe("runVersionTwo", () => {
       }),
       reads,
       records,
+      notInGit: () => [],
       tree: vi.fn<VersionTwoStages["tree"]>(),
       engines: vi.fn<VersionTwoStages["engines"]>(),
       projections: vi.fn<VersionTwoStages["projections"]>(),

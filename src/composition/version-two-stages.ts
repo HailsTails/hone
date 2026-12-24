@@ -18,6 +18,7 @@ import {
   projectNamedEngines,
   runNamedEngines,
 } from "../application/run/engines/named-engines-run.ts";
+import { readFilesNotInGit } from "../application/run/files-not-in-git.ts";
 import {
   readNamedSettings,
   type NamedSettingsReading,
@@ -215,6 +216,16 @@ export const createVersionTwoStages = (
   }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
   tree: (stage) => readTreeStage({ ...request, ...stage }),
+  notInGit: (stage) =>
+    readFilesNotInGit({
+      git: request.ports.git,
+      fileText: request.ports.fileText,
+      path: request.ports.path,
+      repoRoot: request.locations.repoRoot,
+      excluded: [...stage.settings.selection.excluded, ...stage.projectionOutputs],
+      fixtures: stage.settings.conventions.fixtures,
+      nestedRepositories: stage.nestedRepositories,
+    }),
   engines: async (stage) =>
     runtimeOutcome({
       outcome: await runNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),

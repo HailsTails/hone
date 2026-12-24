@@ -33,6 +33,7 @@ import { runSelfCheck, versionTwoSelfCheckOutcomeOf } from "./self-check-gate.ts
 const EMPTY_RUN_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],
@@ -336,6 +337,7 @@ describe("runSelfCheck", () => {
       modules: { load: vi.fn() },
       git: {
         trackedPaths: vi.fn(),
+        pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
         changedSince: vi.fn(),
         textInBase: vi.fn(),
         renamedSince: vi.fn(),

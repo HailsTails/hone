@@ -31,6 +31,7 @@ import {
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
 import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
+import { mapFileNotInGitToLine } from "./not-in-git-lines.ts";
 import {
   mapIncreasedToLine,
   mapForfeitedToLine,
@@ -72,6 +73,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   "nested-repositories": (request) =>
     request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
+  "not-in-git": (request) =>
+    request.report["not-in-git"].map((notInGit) => mapFileNotInGitToLine({ notInGit })),
   "not-adopted": (request) =>
     request.report["not-adopted"].map((check) => mapCheckToLine({ check })),
   "not-run": (request) => request.report["not-run"].map((check) => mapCheckToNotRunLine({ check })),
