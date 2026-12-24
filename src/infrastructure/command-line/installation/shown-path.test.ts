@@ -5,7 +5,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
-import { shownFailureOf, shownPathOf } from "./shown-path.ts";
+import { mapFailureToShown, shownPathOf } from "./shown-path.ts";
 
 const WINDOWS = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\work" });
 
@@ -102,7 +102,7 @@ describe("shownPathOf", () => {
   });
 });
 
-describe("shownFailureOf", () => {
+describe("mapFailureToShown", () => {
   it.each([
     {
       failure: {
@@ -133,6 +133,29 @@ describe("shownFailureOf", () => {
       shown: { kind: "rule-set-invalid", path: "team/rules/TM-1/discipline.json", detail: "x" },
     },
     {
+      failure: { kind: "rule-set-not-upgraded", path: "C:\\work\\my repo\\team\\rules" },
+      shown: { kind: "rule-set-not-upgraded", path: "team/rules" },
+    },
+    {
+      failure: {
+        kind: "rule-set-half-upgraded",
+        path: "C:\\work\\my repo\\team\\rules",
+        files: ["rules/TM-1/README.md"],
+      },
+      shown: {
+        kind: "rule-set-half-upgraded",
+        path: "team/rules",
+        files: ["rules/TM-1/README.md"],
+      },
+    },
+    {
+      failure: {
+        kind: "item-facts-in-page",
+        path: "C:\\work\\my repo\\team\\rules\\one-owner.md",
+      },
+      shown: { kind: "item-facts-in-page", path: "team/rules/one-owner.md" },
+    },
+    {
       failure: { kind: "git-failed", detail: { kind: "unconverted", text: "C:\\work" } },
       shown: { kind: "git-failed", detail: { kind: "unconverted", text: "C:\\work" } },
     },
@@ -142,7 +165,7 @@ describe("shownFailureOf", () => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");
 
-      const shownFailure = shownFailureOf({
+      const shownFailure = mapFailureToShown({
         failure,
         path: WINDOWS,
         repoRoot: repoRoot.value,
@@ -157,7 +180,7 @@ describe("shownFailureOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShown({
       failure: {
         kind: "runner-failed",
         mechanism: "eslint",
@@ -195,7 +218,7 @@ describe("shownFailureOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShown({
       failure: {
         kind: "runner-failed",
         mechanism: "eslint",
@@ -235,7 +258,7 @@ describe("shownFailureOf", () => {
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShown({
       failure: {
         kind: "runner-failed",
         mechanism: "walker",
@@ -288,7 +311,7 @@ describe("shownFailureOf", () => {
       ],
     } as const;
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShown({
       failure,
       path: WINDOWS,
       repoRoot,
@@ -342,7 +365,7 @@ describe("shownFailureOf", () => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");
 
-      const shownFailure = shownFailureOf({
+      const shownFailure = mapFailureToShown({
         failure: {
           kind: "runner-failed",
           mechanism: "walker",
@@ -365,7 +388,7 @@ describe("shownFailureOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShown({
       failure: {
         kind: "runner-failed",
         mechanism: "walker",
@@ -404,7 +427,7 @@ describe("shownFailureOf", () => {
       failures: [{ kind: "file-unreadable", file: unreadable.value, detail: "EACCES" }],
     } as const;
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShown({
       failure,
       path: WINDOWS,
       repoRoot: repoRoot.value,
