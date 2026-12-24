@@ -137,6 +137,17 @@ describe("createDefaultJsoncTreePort", () => {
     expect(parsed).toEqual({ outcome: "ok", value: tree });
   });
 
+  it("refuses a property with no value as a parse error", () => {
+    const source = '{"name"}';
+
+    const parsed = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source });
+
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: { detail: "JSONC parse error 5 at offset 7 (length 1)" },
+    });
+  });
+
   it("refuses a recovered tree unless its trailing comma is allowed", () => {
     const source = '{"tool": "1.2",}';
 
