@@ -8,7 +8,8 @@ Select this check on ESLint or Oxlint and project the configuration for that eng
 
 - Both engines use `no-nested-ternary` with default options.
 - It flags a ternary whose `?` or `:` branch is itself a ternary, however short the function.
-- Reported at the outer ternary.
+- Oxlint also flags a branch ternary wrapped in `as`, `satisfies` or `!`; ESLint does not.
+- Reported at each ternary that has a ternary as a branch, so a chain three deep gives two findings.
 
 ## Example
 

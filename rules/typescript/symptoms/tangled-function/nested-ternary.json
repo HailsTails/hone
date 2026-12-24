@@ -1,5 +1,5 @@
 {
-  "flagsBeyondTheSymptom": "a nested ternary outside any function, such as in a module constant.",
-  "misses": "a ternary that sits in another ternary's condition, or inside a call or logical chain within one of its branches.",
+  "flagsBeyondTheSymptom": "a nested ternary outside any function, such as in a module constant; and, on Oxlint only, a branch ternary wrapped in `as`, `satisfies` or `!`, which ESLint leaves alone.",
+  "misses": "a ternary in another ternary's condition, or anywhere inside a branch other than as the branch itself: in a call, a logical chain, a template literal, an object, an array or an arrow body. On ESLint, also a branch ternary wrapped in `as`, `satisfies` or `!`.",
   "settingsTracedTo": "none."
 }
