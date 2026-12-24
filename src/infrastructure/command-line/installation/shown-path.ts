@@ -118,7 +118,6 @@ export const mapFailureToShown = (
     case "file-unreadable":
     case "file-malformed":
     case "file-unwritable":
-    case "why-chains-required":
     case "records-unsplittable":
     case "unsupported-version":
     case "rule-set-invalid":
@@ -150,6 +149,9 @@ export const mapFailureToShown = (
     case "runner-missing":
     case "engine-missing":
     case "engine-invalid":
+    case "config-absent":
+    case "settings-in-both-versions":
+    case "upgrade-needed":
     case "piece-missing":
     case "git-failed":
     case "config-root-untracked":
