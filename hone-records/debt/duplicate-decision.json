@@ -33,11 +33,6 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/domain/repository/import-target.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/oxlint/runner/selected-rule.ts",
       "findings": 1
     },
@@ -85,11 +80,6 @@
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.ts",
       "findings": 2
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/upgrade/team-layout/moved-imports.ts",
-      "findings": 1
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
