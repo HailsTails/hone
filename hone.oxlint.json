@@ -7,6 +7,20 @@
     {
       "files": ["**/*.{ts,tsx,mts,cts}"],
       "rules": {
+        "typescript/await-thenable": ["error"],
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              {
+                "from": "package",
+                "package": "node:test",
+                "name": ["describe", "expectFailure", "it", "only", "skip", "suite", "test", "todo"]
+              }
+            ]
+          }
+        ],
+        "typescript/no-misused-promises": ["error"],
         "typescript/no-unsafe-assignment": ["error"]
       }
     },
@@ -19,6 +33,9 @@
     {
       "files": ["./delivery/install-proof/consumer-proof/**"],
       "rules": {
+        "typescript/await-thenable": "off",
+        "typescript/no-floating-promises": "off",
+        "typescript/no-misused-promises": "off",
         "typescript/no-unsafe-assignment": "off"
       }
     },

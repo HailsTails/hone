@@ -1,6 +1,6 @@
 {
   "group": "Failures",
-  "seen": "A failed path that returns `null`, `false`, `[]`, `undefined` or a default, or a `catch` that returns one.",
+  "seen": "A failed path that returns `null`, `false`, `[]`, `undefined` or a default, a `catch` that returns one, or a promise whose failure nobody receives.",
   "mayIndicate": [
     {
       "case": "an-operation-can-fail",
@@ -12,8 +12,8 @@
     }
   ],
   "breachUsuallySits": "in the unit's return type",
-  "seenBy": ["person", "syntax"],
+  "seenBy": ["person", "syntax", "types"],
   "recipes": ["result-union"],
   "correctUses": [],
-  "howItIsSeen": "syntax for an empty `catch` block or promise rejection handler."
+  "howItIsSeen": "syntax for an empty `catch` block or promise rejection handler; types for a promise left unhandled or misplaced, or an `await` on something that isn't one."
 }

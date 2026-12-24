@@ -60,7 +60,12 @@ const ESLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
   "throw-or-catch-in-a-test#throw-statement",
 ];
 
-const OXLINT_ONLY_CHECKS: readonly CheckAddressText[] = ["untyped-value#assigned-any"];
+const OXLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
+  "failure-shaped-as-success#awaited-non-promise",
+  "failure-shaped-as-success#misplaced-promise",
+  "failure-shaped-as-success#unhandled-promise",
+  "untyped-value#assigned-any",
+];
 
 describe.each([
   { engine: "eslint", checks: [...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS] },
