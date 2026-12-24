@@ -23,7 +23,6 @@ import {
 
 const CHECK: CheckAddressText = "rebinding#test-body";
 const WALKER: EngineId = "walker";
-const NAMES_ADDRESSES = ["CD-27#test-body-logic", "CD-15#loops"] as const;
 
 const createNames = (request: { readonly testBody: ClauseAddress }) =>
   new Map([[WALKER, new Map([[CHECK, request.testBody]])]]);

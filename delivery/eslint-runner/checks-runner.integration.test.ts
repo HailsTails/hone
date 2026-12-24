@@ -784,20 +784,21 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
-    const tracked = everyOk({
-      entries: ["eslint.config.mjs", "sub/eslint.config.mjs", "sub/kept.ts"] as const,
+    const subKept = createRepoPath("sub/kept.ts");
+    assert(subKept.outcome === "ok");
+    const configs = everyOk({
+      entries: ["eslint.config.mjs", "sub/eslint.config.mjs"] as const,
       resolve: createRepoPath,
     });
-    assert(tracked.outcome === "ok");
-    const [, , subKept] = tracked.value;
+    assert(configs.outcome === "ok");
 
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [subKept],
-      trackedPaths: tracked.value,
+      files: [subKept.value],
+      trackedPaths: [...configs.value, subKept.value],
       bindings: createBindings(firstEdition.value),
-      answered: [{ ...CLASS_CHECK_ANSWER, file: subKept }],
+      answered: [{ ...CLASS_CHECK_ANSWER, file: subKept.value }],
       declaredConfigLookup: "nearest-to-file",
     });
 
@@ -825,25 +826,25 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     assert(projectionFiles.outcome === "ok");
     const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
 
-    const tracked = everyOk({
+    const legacy = createRepoPath("packages/a/legacy.ts");
+    assert(legacy.outcome === "ok");
+    const configs = everyOk({
       entries: [
         "eslint.config.mjs",
         "packages/a/eslint.config.mjs",
         "packages/b/eslint.config.mjs",
-        "packages/a/legacy.ts",
-      ] as const,
+      ],
       resolve: createRepoPath,
     });
-    assert(tracked.outcome === "ok");
-    const [, , , legacy] = tracked.value;
+    assert(configs.outcome === "ok");
 
     const projected = await runner.project({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [legacy],
-      trackedPaths: tracked.value,
+      files: [legacy.value],
+      trackedPaths: [...configs.value, legacy.value],
       bindings: createBindings(firstEdition.value),
-      answered: [{ ...CLASS_CHECK_ANSWER, file: legacy }],
+      answered: [{ ...CLASS_CHECK_ANSWER, file: legacy.value }],
       declaredConfigLookup: "nearest-to-file",
     });
 

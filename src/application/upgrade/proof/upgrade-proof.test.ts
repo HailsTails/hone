@@ -177,8 +177,6 @@ const createToolCatalogue = (addresses: {
   };
 };
 
-const VERSION_TWO_LAYOUT_FILES = ["hone.config.json", "hone-records"] as const;
-
 const REPO = "/repo";
 
 const createCarveOut = (request: {

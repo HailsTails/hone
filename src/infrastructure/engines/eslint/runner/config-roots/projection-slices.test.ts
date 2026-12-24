@@ -242,25 +242,24 @@ describe("createSliceOffBlocks", () => {
 
 describe("nested configuration paths in a named repository", () => {
   it("uses the named settings file for both projection reach and folder attribution", () => {
-    const paths = everyOk({
-      entries: [
-        "hone.config.json",
-        "pkg/hone.config.json",
-        "pkg/lib/eslint.config.mjs",
-        "pkg/lib/a.ts",
-        "idle/hone.config.json",
-        "idle/eslint.config.mjs",
-        "old/disciplines.json",
-        "old/a.ts",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
+    const libA = createRepoPath("pkg/lib/a.ts");
+    assert(libA.outcome === "ok");
+    const oldA = createRepoPath("old/a.ts");
+    assert(oldA.outcome === "ok");
+    const configs = everyOk({
+      entries: ["hone.config.json", "pkg/hone.config.json", "pkg/lib/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
     });
-    assert(paths.outcome === "ok");
-    const [, , , libA, , , , oldA] = paths.value;
+    assert(configs.outcome === "ok");
+    const otherConfigs = everyOk({
+      entries: ["idle/hone.config.json", "idle/eslint.config.mjs", "old/disciplines.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(otherConfigs.outcome === "ok");
     const request = {
       settingsFile: "hone.config.json",
-      trackedPaths: paths.value,
-      files: [libA, oldA],
+      trackedPaths: [...configs.value, libA.value, ...otherConfigs.value, oldA.value],
+      files: [libA.value, oldA.value],
     } as const;
 
     const nested = createNestedConfigurationFolders(request);

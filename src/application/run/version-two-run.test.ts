@@ -32,7 +32,6 @@ import type { LintCheckBinding } from "../../domain/runner/check-binding.ts";
 import type { BoundCheckHit } from "../../domain/runner/check-observations.ts";
 import type { AssessmentRequest, OverrideForfeiture } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
@@ -829,21 +828,19 @@ describe("runVersionTwo", () => {
   it("lists debt on a declared generated file stale as file-generated for a check that reads generated", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     const firstEdition = createEdition("1");
-    const paths = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
-      resolve: createRepoPath,
-    });
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
     assert(baseCommit.outcome === "ok");
     assert(firstEdition.outcome === "ok");
-    assert(paths.outcome === "ok");
-    const [source, debtFile] = paths.value;
     const placed = {
-      place: { file: debtFile, index: 0 },
+      place: { file: debtFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: source,
+        file: source.value,
         holding: { held: "stated" },
       },
     } as const;
@@ -864,7 +861,7 @@ describe("runVersionTwo", () => {
     const stages = createStubStages({
       edition: firstEdition.value,
       baseCommit: baseCommit.value,
-      tracked: [source],
+      tracked: [source.value],
       settings: () => ({ outcome: "ok", value: reading }),
       records: () => ({ outcome: "ok", value: { ...RECORDS, records: [placed] } }),
     });
@@ -995,22 +992,22 @@ describe("runVersionTwo", () => {
   it("measures the records moved by git with the files as they are", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     const firstEdition = createEdition("1");
-    const paths = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
-      resolve: createRepoPath,
-    });
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const basket = createRepoPath("src/basket.ts");
+    assert(basket.outcome === "ok");
     assert(baseCommit.outcome === "ok");
     assert(firstEdition.outcome === "ok");
-    assert(paths.outcome === "ok");
     const settings = createSettings({ edition: firstEdition.value });
-    const [source, debtFile, basket] = paths.value;
     const debtAtBase = {
-      place: { file: debtFile, index: 0 },
+      place: { file: debtFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: basket,
+        file: basket.value,
         holding: { held: "stated" },
       },
     } as const;
@@ -1027,10 +1024,10 @@ describe("runVersionTwo", () => {
       records: () => ({ outcome: "ok", value: onDisk }),
       renamed: () => ({
         measured: "yes",
-        renamed: new Map([[source, { basePath: basket, content: "edited" }]]),
+        renamed: new Map([[source.value, { basePath: basket.value, content: "edited" }]]),
       }),
-      touched: () => ({ measured: "yes", paths: new Set([source]) }),
-      tracked: [source],
+      touched: () => ({ measured: "yes", paths: new Set([source.value]) }),
+      tracked: [source.value],
       baseCommit: baseCommit.value,
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -1041,7 +1038,7 @@ describe("runVersionTwo", () => {
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
       records: onDisk,
-      tree: { tracked: [source], unchecked: [], declaredConfigRoots: [] },
+      tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
       readChangedFiles: BASE_READS.changedFiles,
     });

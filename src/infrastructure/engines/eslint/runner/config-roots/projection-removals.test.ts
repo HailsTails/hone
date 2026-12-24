@@ -4,42 +4,34 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { EslintProjectionFiles } from "../projection/projection-kinds.ts";
 import { findLeftOverProjectionFiles } from "./projection-removals.ts";
 
-const TEAM_MJS_FILE_NAMES = [
-  "team.eslint.mjs",
-  "team.eslint.d.mts",
-  "team.checks.mjs",
-  "team.checks.d.mts",
-] as const;
-
-const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts"] as const;
-
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const createTeamProjectionFiles = (request: {
-  readonly mjs: readonly [RepoPath, RepoPath, RepoPath, RepoPath];
-  readonly other: readonly [RepoPath, RepoPath, RepoPath];
+  readonly configuration: RepoPath;
+  readonly declaration: RepoPath;
+  readonly checks: RepoPath;
+  readonly checksDeclaration: RepoPath;
+  readonly tsConfiguration: RepoPath;
+  readonly tsChecks: RepoPath;
 }): EslintProjectionFiles => {
-  const [configuration, declaration, checks, checksDeclaration] = request.mjs;
-  const [tsConfiguration, tsChecks] = request.other;
   return {
     checks: {
       mjs: {
         kind: "mjs",
-        configuration,
-        declaration,
-        checks,
-        checksDeclaration,
+        configuration: request.configuration,
+        declaration: request.declaration,
+        checks: request.checks,
+        checksDeclaration: request.checksDeclaration,
         checksImport: "team.checks.mjs",
       },
       ts: {
         kind: "ts",
-        configuration: tsConfiguration,
-        checks: tsChecks,
+        configuration: request.tsConfiguration,
+        checks: request.tsChecks,
         checksImport: "team.checks.js",
       },
     },
@@ -50,13 +42,25 @@ describe("findLeftOverProjectionFiles", () => {
   it("finds a package's left-over files of the other kind at the selected roots", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
-    assert(mjsPaths.outcome === "ok");
-    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
-    assert(otherPaths.outcome === "ok");
+    const configuration = createRepoPath("team.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("team.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("team.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("team.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
+    const tsConfiguration = createRepoPath("team.eslint.ts");
+    assert(tsConfiguration.outcome === "ok");
+    const tsChecks = createRepoPath("team.checks.ts");
+    assert(tsChecks.outcome === "ok");
     const projectionFiles = createTeamProjectionFiles({
-      mjs: mjsPaths.value,
-      other: otherPaths.value,
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
+      tsConfiguration: tsConfiguration.value,
+      tsChecks: tsChecks.value,
     });
     const rootConfiguration = createRepoPath("hone.eslint.ts");
     assert(rootConfiguration.outcome === "ok");
@@ -99,13 +103,25 @@ describe("findLeftOverProjectionFiles", () => {
   it("probes only outputs of the other kind at the selected roots", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
-    assert(mjsPaths.outcome === "ok");
-    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
-    assert(otherPaths.outcome === "ok");
+    const configuration = createRepoPath("team.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("team.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("team.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("team.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
+    const tsConfiguration = createRepoPath("team.eslint.ts");
+    assert(tsConfiguration.outcome === "ok");
+    const tsChecks = createRepoPath("team.checks.ts");
+    assert(tsChecks.outcome === "ok");
     const projectionFiles = createTeamProjectionFiles({
-      mjs: mjsPaths.value,
-      other: otherPaths.value,
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
+      tsConfiguration: tsConfiguration.value,
+      tsChecks: tsChecks.value,
     });
     const rootConfiguration = createRepoPath("hone.eslint.ts");
     assert(rootConfiguration.outcome === "ok");
@@ -150,13 +166,25 @@ describe("findLeftOverProjectionFiles", () => {
   it("selects the TypeScript files, the checks file among them, when projecting mjs", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
-    assert(mjsPaths.outcome === "ok");
-    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
-    assert(otherPaths.outcome === "ok");
+    const configuration = createRepoPath("team.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("team.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("team.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("team.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
+    const tsConfiguration = createRepoPath("team.eslint.ts");
+    assert(tsConfiguration.outcome === "ok");
+    const tsChecks = createRepoPath("team.checks.ts");
+    assert(tsChecks.outcome === "ok");
     const projectionFiles = createTeamProjectionFiles({
-      mjs: mjsPaths.value,
-      other: otherPaths.value,
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
+      tsConfiguration: tsConfiguration.value,
+      tsChecks: tsChecks.value,
     });
     const honeEslint = createRepoPath("hone.eslint.mjs");
     assert(honeEslint.outcome === "ok");

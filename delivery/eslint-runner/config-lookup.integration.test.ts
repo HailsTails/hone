@@ -298,22 +298,18 @@ describe.each([
       const edition = createEdition("1");
       assert(edition.outcome === "ok");
       const written = writeMonorepo({ repo, ...team });
+      const checkedFile = createRepoPath("packages/a/x.ts");
+      assert(checkedFile.outcome === "ok");
       const tracked = everyOk({
-        entries: [
-          "packages/a/x.ts",
-          "package.json",
-          "packages/a/eslint.config.mjs",
-          "packages/a/legacy.ts",
-        ] as const,
+        entries: ["package.json", "packages/a/eslint.config.mjs", "packages/a/legacy.ts"] as const,
         resolve: createRepoPath,
       });
       assert(tracked.outcome === "ok");
-      const [checkedFile] = tracked.value;
       const request: NamedEslintRunRequest = {
         ...MJS_RUN,
         repoRoot: repo,
-        files: [checkedFile],
-        trackedPaths: tracked.value,
+        files: [checkedFile.value],
+        trackedPaths: [checkedFile.value, ...tracked.value],
         bindings: createBindings(edition.value),
         answered: [],
       };

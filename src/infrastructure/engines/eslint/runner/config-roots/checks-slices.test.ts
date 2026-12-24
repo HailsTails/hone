@@ -37,18 +37,16 @@ const PACKAGE_C_SLICE = {
 
 describe("createChecksSlices", () => {
   it("names the root slice and one slice per package config, in code unit order, when each file looks up its nearest config", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.mjs", ...TRACKED] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, ...trackedPaths] = paths.value;
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const trackedPaths = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(trackedPaths.outcome === "ok");
 
     const slices = createChecksSlices({
-      trackedPaths,
+      trackedPaths: trackedPaths.value,
       declared: [],
       lookup: "nearest-to-file",
-      configuration,
+      configuration: configuration.value,
     });
 
     expect(slices).toEqual({
@@ -58,36 +56,36 @@ describe("createChecksSlices", () => {
   });
 
   it("names only the root slice when only the repository root's config is looked up", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.mjs", ...TRACKED] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, ...trackedPaths] = paths.value;
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const trackedPaths = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(trackedPaths.outcome === "ok");
 
     const slices = createChecksSlices({
-      trackedPaths,
+      trackedPaths: trackedPaths.value,
       declared: [],
       lookup: "repository-root",
-      configuration,
+      configuration: configuration.value,
     });
 
     expect(slices).toEqual({ root: ROOT_SLICE, packages: [] });
   });
 
   it("names a declared folder once when it is also configured, and adds one that is only declared", () => {
-    const paths = everyOk({
-      entries: ["packages/c", "packages/a", "hone.eslint.mjs", ...TRACKED] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [packagesC, packagesA, honeEslint, ...trackedPaths] = paths.value;
+    const packagesC = createRepoPath("packages/c");
+    assert(packagesC.outcome === "ok");
+    const packagesA = createRepoPath("packages/a");
+    assert(packagesA.outcome === "ok");
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const trackedPaths = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(trackedPaths.outcome === "ok");
 
     const slices = createChecksSlices({
-      trackedPaths,
-      declared: [packagesC, packagesA],
+      trackedPaths: trackedPaths.value,
+      declared: [packagesC.value, packagesA.value],
       lookup: "nearest-to-file",
-      configuration: honeEslint,
+      configuration: configuration.value,
     });
 
     expect(slices).toEqual({
@@ -97,18 +95,18 @@ describe("createChecksSlices", () => {
   });
 
   it("names a declared folder even when only the repository root's config is looked up", () => {
-    const paths = everyOk({
-      entries: ["packages/c", "hone.eslint.mjs", ...TRACKED] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [packagesC, honeEslint, ...trackedPaths] = paths.value;
+    const packagesC = createRepoPath("packages/c");
+    assert(packagesC.outcome === "ok");
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const trackedPaths = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(trackedPaths.outcome === "ok");
 
     const slices = createChecksSlices({
-      trackedPaths,
-      declared: [packagesC],
+      trackedPaths: trackedPaths.value,
+      declared: [packagesC.value],
       lookup: "repository-root",
-      configuration: honeEslint,
+      configuration: configuration.value,
     });
 
     expect(slices).toEqual({ root: ROOT_SLICE, packages: [PACKAGE_C_SLICE] });

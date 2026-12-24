@@ -53,11 +53,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/every-ok.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/json-values/json-kind.test.ts",
       "findings": 4
     },
@@ -113,11 +108,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts",
       "findings": 2
     },
@@ -130,11 +120,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-boundary.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
-      "findings": 19
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -185,11 +170,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -245,16 +225,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/packing/tarball-packer.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-git.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/measurement.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

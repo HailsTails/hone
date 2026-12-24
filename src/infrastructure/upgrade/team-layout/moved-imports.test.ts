@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createMovedImportsRewrite } from "./moved-imports.ts";
 
@@ -209,28 +208,34 @@ describe("createMovedImportsRewrite", () => {
     },
   ] as const)(
     "rewrites each relative specifier for where its file moves: $name",
-    ({ text, sites, rewritten, move }) => {
-      const built = everyOk({
-        entries: [
-          FOLDER,
-          DRAFT,
-          DRAFT_MOVED_TO,
-          ...move,
-          "acme/mechanisms/eslint/ACME-1/forms/other.ts",
-          "acme/engines/eslint/direct-console/console-calls/forms/other.ts",
-          "acme/mechanisms/eslint/ACME-1/helpers/last.ts",
-          "acme/engines/eslint/direct-console/draft-calls/helpers/last.ts",
-        ] as const,
-        resolve: createRepoPath,
-      });
-      assert(built.outcome === "ok");
-      const [folder, draft, draftMovedTo, from, to, otherFrom, otherTo, lastFrom, lastTo] =
-        built.value;
+    ({ text, sites, rewritten, move: [original, destination] }) => {
+      const folder = createRepoPath(FOLDER);
+      assert(folder.outcome === "ok");
+      const draft = createRepoPath(DRAFT);
+      assert(draft.outcome === "ok");
+      const draftMovedTo = createRepoPath(DRAFT_MOVED_TO);
+      assert(draftMovedTo.outcome === "ok");
+      const from = createRepoPath(original);
+      assert(from.outcome === "ok");
+      const to = createRepoPath(destination);
+      assert(to.outcome === "ok");
+      const otherFrom = createRepoPath("acme/mechanisms/eslint/ACME-1/forms/other.ts");
+      assert(otherFrom.outcome === "ok");
+      const otherTo = createRepoPath(
+        "acme/engines/eslint/direct-console/console-calls/forms/other.ts",
+      );
+      assert(otherTo.outcome === "ok");
+      const lastFrom = createRepoPath("acme/mechanisms/eslint/ACME-1/helpers/last.ts");
+      assert(lastFrom.outcome === "ok");
+      const lastTo = createRepoPath(
+        "acme/engines/eslint/direct-console/draft-calls/helpers/last.ts",
+      );
+      assert(lastTo.outcome === "ok");
       const moved = new Map([
-        [draft, draftMovedTo],
-        [otherFrom, otherTo],
-        [from, to],
-        [lastFrom, lastTo],
+        [draft.value, draftMovedTo.value],
+        [otherFrom.value, otherTo.value],
+        [from.value, to.value],
+        [lastFrom.value, lastTo.value],
       ]);
       const importsRewrittenOf = createMovedImportsRewrite({
         path: PATH,
@@ -239,9 +244,9 @@ describe("createMovedImportsRewrite", () => {
 
       const outcome = importsRewrittenOf({
         text,
-        file: draft,
-        movedTo: draftMovedTo,
-        folder,
+        file: draft.value,
+        movedTo: draftMovedTo.value,
+        folder: folder.value,
         moved,
       });
 

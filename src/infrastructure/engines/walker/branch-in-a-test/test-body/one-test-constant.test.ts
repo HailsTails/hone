@@ -155,6 +155,7 @@ describe("findOneTestConstantForm", () => {
       true,
     );
     const [statement] = declaredIn.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);

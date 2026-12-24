@@ -13,8 +13,6 @@ import type {
 } from "../../ports/upgrade/version-one-team-layout.ts";
 import { pieceFolderFilesOf } from "./piece-folders.ts";
 
-const SCRATCH_PATHS = ["acme/mechanisms/audit/ACME-2", "scratch.ts", "helpers/pattern.ts"] as const;
-
 const createScratch = (request: {
   readonly edition: Edition;
   readonly clause: ClauseAddress;

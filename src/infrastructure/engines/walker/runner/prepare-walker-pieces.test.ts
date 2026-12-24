@@ -315,12 +315,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("skips a file outside a binding's scope without asking its piece", async () => {
-    const paths = everyOk({
-      entries: ["src/alpha.ts", "src/alpha.test.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [production, test] = paths.value;
+    const production = createRepoPath("src/alpha.ts");
+    assert(production.outcome === "ok");
+    const test = createRepoPath("src/alpha.test.ts");
+    assert(test.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
@@ -341,7 +339,7 @@ describe("prepareWalkerPieces", () => {
     });
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding }],
-      repository: { ...REPOSITORY, files: paths.value },
+      repository: { ...REPOSITORY, files: [production.value, test.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -350,10 +348,13 @@ describe("prepareWalkerPieces", () => {
     const [piece] = preparation.value;
     assert(piece !== undefined);
     const productionFile: WalkerFile = {
-      file: production,
+      file: production.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
-    const testFile: WalkerFile = { file: test, readText: () => ({ outcome: "ok", value: "" }) };
+    const testFile: WalkerFile = {
+      file: test.value,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
 
     const outsideScope = piece.check.createFileCheck(productionFile);
     const insideScope = piece.check.createFileCheck(testFile);
@@ -364,12 +365,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("scopes a binding by the test files the repository declares, not by the default suffixes", async () => {
-    const paths = everyOk({
-      entries: ["src/alpha.test.ts", "src/__tests__/alpha.ts", "src/alpha.check.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [defaultSuffixed, inTestsFolder, declaredSuffixed] = paths.value;
+    const defaultSuffixed = createRepoPath("src/alpha.test.ts");
+    assert(defaultSuffixed.outcome === "ok");
+    const inTestsFolder = createRepoPath("src/__tests__/alpha.ts");
+    assert(inTestsFolder.outcome === "ok");
+    const declaredSuffixed = createRepoPath("src/alpha.check.ts");
+    assert(declaredSuffixed.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
@@ -389,7 +390,7 @@ describe("prepareWalkerPieces", () => {
       selected: [{ modulePath: FIRST_MODULE, binding }],
       repository: {
         ...REPOSITORY,
-        files: paths.value,
+        files: [defaultSuffixed.value, inTestsFolder.value, declaredSuffixed.value],
         testFiles: { suffixes: ["check"], folders: ["__tests__"], integrationSuffixes: [] },
       },
       mapBindingsToConventions: () => ({}),
@@ -400,15 +401,15 @@ describe("prepareWalkerPieces", () => {
     const [piece] = preparation.value;
     assert(piece !== undefined);
     const productionFile: WalkerFile = {
-      file: defaultSuffixed,
+      file: defaultSuffixed.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
     const folderTest: WalkerFile = {
-      file: inTestsFolder,
+      file: inTestsFolder.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
     const suffixTest: WalkerFile = {
-      file: declaredSuffixed,
+      file: declaredSuffixed.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
 

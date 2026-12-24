@@ -636,20 +636,20 @@ describe("createProjectedNamedChecks", () => {
 
 describe("mapProjectedChecksToReusedSources", () => {
   it("names each source the projected checks reuse once, and none for a check that reuses nothing", () => {
-    const reusingCheck: ProjectedCheck = {
+    const ownCheck: ProjectedCheck = {
       ruleSet: TOOL_RULE_SET,
       reported: [],
       symptom: "positional-parameters",
       check: "parameter-count",
       ruleId: "hone/positional-parameters#parameter-count",
       options: [],
-      reuses: "typescript-eslint",
     };
+    const reusingCheck: ProjectedCheck = { ...ownCheck, reuses: "typescript-eslint" };
     const projected: readonly ProjectedCheck[] = [
       reusingCheck,
       { ...reusingCheck, check: "parameter-names" },
       { ...reusingCheck, check: "skipped-tests", reuses: "eslint" },
-      { ...reusingCheck, check: "own-rule", reuses: undefined },
+      { ...ownCheck, check: "own-rule" },
     ];
 
     const sources = mapProjectedChecksToReusedSources({ projected });

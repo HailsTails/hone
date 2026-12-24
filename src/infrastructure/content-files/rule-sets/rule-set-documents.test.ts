@@ -278,6 +278,14 @@ describe("clauseSettingDeclarationsSchema", () => {
     ]);
   });
 
+  it.each(["kind", "choices"])("refuses an explicit undefined for %s", (field) => {
+    const declared = { owners: { default: [], [field]: undefined } };
+
+    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("reads no settings as none declared", () => {
     const declared = undefined;
 

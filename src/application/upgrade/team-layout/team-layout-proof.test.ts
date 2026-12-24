@@ -154,7 +154,9 @@ describe("provenWithTeamLayout", () => {
       proofOf,
     });
 
-    const [[proved]] = proofOf.mock.calls;
+    const [proofCall] = proofOf.mock.calls;
+    assert.isDefined(proofCall);
+    const [proved] = proofCall;
 
     expect(apply.mock.calls).toEqual([
       [{ effects: [{ kind: "create-file", path: written.value, text: "# acme\n" }] }],

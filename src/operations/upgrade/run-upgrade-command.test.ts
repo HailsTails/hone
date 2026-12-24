@@ -64,12 +64,6 @@ import {
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
 
-const TEAM_FILES = [
-  "acme",
-  "acme/version-two-names.json",
-  "acme/rules/ACME-1/discipline.json",
-] as const;
-
 const SELECTION_ABSENT: LoadFailure = { kind: "selection-absent", repo: "/repo" };
 
 const SETTINGS_READ: ReturnType<RunSettingsOf> = {
@@ -1123,7 +1117,9 @@ describe("runUpgrade", () => {
         }),
       }),
     );
-    const [[{ projectionFile: handed }]] = versionOneProjectionOf.mock.calls;
+    const [projectionCall] = versionOneProjectionOf.mock.calls;
+    assert.isDefined(projectionCall);
+    const [{ projectionFile: handed }] = projectionCall;
 
     expect(handed).toEqual(projectionFile.value);
   });
@@ -1541,7 +1537,9 @@ describe("runUpgrade", () => {
         proofOf,
       }),
     );
-    const [[proofInput]] = proofOf.mock.calls;
+    const [proofCall] = proofOf.mock.calls;
+    assert.isDefined(proofCall);
+    const [proofInput] = proofCall;
 
     expect(proofInput.versionOne).toEqual(expected);
   });

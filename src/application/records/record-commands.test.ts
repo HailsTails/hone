@@ -268,8 +268,6 @@ const LOCATION_FILE = "hone-records/authorised-locations/date-used-directly.json
 
 const RECORDS_FOLDER = "hone-records";
 
-const DEBT_PATHS = [ORDER_FILE, DEBT_FILE, RECORDS_FOLDER] as const;
-
 const createClockFinding = (request: { readonly orderFile: RepoPath }): CheckFinding => ({
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",

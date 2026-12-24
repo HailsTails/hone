@@ -158,16 +158,6 @@ const PROJECTED = {
   value: [{ effect: "written", path: "disciplines.eslint.mjs" }],
 };
 
-const CLASS_ADDRESSES = ["CD-14#class-syntax", "CD-14#static-only-class"] as const;
-
-const CARVED_TRACKED_TEXT = [
-  "disciplines.json",
-  "disciplines.eslint.mjs",
-  "src/kept.ts",
-  "eslint.config.mjs",
-  "discipline-exceptions.json",
-] as const;
-
 const createCatalogueFixtures = (request: {
   readonly classSyntax: ClauseAddress;
   readonly staticOnlyClass: ClauseAddress;
@@ -222,11 +212,12 @@ const createCatalogueFixtures = (request: {
 };
 
 const createPassFixtures = (request: {
-  readonly addresses: readonly [ClauseAddress, ClauseAddress];
+  readonly classSyntax: ClauseAddress;
+  readonly staticOnlyClass: ClauseAddress;
   readonly file: RepoPath;
   readonly projectionFile: RepoPath;
 }) => {
-  const [classSyntax, staticOnlyClass] = request.addresses;
+  const { classSyntax, staticOnlyClass } = request;
   const catalogueFixtures = createCatalogueFixtures({ classSyntax, staticOnlyClass });
 
   const upgradeInput = {
@@ -336,23 +327,34 @@ describe("the toolchain the version 1 engine pass runs on", () => {
 
 describe("the version 1 engine pass over a real ESLint run of a repository that carves out src/kept.ts", () => {
   it("returns the class finding raw, though the projection it ran under carries the carve-out as a config override", async () => {
-    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [selectionFile, projectionFile, file] = paths.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
+    assert(staticOnlyClass.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const file = createRepoPath("src/kept.ts");
+    assert(file.outcome === "ok");
+    const tracked = everyOk({
+      entries: ["eslint.config.mjs", "discipline-exceptions.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(tracked.outcome === "ok");
     const fixtures = createPassFixtures({
-      addresses: addresses.value,
-      file,
-      projectionFile,
+      classSyntax: classSyntax.value,
+      staticOnlyClass: staticOnlyClass.value,
+      file: file.value,
+      projectionFile: projectionFile.value,
     });
     const repoRoot = RAW_FINDING_REPO;
     const before = createBeforeReading({
       repoRoot,
       upgradeInput: fixtures.upgradeInput,
-      projectionFile,
-      selectionFile,
-      trackedPaths: paths.value,
+      projectionFile: projectionFile.value,
+      selectionFile: selectionFile.value,
+      trackedPaths: [selectionFile.value, projectionFile.value, file.value, ...tracked.value],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot, eslintConfig: TEAM_CONFIG }),
@@ -380,22 +382,33 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
   });
 
   it("lets the oracle credit the carve-out with the findings it holds", async () => {
-    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [selectionFile, projectionFile, file] = paths.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
+    assert(staticOnlyClass.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const file = createRepoPath("src/kept.ts");
+    assert(file.outcome === "ok");
+    const tracked = everyOk({
+      entries: ["eslint.config.mjs", "discipline-exceptions.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(tracked.outcome === "ok");
     const fixtures = createPassFixtures({
-      addresses: addresses.value,
-      file,
-      projectionFile,
+      classSyntax: classSyntax.value,
+      staticOnlyClass: staticOnlyClass.value,
+      file: file.value,
+      projectionFile: projectionFile.value,
     });
     const before = createBeforeReading({
       repoRoot: ORACLE_REPO,
       upgradeInput: fixtures.upgradeInput,
-      projectionFile,
-      selectionFile,
-      trackedPaths: paths.value,
+      projectionFile: projectionFile.value,
+      selectionFile: selectionFile.value,
+      trackedPaths: [selectionFile.value, projectionFile.value, file.value, ...tracked.value],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot: ORACLE_REPO, eslintConfig: TEAM_CONFIG }),
@@ -426,33 +439,34 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
 describe("the version 1 engine pass over a real ESLint run of a repository whose config does not include the projection", () => {
   it("fails the pass, since the run was not made", async () => {
-    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    const paths = everyOk({
-      entries: [
-        "disciplines.json",
-        "src/kept.ts",
-        "eslint.config.mjs",
-        "discipline-exceptions.json",
-      ],
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
+    assert(staticOnlyClass.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const file = createRepoPath("src/kept.ts");
+    assert(file.outcome === "ok");
+    const tracked = everyOk({
+      entries: ["eslint.config.mjs", "discipline-exceptions.json"] as const,
       resolve: createRepoPath,
     });
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(addresses.outcome === "ok");
-    assert(paths.outcome === "ok");
-    assert(projectionFile.outcome === "ok");
-    const [selectionFile, file] = paths.value;
+    assert(tracked.outcome === "ok");
     const unprojectingConfig = 'export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];\n';
     const { upgradeInput, carveOut } = createPassFixtures({
-      addresses: addresses.value,
-      file,
+      classSyntax: classSyntax.value,
+      staticOnlyClass: staticOnlyClass.value,
+      file: file.value,
       projectionFile: projectionFile.value,
     });
     const before = createBeforeReading({
       repoRoot: UNPROJECTED_REPO,
       upgradeInput,
       projectionFile: projectionFile.value,
-      selectionFile,
-      trackedPaths: paths.value,
+      selectionFile: selectionFile.value,
+      trackedPaths: [selectionFile.value, file.value, ...tracked.value],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot: UNPROJECTED_REPO, eslintConfig: unprojectingConfig }),

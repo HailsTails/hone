@@ -225,7 +225,9 @@ describe("observeProjection", () => {
     },
     {
       kind: "finding",
-      sites: [{ rule: "typescript/no-explicit-any", index: 1, line: 1, column: 11 }],
+      sites: [
+        { rule: "typescript/no-explicit-any", index: 1, line: 1, column: 11, spanText: "any" },
+      ],
       disables: [],
       detail: "Oxlint reported a finding in an unrequested file",
     },

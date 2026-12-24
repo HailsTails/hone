@@ -136,12 +136,6 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const WEBHOOK_PATHS = [
-  "hone-records",
-  "src/adapters/stripe-webhook.ts",
-  "hone-records/authorised-locations/claimed-type.json",
-] as const;
-
 const REQUEST = {
   answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   case: "gives-a-value-its-type",

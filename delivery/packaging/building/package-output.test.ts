@@ -34,8 +34,6 @@ describe("writePackageOutput", () => {
       cleared: clearOutput.mock.calls,
       folders: makeOutputFolder.mock.calls,
       writes: writeOutput.mock.calls,
-      clearedFirst:
-        clearOutput.mock.invocationCallOrder[0] < writeOutput.mock.invocationCallOrder[0],
     }).toEqual({
       written: {
         outcome: "ok",
@@ -47,8 +45,8 @@ describe("writePackageOutput", () => {
         [{ path: "/out/src/hone.js", text: "run();\n" }],
         [{ path: "/out/README.md", text: "# Hone\n" }],
       ],
-      clearedFirst: true,
     });
+    expect(clearOutput).toHaveBeenCalledBefore(writeOutput);
   });
 
   it("fails naming the file it could not write", () => {

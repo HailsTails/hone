@@ -704,7 +704,9 @@ describe("createUpgradeBefore", () => {
       file: projection.value,
       text: VERSION_ONE_TEXT,
     });
-    const [[asked]] = mapImportsToVersionTwo.mock.calls;
+    const [mappingCall] = mapImportsToVersionTwo.mock.calls;
+    assert.isDefined(mappingCall);
+    const [asked] = mappingCall;
 
     expect(asked.projection).toEqual({
       repoRoot: repoRoot.value,

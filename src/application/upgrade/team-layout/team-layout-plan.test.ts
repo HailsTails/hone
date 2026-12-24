@@ -39,14 +39,6 @@ const UNREAD_PLAN_INPUTS = {
   importsRewrittenOf: importsRewritten,
 } satisfies Omit<TeamLayoutPlanRequest, "layouts">;
 
-const LAYOUT_FILE_PATHS = [
-  "acme/version-two-names.json",
-  "acme/rules/ACME-1/discipline.json",
-  "acme/mechanisms/eslint/ACME-1/piece.json",
-] as const;
-
-const PIECE_PATHS = ["acme/mechanisms/eslint/ACME-1", "plugin.ts", "helpers/names.ts"] as const;
-
 const CONSOLE_PLUGIN = "acme/engines/eslint/direct-console/console-calls/plugin.ts";
 const CONSOLE_PLUGIN_TEST = "acme/engines/eslint/direct-console/console-calls/plugin.test.ts";
 const DRAFT_PLUGIN = "acme/engines/eslint/direct-console/draft-calls/draft.ts";

@@ -16,7 +16,6 @@ import { createFindingCounts } from "../domain/records/answering/finding-counts.
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import {
   createChecksRunnerPorts,
@@ -51,6 +50,7 @@ import type { ExecutionPort } from "../infrastructure/node/process/execution-por
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
+import type { ToolPaths } from "./tool-ports.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -75,15 +75,6 @@ const NOT_RUNNING_NAMING_CONVENTION = `{
     "name-off-its-casing#naming-convention": "not-run"
   }
 }`;
-
-const FIXTURE_PATHS = [
-  "hone.config.json",
-  "src/greeting.ts",
-  "hone-records",
-  "disciplines.json",
-  "discipline-exceptions.json",
-  "discipline-exceptions",
-] as const;
 
 const disk = createDefaultFileTextPort({});
 
@@ -214,15 +205,17 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const createFixturePorts = (paths: readonly RepoPath[]) => {
-  const [
+const createFixturePorts = (
+  paths: ToolPaths & { readonly settingsFile: RepoPath; readonly greeting: RepoPath },
+) => {
+  const {
     settingsFile,
     greeting,
     recordsFolder,
     versionOneSettingsFile,
     exceptionsFile,
     exceptionsFolder,
-  ] = paths;
+  } = paths;
   return createToolPorts({
     settingsFile,
     path,
@@ -252,9 +245,9 @@ const createFixturePorts = (paths: readonly RepoPath[]) => {
 const runCheck = (request: {
   readonly eslint: ModuleLoad;
   readonly settings: string;
-  readonly paths: readonly RepoPath[];
+  readonly paths: Parameters<typeof createFixturePorts>[0];
 }) => {
-  const [settingsFile, greeting] = request.paths;
+  const { settingsFile, greeting } = request.paths;
   const fixturePorts = createFixturePorts(request.paths);
   const stages = fixturePorts.stagesOver({
     ports: {
@@ -325,13 +318,30 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const greeting = createRepoPath("src/greeting.ts");
+    assert(greeting.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
-      paths: paths.value,
+      paths: {
+        settingsFile: settingsFile.value,
+        greeting: greeting.value,
+        recordsFolder: recordsFolder.value,
+        versionOneSettingsFile: versionOneSettingsFile.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
+      },
     });
 
     assert(checked.outcome === "ok");
@@ -344,13 +354,30 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   });
 
   it("never loads the ESLint mechanism's module", async () => {
-    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const greeting = createRepoPath("src/greeting.ts");
+    assert(greeting.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
-      paths: paths.value,
+      paths: {
+        settingsFile: settingsFile.value,
+        greeting: greeting.value,
+        recordsFolder: recordsFolder.value,
+        versionOneSettingsFile: versionOneSettingsFile.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
+      },
     });
 
     assert(checked.outcome === "ok");
@@ -365,8 +392,18 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
 describe("adopting named checks with an ESLint check not adopted, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
-    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const greeting = createRepoPath("src/greeting.ts");
+    assert(greeting.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
@@ -378,7 +415,14 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
     "name-off-its-casing#naming-convention": "not-adopted"
   }
 }`,
-      paths: paths.value,
+      paths: {
+        settingsFile: settingsFile.value,
+        greeting: greeting.value,
+        recordsFolder: recordsFolder.value,
+        versionOneSettingsFile: versionOneSettingsFile.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
+      },
     });
 
     assert(checked.outcome === "ok");
@@ -395,8 +439,18 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const greeting = createRepoPath("src/greeting.ts");
+    assert(greeting.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
@@ -408,7 +462,14 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     "name-off-its-casing#naming-convention": "eslint"
   }
 }`,
-      paths: paths.value,
+      paths: {
+        settingsFile: settingsFile.value,
+        greeting: greeting.value,
+        recordsFolder: recordsFolder.value,
+        versionOneSettingsFile: versionOneSettingsFile.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
+      },
     });
 
     expect(checked).toEqual({
@@ -443,8 +504,18 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   });
 
   it("lists an omitted sibling check as available without loading ESLint", async () => {
-    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const greeting = createRepoPath("src/greeting.ts");
+    assert(greeting.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
@@ -456,7 +527,14 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     "name-off-its-casing#filename-case": "not-adopted"
   }
 }`,
-      paths: paths.value,
+      paths: {
+        settingsFile: settingsFile.value,
+        greeting: greeting.value,
+        recordsFolder: recordsFolder.value,
+        versionOneSettingsFile: versionOneSettingsFile.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
+      },
     });
 
     assert(checked.outcome === "ok");

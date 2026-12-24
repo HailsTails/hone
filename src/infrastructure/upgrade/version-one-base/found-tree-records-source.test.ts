@@ -29,7 +29,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   createFoundTreeRecordsSource,
@@ -178,8 +177,6 @@ const HONE_NAMES_TEXT = `{
   ],
   "recordKinds": {}
 }`;
-
-const RECORDS_PATHS = ["hone-records", "disciplines.json"] as const;
 
 const HONE_CATALOGUES: readonly RuleSetContent<Check>[] = [
   { ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE },
@@ -359,14 +356,16 @@ describe("createFoundTreeRecordsSource", () => {
   it("holds at the base a team's authorised location at the check its catalogue names for its clause", () => {
     const team = createClauseAddress("acme/ACME-1#console-calls");
     assert(team.outcome === "ok");
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
       team: team.value,
-      recordsFolder: paths.value[0],
-      selectionFile: paths.value[1],
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       repoRoot: repoRoot.value,
       symptom: { name: "direct-console", correctUses: [] },
       check: { name: "console-calls", findingSpecifics: [] },
@@ -417,14 +416,16 @@ describe("createFoundTreeRecordsSource", () => {
   it("holds at the base a team's carve-out at the check its catalogue names for its clause", () => {
     const team = createClauseAddress("acme/ACME-1#console-calls");
     assert(team.outcome === "ok");
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
       team: team.value,
-      recordsFolder: paths.value[0],
-      selectionFile: paths.value[1],
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       repoRoot: repoRoot.value,
       symptom: { name: "direct-console", correctUses: [] },
       check: { name: "console-calls", findingSpecifics: [] },
@@ -473,14 +474,16 @@ describe("createFoundTreeRecordsSource", () => {
     };
     const team = createClauseAddress("CD-19#import-boundaries");
     assert(team.outcome === "ok");
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
       team: team.value,
-      recordsFolder: paths.value[0],
-      selectionFile: paths.value[1],
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       repoRoot: repoRoot.value,
       symptom: {
         name: "outside-import-past-a-boundary",

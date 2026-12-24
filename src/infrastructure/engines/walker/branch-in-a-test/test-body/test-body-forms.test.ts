@@ -20,7 +20,7 @@ import {
 import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
 
 const FILE = "src/form.test.ts";
-const PACKAGE_PATHS = [FILE, "package.json", "packages/paths/package.json"] as const;
+const PACKAGE_PATHS = ["package.json", "packages/paths/package.json"] as const;
 
 const ADDRESS: CheckAddressText = "branch-in-a-test#test-body";
 
@@ -1631,7 +1631,8 @@ describe("the walker on a call passed to expect", () => {
     async ({ source, column, snippet }) => {
       const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
       assert(paths.outcome === "ok");
-      const [filePath] = paths.value;
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const thirdEdition = createEdition("3");
@@ -1658,14 +1659,14 @@ describe("the walker on a call passed to expect", () => {
       ];
       const prepared = check.createPreparedCheck({
         bindings,
-        repository: { ...REPOSITORY, files: paths.value },
+        repository: { ...REPOSITORY, files: [filePath.value, ...paths.value] },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: filePath,
+          file: filePath.value,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -1809,7 +1810,8 @@ describe("the walker on a call inside a literal passed to expect", () => {
   ] as const)("reports it from edition 4, here edition $edition", async ({ edition, hits }) => {
     const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");
-    const [filePath] = paths.value;
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const bindingEdition = createEdition(edition);
     assert(bindingEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1829,14 +1831,14 @@ describe("the walker on a call inside a literal passed to expect", () => {
     ];
     const prepared = check.createPreparedCheck({
       bindings,
-      repository: { ...REPOSITORY, files: paths.value },
+      repository: { ...REPOSITORY, files: [filePath.value, ...paths.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: filePath,
+        file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
           outcome: "ok",
           value: "expect([write(first), write(second)]).toEqual([]);",

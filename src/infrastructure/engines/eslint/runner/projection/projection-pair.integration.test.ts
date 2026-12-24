@@ -155,13 +155,13 @@ const lintSource = async (request: {
   readonly file: string;
 }) => {
   const Eslint = await eslintClassOn({ line: request.line });
-  const [linted] = await new Eslint({
+  const linted = await new Eslint({
     cwd: request.scratch,
     overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
   }).lintText(LINTED_SOURCE, {
     filePath: path.join({ segments: [request.scratch, request.file] }),
   });
-  return lintedFileOf(linted);
+  return linted.map(lintedFileOf);
 };
 
 describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
@@ -202,39 +202,41 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       name: "reports through the adopter config with the symptom titles",
       file: "src/kept.ts",
       act: lintSource,
-      expected: {
-        filePath: expect.stringMatching(/[/\\]src[/\\]kept\.ts$/u),
-        messages: [
-          {
-            ruleId: "hone/test-switched-off#skipped-tests",
-            messageId: "modifiedTest",
-            line: 1,
-            column: 4,
-            endLine: 1,
-            endColumn: 8,
-            message: "Test switched off: remove the skip so the test runs, or delete the test.",
-          },
-          {
-            ruleId: "hone/claimed-type#non-null-assertions",
-            messageId: "restrictedSyntax",
-            line: 2,
-            column: 53,
-            endLine: 2,
-            endColumn: 55,
-            message: expect.stringMatching(/^Claimed type: /u),
-          },
-          {
-            ruleId: "hone/positional-parameters#parameter-count",
-            messageId: "exceed",
-            line: 3,
-            column: 60,
-            endLine: 3,
-            endColumn: 62,
-            message:
-              "Positional parameters: Arrow function has too many parameters (3). Maximum allowed is 2.",
-          },
-        ],
-      },
+      expected: [
+        {
+          filePath: expect.stringMatching(/[/\\]src[/\\]kept\.ts$/u),
+          messages: [
+            {
+              ruleId: "hone/test-switched-off#skipped-tests",
+              messageId: "modifiedTest",
+              line: 1,
+              column: 4,
+              endLine: 1,
+              endColumn: 8,
+              message: "Test switched off: remove the skip so the test runs, or delete the test.",
+            },
+            {
+              ruleId: "hone/claimed-type#non-null-assertions",
+              messageId: "restrictedSyntax",
+              line: 2,
+              column: 53,
+              endLine: 2,
+              endColumn: 55,
+              message: expect.stringMatching(/^Claimed type: /u),
+            },
+            {
+              ruleId: "hone/positional-parameters#parameter-count",
+              messageId: "exceed",
+              line: 3,
+              column: 60,
+              endLine: 3,
+              endColumn: 62,
+              message:
+                "Positional parameters: Arrow function has too many parameters (3). Maximum allowed is 2.",
+            },
+          ],
+        },
+      ],
     },
   ])("$name", async ({ file, act, expected }) => {
     const artefacts = absolutePathSchema.parse(

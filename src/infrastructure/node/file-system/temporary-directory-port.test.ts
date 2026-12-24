@@ -148,7 +148,9 @@ it("still removes the temporary directory when its use throws, and lets the thro
       () => "returned",
       (error: unknown) => error,
     );
-  const [[folder]] = use.mock.calls;
+  const [call] = use.mock.calls;
+  assert.isDefined(call);
+  const [folder] = call;
   const existence = text.exists({ path: folder });
 
   expect(thrown).toBeInstanceOf(SyntaxError);
