@@ -6,7 +6,7 @@ import {
   ONE_TEST_CONSTANT,
   type ReadConstantReaders,
 } from "./one-test-constant.ts";
-import { findPartialMatchForm, PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
+import { findPartialMatchForm, PARTIAL_OBJECT_MATCH, TYPE_ONLY_MATCH } from "./partial-match.ts";
 import type { TestBodyForm } from "./test-body-logic.ts";
 import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
 import { findValueBuiltTwiceForm, VALUE_BUILT_TWICE } from "./value-built-twice.ts";
@@ -23,7 +23,7 @@ const FORM_FINDERS: readonly {
 }[] = [
   { forms: TEST_STEP_FORMS, find: findTestStepForm },
   { forms: [VALUE_BUILT_TWICE], find: findValueBuiltTwiceForm },
-  { forms: [PARTIAL_OBJECT_MATCH], find: findPartialMatchForm },
+  { forms: [PARTIAL_OBJECT_MATCH, TYPE_ONLY_MATCH], find: findPartialMatchForm },
   { forms: [ONE_TEST_CONSTANT], find: findOneTestConstantForm },
 ];
 

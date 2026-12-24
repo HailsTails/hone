@@ -7,7 +7,7 @@
   "settings": {
     "module": "test-body-logic.ts"
   },
-  "editions": ["1", "2", "3", "4"],
+  "editions": ["1", "2", "3", "4", "5"],
   "forms": {
     "branching-with-if": {
       "symptom": "branch-in-a-test",
@@ -114,6 +114,10 @@
       "check": "test-body"
     },
     "a-partial-object-match": {
+      "symptom": "part-of-a-value-asserted",
+      "check": "test-body"
+    },
+    "a-type-only-match": {
       "symptom": "part-of-a-value-asserted",
       "check": "test-body"
     },

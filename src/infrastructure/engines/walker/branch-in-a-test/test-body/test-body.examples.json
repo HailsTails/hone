@@ -303,9 +303,25 @@
       "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly lines: readonly number[] };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toMatchObject({ total: 5 });\n});\n",
       "expectedLines": [5],
       "check": "part-of-a-value-asserted#test-body"
+    },
+    {
+      "name": "type-only match",
+      "fileName": "type-only.test.ts",
+      "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly placedAt: string };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toEqual({ total: 5, placedAt: expect.any(String) });\n});\n",
+      "expectedLines": [5],
+      "edition": "5",
+      "check": "part-of-a-value-asserted#test-body"
     }
   ],
   "allow": [
+    {
+      "name": "type-only match before the fifth edition",
+      "fileName": "type-only-fourth.test.ts",
+      "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly placedAt: string };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toEqual({ total: 5, placedAt: expect.any(String) });\n});\n",
+      "expectedLines": [],
+      "edition": "4",
+      "check": "part-of-a-value-asserted#test-body"
+    },
     {
       "name": "hardcoded arrange act assert",
       "fileName": "straight.test.ts",

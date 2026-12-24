@@ -1,6 +1,6 @@
 {
   "group": "Tests",
-  "seen": "A test that asserts part of an object: `toMatchObject` or `expect.objectContaining`.",
+  "seen": "A test that asserts part of an object: `toMatchObject` or `expect.objectContaining`; or a value's type alone: `expect.any(…)`.",
   "mayIndicate": [
     {
       "case": "states-what-the-unit-gives-back-for-one-case-or-several",

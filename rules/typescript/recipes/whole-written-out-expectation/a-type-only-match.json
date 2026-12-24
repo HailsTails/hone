@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "part-of-a-value-asserted#test-body",
+      "form": "a-type-only-match"
+    }
+  ]
+}
