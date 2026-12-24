@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import type {
-  RunLoadFailure,
-  SharedLoadFailure,
-} from "../../../../domain/report/run-load-failure.ts";
-import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
+import type { RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
@@ -17,19 +13,7 @@ import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { repositoryFailureSchema } from "./repository-failure-schema.ts";
 import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
 import { settingsRefusalSchema } from "./settings-refusal-schema.ts";
-
-const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("mechanism-not-allowed"),
-    address: z.string(),
-    mechanism: engineIdSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("piece-missing"),
-    address: z.string(),
-    mechanism: engineIdSchema,
-  }),
-]);
+import { versionOneSelectionFailureSchema } from "./version-one-selection-failure-schema.ts";
 
 export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("records"), failure: recordsFailureSchema }),
@@ -43,13 +27,8 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("measurement"), failure: measurementFaultSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
-  z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
+  z.strictObject({ context: z.literal("version-one"), failure: versionOneSelectionFailureSchema }),
 ]);
-
-export const isSharedLoadFailureSchemaEqual: Equal<
-  DeepReadonlyKeepingTuples<z.output<typeof sharedLoadFailureSchema>>,
-  SharedLoadFailure
-> = true;
 
 export const isRunLoadFailureSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof runLoadFailureSchema>>,

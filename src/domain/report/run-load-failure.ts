@@ -9,12 +9,13 @@ import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { UpgradeNeeded } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
-import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
+import type { VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
 import type { ProjectionFailure } from "./projection-failure.ts";
-import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
-
-type KeptKind = "mechanism-not-allowed" | "piece-missing";
+import {
+  mapVersionOneSourceToFailure,
+  type VersionOneSelectionFailure,
+} from "./version-one-load-failure.ts";
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
@@ -23,8 +24,6 @@ export type RunLoadFailureSource =
   | HoneRecordsFailure
   | CatalogueFailure
   | UpgradeNeeded;
-
-export type SharedLoadFailure = Extract<LoadFailure, { readonly kind: KeptKind }>;
 
 export type RunLoadFailure =
   | { readonly context: "records"; readonly failure: HoneRecordsFailure }
@@ -38,7 +37,7 @@ export type RunLoadFailure =
   | { readonly context: "measurement"; readonly failure: MeasurementFault }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
-  | { readonly context: "shared"; readonly failure: SharedLoadFailure };
+  | { readonly context: "version-one"; readonly failure: VersionOneSelectionFailure };
 
 type SourceKind = RunLoadFailureSource["kind"];
 
@@ -98,8 +97,10 @@ const createCatalogueFailure = (request: {
   failure: request.source,
 });
 
-const createSharedFailure = (request: { readonly source: SharedLoadFailure }): RunLoadFailure => ({
-  context: "shared",
+const createVersionOneFailure = (request: {
+  readonly source: VersionOneSelectionFailure;
+}): RunLoadFailure => ({
+  context: "version-one",
   failure: request.source,
 });
 
@@ -139,8 +140,8 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "reserved-rule-set-name": createSettingsFailure,
   "rule-set-name-collision": createSettingsFailure,
   "item-facts-in-page": createFilesFailure,
-  "mechanism-not-allowed": createSharedFailure,
-  "piece-missing": createSharedFailure,
+  "mechanism-not-allowed": createVersionOneFailure,
+  "piece-missing": createVersionOneFailure,
   "git-failed": createRepositoryFailure,
   "config-root-untracked": createRepositoryFailure,
   "unexpected-error": createCommandLineFailure,

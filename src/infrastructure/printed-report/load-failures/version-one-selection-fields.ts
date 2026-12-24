@@ -1,11 +1,11 @@
-import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
+import type { VersionOneSelectionFailure } from "../../../domain/report/version-one-load-failure.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
-const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, object> = {
+const VERSION_ONE_SELECTION_FIELDS: FailureFieldsTable<VersionOneSelectionFailure, object> = {
   "mechanism-not-allowed": ({ failure }) => [
     ENGINE_NOT_ALLOWED,
     failure.address,
@@ -15,7 +15,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, object> 
   "piece-missing": ({ failure }) => [CHECK_MISSING, failure.address, failure.mechanism],
 };
 
-export const mapSharedLoadFailureToFields = (request: {
-  readonly failure: SharedLoadFailure;
+export const mapVersionOneSelectionFailureToFields = (request: {
+  readonly failure: VersionOneSelectionFailure;
 }): readonly string[] =>
-  mapFailureToFields({ table: SHARED_LOAD_FAILURE_FIELDS, wording: request });
+  mapFailureToFields({ table: VERSION_ONE_SELECTION_FIELDS, wording: request });
