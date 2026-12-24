@@ -1,10 +1,16 @@
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
+import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
+import {
+  type EachEngineFailure,
+  mapEngineFailureToEachFailure,
+  mapEngineFailureToFields,
+} from "./engine-failure-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
@@ -12,12 +18,11 @@ import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
-import { RUNNER_MODULE_FAULT_FIELDS } from "./runner-module-fault-fields.ts";
 
 type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
 
 type EachLoadFailure =
-  | Exclude<LoadFailure, RunnerFailedLoad>
+  | Exclude<LoadFailure, RunnerFailedLoad | EngineFailure>
   | (Omit<RunnerFailedLoad, "failures"> & { readonly failure: RunnerFailure });
 
 type LoadFailureKind = EachLoadFailure["kind"];
@@ -112,13 +117,6 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "mechanism-not-allowed": mapAddressAndMechanismToFields,
   "piece-missing": mapAddressAndMechanismToFields,
   "runner-missing": ({ failure }) => [failure.mechanism],
-  "runner-invalid": ({ failure }) => [
-    failure.mechanism,
-    ...mapFailureToFields({
-      table: RUNNER_MODULE_FAULT_FIELDS,
-      wording: { failure: failure.fault },
-    }),
-  ],
   "runner-failed": ({ failure }) => [
     failure.mechanism,
     ...mapRunnerFailureToFields({ failure: failure.failure }),
@@ -134,7 +132,9 @@ const mapLoadFailureToFields = <Kind extends LoadFailureKind>(request: {
 
 type EachLoadFailures = readonly [EachLoadFailure, ...EachLoadFailure[]];
 
-const mapLoadFailureToEachFailure = (failure: LoadFailure): EachLoadFailures => {
+const mapLoadFailureToEachFailure = (
+  failure: Exclude<LoadFailure, EngineFailure>,
+): EachLoadFailures => {
   if (failure.kind !== "runner-failed") return [failure];
   const { failures, ...runner } = failure;
   const [first, ...rest] = failures;
@@ -144,11 +144,14 @@ const mapLoadFailureToEachFailure = (failure: LoadFailure): EachLoadFailures => 
   ];
 };
 
-const mapFieldsToDetail = (fields: readonly [string, ...string[]]): string =>
+const mapFieldsToDetail = (fields: readonly string[]): string =>
   fields.map((text) => escapedLineBreaks({ text })).join(" ");
 
 const mapEachFailureToDetail = (failure: EachLoadFailure): string =>
   mapFieldsToDetail([failure.kind, ...mapLoadFailureToFields({ failure })]);
+
+const mapEachEngineFailureToDetail = (failure: EachEngineFailure): string =>
+  mapFieldsToDetail(mapEngineFailureToFields({ failure }));
 
 const mapLoadFailureToDetails = (request: {
   readonly failure: LoadFailure | SymptomUnheld;
@@ -156,6 +159,14 @@ const mapLoadFailureToDetails = (request: {
   const { failure } = request;
   if (failure.kind === "symptom-unheld") {
     return [mapFieldsToDetail([failure.kind, mapSymptomUnheldToText({ failure })])];
+  }
+  if (
+    failure.kind === "engine-missing" ||
+    failure.kind === "engine-invalid" ||
+    failure.kind === "engine-failed"
+  ) {
+    const [first, ...rest] = mapEngineFailureToEachFailure(failure);
+    return [mapEachEngineFailureToDetail(first), ...rest.map(mapEachEngineFailureToDetail)];
   }
   const [first, ...rest] = mapLoadFailureToEachFailure(failure);
   return [mapEachFailureToDetail(first), ...rest.map(mapEachFailureToDetail)];

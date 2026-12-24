@@ -556,7 +556,7 @@ describe("createVersionTwoStages", () => {
     const onOldNames = { kind: "pieces-on-old-names", pieces: [] } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failures: [onOldNames] },
+      error: { kind: "engine-failed", engine: "walker", failures: [onOldNames] },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",

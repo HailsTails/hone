@@ -141,17 +141,42 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: runner-missing walker\n");
   });
 
-  it("prints runner-invalid with its mechanism, the module and why it cannot be loaded", () => {
+  it("prints engine-missing in the engines' words", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "engine-missing", engine: WALKER },
+    });
+
+    expect(failureText).toBe("load failure: engine-missing walker\n");
+  });
+
+  it("prints engine-invalid with its engine, the module and why it cannot be loaded", () => {
     const failureText = mapLoadFailureToText({
       failure: {
-        kind: "runner-invalid",
-        mechanism: WALKER,
+        kind: "engine-invalid",
+        engine: WALKER,
         fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
       },
     });
 
     expect(failureText).toMatch(
-      /^load failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bENOENT\n$/u,
+      /^load failure: engine-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bENOENT\n$/u,
+    );
+  });
+
+  it("prints each failure of an engine-failed on its own load failure line", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "engine-failed",
+        engine: WALKER,
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "line one\nline two" } },
+        ],
+      },
+    });
+
+    expect(failureText).toBe(
+      "load failure: engine-failed walker tool-failed the parser crashed\nload failure: engine-failed walker tool-failed line one\\nline two\n",
     );
   });
 

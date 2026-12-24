@@ -92,8 +92,8 @@ describe("createImportSpecifierSitesLoader", () => {
     expect(sites).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
+        kind: "engine-failed",
+        engine: "oxlint",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -145,7 +145,7 @@ describe("createImportSpecifierSitesLoader", () => {
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failures: [failure] },
+      error: { kind: "engine-failed", engine: "walker", failures: [failure] },
     });
   });
 
@@ -172,8 +172,8 @@ describe("createImportSpecifierSitesLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -207,8 +207,8 @@ describe("createImportSpecifierSitesLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
+        kind: "engine-invalid",
+        engine: "walker",
         fault: {
           kind: "module-refused",
           fields: [
@@ -250,8 +250,8 @@ describe("createImportSpecifierSitesLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
+        kind: "engine-invalid",
+        engine: "walker",
         fault: {
           kind: "module-unloadable",
           path: "/install/runner.js",
@@ -284,8 +284,8 @@ describe("createImportSpecifierSitesLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",

@@ -19,8 +19,8 @@ describe("createRunFailure", () => {
 
   it("tags an engine whose runner is invalid as the engines'", () => {
     const source: RunFailureSource = {
-      kind: "runner-invalid",
-      mechanism: "eslint",
+      kind: "engine-invalid",
+      engine: "eslint",
       fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
     };
 

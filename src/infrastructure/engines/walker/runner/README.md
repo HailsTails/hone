@@ -42,4 +42,4 @@ After every file, the prepared check's `readHits` may return repository-wide hit
 
 `conform` runs each case as a repository holding the case's file and any files the case brings `alongside`, all on its `disk` under the root `/repository`. Only lines flagged in the case's own file count.
 
-A piece that throws, or returns a value outside its schema, makes the run fail as `piece-invalid`. A piece that cannot parse a file returns a failed result whose error is `{ kind: "file-unparseable", file, detail }`, and the check stops with `load failure: runner-failed walker file-unparseable <file> <detail>`.
+A piece that throws, or returns a value outside its schema, makes the run fail as `piece-invalid`. A piece that cannot parse a file returns a failed result whose error is `{ kind: "file-unparseable", file, detail }`, and the check stops with `load failure: engine-failed walker file-unparseable <file> <detail>`.

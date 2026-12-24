@@ -492,8 +492,8 @@ describe("runCheckConformance's problems", () => {
         load: vi.fn<NamedConformancePort["load"]>().mockResolvedValueOnce({
           outcome: "failed",
           error: {
-            kind: "runner-failed",
-            mechanism: "eslint",
+            kind: "engine-failed",
+            engine: "eslint",
             failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
           },
         }),
@@ -506,8 +506,8 @@ describe("runCheckConformance's problems", () => {
       error: {
         kind: "runner-unloadable",
         failure: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
         },
       },

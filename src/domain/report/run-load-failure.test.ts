@@ -223,6 +223,52 @@ describe("createRunLoadFailure, a failure the command line owns", () => {
   });
 });
 
+describe("createRunLoadFailure, a failure the engines own", () => {
+  it.each<TaggedRow>([
+    {
+      name: "a missing engine",
+      source: { kind: "engine-missing", engine: "oxlint" },
+      failure: { context: "engines", failure: { kind: "engine-missing", engine: "oxlint" } },
+    },
+    {
+      name: "an invalid engine",
+      source: {
+        kind: "engine-invalid",
+        engine: "walker",
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
+      },
+      failure: {
+        context: "engines",
+        failure: {
+          kind: "engine-invalid",
+          engine: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
+        },
+      },
+    },
+    {
+      name: "a failed engine",
+      source: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "stopped" } }],
+      },
+      failure: {
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "eslint",
+          failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "stopped" } }],
+        },
+      },
+    },
+  ])("tags $name as the engines'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
 describe("createRunLoadFailure, a failure the repository owns", () => {
   it("tags a failed git command as the repository's", () => {
     const source: RunLoadFailureSource = {

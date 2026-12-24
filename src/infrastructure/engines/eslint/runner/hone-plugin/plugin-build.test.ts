@@ -57,8 +57,8 @@ describe("createPluginAt", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "tool-failed",
@@ -254,8 +254,8 @@ describe("createPluginWith", () => {
       built: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-unavailable",
@@ -368,8 +368,8 @@ describe("createPluginWith", () => {
       built: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-unavailable",
@@ -421,8 +421,8 @@ describe("createPluginWith", () => {
       built: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-unavailable",
@@ -469,8 +469,8 @@ describe("createPluginWith", () => {
       built: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-shadowed",
@@ -514,8 +514,8 @@ describe("createPluginWith", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "tool-failed",
@@ -559,8 +559,8 @@ describe("createPluginWith", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "pieces-on-old-names",

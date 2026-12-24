@@ -104,6 +104,11 @@ const createVersionOneFailure = (request: {
   failure: request.source,
 });
 
+const createEnginesFailure = (request: { readonly source: EngineFailure }): RunLoadFailure => ({
+  context: "engines",
+  failure: request.source,
+});
+
 const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "revision-without-merge-base": createChangeFailure,
   "selection-absent": mapVersionOneSourceToFailure,
@@ -113,8 +118,10 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "judgement-clause-listed": mapVersionOneSourceToFailure,
   "duplicate-clause": mapVersionOneSourceToFailure,
   "runner-missing": mapVersionOneSourceToFailure,
-  "runner-invalid": mapVersionOneSourceToFailure,
   "runner-failed": mapVersionOneSourceToFailure,
+  "engine-missing": createEnginesFailure,
+  "engine-invalid": createEnginesFailure,
+  "engine-failed": createEnginesFailure,
   "unknown-check": createSettingsFailure,
   "review-only-listed": createSettingsFailure,
   "engine-not-allowed": createSettingsFailure,
