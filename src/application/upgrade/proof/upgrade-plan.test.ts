@@ -510,6 +510,7 @@ describe("createUpgradePlan", () => {
         files: [PLANNED_SETTINGS, PLANNED_DEBT],
         projected: [PLANNED_PROJECTION],
         projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+        drops: [],
       },
     });
   });
@@ -605,6 +606,7 @@ describe("createUpgradePlan", () => {
           ],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+          drops: [],
         },
       },
       written: [[{ stated: [], settings: LOOPS_SETTINGS }]],
@@ -691,6 +693,7 @@ describe("createUpgradePlan", () => {
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+          drops: [],
         },
       },
       written: [
@@ -751,6 +754,7 @@ describe("createUpgradePlan", () => {
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+          drops: [],
         },
       },
       written: [
@@ -947,8 +951,39 @@ describe("createUpgradePlan", () => {
         files: [PLANNED_SETTINGS, PLANNED_DEBT],
         projected: [],
         projectionEntries: [],
+        drops: [],
       },
     });
+  });
+
+  it("plans the optional file exception why chains as a drop, since version 2 has no setting for them", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+
+    const plan = await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
+        reading: createReading({
+          selection: { ...fixtures.selection, fileExceptionWhyChains: "optional" },
+          heads: [fixtures.carveOutHead],
+        }),
+      }),
+    );
+    assert(plan.outcome === "ok");
+    const { drops } = plan.value;
+
+    expect(drops).toEqual([{ kind: "file-exception-why-chains", value: "optional" }]);
   });
 
   it("refuses when the projection could not be made", async () => {

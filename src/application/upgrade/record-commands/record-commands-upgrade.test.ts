@@ -129,6 +129,7 @@ const NOTHING_DONE = {
   prunedDebt: [],
   prunedRecords: [],
   recountedDebt: [],
+  prunedExcludes: [],
   projected: [],
 };
 
@@ -367,6 +368,41 @@ describe("runRecordCommands", () => {
         writes: [],
         written: [settings],
         commandsDone: { ...NOTHING_DONE, prunedRecords: [staleLocation] },
+      },
+    });
+  });
+
+  it("keeps each exclude entry prune-debt removed from the settings", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["generated/old", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [staleExclude, settings] = paths.value;
+    const commands = createFakeRecordCommands({
+      pruneDebt: createDebtPruning({ excludes: [staleExclude] }),
+    });
+
+    const commandsDone = await runRecordCommands({
+      queries: queryWith({}),
+      effects: { apply: vi.fn<ProofEffects["apply"]>(), undo: vi.fn<ProofEffects["undo"]>() },
+      commands,
+      repoRoot: repoRoot.value,
+      writes: [],
+      written: [settings],
+    });
+
+    expect(commandsDone).toEqual({
+      outcome: "ok",
+      value: {
+        writes: [],
+        written: [settings],
+        commandsDone: {
+          ...NOTHING_DONE,
+          prunedExcludes: [staleExclude],
+        },
       },
     });
   });

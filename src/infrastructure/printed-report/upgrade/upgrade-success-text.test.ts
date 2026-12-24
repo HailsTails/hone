@@ -32,6 +32,7 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
   prunedDebt: [],
   prunedRecords: [],
   recountedDebt: [],
+  prunedExcludes: [],
   projected: [],
 };
 
@@ -73,12 +74,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
           folders: [exceptions],
         },
         records: [],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],
@@ -131,12 +134,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
             holding: "carried",
           },
         ],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],
@@ -187,12 +192,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
             holding: "stated",
           },
         ],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [
@@ -233,6 +240,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
+        drops: [],
         commandsDone: {
           ...NO_COMMANDS_DONE,
           removedCarried: [
@@ -293,6 +301,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [
@@ -314,6 +323,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [{ file: packageJson, line: 4 }],
@@ -359,6 +369,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
+        drops: [],
         commandsDone: {
           ...NO_COMMANDS_DONE,
           prunedDebt: [
@@ -416,6 +427,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
+        drops: [],
         commandsDone: { ...NO_COMMANDS_DONE, recountedDebt: [recounted] },
         mentions: [],
         unread: [],
@@ -451,6 +463,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
+        drops: [],
         commandsDone: {
           ...NO_COMMANDS_DONE,
           prunedRecords: [
@@ -484,6 +497,38 @@ describe("mapCarriedToUpgradeOutcome", () => {
       code: 0,
       text: expect.stringMatching(
         /^[^\n]+\nmention package\.json:4\nloop-keyword#loops authorised-location src\/gone\.ts carried removed: [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("names the setting it dropped, then each exclude entry the record commands removed", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const removedExclude = createRepoPath("generated/old");
+    assert(removedExclude.outcome === "ok");
+
+    const outcome = mapCarriedToUpgradeOutcome({
+      repoRoot: repo.value,
+      path: PATH,
+      carried: {
+        written: [],
+        replaced: [],
+        removed: { files: [], folders: [] },
+        records: [],
+        drops: [{ kind: "file-exception-why-chains", value: "optional" }],
+        commandsDone: {
+          ...NO_COMMANDS_DONE,
+          prunedExcludes: [removedExclude.value],
+        },
+        mentions: [],
+        unread: [],
+      },
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: expect.stringMatching(
+        /^[^\n]+\n[^\n]*\bfileExceptionWhyChains "optional"[^\n]*\n[^\n]*\bexclude generated\/old\b[^\n]*\nupgrade: [^\n]*\n$/u,
       ),
     });
   });
@@ -522,12 +567,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
             outsideParty: "uuid",
           },
         ],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],
@@ -561,12 +608,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],
@@ -600,12 +649,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
         replaced: [],
         removed: { files: [disciplinesJson], folders: [] },
         records: [],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],
@@ -649,12 +700,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
             owner: "the\ntest team",
           },
         ],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],
@@ -701,12 +754,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
             newKind: "not-carried",
           },
         ],
+        drops: [],
         commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [],
           recountedDebt: [],
+          prunedExcludes: [],
           projected: [],
         },
         mentions: [],

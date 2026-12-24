@@ -358,12 +358,15 @@ const runRecordCommandsAndCheck = async (
     : runCheckAfterCommands({ ...request, state: commandsDone.value });
 };
 
-const removedAfterPassing = (
+const runVersionOneRemoval = (
   request: UpgradeProofRequest & Written & { readonly passing: CheckPasses },
 ): Result<ProofCarriedOver, ProofRefusal> => {
   const carried: AfterWriting = {
     written: request.passing.written,
     replaced: request.placed.replaced,
+    records: request.plan.lines,
+    drops: request.plan.drops,
+    commandsDone: request.passing.commandsDone,
   };
   const removed = removedVersionOneFiles({
     path: request.queries.path,
@@ -397,8 +400,6 @@ const removedAfterPassing = (
               ...removed.value.files,
             ],
           },
-          records: request.plan.lines,
-          commandsDone: request.passing.commandsDone,
         },
       };
 };
@@ -434,7 +435,7 @@ const writtenAndChecked = async (
   const passing = await runRecordCommandsAndCheck(written);
   return passing.outcome === "failed"
     ? passing
-    : removedAfterPassing({ ...written, passing: passing.value });
+    : runVersionOneRemoval({ ...written, passing: passing.value });
 };
 
 type Projected = {

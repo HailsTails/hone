@@ -6,11 +6,12 @@ import {
   type MappedRecordsDocument,
   type RecordInput,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import {
-  mapSelectionToVersionTwo,
-  mapSelectionToConfinedPackages,
-} from "../../../domain/records/upgrade/selection-mapping.ts";
-import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
+import { mapSelectionToConfinedPackages } from "../../../domain/records/upgrade/selection-mapping.ts";
+import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
+import type {
+  UpgradeDrop,
+  UpgradeRefusal,
+} from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type {
   HeldVersionOneContent,
   VersionOneContent,
@@ -48,6 +49,7 @@ export type UpgradePlan = {
   readonly files: readonly PlannedRepoFile[];
   readonly projected: readonly PlannedRepoFile[];
   readonly projectionEntries: readonly ProjectionEntry[];
+  readonly drops: readonly UpgradeDrop[];
 };
 
 export type UpgradePlanRequest = {
@@ -62,6 +64,7 @@ export type UpgradePlanRequest = {
 
 type MappedVersionTwo = {
   readonly settings: VersionTwoSettingsFile;
+  readonly drops: readonly UpgradeDrop[];
   readonly records: MappedRecords;
 };
 
@@ -71,7 +74,7 @@ const mapInputsToVersionTwo = (request: {
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly inputs: readonly RecordInput[];
 }): Result<MappedVersionTwo, PlanRefusal> => {
-  const selection = mapSelectionToVersionTwo({
+  const selection = mapSelectionToCheckSettings({
     selection: request.selection,
     versionOne: request.versionOne,
   });
@@ -96,7 +99,8 @@ const mapInputsToVersionTwo = (request: {
     ? {
         outcome: "ok",
         value: {
-          settings: createWrittenSettingsFile(selection.value),
+          settings: createWrittenSettingsFile(selection.value.settings),
+          drops: selection.value.drops,
           records: records.value,
         },
       }
@@ -131,7 +135,7 @@ export const createUpgradePlan = async (
   if (mapped.outcome === "failed") {
     return mapped;
   }
-  const { settings, records } = mapped.value;
+  const { settings, drops, records } = mapped.value;
   const { documents, lines } = records;
   const beyond = mapWrittenToReachBeyondEntries({
     written: documents.flatMap(({ records: written }) => written),
@@ -165,6 +169,7 @@ export const createUpgradePlan = async (
       ],
       projected: projected.value.projections,
       projectionEntries: projected.value.entries,
+      drops,
     },
   };
 };

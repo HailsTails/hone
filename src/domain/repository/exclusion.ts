@@ -16,7 +16,7 @@ export const createUnmatchedExcludes = (request: {
   readonly excluded: readonly RepoPath[];
   readonly tracked: readonly RepoPath[];
 }): readonly RepoPath[] =>
-  request.excluded.filter((entry) =>
+  [...new Set(request.excluded)].filter((entry) =>
     request.tracked.every(
       (trackedPath) => exclusionOf({ path: trackedPath, excluded: [entry] }) === "checked",
     ),

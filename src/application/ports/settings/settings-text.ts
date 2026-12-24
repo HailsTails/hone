@@ -6,6 +6,10 @@ export type SettingsTextFailure = Extract<
   { readonly kind: "file-unreadable" } | { readonly kind: "file-unwritable" }
 >;
 
+export type SettingsFileWrite =
+  | { readonly written: "written" }
+  | { readonly written: "failed"; readonly failure: SettingsTextFailure };
+
 export type SettingsText = {
   readonly read: () => Result<string, SettingsTextFailure>;
   readonly write: (request: { readonly text: string }) => Result<void, SettingsTextFailure>;

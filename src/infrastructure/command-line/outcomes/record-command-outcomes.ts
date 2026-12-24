@@ -1,5 +1,7 @@
 import type { RecordsSplit } from "../../../application/ports/records/exception-repository.ts";
+import type { SettingsFileWrite } from "../../../application/ports/settings/settings-text.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionStep } from "../../../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
@@ -67,6 +69,25 @@ export const mapRecordCommandToOutcome = (request: {
           failed.text,
         ),
       };
+    }
+  }
+};
+
+export const mapSettingsFileWriteToOutcome = (request: {
+  readonly outcome: CommandOutcome;
+  readonly settingsFile: SettingsFileWrite;
+  readonly upgradeCommand: string | undefined;
+}): CommandOutcome => {
+  const { settingsFile } = request;
+  switch (settingsFile.written) {
+    case "written":
+      return request.outcome;
+    case "failed": {
+      const failed = mapRunLoadFailureToOutcome({
+        failure: createRunLoadFailure({ source: settingsFile.failure }),
+        upgradeCommand: request.upgradeCommand,
+      });
+      return { code: failed.code, text: request.outcome.text.concat(failed.text) };
     }
   }
 };
