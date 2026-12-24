@@ -876,10 +876,8 @@ const createDirectiveUpgrade = (request: {
   const { paths } = request;
   const carveOut = createCarveOut({ loops, file: carveOutFile });
   const files = { record, folder, settings, settingsFile, recordsFolder };
-  const apply = vi
-    .fn<ProofEffects["apply"]>()
-    .mockReturnValueOnce(NOTHING_PATCHED)
-    .mockReturnValueOnce(createAllWritten(paths));
+  const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+  apply.mockReturnValueOnce(createAllWritten(paths));
   const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
   const proofRequest: UpgradeProofRequest = {
     ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
@@ -1328,13 +1326,7 @@ describe("upgradeProof", () => {
     const projectionsOf = vi.fn<VersionOneProjectionsOf>();
 
     const proven = await upgradeProof({
-      ...createVersionOneRepository({
-        repoRoot: repo.value,
-        carveOut,
-        testBody,
-        layering,
-        files,
-      }),
+      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
       trackedPaths: [projection],
       mapVersionOneImports: mapImports,
       queries: {
@@ -2078,11 +2070,8 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const apply = vi
-      .fn<ProofEffects["apply"]>()
-      .mockReturnValueOnce(NOTHING_PATCHED)
-      .mockReturnValueOnce(createAllWritten(paths));
-
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+    apply.mockReturnValueOnce(createAllWritten(paths));
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proof = upgradeProof({
@@ -2197,11 +2186,8 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const apply = vi
-      .fn<ProofEffects["apply"]>()
-      .mockReturnValueOnce(NOTHING_PATCHED)
-      .mockReturnValueOnce(createAllWritten(paths));
-
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+    apply.mockReturnValueOnce(createAllWritten(paths));
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proven = await upgradeProof({
@@ -2258,19 +2244,17 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const request = {
+    const repository = createVersionOneRepository({
       repoRoot: paths.repo,
       carveOut,
       testBody: testBody.value,
       layering: layering.value,
       files,
-    };
-    const repository = createVersionOneRepository(request);
+    });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-    const recordDebt = vi
-      .fn<RecordCommands["recordDebt"]>()
-      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
+    const recordDebt = vi.fn<RecordCommands["recordDebt"]>();
+    recordDebt.mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
     apply.mockReturnValueOnce(createAllWritten(paths));
 
@@ -2319,19 +2303,17 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const request = {
+    const repository = createVersionOneRepository({
       repoRoot: paths.repo,
       carveOut,
       testBody: testBody.value,
       layering: layering.value,
       files,
-    };
-    const repository = createVersionOneRepository(request);
+    });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-    const recordDebt = vi
-      .fn<RecordCommands["recordDebt"]>()
-      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
+    const recordDebt = vi.fn<RecordCommands["recordDebt"]>();
+    recordDebt.mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
     apply.mockReturnValueOnce(createAllWritten(paths));
 
@@ -2922,10 +2904,7 @@ describe("upgradeProof", () => {
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
-    const found = createFoundProjections({
-      projection,
-      teamConfig,
-    });
+    const found = createFoundProjections({ projection, teamConfig });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
     const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
@@ -2934,13 +2913,7 @@ describe("upgradeProof", () => {
     assert(repo.outcome === "ok");
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({
-        repoRoot: repo.value,
-        carveOut,
-        testBody,
-        layering,
-        files,
-      }),
+      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -2992,13 +2965,7 @@ describe("upgradeProof", () => {
     assert(repo.outcome === "ok");
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({
-        repoRoot: repo.value,
-        carveOut,
-        testBody,
-        layering,
-        files,
-      }),
+      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -3049,10 +3016,7 @@ describe("upgradeProof", () => {
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
-    const found = createFoundProjections({
-      projection,
-      teamConfig,
-    });
+    const found = createFoundProjections({ projection, teamConfig });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
     const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
@@ -3106,10 +3070,7 @@ describe("upgradeProof", () => {
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
-    const found = createFoundProjections({
-      projection,
-      teamConfig,
-    });
+    const found = createFoundProjections({ projection, teamConfig });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
     const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
@@ -3165,10 +3126,7 @@ describe("upgradeProof", () => {
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
-    const found = createFoundProjections({
-      projection,
-      teamConfig,
-    });
+    const found = createFoundProjections({ projection, teamConfig });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
     const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
@@ -3226,10 +3184,7 @@ describe("upgradeProof", () => {
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
-    const found = createFoundProjections({
-      projection,
-      teamConfig,
-    });
+    const found = createFoundProjections({ projection, teamConfig });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
     const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });

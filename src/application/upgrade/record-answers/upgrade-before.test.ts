@@ -659,7 +659,6 @@ describe("createUpgradeBefore", () => {
   it("asks the engine to map a version 1 projection's imports over the config roots version 1 declares", async () => {
     const absolutePaths = UPGRADE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));
-    const { repoRoot, installRoot } = absolutePaths;
     const repoPaths = {
       projection: "disciplines.eslint.mjs",
       packageRoot: "packages/a",
@@ -671,14 +670,14 @@ describe("createUpgradeBefore", () => {
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
+    const clause = { ...ESLINT_LOOP, address: loops.value, edition: firstEdition.value };
     const selected = createEslintSelection({ edition: firstEdition.value, loops: loops.value });
     const input = createUpgradeInputs({
       read: () => ({
         outcome: "ok",
         value: { ...selected, eslintConfigRoots: [packageRoot] },
       }),
-      repoRoot,
-      installRoot,
+      ...absolutePaths,
       projectionFile: projection,
     });
     const mapImportsToVersionTwo = vi
@@ -699,23 +698,17 @@ describe("createUpgradeBefore", () => {
     });
 
     await before.mapProjectionImports({ records: [], file: projection, text: VERSION_ONE_TEXT });
-    const [mappingCall] = mapImportsToVersionTwo.mock.calls;
-    assert.isDefined(mappingCall);
-    const [asked] = mappingCall;
 
-    expect(asked.projection).toEqual({
-      repoRoot,
-      installRoot,
-      declaredConfigRoots: [packageRoot],
-      trackedPaths: [packageConfig],
-      clauses: [
-        {
-          ...ESLINT_LOOP,
-          address: loops.value,
-          edition: firstEdition.value,
-        },
-      ],
-      records: [],
+    expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith({
+      file: projection,
+      text: VERSION_ONE_TEXT,
+      projection: {
+        ...absolutePaths,
+        declaredConfigRoots: [packageRoot],
+        trackedPaths: [packageConfig],
+        clauses: [clause],
+        records: [],
+      },
     });
   });
 

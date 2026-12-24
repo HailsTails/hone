@@ -8,11 +8,6 @@
     },
     {
       "answers": "tangled-function#nested-ternary",
-      "file": "delivery/packaging/building/package-plan.ts",
-      "findings": 3
-    },
-    {
-      "answers": "tangled-function#nested-ternary",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
       "findings": 1
     },
@@ -34,11 +29,6 @@
     {
       "answers": "tangled-function#nested-ternary",
       "file": "src/infrastructure/engines/walker/runner/observe-walker-file.ts",
-      "findings": 1
-    },
-    {
-      "answers": "tangled-function#nested-ternary",
-      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.ts",
       "findings": 1
     },
     {

@@ -101,6 +101,12 @@ const loadToolchain = (line: (typeof ESLINT_LINES)[number]) =>
     peers: { location: DEVELOPMENT_PEERS.location, modules: ESLINT_MODULES[line] },
   });
 
+const ANSWERED_FILES = {
+  legacy: "src/legacy.ts",
+  wide: "src/wide.ts",
+  skipping: "src/skipping.test.ts",
+};
+
 const WRITTEN_CONFIGURATIONS = [
   { outcome: "ok", value: undefined },
   { outcome: "ok", value: undefined },
@@ -183,7 +189,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
   it.each([
     {
       name: "switches off only the rules of symptoms answered on a file",
-      file: "src/legacy.ts",
+      file: ANSWERED_FILES.legacy,
       act: resolveRules,
       expected: {
         "hone/claimed-type#non-null-assertions": [
@@ -199,7 +205,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     },
     {
       name: "switches off only the answered check when its symptom has two checks",
-      file: "src/skipping.test.ts",
+      file: ANSWERED_FILES.skipping,
       act: resolveRules,
       expected: {
         "hone/claimed-type#non-null-assertions": [
@@ -272,11 +278,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       assert(piece.outcome === "ok");
       return bindPiece({ address, piece: piece.value });
     };
-    const files = {
-      legacy: "src/legacy.ts",
-      wide: "src/wide.ts",
-      skipping: "src/skipping.test.ts",
-    };
+    const files = ANSWERED_FILES;
     assert(areRepoPaths(files));
     const { legacy, wide, skipping } = files;
     const eslintBindings = createEslintBindings({
