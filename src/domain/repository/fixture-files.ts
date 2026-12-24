@@ -6,16 +6,21 @@ export type FixturePlace = "fixture" | "checked";
 
 export type FixtureFolder = { readonly folder: RepoPath; readonly files: number };
 
-export const mapPathToFixturePlace = (request: {
-  readonly path: RepoPath;
+export const mapNameToFixturePlace = (request: {
+  readonly name: string;
   readonly fixtures: readonly string[];
 }): FixturePlace =>
-  request.path
+  request.name
     .split("/")
     .slice(0, -1)
     .some((folder) => request.fixtures.includes(folder))
     ? "fixture"
     : "checked";
+
+export const mapPathToFixturePlace = (request: {
+  readonly path: RepoPath;
+  readonly fixtures: readonly string[];
+}): FixturePlace => mapNameToFixturePlace({ name: request.path, fixtures: request.fixtures });
 
 const mapPathToOutermostFixtureFolder = (request: {
   readonly path: RepoPath;
@@ -41,12 +46,12 @@ export const mapFixtureFilesToFolders = (request: {
 
 export const createUnmatchedFixtures = (request: {
   readonly fixtures: readonly string[];
-  readonly files: readonly RepoPath[];
+  readonly trackedNames: readonly string[];
 }): readonly string[] =>
   [...new Set(request.fixtures)].filter(
-    (name) =>
-      !USUAL_FIXTURE_FOLDERS.includes(name) &&
-      request.files.every(
-        (path) => mapPathToFixturePlace({ path, fixtures: [name] }) === "checked",
+    (fixture) =>
+      !USUAL_FIXTURE_FOLDERS.includes(fixture) &&
+      request.trackedNames.every(
+        (name) => mapNameToFixturePlace({ name, fixtures: [fixture] }) === "checked",
       ),
   );

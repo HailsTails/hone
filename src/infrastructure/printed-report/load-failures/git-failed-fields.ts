@@ -17,7 +17,7 @@ const GIT_FAILED_FIELDS: FailureFieldsTable<GitFailedDetail, unknown> = {
     `Git marks ${quoted({ text: failure.file })} skip-worktree. Push from a checkout where Git checks this tracked file.`,
   ],
   "tracked-name-unheld": ({ failure }) => [
-    `Git tracks ${quoted({ text: failure.name })}, a name Hone can't hold as a repository path. Rename the file, or exclude it.`,
+    `Git tracks ${quoted({ text: failure.name })}, a name Hone can't hold as a repository path. Rename the file, or exclude a folder that holds it.`,
   ],
   "tracked-files-changed": () => [
     "Tracked files differ from the pushed commit. Commit or stash the tracked changes, then push again.",

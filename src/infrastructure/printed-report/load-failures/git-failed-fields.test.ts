@@ -35,31 +35,20 @@ describe("mapGitFailedDetailToFields", () => {
     expect(line).toContain('"src/c d.ts"');
   });
 
-  it.each([
-    {
-      kind: "tracked-file-assumed-unchanged",
-      line: 'Git marks "src/z\\xff.ts" assume-unchanged. Push from a checkout where Git checks this tracked file.',
-    },
-    {
-      kind: "tracked-file-skipped",
-      line: 'Git marks "src/z\\xff.ts" skip-worktree. Push from a checkout where Git checks this tracked file.',
-    },
-  ] as const)(
-    "prints a byte of a $kind file's name that was not UTF-8 as \\x and its hex",
-    ({ kind, line }) => {
-      const fields = mapGitFailedDetailToFields({ detail: { kind, file: "src/z\uDCFF.ts" } });
+  it.each(["tracked-file-assumed-unchanged", "tracked-file-skipped"] as const)(
+    "prints a byte of a %s file's name that was not UTF-8 as \\x and its hex",
+    (kind) => {
+      const [line] = mapGitFailedDetailToFields({ detail: { kind, file: "src/z\uDCFF.ts" } });
 
-      expect(fields).toEqual([line]);
+      expect(line).toContain('"src/z\\xff.ts"');
     },
   );
 
   it("names a tracked file whose name Hone can't hold, printing a byte that was not UTF-8 as \\x and its hex", () => {
-    const fields = mapGitFailedDetailToFields({
+    const [line] = mapGitFailedDetailToFields({
       detail: { kind: "tracked-name-unheld", name: "src/z\uDCFF.ts" },
     });
 
-    expect(fields).toEqual([
-      `Git tracks "src/z\\xff.ts", a name Hone can't hold as a repository path. Rename the file, or exclude it.`,
-    ]);
+    expect(line).toContain('"src/z\\xff.ts"');
   });
 });

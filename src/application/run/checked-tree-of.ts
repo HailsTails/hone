@@ -8,6 +8,7 @@ import {
 } from "../../domain/repository/exclusion.ts";
 import {
   createUnmatchedFixtures,
+  mapNameToFixturePlace,
   mapPathToFixturePlace,
 } from "../../domain/repository/fixture-files.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
@@ -79,7 +80,7 @@ const createUnlistedTree = (request: {
 const readHeldTree = (
   request: TreeRequest & {
     readonly listed: readonly RepoPath[];
-    readonly unheldNames: readonly string[];
+    readonly trackedNames: readonly string[];
     readonly included: readonly RepoPath[];
     readonly nestedRepositories: readonly RepoPath[];
   },
@@ -119,11 +120,11 @@ const readHeldTree = (
           },
           unmatchedExcludes: createUnmatchedExcludes({
             excluded: request.excluded,
-            trackedNames: [...listed, ...request.unheldNames],
+            trackedNames: request.trackedNames,
           }),
           unmatchedFixtures: createUnmatchedFixtures({
             fixtures: request.fixtures,
-            files: listed,
+            trackedNames: request.trackedNames,
           }),
           nestedRepositories,
           fixtureFiles,
@@ -149,10 +150,16 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
   const unheld = unheldNames.find(
     (name) =>
       mapNameToExclusion({ name, excluded: [...request.excluded, ...nestedRepositories] }) ===
-      "checked",
+        "checked" && mapNameToFixturePlace({ name, fixtures: request.fixtures }) === "checked",
   );
   return unheld === undefined
-    ? readHeldTree({ ...request, listed, unheldNames, included, nestedRepositories })
+    ? readHeldTree({
+        ...request,
+        listed,
+        trackedNames: [...listed, ...unheldNames],
+        included,
+        nestedRepositories,
+      })
     : {
         outcome: "failed",
         error: { kind: "git-failed", detail: { kind: "tracked-name-unheld", name: unheld } },

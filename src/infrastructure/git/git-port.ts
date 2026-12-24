@@ -186,7 +186,7 @@ const readListedEntries = (request: GitInvocation): Result<readonly ListedEntry[
       };
 };
 
-const gitPaths = (request: GitInvocation): Result<readonly RepoPath[], GitFailure> => {
+const readHeldPaths = (request: GitInvocation): Result<readonly RepoPath[], GitFailure> => {
   const listed = readListedEntries(request);
   return listed.outcome === "failed"
     ? listed
@@ -210,7 +210,7 @@ const readEntriesNotInGit = (request: GitContext): Result<readonly ListedEntry[]
 const readChangedPaths = (
   request: GitContext & GitChangeQuery,
 ): Result<readonly RepoPath[], GitFailure> => {
-  const committed = gitPaths({
+  const committed = readHeldPaths({
     ...request,
     gitArguments: [
       "diff",
@@ -224,7 +224,7 @@ const readChangedPaths = (
   if (committed.outcome === "failed") {
     return committed;
   }
-  const uncommitted = gitPaths({
+  const uncommitted = readHeldPaths({
     ...request,
     gitArguments: ["diff", "--name-only", "--relative", "-z", "HEAD"],
   });
@@ -345,7 +345,7 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
 const readFileTextInBase = (
   request: GitContext & GitContentQuery,
 ): Result<BaseFileText, GitFailure> => {
-  const listed = gitPaths({
+  const listed = readHeldPaths({
     ...request,
     gitArguments: [
       "ls-tree",
@@ -575,7 +575,7 @@ export const createGitTreePort = (options: {
   });
   return {
     pathsAt: (request) =>
-      gitPaths({
+      readHeldPaths({
         spawn: options.spawn,
         environment,
         repoRoot: request.repoRoot,

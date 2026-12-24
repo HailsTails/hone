@@ -28,12 +28,22 @@ describe("mapBytesToText", () => {
     { output: "an encoded surrogate", bytes: [0xed, 0xa0, 0x80], text: "\uDCED\uDCA0\uDC80" },
     { output: "a three-byte overlong start", bytes: [0xe0, 0x80, 0x61], text: "\uDCE0\uDC80a" },
     {
+      output: "a three-byte start cut short after its second byte",
+      bytes: [0xe0, 0xa0, 0x61],
+      text: "\uDCE0\uDCA0a",
+    },
+    {
       output: "an encoded surrogate start before valid text",
       bytes: [0xed, 0xa0, 0x61],
       text: "\uDCED\uDCA0a",
     },
     { output: "a four-byte overlong start", bytes: [0xf0, 0x80, 0x61], text: "\uDCF0\uDC80a" },
     { output: "a start past U+10FFFF", bytes: [0xf4, 0x90, 0x61], text: "\uDCF4\uDC90a" },
+    {
+      output: "a four-byte start at U+10FFFF's lead cut short",
+      bytes: [0xf4, 0x80, 0x61],
+      text: "\uDCF4\uDC80a",
+    },
     {
       output: "a cut-short start of the last three-byte block",
       bytes: [0xef, 0xbf, 0x61],
