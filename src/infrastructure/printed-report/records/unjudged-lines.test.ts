@@ -8,18 +8,19 @@ import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapUnjudgedToLines } from "./unjudged-lines.ts";
 
 describe("mapUnjudgedToLines", () => {
-  it("groups the unjudged records by the address they answer, then by cause, counting those unjudged for the base and naming each other record's place", () => {
+  it("groups the unjudged records by the rule-set-qualified address they answer, then by cause, counting those unjudged for the base and naming each other record's place", () => {
     const paths = everyOk({
       entries: [
         "hone-records/debt/claimed-type.json",
         "src/adapters/stripe-webhook.ts",
         "hone-records/ui/debt/inline-script.json",
         "src/page.ts",
+        "hone-records/ui/debt/claimed-type.json",
       ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [castFile, webhookFile, debtFile, pageFile] = paths.value;
+    const [castFile, webhookFile, debtFile, pageFile, teamCastFile] = paths.value;
     const ui = createRuleSetName("ui");
     assert(ui.outcome === "ok");
     const createCarriedHolding = (request: {
@@ -40,6 +41,7 @@ describe("mapUnjudgedToLines", () => {
       holding: createCarriedHolding({ cause: "base-not-measured" }),
       file: webhookFile,
     };
+    const teamSymptom = { ruleSet: { name: ui.value }, name: "claimed-type" };
     const scriptDebt: PlacedRecord = {
       place: { file: debtFile, index: 3 },
       record: {
@@ -53,6 +55,20 @@ describe("mapUnjudgedToLines", () => {
     const unjudged: readonly UnjudgedRecord[] = [
       {
         placed: { place: { file: castFile, index: 0 }, record: castDebt },
+        cause: "base-not-measured",
+      },
+      {
+        placed: {
+          place: { file: teamCastFile, index: 0 },
+          record: {
+            ...castDebt,
+            symptom: teamSymptom,
+            reach: {
+              reaches: "one-check",
+              check: { name: "cast-expressions", symptom: teamSymptom },
+            },
+          },
+        },
         cause: "base-not-measured",
       },
       { placed: scriptDebt, cause: "base-entry-unmapped" },
@@ -71,6 +87,7 @@ describe("mapUnjudgedToLines", () => {
     expect(lines).toEqual([
       expect.stringMatching(/^claimed-type#cast-expressions base-not-measured: 2 [a-z ]*s$/u),
       "claimed-type#cast-expressions file-not-measured: hone-records/debt/claimed-type.json records[1]",
+      expect.stringMatching(/^ui\/claimed-type#cast-expressions base-not-measured: 1 [a-z ]+$/u),
       "ui/inline-script base-entry-unmapped: hone-records/ui/debt/inline-script.json records[3]",
     ]);
   });
