@@ -2,7 +2,7 @@ import type {
   CatalogueFailure,
   CatalogueNotRead,
 } from "../../../domain/language-layer/catalogue-failure.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";

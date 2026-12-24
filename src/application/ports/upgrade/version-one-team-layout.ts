@@ -1,7 +1,7 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AnchorKind } from "../../../domain/finding/anchor.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";

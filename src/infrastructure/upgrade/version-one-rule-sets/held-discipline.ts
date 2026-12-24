@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
@@ -19,7 +19,7 @@ type DisciplineRequest = {
 
 const readTeamDiscipline = (
   request: DisciplineRequest,
-): Result<Held<DisciplineFile>, VersionTwoLoadFailure> => {
+): Result<Held<DisciplineFile>, UpgradeReadFailure> => {
   const path = disciplineFilePath(request);
   if (request.fileText.exists({ path }) === "absent") {
     return { outcome: "ok", value: { held: "absent" } };
@@ -36,7 +36,7 @@ const readTeamDiscipline = (
 
 export const readHeldDiscipline = (
   request: DisciplineRequest,
-): Result<Held<DisciplineFile>, VersionTwoLoadFailure> =>
+): Result<Held<DisciplineFile>, UpgradeReadFailure> =>
   request.ruleSetRoot === request.installRoot
     ? readInstallDiscipline(request)
     : readTeamDiscipline(request);

@@ -1,5 +1,5 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { VersionOneLoadFailure } from "../../../domain/report/version-one-load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";

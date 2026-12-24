@@ -14,6 +14,7 @@ import type {
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
 import { mapAuthoriseOutcomeToRecordsChange } from "../application/records/authorise-records-change.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import {
@@ -22,7 +23,6 @@ import {
 } from "../domain/records/debt/records-change.ts";
 import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";

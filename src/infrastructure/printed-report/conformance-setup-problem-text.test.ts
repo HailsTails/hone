@@ -34,7 +34,7 @@ describe("mapConformanceSetupProblemToFailure", () => {
     {
       problem: {
         kind: "runner-unloadable",
-        failure: { kind: "piece-missing", address: "example#lost", mechanism: "oxlint" },
+        failure: { kind: "check-missing", address: "example#lost", engine: "oxlint" },
       },
       carried: /\bexample#lost\b.*\boxlint\b/u,
     },
