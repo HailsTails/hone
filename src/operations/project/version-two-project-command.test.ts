@@ -33,6 +33,7 @@ const createCatalogueFailingStages = (): VersionTwoStages => ({
     landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
   }),
   records: vi.fn<VersionTwoStages["records"]>(),
+  notInGit: () => [],
   tree: vi.fn<VersionTwoStages["tree"]>(),
   engines: vi.fn<VersionTwoStages["engines"]>(),
   projections: vi.fn<VersionTwoStages["projections"]>(),

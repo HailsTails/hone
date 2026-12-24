@@ -133,6 +133,7 @@ const CHECK_PLATFORM: Omit<VersionOneCheckInput, "repoRoot" | "git" | "selection
 };
 
 const UNUSED_GIT_OPERATIONS = {
+  pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),

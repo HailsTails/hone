@@ -492,6 +492,44 @@ describe("createGitPort trackedPaths", () => {
   });
 });
 
+describe("createGitPort pathsNotInGit", () => {
+  it("lists the files git neither tracks nor ignores, leaving out a name that is not a repo path", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValue({ ...EXITED_EMPTY, stdout: "src/new.ts\0vendor/clone/\0src/a\\b.ts\0" });
+
+    const listing = gitOver(spawn).pathsNotInGit({ repoRoot: repoRoot.value });
+
+    expect(listing).toEqual({ outcome: "ok", value: ["src/new.ts"] });
+    expect(spawn).toHaveBeenCalledExactlyOnceWith({
+      file: "git",
+      arguments: ["-C", "/repo", "ls-files", "--others", "--exclude-standard", "-z"],
+      maxBuffer: 256 * 1024 * 1024,
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+    });
+  });
+
+  it("returns git-failed when git cannot list them", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const listing = gitOver(
+      vi.fn<GitSpawn>().mockReturnValue(EXITED_NOT_A_REPOSITORY),
+    ).pathsNotInGit({ repoRoot: repoRoot.value });
+
+    expect(listing).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command: "git -C /repo ls-files --others --exclude-standard -z",
+        detail: "fatal: not a git repository",
+      },
+    });
+  });
+});
+
 describe("createGitPort changedSince", () => {
   it("diffs the commits since the base with --end-of-options before the range", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);

@@ -31,6 +31,9 @@ export type GitPort = {
   readonly trackedPaths: (request: {
     readonly repoRoot: AbsolutePath;
   }) => Result<readonly RepoPath[], GitFailure>;
+  readonly pathsNotInGit: (request: {
+    readonly repoRoot: AbsolutePath;
+  }) => Result<readonly RepoPath[], GitFailure>;
   readonly changedSince: (request: GitChangeQuery) => Result<readonly RepoPath[], GitFailure>;
   readonly textInBase: (request: GitContentQuery) => Result<BaseFileText, GitFailure>;
   readonly renamedSince: (request: GitChangeQuery) => Result<RenamedPaths, GitFailure>;

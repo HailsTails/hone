@@ -257,6 +257,7 @@ const createFoundProjections = (request: {
 const EMPTY_AFTER: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
+  "not-in-git": [],
   excluded: [],
   fixtures: [],
   "not-adopted": [],

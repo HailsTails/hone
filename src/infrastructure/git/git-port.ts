@@ -25,6 +25,7 @@ import type { MergeBaseFailure } from "../../domain/repository/merge-base-failur
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import {
@@ -211,6 +212,18 @@ type GitContext = {
   readonly repoRoot: AbsolutePath;
 };
 
+const UNTRACKED_FILES: readonly string[] = ["ls-files", "--others", "--exclude-standard", "-z"];
+
+const readPathsNotInGit = (request: GitContext): Result<readonly RepoPath[], GitFailure> => {
+  const output = runGitForOutput({
+    ...request,
+    gitArguments: UNTRACKED_FILES,
+  });
+  return output.outcome === "failed"
+    ? output
+    : { outcome: "ok", value: output.value.stdout.split("\0").filter(isRepoPath) };
+};
+
 const readChangedPaths = (
   request: GitContext & GitChangeQuery,
 ): Result<readonly RepoPath[], GitFailure> => {
@@ -237,7 +250,7 @@ const readChangedPaths = (
   }
   const untracked = gitPaths({
     ...request,
-    gitArguments: ["ls-files", "--others", "--exclude-standard", "-z"],
+    gitArguments: UNTRACKED_FILES,
   });
   if (untracked.outcome === "failed") {
     return untracked;
@@ -501,6 +514,8 @@ export const createGitPort = (options: {
         repoRoot: request.repoRoot,
         gitArguments: ["ls-files", "-z"],
       }),
+    pathsNotInGit: (request) =>
+      readPathsNotInGit({ ...request, spawn: options.spawn, environment }),
     changedSince: (request) => readChangedPaths({ ...request, spawn: options.spawn, environment }),
     textInBase: (request) => readFileTextInBase({ ...request, spawn: options.spawn, environment }),
     renamedSince: (request) => readRenamedPaths({ ...request, spawn: options.spawn, environment }),

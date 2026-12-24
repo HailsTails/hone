@@ -118,6 +118,7 @@ const createStubStages = (request: {
     .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
+  notInGit: () => [],
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {

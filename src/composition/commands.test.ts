@@ -142,6 +142,7 @@ const createCommandRequest = (request: {
   modules: { load: vi.fn() },
   git: {
     trackedPaths: vi.fn(),
+    pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn(),
     textInBase: vi.fn(),
     renamedSince: vi
@@ -671,6 +672,7 @@ const createStubStages = ({
   records: vi
     .fn<VersionTwoStages["records"]>()
     .mockReturnValue({ outcome: "ok", value: NO_RECORDS }),
+  notInGit: () => [],
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
