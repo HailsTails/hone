@@ -1,4 +1,5 @@
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
+import { RELATIVE_SPECIFIER } from "../../src/domain/repository/relative-specifier.ts";
 import type { ModuleImport } from "./module-imports.ts";
 import type { SourceImports } from "./source-imports.ts";
 
@@ -11,8 +12,6 @@ type ReachRequest = {
   readonly sources: ReadonlyMap<string, readonly ModuleImport[]>;
   readonly path: Pick<PathPort, "joinRepository" | "repositoryDirectoryOf">;
 };
-
-const RELATIVE_SPECIFIER = /^\.\.?\//;
 
 const listValueImports = (imports: readonly ModuleImport[]): readonly ModuleImport[] =>
   imports.filter(({ form }) => form === "value");
