@@ -198,11 +198,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/else-after-an-exit.test.ts",
       "findings": 3
     },
