@@ -34,6 +34,30 @@ describe("readRule", () => {
     });
   });
 
+  it("uses the native nested-ternary rule with no options when the piece carries none", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "tangled-function#nested-ternary",
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "?" },
+        pieceRoot: "/hone/nested-ternary",
+        settings: { rule: "eslint/no-nested-ternary" },
+        checkOptions: { kind: "piece" },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: { kind: "native", id: "eslint/no-nested-ternary", options: [] },
+    });
+  });
+
   it("uses the selected edition and module from its own binding", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
