@@ -46,7 +46,7 @@ const BUILT_ENTRY_EXTENSION = ".js";
 
 const RELATIVE_SPECIFIER = /^\.\.?\//;
 
-const declarationPathOf = (request: { readonly source: string }): string =>
+export const mapSourceToDeclarationPath = (request: { readonly source: string }): string =>
   request.source.replace(SOURCE_EXTENSION, DECLARATION_EXTENSION);
 
 const modulePathOf = (request: { readonly source: string }): string =>
@@ -54,7 +54,7 @@ const modulePathOf = (request: { readonly source: string }): string =>
 
 export const typedExportOf = (request: { readonly entry: PublicTypeEntry }): TypedExport => ({
   subpath: request.entry.subpath,
-  declaration: declarationPathOf(request.entry),
+  declaration: mapSourceToDeclarationPath(request.entry),
   module: modulePathOf(request.entry),
 });
 
@@ -156,7 +156,7 @@ export const publishedDeclarationsOf = (request: {
   const declarations = declarationsByPath({ declarations: request.emit.declarations });
   const reached = reachableDeclarations({
     declarations: request.emit.declarations,
-    roots: request.entries.map((entry) => declarationPathOf(entry)),
+    roots: request.entries.map((entry) => mapSourceToDeclarationPath(entry)),
   });
   const problems = publicationProblems({
     emit: request.emit,
