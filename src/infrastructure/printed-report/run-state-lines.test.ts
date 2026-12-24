@@ -466,6 +466,14 @@ describe("mapSettingsNoteToText", () => {
     expect(written).toMatch(text);
   });
 
+  it("names the confined entry that cannot name a package", () => {
+    const note = { kind: "invalid-confined-package", name: "lodash/" } as const;
+
+    const written = mapSettingsNoteToText({ note });
+
+    expect(written).toMatch(/^confinedOutsideDependencies\b.*"lodash\/"/u);
+  });
+
   it("names the fixtures entry that matches no folder this run checks", () => {
     const written = mapSettingsNoteToText({
       note: { kind: "unmatched-fixture", name: "route-brackets" },

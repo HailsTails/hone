@@ -31,6 +31,7 @@ import type {
   RefusedRecord,
   SymptomReach,
 } from "../../domain/records/hone-records/hone-record.ts";
+import { runVerdictOf } from "../../domain/report/report-sections.ts";
 import type { CheckForfeiture, RunReport } from "../../domain/report/run-report.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -2046,6 +2047,48 @@ describe("createNamedRunReport, the selection and the settings", () => {
       available: [{ name: "syntax", symptom: CLAIMED_TYPE_ADDRESS }],
       "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
     });
+  });
+
+  it("notes only confined entries that cannot name a package and still passes", () => {
+    const { runRequest } = createReportFixtures();
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const check = "outside-import-past-a-boundary#import-or-require";
+    const selected: RunReportRequest["selection"]["selected"] = [
+      {
+        address: { ruleSet: TOOL_RULE_SET, check },
+        exceptions: "allowed",
+        editions: { declared: [edition.value], default: edition.value, latest: edition.value },
+        binding: {
+          address: check,
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/pieces",
+          settings: {},
+          settingValues: {
+            confinedOutsideDependencies: {
+              kind: "text-list",
+              value: ["lodash/", "unused", "./x", "@scope/pkg", "@scope"],
+            },
+          },
+          edition: edition.value,
+        },
+      },
+    ];
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      selection: { ...runRequest.selection, selected },
+    });
+    const verdict = runVerdictOf({ report });
+
+    expect(report["settings-notes"]).toEqual([
+      { kind: "invalid-confined-package", name: "lodash/" },
+      { kind: "invalid-confined-package", name: "./x" },
+      { kind: "invalid-confined-package", name: "@scope" },
+    ]);
+    expect(verdict).toBe("pass");
   });
 
   it("notes each fixtures name the checked tree found unmatched", () => {
