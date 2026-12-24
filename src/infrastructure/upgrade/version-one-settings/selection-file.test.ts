@@ -107,6 +107,7 @@ describe("createSelectionFile reading the selection", () => {
       ruleSets: { acme: "acme-rules", acmeco: "co-rules" },
     },
     { name: "the rule-set name shared as a team's own", ruleSets: { shared: "team-rules" } },
+    { name: "debt as a team's own rule-set name", ruleSets: { debt: "team-rules" } },
   ])("accepts $name", ({ ruleSets }) => {
     const document = { version: 1, ruleSets, clauses: {} };
 
