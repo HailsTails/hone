@@ -1,22 +1,22 @@
 {
   "flag": [
     {
-      "name": "snake_case function",
+      "name": "snake_case function and parameter",
       "fileName": "src/load.ts",
-      "source": "export function load_profile(): void {}\n",
-      "expectedLines": [1]
+      "source": "export function load_profile(\n  user_id: string,\n): string { return user_id; }\n",
+      "expectedLines": [1, 2]
     },
     {
-      "name": "PascalCase enum member",
+      "name": "lower-case enum and PascalCase member",
       "fileName": "src/colour.ts",
-      "source": "export enum Colour {\n  Red,\n}\n",
-      "expectedLines": [2]
+      "source": "export enum colour {\n  Red,\n}\n",
+      "expectedLines": [1, 2]
     },
     {
-      "name": "snake_case object property",
+      "name": "snake_case object property and method",
       "fileName": "src/settings.ts",
-      "source": "export const settings = { max_size: 1 };\n",
-      "expectedLines": [1]
+      "source": "export const settings = {\n  max_size: 1,\n  reset_size() {},\n};\n",
+      "expectedLines": [2, 3]
     },
     {
       "name": "lower-case type alias",
@@ -25,10 +25,28 @@
       "expectedLines": [1]
     },
     {
-      "name": "snake_case let binding",
+      "name": "snake_case variable and renamed destructured binding",
       "fileName": "src/count.ts",
-      "source": "let item_count = 0;\nexport { item_count };\n",
-      "expectedLines": [1]
+      "source": "let item_count = 0;\nconst {\n  count: parsed_count,\n  source_count,\n} = provider;\nexport { item_count, parsed_count, source_count };\n",
+      "expectedLines": [1, 3]
+    },
+    {
+      "name": "snake_case default and namespace imports",
+      "fileName": "src/client.ts",
+      "source": "import default_client from './client.js';\nimport * as client_tools from './tools.js';\nimport { default as local_widget } from './widget.js';\nexport { default_client, client_tools, local_widget };\n",
+      "expectedLines": [1, 2, 3]
+    },
+    {
+      "name": "incorrectly cased interface, type parameter and members",
+      "fileName": "src/profile.ts",
+      "source": "export interface profile<\n  record_type,\n> {\n  display_name: record_type;\n  load_record(): record_type;\n}\n",
+      "expectedLines": [1, 2, 4, 5]
+    },
+    {
+      "name": "snake_case class members and lower-case class",
+      "fileName": "src/cache.ts",
+      "source": "export class cache {\n  cache_size = 0;\n  static default_size = 0;\n  get current_size() { return this.cache_size; }\n  accessor desired_size = 0;\n  reset_size() {}\n  constructor(public initial_size: number) {}\n}\n",
+      "expectedLines": [1, 2, 3, 4, 5, 6, 7]
     }
   ],
   "allow": [
@@ -82,6 +100,12 @@
       "generated": {
         "outsideParty": "openapi-generator"
       }
+    },
+    {
+      "name": "unchecked import and export names, namespaces, catch bindings, and names inside types",
+      "fileName": "src/aliases.ts",
+      "source": "import { source as local_alias, named_import } from './source.js';\nexport { local_alias as exported_alias, named_import };\nexport * as namespace_alias from './source.js';\nexport namespace local_namespace {}\nexport module local_module {}\ntry {} catch (caught_error) { throw caught_error; }\nexport type Handler = (function_input: string) => void;\nexport interface Reader { read(method_input: string): void; }\nexport type Indexed = { [index_key: string]: string };\nexport type Mapped = { [mapped_key in 'name']: string };\nexport type Extracted<Value> = Value extends Array<infer item_type> ? item_type : never;\n",
+      "expectedLines": []
     }
   ]
 }
