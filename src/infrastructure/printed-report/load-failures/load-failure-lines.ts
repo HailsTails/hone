@@ -6,6 +6,7 @@ import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts"
 import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";
 import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
 import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
+import { mapProjectionFailureToFields } from "./projection-failure-fields.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 import { mapRepositoryFailureToFields } from "./repository-failure-fields.ts";
 import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
@@ -41,6 +42,7 @@ const CONTEXT_FIELDS: ContextFields = {
     mapRuleSetsFailureToFields({ failure: failure.failure, upgradeCommand }),
   catalogue: ({ failure, upgradeCommand }) =>
     mapCatalogueFailureToFields({ failure: failure.failure, upgradeCommand }),
+  projection: ({ failure }) => mapProjectionFailureToFields({ failure: failure.failure }),
   shared: ({ failure }) => mapSharedLoadFailureToFields({ failure: failure.failure }),
 };
 

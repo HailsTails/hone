@@ -1355,7 +1355,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "run-failed",
         failure: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: {

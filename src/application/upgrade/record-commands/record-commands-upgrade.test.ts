@@ -136,7 +136,7 @@ const createStaleProjectionRun = (file: RepoPath) =>
   ({
     kind: "run-failed",
     failure: {
-      context: "shared",
+      context: "projection",
       failure: {
         kind: "projection-stale",
         problem: { scope: "projection", engine: { name: "eslint" }, state: "out-of-date", file },

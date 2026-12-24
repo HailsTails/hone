@@ -37,66 +37,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads a stale projection back with the project command and the file", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: "hone.eslint.ts",
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads a stale projection failure for an obsolete output", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "file",
-          engine: { name: "eslint" },
-          state: "left-over",
-          file: "hone.eslint.ts",
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads an out-of-date package projection with its recovery command", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "slice",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: "packages/web/hone.eslint.ts",
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
   it("reads a check missing from its engine back with its address and mechanism", () => {
     const failure = {
       context: "shared",
@@ -311,6 +251,75 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     const parsed = runLoadFailureSchema.safeParse({
       context: "shared",
       failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads a stale projection back with the project command and the file under the projection", () => {
+    const failure = {
+      context: "projection",
+      failure: {
+        kind: "projection-stale",
+        problem: {
+          scope: "projection",
+          engine: { name: "eslint" },
+          state: "out-of-date",
+          file: "hone.eslint.ts",
+        },
+        projectCommand: "hone project --repo /repo",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a stale projection failure for an obsolete output under the projection", () => {
+    const failure = {
+      context: "projection",
+      failure: {
+        kind: "projection-stale",
+        problem: {
+          scope: "file",
+          engine: { name: "eslint" },
+          state: "left-over",
+          file: "hone.eslint.ts",
+        },
+        projectCommand: "hone project --repo /repo",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads an out-of-date package projection with its recovery command under the projection", () => {
+    const failure = {
+      context: "projection",
+      failure: {
+        kind: "projection-stale",
+        problem: {
+          scope: "slice",
+          engine: { name: "eslint" },
+          state: "out-of-date",
+          file: "packages/web/hone.eslint.ts",
+        },
+        projectCommand: "hone project --repo /repo",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a projection's failure under the shared context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "shared",
+      failure: { kind: "file-unremovable", file: "hone.eslint.mjs", detail: "EACCES" },
     });
 
     expect(parsed.success).toBe(false);

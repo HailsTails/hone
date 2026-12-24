@@ -95,7 +95,7 @@ describe("applyProjectionEntries", () => {
     expect(written).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "projection",
         failure: { kind: "file-unremovable", file: "hone.eslint.ts", detail: "EACCES" },
       },
     });
