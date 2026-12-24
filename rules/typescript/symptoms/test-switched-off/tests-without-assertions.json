@@ -1,0 +1,5 @@
+{
+  "flagsBeyondTheSymptom": "a test that asserts through a name not listed in `assertionNames`: a helper it calls, a test context such as `ctx.expect(...)`, `total.should.equal(1)`, supertest's `request(app).get(\"/\").expect(200)`, `sinon.assert.calledOnce(x)` or `strictEqual` imported by name; and an `.fails` test, which passes by throwing.",
+  "misses": "a test that calls something named `expect` or `assert` that does not assert, a test whose only assertion never runs, a callback passed by name or wrapped (`it(\"a\", run)`), a test registered through an alias of `it` or `test`, jest's `it.failing(...)`, and a test from Playwright's `test.extend({...})(\"a\", ...)`.",
+  "settingsTracedTo": "`assertionNames`, empty by default, adds a team's own assertion helpers, by name or dotted path: names Hone cannot know. It can only narrow what is flagged."
+}

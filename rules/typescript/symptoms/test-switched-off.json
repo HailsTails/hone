@@ -1,6 +1,6 @@
 {
   "group": "Tests",
-  "seen": "`.only`, `.skip`, `fit`, `xit`, `.todo`, `.skipIf` or `.runIf`.",
+  "seen": "`.only`, `.skip`, `fit`, `xit`, `.todo`, `.skipIf` or `.runIf`, or a test whose body asserts nothing.",
   "mayIndicate": [
     {
       "case": "gives-each-unit-its-test",

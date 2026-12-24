@@ -1,0 +1,84 @@
+{
+  "flag": [
+    {
+      "name": "a test that calls its unit and asserts nothing",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals an order\", () => {\n  const total = sumOrder([2, 3]);\n\n  console.log(total);\n});\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a test.each row body and an async test with no assertion",
+      "fileName": "src/order.test.ts",
+      "source": "test.each([[1], [2]])(\"reads %i\", (count) => {\n  readCount(count);\n});\nit(\"saves\", async () => {\n  await save();\n});\n",
+      "expectedLines": [1, 4]
+    },
+    {
+      "name": "a test whose assertion sits in a helper it calls",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals an order\", () => {\n  checkTotal(sumOrder([2, 3]));\n});\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "an unasserted test inside a plain suite",
+      "fileName": "src/order.test.ts",
+      "source": "describe(\"orders\", () => {\n  it(\"totals\", () => {\n    sumOrder([1]);\n  });\n});\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "an unasserted test placed before an asserted one",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals\", () => {\n  sumOrder([1]);\n});\nit(\"checks\", () => {\n  expect(sumOrder([1])).toBe(1);\n});\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a function callback and a focused test",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals\", function () {\n  sumOrder([1]);\n});\nfit(\"focus\", () => {\n  sumOrder([1]);\n});\n",
+      "expectedLines": [1, 4]
+    },
+    {
+      "name": "tests in every form the check reads",
+      "fileName": "src/order.test.ts",
+      "source": "it.only(\"focus\", () => {\n  sumOrder([1]);\n});\nit.concurrent(\"parallel\", () => {\n  sumOrder([1]);\n});\nit.sequential(\"in order\", () => {\n  sumOrder([1]);\n});\nit.fails(\"expected to fail\", () => {\n  sumOrder([1]);\n});\nit.for([1])(\"row %i\", (count) => {\n  readCount(count);\n});\nit.each`\n  count\n  ${1}\n`(\"row $count\", ({ count }) => {\n  readCount(count);\n});\n(it)(\"wrapped\", () => {\n  sumOrder([1]);\n});\nit(\"options that skip nothing\", { skip: false, todo: false }, () => {\n  sumOrder([1]);\n});\n",
+      "expectedLines": [1, 4, 7, 10, 13, 16, 22, 25]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a test with expect",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals an order\", () => {\n  const total = sumOrder([2, 3]);\n\n  expect(total).toBe(5);\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "tests with assert, expect.soft, expectTypeOf, assertType and an awaited expect",
+      "fileName": "src/order.test.ts",
+      "source": "test(\"checks\", () => {\n  assert.equal(sumOrder([1]), 1);\n});\nit(\"soft\", () => {\n  expect.soft(sumOrder([1])).toBe(1);\n});\nit(\"types\", () => {\n  expectTypeOf(sumOrder).toBeFunction();\n});\nit(\"assert type\", () => {\n  assertType<number>(sumOrder([1]));\n});\nit(\"rejects\", async () => {\n  await expect(load()).rejects.toThrow();\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "an assertion inside a callback in the test",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals each order\", () => {\n  [[2, 3]].forEach((order) => {\n    expect(sumOrder(order)).toBe(5);\n  });\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "skipped, fixme, todo and conditional tests",
+      "fileName": "src/order.test.ts",
+      "source": "it.skip(\"later\", () => {\n  sumOrder([1]);\n});\ntest.todo(\"someday\", () => {\n  sumOrder([1]);\n});\nit.skipIf(true)(\"sometimes\", () => {\n  sumOrder([1]);\n});\nit.runIf(false)(\"rarely\", () => {\n  sumOrder([1]);\n});\ntest.fixme(\"broken\", () => {\n  sumOrder([1]);\n});\nit[\"skip\"](\"quoted\", () => {\n  sumOrder([1]);\n});\nit(\"options\", { skip: true }, () => {\n  sumOrder([1]);\n});\nit(\"conditional\", { skip: isWindows }, () => {\n  sumOrder([1]);\n});\nit.skip(\"outer\", () => {\n  it(\"inner\", () => {\n    sumOrder([1]);\n  });\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "tests in skipped suites",
+      "fileName": "src/order.spec.ts",
+      "source": "describe.skip(\"orders\", () => {\n  it(\"totals\", () => {\n    sumOrder([1]);\n  });\n});\nxdescribe(\"refunds\", () => {\n  it(\"refunds\", () => {\n    sumOrder([1]);\n  });\n});\ntest.describe.skip(\"carts\", () => {\n  test(\"adds\", () => {\n    sumOrder([1]);\n  });\n});\ndescribe.skipIf(true)(\"returns\", () => {\n  it(\"returns\", () => {\n    sumOrder([1]);\n  });\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "hooks, steps, suites and fixtures that are not tests",
+      "fileName": "src/cart.spec.ts",
+      "source": "test.beforeEach(async ({ page }) => {\n  await page.goto(\"/\");\n});\nconst checked = test.extend({ cart: async ({}, use) => {\n  await use([]);\n} });\ntest.describe(\"cart\", () => {\n  test(\"adds\", async () => {\n    await test.step(\"open\", async () => {\n      await openCart();\n    });\n\n    expect(cartSize()).toBe(1);\n  });\n});\n",
+      "expectedLines": []
+    }
+  ]
+}
