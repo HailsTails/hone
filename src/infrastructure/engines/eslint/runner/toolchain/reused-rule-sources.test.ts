@@ -128,6 +128,100 @@ describe("createReusedRuleSourcesPort", () => {
     });
   });
 
+  it("reads the extended source as typescript-eslint's naming rule listening for the skipped names too", async () => {
+    const meta = { type: "suggestion" };
+    const fileStart = vi.fn<() => void>();
+    const loadMaxParams = vi.fn<() => unknown>();
+    const port = createReusedRuleSourcesPort({
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package",
+        locate: () => ({
+          outcome: "ok",
+          value: "/repo/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        }),
+      },
+      modules: {
+        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+        typescriptEslintPlugin: vi
+          .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+          .mockResolvedValue({
+            default: {
+              meta: { version: "8.73.0" },
+              rules: Object.defineProperties(
+                { "naming-convention": { meta, create: () => ({ fileStart }) } },
+                { "max-params": { enumerable: true, get: loadMaxParams } },
+              ),
+            },
+          }),
+      },
+    });
+
+    const read = await port.read({ sources: ["typescript-eslint-extended"] });
+
+    assert(read.outcome === "ok", "the sources are read");
+    const naming = read.value.read({
+      reuses: "typescript-eslint-extended",
+      rule: "naming-convention",
+    });
+    assert(naming.outcome === "ok", "the naming rule is read");
+    const created = naming.value.create({ options: [], report: () => undefined });
+
+    expect({
+      meta: naming.value.meta,
+      fileStart: typeof created["fileStart"],
+      catchClause: typeof created["CatchClause"],
+    }).toStrictEqual({ meta, fileStart: "function", catchClause: "function" });
+  });
+
+  it("reads only the naming rule from the extended source, and not the plain source beside it", async () => {
+    const meta = { type: "suggestion" };
+    const fileStart = vi.fn<() => void>();
+    const loadMaxParams = vi.fn<() => unknown>();
+    const port = createReusedRuleSourcesPort({
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package",
+        locate: () => ({
+          outcome: "ok",
+          value: "/repo/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        }),
+      },
+      modules: {
+        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+        typescriptEslintPlugin: vi
+          .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+          .mockResolvedValue({
+            default: {
+              meta: { version: "8.73.0" },
+              rules: Object.defineProperties(
+                { "naming-convention": { meta, create: () => ({ fileStart }) } },
+                { "max-params": { enumerable: true, get: loadMaxParams } },
+              ),
+            },
+          }),
+      },
+    });
+
+    const read = await port.read({ sources: ["typescript-eslint-extended"] });
+
+    assert(read.outcome === "ok", "the sources are read");
+    const plain = read.value.read({ reuses: "typescript-eslint", rule: "naming-convention" });
+    const other = read.value.read({ reuses: "typescript-eslint-extended", rule: "max-params" });
+
+    expect({ plain, other, maxParams: loadMaxParams.mock.calls }).toEqual({
+      plain: {
+        outcome: "failed",
+        error: { kind: "source-unread", reuses: "typescript-eslint", rule: "naming-convention" },
+      },
+      other: {
+        outcome: "failed",
+        error: { kind: "rule-missing", reuses: "typescript-eslint-extended", rule: "max-params" },
+      },
+      maxParams: [],
+    });
+  });
+
   it("reads ESLint's core rules from Hone's own module when they are asked for", async () => {
     const noParamReassign = { meta: { type: "suggestion" }, create: () => ({}) };
     const port = createReusedRuleSourcesPort({
@@ -266,6 +360,29 @@ describe("createReusedRuleSourcesPort's readPeers", () => {
           ],
         },
       ],
+    });
+  });
+
+  it("locates the plugin once when both of its sources are asked for", async () => {
+    const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue({
+      outcome: "ok",
+      value: "/repo/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+    });
+    const port = createReusedRuleSourcesPort({
+      location: { installRoot: "/repo/tools/hone", installForm: "package", locate },
+      modules: {
+        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+        typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
+      },
+    });
+
+    const peers = await port.readPeers({
+      sources: ["typescript-eslint", "typescript-eslint-extended"],
+    });
+
+    expect({ peers, located: locate.mock.calls.length }).toEqual({
+      peers: { outcome: "ok", value: null },
+      located: 1,
     });
   });
 

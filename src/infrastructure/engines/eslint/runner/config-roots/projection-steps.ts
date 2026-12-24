@@ -44,7 +44,7 @@ type SelectedRule = {
 
 const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<SelectedRule> => {
   const { input } = request;
-  const settings = createEslintPieceSettings({ settings: input.settings });
+  const settings = createEslintPieceSettings({ settings: input.settings, edition: input.edition });
   if (settings.outcome === "failed") {
     return pieceInvalid({ pieceRoot: input.pieceRoot, detail: settings.error });
   }

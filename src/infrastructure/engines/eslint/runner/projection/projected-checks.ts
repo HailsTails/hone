@@ -18,6 +18,7 @@ import type {
   ReusedRuleSource,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { createNamespaceRegistrationRefusal } from "../../../protocol/plugin-settings/plugin-namespace.ts";
+import { mapEditionToReachedEdition } from "../../../protocol/plugin-settings/rule-options.ts";
 import {
   checkRuleIdOf,
   createEslintRunChecks,
@@ -98,7 +99,14 @@ const createProjectedCheck = (request: {
   const refusal = createNamespaceRegistrationRefusal({ ruleSet: binding.ruleSet, pluginNamespace });
   if (refusal !== undefined) return createBindingFailure({ binding, detail: refusal });
   if (createRuleSetFacts(binding).checks === "built-in") {
-    return { outcome: "ok", value: [projected] };
+    const sourceEdition = mapEditionToReachedEdition({
+      byEdition: settings.reusesByEdition,
+      edition: binding.edition,
+    });
+    return {
+      outcome: "ok",
+      value: [sourceEdition === undefined ? projected : { ...projected, sourceEdition }],
+    };
   }
   return {
     outcome: "ok",

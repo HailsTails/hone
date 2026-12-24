@@ -32,6 +32,10 @@ export const PUBLIC_TYPE_ENTRIES: readonly PublicTypeEntry[] = [
   { subpath: "namespace-plugin", source: "src/namespace-plugin.ts" },
   { subpath: "reused-rules/eslint", source: "src/reused-eslint-rules.ts" },
   { subpath: "reused-rules/typescript-eslint", source: "src/reused-typescript-eslint-rules.ts" },
+  {
+    subpath: "reused-rules/typescript-eslint-extended",
+    source: "src/reused-typescript-eslint-extended-rules.ts",
+  },
   { subpath: "rule-set", source: "src/rule-set.ts" },
   { subpath: "testing", source: "src/testing.ts" },
   { subpath: "walker", source: "src/walker.ts" },

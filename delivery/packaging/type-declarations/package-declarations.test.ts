@@ -52,6 +52,10 @@ describe("PUBLIC_TYPE_ENTRIES", () => {
         subpath: "reused-rules/typescript-eslint",
         source: "src/reused-typescript-eslint-rules.ts",
       },
+      {
+        subpath: "reused-rules/typescript-eslint-extended",
+        source: "src/reused-typescript-eslint-extended-rules.ts",
+      },
       { subpath: "rule-set", source: "src/rule-set.ts" },
       { subpath: "testing", source: "src/testing.ts" },
       { subpath: "walker", source: "src/walker.ts" },
@@ -241,7 +245,7 @@ const portEmitting = (request: {
 });
 
 describe("declarationFilesOf", () => {
-  it("publishes what the port emitted for the entries", async () => {
+  it("publishes what the port emitted that the entries reach", async () => {
     const declarationFiles = declarationFilesOf({
       port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
       sourceRoot: "/repo",
@@ -249,9 +253,16 @@ describe("declarationFilesOf", () => {
       requiredPeers: ["typescript"],
     });
 
-    await expect(declarationFiles).resolves.toMatchObject({
+    await expect(declarationFiles).resolves.toStrictEqual({
       outcome: "ok",
-      value: expect.arrayContaining([{ path: "api/audit.d.ts", text: "api/audit.d.ts\n" }]),
+      value: [
+        { path: "api/audit.d.ts", text: "api/audit.d.ts\n" },
+        { path: "core/values/result.d.ts", text: "core/values/result.d.ts\n" },
+        {
+          path: "mechanisms/audit/runner/typescript-parse.d.ts",
+          text: "mechanisms/audit/runner/typescript-parse.d.ts\n",
+        },
+      ],
     });
   });
 

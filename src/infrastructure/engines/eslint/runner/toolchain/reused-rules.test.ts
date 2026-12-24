@@ -9,6 +9,7 @@ describe("createReusedRulePort", () => {
     const coreRule = { meta: { type: "suggestion" }, create: createsNoVisitor };
     const typescriptRule = { meta: { type: "problem" }, create: createsNoVisitor };
     const port = createReusedRulePort({
+      "typescript-eslint-extended": { state: "unread" },
       eslint: { state: "read", rules: { "no-param-reassign": coreRule } },
       "typescript-eslint": { state: "read", rules: { "max-params": typescriptRule } },
     });
@@ -28,6 +29,7 @@ describe("createReusedRulePort", () => {
       .mockReturnValue({ meta: { type: "problem" }, create: createsNoVisitor });
     const loadNoShadow = vi.fn<() => unknown>();
     const port = createReusedRulePort({
+      "typescript-eslint-extended": { state: "unread" },
       eslint: { state: "read", rules: {} },
       "typescript-eslint": {
         state: "read",
@@ -56,6 +58,7 @@ describe("createReusedRulePort", () => {
 
   it("fails naming a rule whose name the rules record only inherits", () => {
     const port = createReusedRulePort({
+      "typescript-eslint-extended": { state: "unread" },
       eslint: { state: "read", rules: {} },
       "typescript-eslint": { state: "read", rules: {} },
     });
@@ -70,6 +73,7 @@ describe("createReusedRulePort", () => {
 
   it("fails naming the source a rule needs when that source was not read", () => {
     const port = createReusedRulePort({
+      "typescript-eslint-extended": { state: "unread" },
       eslint: { state: "read", rules: {} },
       "typescript-eslint": { state: "unread" },
     });
@@ -84,6 +88,7 @@ describe("createReusedRulePort", () => {
 
   it("fails naming a rule the package does not hold, though another package holds it", () => {
     const port = createReusedRulePort({
+      "typescript-eslint-extended": { state: "unread" },
       eslint: { state: "read", rules: {} },
       "typescript-eslint": {
         state: "read",
@@ -107,6 +112,7 @@ describe("createReusedRulePort", () => {
     const port = createReusedRulePort({
       eslint: { state: "read", rules: {} },
       "typescript-eslint": { state: "read", rules: { "no-floating-promises": typedRule } },
+      "typescript-eslint-extended": { state: "unread" },
     });
 
     const read = port.read({ reuses: "typescript-eslint", rule: "no-floating-promises" });
@@ -129,6 +135,7 @@ describe("createReusedRulePort", () => {
         state: "read",
         rules: { "class-methods-use-this": { meta, create: createsNoVisitor } },
       },
+      "typescript-eslint-extended": { state: "unread" },
     });
 
     const read = port.read({ reuses: "typescript-eslint", rule: "class-methods-use-this" });
@@ -144,6 +151,7 @@ describe("createReusedRulePort", () => {
         state: "read",
         rules: { "naming-convention": { meta, create: createsNoVisitor } },
       },
+      "typescript-eslint-extended": { state: "unread" },
     });
 
     const read = port.read({ reuses: "typescript-eslint", rule: "naming-convention" });
@@ -153,6 +161,7 @@ describe("createReusedRulePort", () => {
 
   it("fails for a value under the rule's name that is not a rule", () => {
     const port = createReusedRulePort({
+      "typescript-eslint-extended": { state: "unread" },
       eslint: {
         state: "read",
         rules: { "no-param-reassign": { create: "not a function" } },
