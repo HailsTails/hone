@@ -152,29 +152,31 @@ const resolveModulePath = (
   ).resolvedModule?.resolvedFileName;
 
 const mapPathToResolvedModule = (request: {
-  readonly disk: WalkerDisk;
+  readonly root: string;
   readonly path: string | undefined;
 }): ResolvedModule => {
   if (request.path === undefined) return { resolved: "none" };
-  if (!request.path.startsWith(`${request.disk.root}/`)) return { resolved: "outside" };
-  const file = repoPathSchema.safeParse(request.path.slice(request.disk.root.length + 1));
+  if (!request.path.startsWith(`${request.root}/`)) return { resolved: "outside" };
+  const file = repoPathSchema.safeParse(request.path.slice(request.root.length + 1));
   return file.success ? { resolved: "file", file: file.data } : { resolved: "outside" };
 };
 
 export const readResolvedModule = (
   request: ModuleRequest & { readonly usage: ModuleUsage },
 ): ResolvedModule => {
+  const { disk } = request;
   const host = mapWalkerDiskToTypeScriptHost(request);
   const mode = mapUsageToMode({ ...request, host });
+  const path = resolveModulePath({ ...request, host, mode });
   return mapPathToResolvedModule({
-    disk: request.disk,
-    path: resolveModulePath({ ...request, host, mode }),
+    root: disk.readRealPath({ path: disk.root }),
+    path: path === undefined ? undefined : disk.readRealPath({ path }),
   });
 };
 
 export const readModuleFile = (request: ModuleRequest): RepoPath | undefined => {
   const resolved = mapPathToResolvedModule({
-    disk: request.disk,
+    root: request.disk.root,
     path: resolveModulePath({
       ...request,
       host: mapWalkerDiskToTypeScriptHost(request),

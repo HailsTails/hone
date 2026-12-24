@@ -471,7 +471,18 @@ describe("createWalkerRunner run", () => {
     ]);
   });
 
-  it("follows the disk's real paths through TypeScript's own system, keeping a path it cannot follow", async () => {
+  it.each([
+    {
+      name: "TypeScript's own real path",
+      realpath: (path: string) => `/real${path}`,
+      realPath: "/real/repo/node_modules/core",
+    },
+    {
+      name: "the path itself where TypeScript has no real path",
+      realpath: undefined,
+      realPath: "/repo/node_modules/core",
+    },
+  ])("reads the disk's real path as $name", async ({ realpath, realPath: expected }) => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -480,9 +491,12 @@ describe("createWalkerRunner run", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const createPreparedCheck = createSkippingCheck();
-    await runnerWith({
+    await createWalkerRunner({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      parse: createParsePort({ syntaxApi: { ...syntaxApi, sys: { ...syntaxApi.sys, realpath } } }),
+      entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("absent") },
     }).run({
       ...RUN,
       repoRoot,
@@ -496,9 +510,9 @@ describe("createWalkerRunner run", () => {
     assert(call !== undefined);
     const [{ repository }] = call;
 
-    const realPath = repository.disk.readRealPath({ path: "/repo/no-such-folder" });
+    const realPath = repository.disk.readRealPath({ path: "/repo/node_modules/core" });
 
-    expect(realPath).toBe("/repo/no-such-folder");
+    expect(realPath).toBe(expected);
   });
 
   it("prepares each piece with the test files the run declares", async () => {

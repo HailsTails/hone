@@ -58,11 +58,16 @@ const createImportReach = (
 ): ImportReach => {
   if (request.reach === "relative") return { reach: "relative" };
   const { readOwnPackages, readResolvedModule } = request.declaredTargets;
-  const { file, specifier, form } = request;
+  const { file, specifier, form, layers, generated } = request;
   return {
     reach: "declared",
     readOwnPackages,
     readResolvedModule: () => readResolvedModule({ file, specifier, form }),
+    mapFileToHolding: ({ file: target }) =>
+      mapFileToLayer({ layers, file: target }) === undefined &&
+      mapFileToGeneratedFiles({ generated, file: target }) === undefined
+        ? "unheld"
+        : "held",
   };
 };
 
