@@ -101,7 +101,11 @@ const mapOptionsToStanding = (request: {
         (property) =>
           property.name !== undefined &&
           syntaxApi.isIdentifier(property.name) &&
-          SKIPPING_MEMBERS.has(property.name.text),
+          SKIPPING_MEMBERS.has(property.name.text) &&
+          !(
+            syntaxApi.isPropertyAssignment(property) &&
+            property.initializer.kind === syntaxApi.SyntaxKind.FalseKeyword
+          ),
       ),
   )
     ? "skipped"

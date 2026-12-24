@@ -35,6 +35,12 @@
       "fileName": "src/order.test.ts",
       "source": "it(\"totals\", function () {\n  sumOrder([1]);\n});\nfit(\"focus\", () => {\n  sumOrder([1]);\n});\n",
       "expectedLines": [1, 4]
+    },
+    {
+      "name": "tests in every form the check reads",
+      "fileName": "src/order.test.ts",
+      "source": "it.only(\"focus\", () => {\n  sumOrder([1]);\n});\nit.concurrent(\"parallel\", () => {\n  sumOrder([1]);\n});\nit.sequential(\"in order\", () => {\n  sumOrder([1]);\n});\nit.fails(\"expected to fail\", () => {\n  sumOrder([1]);\n});\nit.for([1])(\"row %i\", (count) => {\n  readCount(count);\n});\nit.each`\n  count\n  ${1}\n`(\"row $count\", ({ count }) => {\n  readCount(count);\n});\n(it)(\"wrapped\", () => {\n  sumOrder([1]);\n});\nit(\"options that skip nothing\", { skip: false, todo: false }, () => {\n  sumOrder([1]);\n});\n",
+      "expectedLines": [1, 4, 7, 10, 13, 16, 22, 25]
     }
   ],
   "allow": [
@@ -57,9 +63,9 @@
       "expectedLines": []
     },
     {
-      "name": "skipped, fixme, todo and conditional tests, which skipped-tests covers",
+      "name": "skipped, fixme, todo and conditional tests",
       "fileName": "src/order.test.ts",
-      "source": "it.skip(\"later\", () => {\n  sumOrder([1]);\n});\ntest.todo(\"someday\", () => {\n  sumOrder([1]);\n});\nit.skipIf(true)(\"sometimes\", () => {\n  sumOrder([1]);\n});\nit.runIf(false)(\"rarely\", () => {\n  sumOrder([1]);\n});\ntest.fixme(\"broken\", () => {\n  sumOrder([1]);\n});\nit[\"skip\"](\"quoted\", () => {\n  sumOrder([1]);\n});\nit(\"options\", { skip: true }, () => {\n  sumOrder([1]);\n});\n",
+      "source": "it.skip(\"later\", () => {\n  sumOrder([1]);\n});\ntest.todo(\"someday\", () => {\n  sumOrder([1]);\n});\nit.skipIf(true)(\"sometimes\", () => {\n  sumOrder([1]);\n});\nit.runIf(false)(\"rarely\", () => {\n  sumOrder([1]);\n});\ntest.fixme(\"broken\", () => {\n  sumOrder([1]);\n});\nit[\"skip\"](\"quoted\", () => {\n  sumOrder([1]);\n});\nit(\"options\", { skip: true }, () => {\n  sumOrder([1]);\n});\nit(\"conditional\", { skip: isWindows }, () => {\n  sumOrder([1]);\n});\nit.skip(\"outer\", () => {\n  it(\"inner\", () => {\n    sumOrder([1]);\n  });\n});\n",
       "expectedLines": []
     },
     {
