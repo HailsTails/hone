@@ -5,7 +5,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { Layer } from "../../../../../domain/settings/conventions.ts";
+import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -452,10 +452,13 @@ describe("layer-directions", () => {
       | "packages/core/src/infra/b.ts"
       | "test/fixtures/app/package.json"
       | "package.json"
+      | "packages/app/package.json"
+      | "packages/app/tsconfig.json"
     )[];
     readonly unchecked: readonly "pkg/package.json"[];
     readonly texts: Readonly<Record<string, string>>;
     readonly links: Readonly<Record<string, string>>;
+    readonly generated: readonly GeneratedFiles[];
     readonly hits: readonly {
       readonly check: string;
       readonly anchor: Anchor;
@@ -478,6 +481,7 @@ describe("layer-directions", () => {
         "packages/core/src/infra/b.ts": "export const b = 1;\n",
       },
       links: { "packages/app/node_modules/@acme/core": "packages/core" },
+      generated: [],
       hits: [],
     },
     {
@@ -496,6 +500,7 @@ describe("layer-directions", () => {
         "packages/core/src/infra/b.ts": "export const b = 1;\n",
       },
       links: { "packages/app/node_modules/@acme/core": "packages/core" },
+      generated: [],
       hits: [
         {
           check: "inner-layer-imports-outer#layer-directions",
@@ -516,6 +521,55 @@ describe("layer-directions", () => {
         "node_modules/zod/index.d.ts": "export declare const z: number;\n",
       },
       links: {},
+      generated: [],
+      hits: [],
+    },
+    {
+      name: "passes an alias to an untracked file a layer the importer reaches holds, below a named manifest",
+      source: 'import { c } from "@/domain/gen-out/client";\n',
+      tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
+      unchecked: [],
+      texts: {
+        "packages/app/package.json": '{ "name": "app" }',
+        "packages/app/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "packages/app/src/domain/gen-out/client.ts": "export const c = 1;\n",
+      },
+      links: {},
+      generated: [],
+      hits: [],
+    },
+    {
+      name: "finds an alias to an untracked file a layer the importer does not reach holds, below a named manifest",
+      source: 'import { c } from "@/infra/gen-out/client";\n',
+      tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
+      unchecked: [],
+      texts: {
+        "packages/app/package.json": '{ "name": "app" }',
+        "packages/app/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "packages/app/src/infra/gen-out/client.ts": "export const c = 1;\n",
+      },
+      links: {},
+      generated: [],
+      hits: [
+        {
+          check: "inner-layer-imports-outer#layer-directions",
+          anchor: { line: 1, column: 18 },
+          snippet: "domain imports infra, which it does not reach: @/infra/gen-out/client",
+        },
+      ],
+    },
+    {
+      name: "passes an alias to an untracked file a generated entry holds in no layer, below a named manifest",
+      source: 'import { c } from "@/gen-out/client";\n',
+      tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
+      unchecked: [],
+      texts: {
+        "packages/app/package.json": '{ "name": "app" }',
+        "packages/app/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "packages/app/src/gen-out/client.ts": "export const c = 1;\n",
+      },
+      links: {},
+      generated: [{ files: ["packages/app/src/gen-out/**"], outsideParty: "openapi" }],
       hits: [],
     },
     {
@@ -525,6 +579,7 @@ describe("layer-directions", () => {
       unchecked: ["pkg/package.json"],
       texts: { "pkg/package.json": '{ "name": "@acme/pkg" }' },
       links: {},
+      generated: [],
       hits: [
         {
           check: "inner-layer-imports-outer#layer-directions",
@@ -535,7 +590,7 @@ describe("layer-directions", () => {
     },
   ])(
     "on its second edition, $name",
-    ({ source, tracked, unchecked, texts, links, hits: expected }) => {
+    ({ source, tracked, unchecked, texts, links, generated, hits: expected }) => {
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const folders = everyOk({
@@ -573,6 +628,7 @@ describe("layer-directions", () => {
           { name: "infra", role: "adapters", folders: [appInfra, coreInfra], reaches: [] },
         ],
         uncheckedFiles: uncheckedPaths.value,
+        generated,
       });
       assert(prepared.outcome === "ok");
       const fileCheck = prepared.value.createFileCheck({
@@ -586,10 +642,9 @@ describe("layer-directions", () => {
       const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
       const [statement] = sourceFile.statements;
       assert(statement !== undefined);
-      const { readNode } = observers;
-      assert(readNode !== undefined);
+      assert(observers.readNode !== undefined);
 
-      readNode({ node: statement });
+      observers.readNode({ node: statement });
       const hits = observers.readHits();
 
       expect(hits).toEqual(expected);
