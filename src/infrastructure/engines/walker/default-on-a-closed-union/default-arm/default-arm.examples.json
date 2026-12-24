@@ -11,6 +11,27 @@
       "fileName": "inline.ts",
       "source": "declare const stop: () => void;\ndeclare const kind: string;\nswitch (kind) { default: stop(); }\n",
       "expectedLines": [3]
+    },
+    {
+      "name": "default arm after a case in braces",
+      "fileName": "braced.ts",
+      "source": "export const dispatch = (kind: \"opened\" | \"closed\"): number => {\n  switch (kind) {\n    case \"opened\": {\n      return 1;\n    }\n    default:\n      return 0;\n  }\n};\n",
+      "expectedLines": [6],
+      "edition": "2"
+    },
+    {
+      "name": "default arm in an .mts file",
+      "fileName": "dispatch.mts",
+      "source": "export const dispatch = (kind: \"opened\" | \"closed\"): number => {\n  switch (kind) {\n    case \"opened\": return 1;\n    default: return 0;\n  }\n};\n",
+      "expectedLines": [4],
+      "edition": "2"
+    },
+    {
+      "name": "default key in a switch before edition 2",
+      "fileName": "keys.ts",
+      "source": "export const dispatch = (kind: \"opened\" | \"closed\"): object => {\n  switch (kind) {\n    case \"opened\": return { default: 1 };\n    case \"closed\": return { default: 0 };\n  }\n};\n",
+      "expectedLines": [3],
+      "edition": "1"
     }
   ],
   "allow": [
@@ -31,6 +52,20 @@
       "fileName": "commented.ts",
       "source": "// switch (kind) { default: stop(); }\nexport const value = 1;\n",
       "expectedLines": []
+    },
+    {
+      "name": "default arm after a case in braces before edition 2",
+      "fileName": "braced.ts",
+      "source": "export const dispatch = (kind: \"opened\" | \"closed\"): number => {\n  switch (kind) {\n    case \"opened\": {\n      return 1;\n    }\n    default:\n      return 0;\n  }\n};\n",
+      "expectedLines": [],
+      "edition": "1"
+    },
+    {
+      "name": "default key in a switch",
+      "fileName": "keys.ts",
+      "source": "export const dispatch = (kind: \"opened\" | \"closed\"): object => {\n  switch (kind) {\n    case \"opened\": return { default: 1 };\n    case \"closed\": return { default: 0 };\n  }\n};\n",
+      "expectedLines": [],
+      "edition": "2"
     }
   ]
 }

@@ -55,16 +55,6 @@
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.ts",
       "findings": 2
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts",
-      "findings": 1
     }
   ]
 }
