@@ -174,6 +174,8 @@ export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }):
   switch (note.kind) {
     case "declared-not-read":
       return `${NOTE_KEY_TEXTS[note.key]} is declared; no check reads it yet`;
+    case "invalid-confined-package":
+      return `confinedOutsideDependencies lists ${quoted({ text: note.name })}, which cannot name a package`;
     case "unmatched-fixture":
       return `fixtures lists ${note.name}, which matches no folder this run checks`;
   }
