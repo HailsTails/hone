@@ -147,12 +147,14 @@ export const mapFailureToShown = (
     case "judgement-clause-listed":
     case "mechanism-not-allowed":
     case "runner-missing":
+    case "piece-missing":
     case "engine-missing":
     case "engine-invalid":
+    case "check-missing":
+    case "not-ready-yet":
     case "config-absent":
     case "settings-in-both-versions":
     case "upgrade-needed":
-    case "piece-missing":
     case "git-failed":
     case "config-root-untracked":
     case "selection-absent":

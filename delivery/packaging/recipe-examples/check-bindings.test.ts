@@ -103,7 +103,7 @@ describe("readCheckBindings", () => {
         kind: "piece-unread",
         check: "rebinding#test-body",
         engine: "eslint",
-        failure: { kind: "piece-missing", address: "rebinding#test-body", mechanism: "eslint" },
+        failure: { kind: "check-missing", address: "rebinding#test-body", engine: "eslint" },
       },
     });
   });

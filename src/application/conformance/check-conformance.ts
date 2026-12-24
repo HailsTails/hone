@@ -86,7 +86,7 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
   return {
     outcome: "failed",
     error:
-      read.error.kind === "piece-missing"
+      read.error.kind === "check-missing"
         ? { kind: "check-missing", failure: read.error }
         : { kind: "rule-set-unloadable", failure: read.error },
   };

@@ -12,6 +12,7 @@ export type EachEngineFailure =
 
 const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EachEngineFailure, object> = {
   "engine-missing": ({ failure }) => [failure.kind, failure.engine],
+  "check-missing": ({ failure }) => [failure.kind, failure.address, failure.engine],
   "engine-invalid": ({ failure }) => [
     failure.kind,
     failure.engine,

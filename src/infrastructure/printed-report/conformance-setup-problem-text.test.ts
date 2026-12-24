@@ -20,14 +20,14 @@ describe("mapConformanceSetupProblemToFailure", () => {
     {
       problem: {
         kind: "check-missing",
-        failure: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
+        failure: { kind: "check-missing", address: "example#absent", engine: "walker" },
       },
       carried: /\bexample#absent\b.*\bwalker\b/u,
     },
     {
       problem: {
         kind: "rule-set-unloadable",
-        failure: { kind: "piece-missing", address: "example#gone", mechanism: "eslint" },
+        failure: { kind: "check-missing", address: "example#gone", engine: "eslint" },
       },
       carried: /\bexample#gone\b.*\beslint\b/u,
     },

@@ -62,7 +62,7 @@ const namedBindingOf = (request: {
     return { outcome: "ok", value: [{ address, engine: request.engine }] };
   }
   const { error } = piece;
-  return error.kind === "piece-missing"
+  return error.kind === "check-missing"
     ? { outcome: "ok", value: [] }
     : { outcome: "failed", error };
 };

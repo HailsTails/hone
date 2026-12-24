@@ -11,7 +11,7 @@ export type LoadFailure =
   | RuleSetsFailure
   | SettingsFileFailure
   | RepositoryFailure
-  | Exclude<CommandLineFailure, { readonly kind: "not-ready-yet" }>
+  | CommandLineFailure
   | ContentFileFailure
   | EngineFailure;
 
