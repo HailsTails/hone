@@ -37,6 +37,14 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: git-failed git ls-files: not a git repository$/u,
     },
     {
+      name: "a content file failure naming the upgrade command",
+      failure: {
+        context: "files",
+        failure: { kind: "item-facts-in-page", path: "/work/shop/rules/typescript/symptoms/a.md" },
+      },
+      line: /^load failure: item-facts-in-page \/work\/shop\/rules\/typescript\/symptoms\/a\.md: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
+    },
+    {
       name: "a settings failure",
       failure: {
         context: "settings",

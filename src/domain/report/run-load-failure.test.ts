@@ -25,17 +25,6 @@ describe("createRunLoadFailure, a base the change refuses", () => {
       failure: { kind: "revision-without-merge-base", revision: "origin/main" },
     });
   });
-
-  it("tags an item whose facts sit in its page as shared", () => {
-    const tagged = createRunLoadFailure({
-      source: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
-    });
-
-    expect(tagged).toEqual({
-      context: "shared",
-      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
-    });
-  });
 });
 
 describe("createRunLoadFailure, a failure the rule sets own", () => {
@@ -107,14 +96,6 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
 describe("createRunLoadFailure, a failure no context owns yet", () => {
   it.each<TaggedRow>([
     {
-      name: "file-unreadable",
-      source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-      failure: {
-        context: "shared",
-        failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-      },
-    },
-    {
       name: "mechanism-not-allowed",
       source: { kind: "mechanism-not-allowed", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
@@ -138,6 +119,66 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure of a content file", () => {
+  it.each<TaggedRow>([
+    {
+      name: "an unreadable file",
+      source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
+      failure: {
+        context: "files",
+        failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
+      },
+    },
+    {
+      name: "a malformed file",
+      source: {
+        kind: "file-malformed",
+        path: "hone.config.json",
+        detail: { kind: "unconverted", text: "checks: expected an array" },
+      },
+      failure: {
+        context: "files",
+        failure: {
+          kind: "file-malformed",
+          path: "hone.config.json",
+          detail: { kind: "unconverted", text: "checks: expected an array" },
+        },
+      },
+    },
+    {
+      name: "an unwritable file",
+      source: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+      failure: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+      },
+    },
+    {
+      name: "an unsupported version",
+      source: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+      failure: {
+        context: "files",
+        failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+      },
+    },
+  ])("tags $name as the files'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+
+  it("tags an item whose facts sit in its page as the files'", () => {
+    const tagged = createRunLoadFailure({
+      source: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    });
+
+    expect(tagged).toEqual({
+      context: "files",
+      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    });
   });
 });
 

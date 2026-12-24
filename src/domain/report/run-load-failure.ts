@@ -1,4 +1,5 @@
 import type { CommandLineFailure } from "../command-line/command-line-failure.ts";
+import type { ContentFileFailure } from "../content-files/content-file-failure.ts";
 import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
@@ -14,14 +15,7 @@ import type { MeasurementFault } from "./measurement-fault.ts";
 import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
 
-type KeptKind =
-  | "file-unreadable"
-  | "file-malformed"
-  | "file-unwritable"
-  | "unsupported-version"
-  | "item-facts-in-page"
-  | "mechanism-not-allowed"
-  | "piece-missing";
+type KeptKind = "mechanism-not-allowed" | "piece-missing";
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
@@ -52,6 +46,7 @@ export type RunLoadFailure =
   | { readonly context: "change"; readonly failure: BaseRefusal }
   | { readonly context: "repository"; readonly failure: RepositoryFailure }
   | { readonly context: "command-line"; readonly failure: CommandLineFailure }
+  | { readonly context: "files"; readonly failure: ContentFileFailure }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };
@@ -82,6 +77,11 @@ const createCommandLineFailure = (request: {
   readonly source: CommandLineFailure;
 }): RunLoadFailure => ({
   context: "command-line",
+  failure: request.source,
+});
+
+const createFilesFailure = (request: { readonly source: ContentFileFailure }): RunLoadFailure => ({
+  context: "files",
   failure: request.source,
 });
 
@@ -143,13 +143,13 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "rule-set-half-upgraded": createRuleSetsFailure,
   "arguments-invalid": createCommandLineFailure,
   "install-root-unresolvable": createCommandLineFailure,
-  "file-unreadable": createSharedFailure,
-  "file-malformed": createSharedFailure,
-  "file-unwritable": createSharedFailure,
-  "unsupported-version": createSharedFailure,
+  "file-unreadable": createFilesFailure,
+  "file-malformed": createFilesFailure,
+  "file-unwritable": createFilesFailure,
+  "unsupported-version": createFilesFailure,
   "reserved-rule-set-name": createSettingsFailure,
   "rule-set-name-collision": createSettingsFailure,
-  "item-facts-in-page": createSharedFailure,
+  "item-facts-in-page": createFilesFailure,
   "mechanism-not-allowed": createSharedFailure,
   "piece-missing": createSharedFailure,
   "git-failed": createRepositoryFailure,

@@ -1189,7 +1189,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
     expect(pruned).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "files",
         failure: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
       },
     });

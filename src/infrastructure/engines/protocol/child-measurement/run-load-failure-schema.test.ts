@@ -108,17 +108,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads an item whose facts sit in its page back with its path", () => {
-    const failure = {
-      context: "shared",
-      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
   it("refuses a kind no shared failure has", () => {
     const failure = { context: "shared", failure: { kind: "engine-exploded" } };
 
@@ -302,6 +291,26 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     const parsed = runLoadFailureSchema.safeParse({
       context: "shared",
       failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads an item whose facts sit in its page back with its path under the files", () => {
+    const failure = {
+      context: "files",
+      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a content file's failure under the shared context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "shared",
+      failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
     });
 
     expect(parsed.success).toBe(false);
