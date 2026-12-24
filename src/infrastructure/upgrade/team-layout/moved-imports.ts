@@ -1,14 +1,12 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type {
-  ImportSpecifierSite,
-  ReadImportSpecifierSites,
-} from "../../../application/ports/syntax/import-specifier-sites.ts";
+import type { ReadImportSpecifierSites } from "../../../application/ports/syntax/import-specifier-sites.ts";
 import type {
   ImportsRewrittenOf,
   SpecifierRefusal,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { ImportSpecifierSite } from "../../../domain/runner/written-import-types.ts";
 
 type Rewrite = { readonly start: number; readonly end: number; readonly text: string };
 
