@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   CHECK_EDITIONS,
   type CheckEditions,
-} from "../../domain/settings/clause-settings/check-editions.ts";
+} from "../../domain/settings/clause-settings/clause-edition.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 
 export const checkEditionsSchema = z.enum(CHECK_EDITIONS);
