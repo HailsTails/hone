@@ -208,7 +208,7 @@ describe("createSettingsSources", () => {
 
     expect(document).toEqual({
       outcome: "failed",
-      error: { kind: "selection-absent", repo: "/repo" },
+      error: { kind: "config-absent", repo: "/repo" },
     });
   });
 

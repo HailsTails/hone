@@ -42,7 +42,7 @@ export const readSettingsFileText = (
 ): Result<SettingsFileText, VersionTwoLoadFailure> => {
   const path = request.path.join({ segments: [request.repoRoot, SETTINGS_FILE_NAME] });
   if (request.fileText.exists({ path }) === "absent") {
-    return failed({ kind: "selection-absent", repo: request.repoRoot });
+    return failed({ kind: "config-absent", repo: request.repoRoot });
   }
   const text = request.fileText.read({ path });
   if (text.outcome === "failed") {

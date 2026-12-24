@@ -95,7 +95,6 @@ export const shownFailureOf = (
     case "file-unreadable":
     case "file-malformed":
     case "file-unwritable":
-    case "why-chains-required":
     case "records-unsplittable":
     case "unsupported-version":
     case "rule-set-invalid":
