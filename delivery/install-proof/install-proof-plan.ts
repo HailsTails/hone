@@ -95,7 +95,7 @@ const WALKER_SETUP: ConsumerSetup = {
     },
     {
       name: "hone-records/debt/branch-in-a-test.json",
-      text: '{"version":2,"records":[{"answers":"branch-in-a-test#test-body","file":"src/plain.test.ts"}]}\n',
+      text: '{"version":2,"records":[{"answers":"branch-in-a-test#test-body","file":"src/plain.test.ts","findings":1}]}\n',
     },
   ],
 };
@@ -130,7 +130,7 @@ const WORKSPACE_SETUP: ConsumerSetup = {
     { name: "packages/web/eslint.config.mjs", text: CONFIG_WITH_HONE },
     {
       name: "hone-records/debt/authored-class-or-this.json",
-      text: '{"version":2,"records":[{"answers":"authored-class-or-this#class-keyword","file":"packages/web/src/legacy.ts","note":"existing debt in a legacy file, recorded at adoption"}]}\n',
+      text: '{"version":2,"records":[{"answers":"authored-class-or-this#class-keyword","file":"packages/web/src/legacy.ts","findings":1,"note":"existing debt in a legacy file, recorded at adoption"}]}\n',
     },
   ],
 };
@@ -156,7 +156,7 @@ const WORKSPACE_PACKAGE_CONFIG_SETUP: ConsumerSetup = {
     },
     {
       name: "hone-records/debt/authored-class-or-this.json",
-      text: '{"version":2,"records":[{"answers":"authored-class-or-this#class-keyword","file":"packages/web/src/legacy.ts","note":"existing debt in a legacy file, recorded at adoption"}]}\n',
+      text: '{"version":2,"records":[{"answers":"authored-class-or-this#class-keyword","file":"packages/web/src/legacy.ts","findings":1,"note":"existing debt in a legacy file, recorded at adoption"}]}\n',
     },
   ],
 };
