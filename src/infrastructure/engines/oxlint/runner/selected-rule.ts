@@ -13,6 +13,7 @@ import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts"
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
+import { PLUGIN_NAMESPACE_SHAPE } from "../../protocol/plugin-settings/plugin-namespace.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -62,7 +63,7 @@ const optionFields = {
 const settingsSchema = z.union([
   z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields }),
   z.strictObject({
-    pluginNamespace: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+    pluginNamespace: z.string().regex(PLUGIN_NAMESPACE_SHAPE),
     rule: z.string().min(1),
     module: z
       .string()

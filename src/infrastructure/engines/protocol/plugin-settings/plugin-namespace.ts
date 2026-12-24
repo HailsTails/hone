@@ -2,6 +2,8 @@ import type { RuleSetIdentity } from "../../../../domain/rule-set/clause-address
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../domain/rule-set/tool-identity.ts";
 
+export const PLUGIN_NAMESPACE_SHAPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
 const NAMESPACE_SEPARATOR = "-";
 
 type NamespaceClaim = "claimed" | "unclaimed";
