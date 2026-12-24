@@ -7,7 +7,6 @@ import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
-import type { UpgradeNeeded } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
@@ -22,8 +21,7 @@ export type RunLoadFailureSource =
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure
-  | CatalogueFailure
-  | UpgradeNeeded;
+  | CatalogueFailure;
 
 export type RunLoadFailure =
   | { readonly context: "records"; readonly failure: HoneRecordsFailure }
@@ -153,6 +151,8 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "config-root-untracked": createRepositoryFailure,
   "unexpected-error": createCommandLineFailure,
   "upgrade-needed": createSettingsFailure,
+  "config-absent": createSettingsFailure,
+  "settings-in-both-versions": createSettingsFailure,
   "catalogue-not-read": createCatalogueFailure,
   "symptom-unheld": createCatalogueFailure,
 };

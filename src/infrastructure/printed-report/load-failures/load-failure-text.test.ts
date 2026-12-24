@@ -141,6 +141,16 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: runner-missing walker\n");
   });
 
+  it("prints a repository without its settings file in the settings' words", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "config-absent", repo: "/work/shop" },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: config-absent \/work\/shop holds no hone\.config\.json\b[^\n]*\n$/u,
+    );
+  });
+
   it("prints engine-missing in the engines' words", () => {
     const failureText = mapLoadFailureToText({
       failure: { kind: "engine-missing", engine: WALKER },
@@ -319,7 +329,9 @@ describe("mapLoadFailureToText, a rule set left in the version 1 layout", () => 
       failure: { kind: "rule-set-not-upgraded", path: "/repo/tools/acme" },
     });
 
-    expect(failureText).toBe("load failure: rule-set-not-upgraded /repo/tools/acme\n");
+    expect(failureText).toMatch(
+      /^load failure: rule-set-not-upgraded \/repo\/tools\/acme: [^\n]+\bhone upgrade\b[^\n]*\n$/u,
+    );
   });
 });
 
@@ -329,8 +341,8 @@ describe("mapLoadFailureToText, an item whose facts sit in its page", () => {
       failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
     });
 
-    expect(failureText).toBe(
-      "load failure: item-facts-in-page /repo/rules/typescript/symptoms/a.md\n",
+    expect(failureText).toMatch(
+      /^load failure: item-facts-in-page \/repo\/rules\/typescript\/symptoms\/a\.md: [^\n]+\n$/u,
     );
   });
 });
@@ -345,8 +357,8 @@ describe("mapLoadFailureToText, a check two rule sets hold", () => {
       },
     });
 
-    expect(failureText).toBe(
-      "load failure: rule-sets-share-a-check loop-keyword#loops hone acme\n",
+    expect(failureText).toMatch(
+      /^load failure: rule-sets-share-a-check loop-keyword#loops: [^\n]*\bhone and acme\b[^\n]*\n$/u,
     );
   });
 });
@@ -364,8 +376,8 @@ describe("mapLoadFailureToText, a rule set an upgrade stopped part way through",
       },
     });
 
-    expect(failureText).toBe(
-      "load failure: rule-set-half-upgraded /repo/tools/acme /repo/tools/acme/rules/ACME-1/discipline.json /repo/tools/acme/rules/ACME-2/discipline.json\n",
+    expect(failureText).toMatch(
+      /^load failure: rule-set-half-upgraded \/repo\/tools\/acme: [^\n]+ \/repo\/tools\/acme\/rules\/ACME-1\/discipline\.json \/repo\/tools\/acme\/rules\/ACME-2\/discipline\.json\n$/u,
     );
   });
 });

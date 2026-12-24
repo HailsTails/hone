@@ -10,7 +10,6 @@ import {
   mapEngineFailureToFields,
 } from "./engine-failure-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
-import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 import { mapProjectionFailureToFields } from "./projection-failure-fields.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
@@ -74,24 +73,36 @@ const mapRunLoadFailureToEachFailure = (failure: RunLoadFailure): EachRunLoadFai
   ];
 };
 
-const mapEachFailureToLine = (request: {
+export const mapDetailToLoadFailureLine = (request: { readonly detail: string }): string =>
+  `load failure: ${request.detail}`;
+
+const mapEachFailureToDetail = (request: {
   readonly failure: EachRunLoadFailure;
   readonly upgradeCommand: string | undefined;
 }): string =>
-  mapDetailToLoadFailureLine({
-    detail: mapRunLoadFailureToFields(request)
-      .map((text) => onOneLine({ text }))
-      .join(" "),
-  });
+  mapRunLoadFailureToFields(request)
+    .map((text) => onOneLine({ text }))
+    .join(" ");
 
-export const mapRunLoadFailureToLines = (request: {
+export const mapRunLoadFailureToDetails = (request: {
   readonly failure: RunLoadFailure;
   readonly upgradeCommand: string | undefined;
 }): readonly [string, ...string[]] => {
   const [first, ...rest] = mapRunLoadFailureToEachFailure(request.failure);
   const { upgradeCommand } = request;
   return [
-    mapEachFailureToLine({ failure: first, upgradeCommand }),
-    ...rest.map((failure) => mapEachFailureToLine({ failure, upgradeCommand })),
+    mapEachFailureToDetail({ failure: first, upgradeCommand }),
+    ...rest.map((failure) => mapEachFailureToDetail({ failure, upgradeCommand })),
+  ];
+};
+
+export const mapRunLoadFailureToLines = (request: {
+  readonly failure: RunLoadFailure;
+  readonly upgradeCommand: string | undefined;
+}): readonly [string, ...string[]] => {
+  const [first, ...rest] = mapRunLoadFailureToDetails(request);
+  return [
+    mapDetailToLoadFailureLine({ detail: first }),
+    ...rest.map((detail) => mapDetailToLoadFailureLine({ detail })),
   ];
 };
