@@ -7,6 +7,7 @@ import type {
   NamedCheckExamplesRepository,
 } from "../../../application/ports/rule-set/named-check-examples.ts";
 import {
+  type CheckAddressText,
   mapCheckNamesToAddressText,
   mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
@@ -92,9 +93,10 @@ const readExamplesDocument = (request: {
     : parsed;
 };
 
-const readExampleChecks = (
-  request: Lookup & { readonly piece: NamedPiece },
-): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
+const readExampleChecks = (request: {
+  readonly check: CheckAddressText;
+  readonly piece: NamedPiece;
+}): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
   const owner = request.piece.exampleOwner;
   const ownerAddress = mapCheckNamesToAddressText(owner);
   const addresses = new Set<string>([
@@ -185,15 +187,12 @@ const mapDocumentToCheckExamples = (request: {
 const readExamples = (
   request: FilePorts & Lookup,
 ): Result<NamedCheckExamples, VersionTwoLoadFailure> => {
-  const names = mapTextToCheckNames({ text: request.check });
-  if (names === undefined) {
-    return { outcome: "failed", error: { kind: "unknown-clause", address: request.check } };
-  }
-  const piece = readNamedPiece({ ...request, ...names, mechanism: request.engine });
+  const check = mapCheckNamesToAddressText(request.check);
+  const piece = readNamedPiece({ ...request, ...request.check, mechanism: request.engine });
   if (piece.outcome === "failed") {
     return piece;
   }
-  const checks = readExampleChecks({ ...request, piece: piece.value });
+  const checks = readExampleChecks({ check, piece: piece.value });
   if (checks.outcome === "failed") {
     return checks;
   }
@@ -204,7 +203,7 @@ const readExamples = (
   return document.outcome === "failed"
     ? document
     : mapDocumentToCheckExamples({
-        check: request.check,
+        check,
         piece: piece.value,
         document: document.value,
         checks: checks.value,

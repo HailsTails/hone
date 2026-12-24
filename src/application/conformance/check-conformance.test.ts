@@ -211,7 +211,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
     expect(examples.read).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
       ruleSetRoot: "/repo/tools/acme",
-      check: "scratch-file#scratch-files",
+      check: { symptom: "scratch-file", check: "scratch-files" },
       engine: "walker",
     });
   });
