@@ -1,104 +1,19 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import type { RunReport } from "../../report/run-report.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import type { CheckMeasurement } from "../../runner/check-observations.ts";
-import { mapDebtToCountedPlace } from "../answering/check-totals.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
-import { mapPairToKey } from "../answering/finding-counts.ts";
-import type { Debt, RecordPlace, WrittenCount } from "../hone-records/hone-record.ts";
+import type { RecordPlace, WrittenCount } from "../hone-records/hone-record.ts";
 import type { PlacedDebt } from "../hone-records/placed-debt.ts";
 
 export type CheckFindings = WrittenCount & { readonly check: CheckAddressText };
 
 export type RecountedDebt =
   | (PlacedDebt & WrittenCount)
-  | (PlacedDebt & WrittenCount & { readonly raisedFrom: number })
   | (PlacedDebt & { readonly checks: readonly CheckFindings[] });
 
-const mapDebtToTouch = (request: {
-  readonly touched: TouchedSet;
-  readonly debt: Debt;
-}): "touched" | "untouched" | "unmeasured" => {
-  const { touched } = request;
-  if (!("paths" in touched)) {
-    return "unmeasured";
-  }
-  return touched.paths.has(request.debt.file) ? "touched" : "untouched";
-};
-
-const mapCountToFill = (request: {
-  readonly count: DebtCount;
-  readonly touched: TouchedSet;
-}): readonly RecountedDebt[] => {
+const mapCountToRecounted = (request: { readonly count: DebtCount }): readonly RecountedDebt[] => {
   const { place, debt, answered } = request.count;
-  return debt.findings === undefined &&
-    mapDebtToTouch({ touched: request.touched, debt }) === "untouched"
-    ? [{ place, debt, findings: answered }]
-    : [];
-};
-
-type CountRaise =
-  | { readonly raise: "raised"; readonly recorded: number }
-  | { readonly raise: "baselined" }
-  | { readonly raise: "left"; readonly recorded: number }
-  | { readonly raise: "not-owed" };
-
-export type UnraisedDebt = Omit<DebtCount, "checks"> & { readonly recorded: number };
-
-type CountRequest = {
-  readonly count: DebtCount;
-  readonly touched: TouchedSet;
-  readonly baselined: ReadonlySet<string>;
-};
-
-const createCountRaise = (request: CountRequest): CountRaise => {
-  const { debt, answered } = request.count;
-  const recorded = debt.findings;
-  if (recorded === undefined || answered <= recorded) return { raise: "not-owed" };
-  if (mapDebtToCountedPlace(debt).some((pair) => request.baselined.has(mapPairToKey(pair)))) {
-    return { raise: "baselined" };
-  }
-  switch (mapDebtToTouch({ touched: request.touched, debt })) {
-    case "untouched":
-      return { raise: "raised", recorded };
-    case "touched":
-      return { raise: "left", recorded };
-    case "unmeasured":
-      return { raise: "not-owed" };
-  }
-};
-
-const mapCountToRaised = (request: CountRequest): readonly RecountedDebt[] => {
-  const { place, debt, answered } = request.count;
-  const raise = createCountRaise(request);
-  switch (raise.raise) {
-    case "raised":
-      return [{ place, debt, findings: answered, raisedFrom: raise.recorded }];
-    case "baselined":
-      return [{ place, debt, findings: answered }];
-    case "left":
-    case "not-owed":
-      return [];
-  }
-};
-
-type RecountRequest = {
-  readonly touched: TouchedSet;
-  readonly baselined: readonly CheckMeasurement[];
-};
-
-const createBaselinedKeys = (request: RecountRequest): ReadonlySet<string> =>
-  new Set(request.baselined.map(mapPairToKey));
-
-export const createUnraisedDebt = (
-  request: RecountRequest & { readonly report: Pick<RunReport, "debtCounts"> },
-): readonly UnraisedDebt[] => {
-  const baselined = createBaselinedKeys(request);
-  return request.report.debtCounts.flatMap((count): readonly UnraisedDebt[] => {
-    const raise = createCountRaise({ count, touched: request.touched, baselined });
-    const { place, debt, answered } = count;
-    return raise.raise === "left" ? [{ place, debt, answered, recorded: raise.recorded }] : [];
-  });
+  return debt.findings === answered ? [] : [{ place, debt, findings: answered }];
 };
 
 const mapCountToCheckRecords = (request: {
@@ -112,39 +27,22 @@ const mapCountToCheckRecords = (request: {
   return request.touched.measured === "pinned-ancestor" &&
     debt.reach.reaches === "whole-symptom" &&
     checks.length > 0 &&
-    mapDebtToTouch({ touched: request.touched, debt }) === "untouched"
+    !request.touched.paths.has(debt.file)
     ? [{ place, debt, checks }]
     : [];
 };
 
 const mapPlaceToKey = (place: RecordPlace): string => `${place.file}:${place.index}`;
 
-export const createRecountedDebt = (
-  request: RecountRequest & { readonly report: Pick<RunReport, "stale" | "debtCounts"> },
-): readonly RecountedDebt[] => {
-  const baselined = createBaselinedKeys(request);
-  const checkRecords = request.report.debtCounts.flatMap((count) =>
+export const createRecountedDebt = (request: {
+  readonly touched: TouchedSet;
+  readonly report: Pick<RunReport, "debtCounts">;
+}): readonly RecountedDebt[] => {
+  const { debtCounts } = request.report;
+  const checkRecords = debtCounts.flatMap((count) =>
     mapCountToCheckRecords({ count, touched: request.touched }),
   );
   const replaced = new Set(checkRecords.map(({ place }) => mapPlaceToKey(place)));
-  const recounted = [
-    ...request.report.stale.flatMap((stale): readonly RecountedDebt[] =>
-      stale.kind === "record" && stale.record.reason === "over-counted"
-        ? [
-            {
-              place: stale.record.place,
-              debt: stale.record.debt,
-              findings: stale.record.answered,
-            },
-          ]
-        : [],
-    ),
-    ...request.report.debtCounts.flatMap((count) =>
-      mapCountToFill({ count, touched: request.touched }),
-    ),
-    ...request.report.debtCounts.flatMap((count) =>
-      mapCountToRaised({ count, touched: request.touched, baselined }),
-    ),
-  ];
+  const recounted = debtCounts.flatMap((count) => mapCountToRecounted({ count }));
   return [...recounted.filter(({ place }) => !replaced.has(mapPlaceToKey(place))), ...checkRecords];
 };

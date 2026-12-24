@@ -27,9 +27,11 @@ import { createFindingCounts } from "../../domain/records/answering/finding-coun
 import type {
   Debt,
   PlacedRecord,
+  RecordNote,
   RecordsReading,
   RefusedRecord,
   SymptomReach,
+  StatedDebt,
 } from "../../domain/records/hone-records/hone-record.ts";
 import { runVerdictOf } from "../../domain/report/report-sections.ts";
 import type { CheckForfeiture, RunReport } from "../../domain/report/run-report.ts";
@@ -380,6 +382,7 @@ const createDebtRecord = (request: {
     symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
     reach: WHOLE_SYMPTOM,
     file: request.file,
+    findings: 1,
     holding: { held: "stated" },
   },
 });
@@ -1671,7 +1674,46 @@ describe("createNamedRunReport, findings and records", () => {
     });
   });
 
-  it("carries what the records reading found: refused records, notes and the records carried from version 1", () => {
+  it("notes debt with no count beside the finding it answers", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const { runRequest } = createReportFixtures();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast({ edition: firstEdition.value });
+    const uncounted: StatedDebt = {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: WHOLE_SYMPTOM,
+      file: fileA,
+      holding: { held: "stated" },
+    };
+    const place = { file: debtFile, index: 0 };
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      tracked: [fileA, fileB],
+      selection: selectsCast,
+      records: { ...NO_RECORDS, records: [{ place, record: uncounted }] },
+      runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
+    });
+
+    expect(report["record-notes"]).toEqual([
+      { place, note: { kind: "count-missing", debt: uncounted } },
+    ]);
+  });
+
+  it("carries what the records reading found: refused records, catalogue notes and the records carried from version 1", () => {
     const repoPaths = everyOk({
       entries: ["src/a.ts", "src/b.ts", "hone-records/debt/claimed-type.json"] as const,
       resolve: createRepoPath,
@@ -1689,6 +1731,10 @@ describe("createNamedRunReport, findings and records", () => {
         holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
     };
+    const catalogueNote: RecordNote = {
+      place: { file: debtFile, index: 2 },
+      note: { kind: "unknown-case", case: "parses a webhook", owes: "declared-not-asserted" },
+    };
     const refused: RefusedRecord = {
       place: { file: debtFile, index: 1 },
       refusals: [{ kind: "carried-changed-since-base" }],
@@ -1700,7 +1746,7 @@ describe("createNamedRunReport, findings and records", () => {
       records: {
         records: [carried],
         refused: [refused],
-        notes: [],
+        notes: [catalogueNote],
         base: { measured: "yes", placements: [] },
       },
     });
@@ -1709,6 +1755,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...EMPTY_REPORT,
       refused: [refused],
       stale: [{ kind: "record", record: { placed: carried, reason: "credited-nothing" } }],
+      "record-notes": [catalogueNote],
       carried: [
         {
           place: { file: debtFile, index: 3 },
@@ -2168,7 +2215,6 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
   expect(report).toEqual({
     ...EMPTY_REPORT,
     judged: "counted-debt",
-    baselined: [],
     checkTotals: [],
     debtComparison: { revision: landingCommit.value, issues: [{ kind: "base-unavailable" }] },
   });
@@ -2271,7 +2317,6 @@ it("totals a changed file's finding held only by the proposal against a landing 
     ...EMPTY_REPORT,
     judged: "counted-debt",
     answered: [{ finding: castFinding, by: [castLocationInA] }],
-    baselined: [],
     carried: [{ place: castLocationInA.place, lacks: [], standing: { judgement: "established" } }],
     checkTotals: [{ check: CAST_HIT.check, landing: 0, observed: 1, files: [fileA] }],
     debtComparison: {
@@ -2329,7 +2374,6 @@ it("leaves out of the totals a finding answered by a landing location", () => {
     ...EMPTY_REPORT,
     judged: "counted-debt",
     answered: [{ finding: castFinding, by: [castLocationInA] }],
-    baselined: [],
     carried: [{ place: castLocationInA.place, lacks: [], standing: { judgement: "established" } }],
     checkTotals: [],
     debtComparison: { revision: landingCommit.value, issues: [] },
@@ -2490,6 +2534,7 @@ it.each([
             symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
             reach: { reaches: "whole-symptom" },
             file: castFinding.file,
+            findings: 1,
             holding: { held: "stated" },
           },
           answered: 1,
@@ -2542,7 +2587,6 @@ it.each([
     expect(report).toEqual({
       ...EMPTY_REPORT,
       judged: "counted-debt",
-      baselined: [],
       checkTotals: [],
       debtComparison: { revision: landingCommit.value, issues: [] },
       ...expected,
@@ -2592,7 +2636,6 @@ it("leaves a check that pays on touch out of the count comparison", () => {
     ...EMPTY_REPORT,
     judged: "counted-debt",
     answered: [{ finding: castFinding, by: [castLocationInA] }],
-    baselined: [],
     carried: [{ place: castLocationInA.place, lacks: [], standing: { judgement: "established" } }],
     checkTotals: [],
     debtComparison: { revision: landingCommit.value, issues: [] },
@@ -2647,7 +2690,6 @@ it("refuses unmeasured files in the engine's verified scope", () => {
   expect(report).toEqual({
     ...EMPTY_REPORT,
     judged: "counted-debt",
-    baselined: [],
     checkTotals: [],
     debtComparison: {
       revision: landingCommit.value,
@@ -2700,7 +2742,6 @@ it("refuses a stale projection in the engine's verified scope", () => {
   expect(report).toEqual({
     ...EMPTY_REPORT,
     judged: "counted-debt",
-    baselined: [],
     "projection-problems": [
       { scope: "projection", engine: ESLINT_ENGINE, state: "out-of-date", file: projectionFile },
     ],
@@ -2746,7 +2787,6 @@ it("refuses a counted report when a child run did not report candidate scope", (
   expect(report).toEqual({
     ...EMPTY_REPORT,
     judged: "counted-debt",
-    baselined: [],
     checkTotals: [],
     debtComparison: {
       revision: landingCommit.value,
@@ -2755,7 +2795,7 @@ it("refuses a counted report when a child run did not report candidate scope", (
   });
 });
 
-it("hands the landing's file-wide directives to the comparison, which baselines the pair and leaves it out of the totals", () => {
+it("hands the landing's file-wide directives to the comparison, which leaves the pair out of the totals", () => {
   const repoPaths = everyOk({
     entries: [
       "src/a.ts",
@@ -2796,11 +2836,9 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
 
   expect({
     checkTotals: report.checkTotals,
-    baselined: report.baselined,
     debtComparison: report.debtComparison,
   }).toEqual({
     checkTotals: [],
-    baselined: [{ check: CAST_HIT.check, file: fileA }],
     debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });

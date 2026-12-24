@@ -4362,6 +4362,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
           },
         ],
         measured: [{ file: test, check: "authored-class-or-this#class-keyword" }],
+        inapplicable: [{ file: production, check: "authored-class-or-this#class-keyword" }],
         projection: "current",
         slices: [],
       },

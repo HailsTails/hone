@@ -96,7 +96,7 @@ const createReport = (request: {
     misnamedRuleIds: [],
     hits: request.observations.flatMap(({ hits }) => hits),
     measured: request.observations.flatMap(({ measured }) => measured),
-    inapplicable: [],
+    inapplicable: request.observations.flatMap(({ inapplicable }) => inapplicable),
     nativeExceptions: [
       ...request.observations.flatMap(({ nativeExceptions }) => nativeExceptions),
       ...request.scriptExceptions,

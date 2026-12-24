@@ -10,6 +10,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
+import { mapDebtCountsToNotes } from "../../domain/records/answering/debt-counts.ts";
 import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
@@ -177,7 +178,6 @@ const createRunReport = (
           judged: answering.judged,
           debtComparison: answering.debtComparison,
           checkTotals: answering.checkTotals,
-          baselined: answering.baselined,
         }
       : { judged: answering.judged }),
     assessment: createRunAssessments(request),
@@ -189,7 +189,7 @@ const createRunReport = (
         name,
       })),
     ],
-    "record-notes": records.notes,
+    "record-notes": [...records.notes, ...mapDebtCountsToNotes({ counts: answering.debtCounts })],
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),
   };

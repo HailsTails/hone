@@ -15,6 +15,7 @@ import type { EditionedUnreportedBinding } from "../records/answering/unreported
 import type {
   CarriedListing,
   PlacedRecord,
+  CountNote,
   RecordNote,
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
@@ -145,7 +146,7 @@ export type RunReportSections = {
   readonly "projection-problems": readonly RunProjectionProblem[];
   readonly assessment: readonly RunAssessment[];
   readonly "settings-notes": readonly SettingsNote[];
-  readonly "record-notes": readonly RecordNote[];
+  readonly "record-notes": readonly (RecordNote | CountNote)[];
   readonly carried: readonly CarriedListing[];
   readonly symptoms: readonly SymptomAddress[];
 };

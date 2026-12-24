@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { StaleEntry } from "../../report/run-report.ts";
 import { createCommit } from "../../repository/commit.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
@@ -8,7 +7,7 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import type { Debt, StatedDebt } from "../hone-records/hone-record.ts";
-import { createRecountedDebt, createUnraisedDebt } from "./recounted-debt.ts";
+import { createRecountedDebt } from "./recounted-debt.ts";
 
 const ORDER = "src/order.ts";
 
@@ -26,124 +25,56 @@ const UNCOUNTED_DEBT = {
 
 const UNTOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
-const createDebtCounts = (request: {
-  readonly ledger: RepoPath;
-  readonly order: RepoPath;
-  readonly recorded: number;
-  readonly answered: number;
-}): readonly DebtCount[] => [
-  {
-    place: { file: request.ledger, index: 0 },
-    debt: { ...UNCOUNTED_DEBT, file: request.order, findings: request.recorded },
-    answered: request.answered,
-    checks: [{ check: "loop-keyword#loop-statement", answered: request.answered }],
-  },
-];
-
 describe("createRecountedDebt", () => {
-  it("lowers each count the run reports as over-counted to what it answers, on a file the change touched", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
+  it.each<{ readonly standing: string; readonly recorded: number; readonly answered: number }>([
+    { standing: "above", recorded: 3, answered: 1 },
+    { standing: "below", recorded: 1, answered: 4 },
+    { standing: "below, at none,", recorded: 0, answered: 5 },
+  ])(
+    "writes what the run answers over a count $standing it, on a file the change touched",
+    ({ recorded, answered }) => {
+      const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
+      assert(paths.outcome === "ok");
+      const [ledger, order] = paths.value;
+      const debt: StatedDebt = { ...UNCOUNTED_DEBT, file: order, findings: recorded };
+      const place = { file: ledger, index: 0 };
+      const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered }];
 
-    const debt: StatedDebt = { ...UNCOUNTED_DEBT, file: order, findings: 3 };
-    const stale: readonly StaleEntry[] = [
-      {
-        kind: "record",
-        record: {
-          reason: "over-counted",
-          place: { file: ledger, index: 0 },
-          debt,
-          recorded: 3,
-          answered: 1,
-        },
-      },
-    ];
-    const touched: TouchedSet = { measured: "yes", paths: new Set([order]) };
+      const recounted = createRecountedDebt({
+        report: { debtCounts: [{ place, debt, answered, checks }] },
+        touched: { measured: "yes", paths: new Set([order]) },
+      });
 
-    const recounted = createRecountedDebt({
-      report: { stale, debtCounts: [] },
-      touched,
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([{ place: { file: ledger, index: 0 }, debt, findings: 1 }]);
-  });
+      expect(recounted).toEqual([{ place, debt, findings: answered }]);
+    },
+  );
 
   it.each([
+    ["untouched by the change", { measured: "yes", paths: new Set<RepoPath>() }],
     ["unmeasured", { measured: "no", base: { state: "not-given" } }],
     ["left to another run", { measured: "elsewhere" }],
-  ] as const)("lowers an over-counted record when the touched set is %s", (_case, touched) => {
+    ["left to a later change", { measured: "later-change" }],
+  ] as const)("writes a wrong count and a missing count on a file %s", (_case, touched) => {
     const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [order, ledger] = paths.value;
-
-    const debt: StatedDebt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
-    const stale: readonly StaleEntry[] = [
-      {
-        kind: "record",
-        record: {
-          reason: "over-counted",
-          place: { file: ledger, index: 1 },
-          debt,
-          recorded: 2,
-          answered: 0,
-        },
-      },
+    const counted: StatedDebt = { ...UNCOUNTED_DEBT, file: order, findings: 1 };
+    const uncounted: StatedDebt = { ...UNCOUNTED_DEBT, file: order };
+    const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered: 2 }];
+    const debtCounts: readonly DebtCount[] = [
+      { place: { file: ledger, index: 0 }, debt: counted, answered: 2, checks },
+      { place: { file: ledger, index: 1 }, debt: uncounted, answered: 2, checks },
     ];
 
-    const recounted = createRecountedDebt({
-      report: { stale, debtCounts: [] },
-      touched,
-      baselined: [],
-    });
+    const recounted = createRecountedDebt({ report: { debtCounts }, touched });
 
-    expect(recounted).toEqual([{ place: { file: ledger, index: 1 }, debt, findings: 0 }]);
+    expect(recounted).toEqual([
+      { place: { file: ledger, index: 0 }, debt: counted, findings: 2 },
+      { place: { file: ledger, index: 1 }, debt: uncounted, findings: 2 },
+    ]);
   });
 
-  it("lowers nothing for a stale record that answers nothing, which pruning removes instead", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
-
-    const stale: readonly StaleEntry[] = [
-      {
-        kind: "record",
-        record: {
-          reason: "credited-nothing",
-          placed: {
-            place: { file: ledger, index: 0 },
-            record: { ...UNCOUNTED_DEBT, file: order, findings: 2 },
-          },
-        },
-      },
-    ];
-
-    const recounted = createRecountedDebt({
-      report: { stale, debtCounts: [] },
-      touched: UNTOUCHED,
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([]);
-  });
-
-  it("lowers nothing for a stale exclude entry, which is no record", () => {
-    const distFolder = createRepoPath("dist");
-    assert(distFolder.outcome === "ok");
-
-    const stale: readonly StaleEntry[] = [{ kind: "exclude", exclude: distFolder.value }];
-
-    const recounted = createRecountedDebt({
-      report: { stale, debtCounts: [] },
-      touched: UNTOUCHED,
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([]);
-  });
-
-  it("leaves a counted record the run judged and found no slack in", () => {
+  it("leaves a count equal to what the run answers", () => {
     const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [order, ledger] = paths.value;
@@ -157,11 +88,7 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched: UNTOUCHED,
-      baselined: [],
-    });
+    const recounted = createRecountedDebt({ report: { debtCounts }, touched: UNTOUCHED });
 
     expect(recounted).toEqual([]);
   });
@@ -186,9 +113,8 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
+      report: { debtCounts },
       touched: UNTOUCHED,
-      baselined: [],
     });
 
     expect(recounted).toEqual([
@@ -200,54 +126,20 @@ describe("createRecountedDebt", () => {
     ]);
   });
 
-  it("writes no missing count on a file touched by the change", () => {
+  it("writes a missing count on a file the change touched", () => {
     const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [order, ledger] = paths.value;
-    const touched: TouchedSet = { measured: "yes", paths: new Set([order]) };
-    const debtCounts: readonly DebtCount[] = [
-      {
-        place: { file: ledger, index: 0 },
-        debt: { ...UNCOUNTED_DEBT, file: order },
-        answered: 1,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
-      },
-    ];
+    const debt: StatedDebt = { ...UNCOUNTED_DEBT, file: order };
+    const place = { file: ledger, index: 0 };
+    const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered: 1 }];
 
     const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched,
-      baselined: [],
+      report: { debtCounts: [{ place, debt, answered: 1, checks }] },
+      touched: { measured: "yes", paths: new Set([order]) },
     });
 
-    expect(recounted).toEqual([]);
-  });
-
-  it.each([
-    ["unmeasured", { measured: "no", base: { state: "not-given" } }],
-    ["left to another run", { measured: "elsewhere" }],
-    ["left to a later change", { measured: "later-change" }],
-  ] as const)("writes no missing count on a file %s", (_case, touched) => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
-
-    const debtCounts: readonly DebtCount[] = [
-      {
-        place: { file: ledger, index: 0 },
-        debt: { ...UNCOUNTED_DEBT, file: order },
-        answered: 1,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
-      },
-    ];
-
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched,
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([]);
+    expect(recounted).toEqual([{ place, debt, findings: 1 }]);
   });
 
   it("replaces whole-symptom debt on a file the change left alone with counted debt for each check with findings there, under no-new-findings", () => {
@@ -281,9 +173,8 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
+      report: { debtCounts },
       touched,
-      baselined: [],
     });
 
     expect(recounted).toEqual([
@@ -318,9 +209,8 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
+      report: { debtCounts },
       touched,
-      baselined: [],
     });
 
     expect(recounted).toEqual([]);
@@ -346,9 +236,8 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
+      report: { debtCounts },
       touched: UNTOUCHED,
-      baselined: [],
     });
 
     expect(recounted).toEqual([{ place, debt: whole, findings: 3 }]);
@@ -381,15 +270,14 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
+      report: { debtCounts },
       touched,
-      baselined: [],
     });
 
-    expect(recounted).toEqual([]);
+    expect(recounted).toEqual([{ place: { file: ledger, index: 1 }, debt: whole, findings: 0 }]);
   });
 
-  it("replaces an over-counted whole-symptom debt with counted debt instead of lowering its count, under no-new-findings", () => {
+  it("replaces a miscounted whole-symptom debt with counted debt instead of writing its count, under no-new-findings", () => {
     const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [order, ledger] = paths.value;
@@ -407,18 +295,6 @@ describe("createRecountedDebt", () => {
       findings: 5,
     };
     const place = { file: ledger, index: 0 };
-    const stale: readonly StaleEntry[] = [
-      {
-        kind: "record",
-        record: {
-          reason: "over-counted",
-          place,
-          debt: whole,
-          recorded: 5,
-          answered: 2,
-        },
-      },
-    ];
     const debtCounts: readonly DebtCount[] = [
       {
         place,
@@ -429,159 +305,12 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale, debtCounts },
+      report: { debtCounts },
       touched,
-      baselined: [],
     });
 
     expect(recounted).toEqual([
       { place, debt: whole, checks: [{ check: "loop-keyword#loop-statement", findings: 2 }] },
     ]);
-  });
-});
-
-describe("createRecountedDebt and createUnraisedDebt, a count below what the run answers", () => {
-  it.each([
-    {
-      recorded: 0,
-      answered: 1,
-      raised: [
-        {
-          place: { file: LEDGER, index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: ORDER, findings: 0 },
-          findings: 1,
-          raisedFrom: 0,
-        },
-      ],
-    },
-    {
-      recorded: 1,
-      answered: 4,
-      raised: [
-        {
-          place: { file: LEDGER, index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: ORDER, findings: 1 },
-          findings: 4,
-          raisedFrom: 1,
-        },
-      ],
-    },
-    { recorded: 2, answered: 2, raised: [] },
-  ] as const)(
-    "raises a count of $recorded answering $answered on an untouched file to what it answers only when the change leaves the file untouched or the comparison baselined the pair",
-    ({ recorded, answered, raised }) => {
-      const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-      assert(paths.outcome === "ok");
-      const [ledger, order] = paths.value;
-      const debtCounts = createDebtCounts({ ledger, order, recorded, answered });
-
-      const recounted = createRecountedDebt({
-        report: { stale: [], debtCounts },
-        touched: UNTOUCHED,
-        baselined: [],
-      });
-
-      expect(recounted).toEqual(raised);
-    },
-  );
-
-  it("raises a count of 1 answering 4 on a touched file to what it answers only when the change leaves the file untouched or the comparison baselined the pair", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
-    const debtCounts = createDebtCounts({ ledger, order, recorded: 1, answered: 4 });
-    const touched: TouchedSet = { measured: "yes", paths: new Set([order]) };
-
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched,
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([]);
-  });
-
-  it("raises a count of 0 answering 5 on a touched file to what it answers only when the change leaves the file untouched or the comparison baselined the pair", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
-    const debtCounts = createDebtCounts({ ledger, order, recorded: 0, answered: 5 });
-    const touched: TouchedSet = { measured: "yes", paths: new Set([order]) };
-
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched,
-      baselined: [{ check: "loop-keyword#loop-statement", file: order }],
-    });
-
-    expect(recounted).toEqual([
-      {
-        place: { file: LEDGER, index: 0 },
-        debt: { ...UNCOUNTED_DEBT, file: ORDER, findings: 0 },
-        findings: 5,
-      },
-    ]);
-  });
-
-  it("raises a count of 1 answering 4 on an unjudged file to what it answers only when the change leaves the file untouched or the comparison baselined the pair", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
-    const debtCounts = createDebtCounts({ ledger, order, recorded: 1, answered: 4 });
-
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched: { measured: "elsewhere" },
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([]);
-  });
-
-  it("leaves a count of 1 answering 4 on an untouched file unraised only when the change touched it and the comparison did not baseline the pair", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
-    const debtCounts = createDebtCounts({ ledger, order, recorded: 1, answered: 4 });
-    const touched: TouchedSet = { measured: "yes", paths: new Set() };
-
-    const unraised = createUnraisedDebt({ report: { debtCounts }, touched, baselined: [] });
-
-    expect(unraised).toEqual([]);
-  });
-
-  it("leaves a count of 1 answering 4 on a touched file unraised only when the change touched it and the comparison did not baseline the pair", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
-    const debtCounts = createDebtCounts({ ledger, order, recorded: 1, answered: 4 });
-    const touched: TouchedSet = { measured: "yes", paths: new Set([order]) };
-
-    const unraised = createUnraisedDebt({ report: { debtCounts }, touched, baselined: [] });
-
-    expect(unraised).toEqual([
-      {
-        place: { file: LEDGER, index: 0 },
-        debt: { ...UNCOUNTED_DEBT, file: ORDER, findings: 1 },
-        answered: 4,
-        recorded: 1,
-      },
-    ]);
-  });
-
-  it("leaves a count of 1 answering 4 on a touched file unraised only when the change touched it and the comparison did not baseline the pair, unless the pair is baselined", () => {
-    const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [ledger, order] = paths.value;
-    const debtCounts = createDebtCounts({ ledger, order, recorded: 1, answered: 4 });
-    const touched: TouchedSet = { measured: "yes", paths: new Set([order]) };
-
-    const unraised = createUnraisedDebt({
-      report: { debtCounts },
-      touched,
-      baselined: [{ check: "loop-keyword#loop-statement", file: order }],
-    });
-
-    expect(unraised).toEqual([]);
   });
 });

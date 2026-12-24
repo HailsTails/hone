@@ -74,6 +74,7 @@ type NamedFileFindings = {
   readonly hits: readonly CheckHit[];
   readonly nativeExceptions: readonly CheckNativeException[];
   readonly measured: readonly CheckMeasurement[];
+  readonly inapplicable: readonly CheckMeasurement[];
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
 };
 
@@ -87,6 +88,7 @@ export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFi
     file,
     testFiles: request.testFiles,
   }).map(({ address, ruleId, reported }) => ({ ruleId, check: address, reported }));
+  const reached = new Set(selected.map(({ check }) => check));
   const read = gatheredOutcomes({
     outcomes: selected.map((rule) =>
       listedOutcome({ outcome: namedMessageReadingOf({ file, messages, selected: [rule] }) }),
@@ -96,15 +98,15 @@ export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFi
   const ruleHits = read.value.flatMap((observed) => observed.ruleHits);
   const lines = sourceLinesFor({ file, ruleHits, readLines: request.sourceLines });
   if (lines.outcome === "failed") return lines;
-  const checked = messages.some(({ ruleId }) => ruleId === null)
-    ? []
-    : [...new Set(selected.map(({ check }) => check))];
+  const checked = messages.some(({ ruleId }) => ruleId === null) ? [] : [...reached];
+  const outside = new Set(request.selected.map(({ address }) => address)).difference(reached);
   return {
     outcome: "ok",
     value: {
       hits: namedHitsCutFrom({ file, ruleHits, lines: lines.value }),
       nativeExceptions: read.value.flatMap((observed) => observed.nativeExceptions),
       measured: checked.map((check) => ({ check, file })),
+      inapplicable: [...outside].map((check) => ({ check, file })),
       misnamedRuleIds: misnamedRuleIdsIn({
         file,
         messages,
