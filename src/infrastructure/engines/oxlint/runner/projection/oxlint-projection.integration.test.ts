@@ -114,6 +114,7 @@ const writeProjectedScratch = (request: {
       config: repoPathSchema.parse(".oxlintrc.json"),
       file: repoPathSchema.parse("hone.oxlint.json"),
       files: [],
+      unchecked: [],
     },
     rules: [
       createScopedRule(TESTS_RULE),
@@ -122,6 +123,7 @@ const writeProjectedScratch = (request: {
     ],
     answers: [],
     testFiles: TEST_FILES,
+    generated: [],
   });
   return writeScratch({
     scratch: request.scratch,
@@ -316,9 +318,11 @@ describe("the Oxlint projection's per-edition plugin module, under real Oxlint",
         config: repoPathSchema.parse(".oxlintrc.json"),
         file: repoPathSchema.parse("hone.oxlint.json"),
         files: [],
+        unchecked: [],
       },
       rules: [{ binding: THIRD_EDITION_NAMING_BINDING, rule: rule.value }],
       answers: [],
+      generated: [],
       testFiles: TEST_FILES,
     });
     writeScratch({ scratch, projectionText: projection.file.text, file: "src/a.ts" });
@@ -368,9 +372,11 @@ describe("the Oxlint projection's per-edition plugin module, under real Oxlint",
         config: repoPathSchema.parse(".oxlintrc.json"),
         file: repoPathSchema.parse("hone.oxlint.json"),
         files: [],
+        unchecked: [],
       },
       rules: [{ binding: THIRD_EDITION_NAMING_BINDING, rule: rule.value }],
       answers: [],
+      generated: [],
       testFiles: TEST_FILES,
     });
     writeScratch({ scratch, projectionText: projection.file.text, file: "src/a.ts" });

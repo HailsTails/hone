@@ -11,11 +11,11 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { readRule } from "../selected-rule.ts";
 import { createOxlintProjection, type ProjectionRule } from "./oxlint-projection.ts";
-import { createProjectionScopes, type ProjectionScope } from "./scopes.ts";
+import { createProjectionScopes, type ConfiguredScope } from "./scopes.ts";
 
 const path = createDefaultPathPort({});
 
-export type PlannedProjection = ProjectionScope &
+export type PlannedProjection = ConfiguredScope &
   (
     | { readonly config: undefined }
     | { readonly config: RepoPath; readonly generated: ProjectedFile }
@@ -41,16 +41,17 @@ export const createProjectionPlan = (
   try {
     const projectionScopes = createProjectionScopes(request);
     if (projectionScopes.outcome === "failed") return projectionScopes;
-    const scopes = projectionScopes.value.map((scope): PlannedProjection => {
+    const scopes = projectionScopes.value.map(({ unchecked, ...scope }): PlannedProjection => {
       if (scope.config === undefined) return { ...scope, config: undefined };
       const { file } = createOxlintProjection({
         path,
         root: request.repoRoot,
         installRoot: request.installRoot,
-        scope,
+        scope: { ...scope, unchecked },
         rules: rules.value,
         answers: request.answered,
         testFiles: request.testFiles,
+        generated: request.generated,
       });
       return { ...scope, config: scope.config, generated: file };
     });

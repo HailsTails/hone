@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../domain/settings/test-files.ts";
-import { createScopePatterns } from "./scope-patterns.ts";
+import { createScopePatterns, createTestPatterns } from "./scope-patterns.ts";
 
 const ROOT_IGNORES = [
   "**/*.d.ts",
@@ -210,5 +210,33 @@ describe("createScopePatterns", () => {
       files: [String.raw`**/\(tests\)/**/*.{ts,tsx}`, String.raw`**/*.t\+st.{ts,tsx}`],
       ignores: ROOT_IGNORES,
     });
+  });
+});
+
+describe("createTestPatterns", () => {
+  it("names test folders and suffixes of any TypeScript extension, and no other folder", () => {
+    const testFiles: TestFiles = {
+      suffixes: ["test"],
+      folders: ["__tests__"],
+      integrationSuffixes: [],
+    };
+
+    const patterns = createTestPatterns({ testFiles, sliceDirectory: undefined });
+
+    expect(patterns).toStrictEqual(["**/__tests__/**", "**/*.test.{ts,tsx,mts,cts}"]);
+  });
+
+  it("names every file in a slice inside a test folder", () => {
+    const slice = createRepoPath("packages/__tests__/app");
+    assert(slice.outcome === "ok");
+    const testFiles: TestFiles = {
+      suffixes: ["test"],
+      folders: ["__tests__"],
+      integrationSuffixes: [],
+    };
+
+    const patterns = createTestPatterns({ testFiles, sliceDirectory: slice.value });
+
+    expect(patterns).toStrictEqual(["**/*.{ts,tsx,mts,cts}"]);
   });
 });
