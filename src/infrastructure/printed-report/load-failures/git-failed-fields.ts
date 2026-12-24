@@ -2,7 +2,7 @@ import type { GitFailedDetail } from "../../../domain/repository/repository-fail
 import { mapGitFaultToText } from "../git-fault-text.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
-const GIT_FAILED_FIELDS: FailureFieldsTable<GitFailedDetail, unknown> = {
+const GIT_FAILED_FIELDS: FailureFieldsTable<GitFailedDetail> = {
   "git-failed": ({ failure }) => [`${failure.command}: ${mapGitFaultToText(failure)}`],
   "pushed-refs-unreadable": () => [
     "Cannot read Git's pre-push input. Run this check from the Git pre-push hook.",

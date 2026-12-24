@@ -2,7 +2,7 @@ import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { SOURCE_CASE_FAULT_FIELDS } from "./source-case-fault-fields.ts";
 
-export const CHECK_EXAMPLES_FAULT_FIELDS: FailureFieldsTable<CheckExamplesFault, unknown> = {
+export const CHECK_EXAMPLES_FAULT_FIELDS: FailureFieldsTable<CheckExamplesFault> = {
   ...SOURCE_CASE_FAULT_FIELDS,
   "example-of-unknown-check": ({ failure }) => [
     "example",

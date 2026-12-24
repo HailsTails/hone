@@ -39,7 +39,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "piece-module": "is not a path inside the piece folder ending in .ts, or .js in a built install",
 };
 
-const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
+const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
   missing: () => ["is missing"],
   "wrong-type": ({ failure }) => ["must be of type", failure.type],
   "text-too-short": ({ failure }) => [`needs ${failure.minimum} or more characters`],

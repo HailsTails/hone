@@ -6,7 +6,7 @@ const HELD_TWICE = "more than once";
 
 const NOT_HELD = "which the catalogue does not hold";
 
-export const CATALOGUE_FAULT_FIELDS: FailureFieldsTable<CatalogueFault, unknown> = {
+export const CATALOGUE_FAULT_FIELDS: FailureFieldsTable<CatalogueFault> = {
   "name-listed-twice": ({ failure }) => [failure.listing, "holds", failure.name, HELD_TWICE],
   "clause-listed-twice": ({ failure }) => [
     "clauses holds",

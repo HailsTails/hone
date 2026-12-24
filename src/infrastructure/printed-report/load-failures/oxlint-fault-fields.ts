@@ -14,7 +14,7 @@ const REFUSED_OUTPUT_TEXT = {
   configuration: "the configuration Oxlint printed is refused:",
 } satisfies Record<OxlintOutput, string>;
 
-export const OXLINT_FAULT_FIELDS: FailureFieldsTable<OxlintFault, unknown> = {
+export const OXLINT_FAULT_FIELDS: FailureFieldsTable<OxlintFault> = {
   "oxlint-config-not-tracked": ({ failure }) => [
     `Track the Oxlint configuration at ${failure.file} before running Hone`,
   ],

@@ -4,7 +4,7 @@ import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 
-const COMMAND_LINE_FAILURE_FIELDS: FailureFieldsTable<CommandLineFailure, object> = {
+const COMMAND_LINE_FAILURE_FIELDS: FailureFieldsTable<CommandLineFailure> = {
   "arguments-invalid": ({ failure }) => [failure.kind, mapArgumentProblemToText(failure)],
   "install-root-unresolvable": ({ failure }) => [
     failure.kind,

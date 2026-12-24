@@ -17,7 +17,7 @@ type RecordProblem = InvalidRecord["problem"];
 
 const NEW_OR_EDITED_CHAIN = `a new or edited entry's whyChain follows the causal contract (docs/why-chain-contract.md in the ${TOOL_IDENTITY.packageName} package); a chain without rootCheck and readback is accepted only while --base-revision holds its entry unchanged`;
 
-const IMPORT_REFUSAL_FIELDS: FailureFieldsTable<ImportRefusal, unknown> = {
+const IMPORT_REFUSAL_FIELDS: FailureFieldsTable<ImportRefusal> = {
   edited: () => ["the imported record was edited since the base revision"],
   "source-not-listing": ({ failure }) => [
     `the record is new since the base revision, and its ${EVIDENCE_FIELDS.provenance} source`,
@@ -34,7 +34,7 @@ const IMPORT_WAYS_OUT: { readonly [Kind in ImportedKind]: string } = {
   "file-carve-out": `give it a ${EVIDENCE_FIELDS.whyChain}, or remove its ${EVIDENCE_FIELDS.provenance} to keep it as debt`,
 };
 
-const RECORD_PROBLEM_SENTENCES: FailureFieldsTable<RecordProblem, unknown> = {
+const RECORD_PROBLEM_SENTENCES: FailureFieldsTable<RecordProblem> = {
   "clause-unparseable": ({ failure }) => [
     `${JSON.stringify(failure.clause)} ${TEXT_FORM_REFUSALS["clause-address"]}`,
   ],
