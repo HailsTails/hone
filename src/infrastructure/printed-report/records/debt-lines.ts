@@ -33,8 +33,14 @@ const STALE_REASON_TEXT: Readonly<Record<StaleReason, string>> = {
 const mapMiscountedToLine = (
   request: PruneCommand & { readonly stale: MiscountedDebt },
 ): string => {
-  const { debt, recorded, answered } = request.stale;
-  return `${recordSubjectText({ record: debt })}; it records ${counted({ count: recorded, noun: "finding" })} but answers ${answered}: run ${request.pruneCommand} to write its count`;
+  const { debt, recorded, answered, measured } = request.stale;
+  const records = `${recordSubjectText({ record: debt })}; it records ${counted({ count: recorded, noun: "finding" })}`;
+  switch (measured) {
+    case "every-check":
+      return `${records} but answers ${answered}: run ${request.pruneCommand} to write its count`;
+    case "some-checks":
+      return `${records} but answers at least ${answered}, and a check it reaches could not judge its file: once every check can, run ${request.pruneCommand} to write its count`;
+  }
 };
 
 export const mapStaleToLine = (request: PruneCommand & { readonly stale: StaleRecord }): string => {
