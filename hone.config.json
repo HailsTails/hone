@@ -18,6 +18,7 @@
     "computed-value-in-a-test#test-body": "walker",
     "date-used-directly#clock-sources": "walker",
     "default-on-a-closed-union#default-arm": "walker",
+    "default-on-a-closed-union#missing-member": "oxlint",
     "duplicate-decision#closed-list-restated": "walker",
     "double-with-a-body#logic-in-a-passed-function": "walker",
     "double-with-a-body#stub-implementation": "walker",
