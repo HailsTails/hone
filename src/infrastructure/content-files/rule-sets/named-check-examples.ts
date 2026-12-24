@@ -14,6 +14,7 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { AuthoredExamples } from "../../../domain/rule-set/authored-rule-set-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { ConventionKey } from "../../../domain/settings/conventions.ts";
 import {
   mapNamedPieceToCheckPiece,
@@ -122,6 +123,7 @@ const tagProblemIn = (request: {
 
 const mapDocumentToCheckExamples = (request: {
   readonly check: string;
+  readonly engine: EngineId;
   readonly piece: NamedPiece;
   readonly document: ExamplesDocument;
   readonly checks: ReadonlySet<string>;
@@ -168,7 +170,10 @@ const mapDocumentToCheckExamples = (request: {
   return first === undefined
     ? {
         outcome: "ok",
-        value: { piece: mapNamedPieceToCheckPiece(request.piece), examples: selected },
+        value: {
+          piece: mapNamedPieceToCheckPiece({ mechanism: request.engine, piece: request.piece }),
+          examples: selected,
+        },
       }
     : malformed({
         path,
@@ -202,6 +207,7 @@ const readExamples = (
     ? document
     : mapDocumentToCheckExamples({
         check: request.check,
+        engine: request.engine,
         piece: piece.value,
         document: document.value,
         checks: checks.value,

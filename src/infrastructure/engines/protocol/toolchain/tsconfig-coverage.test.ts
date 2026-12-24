@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
+import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { mapFilesToTsconfigs } from "./tsconfig-coverage.ts";
 import type { ReadTsconfig, Tsconfig } from "./typescript-compiler.ts";
 

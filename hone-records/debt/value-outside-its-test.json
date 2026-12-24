@@ -178,11 +178,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
       "findings": 2
     },

@@ -8,8 +8,8 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
+import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { createOxlintProcessPrefix, runOxlintCommand } from "./oxlint-command.ts";
-import { createSlashedPath } from "./slashed-path.ts";
 
 const spanSchema = z.object({
   offset: z.number().int().nonnegative(),

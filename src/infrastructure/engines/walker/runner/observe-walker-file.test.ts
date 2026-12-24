@@ -1250,6 +1250,37 @@ describe("observeWalkerFile", () => {
     });
   });
 
+  it("refuses a piece that answers typed without saying in its settings that it reads types", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const piece = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: { kind: "typed", mapTypesToHits: () => [FIRST_HIT] },
+      }),
+    });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText: () => ({ outcome: "ok", value: SOURCE }) },
+      pieces: [piece],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: FIRST_CLAUSE.pieceRoot,
+        detail: expect.any(String),
+      },
+    });
+  });
+
   it("keeps JSDoc-only descendants outside semantic callbacks", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

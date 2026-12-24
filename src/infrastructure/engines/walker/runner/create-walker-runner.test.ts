@@ -109,6 +109,32 @@ const modulesOf = (request: { readonly check: unknown }): ModuleLoaderPort => ({
     .mockResolvedValue({ outcome: "ok", value: { check: request.check } }),
 });
 
+const NOTHING_PROJECTED = {
+  nativeExceptions: [],
+  projection: "none",
+  slices: [],
+  misnamedRuleIds: [],
+  unprojectedFolders: [],
+};
+
+const createTypedBinding = (edition: Edition): CheckBinding => ({
+  ...clauseFor({ address: FIRST, module: "typed.ts", edition }),
+  settings: { module: "typed.ts", types: "read" },
+  typeNeed: "needs-types",
+});
+
+const createTypedModules = (
+  createFileCheck: PreparedWalkerCheck["createFileCheck"],
+): ModuleLoaderPort =>
+  modulesOf({
+    check: {
+      createPreparedCheck: () => ({
+        outcome: "ok",
+        value: { createFileCheck, readHits: () => ({ outcome: "ok", value: [] }) },
+      }),
+    },
+  });
+
 const LET_POSITION = 13;
 
 const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
@@ -274,6 +300,207 @@ describe("createWalkerRunner run", () => {
           { check: FIRST, file: CONFIG },
           { check: SECOND, file: CONFIG },
         ],
+      },
+    });
+  });
+
+  it("names a checked file whose types nothing covers, and no unchecked file", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({
+      entries: [ALPHA, "src/unchecked.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, unchecked] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createFileCheck = vi
+      .fn<PreparedWalkerCheck["createFileCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: { kind: "typed", mapTypesToHits: () => [] } });
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: () => ({ outcome: "ok", value: SOURCE }) }),
+      modules: createTypedModules(createFileCheck),
+    });
+
+    const report = await runner.run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha],
+      trackedPaths: [alpha, unchecked],
+      uncheckedPaths: [unchecked],
+      bindings: [createTypedBinding(firstEdition.value)],
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        inapplicable: [],
+        withoutTypes: [{ reason: "no-tsconfig", file: ALPHA }],
+        projection: "none",
+        slices: [],
+        misnamedRuleIds: [],
+        unprojectedFolders: [],
+      },
+    });
+  });
+
+  it("adds what a check that reads types found and measured to the report", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const hit = { check: FIRST, anchor: { line: 2, column: 0 }, snippet: "let b = 2;" } as const;
+    const createCompilerHost: typeof syntaxApi.createCompilerHost = (options) => ({
+      ...syntaxApi.createCompilerHost(options),
+      readFile: () => SOURCE,
+    });
+    const tsconfig = { fileNames: ["/repo/src/alpha.ts"], options: { noLib: true }, errors: [] };
+    const getParsedCommandLineOfConfigFile = () => tsconfig;
+    const runner = createWalkerRunner({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("absent") },
+      fileText: fileTextOf({ read: () => ({ outcome: "ok", value: SOURCE }) }),
+      modules: createTypedModules(() => ({
+        outcome: "ok",
+        value: { kind: "typed", mapTypesToHits: () => [hit] },
+      })),
+      parse: createParsePort({
+        syntaxApi: { ...syntaxApi, getParsedCommandLineOfConfigFile, createCompilerHost },
+      }),
+    });
+
+    const report = await runner.run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      bindings: [createTypedBinding(firstEdition.value)],
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_PROJECTED,
+        hits: [{ ...hit, file: ALPHA }],
+        measured: [{ check: FIRST, file: ALPHA }],
+        inapplicable: [],
+        withoutTypes: [],
+      },
+    });
+  });
+
+  it("adds the files a check that reads types skipped to the report", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: () => ({ outcome: "ok", value: SOURCE }) }),
+      modules: createTypedModules(() => SKIPPED_FILE),
+    });
+
+    const report = await runner.run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      bindings: [createTypedBinding(firstEdition.value)],
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_PROJECTED,
+        hits: [],
+        measured: [],
+        inapplicable: [{ check: FIRST, file: ALPHA }],
+        withoutTypes: [],
+      },
+    });
+  });
+
+  it("fails when a check that reads types fails on a file", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const error = {
+      kind: "file-unparseable",
+      file: alpha.value,
+      detail: "unexpected token",
+    } as const;
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: () => ({ outcome: "ok", value: SOURCE }) }),
+      modules: createTypedModules(() => ({ outcome: "failed", error })),
+    });
+
+    const report = await runner.run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      bindings: [createTypedBinding(firstEdition.value)],
+    });
+
+    expect(report).toEqual({ outcome: "failed", error: [error] });
+  });
+
+  it("reads no types when the run leaves typed checks to another run", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createFileCheck = vi
+      .fn<PreparedWalkerCheck["createFileCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: { kind: "typed", mapTypesToHits: () => [] } });
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: () => ({ outcome: "ok", value: SOURCE }) }),
+      modules: createTypedModules(createFileCheck),
+    });
+
+    const report = await runner.run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      bindings: [createTypedBinding(firstEdition.value)],
+      typedChecks: "elsewhere",
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        inapplicable: [],
+        withoutTypes: [],
+        projection: "none",
+        slices: [],
+        misnamedRuleIds: [],
+        unprojectedFolders: [],
       },
     });
   });
@@ -1391,6 +1618,40 @@ describe("createWalkerRunner conform", () => {
 
     expect(presence).toBe("present");
     expect(text).toEqual({ outcome: "ok", value: "const d = /x/;\n" });
+  });
+
+  it("hands a piece that reads types a case's alongside file, though the case's own file doesn't import it", async () => {
+    const paths = everyOk({ entries: [ALPHA, BETA] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const hit = { check: FIRST, anchor: { line: 2, column: 0 }, snippet: "const b = 2;" } as const;
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: createTypedModules(() => ({
+        outcome: "ok",
+        value: { kind: "typed", mapTypesToHits: () => [hit] },
+      })),
+    });
+
+    const conformance = await runner.conform({
+      bindings: [createTypedBinding(firstEdition.value)],
+      cases: [
+        {
+          name: "two files",
+          fileName: alpha,
+          source: "const a = 1;\nconst b = 2;\n",
+          expectedLines: [2],
+          alongside: [{ fileName: beta, source: "const c = 3;\n" }],
+        },
+      ],
+    });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [{ check: FIRST, caseName: "two files", flaggedLines: [2] }],
+    });
   });
 
   it("prepares each case over a disk holding only that case's file under the case root", async () => {

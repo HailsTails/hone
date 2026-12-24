@@ -1,0 +1,189 @@
+import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
+import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
+import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
+import type { TypedFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type {
+  CallExpression,
+  Expression,
+  Signature,
+  SignatureDeclaration,
+  SyntaxApi,
+  SyntaxNode,
+  Type,
+  TypeChecker,
+} from "../../runner/toolchain/typescript-parse.ts";
+
+type ExpressionRequest = { readonly syntaxApi: SyntaxApi; readonly expression: Expression };
+
+const listUnreadCalls = ({
+  syntaxApi,
+  expression,
+}: ExpressionRequest): readonly CallExpression[] => {
+  if (syntaxApi.isCallExpression(expression)) return [expression];
+  if (
+    syntaxApi.isAwaitExpression(expression) ||
+    syntaxApi.isParenthesizedExpression(expression) ||
+    syntaxApi.isVoidExpression(expression)
+  )
+    return listUnreadCalls({ syntaxApi, expression: expression.expression });
+  if (syntaxApi.isConditionalExpression(expression))
+    return [expression.whenTrue, expression.whenFalse].flatMap((branch) =>
+      listUnreadCalls({ syntaxApi, expression: branch }),
+    );
+  if (!syntaxApi.isBinaryExpression(expression)) return [];
+  const { left, operatorToken, right } = expression;
+  const { SyntaxKind } = syntaxApi;
+  if (operatorToken.kind === SyntaxKind.CommaToken)
+    return [left, right].flatMap((side) => listUnreadCalls({ syntaxApi, expression: side }));
+  return operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
+    operatorToken.kind === SyntaxKind.BarBarToken ||
+    operatorToken.kind === SyntaxKind.QuestionQuestionToken
+    ? listUnreadCalls({ syntaxApi, expression: right })
+    : [];
+};
+
+const listStatementCalls = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): readonly CallExpression[] => {
+  const { syntaxApi, node } = request;
+  const calls = syntaxApi.isExpressionStatement(node)
+    ? [...listUnreadCalls({ syntaxApi, expression: node.expression })]
+    : [];
+  syntaxApi.forEachChild(node, (child) => {
+    calls.push(...listStatementCalls({ syntaxApi, node: child }));
+  });
+  return calls;
+};
+
+type TypeRequest = {
+  readonly syntaxApi: SyntaxApi;
+  readonly checker: TypeChecker;
+  readonly call: CallExpression;
+  readonly type: Type;
+};
+
+const mapTypeToOutcome = (request: TypeRequest): "outcome" | "other" => {
+  const { syntaxApi, checker, call, type } = request;
+  const { Object: ObjectType, Intersection, Literal } = syntaxApi.TypeFlags;
+  const members = (type.isUnion() ? type.types : []).filter(
+    ({ flags }) => (flags & (ObjectType | Intersection)) !== 0,
+  );
+  const [first] = members;
+  if (first === undefined) return "other";
+  const isToldApart = checker.getPropertiesOfType(first).some(({ name }) => {
+    const literals = members.flatMap((member) => {
+      const property = checker.getPropertyOfType(member, name);
+      const held =
+        property === undefined ? undefined : checker.getTypeOfSymbolAtLocation(property, call);
+      return held !== undefined && (held.flags & Literal) !== 0 ? [checker.typeToString(held)] : [];
+    });
+    return literals.length === members.length && new Set(literals).size > 1;
+  });
+  return isToldApart ? "outcome" : "other";
+};
+
+type SignatureRequest = {
+  readonly syntaxApi: SyntaxApi;
+  readonly checker: TypeChecker;
+  readonly signature: Signature;
+};
+
+const mapSignatureToHandedBack = (
+  request: SignatureRequest & {
+    readonly declaration: SignatureDeclaration;
+    readonly declaredBy: "typescript" | "repository";
+  },
+): "handed-back" | "made" => {
+  const { syntaxApi, checker, signature, declaration, declaredBy } = request;
+  const { TypeParameter } = syntaxApi.TypeFlags;
+  const handedIn = signature.parameters
+    .map((parameter) => checker.getTypeOfSymbolAtLocation(parameter, declaration))
+    .filter(({ flags }) => (flags & TypeParameter) !== 0);
+  const returned = checker.getReturnTypeOfSignature(signature);
+  const wrapped = declaredBy === "typescript" ? returned.aliasTypeArguments : undefined;
+  const parts = returned.isIntersection() ? returned.types : (wrapped ?? [returned]);
+  return parts.every((part) => handedIn.includes(part)) ? "handed-back" : "made";
+};
+
+const listConstraints = (
+  request: Omit<SignatureRequest, "signature"> & { readonly parameter: Type },
+): readonly Type[] => {
+  const { syntaxApi, checker, parameter } = request;
+  return (parameter.getSymbol()?.declarations ?? []).flatMap((declaration) =>
+    syntaxApi.isTypeParameterDeclaration(declaration) && declaration.constraint !== undefined
+      ? [checker.getTypeFromTypeNode(declaration.constraint)]
+      : [],
+  );
+};
+
+const mapSignatureToMember = (request: SignatureRequest): "member" | "other" => {
+  const { syntaxApi, checker, signature } = request;
+  const { TypeParameter, Undefined } = syntaxApi.TypeFlags;
+  const own: readonly Type[] = signature.typeParameters ?? [];
+  const returned = checker.getReturnTypeOfSignature(signature);
+  return (returned.isUnion() ? returned.types : [returned]).every((part) =>
+    (own.includes(part) ? listConstraints({ syntaxApi, checker, parameter: part }) : [part]).some(
+      ({ flags }) => (flags & (TypeParameter | Undefined)) !== 0,
+    ),
+  )
+    ? "member"
+    : "other";
+};
+
+const mapCallToOutcome = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly program: TypedFile["program"];
+  readonly call: CallExpression;
+}): "outcome" | "other" => {
+  const { syntaxApi, program, call } = request;
+  const checker = program.getTypeChecker();
+  const returned = checker.getTypeAtLocation(call);
+  const type = checker.getAwaitedType(returned) ?? returned;
+  if (mapTypeToOutcome({ syntaxApi, checker, call, type }) === "other") return "other";
+  const declaration = checker.getResolvedSignature(call)?.declaration;
+  if (declaration === undefined || syntaxApi.isJSDocSignature(declaration)) return "outcome";
+  const signature = checker.getSignatureFromDeclaration(declaration);
+  if (signature === undefined) return "outcome";
+  const declaredBy = program.isSourceFileDefaultLibrary(declaration.getSourceFile())
+    ? "typescript"
+    : "repository";
+  const isTakenFromCollection =
+    type === returned &&
+    declaredBy === "typescript" &&
+    mapSignatureToMember({ syntaxApi, checker, signature }) === "member";
+  return isTakenFromCollection ||
+    mapSignatureToHandedBack({ syntaxApi, checker, signature, declaration, declaredBy }) ===
+      "handed-back"
+    ? "other"
+    : "outcome";
+};
+
+export const check: WalkerPiece = {
+  createPreparedCheck: ({ bindings, syntaxApi, generated = [] }) => ({
+    outcome: "ok",
+    value: {
+      createFileCheck: ({ file }) =>
+        typeScriptSourceEligibility({ file }) === "skipped" ||
+        mapFileToGeneratedFiles({ generated, file }) !== undefined
+          ? { outcome: "ok", value: { kind: "skipped" } }
+          : {
+              outcome: "ok",
+              value: {
+                kind: "typed",
+                mapTypesToHits: ({ program, sourceFile, createAnchor }) =>
+                  listStatementCalls({ syntaxApi, node: sourceFile })
+                    .filter((call) => mapCallToOutcome({ syntaxApi, program, call }) === "outcome")
+                    .flatMap((call) =>
+                      bindings.map(({ address }) => ({
+                        check: address,
+                        anchor: createAnchor({ position: call.getStart(sourceFile) }),
+                        snippet: compactSourceSnippetOf(call.getText(sourceFile)),
+                      })),
+                    ),
+              },
+            },
+      readHits: () => ({ outcome: "ok", value: [] }),
+    },
+  }),
+};

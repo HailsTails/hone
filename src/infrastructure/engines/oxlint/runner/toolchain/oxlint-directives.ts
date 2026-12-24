@@ -4,8 +4,8 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
+import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { runOxlintProcess, type Diagnostic, type OxlintInvocation } from "./oxlint-diagnostics.ts";
-import { createSlashedPath } from "./slashed-path.ts";
 
 const disableMarker = /(?:oxlint|eslint)-disable/u;
 export const OXLINT_DIRECTIVE_OPTIONS = ["--report-unused-disable-directives"];

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Anchor } from "../../../../domain/finding/anchor.ts";
+import { failureDetailOf } from "../../../../domain/failure-detail.ts";
 import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type {
@@ -9,8 +9,13 @@ import type {
 } from "../../../../domain/runner/check-observations.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
-import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import {
+  createPieceFileCheck,
+  createTreeAnchor,
+  type FilePiece,
+  type PieceCall,
+  runPieceForHits,
+} from "./piece-file-check.ts";
 import { type CodeLine, createCodeLines } from "./pieces/code-text.ts";
 import {
   type DirectiveEscape,
@@ -51,24 +56,14 @@ export type ObserveWalkerFileResult = Result<WalkerFileObservations, RunnerFailu
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
-const pieceHitsSchema = z.array(checkHitSchema.unwrap().omit({ file: true }).readonly());
-type PieceCall = (argument: unknown) => unknown;
 type PieceFinish = () => unknown;
 
-const callSchema = z.function({ input: [z.unknown()], output: z.unknown() });
 const functionSchema = <Callable extends (...observedArguments: never[]) => unknown>() =>
   z.custom<Callable>().superRefine((candidate, refinement) => {
     if (typeof candidate !== "function") {
       refinement.addIssue({ code: "invalid_type", expected: "function", input: candidate });
     }
   });
-const fileCheckSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("skipped") }),
-  z.object({ kind: z.literal("complete"), hits: pieceHitsSchema }),
-  z.object({ kind: z.literal("syntax"), createObservers: callSchema }),
-  z.object({ kind: z.literal("code-lines"), mapCodeLinesToHits: callSchema }),
-]);
-const filePreparationSchema = runnerResultSchema({ value: fileCheckSchema });
 const sourceObserversSchema = z.object({
   readNode: functionSchema<PieceCall>().optional(),
   readNodeEnd: functionSchema<PieceCall>().optional(),
@@ -76,12 +71,7 @@ const sourceObserversSchema = z.object({
   readHits: functionSchema<PieceFinish>(),
 });
 
-type LoadedFileCheck = z.infer<typeof fileCheckSchema>;
 type LoadedSourceObservers = z.infer<typeof sourceObserversSchema>;
-type FilePiece = {
-  readonly piece: PreparedWalkerPiece;
-  readonly check: LoadedFileCheck;
-};
 type ActiveFilePiece = {
   readonly piece: PreparedWalkerPiece;
   readonly completion:
@@ -96,11 +86,6 @@ type FileTextCache = {
   readonly file: WalkerFile;
   readonly failure: () => RunnerFailure | undefined;
 };
-
-const thrownDetail = (request: { readonly thrown: unknown }): string =>
-  request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
-
-const fileCheckMembersSchema = z.object({ value: z.unknown() });
 
 type Gathered<Value> = {
   readonly values: readonly Value[];
@@ -179,33 +164,6 @@ const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
   };
 };
 
-const prepareFile = (request: {
-  readonly file: WalkerFile;
-  readonly piece: PreparedWalkerPiece;
-}): Outcome<FilePiece> => {
-  try {
-    const returned = request.piece.check.createFileCheck(request.file);
-    const pieceRoot = mapPieceToRoot(request.piece);
-    const members = fileCheckMembersSchema.safeParse(returned);
-    const [onOldNames] = createOldNamesFailures({
-      pieceRoot,
-      members: members.success ? members.data.value : undefined,
-      contract: "file-check",
-    });
-    if (onOldNames !== undefined) return onOldNames;
-    const parsed = filePreparationSchema.safeParse(returned);
-    if (!parsed.success)
-      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-    if (parsed.data.outcome === "failed") return parsed.data;
-    return { outcome: "ok", value: { piece: request.piece, check: parsed.data.value } };
-  } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(request.piece),
-      detail: thrownDetail({ thrown }),
-    });
-  }
-};
-
 const parsedSource = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
@@ -223,16 +181,10 @@ const parsedSource = (request: {
       error: {
         kind: "file-unparseable",
         file: request.file.file,
-        detail: thrownDetail({ thrown }),
+        detail: failureDetailOf({ thrown }),
       },
     };
   }
-};
-
-const anchorAt = (request: { readonly tree: SyntaxTree; readonly position: number }): Anchor => {
-  const position = Math.min(Math.max(request.position, 0), request.tree.text.length);
-  const location = request.tree.getLineAndCharacterOfPosition(position);
-  return { line: location.line + 1, column: location.character };
 };
 
 const createCodeLinesReader = (request: {
@@ -251,23 +203,11 @@ const runCodeLinesCheck = (request: {
   readonly finish: PieceCall;
   readonly readCodeLines: () => readonly CodeLine[];
 }): Outcome<ActiveFilePiece> => {
-  const { piece } = request;
-  try {
-    const parsed = pieceHitsSchema.safeParse(
-      request.finish({ codeLines: request.readCodeLines() }),
-    );
-    if (!parsed.success)
-      return createPieceInvalidFailure({
-        pieceRoot: mapPieceToRoot(piece),
-        detail: parsed.error.message,
-      });
-    return { outcome: "ok", value: { piece, completion: { kind: "complete", hits: parsed.data } } };
-  } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(piece),
-      detail: thrownDetail({ thrown }),
-    });
-  }
+  const { piece, finish, readCodeLines } = request;
+  const hits = runPieceForHits({ piece, run: () => finish({ codeLines: readCodeLines() }) });
+  return hits.outcome === "failed"
+    ? hits
+    : { outcome: "ok", value: { piece, completion: { kind: "complete", hits: hits.value } } };
 };
 
 const beginFile = (request: {
@@ -282,6 +222,11 @@ const beginFile = (request: {
       pieceRoot: mapPieceToRoot(piece),
       detail: "a skipped file has no source observers",
     });
+  if (check.kind === "typed")
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(piece),
+      detail: 'a piece that answers "typed" has "types": "read" in its piece.json settings',
+    });
   if (check.kind === "code-lines")
     return runCodeLinesCheck({
       piece,
@@ -292,7 +237,7 @@ const beginFile = (request: {
     const observers = check.createObservers({
       sourceFile: request.tree,
       createAnchor: (position: { readonly position: number }) =>
-        anchorAt({ tree: request.tree, ...position }),
+        createTreeAnchor({ tree: request.tree, ...position }),
     });
     const pieceRoot = mapPieceToRoot(piece);
     const [onOldNames] = createOldNamesFailures({
@@ -311,9 +256,24 @@ const beginFile = (request: {
   } catch (thrown) {
     return createPieceInvalidFailure({
       pieceRoot: mapPieceToRoot(piece),
-      detail: thrownDetail({ thrown }),
+      detail: failureDetailOf({ thrown }),
     });
   }
+};
+
+type SyntaxFrame = {
+  readonly node: SyntaxNode;
+  readonly relation: "semantic" | "syntax";
+  readonly membership: ReadonlySet<SyntaxNode>;
+};
+
+const createChildMembership = (request: {
+  readonly parse: TypeScriptParsePort;
+  readonly frame: SyntaxFrame;
+}): ReadonlySet<SyntaxNode> => {
+  const { parse, frame } = request;
+  if (frame.relation === "semantic") return new Set(parse.children({ node: frame.node }));
+  return frame.node.kind === parse.syntaxApi.SyntaxKind.SyntaxList ? frame.membership : new Set();
 };
 
 const visitSyntax = (request: {
@@ -324,12 +284,7 @@ const visitSyntax = (request: {
   readonly leave: (node: SyntaxNode) => void;
   readonly comment: (range: CommentRange) => void;
 }): void => {
-  const emptyMembership = new Set<SyntaxNode>();
-  const visit = (frame: {
-    readonly node: SyntaxNode;
-    readonly relation: "semantic" | "syntax";
-    readonly membership: ReadonlySet<SyntaxNode>;
-  }): void => {
+  const visit = (frame: SyntaxFrame): void => {
     if (request.nextNode() === "stop") return;
     if (frame.relation === "semantic") request.enter(frame.node);
     request.parse.syntaxApi
@@ -338,18 +293,13 @@ const visitSyntax = (request: {
     request.parse.syntaxApi
       .getTrailingCommentRanges(request.tree.text, frame.node.end)
       ?.forEach(request.comment);
-    const membership =
-      frame.relation === "semantic"
-        ? new Set(request.parse.children({ node: frame.node }))
-        : frame.node.kind === request.parse.syntaxApi.SyntaxKind.SyntaxList
-          ? frame.membership
-          : emptyMembership;
+    const membership = createChildMembership({ parse: request.parse, frame });
     frame.node.getChildren(request.tree).forEach((node) => {
       visit({ node, relation: membership.has(node) ? "semantic" : "syntax", membership });
     });
     if (frame.relation === "semantic") request.leave(frame.node);
   };
-  visit({ node: request.tree, relation: "semantic", membership: emptyMembership });
+  visit({ node: request.tree, relation: "semantic", membership: new Set() });
 };
 
 const observeSource = (request: {
@@ -369,7 +319,7 @@ const observeSource = (request: {
       } catch (thrown) {
         failure = createPieceInvalidFailure({
           pieceRoot: mapPieceToRoot(source.piece),
-          detail: thrownDetail({ thrown }),
+          detail: failureDetailOf({ thrown }),
         }).error;
       }
     });
@@ -395,7 +345,7 @@ const observeSource = (request: {
       error: {
         kind: "file-unparseable",
         file: request.file.file,
-        detail: thrownDetail({ thrown }),
+        detail: failureDetailOf({ thrown }),
       },
     };
   }
@@ -403,44 +353,15 @@ const observeSource = (request: {
   return { outcome: "ok", value: comments };
 };
 
-const attributedHits = (request: {
-  readonly piece: PreparedWalkerPiece;
-  readonly hits: readonly PieceHit[];
-}): Outcome<readonly PieceHit[]> => {
-  if (
-    request.hits.some(
-      (hit) => !request.piece.bindings.some((binding) => hit.check === binding.address),
-    )
-  ) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(request.piece),
-      detail: "the piece emitted a hit for a binding outside its selected bindings",
-    });
-  }
-  return { outcome: "ok", value: request.hits };
-};
-
-const finishFile = (request: {
+const finishFile = ({
+  active: { piece, completion },
+}: {
   readonly active: ActiveFilePiece;
-}): Outcome<readonly PieceHit[]> => {
-  if (request.active.completion.kind === "complete") {
-    return attributedHits({ piece: request.active.piece, hits: request.active.completion.hits });
-  }
-  try {
-    const parsed = pieceHitsSchema.safeParse(request.active.completion.observers.readHits());
-    if (!parsed.success)
-      return createPieceInvalidFailure({
-        pieceRoot: mapPieceToRoot(request.active.piece),
-        detail: parsed.error.message,
-      });
-    return attributedHits({ piece: request.active.piece, hits: parsed.data });
-  } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(request.active.piece),
-      detail: thrownDetail({ thrown }),
-    });
-  }
-};
+}): Outcome<readonly PieceHit[]> =>
+  runPieceForHits({
+    piece,
+    run: () => (completion.kind === "complete" ? completion.hits : completion.observers.readHits()),
+  });
 
 const completeFile = (request: {
   readonly file: WalkerFile;
@@ -533,7 +454,7 @@ const observeParsedFile = (request: {
           escapes: request.escapes,
           checks: syntaxChecksOf({ active: values }),
         }),
-        anchorAt: ({ position }) => anchorAt({ tree: request.tree, position }),
+        anchorAt: ({ position }) => createTreeAnchor({ tree: request.tree, position }),
       }),
     }),
   });
@@ -543,7 +464,7 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   const cache = cachedFile(request);
   const file = cache.file;
   const prepared = mapOutcomesToGathered({
-    outcomes: request.pieces.map((piece) => prepareFile({ piece, file })),
+    outcomes: request.pieces.map((piece) => createPieceFileCheck({ piece, file })),
     onOldNames: [],
   });
   if (prepared.outcome === "failed") return prepared;
