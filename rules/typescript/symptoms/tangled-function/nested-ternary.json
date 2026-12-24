@@ -1,0 +1,5 @@
+{
+  "flagsBeyondTheSymptom": "a nested ternary outside any function, such as in a module constant.",
+  "misses": "a ternary that sits in another ternary's condition, or inside a call or logical chain within one of its branches.",
+  "settingsTracedTo": "none."
+}

@@ -49,6 +49,7 @@ describe("createPluginAt, over this repository's catalogue and pieces", () => {
           "test-switched-off#skipped-tests": expect.anything(),
           "positional-parameters#parameter-count": expect.anything(),
           "tangled-function#cognitive-complexity": expect.anything(),
+          "tangled-function#nested-ternary": expect.anything(),
           "long-function#function-length": expect.anything(),
           "wide-input#unread-parameter": expect.anything(),
           "work-inside-a-condition#else-after-an-exit": expect.anything(),

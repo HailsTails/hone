@@ -53,6 +53,7 @@
     "strictness-weakened#strict": "walker",
     "strictness-weakened#use-unknown-in-catch-variables": "walker",
     "tangled-function#cognitive-complexity": "eslint",
+    "tangled-function#nested-ternary": "eslint",
     "test-switched-off#focused-tests": "eslint",
     "test-switched-off#skipped-tests": "eslint",
     "test-steps-run-together#test-body": "walker",

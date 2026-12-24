@@ -1,0 +1,42 @@
+{
+  "flag": [
+    {
+      "name": "a ternary in the else branch",
+      "fileName": "src/label.ts",
+      "source": "export const label = (count: number): string =>\n  count === 0 ? \"none\" : count === 1 ? \"one\" : \"many\";\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "a ternary in the then branch",
+      "fileName": "src/label.ts",
+      "source": "export const label = (count: number): string =>\n  count > 0 ? (count > 1 ? \"many\" : \"one\") : \"none\";\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "a nested ternary in a module constant",
+      "fileName": "src/label.ts",
+      "source": "const count = Number(\"2\");\nexport const label = count === 0 ? \"none\" : count === 1 ? \"one\" : \"many\";\n",
+      "expectedLines": [2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "one ternary",
+      "fileName": "src/label.ts",
+      "source": "export const label = (count: number): string => (count === 1 ? \"one\" : \"many\");\n",
+      "expectedLines": []
+    },
+    {
+      "name": "two ternaries one after the other",
+      "fileName": "src/label.ts",
+      "source": "export const label = (count: number, unit: string): string =>\n  `${count === 1 ? \"one\" : \"many\"} ${unit === \"\" ? \"item\" : unit}`;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a ternary in another ternary's condition",
+      "fileName": "src/label.ts",
+      "source": "export const label = (count: number, strict: boolean): string =>\n  (strict ? count === 1 : count <= 1) ? \"one\" : \"many\";\n",
+      "expectedLines": []
+    }
+  ]
+}

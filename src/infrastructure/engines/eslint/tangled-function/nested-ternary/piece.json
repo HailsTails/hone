@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "keyword",
+    "keyword": "?"
+  },
+  "settings": {
+    "pluginNamespace": "hone-tangled-function-nested-ternary",
+    "reuses": "eslint",
+    "rule": "no-nested-ternary"
+  }
+}
