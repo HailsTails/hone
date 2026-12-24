@@ -314,7 +314,7 @@ describe("mapStaleToLine", () => {
     expect(printed).toEqual(line);
   });
 
-  it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
+  it("gives a miscounted debt its recorded and answered counts and the command that writes its count", () => {
     const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [webhookFile, debtFile] = paths.value;
@@ -329,7 +329,7 @@ describe("mapStaleToLine", () => {
 
     const line = mapStaleToLine({
       stale: {
-        reason: "over-counted",
+        reason: "miscounted",
         place: { file: debtFile, index: 0 },
         debt,
         recorded: 3,

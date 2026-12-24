@@ -1181,7 +1181,6 @@ it("names the check, the changed files holding its findings, both totals and the
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
-    baselined: [],
     debtComparison: {
       revision: "pinned",
       issues: [
@@ -1213,7 +1212,6 @@ it("names a changed debt count beside the findings the run answers with it", () 
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
-    baselined: [],
     debtComparison: {
       revision: "pinned",
       issues: [
@@ -1266,7 +1264,6 @@ it.each([
       ...EMPTY_REPORT,
       judged: "counted-debt",
       checkTotals: [],
-      baselined: [],
       debtComparison: {
         revision: "pinned",
         issues: [
@@ -1289,44 +1286,11 @@ it.each([
   },
 );
 
-it("names record-debt as the remedy for a count below what the run answers once a file-wide inline exception is replaced", () => {
-  const order = createRepoPath("src/order.ts");
-  assert(order.outcome === "ok");
-  const report: RunReport = {
-    ...EMPTY_REPORT,
-    judged: "counted-debt",
-    checkTotals: [],
-    baselined: [],
-    debtComparison: {
-      revision: "pinned",
-      issues: [
-        {
-          kind: "baselined-under-counted",
-          check: "claimed-type#unlisted-cast-site",
-          file: order.value,
-          recorded: 5,
-          answered: 6,
-        },
-      ],
-    },
-  };
-
-  const text = renderReport({
-    report,
-    output: "actionable",
-  });
-
-  expect(text).toMatch(
-    /^debt comparison \(1\) against pinned\nsrc\/order\.ts claimed-type#unlisted-cast-site\b.*\b5\b.*\b6\b.*\bhone record-debt\b.*\b6\nverdict: fail\n$/u,
-  );
-});
-
 it("includes the comparison count or just the verdict at the requested detail", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
-    baselined: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
 
@@ -1348,7 +1312,6 @@ it("fails the run on one line when no-new-findings cannot use the base", () => {
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
-    baselined: [],
     debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
   };
 
@@ -1369,7 +1332,6 @@ it.each(["on-a-touched-file", "added-or-changed"] as const)(
       ...EMPTY_REPORT,
       judged: "counted-debt",
       checkTotals: [],
-      baselined: [],
       debtComparison: {
         revision: undefined,
         issues: [
@@ -1405,7 +1367,6 @@ it("gives each debt comparison issue a line naming what it holds", () => {
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
-    baselined: [],
     debtComparison: {
       revision: undefined,
       issues: [
@@ -1422,7 +1383,6 @@ it("gives each debt comparison issue a line naming what it holds", () => {
         { ...at, kind: "file-wide-directive", landing: "file-wide" },
         { ...at, kind: "file-wide-directive", landing: "not-file-wide" },
         { ...at, kind: "head-record-changed", recorded: 2, answered: 7 },
-        { ...at, kind: "baselined-under-counted", recorded: 2, answered: 7 },
         { kind: "increased", check: at.check, files: [order.value], ceiling: 2, observed: 7 },
       ],
     },
@@ -1434,6 +1394,6 @@ it("gives each debt comparison issue a line naming what it holds", () => {
   });
 
   expect(text).toMatch(
-    /^debt comparison \(15\)\n(?:\S.*\n){3}.*\bwalker\b.*\beslint\b.*\n(?:\S.*\n){3}(?:src\/order\.ts claimed-type#unlisted-cast-site\b.+\n){5}(?:src\/order\.ts claimed-type#unlisted-cast-site\b.*\b2\b.*\b7\b.*\n){2}claimed-type#unlisted-cast-site\b.*src\/order\.ts.*\nverdict: fail\n$/u,
+    /^debt comparison \(14\)\n(?:\S.*\n){3}.*\bwalker\b.*\beslint\b.*\n(?:\S.*\n){3}(?:src\/order\.ts claimed-type#unlisted-cast-site\b.+\n){5}(?:src\/order\.ts claimed-type#unlisted-cast-site\b.*\b2\b.*\b7\b.*\n)claimed-type#unlisted-cast-site\b.*src\/order\.ts.*\nverdict: fail\n$/u,
   );
 });

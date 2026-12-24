@@ -162,7 +162,7 @@ export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary: `an explicit commit to measure from, overriding target in ${SETTINGS_FILE_NAME}; for a branch, give ${TARGET_OPTION.name} origin/main or set target in ${SETTINGS_FILE_NAME} instead; given one, it writes a missing findings count on a file the change did not touch`,
+  summary: `an explicit commit to measure from, overriding target in ${SETTINGS_FILE_NAME}; for a branch, give ${TARGET_OPTION.name} origin/main or set target in ${SETTINGS_FILE_NAME} instead`,
 };
 
 export const LEAVE_OPTION: ValueOption = {

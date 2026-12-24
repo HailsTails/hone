@@ -149,7 +149,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
     expect(carried).toEqual([]);
   });
 
-  it("takes no over-counted debt, which lowering keeps rather than removes", () => {
+  it("takes no miscounted debt, which recounting keeps rather than removes", () => {
     const written = createRepoPath("hone-records/debt/loop-keyword.json");
     assert(written.outcome === "ok");
     const aFile = createRepoPath("src/a.ts");
@@ -157,7 +157,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
 
     const stale: readonly StaleRecord[] = [
       {
-        reason: "over-counted",
+        reason: "miscounted",
         place: { file: written.value, index: 0 },
         debt: {
           kind: "debt",

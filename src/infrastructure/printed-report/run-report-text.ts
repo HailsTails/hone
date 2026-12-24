@@ -41,7 +41,7 @@ import {
   mapPaidToLine,
   mapStaleToLine,
 } from "./records/debt-lines.ts";
-import { carriedLine, recordNoteLine, refusedLines } from "./records/record-lines.ts";
+import { carriedLine, mapRecordNoteToLine, refusedLines } from "./records/record-lines.ts";
 import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
 import {
   createAssessmentLine,
@@ -154,7 +154,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   "settings-notes": (request) =>
     request.report["settings-notes"].map((note) => settingsNoteLine({ note })),
   "record-notes": (request) =>
-    request.report["record-notes"].map((recordNote) => recordNoteLine({ recordNote })),
+    request.report["record-notes"].map((recordNote) => mapRecordNoteToLine({ recordNote })),
   carried: (request) => request.report.carried.map((listing) => carriedLine({ listing })),
   symptoms: (request) =>
     request.report.symptoms.map((address) => {
@@ -283,9 +283,7 @@ const mapDebtIssueToLine = (
     case "base-count-missing":
       return `${issue.file} ${issue.check}: landing count is missing`;
     case "head-record-changed":
-      return `${issue.file} ${issue.check}: debt count ${issue.recorded ?? "missing"} differs from the landing count and from the ${issue.answered} findings this run answers with it`;
-    case "baselined-under-counted":
-      return `${issue.file} ${issue.check}: debt count ${issue.recorded} is below the ${issue.answered} findings this run answers with it, as the file no longer holds the inline exception that reached its end; run ${TOOL_IDENTITY.command} record-debt to write ${issue.answered}`;
+      return `${issue.file} ${issue.check}: debt count ${issue.recorded ?? "missing"} differs from the ${issue.answered} findings this run answers with it`;
     case "unmeasured":
       return `${issue.file} ${issue.check}: no verified measurement`;
     case "suppressed":

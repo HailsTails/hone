@@ -13,8 +13,6 @@ import {
   type RunMeasurements,
 } from "./measured-at.ts";
 
-const WALKER = "walker" as const;
-
 const ESLINT = "eslint" as const;
 
 const SYMPTOM: Symptom = {
@@ -70,6 +68,7 @@ const createEslintRun = (
 ): RunMeasurement => ({
   mechanism: ESLINT,
   generatedReaders: [],
+  inapplicable: [],
   ...request,
 });
 
@@ -134,6 +133,22 @@ describe("mapPlaceToMeasurement", () => {
     expect(measurement).toBe("not-measured");
   });
 
+  it("says inapplicable when the run says the check does not apply at the file", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const run = createEslintRun({ selected: [CAST], measured: [] });
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createRunsIndex({
+        tracked: [fileA.value],
+        runs: [{ ...run, inapplicable: [{ check: CAST, file: fileA.value }] }],
+      }),
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("inapplicable");
+  });
+
   it("says not-run when no run of an engine selected the check", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
@@ -145,7 +160,13 @@ describe("mapPlaceToMeasurement", () => {
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({ selected: [OTHER_CHECK], measured: [] }),
-          { mechanism: WALKER, selected: [CAST], generatedReaders: [], measured: [] },
+          {
+            mechanism: "walker",
+            selected: [CAST],
+            generatedReaders: [],
+            inapplicable: [],
+            measured: [],
+          },
         ],
       }),
       reached: { ...AT_FILE_A, file: fileA.value },
@@ -300,7 +321,9 @@ describe("mapPlaceToMeasurement", () => {
       assert(fileA.outcome === "ok");
 
       const measurements: RunMeasurements = {
-        runs: [{ mechanism: ESLINT, selected: [CAST], generatedReaders, measured: [] }],
+        runs: [
+          { mechanism: ESLINT, selected: [CAST], generatedReaders, inapplicable: [], measured: [] },
+        ],
         tracked: [fileA.value],
         nestedRepositories: [],
         generated: [{ files: ["src"], outsideParty: "openapi" }],

@@ -88,7 +88,7 @@ describe("mapReportToPrunableRecords", () => {
     expect(staleRecords).toEqual([{ placed: heldLocation, reason: "credited-nothing" }]);
   });
 
-  it("leaves an over-counted debt record out, which prune-debt lowers instead", () => {
+  it("leaves a miscounted debt record out, which prune-debt recounts instead", () => {
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
@@ -99,7 +99,7 @@ describe("mapReportToPrunableRecords", () => {
         {
           kind: "record",
           record: {
-            reason: "over-counted",
+            reason: "miscounted",
             place: { file: debtFile.value, index: 0 },
             debt: { ...HELD_DEBT, file: orderFile.value, findings: 3 },
             recorded: 3,

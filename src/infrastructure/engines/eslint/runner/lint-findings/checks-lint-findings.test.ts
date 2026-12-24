@@ -68,6 +68,7 @@ describe("createNamedLintedFindings", () => {
         ],
         nativeExceptions: [],
         measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        inapplicable: [],
         misnamedRuleIds: NO_MISNAMED,
       },
     });
@@ -116,6 +117,7 @@ describe("createNamedLintedFindings", () => {
         ],
         nativeExceptions: [],
         measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        inapplicable: [],
         misnamedRuleIds: NO_MISNAMED,
       },
     });
@@ -135,11 +137,17 @@ describe("createNamedLintedFindings", () => {
 
     expect(findings).toEqual({
       outcome: "ok",
-      value: { hits: [], nativeExceptions: [], measured: [], misnamedRuleIds: NO_MISNAMED },
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        inapplicable: [],
+        misnamedRuleIds: NO_MISNAMED,
+      },
     });
   });
 
-  it("gives no hit and measures nothing for a test-scoped check at a production file", () => {
+  it("gives no hit, measures nothing and says the check does not apply for a test-scoped check at a production file", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
@@ -161,7 +169,43 @@ describe("createNamedLintedFindings", () => {
 
     expect(findings).toEqual({
       outcome: "ok",
-      value: { hits: [], nativeExceptions: [], measured: [], misnamedRuleIds: NO_MISNAMED },
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        inapplicable: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+  });
+
+  it("measures a check at a file one of its rules reaches, whatever its other rules reach", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createNamedLintedFindings({
+      linted: { filePath: "/repo/src/a.ts", messages: [] },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines: vi.fn<LinesReader>().mockReturnValue({ outcome: "ok", value: [] }),
+      selected: [
+        { ...EXPLICIT_ANY, scope: "tests" },
+        { ...EXPLICIT_ANY, scope: "production" },
+      ],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        inapplicable: [],
+        misnamedRuleIds: NO_MISNAMED,
+      },
     });
   });
 
@@ -198,6 +242,7 @@ describe("createNamedLintedFindings", () => {
         ],
         nativeExceptions: [],
         measured: [{ check: "untyped-value#explicit-any", file: "src/a.test.ts" }],
+        inapplicable: [],
         misnamedRuleIds: NO_MISNAMED,
       },
     });
@@ -237,6 +282,7 @@ describe("createNamedLintedFindings", () => {
         ],
         nativeExceptions: [],
         measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        inapplicable: [],
         misnamedRuleIds: NO_MISNAMED,
       },
     });

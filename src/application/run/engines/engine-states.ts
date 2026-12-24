@@ -48,6 +48,7 @@ const createRunMeasurement = (request: {
     selected: running.map(({ address }) => address),
     generatedReaders: [...createGeneratedReaders({ checks: running })],
     measured: request.run.measured,
+    inapplicable: request.run.coverage.kind === "scoped" ? request.run.coverage.inapplicable : [],
   };
 };
 

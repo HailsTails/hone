@@ -265,8 +265,8 @@ describe("the records prune-debt removes: those the version 2 report says to run
         kind: "debt",
         symptom: CLAIMED_TYPE,
         reach: WHOLE_SYMPTOM,
-        holding: { held: "stated" },
         file: orderFile.value,
+        holding: { held: "stated" },
       },
     };
 
@@ -390,14 +390,14 @@ describe("the records prune-debt removes: those the version 2 report says to run
     expect(prunableDebt).toEqual([]);
   });
 
-  it("removes no over-counted debt, which the commands lower instead", () => {
+  it("removes no miscounted debt, which the commands recount instead", () => {
     const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
     assert(claimedTypeFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const stale: StaleRecord = {
-      reason: "over-counted",
+      reason: "miscounted",
       place: { file: claimedTypeFile.value, index: 0 },
       debt: {
         kind: "debt",

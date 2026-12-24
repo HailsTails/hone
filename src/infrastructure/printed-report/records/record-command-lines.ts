@@ -8,8 +8,9 @@ import type { IncreasedTotal } from "../../../domain/records/answering/check-tot
 import { type DebtOutcome, debtAddressOf } from "../../../domain/records/debt/debt-effects.ts";
 import { siteAddressText } from "../../../domain/records/debt/debt-sites.ts";
 import type { PrunableDebt, PrunedReason } from "../../../domain/records/debt/prunable-debt.ts";
-import type { RecountedDebt, UnraisedDebt } from "../../../domain/records/debt/recounted-debt.ts";
+import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { UnrecordableBecause } from "../../../domain/records/debt/unrecordable-site.ts";
+import type { Debt } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
@@ -107,20 +108,23 @@ export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): stri
 export const prunedRecordLine = (request: { readonly stale: UnansweringRecord }): string =>
   `${recordSubjectText(request.stale.placed)} removed: ${PRUNED_REASON_TEXT[request.stale.reason]}`;
 
+const mapCountChangeToText = (request: {
+  readonly debt: Debt;
+  readonly findings: number;
+}): string => {
+  const { debt, findings } = request;
+  const written = counted({ count: findings, noun: "finding" });
+  return debt.findings === undefined
+    ? `counted ${debt.file}: ${written}`
+    : `recounted ${debt.file}: from ${debt.findings} to ${written}`;
+};
+
 export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt }): string => {
   const { recounted } = request;
   const address = debtAddressOf({ debt: recounted.debt });
-  if ("raisedFrom" in recounted) {
-    return `${address} raised ${recounted.debt.file}: from ${recounted.raisedFrom} to ${counted({ count: recounted.findings, noun: "finding" })} on a file this change does not touch`;
-  }
   return "findings" in recounted
-    ? `${address} counted ${recounted.debt.file}: ${counted({ count: recounted.findings, noun: "finding" })}`
+    ? `${address} ${mapCountChangeToText(recounted)}`
     : `${address} replaced in ${recounted.debt.file} by ${recounted.checks.map(({ check, findings }) => `${check} ${counted({ count: findings, noun: "finding" })}`).join(", ")}`;
-};
-
-export const mapUnraisedToLine = (request: { readonly unraised: UnraisedDebt }): string => {
-  const { unraised } = request;
-  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it; this change touches the file, so its findings are held to the landing count`;
 };
 
 const authorisingLines = (request: {

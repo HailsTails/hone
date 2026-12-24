@@ -56,11 +56,6 @@ export type DebtComparisonIssue =
       readonly recorded: number | undefined;
       readonly answered: number;
     })
-  | (CheckMeasurement & {
-      readonly kind: "baselined-under-counted";
-      readonly recorded: number;
-      readonly answered: number;
-    })
   | (IncreasedTotal & { readonly kind: "increased" });
 
 export type DebtComparison = {
@@ -95,7 +90,6 @@ type Comparing = DebtComparisonEvidence &
     readonly findings: readonly BoundCheckMeasurement[];
     readonly answered: FindingCounts;
     readonly totals: readonly CheckTotal[];
-    readonly baselined: readonly BoundCheckMeasurement[];
   };
 
 type PairCoverage =
@@ -113,7 +107,6 @@ type PairReading = {
   readonly found: ReadonlySet<string>;
   readonly fileWide: ReadonlySet<string>;
   readonly fileWideAtLanding: ReadonlySet<string>;
-  readonly baselined: ReadonlySet<string>;
   readonly unread: ReadonlySet<string>;
   readonly suppressed: ReadonlySet<string>;
   readonly suppressedChecks: ReadonlySet<CheckAddressText>;
@@ -223,21 +216,6 @@ const compareChangedPair = (request: {
     : [];
 };
 
-const mapHeadCountToLanding = (request: {
-  readonly place: CountedPlace;
-  readonly landing: CountedPlace | undefined;
-  readonly reading: PairReading;
-}): "within" | "beyond" => {
-  const { place, landing, reading } = request;
-  if (landing?.findings === undefined || reading.baselined.has(mapOwnedPairToKey(place))) {
-    return "within";
-  }
-  if (place.findings === undefined) return "beyond";
-  return place.findings <= landing.findings || !reading.changed.has(place.file)
-    ? "within"
-    : "beyond";
-};
-
 const compareHeadCount = (request: {
   readonly place: CountedPlace;
   readonly reading: PairReading;
@@ -251,15 +229,7 @@ const compareHeadCount = (request: {
       file: basePathOf({ file: place.file, basePathOfRenamed: reading.renamed }),
     }),
   );
-  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
-  if (
-    landing !== undefined &&
-    landing.findings === place.findings &&
-    (!reading.baselined.has(mapOwnedPairToKey(pair)) ||
-      (landing.findings !== undefined && answered <= landing.findings))
-  ) {
-    return [];
-  }
+  if (landing !== undefined && landing.findings === place.findings) return [];
   const coverage = mapPairToCoverage({ pair, reading });
   if (
     coverage === "suppressed" ||
@@ -271,18 +241,17 @@ const compareHeadCount = (request: {
       ? [createFileWideDirectiveIssue({ pair, reading })]
       : [{ ...mapOwnedPairToMeasurement(pair), kind: coverage }];
   }
-  if (
-    place.findings === answered &&
-    mapHeadCountToLanding({ place, landing, reading }) === "within"
-  ) {
-    return [];
-  }
-  const measurement = mapOwnedPairToMeasurement(pair);
-  return reading.baselined.has(mapOwnedPairToKey(pair)) &&
-    place.findings !== undefined &&
-    place.findings < answered
-    ? [{ ...measurement, kind: "baselined-under-counted", recorded: place.findings, answered }]
-    : [{ ...measurement, kind: "head-record-changed", recorded: place.findings, answered }];
+  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
+  return place.findings === answered
+    ? []
+    : [
+        {
+          ...mapOwnedPairToMeasurement(pair),
+          kind: "head-record-changed",
+          recorded: place.findings,
+          answered,
+        },
+      ];
 };
 
 type MeasuredComparing = Comparing & {
@@ -305,7 +274,6 @@ const createPairReading = (
       pair.landing === "file-wide" ? [mapOwnedPairToKey(pair)] : [],
     ),
   ),
-  baselined: new Set(request.baselined.map(mapOwnedPairToKey)),
   unread: new Set(
     request.landing.flatMap((pair) => (pair.landing === "unread" ? [mapOwnedPairToKey(pair)] : [])),
   ),
