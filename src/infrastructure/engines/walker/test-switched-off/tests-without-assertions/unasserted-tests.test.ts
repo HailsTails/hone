@@ -72,6 +72,58 @@ describe("tests without assertions", () => {
     ]);
   });
 
+  it("takes a dotted listed name only for calls through that path, not every call on its root", () => {
+    assert(parsed.outcome === "ok");
+    const file = repoPathSchema.parse("src/order.test.ts");
+    const binding: CheckBinding = {
+      address: "test-switched-off#tests-without-assertions",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/test-switched-off/tests-without-assertions",
+      settingValues: { assertionNames: { kind: "text-list", value: ["ctx.check"] } },
+      edition: FIRST_EDITION,
+      settings: { module: "unasserted-tests.ts" },
+    };
+    const source =
+      'it("checks", (ctx) => {\n  ctx.check(sumOrder([1])).equals(1);\n});\nit("logs", (ctx) => {\n  ctx.log(sumOrder([1]));\n});\n';
+    const prepared = check.createPreparedCheck({
+      bindings: [binding],
+      repository: {
+        files: [file],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/test-switched-off/unasserted-tests.ts",
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 4, column: 0 },
+        snippet: 'it("logs", (ctx) => { ctx.log(sumOrder([1])); })',
+      },
+    ]);
+  });
+
   it("refuses a binding that carries no assertionNames value, naming the setting", () => {
     assert(parsed.outcome === "ok");
     const binding: CheckBinding = {
