@@ -149,6 +149,7 @@ export const honePluginFailureText = (request: { readonly failure: HonePluginFai
       return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
     case "rule-missing":
     case "source-unread":
+    case "rule-needs-types":
       return `the piece ${failure.pieceFile} cannot be built: ${mapReusedRuleFailureToText({ failure })}`;
     case "piece-rule-missing":
       return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;

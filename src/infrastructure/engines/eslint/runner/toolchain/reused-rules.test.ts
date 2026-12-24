@@ -99,6 +99,58 @@ describe("createReusedRulePort", () => {
     });
   });
 
+  it("fails naming a rule that declares it needs type information", () => {
+    const typedRule = {
+      meta: { type: "problem", docs: { requiresTypeChecking: true } },
+      create: createsNoVisitor,
+    };
+    const port = createReusedRulePort({
+      eslint: { state: "read", rules: {} },
+      "typescript-eslint": { state: "read", rules: { "no-floating-promises": typedRule } },
+    });
+
+    const read = port.read({ reuses: "typescript-eslint", rule: "no-floating-promises" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-needs-types",
+        reuses: "typescript-eslint",
+        rule: "no-floating-promises",
+      },
+    });
+  });
+
+  it("reads a rule that declares it needs no type information", () => {
+    const meta = { type: "suggestion", docs: { requiresTypeChecking: false } };
+    const port = createReusedRulePort({
+      eslint: { state: "read", rules: {} },
+      "typescript-eslint": {
+        state: "read",
+        rules: { "class-methods-use-this": { meta, create: createsNoVisitor } },
+      },
+    });
+
+    const read = port.read({ reuses: "typescript-eslint", rule: "class-methods-use-this" });
+
+    expect(read).toEqual({ outcome: "ok", value: { meta, create: expect.any(Function) } });
+  });
+
+  it("reads the naming rule, which needs type information only for some options", () => {
+    const meta = { type: "suggestion", docs: { requiresTypeChecking: true } };
+    const port = createReusedRulePort({
+      eslint: { state: "read", rules: {} },
+      "typescript-eslint": {
+        state: "read",
+        rules: { "naming-convention": { meta, create: createsNoVisitor } },
+      },
+    });
+
+    const read = port.read({ reuses: "typescript-eslint", rule: "naming-convention" });
+
+    expect(read).toEqual({ outcome: "ok", value: { meta, create: expect.any(Function) } });
+  });
+
   it("fails for a value under the rule's name that is not a rule", () => {
     const port = createReusedRulePort({
       eslint: {

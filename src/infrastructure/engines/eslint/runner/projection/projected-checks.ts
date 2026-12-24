@@ -24,7 +24,7 @@ import {
   type RuledCheck,
 } from "../hone-plugin/check-rule-id.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
-import type { EslintBinding } from "../pieces/eslint-binding.ts";
+import { createBindingFailure, type EslintBinding } from "../pieces/eslint-binding.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
 import type { CoreInstall } from "./core-install.ts";
 import { type PluginImport, pluginImportOf } from "./projection.ts";
@@ -59,28 +59,19 @@ const createProjectedRule = (request: {
   return reuses === undefined ? scoped : { ...scoped, reuses };
 };
 
-const createPieceInvalid = (request: {
-  readonly binding: LintCheckBinding;
-  readonly detail: string;
-}): Result<never, ProjectionFailure> => ({
-  outcome: "failed",
-  error: { kind: "piece-invalid", pieceRoot: request.binding.pieceRoot, detail: request.detail },
-});
-
 const createPluginSource = (request: {
   readonly binding: LintCheckBinding;
   readonly settings: EslintPieceSettings;
 }): NonNullable<ProjectedCheck["plugin"]> => {
   const { settings } = request;
-  if (settings.reuses !== undefined) {
-    return { namespace: settings.pluginNamespace, rule: settings.rule, reuses: settings.reuses };
-  }
-  return {
+  const source = {
     namespace: settings.pluginNamespace,
     rule: settings.rule,
-    module: settings.pluginModule,
     pieceRoot: request.binding.pieceRoot,
   };
+  return settings.reuses === undefined
+    ? { ...source, module: settings.pluginModule }
+    : { ...source, reuses: settings.reuses };
 };
 
 const createProjectedCheck = (request: {
@@ -105,7 +96,7 @@ const createProjectedCheck = (request: {
   });
   const { pluginNamespace, rule } = settings;
   const refusal = createNamespaceRegistrationRefusal({ ruleSet: binding.ruleSet, pluginNamespace });
-  if (refusal !== undefined) return createPieceInvalid({ binding, detail: refusal });
+  if (refusal !== undefined) return createBindingFailure({ binding, detail: refusal });
   if (createRuleSetFacts(binding).checks === "built-in") {
     return { outcome: "ok", value: [projected] };
   }

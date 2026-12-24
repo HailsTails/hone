@@ -41,7 +41,12 @@ export type ProjectedCheckPlugin =
       readonly module: string;
       readonly pieceRoot: string;
     }
-  | { readonly namespace: string; readonly rule: string; readonly reuses: ReusedRuleSource };
+  | {
+      readonly namespace: string;
+      readonly rule: string;
+      readonly reuses: ReusedRuleSource;
+      readonly pieceRoot: string;
+    };
 
 export type ProjectedPlugin = {
   readonly namespace: string;

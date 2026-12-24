@@ -584,7 +584,12 @@ describe("createProjectedNamedChecks", () => {
           ruleId: "team/no-param-reassign",
           options: [],
           reuses: "eslint",
-          plugin: { namespace: "team", rule: "no-param-reassign", reuses: "eslint" },
+          plugin: {
+            namespace: "team",
+            rule: "no-param-reassign",
+            reuses: "eslint",
+            pieceRoot: "/repo/team",
+          },
         },
       ],
     });
