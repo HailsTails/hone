@@ -8,7 +8,7 @@ A test whose body asserts nothing, so it passes without proving anything.
 - A call counts by the path it starts from: `expect.soft(...)`, `assert.equal(...)` and an assertion inside a callback in the test all count. A dotted name such as `ctx.check` counts only calls through that path.
 - Hooks, steps, fixtures and suites, such as `test.beforeEach`, `test.step`, `test.extend` and `test.describe`, are not tests.
 - Skipped and conditional tests are left alone: `.skip`, `.fixme`, `.todo`, `.skipIf`, `.runIf`, `xit`, `xtest`, an options object whose `skip` or `todo` is anything but `false`, and any test in a skipped suite or test.
-- [skipped-tests](skipped-tests.md) reports `.skip`, `.fixme`, `xit`, `xtest` and skipped suites. At edition 1 it reports neither `.todo`, `.skipIf`, `.runIf` nor an options object, so a test written with those is reported by neither check.
+- [skipped-tests](skipped-tests.md) reports `.skip`, `.fixme`, `xit`, `xtest` and skipped suites. It reports no options object at any edition, and at edition 1 neither `.todo`, `.skipIf` nor `.runIf`, so a test written with those is reported by neither check.
 - Reported at the test's registration.
 
 ## Settings
