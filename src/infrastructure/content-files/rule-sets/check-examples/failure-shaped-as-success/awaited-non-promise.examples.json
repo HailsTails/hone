@@ -1,0 +1,69 @@
+{
+  "flag": [
+    {
+      "name": "function awaited without its call",
+      "fileName": "src/save.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = async (): Promise<void> => {\n  await save;\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "number awaited",
+      "fileName": "src/count.ts",
+      "source": "export const read = async (count: number): Promise<number> => {\n  const read = await count;\n  return read;\n};\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "list with no promises read by for await",
+      "fileName": "src/names.ts",
+      "source": "declare const show: (name: string) => void;\nexport const run = async (names: readonly string[]): Promise<void> => {\n  for await (const name of names) {\n    show(name);\n  }\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "list of promises read by for await",
+      "fileName": "src/saves.ts",
+      "source": "declare const show: (name: string) => void;\nexport const run = async (names: readonly Promise<string>[]): Promise<void> => {\n  for await (const name of names) {\n    show(name);\n  }\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "number among combined promises",
+      "fileName": "src/combined.ts",
+      "source": "declare const save: () => Promise<string>;\nexport const run = async (count: number): Promise<readonly [number, string]> =>\n  await Promise.all([count, save()]);\n",
+      "expectedLines": [3]
+    }
+  ],
+  "allow": [
+    {
+      "name": "awaited promise",
+      "fileName": "src/save.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = async (): Promise<void> => {\n  await save();\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "awaited value that may be a promise",
+      "fileName": "src/name.ts",
+      "source": "export const read = async (name: string | Promise<string>): Promise<string> => {\n  const read = await name;\n  return read;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "awaited unknown value",
+      "fileName": "src/given.ts",
+      "source": "export const read = async (given: unknown): Promise<unknown> => {\n  const read = await given;\n  return read;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "number awaited in a generated file",
+      "fileName": "src/client.ts",
+      "source": "export const read = async (count: number): Promise<number> => {\n  const read = await count;\n  return read;\n};\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    },
+    {
+      "name": "async generator read by for await",
+      "fileName": "src/pages.ts",
+      "source": "declare const show: (name: string) => void;\nexport const run = async (pages: AsyncIterable<string>): Promise<void> => {\n  for await (const page of pages) {\n    show(page);\n  }\n};\n",
+      "expectedLines": []
+    }
+  ]
+}
