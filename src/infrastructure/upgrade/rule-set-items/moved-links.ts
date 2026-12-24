@@ -1,8 +1,5 @@
-import {
-  LINE_BREAK,
-  mapLinesToScan,
-  mapTitleToAnchor,
-} from "../../content-files/item-folders/item-text.ts";
+import { LINE_BREAK } from "../../../domain/line-break.ts";
+import { mapLinesToScan, mapTitleToAnchor } from "../../content-files/item-folders/item-text.ts";
 
 type MapTarget = (target: string) => string;
 

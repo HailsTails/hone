@@ -1,5 +1,6 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
+import { PATH_SEPARATOR } from "../../../domain/repository/path-separator.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -51,8 +52,6 @@ export const projectionDeclarationsOf = (request: {
       ? [declaration]
       : [];
   });
-
-const PATH_SEPARATOR = /[\\/]/;
 
 const segmentsBelowRoot = (request: {
   readonly path: RemovalPath;
