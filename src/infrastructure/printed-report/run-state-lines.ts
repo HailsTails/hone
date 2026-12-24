@@ -1,3 +1,4 @@
+import { qualifiedAddressOf } from "../../domain/language-layer/check-address.ts";
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
 import { RECORDS_FOLDER } from "../../domain/records/hone-records/records-layout.ts";
 import type { RecordsUnmeasured } from "../../domain/records/measurement/records-unmeasured.ts";
@@ -103,6 +104,11 @@ const mapTypesNotReadToLine = (request: { readonly unmeasured: TypesNotRead }): 
   switch (unmeasured.reason) {
     case "no-tsconfig":
       return `${kind} ${engine.name} ${reason} ${unmeasured.file}: no tsconfig.json covers this file, so the checks that need types did not run on it; include it in a tsconfig.json, or exclude it in ${SETTINGS_FILE_NAME}`;
+    case "options-off": {
+      const { tsconfig, options } = unmeasured;
+      const check = qualifiedAddressOf({ ruleSet: unmeasured.ruleSet, address: unmeasured.check });
+      return `${kind} ${engine.name} ${reason} ${tsconfig}: ${check} needs ${options.join(" and ")} on in this file, so it did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers; turn ${options.length === 1 ? "it" : "them"} on, or take the check out of ${SETTINGS_FILE_NAME}`;
+    }
     case "tsconfig-invalid":
       return `${kind} ${engine.name} ${reason} ${unmeasured.tsconfig}: the type checker refused this file and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers`;
     case "program-failed":

@@ -20,7 +20,7 @@ describe("createTsconfigReader", () => {
     const config = createRepoPath("tsconfig.json");
     assert(config.outcome === "ok");
     const extending =
-      '{ "extends": "./tsconfig.base.json", "compilerOptions": { "noImplicitOverride": true }, "files": ["src/a.ts"], "references": [{ "path": "./packages/a" }, { "path": "./packages/gone" }] }';
+      '{ "extends": "./tsconfig.base.json", "compilerOptions": { "noImplicitOverride": true, "useUnknownInCatchVariables": false }, "files": ["src/a.ts"], "references": [{ "path": "./packages/a" }, { "path": "./packages/gone" }] }';
     const reader = createTsconfigReader({
       syntaxApi: loaded.value.syntaxApi,
       disk: textsDisk({
@@ -41,7 +41,9 @@ describe("createTsconfigReader", () => {
         configFilePath: "/repository/tsconfig.json",
         noImplicitOverride: true,
         strict: true,
+        useUnknownInCatchVariables: false,
       },
+      strictFamily: { strict: "on", useUnknownInCatchVariables: "off" },
       fileNames: ["/repository/src/a.ts"],
       wildcardFolders: [],
       listedIncludes: [],
@@ -70,6 +72,7 @@ describe("createTsconfigReader", () => {
 
     expect(tsconfig).toEqual({
       options: { configFilePath: "/repository/tsconfig.json" },
+      strictFamily: { strict: "on", useUnknownInCatchVariables: "on" },
       fileNames: [],
       wildcardFolders: ["/repository/src"],
       listedIncludes: ["src"],
@@ -89,6 +92,23 @@ describe("createTsconfigReader", () => {
       bases: [],
       references: [],
     });
+  });
+
+  it("reads strict as off where a tsconfig turns it off", () => {
+    assert(loaded.outcome === "ok");
+    const config = createRepoPath("tsconfig.json");
+    assert(config.outcome === "ok");
+    const reader = createTsconfigReader({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: textsDisk({
+        root: "/repository",
+        texts: { "tsconfig.json": '{ "compilerOptions": { "strict": false } }' },
+      }),
+    });
+
+    const { strictFamily } = reader.readTsconfig({ config: config.value, listing: "none" });
+
+    expect(strictFamily).toEqual({ strict: "off", useUnknownInCatchVariables: "off" });
   });
 
   it("lists an include's folder from the disk only for the disk listing", () => {

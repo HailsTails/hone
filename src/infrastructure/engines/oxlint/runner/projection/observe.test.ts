@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   FileReadResult,
   FileTextPort,
 } from "../../../../../application/ports/file-system/file-text-port.ts";
+import { createTeamRuleSet } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -11,7 +12,11 @@ import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
-import { NOTHING_TYPED, type RunTypedOxlint } from "../toolchain/typed-oxlint.ts";
+import {
+  NOTHING_TYPED,
+  type RunTypedOxlint,
+  type TypedObservation,
+} from "../toolchain/typed-oxlint.ts";
 import { observeProjection } from "./observe.ts";
 
 const PARAMETER_COUNT = "positional-parameters#parameter-count";
@@ -43,6 +48,24 @@ const NO_FLOATING_PROMISES = {
   id: "typescript/no-floating-promises",
   options: [],
 } as const;
+
+const NO_UNNECESSARY_CONDITION = {
+  kind: "typed",
+  id: "typescript/no-unnecessary-condition",
+  options: [],
+} as const;
+
+const GENERATED_CLIENT = {
+  files: ["src/gen/**"],
+  outsideParty: "a code generator",
+};
+
+const runTypedWithLoose =
+  (loose: TypedObservation["looselyTyped"][number]): RunTypedOxlint =>
+  () => ({
+    outcome: "ok",
+    value: { sites: [], unread: [], withoutTypes: [], looselyTyped: [loose] },
+  });
 
 const PROJECTION = repoPathSchema.parse("hone.oxlint.json");
 
@@ -377,6 +400,7 @@ describe("observeProjection", () => {
           sites: [{ ...site, file: VALUE }],
           unread: [loose],
           withoutTypes: [{ reason: "no-tsconfig", file: loose }],
+          looselyTyped: [],
         },
       }),
       configured: () => ({
@@ -414,6 +438,7 @@ describe("observeProjection", () => {
           sites: [],
           unread: [VALUE],
           withoutTypes: [{ reason: "no-tsconfig", file: VALUE }],
+          looselyTyped: [],
         },
       }),
       configured: () => ({
@@ -431,6 +456,171 @@ describe("observeProjection", () => {
         measured: [{ file: VALUE, check: PARAMETER_COUNT }],
         withoutTypes: [{ reason: "no-tsconfig", file: VALUE }],
       },
+    });
+  });
+
+  it("names a team's check for the files whose tsconfig leaves off an option it needs, and measures the rest", () => {
+    const strict = repoPathSchema.parse("strict/value.ts");
+    const tsconfig = repoPathSchema.parse("src/tsconfig.json");
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const condition = bindCheck({
+      ...FLOATING_PROMISE_CHECK,
+      ruleSet: acme,
+      address: "condition#one-way",
+      settings: { rule: NO_UNNECESSARY_CONDITION.id },
+    });
+
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [VALUE, strict] },
+      rules: [{ binding: condition, rule: NO_UNNECESSARY_CONDITION }],
+      runTyped: runTypedWithLoose({
+        rule: NO_UNNECESSARY_CONDITION.id,
+        tsconfig,
+        options: ["noUncheckedIndexedAccess"],
+        files: [VALUE],
+      }),
+      configured: () => ({
+        outcome: "ok",
+        value: { state: "included", linted: [VALUE, strict], sites: [], disables: [] },
+      }),
+    });
+
+    expect(observation).toStrictEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        state: "current",
+        file: PROJECTION,
+        measured: [{ file: strict, check: condition.address }],
+        withoutTypes: [
+          {
+            reason: "options-off",
+            check: condition.address,
+            tsconfig,
+            options: ["noUncheckedIndexedAccess"],
+            files: 1,
+          },
+        ],
+      },
+    });
+  });
+
+  it("counts for a loose tsconfig only the files the check judges", () => {
+    const client = repoPathSchema.parse("src/gen/client.ts");
+    const tsconfig = repoPathSchema.parse("src/tsconfig.json");
+    const binding = bindCheck({
+      ...FLOATING_PROMISE_CHECK,
+      settings: { rule: NO_UNNECESSARY_CONDITION.id },
+      conventions: ["generated"],
+      scope: "production",
+    });
+
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [VALUE, VALUE_TEST, client] },
+      generated: [GENERATED_CLIENT],
+      rules: [{ binding, rule: NO_UNNECESSARY_CONDITION }],
+      runTyped: runTypedWithLoose({
+        rule: NO_UNNECESSARY_CONDITION.id,
+        tsconfig,
+        options: ["strictNullChecks"],
+        files: [VALUE, VALUE_TEST, client],
+      }),
+      configured: () => ({
+        outcome: "ok",
+        value: { state: "included", linted: [VALUE, VALUE_TEST, client], sites: [], disables: [] },
+      }),
+    });
+
+    expect(observation).toStrictEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        state: "current",
+        file: PROJECTION,
+        inapplicable: [{ file: client, check: FLOATING_PROMISE }],
+        withoutTypes: [
+          {
+            reason: "options-off",
+            check: FLOATING_PROMISE,
+            tsconfig,
+            options: ["strictNullChecks"],
+            files: 1,
+          },
+        ],
+      },
+    });
+  });
+
+  it("names no tsconfig whose only files are generated, which the check doesn't judge", () => {
+    const client = repoPathSchema.parse("src/gen/client.ts");
+    const binding = bindCheck({
+      ...FLOATING_PROMISE_CHECK,
+      settings: { rule: NO_UNNECESSARY_CONDITION.id },
+      conventions: ["generated"],
+    });
+
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [client] },
+      generated: [GENERATED_CLIENT],
+      rules: [{ binding, rule: NO_UNNECESSARY_CONDITION }],
+      runTyped: runTypedWithLoose({
+        rule: NO_UNNECESSARY_CONDITION.id,
+        tsconfig: repoPathSchema.parse("src/gen/tsconfig.json"),
+        options: ["strictNullChecks"],
+        files: [client],
+      }),
+      configured: () => ({
+        outcome: "ok",
+        value: { state: "included", linted: [client], sites: [], disables: [] },
+      }),
+    });
+
+    expect(observation).toStrictEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        state: "current",
+        file: PROJECTION,
+        inapplicable: [{ file: client, check: FLOATING_PROMISE }],
+      },
+    });
+  });
+
+  it("doesn't look for a rule the projection leaves out in the team's configuration", () => {
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "included", linted: [VALUE], sites: [], disables: [] },
+    });
+
+    observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [VALUE] },
+      rules: [
+        {
+          binding: bindCheck({
+            ...FLOATING_PROMISE_CHECK,
+            settings: { rule: "typescript/no-unnecessary-condition" },
+          }),
+          rule: { kind: "typed", id: "typescript/no-unnecessary-condition", options: [] },
+        },
+        { binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS },
+      ],
+      configured,
+    });
+
+    expect(configured).toHaveBeenCalledExactlyOnceWith({
+      cli: "/oxlint",
+      disableConfiguration: REQUEST.disableConfiguration,
+      folder: REQUEST.repoRoot,
+      sources: [{ file: VALUE, fileName: "src/value.ts", source: "{}\n" }],
+      repoRoot: REQUEST.repoRoot,
+      config: ".oxlintrc.json",
+      projection: "hone.oxlint.json",
+      rules: [MAX_PARAMS],
     });
   });
 
@@ -533,6 +723,7 @@ describe("observeProjection", () => {
           sites: [{ ...site, spanText: "id: expect.any(String)" }],
           unread: [],
           withoutTypes: [],
+          looselyTyped: [],
         },
       }),
       configured: () => ({

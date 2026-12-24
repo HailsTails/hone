@@ -1,0 +1,27 @@
+{
+  "group": "Claimed or loose types",
+  "seen": "A condition whose type leaves it only one way to go: always true, always false, or a fallback for a value that can't be missing.",
+  "mayIndicate": [
+    {
+      "case": "gives-a-value-its-type",
+      "points": [
+        {
+          "rule": "declared-not-asserted"
+        }
+      ]
+    },
+    {
+      "case": "reads-data-from-outside",
+      "points": [
+        {
+          "principle": "no-leak-across-a-boundary"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the type of the value the condition reads, or in the condition itself",
+  "seenBy": ["types"],
+  "reports": "seen",
+  "recipes": ["fix-the-declaration-not-the-value"],
+  "correctUses": []
+}

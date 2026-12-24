@@ -8,6 +8,7 @@ import type {
 } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
@@ -273,6 +274,32 @@ describe("createUnmeasuredLine, for files whose types were not read", () => {
 
     expect(line).toMatch(
       /^types-not-read oxlint tsconfig-invalid web\/tsconfig\.json: .*"Option baseUrl is removed".*\b3 files\b/u,
+    );
+  });
+
+  it("names the tsconfig, a team's check and the options it needs, and how many files it left out", () => {
+    const tsconfig = createRepoPath("web/tsconfig.json");
+    assert(tsconfig.outcome === "ok");
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+
+    const line = createUnmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      problems: [],
+      unmeasured: {
+        kind: "types-not-read",
+        engine: { name: "oxlint" },
+        reason: "options-off",
+        check: "condition#one-way",
+        ruleSet: acme,
+        tsconfig: tsconfig.value,
+        options: ["strictNullChecks", "noUncheckedIndexedAccess"],
+        files: 3,
+      },
+    });
+
+    expect(line).toMatch(
+      /^types-not-read oxlint options-off web\/tsconfig\.json: acme\/condition#one-way .*\bstrictNullChecks\b.*\bnoUncheckedIndexedAccess\b.*\b3 files\b/u,
     );
   });
 

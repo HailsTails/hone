@@ -362,6 +362,42 @@ describe("createOxlintProjection", () => {
     });
   });
 
+  it("leaves out a rule that needs strictness options, which Oxlint can't check a file for, even in a file whose findings are answered", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [".oxlintrc.json", "hone.oxlint.json", "src/debt.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [config, projectionFile, debt] = paths.value;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file: projectionFile, files: [debt], unchecked: [] },
+      rules: [
+        {
+          rule: { kind: "typed", id: "typescript/no-unnecessary-condition", options: [] },
+          binding: { ...FLOATING_PROMISES_BINDING, edition: firstEdition.value },
+        },
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+        },
+      ],
+      answers: [{ ruleSet: TOOL_RULE_SET, symptom: "unhandled-promise", file: debt }],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [],
+    });
+
+    expect(projection.config).toEqual({
+      jsPlugins: [],
+      overrides: [{ files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/max-params": ["error"] } }],
+    });
+  });
+
   it("turns a rule whose reports Hone filters off in test files alone, where Oxlint can't filter them", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

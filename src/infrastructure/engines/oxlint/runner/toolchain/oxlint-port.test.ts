@@ -166,6 +166,20 @@ describe("runOxlint", () => {
     });
   });
 
+  it("lints a source with the entries of a list typed as maybe missing", async () => {
+    const source =
+      'export const first = (names: readonly string[]) => { const name = names[0]; return name ?? "Guest"; };';
+
+    const sites = await runOxlint({
+      cli,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
+      rules: [{ kind: "typed", id: "typescript/no-unnecessary-condition", options: [] }],
+      sources: [{ fileName: "src/first.ts", source }],
+    });
+
+    expect(sites).toEqual({ outcome: "ok", value: [] });
+  });
+
   it("refuses parser diagnostics", async () => {
     const sites = await runOxlint({
       cli,

@@ -31,7 +31,7 @@ import {
   type SuppressionCounts,
 } from "./bulk-suppressions.ts";
 import { mapDisabledChecks } from "./inline.ts";
-import type { ProjectionRule } from "./oxlint-projection.ts";
+import { listProjectedRules, type ProjectionRule } from "./oxlint-projection.ts";
 import type { PlannedProjection } from "./project.ts";
 import { createScopeFileName, createScopeFilePath } from "./scopes.ts";
 import { createTypeReach, type MapPairToTypeReach } from "./type-reach.ts";
@@ -136,6 +136,7 @@ const createSourceObservations = (request: {
   readonly sources: readonly ScopeSource[];
   readonly linted: ReadonlySet<string>;
   readonly unread: ReadonlySet<RepoPath>;
+  readonly looselyTyped: TypedObservation["looselyTyped"];
   readonly suppressions: SuppressionCounts;
   readonly location: RepoPath;
   readonly reachedRules: (file: RepoPath) => readonly ProjectionRule[];
@@ -160,7 +161,15 @@ const createSourceObservations = (request: {
           location: request.location,
         });
       } else if (typeReach === "generated") inapplicable.push({ file, check });
-      else if (typeReach === "reads-no-types" || !request.unread.has(file))
+      else if (
+        typeReach === "reads-no-types" ||
+        !(
+          request.unread.has(file) ||
+          request.looselyTyped.some(
+            ({ rule, files }) => rule === entry.rule.id && files.includes(file),
+          )
+        )
+      )
         measured.push({ file, check });
     });
   });
@@ -202,6 +211,35 @@ const createHits = (request: {
   });
 };
 
+const mapLooselyTypedToChecks = (request: {
+  readonly loose: TypedObservation["looselyTyped"][number];
+  readonly rules: readonly ProjectionRule[];
+  readonly reachedRules: (file: RepoPath) => readonly ProjectionRule[];
+  readonly mapPairToTypeReach: MapPairToTypeReach;
+}): readonly FilesWithoutTypes[] => {
+  const { rule, tsconfig, options, files } = request.loose;
+  return request.rules
+    .filter((entry) => entry.rule.id === rule)
+    .flatMap((entry): readonly FilesWithoutTypes[] => {
+      const missed = files.filter(
+        (file) =>
+          request.reachedRules(file).includes(entry) &&
+          request.mapPairToTypeReach({ entry, file }) === "reads-types",
+      );
+      return missed.length === 0
+        ? []
+        : [
+            {
+              reason: "options-off",
+              check: entry.binding.address,
+              tsconfig,
+              options,
+              files: missed.length,
+            },
+          ];
+    });
+};
+
 const mapScopeObservations = (
   request: ScopeRequest & {
     readonly sources: readonly ScopeSource[];
@@ -235,6 +273,7 @@ const mapScopeObservations = (
     ...request,
     linted: new Set(observed.linted),
     unread: new Set(typed.unread),
+    looselyTyped: typed.looselyTyped,
   });
   const sites = [
     ...observed.sites.map((site) => ({ ...site, file: sources[site.index].file })),
@@ -248,7 +287,10 @@ const mapScopeObservations = (
       hits: createHits({ sources, rules, sites, reachedRules }),
       measured,
       inapplicable,
-      withoutTypes: typed.withoutTypes,
+      withoutTypes: [
+        ...typed.withoutTypes,
+        ...typed.looselyTyped.flatMap((loose) => mapLooselyTypedToChecks({ ...request, loose })),
+      ],
       nativeExceptions: [
         ...disables.flatMap(({ file, line, text }) =>
           mapDisabledChecks({ file, line, text, rules: reachedRules(file) }),
@@ -364,7 +406,7 @@ const observeIncluded = (
     repoRoot: request.repoRoot,
     config: config.slice(config.lastIndexOf("/") + 1),
     projection: scope.file.slice(scope.file.lastIndexOf("/") + 1),
-    rules: rules.map(({ rule }) => rule),
+    rules: listProjectedRules(rules).map(({ rule }) => rule),
   });
   if (observed.outcome === "failed") return observed;
   if (observed.value.state === "not-included") {

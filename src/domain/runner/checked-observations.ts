@@ -11,6 +11,7 @@ import type {
   CheckMeasurement,
   CheckNativeException,
 } from "./check-observations.ts";
+import type { BoundFilesWithoutTypes, FilesWithoutTypes } from "./checks-run-report.ts";
 import { type RunnerFailure, runnerInvalidOutput } from "./runner-failure.ts";
 
 type CheckObservations = {
@@ -18,6 +19,7 @@ type CheckObservations = {
   readonly measured: readonly CheckMeasurement[];
   readonly inapplicable: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
+  readonly withoutTypes?: readonly FilesWithoutTypes[];
 };
 
 type ObservationRequest = {
@@ -35,6 +37,7 @@ type BoundObservations = {
   readonly measured: readonly BoundCheckMeasurement[];
   readonly inapplicable: readonly BoundCheckMeasurement[];
   readonly nativeExceptions: readonly BoundCheckException[];
+  readonly withoutTypes?: readonly BoundFilesWithoutTypes[];
 };
 
 const bindFileObservations = <Observation extends CheckMeasurement>(
@@ -67,6 +70,19 @@ const bindException = (
     : { outcome: "ok", value: { ...exception, ruleSet: binding.ruleSet } };
 };
 
+const bindFilesWithoutTypes = (
+  request: Pick<RequestedChecks, "checks"> & { readonly unread: FilesWithoutTypes },
+): Result<BoundFilesWithoutTypes, RunnerFailure> => {
+  const { unread } = request;
+  if (unread.reason !== "options-off") return { outcome: "ok", value: unread };
+  const binding = request.checks.get(unread.check);
+  return binding === undefined
+    ? runnerInvalidOutput({
+        detail: `a tsconfig with options off names ${unread.check}, which the request did not hold`,
+      })
+    : { outcome: "ok", value: { ...unread, ruleSet: binding.ruleSet } };
+};
+
 export const checkedObservations = (request: {
   readonly requested: ObservationRequest;
   readonly report: CheckObservations;
@@ -95,8 +111,14 @@ export const checkedObservations = (request: {
       listedOutcome({ outcome: bindException({ checks, exception }) }),
     ),
   });
-  return nativeExceptions.outcome === "failed"
-    ? nativeExceptions
+  if (nativeExceptions.outcome === "failed") return nativeExceptions;
+  const withoutTypes = gatheredOutcomes({
+    outcomes: (report.withoutTypes ?? []).map((unread) =>
+      listedOutcome({ outcome: bindFilesWithoutTypes({ checks, unread }) }),
+    ),
+  });
+  return withoutTypes.outcome === "failed"
+    ? withoutTypes
     : {
         outcome: "ok",
         value: {
@@ -104,6 +126,7 @@ export const checkedObservations = (request: {
           measured: measured.value,
           inapplicable: inapplicable.value,
           nativeExceptions: nativeExceptions.value,
+          ...(report.withoutTypes === undefined ? {} : { withoutTypes: withoutTypes.value }),
         },
       };
 };

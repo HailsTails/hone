@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "conventions": ["generated"],
+  "settings": {
+    "rule": "typescript/no-unnecessary-condition",
+    "options": [
+      {
+        "allowConstantLoopConditions": "only-allowed-literals"
+      }
+    ]
+  }
+}

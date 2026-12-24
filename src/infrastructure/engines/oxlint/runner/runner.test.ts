@@ -603,7 +603,10 @@ describe("createOxlintRunner", () => {
       .mockReturnValue({ outcome: "ok", value: "/oxlint" });
     const loadTyped = vi.fn<LoadTypedOxlint>().mockResolvedValue({
       outcome: "ok",
-      value: () => ({ outcome: "ok", value: { sites: [], unread: [file], withoutTypes: [] } }),
+      value: () => ({
+        outcome: "ok",
+        value: { sites: [], unread: [file], withoutTypes: [], looselyTyped: [] },
+      }),
     });
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -718,9 +721,10 @@ describe("createOxlintRunner", () => {
     assert(projection !== undefined);
     assert(projection.kind === "write");
     const withoutTypes = [{ reason: "no-tsconfig", file }] as const;
+    const typed = { sites: [], unread: [file], withoutTypes, looselyTyped: [] };
     const loadTyped = vi.fn<LoadTypedOxlint>().mockResolvedValue({
       outcome: "ok",
-      value: () => ({ outcome: "ok", value: { sites: [], unread: [file], withoutTypes } }),
+      value: () => ({ outcome: "ok", value: typed }),
     });
     const read = vi
       .fn<FileTextPort["read"]>()

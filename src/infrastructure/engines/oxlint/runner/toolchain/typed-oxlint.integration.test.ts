@@ -91,6 +91,7 @@ describe("loadTypedOxlint, under real Oxlint and tsgolint", () => {
         sites: [{ ...site, file: covered, rule: ASSIGNED_ANY.id }],
         unread: [uncovered],
         withoutTypes: [{ reason: "no-tsconfig", file: uncovered }],
+        looselyTyped: [],
       },
     });
   });
@@ -134,6 +135,7 @@ describe("loadTypedOxlint, under real Oxlint and tsgolint", () => {
             files: 1,
           },
         ],
+        looselyTyped: [],
       },
     });
   });
