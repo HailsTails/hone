@@ -1,5 +1,5 @@
 import type { ProjectionFailure } from "../../../domain/report/projection-failure.ts";
-import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
+import { projectionMissingLine, projectionProblemLine } from "../projection-lines.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const PROJECTION_FAILURE_FIELDS: FailureFieldsTable<ProjectionFailure, object> = {

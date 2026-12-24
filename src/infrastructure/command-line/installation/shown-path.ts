@@ -110,7 +110,7 @@ const mapEngineFailureToShown = (
   };
 };
 
-export const mapFailureToShown = (
+export const mapFailureToShownFailure = (
   request: ShownRequest & { readonly failure: LoadFailure },
 ): LoadFailure => {
   const { failure } = request;

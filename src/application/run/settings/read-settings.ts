@@ -74,7 +74,7 @@ const ruleSetsListed = (request: {
   );
 };
 
-const cataloguesHeld = (
+const readHeldCatalogues = (
   request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
   const held = everyOk({
@@ -242,7 +242,7 @@ const bindNamedSettings = (
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
+  const held = readHeldCatalogues({ sources: request.sources, file, catalogue: request.catalogue });
   if (held.outcome === "failed") return held;
   const ruleSets = createRuleSetsInEffect({ tool: request.catalogue, listed: held.value });
   if (ruleSets.outcome === "failed") return ruleSets;
