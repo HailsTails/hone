@@ -156,7 +156,7 @@ const readMeasured = async (request: {
     ? request.measure(measuring.value)
     : {
         outcome: "failed",
-        error: { context: "shared", failure: measuring.error },
+        error: { context: "measurement", failure: measuring.error },
       };
 };
 
@@ -214,5 +214,5 @@ export const decodeMeasuredRuns = (request: EndedMeasurement): MeasuredRuns => {
   const reply = decodeReply(request);
   return reply.outcome === "ok"
     ? mapReplyToRuns(reply.value)
-    : { outcome: "failed", error: { context: "shared", failure: reply.error } };
+    : { outcome: "failed", error: { context: "measurement", failure: reply.error } };
 };

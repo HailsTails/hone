@@ -5,7 +5,9 @@ import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
 import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";
 import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
+import { mapFailureToFields } from "./failure-fields-table.ts";
 import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
+import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 import { mapProjectionFailureToFields } from "./projection-failure-fields.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 import { mapRepositoryFailureToFields } from "./repository-failure-fields.ts";
@@ -43,6 +45,8 @@ const CONTEXT_FIELDS: ContextFields = {
   catalogue: ({ failure, upgradeCommand }) =>
     mapCatalogueFailureToFields({ failure: failure.failure, upgradeCommand }),
   projection: ({ failure }) => mapProjectionFailureToFields({ failure: failure.failure }),
+  measurement: ({ failure }) =>
+    mapFailureToFields({ table: MEASUREMENT_FAULT_FIELDS, wording: { failure: failure.failure } }),
   shared: ({ failure }) => mapSharedLoadFailureToFields({ failure: failure.failure }),
 };
 
