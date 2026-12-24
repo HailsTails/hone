@@ -1,12 +1,47 @@
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { SETTINGS_FILE_NAME } from "../../src/domain/settings/settings-file.ts";
+import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapDocumentToSettingsFile } from "../../src/infrastructure/hone-config-file/settings-file.ts";
 import type { SampleSettingsPort } from "./sample-settings-port.ts";
 
 export const createSampleSettingsPort = (options: {
   readonly fileText: Pick<FileTextPort, "read" | "write">;
   readonly path: Pick<PathPort, "join">;
 }): SampleSettingsPort => ({
+  read: (request) => {
+    const source = options.path.join({ segments: [request.honeRoot, request.settings] });
+    const text = options.fileText.read({ path: source });
+    if (text.outcome === "failed") {
+      return {
+        outcome: "failed",
+        error: { kind: "sample-settings-unread", path: source, detail: text.error.detail },
+      };
+    }
+    const document = parsedJson({ text: text.value });
+    if (document.outcome === "failed") {
+      return {
+        outcome: "failed",
+        error: {
+          kind: "sample-settings-refused",
+          path: source,
+          fault: { kind: "malformed", detail: document.error },
+        },
+      };
+    }
+    const file = mapDocumentToSettingsFile({ document: document.value });
+    return file.outcome === "failed"
+      ? {
+          outcome: "failed",
+          error: { kind: "sample-settings-refused", path: source, fault: file.error },
+        }
+      : {
+          outcome: "ok",
+          value: file.value.checks.flatMap(({ state }) =>
+            state.state === "run" ? [state.engine] : [],
+          ),
+        };
+  },
   write: (request) => {
     const source = options.path.join({ segments: [request.honeRoot, request.settings] });
     const text = options.fileText.read({ path: source });
