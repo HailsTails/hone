@@ -24,9 +24,15 @@ describe("readFilesNotInGit", () => {
 
     const files = readFilesNotInGit({
       git: {
-        pathsNotInGit: vi
-          .fn<GitPort["pathsNotInGit"]>()
-          .mockReturnValue({ outcome: "ok", value: [a, notes, distB, orderFixture] }),
+        entriesNotInGit: vi.fn<GitPort["entriesNotInGit"]>().mockReturnValue({
+          outcome: "ok",
+          value: [
+            { kind: "file", path: a },
+            { kind: "file", path: notes },
+            { kind: "file", path: distB },
+            { kind: "file", path: orderFixture },
+          ],
+        }),
       },
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts") },
@@ -54,9 +60,15 @@ describe("readFilesNotInGit", () => {
 
     const files = readFilesNotInGit({
       git: {
-        pathsNotInGit: vi
-          .fn<GitPort["pathsNotInGit"]>()
-          .mockReturnValue({ outcome: "ok", value: [a, newConfig, newX, webY] }),
+        entriesNotInGit: vi.fn<GitPort["entriesNotInGit"]>().mockReturnValue({
+          outcome: "ok",
+          value: [
+            { kind: "file", path: a },
+            { kind: "file", path: newConfig },
+            { kind: "file", path: newX },
+            { kind: "file", path: webY },
+          ],
+        }),
       },
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts") },
@@ -78,9 +90,9 @@ describe("readFilesNotInGit", () => {
 
     const files = readFilesNotInGit({
       git: {
-        pathsNotInGit: vi
-          .fn<GitPort["pathsNotInGit"]>()
-          .mockReturnValue({ outcome: "ok", value: [link.value] }),
+        entriesNotInGit: vi
+          .fn<GitPort["entriesNotInGit"]>()
+          .mockReturnValue({ outcome: "ok", value: [{ kind: "file", path: link.value }] }),
       },
       fileText: { exists },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/link.ts") },
@@ -94,6 +106,39 @@ describe("readFilesNotInGit", () => {
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/src/link.ts" });
   });
 
+  it("lists each name Hone can't hold as a path after the files, whatever the settings leave out", () => {
+    const repo = createAbsoluteRoot("/repo");
+    assert(repo.outcome === "ok");
+    const paths = { a: "src/a.ts", vendor: "vendor" };
+    assert(areRepoPaths(paths));
+    const { a, vendor } = paths;
+
+    const files = readFilesNotInGit({
+      git: {
+        entriesNotInGit: vi.fn<GitPort["entriesNotInGit"]>().mockReturnValue({
+          outcome: "ok",
+          value: [
+            { kind: "unheld", name: "vendor/clone/" },
+            { kind: "file", path: a },
+            { kind: "unheld", name: "Icon\r" },
+          ],
+        }),
+      },
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
+      path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts") },
+      repoRoot: repo.value,
+      excluded: [vendor],
+      fixtures: [],
+      nestedRepositories: [vendor],
+    });
+
+    expect(files).toEqual([
+      { kind: "file", path: "src/a.ts" },
+      { kind: "unheld", name: "vendor/clone/" },
+      { kind: "unheld", name: "Icon\r" },
+    ]);
+  });
+
   it("gives git's failure as an entry of its own when git cannot list the files", () => {
     const repo = createAbsoluteRoot("/repo");
     assert(repo.outcome === "ok");
@@ -105,8 +150,8 @@ describe("readFilesNotInGit", () => {
 
     const files = readFilesNotInGit({
       git: {
-        pathsNotInGit: vi
-          .fn<GitPort["pathsNotInGit"]>()
+        entriesNotInGit: vi
+          .fn<GitPort["entriesNotInGit"]>()
           .mockReturnValue({ outcome: "failed", error: failure }),
       },
       fileText: { exists: vi.fn<FileTextPort["exists"]>() },

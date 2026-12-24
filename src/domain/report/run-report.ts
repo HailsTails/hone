@@ -19,6 +19,7 @@ import type {
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
+import type { EntryNotInGit } from "../repository/entry-not-in-git.ts";
 import type { FixtureFolder } from "../repository/fixture-files.ts";
 import type { GitFailure } from "../repository/git-failure.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
@@ -117,7 +118,7 @@ export type StaleEntry =
   | { readonly kind: "unreported-binding"; readonly unreported: EditionedUnreportedBinding };
 
 export type FileNotInGit =
-  | { readonly kind: "file"; readonly path: RepoPath }
+  | EntryNotInGit
   | { readonly kind: "unlisted"; readonly failure: GitFailure };
 
 export type RunReportSections = {

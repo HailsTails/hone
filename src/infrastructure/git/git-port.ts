@@ -17,6 +17,7 @@ import type {
 } from "../../application/ports/git-port.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
+import type { EntryNotInGit } from "../../domain/repository/entry-not-in-git.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type {
   AddedLine,
@@ -27,7 +28,6 @@ import type { MergeBaseFailure } from "../../domain/repository/merge-base-failur
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import {
@@ -216,14 +216,25 @@ type GitContext = {
 
 const UNTRACKED_FILES: readonly string[] = ["ls-files", "--others", "--exclude-standard", "-z"];
 
-const readPathsNotInGit = (request: GitContext): Result<readonly RepoPath[], GitFailure> => {
+const mapNameToEntryNotInGit = (request: { readonly name: string }): EntryNotInGit => {
+  const path = repoPathSchema.safeParse(request.name);
+  return path.success ? { kind: "file", path: path.data } : { kind: "unheld", name: request.name };
+};
+
+const readEntriesNotInGit = (request: GitContext): Result<readonly EntryNotInGit[], GitFailure> => {
   const output = runGitForOutput({
     ...request,
     gitArguments: UNTRACKED_FILES,
   });
   return output.outcome === "failed"
     ? output
-    : { outcome: "ok", value: output.value.stdout.split("\0").filter(isRepoPath) };
+    : {
+        outcome: "ok",
+        value: output.value.stdout
+          .split("\0")
+          .filter((name) => name.length > 0)
+          .map((name) => mapNameToEntryNotInGit({ name })),
+      };
 };
 
 const readChangedPaths = (
@@ -250,16 +261,16 @@ const readChangedPaths = (
   if (uncommitted.outcome === "failed") {
     return uncommitted;
   }
-  const untracked = gitPaths({
-    ...request,
-    gitArguments: UNTRACKED_FILES,
-  });
+  const untracked = readEntriesNotInGit(request);
   if (untracked.outcome === "failed") {
     return untracked;
   }
+  const untrackedPaths = untracked.value.flatMap((entry) =>
+    entry.kind === "file" ? [entry.path] : [],
+  );
   return {
     outcome: "ok",
-    value: [...new Set([...committed.value, ...uncommitted.value, ...untracked.value])],
+    value: [...new Set([...committed.value, ...uncommitted.value, ...untrackedPaths])],
   };
 };
 
@@ -511,8 +522,8 @@ export const createGitPort = (options: {
         repoRoot: request.repoRoot,
         gitArguments: ["ls-files", "-z"],
       }),
-    pathsNotInGit: (request) =>
-      readPathsNotInGit({ ...request, spawn: options.spawn, environment }),
+    entriesNotInGit: (request) =>
+      readEntriesNotInGit({ ...request, spawn: options.spawn, environment }),
     changedSince: (request) => readChangedPaths({ ...request, spawn: options.spawn, environment }),
     textInBase: (request) => readFileTextInBase({ ...request, spawn: options.spawn, environment }),
     renamedSince: (request) => readRenamedPaths({ ...request, spawn: options.spawn, environment }),

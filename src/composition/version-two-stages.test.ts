@@ -327,7 +327,7 @@ const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
 
 const createGitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
   trackedPaths: request.tracked,
-  pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+  entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({ outcome: "ok", value: [] }),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi
@@ -940,9 +940,16 @@ describe("createVersionTwoStages", () => {
     } = paths;
     const git: GitPort = {
       ...createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() }),
-      pathsNotInGit: vi.fn<GitPort["pathsNotInGit"]>().mockReturnValue({
+      entriesNotInGit: vi.fn<GitPort["entriesNotInGit"]>().mockReturnValue({
         outcome: "ok",
-        value: [newFile, distFile, orderFixture, webFile, projection],
+        value: [
+          { kind: "file", path: newFile },
+          { kind: "file", path: distFile },
+          { kind: "file", path: orderFixture },
+          { kind: "file", path: webFile },
+          { kind: "file", path: projection },
+          { kind: "unheld", name: "vendor/clone/" },
+        ],
       }),
     };
     const settings: NamedSettingsReading = {
@@ -960,7 +967,10 @@ describe("createVersionTwoStages", () => {
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     }).notInGit({ settings, nestedRepositories: [web], projectionOutputs: [projection] });
 
-    expect(notInGit).toEqual([{ kind: "file", path: "src/new.ts" }]);
+    expect(notInGit).toEqual([
+      { kind: "file", path: "src/new.ts" },
+      { kind: "unheld", name: "vendor/clone/" },
+    ]);
   });
 
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
