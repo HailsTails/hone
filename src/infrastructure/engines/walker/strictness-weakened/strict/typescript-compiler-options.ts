@@ -1,5 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
+import { GLOB_WILDCARD } from "../../../../../domain/settings/generated.ts";
 import {
   createTsconfigReader,
   type Tsconfig,
@@ -25,8 +26,6 @@ const FILE_LIST_DIAGNOSTICS: readonly number[] = [18002, 18003];
 const STRICT_FAMILY: readonly StrictOption[] = ["strict", "useUnknownInCatchVariables"];
 
 type Paths = { readonly root: string };
-
-const WILDCARD = /[*?]/;
 
 const shownPath = (request: Paths & { readonly path: string }): string =>
   request.path.startsWith(`${request.root}/`)
@@ -154,7 +153,7 @@ const mapTsconfigToCompiledFiles = (request: { readonly tsconfig: Tsconfig }): "
   const { fileNames, wildcardFolders, listedIncludes } = request.tsconfig;
   if (fileNames.length > 0) return "some";
   if (wildcardFolders.length > 0) return "some";
-  return listedIncludes.some((include) => !WILDCARD.test(include)) ? "some" : "none";
+  return listedIncludes.some((include) => !GLOB_WILDCARD.test(include)) ? "some" : "none";
 };
 
 const mapTsconfigToResolvedConfig = (
