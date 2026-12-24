@@ -4,13 +4,7 @@ import type {
   RunLoadFailure,
   SharedLoadFailure,
 } from "../../../../domain/report/run-load-failure.ts";
-import type {
-  MissingProjection,
-  RunProjectionProblem,
-} from "../../../../domain/report/run-report.ts";
 import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
-import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
@@ -18,38 +12,14 @@ import { catalogueFailureSchema } from "./catalogue-failure-schema.ts";
 import { commandLineFailureSchema } from "./command-line-failure-schema.ts";
 import { contentFileFailureSchema } from "./content-file-failure-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
+import { projectionFailureSchema } from "./projection-failure-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { repositoryFailureSchema } from "./repository-failure-schema.ts";
 import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
 import { settingsRefusalSchema } from "./settings-refusal-schema.ts";
 
-const engineSchema = z.strictObject({ name: engineIdSchema });
-
-const projectionProblemSchema = z.union([
-  z.strictObject({
-    scope: z.literal("projection"),
-    engine: engineSchema,
-    state: z.literal("out-of-date"),
-    file: repoPathSchema,
-  }),
-  z.strictObject({
-    scope: z.literal("file"),
-    engine: engineSchema,
-    state: z.literal("left-over"),
-    file: repoPathSchema,
-  }),
-  createChecksSliceProblemSchema({ scope: z.literal("slice"), engine: engineSchema }),
-  z.strictObject({
-    kind: z.literal("engine-not-run"),
-    engine: engineSchema,
-    projection: z.literal("missing"),
-    file: repoPathSchema,
-  }),
-]);
-
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   ...measurementFaultSchema.options,
-  z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),
   z.strictObject({
     kind: z.literal("mechanism-not-allowed"),
     address: z.string(),
@@ -59,11 +29,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     kind: z.literal("piece-missing"),
     address: z.string(),
     mechanism: engineIdSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("projection-stale"),
-    problem: projectionProblemSchema,
-    projectCommand: z.string(),
   }),
 ]);
 
@@ -75,15 +40,11 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("repository"), failure: repositoryFailureSchema }),
   z.strictObject({ context: z.literal("command-line"), failure: commandLineFailureSchema }),
   z.strictObject({ context: z.literal("files"), failure: contentFileFailureSchema }),
+  z.strictObject({ context: z.literal("projection"), failure: projectionFailureSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
 ]);
-
-export const isProjectionProblemSchemaEqual: Equal<
-  DeepReadonlyKeepingTuples<z.output<typeof projectionProblemSchema>>,
-  RunProjectionProblem | MissingProjection
-> = true;
 
 export const isSharedLoadFailureSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof sharedLoadFailureSchema>>,

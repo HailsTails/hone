@@ -74,7 +74,7 @@ const removeFile = (request: {
     ? {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "projection",
           failure: { kind: "file-unremovable", file, detail: removed.error.detail },
         },
       }
