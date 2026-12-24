@@ -126,6 +126,8 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(shipped.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER_TEXT);
     assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const source = createSource({ recordsFolder: recordsFolder.value });
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
@@ -142,7 +144,10 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(head.outcome === "ok", "git reads HEAD as a commit");
 
     const reading = readHoneRecords({
-      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      recordsReader: createRecordsReader({
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+      }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
@@ -165,6 +170,8 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(shipped.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER_TEXT);
     assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const source = createSource({ recordsFolder: recordsFolder.value });
     const reworded =
       '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"Reworded since the base.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';
@@ -184,7 +191,10 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(head.outcome === "ok", "git reads HEAD as a commit");
 
     const reading = readHoneRecords({
-      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      recordsReader: createRecordsReader({
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+      }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),

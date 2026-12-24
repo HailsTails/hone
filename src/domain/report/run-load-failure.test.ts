@@ -215,18 +215,24 @@ describe("createRunLoadFailure, a failure the command line owns", () => {
         failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
       },
     },
-    {
-      name: "a command not ready yet",
-      source: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
-      failure: {
-        context: "command-line",
-        failure: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
-      },
-    },
   ])("tags $name as the command line's", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);
+  });
+
+  it("tags a command not ready yet as the command line's", () => {
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const source: RunLoadFailureSource = {
+      kind: "not-ready-yet",
+      what: { thing: "command", command: "prune-debt" },
+      settingsFile: settingsFile.value,
+    };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({ context: "command-line", failure: source });
   });
 });
 
@@ -313,13 +319,23 @@ describe("createRunLoadFailure, a failure the repository owns", () => {
   it("tags an untracked config root as the repository's", () => {
     const goneFolder = createRepoPath("packages/gone");
     assert(goneFolder.outcome === "ok");
-    const source: RunLoadFailureSource = { kind: "config-root-untracked", root: goneFolder.value };
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const source: RunLoadFailureSource = {
+      kind: "config-root-untracked",
+      root: goneFolder.value,
+      settingsFile: settingsFile.value,
+    };
 
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual({
       context: "repository",
-      failure: { kind: "config-root-untracked", root: goneFolder.value },
+      failure: {
+        kind: "config-root-untracked",
+        root: goneFolder.value,
+        settingsFile: settingsFile.value,
+      },
     });
   });
 });

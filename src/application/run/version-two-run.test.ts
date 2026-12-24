@@ -1567,9 +1567,15 @@ describe("runVersionTwo", () => {
     assert(firstEdition.outcome === "ok");
     const webRoot = createRepoPath("packages/web");
     assert(webRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const untracked: RunLoadFailure = {
       context: "repository",
-      failure: { kind: "config-root-untracked", root: webRoot.value },
+      failure: {
+        kind: "config-root-untracked",
+        root: webRoot.value,
+        settingsFile: settingsFile.value,
+      },
     };
     const stages = createStubStages({
       edition: firstEdition.value,

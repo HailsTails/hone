@@ -1,6 +1,7 @@
 import type { Subcommand } from "../domain/command-line/command-options.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
 import { createUpgradeRemedy } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
@@ -113,13 +114,17 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
   });
 
 export const createNotReadyCommand =
-  (request: { readonly command: Subcommand }): CommandHandler =>
+  (request: { readonly command: Subcommand; readonly settingsFile: RepoPath }): CommandHandler =>
   (command) =>
     printRunLoadFailure({
       command,
       upgradeCommand: undefined,
       failure: {
         context: "command-line",
-        failure: { kind: "not-ready-yet", what: { thing: "command", command: request.command } },
+        failure: {
+          kind: "not-ready-yet",
+          what: { thing: "command", command: request.command },
+          settingsFile: request.settingsFile,
+        },
       },
     });
