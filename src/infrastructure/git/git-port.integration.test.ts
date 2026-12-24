@@ -9,6 +9,7 @@ import {
 } from "../node/file-system/file-system-port.ts";
 import { createTemporaryDirectoryOutside } from "../node/file-system/temporary-directory-port.ts";
 import {
+  createDefaultGitChangeHistoryPort,
   createDefaultGitCommitPort,
   createDefaultGitExecutionPort,
   createDefaultGitPort,
@@ -167,9 +168,38 @@ describe("createDefaultGitPort over a package folder below the git root", () => 
       since: base.value,
     });
 
+    fileText.write({
+      path: `${root}/pkg/moved.ts`,
+      text: "export const old = 1;\nexport const added = 4;\nexport const stays = 2;\nexport const same = 3;\nexport const last = 5;\n",
+    });
+    git.run({ arguments: ["-C", root, "add", "-A"] });
+    git.run({ arguments: ["-C", root, ...IDENTITY, "commit", "-q", "-m", "move and edit"] });
+    const repoRoot = absolutePathSchema.parse(`${root}/pkg`);
+    git.run({ arguments: ["-C", root, "config", "diff.interHunkContext", "10"] });
+    const history = createDefaultGitChangeHistoryPort();
+
+    const commits = history.readCommits({ repoRoot });
+
+    assert(commits.outcome === "ok");
+    const [move] = commits.value;
+    assert(move !== undefined);
+    const [change] = move.changes;
+    assert(change !== undefined);
+
+    const added = history.readAddedLines({ repoRoot, commit: move.commit, change });
+
     expect(renamed).toEqual({
       outcome: "ok",
       value: new Map([["moved.ts", { basePath: "old.ts", content: "unchanged" }]]),
+    });
+
+    expect(move.changes).toEqual([{ kind: "renamed", from: "old.ts", to: "moved.ts" }]);
+    expect(added).toEqual({
+      outcome: "ok",
+      value: [
+        { line: 2, text: "export const added = 4;" },
+        { line: 5, text: "export const last = 5;" },
+      ],
     });
   });
 });
