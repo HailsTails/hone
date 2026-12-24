@@ -20,7 +20,6 @@ export type VersionOneFailureSource = Extract<
       | "judgement-clause-listed"
       | "duplicate-clause"
       | "runner-missing"
-      | "runner-invalid"
       | "runner-failed";
   }
 >;
@@ -53,11 +52,6 @@ export const mapVersionOneSourceToFailure = (request: {
       };
     case "runner-missing":
       return { context: "engines", failure: { kind: "engine-missing", engine: source.mechanism } };
-    case "runner-invalid":
-      return {
-        context: "engines",
-        failure: { kind: "engine-invalid", engine: source.mechanism, fault: source.fault },
-      };
     case "runner-failed":
       return {
         context: "engines",

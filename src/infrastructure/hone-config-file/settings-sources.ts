@@ -99,7 +99,7 @@ export const createCheckPieceSource =
       }),
     });
     if (options.fileText.exists({ path: runnerPath }) === "absent") {
-      return failed({ kind: "runner-missing", mechanism: request.mechanism });
+      return failed({ kind: "engine-missing", engine: request.mechanism });
     }
     const piece = readNamedPiece({
       ...options,

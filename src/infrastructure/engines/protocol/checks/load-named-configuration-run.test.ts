@@ -190,8 +190,8 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
+        kind: "engine-failed",
+        engine: "oxlint",
         failures: [
           {
             kind: "team-config-unloadable",
@@ -232,8 +232,8 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -271,8 +271,8 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "eslint",
+        kind: "engine-invalid",
+        engine: "eslint",
         fault: {
           kind: "module-refused",
           fields: [
@@ -317,8 +317,8 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -350,8 +350,8 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "oxlint",
+        kind: "engine-invalid",
+        engine: "oxlint",
         fault: {
           kind: "module-unloadable",
           path: "/install/src/infrastructure/engines/eslint/runner/runner.ts",

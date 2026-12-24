@@ -94,6 +94,22 @@ const mapRunnerFailureToShown = (
   }
 };
 
+const mapEngineFailureToShown = (
+  request: ShownRequest & {
+    readonly failure: Extract<LoadFailure, { readonly kind: "runner-failed" | "engine-failed" }>;
+  },
+): LoadFailure => {
+  const { failure } = request;
+  const [first, ...rest] = failure.failures;
+  return {
+    ...failure,
+    failures: [
+      mapRunnerFailureToShown({ ...request, failure: first }),
+      ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
+    ],
+  };
+};
+
 export const mapFailureToShown = (
   request: ShownRequest & { readonly failure: LoadFailure },
 ): LoadFailure => {
@@ -116,16 +132,9 @@ export const mapFailureToShown = (
         path: shownPathOf({ ...request, target: failure.path }),
         folder: shownPathOf({ ...request, target: failure.folder }),
       };
-    case "runner-failed": {
-      const [first, ...rest] = failure.failures;
-      return {
-        ...failure,
-        failures: [
-          mapRunnerFailureToShown({ ...request, failure: first }),
-          ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
-        ],
-      };
-    }
+    case "runner-failed":
+    case "engine-failed":
+      return mapEngineFailureToShown({ ...request, failure });
     case "arguments-invalid":
     case "install-root-unresolvable":
     case "reserved-rule-set-name":
@@ -139,7 +148,8 @@ export const mapFailureToShown = (
     case "judgement-clause-listed":
     case "mechanism-not-allowed":
     case "runner-missing":
-    case "runner-invalid":
+    case "engine-missing":
+    case "engine-invalid":
     case "piece-missing":
     case "git-failed":
     case "config-root-untracked":

@@ -186,7 +186,7 @@ describe("createCheckPieceSource", () => {
 
     expect(piece).toEqual({
       outcome: "failed",
-      error: { kind: "runner-missing", mechanism: "walker" },
+      error: { kind: "engine-missing", engine: "walker" },
     });
     expect(read).not.toHaveBeenCalled();
   });

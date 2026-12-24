@@ -4,7 +4,11 @@ import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
 import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";
-import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
+import {
+  type EachEngineFailure,
+  mapEngineFailureToEachFailure,
+  mapEngineFailureToFields,
+} from "./engine-failure-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
 import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
@@ -63,17 +67,10 @@ type EachRunLoadFailures = readonly [EachRunLoadFailure, ...EachRunLoadFailure[]
 
 const mapRunLoadFailureToEachFailure = (failure: RunLoadFailure): EachRunLoadFailures => {
   if (failure.context !== "engines") return [failure];
-  if (failure.failure.kind !== "engine-failed") {
-    return [{ context: "engines", failure: failure.failure }];
-  }
-  const { failures, ...engine } = failure.failure;
-  const [first, ...rest] = failures;
+  const [first, ...rest] = mapEngineFailureToEachFailure(failure.failure);
   return [
-    { context: "engines", failure: { ...engine, failure: first } },
-    ...rest.map((each): EachRunLoadFailure => ({
-      context: "engines",
-      failure: { ...engine, failure: each },
-    })),
+    { context: "engines", failure: first },
+    ...rest.map((each): EachRunLoadFailure => ({ context: "engines", failure: each })),
   ];
 };
 
