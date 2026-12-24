@@ -140,7 +140,12 @@ const createFileLists = (request: {
       mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).flatMap(({ specifier }) => {
         const target =
           specifier.site === "literal"
-            ? mapImportToRepoPath({ importer: file, specifier: specifier.text, files })
+            ? mapImportToRepoPath({
+                importer: file,
+                specifier: specifier.text,
+                files,
+                reach: { reach: "relative" },
+              })
             : undefined;
         return target === undefined ? [] : [target];
       }),
