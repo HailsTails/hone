@@ -100,6 +100,7 @@ describe("mapReportToPrunableRecords", () => {
           kind: "record",
           record: {
             reason: "miscounted",
+            measured: "every-check",
             place: { file: debtFile.value, index: 0 },
             debt: { ...HELD_DEBT, file: orderFile.value, findings: 3 },
             recorded: 3,

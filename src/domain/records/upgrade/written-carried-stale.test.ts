@@ -158,6 +158,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
     const stale: readonly StaleRecord[] = [
       {
         reason: "miscounted",
+        measured: "every-check",
         place: { file: written.value, index: 0 },
         debt: {
           kind: "debt",

@@ -503,7 +503,10 @@ const UNMEASURED: TouchedSet = {
   base: { state: "git-failed", revision: "origin/main", gitMessage: "bad revision" },
 };
 
-const MISCOUNTED = { reason: "miscounted" } satisfies Pick<MiscountedDebt, "reason">;
+const MISCOUNTED = { reason: "miscounted", measured: "every-check" } satisfies Pick<
+  MiscountedDebt,
+  "reason" | "measured"
+>;
 
 describe("hone record-debt over a run's unanswered findings", () => {
   const walkerRun: NamedGovernedRun = {
@@ -2124,6 +2127,49 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       added: [[{ documents: [debtDocument], additions: [clockSourcesAddition] }]],
       removed: [[{ documents: [debtDocument], places: [wholeClockCount.place] }]],
       stored: [[{ edit: { write: [debtDocument], remove: [] } }]],
+    });
+  });
+
+  it("leaves an undercounted whole-symptom debt as written while a check it reaches could not judge its untouched file, under no-new-findings", () => {
+    const paths = everyOk({ entries: [ORDER_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [orderFile, debtFile] = paths.value;
+    const debtDocument = createDebtDocument({ debtFile, entry: createClockEntry({ orderFile }) });
+    const { place, debt } = createWholeClockCount({ debtFile, orderFile });
+    const { apply, store } = storeOf();
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const recordsEditor = createRemovingEditor({
+      edit: { write: [debtDocument], remove: [] },
+      recounted: [debtDocument],
+    });
+
+    const pruned = pruneDebt({
+      ports: { recordsEditor, source: sourceOf({ documents: [debtDocument] }), store },
+      report: {
+        paid: [],
+        forfeited: [],
+        stale: [
+          {
+            kind: "record",
+            record: {
+              reason: "miscounted",
+              measured: "some-checks",
+              place,
+              debt: { ...debt, findings: 1 },
+              recorded: 1,
+              answered: 2,
+            },
+          },
+        ],
+        debtCounts: [],
+      },
+      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
+    });
+
+    expect({ pruned, stored: apply.mock.calls }).toEqual({
+      pruned: { outcome: "ok", value: { debts: { removed: [], recounted: [] }, records: [] } },
+      stored: [],
     });
   });
 

@@ -38,6 +38,7 @@ import {
 } from "./debt-comparison.ts";
 import {
   createDebtCounts,
+  createUndercountedDebts,
   type DebtCount,
   mapDebtCountsToMiscounted,
   type MiscountedDebt,
@@ -638,15 +639,20 @@ const createRecordStanding = (
   const debtFindingCounts = createFindingCounts({
     findings: [...mapAnsweringToDebtFindings(request), ...mapAnsweringToDebtExceptions(request)],
   });
-  const debtCounts = createDebtCounts({
+  const counted = {
     credited: inForce.filter((placed) => credited.has(placed)),
     checks: engines.checks,
     measurements,
     counts: debtFindingCounts,
-  });
+  };
+  const debtCounts = createDebtCounts(counted);
   return {
     paid,
-    stale: [...staleness.stale, ...mapDebtCountsToMiscounted({ counts: debtCounts })],
+    stale: [
+      ...staleness.stale,
+      ...mapDebtCountsToMiscounted({ counts: debtCounts }),
+      ...createUndercountedDebts(counted),
+    ],
     lacking: staleness.lacking,
     unreported: staleness.unreported,
     unjudged: [...createStandingUnjudged({ inForce }), ...staleness.unjudged],
