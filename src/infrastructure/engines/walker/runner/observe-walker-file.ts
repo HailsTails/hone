@@ -338,12 +338,14 @@ const visitSyntax = (request: {
     request.parse.syntaxApi
       .getTrailingCommentRanges(request.tree.text, frame.node.end)
       ?.forEach(request.comment);
+    const inheritedMembership =
+      frame.node.kind === request.parse.syntaxApi.SyntaxKind.SyntaxList
+        ? frame.membership
+        : emptyMembership;
     const membership =
       frame.relation === "semantic"
         ? new Set(request.parse.children({ node: frame.node }))
-        : frame.node.kind === request.parse.syntaxApi.SyntaxKind.SyntaxList
-          ? frame.membership
-          : emptyMembership;
+        : inheritedMembership;
     frame.node.getChildren(request.tree).forEach((node) => {
       visit({ node, relation: membership.has(node) ? "semantic" : "syntax", membership });
     });

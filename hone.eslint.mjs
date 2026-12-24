@@ -9,7 +9,6 @@ export default [...checks,
     "src/infrastructure/engines/named-piece.ts",
     "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
     "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
-    "src/infrastructure/engines/walker/runner/observe-walker-file.ts",
   ],
   rules: {
     "hone/tangled-function#nested-ternary": "off",

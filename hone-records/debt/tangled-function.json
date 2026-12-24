@@ -28,11 +28,6 @@
     },
     {
       "answers": "tangled-function#nested-ternary",
-      "file": "src/infrastructure/engines/walker/runner/observe-walker-file.ts",
-      "findings": 1
-    },
-    {
-      "answers": "tangled-function#nested-ternary",
       "file": "src/infrastructure/node/file-system/file-system-port.ts",
       "findings": 1
     },
