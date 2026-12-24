@@ -1,12 +1,18 @@
+export type ImportBinding = "type-only" | "value";
+
 export type ImportForm =
-  | "import-from"
-  | "export-from"
-  | "side-effect-import"
-  | "import-equals"
-  | "import-type"
-  | "import-call"
-  | "require-call"
-  | "module-mock";
+  | {
+      readonly form: "import-from" | "export-from" | "import-equals";
+      readonly binding: ImportBinding;
+    }
+  | {
+      readonly form:
+        | "side-effect-import"
+        | "import-type"
+        | "import-call"
+        | "require-call"
+        | "module-mock";
+    };
 
 export type ImportSpecifierSite =
   | {
@@ -18,8 +24,7 @@ export type ImportSpecifierSite =
     }
   | { readonly site: "computed"; readonly line: number };
 
-export type WrittenImport = {
-  readonly form: ImportForm;
+export type WrittenImport = ImportForm & {
   readonly position: number;
   readonly specifier: ImportSpecifierSite;
 };
