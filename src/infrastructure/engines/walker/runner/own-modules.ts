@@ -48,7 +48,9 @@ export const createModuleOriginReader = (request: {
 }): ReadModuleOriginInRepository => {
   const { repository, syntaxApi } = request;
   const { disk } = repository;
-  const ownPackageNames = readOwnPackages({ repository }).map(({ name }) => name);
+  const ownPackageNames = readOwnPackages({ disk: repository.disk, files: repository.files }).map(
+    ({ name }) => name,
+  );
   const { readParsedTsconfig, readTsconfigSettings } = createTsconfigReaders({ syntaxApi, disk });
   const readGoverningTsconfig = createGoverningTsconfigReader({
     files: repository.files,

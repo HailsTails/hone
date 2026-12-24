@@ -1,18 +1,22 @@
 import { mapSpecifierToPackageListing } from "../runner/package-listing.ts";
+import { mapRepoPathToPlace } from "./installed-place.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
 
 export type OwnPackage = { readonly name: string; readonly manifest: RepoPath };
 
+export type ResolvedModule =
+  | { readonly resolved: "file"; readonly file: RepoPath }
+  | { readonly resolved: "outside" }
+  | { readonly resolved: "none" };
+
 export type ImportReach =
   | { readonly reach: "relative" }
   | {
       readonly reach: "declared";
-      readonly ownPackages: readonly OwnPackage[];
-      readonly readResolvedFile: () => RepoPath | undefined;
+      readonly readOwnPackages: () => readonly OwnPackage[];
+      readonly readResolvedModule: () => ResolvedModule;
     };
-
-const INSTALLED_PACKAGES_FOLDER = "node_modules";
 
 const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
 
@@ -64,25 +68,49 @@ const mapRelativeImportToRepoPath = (request: {
   return isRepoPath(target) ? target : undefined;
 };
 
+const mapFileToManifestFolder = (manifest: RepoPath): string =>
+  manifest.slice(0, manifest.lastIndexOf("/") + 1);
+
+const mapResolvedFileToRepoPath = (request: {
+  readonly file: RepoPath;
+  readonly files: ReadonlySet<string>;
+  readonly readOwnPackages: () => readonly OwnPackage[];
+}): RepoPath | undefined => {
+  if (mapRepoPathToPlace(request.file) === "installed") return undefined;
+  if (request.files.has(request.file)) return request.file;
+  const [nearest] = request
+    .readOwnPackages()
+    .filter(({ manifest }) => request.file.startsWith(mapFileToManifestFolder(manifest)))
+    .toSorted((left, right) => right.manifest.length - left.manifest.length);
+  return nearest?.manifest ?? request.file;
+};
+
+const mapUnresolvedImportToRepoPath = (request: {
+  readonly specifier: string;
+  readonly readOwnPackages: () => readonly OwnPackage[];
+}): RepoPath | undefined => {
+  const named = request
+    .readOwnPackages()
+    .filter(
+      ({ name }) =>
+        mapSpecifierToPackageListing({ specifier: request.specifier, packageNames: [name] }) ===
+        "listed",
+    );
+  const [only, ...others] = named;
+  return others.length === 0 ? only?.manifest : undefined;
+};
+
 const mapDeclaredImportToRepoPath = (request: {
   readonly specifier: string;
   readonly files: ReadonlySet<string>;
-  readonly ownPackages: readonly OwnPackage[];
-  readonly readResolvedFile: () => RepoPath | undefined;
+  readonly readOwnPackages: () => readonly OwnPackage[];
+  readonly readResolvedModule: () => ResolvedModule;
 }): RepoPath | undefined => {
-  const resolved = request.readResolvedFile();
-  if (
-    resolved !== undefined &&
-    request.files.has(resolved) &&
-    !resolved.split("/").includes(INSTALLED_PACKAGES_FOLDER)
-  ) {
-    return resolved;
-  }
-  return request.ownPackages.find(
-    ({ name }) =>
-      mapSpecifierToPackageListing({ specifier: request.specifier, packageNames: [name] }) ===
-      "listed",
-  )?.manifest;
+  const resolved = request.readResolvedModule();
+  if (resolved.resolved === "outside") return undefined;
+  return resolved.resolved === "file"
+    ? mapResolvedFileToRepoPath({ ...request, file: resolved.file })
+    : mapUnresolvedImportToRepoPath(request);
 };
 
 export const mapImportToRepoPath = (request: {

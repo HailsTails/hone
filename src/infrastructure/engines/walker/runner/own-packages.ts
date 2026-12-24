@@ -1,11 +1,13 @@
 import type { OwnPackage } from "../../../../domain/repository/import-target.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { locatedPackageManifestOf } from "./pieces/dependency-files.ts";
-import type { WalkerRepository } from "./pieces/walker-piece.ts";
+import type { WalkerDisk } from "./pieces/walker-piece.ts";
 
 export const readOwnPackages = (request: {
-  readonly repository: WalkerRepository;
+  readonly disk: WalkerDisk;
+  readonly files: readonly RepoPath[];
 }): readonly OwnPackage[] => {
-  const { disk, files } = request.repository;
+  const { disk, files } = request;
   return files.flatMap((file) => {
     const manifest = locatedPackageManifestOf({
       file,

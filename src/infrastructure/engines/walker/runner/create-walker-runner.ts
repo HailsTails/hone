@@ -276,6 +276,7 @@ const runOverRepository = (request: {
       root: request.run.repoRoot,
       entryKind: request.ports.entryKind,
       fileText: request.ports.fileText,
+      readRealPath: ({ path }) => request.ports.parse.syntaxApi.sys.realpath?.(path) ?? path,
     }),
     testFiles: request.run.testFiles,
     readChangedFiles: request.run.readChangedFiles,

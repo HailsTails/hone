@@ -75,7 +75,11 @@ const RUN = {
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
 >;
 
-const DISK_READS = { readKind: expect.any(Function), readText: expect.any(Function) };
+const DISK_READS = {
+  readKind: expect.any(Function),
+  readText: expect.any(Function),
+  readRealPath: expect.any(Function),
+};
 const RUN_REPOSITORY = {
   readPresence: expect.any(Function),
   disk: { root: REPO_ROOT, ...DISK_READS },
@@ -465,6 +469,36 @@ describe("createWalkerRunner run", () => {
         },
       ],
     ]);
+  });
+
+  it("follows the disk's real paths through TypeScript's own system, keeping a path it cannot follow", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createPreparedCheck = createSkippingCheck();
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      uncheckedPaths: [],
+      bindings: [clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value })],
+    });
+    const [call] = createPreparedCheck.mock.calls;
+    assert(call !== undefined);
+    const [{ repository }] = call;
+
+    const realPath = repository.disk.readRealPath({ path: "/repo/no-such-folder" });
+
+    expect(realPath).toBe("/repo/no-such-folder");
   });
 
   it("prepares each piece with the test files the run declares", async () => {
