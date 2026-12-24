@@ -23,6 +23,7 @@ import type { FixtureFolder } from "../repository/fixture-files.ts";
 import type { GitFailure } from "../repository/git-failure.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
+import type { UntrackedEntry } from "../repository/untracked-entry.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type {
   ChecksSliceProblem,
@@ -117,7 +118,7 @@ export type StaleEntry =
   | { readonly kind: "unreported-binding"; readonly unreported: EditionedUnreportedBinding };
 
 export type FileNotInGit =
-  | { readonly kind: "file"; readonly path: RepoPath }
+  | UntrackedEntry
   | { readonly kind: "unlisted"; readonly failure: GitFailure };
 
 export type RunReportSections = {

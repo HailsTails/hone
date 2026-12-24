@@ -25,7 +25,10 @@ import type { MergeBaseFailure } from "../../domain/repository/merge-base-failur
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { isRepoPath } from "../../domain/repository/repo-path.ts";
+import {
+  createUntrackedEntry,
+  type UntrackedEntry,
+} from "../../domain/repository/untracked-entry.ts";
 import type { Result } from "../../domain/result.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import {
@@ -214,14 +217,20 @@ type GitContext = {
 
 const UNTRACKED_FILES: readonly string[] = ["ls-files", "--others", "--exclude-standard", "-z"];
 
-const readPathsNotInGit = (request: GitContext): Result<readonly RepoPath[], GitFailure> => {
+const readPathsNotInGit = (request: GitContext): Result<readonly UntrackedEntry[], GitFailure> => {
   const output = runGitForOutput({
     ...request,
     gitArguments: UNTRACKED_FILES,
   });
   return output.outcome === "failed"
     ? output
-    : { outcome: "ok", value: output.value.stdout.split("\0").filter(isRepoPath) };
+    : {
+        outcome: "ok",
+        value: output.value.stdout
+          .split("\0")
+          .filter((name) => name !== "")
+          .map(createUntrackedEntry),
+      };
 };
 
 const readChangedPaths = (
@@ -248,16 +257,14 @@ const readChangedPaths = (
   if (uncommitted.outcome === "failed") {
     return uncommitted;
   }
-  const untracked = gitPaths({
-    ...request,
-    gitArguments: UNTRACKED_FILES,
-  });
+  const untracked = readPathsNotInGit(request);
   if (untracked.outcome === "failed") {
     return untracked;
   }
+  const newFiles = untracked.value.flatMap((entry) => (entry.kind === "file" ? [entry.path] : []));
   return {
     outcome: "ok",
-    value: [...new Set([...committed.value, ...uncommitted.value, ...untracked.value])],
+    value: [...new Set([...committed.value, ...uncommitted.value, ...newFiles])],
   };
 };
 

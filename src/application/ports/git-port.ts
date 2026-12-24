@@ -10,6 +10,7 @@ import type {
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { UntrackedEntry } from "../../domain/repository/untracked-entry.ts";
 import type { Result } from "../../domain/result.ts";
 
 export type BaseFileText =
@@ -33,7 +34,7 @@ export type GitPort = {
   }) => Result<readonly RepoPath[], GitFailure>;
   readonly pathsNotInGit: (request: {
     readonly repoRoot: AbsolutePath;
-  }) => Result<readonly RepoPath[], GitFailure>;
+  }) => Result<readonly UntrackedEntry[], GitFailure>;
   readonly changedSince: (request: GitChangeQuery) => Result<readonly RepoPath[], GitFailure>;
   readonly textInBase: (request: GitContentQuery) => Result<BaseFileText, GitFailure>;
   readonly renamedSince: (request: GitChangeQuery) => Result<RenamedPaths, GitFailure>;

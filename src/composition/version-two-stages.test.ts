@@ -920,7 +920,13 @@ describe("createVersionTwoStages", () => {
       ...createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() }),
       pathsNotInGit: vi.fn<GitPort["pathsNotInGit"]>().mockReturnValue({
         outcome: "ok",
-        value: [newFile, distFile, orderFixture, webFile, projection],
+        value: [
+          { kind: "file", path: newFile },
+          { kind: "file", path: distFile },
+          { kind: "file", path: orderFixture },
+          { kind: "file", path: webFile },
+          { kind: "file", path: projection },
+        ],
       }),
     };
     const settings: NamedSettingsReading = {

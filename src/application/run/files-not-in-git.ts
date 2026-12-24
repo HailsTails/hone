@@ -23,14 +23,17 @@ export const readFilesNotInGit = (request: {
   if (listed.outcome === "failed") {
     return [{ kind: "unlisted", failure: listed.error }];
   }
-  const included = listed.value.filter(
-    (path) => exclusionOf({ path, excluded: request.excluded }) === "checked",
-  );
+  const included = listed.value
+    .flatMap((entry) => (entry.kind === "file" ? [entry.path] : []))
+    .filter((path) => exclusionOf({ path, excluded: request.excluded }) === "checked");
+  const unheld = listed.value
+    .filter((entry) => entry.kind === "no-repo-path")
+    .filter(({ name }) => request.excluded.every((excluded) => !name.startsWith(`${excluded}/`)));
   const nested = [
     ...request.nestedRepositories,
     ...createNestedRepositories({ tracked: included, settingsFile: SETTINGS_FILE_NAME }),
   ];
-  return typescriptFilesOf({ tracked: included })
+  const files = typescriptFilesOf({ tracked: included })
     .filter((path) => exclusionOf({ path, excluded: nested }) === "checked")
     .filter((path) => mapPathToFixturePlace({ path, fixtures: request.fixtures }) === "checked")
     .filter(
@@ -39,5 +42,6 @@ export const readFilesNotInGit = (request: {
           path: request.path.join({ segments: [request.repoRoot, path] }),
         }) === "present",
     )
-    .map((path) => ({ kind: "file", path }));
+    .map((path) => ({ kind: "file", path }) as const);
+  return [...files, ...unheld];
 };

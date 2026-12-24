@@ -13,6 +13,12 @@ describe("mapFileNotInGitToLine", () => {
     expect(line).toBe("src/new.ts");
   });
 
+  it("escapes a name that is not a repository path, so it stays on one line", () => {
+    const line = mapFileNotInGitToLine({ notInGit: { kind: "no-repo-path", name: "Icon\r" } });
+
+    expect(line).toEqual(expect.stringMatching(/^"Icon\\r": /u));
+  });
+
   it("names the command and git's own words when git could not list the files", () => {
     const failure = {
       kind: "git-failed",

@@ -493,7 +493,7 @@ describe("createGitPort trackedPaths", () => {
 });
 
 describe("createGitPort pathsNotInGit", () => {
-  it("lists the files git neither tracks nor ignores, leaving out a name that is not a repo path", () => {
+  it("lists the files git neither tracks nor ignores, and keeps the name of one it cannot hold as a path", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const spawn = vi
@@ -502,7 +502,14 @@ describe("createGitPort pathsNotInGit", () => {
 
     const listing = gitOver(spawn).pathsNotInGit({ repoRoot: repoRoot.value });
 
-    expect(listing).toEqual({ outcome: "ok", value: ["src/new.ts"] });
+    expect(listing).toEqual({
+      outcome: "ok",
+      value: [
+        { kind: "file", path: "src/new.ts" },
+        { kind: "no-repo-path", name: "vendor/clone/" },
+        { kind: "no-repo-path", name: String.raw`src/a\b.ts` },
+      ],
+    });
     expect(spawn).toHaveBeenCalledExactlyOnceWith({
       file: "git",
       arguments: ["-C", "/repo", "ls-files", "--others", "--exclude-standard", "-z"],
@@ -689,17 +696,37 @@ describe("createGitPort changedSince", () => {
     expect(spawn).toHaveBeenCalledTimes(3);
   });
 
-  it("refuses an invalid later untracked path without publishing any successful prefix", () => {
+  it("leaves out an untracked name it cannot hold as a repository path", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
     assert(sinceCommit.outcome === "ok");
-
     const spawn = vi
       .fn<GitSpawn>()
-      .mockReturnValueOnce(EXITED_WITH_LISTING)
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/a.ts\0" })
       .mockReturnValueOnce(EXITED_EMPTY)
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "new.ts\0../outside.ts\0" });
+      .mockReturnValueOnce({
+        ...EXITED_EMPTY,
+        stdout: "new.ts\0../outside.ts\0vendor/clone/\0Icon\r\0src/a\\b.ts\0",
+      });
+
+    const changedListing = gitOver(spawn).changedSince({
+      repoRoot: repoRoot.value,
+      since: sinceCommit.value,
+    });
+
+    expect(changedListing).toEqual({ outcome: "ok", value: ["src/a.ts", "new.ts"] });
+  });
+
+  it("refuses the whole list when a tracked change has a name it cannot hold", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/a.ts\0" })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/b.ts\0src/a\\b.ts\0" });
 
     const changedListing = gitOver(spawn).changedSince({
       repoRoot: repoRoot.value,
@@ -710,8 +737,8 @@ describe("createGitPort changedSince", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: "git -C /repo ls-files --others --exclude-standard -z",
-        detail: "git listed a path that is not a repo path: ../outside.ts",
+        command: "git -C /repo diff --name-only --relative -z HEAD",
+        detail: String.raw`git listed a path that is not a repo path: src/a\b.ts`,
       },
     });
   });
