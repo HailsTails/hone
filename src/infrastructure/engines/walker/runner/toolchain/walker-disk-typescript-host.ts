@@ -16,6 +16,7 @@ export const mapWalkerDiskToTypeScriptHost = (request: {
     const text = request.disk.readText({ path });
     return text.outcome === "ok" ? text.value : undefined;
   },
+  realpath: (path) => request.disk.readRealPath({ path }),
   readDirectory: () => [],
   getCurrentDirectory: () => request.disk.root,
 });

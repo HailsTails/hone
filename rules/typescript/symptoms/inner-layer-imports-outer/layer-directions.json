@@ -1,3 +1,3 @@
 {
-  "misses": "Imports through a package name, a `paths` alias or a `#` subpath import on edition 1, and a computed specifier; imports made by files in no listed folder, and imports of files git does not track."
+  "misses": "Imports through a package name, a `paths` alias or a `#` subpath import on edition 1, and a computed specifier; on edition 2, an alias to a file TypeScript doesn't resolve, such as a `.css` file, an import in a file that a solution-style `tsconfig.json`'s referenced configs don't include, and a package name nothing resolves that two tracked manifests share; imports made by files in no listed folder, and imports of files git does not track."
 }
