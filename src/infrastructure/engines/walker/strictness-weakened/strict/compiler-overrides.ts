@@ -8,7 +8,7 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import {
   createDefaultJsoncParsePort,
   type JsoncParsePort,
-} from "../../../../content-files/jsonc-parse.ts";
+} from "../../../../kernel/jsonc-parse.ts";
 import { type ConfigReach, createConfigReach } from "../../runner/pieces/config-reach.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
