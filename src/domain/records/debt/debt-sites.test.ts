@@ -20,7 +20,7 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
-import { createDebtSites, siteAddressText } from "./debt-sites.ts";
+import { createDebtSites, inSiteOrder, siteAddressText } from "./debt-sites.ts";
 
 const AUDIT = "walker" as const;
 
@@ -317,6 +317,28 @@ const WALKER_RUN = {
 };
 
 const ESLINT_RUN = { ...WALKER_RUN, mechanism: ESLINT };
+
+describe("inSiteOrder", () => {
+  it("orders sites by file in code-unit order, so an upper-case path sorts before a lower-case one", () => {
+    const paths = everyOk({
+      entries: ["src/alpha.ts", "src/Zeta.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, zeta] = paths.value;
+    const sites = [
+      { address: "loop-keyword#loop-statement", file: alpha },
+      { address: "loop-keyword#loop-statement", file: zeta },
+    ];
+
+    const ordered = inSiteOrder({ sites });
+
+    expect(ordered).toEqual([
+      { address: "loop-keyword#loop-statement", file: zeta },
+      { address: "loop-keyword#loop-statement", file: alpha },
+    ]);
+  });
+});
 
 describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {

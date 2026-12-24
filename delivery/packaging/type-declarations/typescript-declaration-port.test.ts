@@ -7,6 +7,7 @@ import {
 import {
   createDefaultTypeScriptDeclarationPort,
   createTypeScriptDeclarationPort,
+  mapWrittenFilesToDeclarations,
   publishedDeclarationText,
 } from "./typescript-declaration-port.ts";
 
@@ -324,6 +325,52 @@ describe("the TypeScript declaration port, emitting an entry that exports values
         ],
       },
     });
+  });
+});
+
+describe("mapWrittenFilesToDeclarations", () => {
+  it("publishes the declaration files written in code-unit order, so an upper-case module comes before a lower-case one", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+    const written = new Map([
+      ["src/alpha.d.ts", "export type Alpha = 1;\n"],
+      ["src/alpha.js", "export {};\n"],
+      ["src/Zeta.d.ts", "export type Zeta = 1;\n"],
+    ]);
+
+    const declarations = mapWrittenFilesToDeclarations({
+      syntaxApi,
+      written,
+      entryDeclarations: new Set(),
+    });
+
+    expect(declarations).toEqual([
+      { path: "src/Zeta.d.ts", text: "export type Zeta = 1;\n", specifiers: [], refusals: [] },
+      { path: "src/alpha.d.ts", text: "export type Alpha = 1;\n", specifiers: [], refusals: [] },
+    ]);
+  });
+});
+
+describe("mapWrittenFilesToDeclarations, carrying a refusal", () => {
+  it("keeps the refusals the published text gives each declaration", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+    const written = new Map([["src/entry.d.ts", 'export * from "./other.js";\n']]);
+
+    const declarations = mapWrittenFilesToDeclarations({
+      syntaxApi,
+      written,
+      entryDeclarations: new Set(),
+    });
+
+    expect(declarations).toEqual([
+      {
+        path: "src/entry.d.ts",
+        text: "export {};\n",
+        specifiers: [],
+        refusals: [expect.stringMatching(/^src\/entry\.d\.ts: /u)],
+      },
+    ]);
   });
 });
 

@@ -78,11 +78,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/debt/prunable-debt.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/discipline-exceptions/governance.test.ts",
       "findings": 1
     },
@@ -130,11 +125,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-base-reader.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout-files.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
