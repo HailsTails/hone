@@ -1,5 +1,6 @@
 import { mapSpecifierToPackageListing } from "../runner/package-listing.ts";
 import { mapRepoPathToPlace } from "./installed-place.ts";
+import { RELATIVE_SPECIFIER } from "./relative-specifier.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
 
@@ -18,8 +19,6 @@ export type ImportReach =
       readonly readResolvedModule: () => ResolvedModule;
       readonly mapFileToHolding: (request: { readonly file: RepoPath }) => "held" | "unheld";
     };
-
-const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
 
 const SCRIPT_EXTENSION = /\.[cm]?jsx?$/;
 
