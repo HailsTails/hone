@@ -4,15 +4,14 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
 import type { RuleHit } from "./lint-hits.ts";
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
 export type LinesReader = (request: { readonly file: RepoPath }) => Outcome<readonly string[]>;
 
-const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
-
-export const linesReaderOf =
+export const createLinesReader =
   (request: {
     readonly fileText: FileTextPort;
     readonly path: PathPort;
@@ -28,7 +27,7 @@ export const linesReaderOf =
         error: { kind: "file-unreadable", file, detail: text.error.detail },
       };
     }
-    return { outcome: "ok", value: text.value.split(LINE_BREAK) };
+    return { outcome: "ok", value: mapSourceToLines(text.value) };
   };
 
 export const sourceLinesFor = (request: {

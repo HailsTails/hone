@@ -7,6 +7,7 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
+import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
 import { createOxlintProcessPrefix, runOxlintCommand } from "./oxlint-command.ts";
 
 const spanSchema = z.object({
@@ -139,7 +140,7 @@ export const mapDiagnosticsToSites = (request: {
         const bytes = Buffer.from(source.source);
         const prefix = bytes.subarray(0, span.offset).toString();
         const spanText = bytes.subarray(span.offset, span.offset + span.length).toString();
-        const linePrefix = prefix.split(/\r\n|[\n\r\u2028\u2029]/u).at(-1) ?? "";
+        const linePrefix = mapSourceToLines(prefix).at(-1) ?? "";
         return {
           outcome: "ok",
           value: [{ rule, index, line: span.line, column: linePrefix.length + 1, spanText }],

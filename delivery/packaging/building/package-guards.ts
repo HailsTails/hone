@@ -1,3 +1,4 @@
+import { mapTextToPattern } from "../../../src/domain/pattern-text.ts";
 import { mapSpecifierToPackageListing } from "../../../src/domain/runner/package-listing.ts";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import type { DependencyPins } from "../published-manifest/published-manifest.ts";
@@ -150,17 +151,12 @@ export const listDeadLinks = (request: {
         .map((target) => `${file.path} links to ${target}`),
     );
 
-const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+const createVersionedTarballPattern = (request: { readonly tarballStem: string }): RegExp =>
+  new RegExp(`${mapTextToPattern(request.tarballStem)}-\\d[^\\s\`/]*?\\.tgz`, "g");
 
-const escapedForPattern = (request: { readonly text: string }): string =>
-  request.text.replace(REGEX_SPECIAL, "\\$&");
-
-const versionedTarballPatternOf = (request: { readonly tarballStem: string }): RegExp =>
-  new RegExp(`${escapedForPattern({ text: request.tarballStem })}-\\d[^\\s\`/]*?\\.tgz`, "g");
-
-const versionTokenPatternOf = (request: { readonly version: string }): RegExp =>
+const createVersionTokenPattern = (request: { readonly version: string }): RegExp =>
   new RegExp(
-    `(?<![0-9A-Za-z.-])v?${escapedForPattern({ text: request.version })}(?![0-9A-Za-z+-]|\\.\\d)`,
+    `(?<![0-9A-Za-z.-])v?${mapTextToPattern(request.version)}(?![0-9A-Za-z+-]|\\.\\d)`,
     "g",
   );
 
@@ -170,8 +166,8 @@ export const versionMentionsOf = (request: {
   readonly version: string;
 }): readonly string[] => {
   const patterns = [
-    versionedTarballPatternOf({ tarballStem: request.tarballStem }),
-    versionTokenPatternOf({ version: request.version }),
+    createVersionedTarballPattern({ tarballStem: request.tarballStem }),
+    createVersionTokenPattern({ version: request.version }),
   ];
   return request.files
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))

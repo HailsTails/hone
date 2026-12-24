@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { type LinesReader, linesReaderOf, sourceLinesFor } from "./source-lines.ts";
+import { type LinesReader, createLinesReader, sourceLinesFor } from "./source-lines.ts";
 
 const FILE = "src/a.ts";
 
@@ -67,7 +67,7 @@ describe("sourceLinesFor", () => {
   });
 });
 
-describe("linesReaderOf", () => {
+describe("createLinesReader", () => {
   it("reads the file under the repository root and splits it on every line break", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
@@ -82,7 +82,7 @@ describe("linesReaderOf", () => {
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    const readLines = linesReaderOf({ fileText, path, repoRoot: repoRoot.value });
+    const readLines = createLinesReader({ fileText, path, repoRoot: repoRoot.value });
 
     const lines = readLines({ file: filePath.value });
 
@@ -106,7 +106,7 @@ describe("linesReaderOf", () => {
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    const readLines = linesReaderOf({ fileText, path, repoRoot: repoRoot.value });
+    const readLines = createLinesReader({ fileText, path, repoRoot: repoRoot.value });
 
     const lines = readLines({ file: filePath.value });
 
