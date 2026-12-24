@@ -21,7 +21,13 @@ const directories = createDefaultDirectoryPort({});
 const text = createDefaultFileTextPort({});
 const CONFIGURATION = ".oxlintrc.json";
 const EXAMPLE_TSCONFIG = {
-  compilerOptions: { strict: true, module: "preserve", moduleDetection: "force", types: [] },
+  compilerOptions: {
+    strict: true,
+    noUncheckedIndexedAccess: true,
+    module: "preserve",
+    moduleDetection: "force",
+    types: [],
+  },
   include: ["sources"],
 };
 const CATEGORIES = { correctness: "off" };

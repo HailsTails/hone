@@ -38,7 +38,10 @@ describe("createLoadTypedOxlint", () => {
     });
 
     expect({ observed, loads: load.mock.calls }).toEqual({
-      observed: { outcome: "ok", value: { sites: [], unread: [], withoutTypes: [] } },
+      observed: {
+        outcome: "ok",
+        value: { sites: [], unread: [], withoutTypes: [], looselyTyped: [] },
+      },
       loads: [],
     });
   });
@@ -67,7 +70,10 @@ describe("createLoadTypedOxlint", () => {
     });
 
     expect({ observed, loads: load.mock.calls }).toEqual({
-      observed: { outcome: "ok", value: { sites: [], unread: [file], withoutTypes: [] } },
+      observed: {
+        outcome: "ok",
+        value: { sites: [], unread: [file], withoutTypes: [], looselyTyped: [] },
+      },
       loads: [],
     });
   });

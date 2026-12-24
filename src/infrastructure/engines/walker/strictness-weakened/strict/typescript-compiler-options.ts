@@ -6,11 +6,7 @@ import {
   type Tsconfig,
   type TsconfigReader,
 } from "../../runner/toolchain/typescript-config.ts";
-import type {
-  CompilerOptions,
-  Diagnostic,
-  SyntaxApi,
-} from "../../runner/toolchain/typescript-parse.ts";
+import type { Diagnostic, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import type {
   BaseConfig,
   CompilerOptionsResolutionOf,
@@ -22,8 +18,6 @@ import type {
 } from "./compiler-options-resolution.ts";
 
 const FILE_LIST_DIAGNOSTICS: readonly number[] = [18002, 18003];
-
-const STRICT_FAMILY: readonly StrictOption[] = ["strict", "useUnknownInCatchVariables"];
 
 type Paths = { readonly root: string };
 
@@ -82,50 +76,19 @@ const settingsOf = (request: { readonly config: unknown }): OptionSettings => {
   };
 };
 
-const strictFamilyStateOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly options: CompilerOptions;
-  readonly option: StrictOption;
-}): OptionState => {
-  const api: object = request.syntaxApi;
-  if ("getStrictOptionValue" in api && typeof api.getStrictOptionValue === "function") {
-    return stateOf({ turnedOn: api.getStrictOptionValue(request.options, request.option) });
-  }
-  return stateOf({ turnedOn: request.options[request.option] ?? request.options.strict });
-};
-
-const effectiveValueOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly options: CompilerOptions;
-  readonly option: StrictOption;
-}): OptionState =>
-  STRICT_FAMILY.includes(request.option)
-    ? strictFamilyStateOf(request)
-    : stateOf({ turnedOn: request.options[request.option] });
-
-const effectiveOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly options: CompilerOptions;
-}): Readonly<Record<StrictOption, OptionState>> => ({
-  strict: effectiveValueOf({ ...request, option: "strict" }),
-  noUncheckedIndexedAccess: effectiveValueOf({ ...request, option: "noUncheckedIndexedAccess" }),
-  exactOptionalPropertyTypes: effectiveValueOf({
-    ...request,
-    option: "exactOptionalPropertyTypes",
+const effectiveOf = ({
+  options,
+  strictFamily,
+}: Tsconfig): Readonly<Record<StrictOption, OptionState>> => ({
+  strict: strictFamily.strict,
+  noUncheckedIndexedAccess: stateOf({ turnedOn: options.noUncheckedIndexedAccess }),
+  exactOptionalPropertyTypes: stateOf({ turnedOn: options.exactOptionalPropertyTypes }),
+  noImplicitOverride: stateOf({ turnedOn: options.noImplicitOverride }),
+  noFallthroughCasesInSwitch: stateOf({ turnedOn: options.noFallthroughCasesInSwitch }),
+  noPropertyAccessFromIndexSignature: stateOf({
+    turnedOn: options.noPropertyAccessFromIndexSignature,
   }),
-  noImplicitOverride: effectiveValueOf({ ...request, option: "noImplicitOverride" }),
-  noFallthroughCasesInSwitch: effectiveValueOf({
-    ...request,
-    option: "noFallthroughCasesInSwitch",
-  }),
-  noPropertyAccessFromIndexSignature: effectiveValueOf({
-    ...request,
-    option: "noPropertyAccessFromIndexSignature",
-  }),
-  useUnknownInCatchVariables: effectiveValueOf({
-    ...request,
-    option: "useUnknownInCatchVariables",
-  }),
+  useUnknownInCatchVariables: strictFamily.useUnknownInCatchVariables,
 });
 
 const createBaseConfig = (
@@ -179,7 +142,7 @@ const mapTsconfigToResolvedConfig = (
   if (mapTsconfigToCompiledFiles({ tsconfig }) === "none") return { kind: "compiles-nothing" };
   return {
     kind: "resolved",
-    effective: effectiveOf({ syntaxApi: request.syntaxApi, options: tsconfig.options }),
+    effective: effectiveOf(tsconfig),
     bases: tsconfig.bases.map((path) => createBaseConfig({ ...request, path })),
   };
 };

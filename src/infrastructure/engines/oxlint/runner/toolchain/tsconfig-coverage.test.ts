@@ -9,7 +9,7 @@ import type { ReadTsconfig, Tsconfig } from "./typescript-compiler.ts";
 const REPO_ROOT = absolutePathSchema.parse("/repo");
 
 describe("mapFilesToTsconfigs", () => {
-  it("gives each file the nearest tsconfig that covers it, and leaves out a file none covers", () => {
+  it("gives each file the nearest tsconfig that covers it with the options it leaves off, and leaves out a file none covers", () => {
     const paths = everyOk({
       entries: ["packages/web/src/a.ts", "packages/web/b.config.ts", "tools/c.ts"] as const,
       resolve: createRepoPath,
@@ -22,11 +22,16 @@ describe("mapFilesToTsconfigs", () => {
         {
           files: new Set(["/repo/packages/web/src/a.ts", "/repo/packages/web/b.config.ts"]),
           references: [],
+          optionsOff: [],
         },
       ],
       [
         "/repo/packages/web/tsconfig.json",
-        { files: new Set(["/repo/packages/web/src/a.ts"]), references: [] },
+        {
+          files: new Set(["/repo/packages/web/src/a.ts"]),
+          references: [],
+          optionsOff: ["noUncheckedIndexedAccess"],
+        },
       ],
     ]);
 
@@ -37,8 +42,8 @@ describe("mapFilesToTsconfigs", () => {
     });
 
     expect([...covering]).toEqual([
-      [nearest, "packages/web/tsconfig.json"],
-      [above, "tsconfig.json"],
+      [nearest, { file: "packages/web/tsconfig.json", optionsOff: ["noUncheckedIndexedAccess"] }],
+      [above, { file: "tsconfig.json", optionsOff: [] }],
     ]);
   });
 
@@ -52,10 +57,12 @@ describe("mapFilesToTsconfigs", () => {
       .mockReturnValueOnce({
         files: new Set(),
         references: ["/repo/tsconfig.app.json", "/elsewhere/tsconfig.json"],
+        optionsOff: [],
       })
       .mockReturnValueOnce({
         files: new Set(["/repo/src/a.ts"]),
         references: ["/repo/tsconfig.json"],
+        optionsOff: [],
       });
 
     const covering = mapFilesToTsconfigs({
@@ -65,7 +72,7 @@ describe("mapFilesToTsconfigs", () => {
     });
 
     expect({ covering: [...covering], reads: readTsconfig.mock.calls }).toEqual({
-      covering: [[file.value, "tsconfig.app.json"]],
+      covering: [[file.value, { file: "tsconfig.app.json", optionsOff: [] }]],
       reads: [
         [{ path: "/repo/src/tsconfig.json" }],
         [{ path: "/repo/src/jsconfig.json" }],
@@ -82,11 +89,11 @@ describe("mapFilesToTsconfigs", () => {
     const tsconfigs = new Map<string, Tsconfig>([
       [
         "C:/work/repo/tsconfig.json",
-        { files: new Set(), references: ["C:/work/repo/tsconfig.app.json"] },
+        { files: new Set(), references: ["C:/work/repo/tsconfig.app.json"], optionsOff: [] },
       ],
       [
         "C:/work/repo/tsconfig.app.json",
-        { files: new Set(["C:/work/repo/src/a.ts"]), references: [] },
+        { files: new Set(["C:/work/repo/src/a.ts"]), references: [], optionsOff: [] },
       ],
     ]);
 
@@ -96,7 +103,7 @@ describe("mapFilesToTsconfigs", () => {
       readTsconfig: ({ path }) => tsconfigs.get(path),
     });
 
-    expect([...covering]).toEqual([[file.value, "tsconfig.app.json"]]);
+    expect([...covering]).toEqual([[file.value, { file: "tsconfig.app.json", optionsOff: [] }]]);
   });
 
   it("gives a file the config itself before one the config refers to", () => {
@@ -104,8 +111,8 @@ describe("mapFilesToTsconfigs", () => {
     assert(file.outcome === "ok");
     const files = new Set(["/repo/src/a.ts"]);
     const tsconfigs = new Map<string, Tsconfig>([
-      ["/repo/tsconfig.json", { files, references: ["/repo/tsconfig.app.json"] }],
-      ["/repo/tsconfig.app.json", { files, references: [] }],
+      ["/repo/tsconfig.json", { files, references: ["/repo/tsconfig.app.json"], optionsOff: [] }],
+      ["/repo/tsconfig.app.json", { files, references: [], optionsOff: [] }],
     ]);
 
     const covering = mapFilesToTsconfigs({
@@ -114,13 +121,13 @@ describe("mapFilesToTsconfigs", () => {
       readTsconfig: ({ path }) => tsconfigs.get(path),
     });
 
-    expect([...covering]).toEqual([[file.value, "tsconfig.json"]]);
+    expect([...covering]).toEqual([[file.value, { file: "tsconfig.json", optionsOff: [] }]]);
   });
 
   it("gives a file a nearer jsconfig before a tsconfig above it", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    const covers = { files: new Set(["/repo/web/a.ts"]), references: [] };
+    const covers = { files: new Set(["/repo/web/a.ts"]), references: [], optionsOff: [] };
     const configs = new Map<string, Tsconfig>([
       ["/repo/tsconfig.json", covers],
       ["/repo/web/jsconfig.json", covers],
@@ -132,6 +139,6 @@ describe("mapFilesToTsconfigs", () => {
       readTsconfig: ({ path }) => configs.get(path),
     });
 
-    expect([...covering]).toEqual([[file.value, "web/jsconfig.json"]]);
+    expect([...covering]).toEqual([[file.value, { file: "web/jsconfig.json", optionsOff: [] }]]);
   });
 });

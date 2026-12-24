@@ -1,6 +1,7 @@
 import type { ResolvedModule } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { readStrictFamilyOption } from "../../../protocol/toolchain/strict-family.ts";
 import type { WalkerDisk } from "../pieces/walker-piece.ts";
 import {
   type ConfigReference,
@@ -19,8 +20,11 @@ import {
 
 export type TsconfigListing = "disk" | "none" | "recorded";
 
+type StrictFamily = Readonly<Record<"strict" | "useUnknownInCatchVariables", "on" | "off">>;
+
 export type Tsconfig = {
   readonly options: CompilerOptions;
+  readonly strictFamily: StrictFamily;
   readonly fileNames: readonly string[];
   readonly wildcardFolders: readonly string[];
   readonly listedIncludes: readonly string[];
@@ -65,6 +69,17 @@ const createListingHost = (request: {
   };
 };
 
+const readStrictFamily = (request: {
+  readonly compiler: SyntaxApi;
+  readonly options: CompilerOptions;
+}): StrictFamily => ({
+  strict: readStrictFamilyOption({ ...request, option: "strict" }),
+  useUnknownInCatchVariables: readStrictFamilyOption({
+    ...request,
+    option: "useUnknownInCatchVariables",
+  }),
+});
+
 export const createTsconfigReader = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly disk: WalkerDisk;
@@ -93,6 +108,7 @@ export const createTsconfigReader = (request: {
       );
       return {
         options: parsed.options,
+        strictFamily: readStrictFamily({ compiler: syntaxApi, options: parsed.options }),
         fileNames: parsed.fileNames,
         wildcardFolders: Object.keys(parsed.wildcardDirectories ?? {}),
         listedIncludes: listingHost.listedIncludes,

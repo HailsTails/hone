@@ -1,0 +1,99 @@
+{
+  "flag": [
+    {
+      "name": "guard on an object that is always there",
+      "fileName": "src/user.ts",
+      "source": "type User = { readonly name: string };\nexport const label = (user: User): string => {\n  if (!user) return \"\";\n  return user.name;\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "optional read of an object that is always there",
+      "fileName": "src/user.ts",
+      "source": "type User = { readonly name: string };\nexport const label = (user: User): string | undefined => user?.name;\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "fallback for a string that is always there",
+      "fileName": "src/name.ts",
+      "source": "export const label = (name: string): string => name ?? \"Guest\";\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "second look at a kind already ruled out",
+      "fileName": "src/level.ts",
+      "source": "export const label = (level: \"low\" | \"high\"): string => {\n  if (level === \"low\") return \"Low\";\n  if (level === \"high\") return \"High\";\n  return \"\";\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "guard in a test",
+      "fileName": "src/user.test.ts",
+      "source": "type User = { readonly name: string };\nexport const label = (user: User): string => (user ? user.name : \"\");\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "second look at a value that changed during an await",
+      "fileName": "src/run.ts",
+      "source": "type Signal = { readonly aborted: boolean };\nexport const run = async (signal: Signal, step: () => Promise<void>): Promise<string> => {\n  if (signal.aborted) return \"stopped\";\n  await step();\n  if (signal.aborted) return \"stopped\";\n  return \"done\";\n};\n",
+      "expectedLines": [5]
+    },
+    {
+      "name": "variable set inside a callback",
+      "fileName": "src/odd.ts",
+      "source": "export const holdsOdd = (counts: readonly number[]): string => {\n  let found = false;\n  counts.forEach((count) => {\n    if (count % 2 === 1) found = true;\n  });\n  if (found) return \"odd\";\n  return \"even\";\n};\n",
+      "expectedLines": [6]
+    }
+  ],
+  "allow": [
+    {
+      "name": "guard on an object that may be missing",
+      "fileName": "src/user.ts",
+      "source": "type User = { readonly name: string };\nexport const label = (user: User | undefined): string => user?.name ?? \"Guest\";\n",
+      "expectedLines": []
+    },
+    {
+      "name": "guard on an item read by its index",
+      "fileName": "src/first.ts",
+      "source": "export const first = (names: readonly string[]): string => {\n  const name = names[0];\n  return name ?? \"Guest\";\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "guard on an entry read by its key",
+      "fileName": "src/entry.ts",
+      "source": "export const label = (names: Readonly<Record<string, string>>, id: string): string => {\n  const name = names[id];\n  if (name === undefined) return \"Guest\";\n  return name;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "loop over a literal",
+      "fileName": "src/read.ts",
+      "source": "export const drain = (next: () => string | undefined): void => {\n  while (true) {\n    if (next() === undefined) return;\n  }\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "condition on an unknown value",
+      "fileName": "src/raw.ts",
+      "source": "export const label = (raw: unknown): string => (raw ? \"Something\" : \"Nothing\");\n",
+      "expectedLines": []
+    },
+    {
+      "name": "guard in a generated file",
+      "fileName": "src/client.ts",
+      "source": "type User = { readonly name: string };\nexport const label = (user: User): string => (user ? user.name : \"\");\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    },
+    {
+      "name": "value read through a function after an await",
+      "fileName": "src/run.ts",
+      "source": "type Signal = { readonly aborted: boolean };\nconst isStopped = (signal: Signal): boolean => signal.aborted;\nexport const run = async (signal: Signal, step: () => Promise<void>): Promise<string> => {\n  if (isStopped(signal)) return \"stopped\";\n  await step();\n  if (isStopped(signal)) return \"stopped\";\n  return \"done\";\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "answer returned by the callback",
+      "fileName": "src/odd.ts",
+      "source": "export const holdsOdd = (counts: readonly number[]): string => {\n  if (counts.some((count) => count % 2 === 1)) return \"odd\";\n  return \"even\";\n};\n",
+      "expectedLines": []
+    }
+  ]
+}
