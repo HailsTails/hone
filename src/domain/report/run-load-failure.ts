@@ -24,9 +24,7 @@ export type RunLoadFailureSource =
   | CatalogueFailure
   | UpgradeNeeded;
 
-export type SharedLoadFailure =
-  | Extract<LoadFailure, { readonly kind: KeptKind }>
-  | MeasurementFault;
+export type SharedLoadFailure = Extract<LoadFailure, { readonly kind: KeptKind }>;
 
 export type RunLoadFailure =
   | { readonly context: "records"; readonly failure: HoneRecordsFailure }
@@ -37,6 +35,7 @@ export type RunLoadFailure =
   | { readonly context: "command-line"; readonly failure: CommandLineFailure }
   | { readonly context: "files"; readonly failure: ContentFileFailure }
   | { readonly context: "projection"; readonly failure: ProjectionFailure }
+  | { readonly context: "measurement"; readonly failure: MeasurementFault }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };

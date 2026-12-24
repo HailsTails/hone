@@ -45,6 +45,17 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: item-facts-in-page \/work\/shop\/rules\/typescript\/symptoms\/a\.md: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
     },
     {
+      name: "a measurement fault",
+      failure: {
+        context: "measurement",
+        failure: {
+          kind: "measurement-tree-unparseable",
+          detail: { kind: "parser-text", parser: "json", text: "Unexpected token q" },
+        },
+      },
+      line: /^load failure: arguments-invalid the tree is not JSON: Unexpected token q$/u,
+    },
+    {
       name: "a settings failure",
       failure: {
         context: "settings",

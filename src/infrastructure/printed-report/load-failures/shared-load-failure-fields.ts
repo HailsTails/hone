@@ -1,13 +1,11 @@
 import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
-import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 
 const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, object> = {
-  ...MEASUREMENT_FAULT_FIELDS,
   "mechanism-not-allowed": ({ failure }) => [
     ENGINE_NOT_ALLOWED,
     failure.address,
