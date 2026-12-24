@@ -13,6 +13,12 @@ describe("mapFileNotInGitToLine", () => {
     expect(line).toBe("src/new.ts");
   });
 
+  it("prints a name Hone can't hold as a path escaped, so a control character shows", () => {
+    const line = mapFileNotInGitToLine({ notInGit: { kind: "unheld", name: "Icon\r" } });
+
+    expect(line).toBe(`"Icon\\r", a name Hone can't hold as a repository path`);
+  });
+
   it("names the command and git's own words when git could not list the files", () => {
     const failure = {
       kind: "git-failed",

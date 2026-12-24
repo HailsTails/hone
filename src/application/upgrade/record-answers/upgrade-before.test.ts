@@ -197,7 +197,7 @@ const createUpgradeInputs = (request: {
     },
     git: {
       trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-      pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+      entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
       changedSince: vi.fn(),
       textInBase: vi.fn(),
       renamedSince: vi.fn(),

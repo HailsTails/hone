@@ -11,7 +11,7 @@ import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 
 export const readFilesNotInGit = (request: {
-  readonly git: Pick<GitPort, "pathsNotInGit">;
+  readonly git: Pick<GitPort, "entriesNotInGit">;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
@@ -19,18 +19,20 @@ export const readFilesNotInGit = (request: {
   readonly fixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
 }): readonly FileNotInGit[] => {
-  const listed = request.git.pathsNotInGit({ repoRoot: request.repoRoot });
+  const listed = request.git.entriesNotInGit({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
     return [{ kind: "unlisted", failure: listed.error }];
   }
-  const included = listed.value.filter(
+  const unheld = listed.value.filter((entry) => entry.kind === "unheld");
+  const paths = listed.value.flatMap((entry) => (entry.kind === "file" ? [entry.path] : []));
+  const included = paths.filter(
     (path) => exclusionOf({ path, excluded: request.excluded }) === "checked",
   );
   const nested = [
     ...request.nestedRepositories,
     ...createNestedRepositories({ tracked: included, settingsFile: SETTINGS_FILE_NAME }),
   ];
-  return typescriptFilesOf({ tracked: included })
+  const files: readonly FileNotInGit[] = typescriptFilesOf({ tracked: included })
     .filter((path) => exclusionOf({ path, excluded: nested }) === "checked")
     .filter((path) => mapPathToFixturePlace({ path, fixtures: request.fixtures }) === "checked")
     .filter(
@@ -40,4 +42,5 @@ export const readFilesNotInGit = (request: {
         }) === "present",
     )
     .map((path) => ({ kind: "file", path }));
+  return [...files, ...unheld];
 };
