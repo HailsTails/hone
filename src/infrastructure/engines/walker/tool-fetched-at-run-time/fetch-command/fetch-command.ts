@@ -1,4 +1,5 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
+import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
@@ -52,7 +53,7 @@ type ScriptScan = {
 };
 
 const isolatedYamlLines = (source: string): readonly YamlLine[] =>
-  source.split(/\r?\n/).flatMap((line, index) => {
+  source.split(LINE_BREAK).flatMap((line, index) => {
     const snippet = line.trim();
     if (snippet.length === 0 || snippet.startsWith("#")) return [];
     return [
@@ -132,7 +133,7 @@ const sourceCommandsOf = (request: {
   readonly source: string;
   readonly kind: Exclude<CommandFile, "gitlab">;
 }): readonly Command[] =>
-  request.source.split(/\r?\n/).flatMap((line, index) => {
+  request.source.split(LINE_BREAK).flatMap((line, index) => {
     const snippet = line.trim();
     if (snippet.startsWith("#") || snippet.startsWith("::")) return [];
     const text =
@@ -141,6 +142,14 @@ const sourceCommandsOf = (request: {
         : snippet;
     return [{ text, anchor: { line: index + 1, column: 0 }, snippet }];
   });
+
+const readSourceCommands = (request: {
+  readonly source: string;
+  readonly kind: CommandFile;
+}): readonly Command[] => {
+  if (request.kind === "gitlab") return gitlabCommandsOf(request.source);
+  return sourceCommandsOf({ source: request.source, kind: request.kind });
+};
 
 type Commands = Result<readonly Command[] | undefined, PieceFailure>;
 
@@ -173,9 +182,7 @@ const fileCommandsOf = (file: WalkerFile & { readonly kind: CommandFile }): Comm
         value:
           source.value === undefined
             ? undefined
-            : file.kind === "gitlab"
-              ? gitlabCommandsOf(source.value)
-              : sourceCommandsOf({ source: source.value, kind: file.kind }),
+            : readSourceCommands({ source: source.value, kind: file.kind }),
       };
 };
 

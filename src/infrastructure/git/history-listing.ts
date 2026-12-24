@@ -6,7 +6,7 @@ import { commitSchema } from "./commit.ts";
 const HISTORY_ENTRY =
   /\n?commit (?<commit>[^\0]*)\0|\n?(?<pairedStatus>[RC]\d*)\0(?<from>[^\0]+)\0(?<to>[^\0]+)\0|\n?(?![RC])[A-Z]\d*\0(?<path>[^\0]+)\0/gy;
 
-const RENAME_STATUS = /^R/;
+export const RENAME_STATUS = /^R/;
 
 type ListedEntry =
   | { readonly kind: "commit"; readonly text: string }
