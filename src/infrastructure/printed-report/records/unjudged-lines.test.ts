@@ -72,16 +72,12 @@ describe("mapUnjudgedToLines", () => {
   });
 
   it("counts the same symptom separately in Hone and a team rule set when the base was not measured", () => {
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/claimed-type.json",
-        "hone-records/ui/debt/claimed-type.json",
-        "src/page.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeFile, teamFile, file] = paths.value;
+    const honeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(honeFile.outcome === "ok");
+    const teamFile = createRepoPath("hone-records/ui/debt/claimed-type.json");
+    assert(teamFile.outcome === "ok");
+    const file = createRepoPath("src/page.ts");
+    assert(file.outcome === "ok");
     const ui = createRuleSetName("ui");
     assert(ui.outcome === "ok");
     const cause = "base-not-measured";
@@ -95,16 +91,16 @@ describe("mapUnjudgedToLines", () => {
         lacks: [],
         standing: { judgement: "unjudged", cause },
       },
-      file,
+      file: file.value,
     };
     const teamDebt: Debt = {
       ...debt,
       symptom: { ruleSet: { name: ui.value }, name: "claimed-type" },
     };
     const unjudged: readonly UnjudgedRecord[] = [
-      { placed: { place: { file: honeFile, index: 0 }, record: debt }, cause },
-      { placed: { place: { file: teamFile, index: 0 }, record: teamDebt }, cause },
-      { placed: { place: { file: honeFile, index: 1 }, record: debt }, cause },
+      { placed: { place: { file: honeFile.value, index: 0 }, record: debt }, cause },
+      { placed: { place: { file: teamFile.value, index: 0 }, record: teamDebt }, cause },
+      { placed: { place: { file: honeFile.value, index: 1 }, record: debt }, cause },
     ];
 
     const lines = mapUnjudgedToLines({ unjudged });

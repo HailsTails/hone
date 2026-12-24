@@ -458,11 +458,13 @@ const PROJECTED_FILES = { ...PLAN_FILES, projectionFile: PROJECTION_FILE };
 describe("createUpgradePlan", () => {
   it("plans a clause-wide carve-out with its check running, and the file carve-out on its clause as debt", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PROJECTED_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, projectionFile, srcA } = repoPaths;
@@ -518,11 +520,13 @@ describe("createUpgradePlan", () => {
 
   it("hands the settings format the settings it kept for the clause-wide carve-out's check", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PROJECTED_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, projectionFile, srcA } = repoPaths;
@@ -576,11 +580,13 @@ describe("createUpgradePlan", () => {
 
   it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
@@ -632,11 +638,13 @@ describe("createUpgradePlan", () => {
 
   it("writes the settings document in the layout of version 1's settings text, stating what version 1 stated", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const settingsFile = createRepoPath(SETTINGS_FILE);
     assert(settingsFile.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
@@ -680,11 +688,13 @@ describe("createUpgradePlan", () => {
 
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PROJECTED_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, projectionFile, srcA } = repoPaths;
@@ -734,11 +744,13 @@ describe("createUpgradePlan", () => {
 
   it("carries the declared eslintConfigRoots into the settings it plans, and into the settings the projection is asked over", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = { ...PROJECTED_FILES, packagesRoot: "packages/a" };
     assert(areRepoPaths(repoPaths));
     const { projectionFile, srcA, packagesRoot, ...destinations } = repoPaths;
@@ -749,7 +761,6 @@ describe("createUpgradePlan", () => {
       imports: imports.value,
       file: srcA,
     });
-
     const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
     const settingsFormat = settingsFormatWriting();
     const settings = { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] };
@@ -795,11 +806,13 @@ describe("createUpgradePlan", () => {
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const settingsFile = createRepoPath(SETTINGS_FILE);
     assert(settingsFile.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
@@ -841,11 +854,13 @@ describe("createUpgradePlan", () => {
 
   it("carries a CD-19 authorised location as one record for each package its clause confined, then one for node modules", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = { ...PLAN_FILES, idsFile: IDS_FILE };
     assert(areRepoPaths(repoPaths));
     const { srcA, idsFile, ...destinations } = repoPaths;
@@ -856,7 +871,6 @@ describe("createUpgradePlan", () => {
       imports: imports.value,
       file: srcA,
     });
-
     const idsLocation = createIdsLocation({ imports: imports.value, idsFile });
     const address = { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require" };
     const idsRecord = { answers: address.check, file: "src/adapters/ids.ts", carried: IDS_ENTRY };
@@ -864,7 +878,6 @@ describe("createUpgradePlan", () => {
 
     await createUpgradePlan(
       createPlanRequest({
-        ...fixtures.planDefaults,
         ...destinations,
         projectionFilesOf,
         versionOne: createVersionOneContent({ tool: fixtures.importTool, teams: [] }),
@@ -908,11 +921,13 @@ describe("createUpgradePlan", () => {
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = { ...PLAN_FILES, idsFile: IDS_FILE };
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, srcA, idsFile } = repoPaths;
@@ -966,11 +981,13 @@ describe("createUpgradePlan", () => {
 
   it("plans no projection file when the engines project none", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, srcA } = repoPaths;
@@ -1005,11 +1022,13 @@ describe("createUpgradePlan", () => {
 
   it("refuses when the projection could not be made", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, srcA } = repoPaths;
@@ -1055,11 +1074,13 @@ describe("createUpgradePlan", () => {
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, srcA } = repoPaths;
@@ -1089,11 +1110,13 @@ describe("createUpgradePlan", () => {
 
   it("refuses an authorised location the oracle gave no answer for", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, srcA } = repoPaths;
@@ -1136,14 +1159,16 @@ describe("createUpgradePlan", () => {
 
   it("refuses with the mapping's own refusal when an authorised location is at a check whose symptom no catalogue holds", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
-    const { settingsFile, recordsFolder, srcA } = repoPaths;
+    const { srcA, ...destinations } = repoPaths;
     const fixtures = createSettingsFixtures({
       loops: loops.value,
       testBody: testBody.value,
@@ -1175,8 +1200,7 @@ describe("createUpgradePlan", () => {
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        ...destinations,
         projectionFilesOf: projecting(NO_PROJECTION),
         versionOne: createVersionOneContent({ tool: symptomUnheldTool, teams: [] }),
         reading: { ...fixtures.reading, heads: [head] },
@@ -1197,14 +1221,16 @@ describe("createUpgradePlan", () => {
 
   it("refuses with the settings, confined packages and records refusals together, in that order", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
-    const { settingsFile, recordsFolder, srcA } = repoPaths;
+    const { srcA, ...destinations } = repoPaths;
     const fixtures = createSettingsFixtures({
       loops: loops.value,
       testBody: testBody.value,
@@ -1215,8 +1241,7 @@ describe("createUpgradePlan", () => {
     const location = createKeptLocation({ loops: layering.value, file: srcA });
     const request = createPlanRequest({
       ...fixtures.planDefaults,
-      settingsFile,
-      recordsFolder,
+      ...destinations,
       projectionFilesOf: projecting(NO_PROJECTION),
       reading: createReading({
         selection: {
@@ -1266,11 +1291,13 @@ describe("createUpgradePlan", () => {
 
   it("refuses with both the settings' and the records' own refusals when an authorised location's clause has no check", async () => {
     const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
-    assert(layering.outcome === "ok" && imports.outcome === "ok");
+    assert(imports.outcome === "ok");
     const repoPaths = PLAN_FILES;
     assert(areRepoPaths(repoPaths));
     const { settingsFile, recordsFolder, srcA } = repoPaths;

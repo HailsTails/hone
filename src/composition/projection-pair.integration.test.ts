@@ -501,7 +501,12 @@ describe.each(ESLINT_LINES)(
       ];
     };
 
-    const writeVersionOneProjection = (request: {
+    const versionTwoSettings = {
+      name: "hone.config.json",
+      text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {\n    "claimed-type#non-null-assertions": "eslint",\n    "name-off-its-casing#naming-convention": "eslint",\n    "authored-class-or-this#class-keyword": "eslint",\n    "authored-class-or-this#static-members-only": "eslint",\n    "test-switched-off#focused-tests": "eslint",\n    "test-switched-off#skipped-tests": "eslint",\n    "positional-parameters#parameter-count": "eslint",\n    "rebinding#parameter-reassignment": "eslint"\n  }\n}\n',
+    };
+
+    const writeProjection = (request: {
       readonly scratch: AbsolutePath;
       readonly projectionFile: RepoPath;
       readonly clauses: readonly RunnerClause[];
@@ -593,7 +598,14 @@ describe.each(ESLINT_LINES)(
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const [first, second, third, fourth, fifth, sixth, seventh, eighth] =
           selection.value.bindings;
-        assert(first && second && third && fourth && fifth && sixth && seventh && eighth);
+        assert.isDefined(first);
+        assert.isDefined(second);
+        assert.isDefined(third);
+        assert.isDefined(fourth);
+        assert.isDefined(fifth);
+        assert.isDefined(sixth);
+        assert.isDefined(seventh);
+        assert.isDefined(eighth);
         const clauses = [
           first.clause,
           second.clause,
@@ -604,12 +616,7 @@ describe.each(ESLINT_LINES)(
           seventh.clause,
           eighth.clause,
         ];
-        const projection = await writeVersionOneProjection({
-          scratch,
-          projectionFile,
-          clauses,
-          records,
-        });
+        const projection = await writeProjection({ scratch, projectionFile, clauses, records });
         assert(projection.outcome === "ok", "the pair's version 1 projection is written");
 
         const config = await readConfig({ scratch, projectionFile, file: expected.file });
@@ -625,13 +632,7 @@ describe.each(ESLINT_LINES)(
       "version 2 enables the same rules and options on $file",
       async (expected) => {
         const scratch = absolutePathSchema.parse(`${versionTwo}/${expected.scratch}`);
-        const written = writeScratch({
-          scratch,
-          settings: {
-            name: "hone.config.json",
-            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {\n    "claimed-type#non-null-assertions": "eslint",\n    "name-off-its-casing#naming-convention": "eslint",\n    "authored-class-or-this#class-keyword": "eslint",\n    "authored-class-or-this#static-members-only": "eslint",\n    "test-switched-off#focused-tests": "eslint",\n    "test-switched-off#skipped-tests": "eslint",\n    "positional-parameters#parameter-count": "eslint",\n    "rebinding#parameter-reassignment": "eslint"\n  }\n}\n',
-          },
-        });
+        const written = writeScratch({ scratch, settings: versionTwoSettings });
         assert(written.outcome === "ok");
         assert(areRepoPaths(PROJECTION_FILES));
         const answered = createAnsweredFiles(PROJECTION_FILES);
@@ -645,7 +646,14 @@ describe.each(ESLINT_LINES)(
         assert(settings.outcome === "ok", "the version 2 settings file loads");
         const [first, second, third, fourth, fifth, sixth, seventh, eighth] =
           settings.value.selection.selected;
-        assert(first && second && third && fourth && fifth && sixth && seventh && eighth);
+        assert.isDefined(first);
+        assert.isDefined(second);
+        assert.isDefined(third);
+        assert.isDefined(fourth);
+        assert.isDefined(fifth);
+        assert.isDefined(sixth);
+        assert.isDefined(seventh);
+        assert.isDefined(eighth);
         const bindings = [
           first.binding,
           second.binding,
@@ -666,11 +674,8 @@ describe.each(ESLINT_LINES)(
         const done = { outcome: "ok", value: undefined };
         const made = writeChecksProjection({ scratch, checks: selected.value, answered });
 
-        const config = await readConfig({
-          scratch,
-          projectionFile: "hone.eslint.mjs",
-          file: expected.file,
-        });
+        const projectionFile = "hone.eslint.mjs";
+        const config = await readConfig({ scratch, projectionFile, file: expected.file });
 
         assert.isDefined(config);
         expect(settings.value.selection.selected).toHaveLength(8);

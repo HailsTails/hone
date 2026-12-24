@@ -1173,7 +1173,8 @@ describe("upgradeProof", () => {
   it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -1210,7 +1211,8 @@ describe("upgradeProof", () => {
   it("writes the version 2 settings at the settings file it is handed", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -1258,7 +1260,8 @@ describe("upgradeProof", () => {
   it("plans the version 2 debt records in the records folder it is handed", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -1307,7 +1310,8 @@ describe("upgradeProof", () => {
   it("refuses before measuring when the engine cannot map a tracked version 1 projection's imports, applying nothing", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -1360,7 +1364,8 @@ describe("upgradeProof", () => {
   it("asks the oracle about each record, applies the patching, then the writes and obsolete projection removal, then applies the removal", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -1391,7 +1396,8 @@ describe("upgradeProof", () => {
   it("runs version 2 over every file it created when it removes an obsolete projection, undoing nothing", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -1419,7 +1425,8 @@ describe("upgradeProof", () => {
   it("asks whether each planned file and each of its folders exists, and reads the config it replaces, before writing", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -1473,7 +1480,8 @@ describe("upgradeProof", () => {
   it("removes a team rule set's version 1 files after the settings file", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -1516,7 +1524,8 @@ describe("upgradeProof", () => {
   it("removes the team folders it emptied after the version 1 folder", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -1554,7 +1563,8 @@ describe("upgradeProof", () => {
   it("applies the removal of a team rule set's version 1 files after the settings file, then the team folders it emptied", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -1599,7 +1609,8 @@ describe("upgradeProof", () => {
   it("removes the declaration file beside a version 1 projection with the projection", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -1739,7 +1750,8 @@ describe("upgradeProof", () => {
       it("reports the refusal and runs version 2 never", async () => {
         const loops = createClauseAddress("CD-15#loops");
         const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-        assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+        assert(loops.outcome === "ok");
+        assert(testBodyAddress.outcome === "ok");
         const testBody = testBodyAddress.value;
         const layeringAddress = createClauseAddress("CD-13#layering");
         assert(layeringAddress.outcome === "ok");
@@ -1798,7 +1810,8 @@ describe("upgradeProof", () => {
       it("undoes what version 1's own project rewrote and created", async () => {
         const loops = createClauseAddress("CD-15#loops");
         const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-        assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+        assert(loops.outcome === "ok");
+        assert(testBodyAddress.outcome === "ok");
         const testBody = testBodyAddress.value;
         const layeringAddress = createClauseAddress("CD-13#layering");
         assert(layeringAddress.outcome === "ok");
@@ -1823,14 +1836,9 @@ describe("upgradeProof", () => {
           ],
         });
 
+        const { repoRoot } = paths;
         await upgradeProof({
-          ...createVersionOneRepository({
-            repoRoot: paths.repoRoot,
-            carveOut,
-            testBody,
-            layering,
-            files,
-          }),
+          ...createVersionOneRepository({ repoRoot, carveOut, testBody, layering, files }),
           queries: {
             fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
             entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
@@ -1861,7 +1869,8 @@ describe("upgradeProof", () => {
       it("applies nothing more, having projected before it measured", async () => {
         const loops = createClauseAddress("CD-15#loops");
         const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-        assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+        assert(loops.outcome === "ok");
+        assert(testBodyAddress.outcome === "ok");
         const testBody = testBodyAddress.value;
         const layeringAddress = createClauseAddress("CD-13#layering");
         assert(layeringAddress.outcome === "ok");
@@ -1886,14 +1895,9 @@ describe("upgradeProof", () => {
           ],
         });
 
+        const { repoRoot } = paths;
         await upgradeProof({
-          ...createVersionOneRepository({
-            repoRoot: paths.repoRoot,
-            carveOut,
-            testBody,
-            layering,
-            files,
-          }),
+          ...createVersionOneRepository({ repoRoot, carveOut, testBody, layering, files }),
           queries: {
             fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
             entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
@@ -1939,7 +1943,8 @@ describe("upgradeProof", () => {
     async ({ section, entry }) => {
       const loops = createClauseAddress("CD-15#loops");
       const testBody = createClauseAddress("CD-27#test-body-logic");
-      assert(loops.outcome === "ok" && testBody.outcome === "ok");
+      assert(loops.outcome === "ok");
+      assert(testBody.outcome === "ok");
       const layering = createClauseAddress("CD-13#layering");
       assert(layering.outcome === "ok");
       const files = UPGRADE_FILES;
@@ -1999,7 +2004,8 @@ describe("upgradeProof", () => {
   it("refuses, writing nothing and running nothing more, when a file it would write already exists", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2017,13 +2023,7 @@ describe("upgradeProof", () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({
-        repoRoot: repo,
-        carveOut,
-        testBody,
-        layering,
-        files,
-      }),
+      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering, files }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf },
@@ -2058,7 +2058,8 @@ describe("upgradeProof", () => {
   it("undoes what it wrote, newest first, when the version 2 run fails, and removes nothing", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2112,7 +2113,8 @@ describe("upgradeProof", () => {
   it("runs the record commands over what it wrote and reports the records it mapped with what the commands did", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2146,7 +2148,8 @@ describe("upgradeProof", () => {
   it("runs the check over every file the record commands left", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2174,7 +2177,8 @@ describe("upgradeProof", () => {
   it("undoes what it wrote and gives the check's failing lines when this version's check fails, removing nothing", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2234,7 +2238,8 @@ describe("upgradeProof", () => {
   it("stops at a record command that fails, running no later record command and no check", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2244,13 +2249,9 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const repository = createVersionOneRepository({
-      repoRoot: paths.repo,
-      carveOut,
-      testBody: testBody.value,
-      layering: layering.value,
-      files,
-    });
+    const clauses = { testBody: testBody.value, layering: layering.value };
+    const repoRoot = paths.repo;
+    const repository = createVersionOneRepository({ repoRoot, carveOut, ...clauses, files });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
     const recordDebt = vi.fn<RecordCommands["recordDebt"]>();
@@ -2293,7 +2294,8 @@ describe("upgradeProof", () => {
   it("undoes what it wrote when a record command fails", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2303,13 +2305,9 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
-    const repository = createVersionOneRepository({
-      repoRoot: paths.repo,
-      carveOut,
-      testBody: testBody.value,
-      layering: layering.value,
-      files,
-    });
+    const clauses = { testBody: testBody.value, layering: layering.value };
+    const repoRoot = paths.repo;
+    const repository = createVersionOneRepository({ repoRoot, carveOut, ...clauses, files });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
     const recordDebt = vi.fn<RecordCommands["recordDebt"]>();
@@ -2340,7 +2338,8 @@ describe("upgradeProof", () => {
   it("names each directive, before the check's verdict, when version 2 reports a directive naming no check", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2378,7 +2377,8 @@ describe("upgradeProof", () => {
   it("undoes what it wrote, removing nothing, when version 2 reports a directive naming no check", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2457,7 +2457,8 @@ describe("upgradeProof", () => {
     async ({ createRemoval, failure, remaining }) => {
       const loops = createClauseAddress("CD-15#loops");
       const testBody = createClauseAddress("CD-27#test-body-logic");
-      assert(loops.outcome === "ok" && testBody.outcome === "ok");
+      assert(loops.outcome === "ok");
+      assert(testBody.outcome === "ok");
       const layering = createClauseAddress("CD-13#layering");
       assert(layering.outcome === "ok");
       const files = UPGRADE_FILES;
@@ -2514,7 +2515,8 @@ describe("upgradeProof", () => {
   it("upgrades a repository whose version 1 records sit in the single file at its root, removing no folder", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2552,7 +2554,8 @@ describe("upgradeProof", () => {
   it("removes the version 1 files of a repository whose version 1 records sit in the single file at its root, with no folder", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBody = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBody.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBody.outcome === "ok");
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
     const files = UPGRADE_FILES;
@@ -2588,7 +2591,8 @@ describe("upgradeProof", () => {
   it("refuses a version 1 records file outside its records folder", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2644,7 +2648,8 @@ describe("upgradeProof", () => {
   it("applies nothing before it refuses a version 1 records file outside its records folder", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2690,7 +2695,8 @@ describe("upgradeProof", () => {
   it("undoes what it wrote, and names what it could not restore, when the version 2 run rejects", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2846,7 +2852,8 @@ describe("upgradeProof", () => {
     async ({ createReading, error }) => {
       const loops = createClauseAddress("CD-15#loops");
       const testBody = createClauseAddress("CD-27#test-body-logic");
-      assert(loops.outcome === "ok" && testBody.outcome === "ok");
+      assert(loops.outcome === "ok");
+      assert(testBody.outcome === "ok");
       const layering = createClauseAddress("CD-13#layering");
       assert(layering.outcome === "ok");
       const files = UPGRADE_FILES;
@@ -2896,7 +2903,8 @@ describe("upgradeProof", () => {
   it("names the slice version 1 removed when that slice cannot be placed in the repository", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -2947,7 +2955,8 @@ describe("upgradeProof", () => {
   it("refuses a version 2 projection no version 1 projection stands behind, naming the slice version 1 removed to restore", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -3008,7 +3017,8 @@ describe("upgradeProof", () => {
   it("names the slice version 1 removed to restore when a file it would write already exists", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -3026,13 +3036,7 @@ describe("upgradeProof", () => {
     const { repo, settingsPath } = roots;
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({
-        repoRoot: repo,
-        carveOut,
-        testBody,
-        layering,
-        files,
-      }),
+      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering, files }),
       queries: {
         fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: kindsOfExistingFirstFile() },
@@ -3062,7 +3066,8 @@ describe("upgradeProof", () => {
   it("names the slice version 1 removed to restore, with what it rolled back, when the version 2 run fails", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -3118,7 +3123,8 @@ describe("upgradeProof", () => {
   it("lists the slice version 1 removed among the version 1 files removed, first", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");
@@ -3176,7 +3182,8 @@ describe("upgradeProof", () => {
   it("removes the declaration file beside a slice projection version 1's own project removed", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok" && testBodyAddress.outcome === "ok");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
     const testBody = testBodyAddress.value;
     const layeringAddress = createClauseAddress("CD-13#layering");
     assert(layeringAddress.outcome === "ok");

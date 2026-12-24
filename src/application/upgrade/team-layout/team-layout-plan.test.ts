@@ -181,35 +181,37 @@ const createLayoutFixtures = (request: {
   } satisfies Omit<VersionOneTeamLayout, "clauses">,
 });
 
-const createNamedLayout = (request: {
-  readonly console: Omit<VersionOneTeamClause, "naming">;
-  readonly draft: Omit<VersionOneTeamClause, "naming">;
-  readonly teamLayout: Omit<VersionOneTeamLayout, "clauses">;
-  readonly directConsole: CatalogueName;
-  readonly consoleCalls: CatalogueName;
-  readonly draftCalls: CatalogueName;
-}): VersionOneTeamLayout => ({
-  ...request.teamLayout,
-  clauses: [
-    {
-      ...request.console,
-      naming: {
-        ...CONSOLE_NAMING,
-        check: {
-          symptom: request.directConsole,
-          check: request.consoleCalls,
+const createNamedLayout = (
+  request: Parameters<typeof createLayoutFixtures>[0] & {
+    readonly directConsole: CatalogueName;
+    readonly consoleCalls: CatalogueName;
+    readonly draftCalls: CatalogueName;
+  },
+): VersionOneTeamLayout => {
+  const fixtures = createLayoutFixtures(request);
+  return {
+    ...fixtures.teamLayout,
+    clauses: [
+      {
+        ...fixtures.console,
+        naming: {
+          ...CONSOLE_NAMING,
+          check: {
+            symptom: request.directConsole,
+            check: request.consoleCalls,
+          },
         },
       },
-    },
-    {
-      ...request.draft,
-      naming: {
-        ...DRAFT_NAMING,
-        check: { symptom: request.directConsole, check: request.draftCalls },
+      {
+        ...fixtures.draft,
+        naming: {
+          ...DRAFT_NAMING,
+          check: { symptom: request.directConsole, check: request.draftCalls },
+        },
       },
-    },
-  ],
-});
+    ],
+  };
+};
 
 const createSharingLayout = (request: {
   readonly edition: Edition;
@@ -301,31 +303,36 @@ const TEAM_FILES = {
   names: "helpers/names.ts",
 };
 
+const SHARED_PIECE_FILES = {
+  ...TEAM_FILES,
+  pluginTest: "plugin.test.ts",
+  draftModule: "draft.ts",
+};
+
 describe("teamLayoutPlanOf", () => {
   it("writes the team's definitions, a page per check, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
+    assert(acme.outcome === "ok");
     assert(areRepoPaths(TEAM_FILES));
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
 
-    const fixtures = createLayoutFixtures({
+    const layout = createNamedLayout({
       edition: firstEdition.value,
       acme: acme.value,
       consoleClause: consoleClause.value,
       draftClause: draftClause.value,
       paths: TEAM_FILES,
-    });
-    const directConsole = createCatalogueName("direct-console");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-
-    const layout = createNamedLayout({
-      ...fixtures,
       directConsole: directConsole.value,
       consoleCalls: consoleCalls.value,
       draftCalls: draftCalls.value,
@@ -380,28 +387,27 @@ describe("teamLayoutPlanOf", () => {
 
   it("removes the version 1 files and the folders they leave, deepest first", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
+    assert(acme.outcome === "ok");
     assert(areRepoPaths(TEAM_FILES));
-
-    const fixtures = createLayoutFixtures({
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
       edition: firstEdition.value,
       acme: acme.value,
       consoleClause: consoleClause.value,
       draftClause: draftClause.value,
       paths: TEAM_FILES,
-    });
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const directConsole = createCatalogueName("direct-console");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-    const layout = createNamedLayout({
-      ...fixtures,
       directConsole: directConsole.value,
       consoleCalls: consoleCalls.value,
       draftCalls: draftCalls.value,
@@ -472,18 +478,22 @@ describe("teamLayoutPlanOf", () => {
 
   it("refuses every unnamed clause and every definition the named clauses need but the names file lacks, of every rule set, together", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
+    assert(acme.outcome === "ok");
     const docs = createRuleSetName("docs");
     assert(docs.outcome === "ok");
+    const namesFile = "acme/version-two-names.json";
     const repoPaths = { ...TEAM_FILES, docsNames: "docs/version-two-names.json" };
     assert(areRepoPaths(repoPaths));
     const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
     const draftCalls = createCatalogueName("draft-calls");
-    assert(directConsole.outcome === "ok" && draftCalls.outcome === "ok");
+    assert(draftCalls.outcome === "ok");
     const { console, draft, teamLayout } = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
@@ -517,17 +527,9 @@ describe("teamLayoutPlanOf", () => {
       error: {
         kind: "team-names-missing",
         missing: [
-          {
-            missing: "clause",
-            clause: consoleClause.value,
-            namesFile: "acme/version-two-names.json",
-          },
-          { missing: "definition", definition: CASE_REF, namesFile: "acme/version-two-names.json" },
-          {
-            missing: "definition",
-            definition: PRINCIPLE_REF,
-            namesFile: "acme/version-two-names.json",
-          },
+          { missing: "clause", clause: consoleClause.value, namesFile },
+          { missing: "definition", definition: CASE_REF, namesFile },
+          { missing: "definition", definition: PRINCIPLE_REF, namesFile },
           {
             missing: "clause",
             clause: draftClause.value,
@@ -540,28 +542,27 @@ describe("teamLayoutPlanOf", () => {
 
   it("refuses a symptom a named clause sees that the names file does not define", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
+    assert(acme.outcome === "ok");
     assert(areRepoPaths(TEAM_FILES));
-
-    const fixtures = createLayoutFixtures({
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
       edition: firstEdition.value,
       acme: acme.value,
       consoleClause: consoleClause.value,
       draftClause: draftClause.value,
       paths: TEAM_FILES,
-    });
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const directConsole = createCatalogueName("direct-console");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-    const layout = createNamedLayout({
-      ...fixtures,
       directConsole: directConsole.value,
       consoleCalls: consoleCalls.value,
       draftCalls: draftCalls.value,
@@ -591,20 +592,18 @@ describe("teamLayoutPlanOf", () => {
 
   it("moves each clause's module and its test to the clause's own check, the rest of a shared piece folder once to the first clause by name", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
-    const repoPaths = {
-      ...TEAM_FILES,
-      pluginTest: "plugin.test.ts",
-      draftModule: "draft.ts",
-    };
-    assert(areRepoPaths(repoPaths));
+    assert(acme.outcome === "ok");
+    assert(areRepoPaths(SHARED_PIECE_FILES));
     const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
+    assert(consoleCalls.outcome === "ok");
     const draftCalls = createCatalogueName("draft-calls");
     assert(draftCalls.outcome === "ok");
     const sharingLayout = createSharingLayout({
@@ -617,8 +616,8 @@ describe("teamLayoutPlanOf", () => {
         consoleCalls: consoleCalls.value,
         draftCalls: draftCalls.value,
       },
-      layoutPaths: repoPaths,
-      piecePaths: repoPaths,
+      layoutPaths: SHARED_PIECE_FILES,
+      piecePaths: SHARED_PIECE_FILES,
     });
 
     const plan = teamLayoutPlanOf({
@@ -655,20 +654,18 @@ describe("teamLayoutPlanOf", () => {
       ["acme/mechanisms/eslint/ACME-1/helpers/names.ts", SHARED_NAMES],
     ]);
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
-    const repoPaths = {
-      ...TEAM_FILES,
-      pluginTest: "plugin.test.ts",
-      draftModule: "draft.ts",
-    };
-    assert(areRepoPaths(repoPaths));
+    assert(acme.outcome === "ok");
+    assert(areRepoPaths(SHARED_PIECE_FILES));
     const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
+    assert(consoleCalls.outcome === "ok");
     const draftCalls = createCatalogueName("draft-calls");
     assert(draftCalls.outcome === "ok");
     const sharingLayout = createSharingLayout({
@@ -681,8 +678,8 @@ describe("teamLayoutPlanOf", () => {
         consoleCalls: consoleCalls.value,
         draftCalls: draftCalls.value,
       },
-      layoutPaths: repoPaths,
-      piecePaths: repoPaths,
+      layoutPaths: SHARED_PIECE_FILES,
+      piecePaths: SHARED_PIECE_FILES,
     });
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
@@ -705,20 +702,18 @@ describe("teamLayoutPlanOf", () => {
 
   it("refuses a shared piece folder whose imports the rewriter cannot follow, naming the folder, the file and the line", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
-    const repoPaths = {
-      ...TEAM_FILES,
-      pluginTest: "plugin.test.ts",
-      draftModule: "draft.ts",
-    };
-    assert(areRepoPaths(repoPaths));
+    assert(acme.outcome === "ok");
+    assert(areRepoPaths(SHARED_PIECE_FILES));
     const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
+    assert(consoleCalls.outcome === "ok");
     const draftCalls = createCatalogueName("draft-calls");
     assert(draftCalls.outcome === "ok");
     const sharingLayout = createSharingLayout({
@@ -731,8 +726,8 @@ describe("teamLayoutPlanOf", () => {
         consoleCalls: consoleCalls.value,
         draftCalls: draftCalls.value,
       },
-      layoutPaths: repoPaths,
-      piecePaths: repoPaths,
+      layoutPaths: SHARED_PIECE_FILES,
+      piecePaths: SHARED_PIECE_FILES,
     });
 
     const plan = teamLayoutPlanOf({
@@ -760,28 +755,27 @@ describe("teamLayoutPlanOf", () => {
 
   it("refuses a team check named with an address Hone's catalogue already holds", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
+    assert(acme.outcome === "ok");
     assert(areRepoPaths(TEAM_FILES));
-
-    const fixtures = createLayoutFixtures({
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
       edition: firstEdition.value,
       acme: acme.value,
       consoleClause: consoleClause.value,
       draftClause: draftClause.value,
       paths: TEAM_FILES,
-    });
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const directConsole = createCatalogueName("direct-console");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-    const layout = createNamedLayout({
-      ...fixtures,
       directConsole: directConsole.value,
       consoleCalls: consoleCalls.value,
       draftCalls: draftCalls.value,
@@ -801,7 +795,7 @@ describe("teamLayoutPlanOf", () => {
         missing: [
           {
             missing: "own-check-name",
-            clause: fixtures.console.clause,
+            clause: consoleClause.value,
             check: { symptom: "direct-console", check: "console-calls" },
             namesFile: "acme/version-two-names.json",
           },
@@ -812,27 +806,26 @@ describe("teamLayoutPlanOf", () => {
 
   it("hands each definition and check its title and facts, the symptom seeing its clauses' summaries", () => {
     const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(firstEdition.outcome === "ok" && consoleClause.outcome === "ok");
+    assert(consoleClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
     const acme = createRuleSetName("acme");
-    assert(draftClause.outcome === "ok" && acme.outcome === "ok");
+    assert(acme.outcome === "ok");
     assert(areRepoPaths(TEAM_FILES));
-
-    const fixtures = createLayoutFixtures({
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
       edition: firstEdition.value,
       acme: acme.value,
       consoleClause: consoleClause.value,
       draftClause: draftClause.value,
       paths: TEAM_FILES,
-    });
-    const directConsole = createCatalogueName("direct-console");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(directConsole.outcome === "ok" && consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-    const layout = createNamedLayout({
-      ...fixtures,
       directConsole: directConsole.value,
       consoleCalls: consoleCalls.value,
       draftCalls: draftCalls.value,
