@@ -4,6 +4,14 @@ import {
   type SiteObservers,
   type SourceLocation,
 } from "./rule-sites.ts";
+import {
+  CONDITIONAL_AND_TODO_MEMBERS,
+  FOCUSED_BARE_NAMES,
+  FOCUSED_MEMBERS,
+  SKIPPED_BARE_NAMES,
+  SKIPPED_MEMBERS,
+  TEST_FUNCTION_NAMES,
+} from "./test-names.ts";
 
 type CalleeNode = {
   readonly type: string;
@@ -24,25 +32,23 @@ type TestModifier = {
   readonly members: ReadonlySet<string>;
 };
 
-const TEST_ROOTS: ReadonlySet<string> = new Set(["describe", "it", "test", "suite"]);
-
 const FOCUSED: TestModifier = {
-  bareNames: new Set(["fdescribe", "fit", "ftest", "fsuite"]),
-  roots: TEST_ROOTS,
-  members: new Set(["only"]),
+  bareNames: FOCUSED_BARE_NAMES,
+  roots: TEST_FUNCTION_NAMES,
+  members: FOCUSED_MEMBERS,
 };
 
 const SKIPPED: TestModifier = {
-  bareNames: new Set(["xdescribe", "xit", "xtest", "xsuite"]),
-  roots: TEST_ROOTS,
-  members: new Set(["skip", "fixme"]),
+  bareNames: SKIPPED_BARE_NAMES,
+  roots: TEST_FUNCTION_NAMES,
+  members: SKIPPED_MEMBERS,
 };
 
 const CONDITIONAL_AND_TODO = "conditional-and-todo";
 
 const EXTENDED_SKIPS: TestModifier = {
   ...SKIPPED,
-  members: new Set([...SKIPPED.members, "todo", "skipIf", "runIf"]),
+  members: new Set([...SKIPPED_MEMBERS, ...CONDITIONAL_AND_TODO_MEMBERS]),
 };
 
 const memberName = (request: { readonly property: CalleeNode | undefined }): string | undefined => {
