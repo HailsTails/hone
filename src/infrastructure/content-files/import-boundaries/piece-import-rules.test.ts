@@ -193,6 +193,11 @@ describe("mapImportsToPieceRefusals", () => {
       text: "../../../../../rules/CD-14/discipline.json",
     },
     {
+      name: "a relative import of the infrastructure's shared kernel",
+      form: { form: "import-from", binding: "value" },
+      text: "../../../kernel/jsonc-parse.ts",
+    },
+    {
       name: "a type import of a package its runner lists",
       form: { form: "import-from", binding: "type-only" },
       text: "typescript",

@@ -2,8 +2,12 @@ import type {
   SettingsListEditor,
   SettingsListRemovals,
 } from "../../application/ports/settings/settings-list-editor.ts";
-import { createDefaultJsoncTreePort, type JsoncNode } from "../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
+import {
+  createDefaultJsoncTreePort,
+  type JsoncSpan,
+  type JsoncTree,
+} from "../kernel/jsonc-parse.ts";
 
 type SettingsListKey = keyof SettingsListRemovals;
 
@@ -11,38 +15,43 @@ const settingsTree = createDefaultJsoncTreePort({ trailingCommas: "refused" });
 
 type TextRange = { readonly start: number; readonly end: number };
 
-type ListedEntry = { readonly element: JsoncNode; readonly fate: "removed" | "kept" };
+type ListedEntry = { readonly element: JsoncSpan; readonly fate: "removed" | "kept" };
 
 const ENTRY_TEXT_READERS: Readonly<
-  Record<SettingsListKey, (written: unknown) => string | undefined>
+  Record<SettingsListKey, (written: string) => string | undefined>
 > = {
   exclude: (written) => {
     const entry = repoPathSchema.safeParse(written);
     return entry.success ? entry.data : undefined;
   },
-  fixtures: (written) => (typeof written === "string" ? written : undefined),
+  fixtures: (written) => written,
 };
 
 const mapSettingsTreeToList = (request: {
-  readonly root: JsoncNode | undefined;
+  readonly root: JsoncTree | undefined;
   readonly key: SettingsListKey;
-}): JsoncNode | undefined =>
-  request.root?.type === "object"
-    ? request.root.children?.find(({ children }) => children?.[0]?.value === request.key)
-        ?.children?.[1]
-    : undefined;
+}): readonly JsoncTree[] => {
+  const { root } = request;
+  const list =
+    root?.kind === "object"
+      ? root.properties.find(({ key }) => key === request.key)?.value
+      : undefined;
+  return list?.kind === "array" ? list.elements : [];
+};
 
 const createListedEntries = (request: {
-  readonly root: JsoncNode | undefined;
+  readonly root: JsoncTree | undefined;
   readonly key: SettingsListKey;
   readonly entries: readonly string[];
 }): readonly ListedEntry[] => {
   const removed = new Set<string>(request.entries);
   const readEntryText = ENTRY_TEXT_READERS[request.key];
-  const list = mapSettingsTreeToList(request);
-  return (list?.children ?? []).map((element) => {
-    const entry = readEntryText(element.value);
-    return { element, fate: entry !== undefined && removed.has(entry) ? "removed" : "kept" };
+  return mapSettingsTreeToList(request).map((element) => {
+    const entry = element.kind === "string" ? readEntryText(element.value) : undefined;
+    return {
+      element: element.span,
+      fate: entry !== undefined && removed.has(entry) ? "removed" : "kept",
+    };
   });
 };
 const ENTRY_LINE_END = /^[ \t]*,?[ \t]*(?:\/\/[^\n]*|\/\*[^\n]*?\*\/)?[ \t]*(?:\r?\n|$)/u;
@@ -53,11 +62,11 @@ type EntryLine =
   | { readonly sits: "own-line"; readonly range: TextRange }
   | { readonly sits: "shared-line" };
 
-const mapElementToEnd = (element: JsoncNode): number => element.offset + element.length;
+const mapElementToEnd = (element: JsoncSpan): number => element.offset + element.length;
 
 const mapElementToLineEnd = (request: {
   readonly text: string;
-  readonly element: JsoncNode;
+  readonly element: JsoncSpan;
 }): number => {
   const newline = request.text.indexOf("\n", mapElementToEnd(request.element));
   return newline === -1 ? request.text.length : newline;
@@ -65,7 +74,7 @@ const mapElementToLineEnd = (request: {
 
 const createEntryLine = (request: {
   readonly text: string;
-  readonly element: JsoncNode;
+  readonly element: JsoncSpan;
 }): EntryLine => {
   const { text, element } = request;
   const lineStart = text.lastIndexOf("\n", element.offset - 1) + 1;
@@ -80,7 +89,7 @@ const createEntryLine = (request: {
 
 const createCommaRange = (request: {
   readonly text: string;
-  readonly element: JsoncNode;
+  readonly element: JsoncSpan;
 }): readonly TextRange[] => {
   const end = mapElementToEnd(request.element);
   const comma = COMMA_AFTER_ENTRY.exec(request.text.slice(end));
@@ -90,7 +99,7 @@ const createCommaRange = (request: {
 const mapEntryToRanges = (request: {
   readonly text: string;
   readonly listed: readonly ListedEntry[];
-  readonly element: JsoncNode;
+  readonly element: JsoncSpan;
   readonly index: number;
 }): readonly TextRange[] => {
   const { text, listed, element, index } = request;
@@ -127,7 +136,7 @@ const mergeRanges = (ranges: readonly TextRange[]): readonly TextRange[] =>
 
 const createRemovedRanges = (request: {
   readonly text: string;
-  readonly root: JsoncNode | undefined;
+  readonly root: JsoncTree | undefined;
   readonly key: SettingsListKey;
   readonly entries: readonly string[];
 }): readonly TextRange[] => {

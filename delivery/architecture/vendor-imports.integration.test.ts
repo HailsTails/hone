@@ -83,7 +83,7 @@ describe("what this repository's source files import", () => {
       },
       {
         boundary: "jsonc parse",
-        files: ["src/infrastructure/content-files/jsonc-parse.ts"],
+        files: ["src/infrastructure/kernel/jsonc-parse.ts"],
       },
       {
         boundary: "ESLint toolchain",

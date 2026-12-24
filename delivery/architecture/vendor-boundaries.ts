@@ -31,7 +31,7 @@ const BUNDLER_PORT = /^delivery\/packaging\/building\/esbuild-bundler-port\.ts$/
 const TYPESCRIPT_PARSE =
   /^src\/infrastructure\/engines\/walker\/runner\/toolchain\/typescript-parse\.ts$/;
 
-const JSONC_PARSE = /^src\/infrastructure\/content-files\/jsonc-parse\.ts$/;
+const JSONC_PARSE = /^src\/infrastructure\/kernel\/jsonc-parse\.ts$/;
 
 const WALKER_DEPENDENCY_FILES =
   /^src\/infrastructure\/engines\/walker\/runner\/pieces\/dependency-files\.ts$/;
