@@ -5,6 +5,7 @@ import type {
   NamedEngineRunRequest,
   NamedEslintRunRequest,
 } from "../../../../../application/ports/engine/engine-run.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
   type CheckAddressText,
@@ -355,7 +356,9 @@ const pluginSourcesOf = (request: {
     value: mapRulesToNamespaceSources({
       rules,
       mapSourceToKey: (plugin) => pluginOriginOf({ ...request, plugin }),
-    }).toSorted((left, right) => left.namespace.localeCompare(right.namespace, "en")),
+    }).toSorted((left, right) =>
+      compareCodeUnits({ left: left.namespace, right: right.namespace }),
+    ),
   };
 };
 

@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../code-unit-order.ts";
 import type { Result } from "../result.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { qualifiedCheckAddressOf } from "./check-address.ts";
@@ -226,7 +227,10 @@ const mapNameToClosestNames = (request: {
         : mapNamesToDistance({ left: request.name, right: name }),
     }))
     .filter(({ distance }) => distance <= CLOSEST_DISTANCE)
-    .sort((left, right) => left.distance - right.distance || left.name.localeCompare(right.name))
+    .sort(
+      (left, right) =>
+        left.distance - right.distance || compareCodeUnits({ left: left.name, right: right.name }),
+    )
     .slice(0, CLOSEST_COUNT)
     .map(({ name }) => name);
 
