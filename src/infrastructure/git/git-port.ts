@@ -13,6 +13,7 @@ import type {
   GitPrePushResult,
   GitTreePort,
 } from "../../application/ports/git-port.ts";
+import { LINE_BREAK } from "../../domain/line-break.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { EntryNotInGit } from "../../domain/repository/entry-not-in-git.ts";
@@ -35,6 +36,7 @@ import {
 } from "../node/process/execution-port.ts";
 import { mapPatchToAddedLines } from "./added-lines.ts";
 import { commitSchema } from "./commit.ts";
+import { RENAME_STATUS } from "./history-listing.ts";
 import { mapLogToHistoryCommits } from "./history-listing.ts";
 
 export type GitEnvironment = Readonly<Record<string, string | undefined>>;
@@ -341,7 +343,7 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
 };
 
 const resolvePushScope = (request: PushRequest): GitPrePushResult => {
-  const rows = request.updates.split(/\r?\n/).filter((line) => line.length > 0);
+  const rows = request.updates.split(LINE_BREAK).filter((line) => line.length > 0);
   if (rows.length === 0) return { outcome: "ok", value: { kind: "no-updates" } };
   const updates = rows.map((line) => line.split(" "));
   if (
@@ -404,8 +406,6 @@ const readFileTextInBase = (
 
 const NAME_STATUS_ENTRY =
   /(?<pairedStatus>[RC]\d*)\0(?<from>[^\0]+)\0(?<to>[^\0]+)\0|(?![RC])[A-Z]\d*\0[^\0]+\0/gy;
-
-const RENAME_STATUS = /^R/;
 
 const UNCHANGED_RENAME_STATUS = "R100";
 
@@ -590,13 +590,13 @@ const gitListing = (
 
 const PARENT_SEPARATOR = " ";
 
-const LINE_BREAK = "\n";
+const ENTRY_LINE_SEPARATOR = "\n";
 
 const commitRecordOf = (request: { readonly entry: string }): CommitRecord => {
-  const [parents, ...messageLines] = request.entry.split(LINE_BREAK);
+  const [parents, ...messageLines] = request.entry.split(ENTRY_LINE_SEPARATOR);
   return {
     parentCount: parents.split(PARENT_SEPARATOR).filter((parent) => parent.length > 0).length,
-    message: messageLines.join(LINE_BREAK),
+    message: messageLines.join(ENTRY_LINE_SEPARATOR),
   };
 };
 
