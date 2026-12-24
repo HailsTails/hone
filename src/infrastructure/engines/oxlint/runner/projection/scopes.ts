@@ -1,4 +1,5 @@
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
+import { typescriptFilesOf } from "../../../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -35,17 +36,26 @@ const createScopeDirectory = (folder: string): Result<RepoPath | undefined, Runn
     : createToolFailure({ detail: `Invalid Oxlint scope folder ${folder}` });
 };
 
-export type ProjectionScope = {
+export type ConfiguredScope = {
   readonly directory: RepoPath | undefined;
   readonly config: RepoPath | undefined;
   readonly file: RepoPath;
   readonly files: readonly RepoPath[];
 };
 
+export const createScopeFileName = (request: {
+  readonly directory: RepoPath | undefined;
+  readonly file: RepoPath;
+}): string =>
+  request.directory === undefined ? request.file : request.file.slice(request.directory.length + 1);
+
+export type ProjectionScope = ConfiguredScope & { readonly unchecked: readonly RepoPath[] };
+
 const createProjectionScope = (request: {
   readonly folder: string;
   readonly configs: readonly RepoPath[];
   readonly files: readonly RepoPath[];
+  readonly unchecked: readonly RepoPath[];
 }): Result<ProjectionScope, RunnerFailure> => {
   const [config, duplicate] = request.configs;
   if (duplicate !== undefined)
@@ -58,13 +68,20 @@ const createProjectionScope = (request: {
   if (file.outcome === "failed") return file;
   return {
     outcome: "ok",
-    value: { directory: directory.value, config, file: file.value, files: request.files },
+    value: {
+      directory: directory.value,
+      config,
+      file: file.value,
+      files: request.files,
+      unchecked: request.unchecked,
+    },
   };
 };
 
 export const createProjectionScopes = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly files: readonly RepoPath[];
+  readonly uncheckedPaths: readonly RepoPath[];
 }): Result<readonly ProjectionScope[], RunnerFailure> => {
   const configs = request.trackedPaths.filter((file) =>
     CONFIG_FILENAMES.includes(file.slice(file.lastIndexOf("/") + 1)),
@@ -73,9 +90,12 @@ export const createProjectionScopes = (request: {
     file.slice(0, Math.max(0, file.lastIndexOf("/"))),
   );
   const folders = [...configsByFolder.keys()].toSorted((left, right) => right.length - left.length);
-  const filesByFolder = Map.groupBy(
-    request.files,
-    (file) => folders.find((folder) => folder === "" || file.startsWith(`${folder}/`)) ?? "",
+  const mapFileToFolder = (file: RepoPath): string =>
+    folders.find((folder) => folder === "" || file.startsWith(`${folder}/`)) ?? "";
+  const filesByFolder = Map.groupBy(request.files, mapFileToFolder);
+  const uncheckedByFolder = Map.groupBy(
+    typescriptFilesOf({ tracked: request.uncheckedPaths }),
+    mapFileToFolder,
   );
   const projectedFolders = request.trackedPaths.flatMap((file) =>
     file.slice(file.lastIndexOf("/") + 1) === OXLINT_PROJECTION
@@ -90,6 +110,7 @@ export const createProjectionScopes = (request: {
           folder,
           configs: configsByFolder.get(folder) ?? [],
           files: filesByFolder.get(folder) ?? [],
+          unchecked: uncheckedByFolder.get(folder) ?? [],
         }),
       }),
     ),

@@ -382,6 +382,40 @@ describe("runConfiguredOxlint", () => {
     });
   });
 
+  it("measures raw when the adopted configuration turns types on, so Oxlint starts no type checker", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const adopted =
+      '{"options":{"typeAware":true},"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: INCLUDED_CONFIGURATION })
+      .mockReturnValueOnce({ outcome: "ok", value: adopted })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: ONE_CLEAN_FILE });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenNthCalledWith(4, {
+      cli: "oxlint",
+      folder,
+      arguments: expect.not.arrayContaining(["adopted.json"]),
+    });
+  });
+
   it("leaves a rule that needs types out of the configuration a scoped projection is measured with", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const effective =
