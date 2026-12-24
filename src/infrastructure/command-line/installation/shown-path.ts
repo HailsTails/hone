@@ -82,12 +82,18 @@ const mapRunnerFailureToShown = (
         location: shownPathOf({ ...request, target: failure.location }),
         installRoot: shownPathOf({ ...request, target: failure.installRoot }),
       };
-    default:
+    case "file-unreadable":
+    case "file-unparseable":
+    case "tool-failed":
+    case "plugin-conflict":
+    case "team-config-unloadable":
+    case "runner-invalid-output":
+    case "toolchain-unavailable":
       return failure;
   }
 };
 
-export const shownFailureOf = (
+export const mapFailureToShown = (
   request: ShownRequest & { readonly failure: LoadFailure },
 ): LoadFailure => {
   const { failure } = request;
@@ -99,6 +105,9 @@ export const shownFailureOf = (
     case "records-unsplittable":
     case "unsupported-version":
     case "rule-set-invalid":
+    case "rule-set-not-upgraded":
+    case "rule-set-half-upgraded":
+    case "item-facts-in-page":
       return { ...failure, path: shownPathOf({ ...request, target: failure.path }) };
     case "records-in-both-layouts":
       return {
@@ -116,7 +125,25 @@ export const shownFailureOf = (
         ],
       };
     }
-    default:
+    case "arguments-invalid":
+    case "install-root-unresolvable":
+    case "reserved-rule-set-name":
+    case "rule-set-name-collision":
+    case "rule-sets-share-a-check":
+    case "duplicate-clause":
+    case "unknown-rule-set":
+    case "unknown-discipline":
+    case "unknown-clause":
+    case "judgement-clause-selected":
+    case "judgement-clause-listed":
+    case "mechanism-not-allowed":
+    case "runner-missing":
+    case "runner-invalid":
+    case "piece-missing":
+    case "git-failed":
+    case "config-root-untracked":
+    case "selection-absent":
+    case "unexpected-error":
       return failure;
   }
 };

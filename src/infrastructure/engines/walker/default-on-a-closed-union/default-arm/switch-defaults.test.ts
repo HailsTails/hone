@@ -3,15 +3,14 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -42,12 +41,6 @@ const CLAUSE = {
   settingValues: {},
   settings: { module: "switch-defaults.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-
-type EligibilityRow = {
-  readonly name: string;
-  readonly fileName: string;
-  readonly expected: Result<PreparedFileCheck, PieceFailure>;
-};
 
 describe("CD-8 switch default arms on code text", () => {
   it("compacts and caps a long finding snippet", () => {
@@ -531,7 +524,167 @@ describe("CD-8 switch default arms on code text", () => {
     expect(hits).toEqual([]);
   });
 
-  it.each<EligibilityRow>([
+  it("finds, from edition 2, the default arm after a case in braces, and no other clause, in a cut snippet", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi, parse } = loadedParsePort.value;
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({
+      file: filePath.value,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = parse({
+      fileName: FILE,
+      source:
+        'switch (kind) {\n  case 1: {\n    stop({ default: 1 });\n  }\n  default: go("a state this screen has no answer for yet, so it shows the empty page");\n}',
+    });
+    const [statement] = tree.statements;
+    assert(syntaxApi.isSwitchStatement(statement));
+    const [braced, fallback] = statement.caseBlock.clauses;
+    const createAnchor = vi.fn().mockReturnValue({ line: 5, column: 3 });
+    const { readNode, readHits } = selected.value.createObservers({
+      sourceFile: tree,
+      createAnchor,
+    });
+    assert.isDefined(readNode);
+
+    readNode({ node: braced });
+    readNode({ node: fallback });
+
+    const hits = readHits();
+
+    expect(hits).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 5, column: 3 },
+        snippet:
+          'default: go("a state this screen has no answer for yet, so it shows the empty pa…',
+      },
+    ]);
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 60 });
+  });
+
+  it("reads each binding at its own edition when both are listed", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi, parse } = loadedParsePort.value;
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        { ...CLAUSE, edition: first },
+        { ...CLAUSE, address: "acme/switches#default-arm", edition: second },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({
+      file: filePath.value,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = parse({ fileName: FILE, source: "switch (kind) { default: go(); }" });
+    const [statement] = tree.statements;
+    assert(syntaxApi.isSwitchStatement(statement));
+    const [node] = statement.caseBlock.clauses;
+    const { readNode, readHits } = selected.value.createObservers({
+      sourceFile: tree,
+      createAnchor: () => ({ line: 1, column: 17 }),
+    });
+    assert.isDefined(readNode);
+
+    readNode({ node });
+
+    const hits = readHits();
+
+    const snippet = "switch (kind) { default: go(); }";
+    expect(hits).toEqual([
+      { check: "acme/switches#default-arm", anchor: { line: 1, column: 17 }, snippet },
+      { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet },
+    ]);
+  });
+
+  it.each([
+    {
+      name: "an .mts source at edition 2",
+      fileName: "src/state.mts",
+      edition: "2",
+      expected: {
+        outcome: "ok",
+        value: { kind: "syntax", createObservers: expect.any(Function) },
+      },
+    },
+    {
+      name: "an .mts source at edition 1",
+      fileName: "src/state.mts",
+      edition: "1",
+      expected: { outcome: "ok", value: { kind: "skipped" } },
+    },
+    {
+      name: "a declaration file at edition 2",
+      fileName: "src/state.d.ts",
+      edition: "2",
+      expected: { outcome: "ok", value: { kind: "skipped" } },
+    },
+    {
+      name: "a generated folder at edition 2",
+      fileName: "dist/state.ts",
+      edition: "2",
+      expected: { outcome: "ok", value: { kind: "skipped" } },
+    },
+  ] as const)("prepares $name", ({ fileName, edition, expected }) => {
+    const file = repoPathSchema.parse(fileName);
+    const written = createEdition(edition);
+    assert(written.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: written.value }],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const selected = prepared.value.createFileCheck({
+      file,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+
+    expect(selected).toEqual(expected);
+  });
+
+  it.each([
     {
       name: "all-depth exclusion",
       fileName: "src/node_modules/state.ts",
@@ -587,7 +740,7 @@ describe("CD-8 switch default arms on code text", () => {
       fileName: "src/state.js",
       expected: { outcome: "ok", value: { kind: "skipped" } },
     },
-  ])(
+  ] as const)(
     "preserves composed source-family eligibility for $name without reading text",
     ({ fileName, expected }) => {
       const firstEdition = createEdition("1");
