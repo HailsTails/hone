@@ -347,7 +347,7 @@ describe("mapLoadFailureToText, an item whose facts sit in its page", () => {
       failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
     });
 
-    expect(failureText).toMatch(
+    expect(failureText).toBe(
       "load failure: item-facts-in-page /repo/rules/typescript/symptoms/a.md\n",
     );
   });
@@ -363,7 +363,7 @@ describe("mapLoadFailureToText, a check two rule sets hold", () => {
       },
     });
 
-    expect(failureText).toMatch(
+    expect(failureText).toBe(
       "load failure: rule-sets-share-a-check loop-keyword#loops hone acme\n",
     );
   });
@@ -382,7 +382,7 @@ describe("mapLoadFailureToText, a rule set an upgrade stopped part way through",
       },
     });
 
-    expect(failureText).toMatch(
+    expect(failureText).toBe(
       "load failure: rule-set-half-upgraded /repo/tools/acme /repo/tools/acme/rules/ACME-1/discipline.json /repo/tools/acme/rules/ACME-2/discipline.json\n",
     );
   });

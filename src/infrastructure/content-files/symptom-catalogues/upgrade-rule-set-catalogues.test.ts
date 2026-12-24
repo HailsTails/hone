@@ -15,7 +15,7 @@ import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { upgradeRuleSetCataloguesOf } from "./upgrade-rule-set-catalogues.ts";
+import { readUpgradeRuleSetCatalogues } from "./upgrade-rule-set-catalogues.ts";
 
 const ACME_FOLDER = "acme";
 
@@ -101,7 +101,7 @@ const createAcmeReads = (request: {
     }),
 });
 
-describe("upgradeRuleSetCataloguesOf", () => {
+describe("readUpgradeRuleSetCatalogues", () => {
   it("reads no catalogue when the selection uses no team rule set", () => {
     const read = vi.fn<FileTextPort["read"]>();
     const roots = everyOk({
@@ -122,7 +122,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       list: vi.fn<DirectoryPort["list"]>(),
     });
 
-    const catalogues = upgradeRuleSetCataloguesOf(sources);
+    const catalogues = readUpgradeRuleSetCatalogues(sources);
 
     expect(catalogues).toEqual({ outcome: "ok", value: [] });
     expect(read).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       members: [{ clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
     });
 
-    const catalogues = upgradeRuleSetCataloguesOf(sources);
+    const catalogues = readUpgradeRuleSetCatalogues(sources);
 
     expect(catalogues).toEqual({
       outcome: "ok",
@@ -215,7 +215,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       installRoot: installRoot.value,
     });
 
-    const catalogues = upgradeRuleSetCataloguesOf(sources);
+    const catalogues = readUpgradeRuleSetCatalogues(sources);
 
     expect(catalogues).toEqual({
       outcome: "failed",
@@ -253,7 +253,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       list: vi.fn<DirectoryPort["list"]>(),
     });
 
-    const catalogues = upgradeRuleSetCataloguesOf(sources);
+    const catalogues = readUpgradeRuleSetCatalogues(sources);
 
     expect(catalogues).toEqual({
       outcome: "failed",

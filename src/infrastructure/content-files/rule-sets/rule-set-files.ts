@@ -41,7 +41,7 @@ export type RuleSetFiles = {
   }) => "present" | "absent";
 };
 
-const heldOf = <File>(request: {
+const readHeldFile = <File>(request: {
   readonly presence: "present" | "absent";
   readonly read: () => Result<File, UpgradeReadFailure>;
 }): HeldResult<File> => {
@@ -74,7 +74,7 @@ export const createRuleSetFiles = (options: {
       discipline: discipline.id,
       mechanism,
     };
-    return heldOf({
+    return readHeldFile({
       presence:
         ruleSetRoot === installRoot
           ? "present"
