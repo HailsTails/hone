@@ -48,7 +48,7 @@ const readTeamUpgradeCatalogue = (
   };
 };
 
-export const upgradeRuleSetCataloguesOf = (
+export const readUpgradeRuleSetCatalogues = (
   request: Sources,
 ): Result<readonly UpgradeCatalogue[], UpgradeReadFailure> => {
   const read = everyOk({
