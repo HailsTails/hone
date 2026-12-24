@@ -189,7 +189,7 @@ describe("mapPiecePluginFailureToText", () => {
         reuses: "typescript-eslint",
         rule: "no-floating-promises",
       },
-      text: "the reused rule no-floating-promises needs type information, which the eslint engine does not give a rule",
+      text: "the reused rule no-floating-promises needs type information, which the eslint engine does not give a rule; if Oxlint has the rule, run the check on the oxlint engine",
     },
   ] as const)("says $failure.kind as $text", ({ failure, text }) => {
     const said = mapPiecePluginFailureToText({ failure });

@@ -60,7 +60,8 @@ it.each([
     repoRoot: root,
     fileText,
     trackedPaths: [packageFile.value, config.value],
-    resolveCli: () => readOxlintToolchain({ folder: root, peerFolders: [] }),
+    resolveCli: () =>
+      readOxlintToolchain({ folder: root, peerFolders: [], typeNeed: "needs-no-types" }),
     disableConfiguration: path.join({
       segments: [import.meta.dirname, "toolchain/disable-inspection.json"],
     }),

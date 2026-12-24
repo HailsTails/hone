@@ -5,7 +5,11 @@ import { runOxlint } from "./toolchain/oxlint-port.ts";
 import { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
 it("passes the authored selector and message through Oxlint's JavaScript rule", async () => {
-  const toolchain = readOxlintToolchain({ folder: import.meta.dirname, peerFolders: [] });
+  const toolchain = readOxlintToolchain({
+    folder: import.meta.dirname,
+    peerFolders: [],
+    typeNeed: "needs-no-types",
+  });
   assert(toolchain.outcome === "ok");
   const id = "hone-null/no-restricted-syntax";
 

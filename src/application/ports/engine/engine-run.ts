@@ -12,6 +12,7 @@ import type {
 import type {
   AnsweredFile,
   ChecksProjectionProblem,
+  FilesWithoutTypes,
   MisnamedRuleId,
   EngineInstructions,
 } from "../../../domain/runner/checks-run-report.ts";
@@ -80,6 +81,7 @@ export type NamedEngineRun = NamedEngineProjection & {
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
   readonly slices: readonly ChecksProjectionProblem[];
   readonly unprojectedFolders: readonly UnprojectedFolderReport[];
+  readonly withoutTypes?: readonly FilesWithoutTypes[];
   readonly hits: readonly BoundCheckHit[];
   readonly nativeExceptions: readonly BoundCheckException[];
   readonly measured: readonly BoundCheckMeasurement[];
