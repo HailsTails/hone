@@ -397,12 +397,15 @@ const EMPTY_PROOF: ProofCarriedOver = {
   replaced: [],
   removed: { files: [], folders: [] },
   records: [],
+  drops: [],
   commandsDone: {
     removedCarried: [],
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
     recountedDebt: [],
+    prunedExcludes: [],
+    prunedFixtures: [],
     projected: [],
   },
 };

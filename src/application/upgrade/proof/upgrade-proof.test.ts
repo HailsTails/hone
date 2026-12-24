@@ -766,12 +766,15 @@ const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
       holding: "stated",
     },
   ],
+  drops: [],
   commandsDone: {
     removedCarried: [],
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
     recountedDebt: [],
+    prunedExcludes: [],
+    prunedFixtures: [],
     projected: [],
   },
 });
@@ -1184,6 +1187,56 @@ const createTeamRuleSetUpgrade = (request: {
 };
 
 describe("upgradeProof", () => {
+  it("carries the settings the plan dropped into what it reports", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const oneFiles = everyOk({ entries: VERSION_ONE_FILES, resolve: createRepoPath });
+    assert(oneFiles.outcome === "ok");
+    const [carveOutFile, record, folder, settings, projection] = oneFiles.value;
+    const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
+    assert(twoFiles.outcome === "ok");
+    const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
+    const files = { record, folder, settings, settingsFile, recordsFolder };
+    const carveOut = createCarveOut({ loops, file: carveOutFile });
+    const answered = createAnswered({ carveOut });
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+    apply.mockReturnValueOnce(createAllWritten(paths));
+    apply.mockReturnValueOnce(createVersionOneRemoved(paths));
+    const repository = createVersionOneRepository({
+      repoRoot: paths.repo,
+      carveOut,
+      testBody,
+      layering,
+      files,
+    });
+    const reading = createReading({ carveOut });
+
+    const proof = await upgradeProof({
+      ...repository,
+      reading: {
+        ...reading,
+        selection: { ...reading.selection, fileExceptionWhyChains: "optional" },
+      },
+      queries: {
+        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
+        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+        path: recordsFolderPath(),
+      },
+      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
+      runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
+      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+    });
+    assert(proof.outcome === "ok");
+    const { drops } = proof.value;
+
+    expect(drops).toEqual([{ kind: "file-exception-why-chains", value: "optional" }]);
+  });
+
   it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");

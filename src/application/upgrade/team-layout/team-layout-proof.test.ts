@@ -41,12 +41,15 @@ const CARRIED = {
   replaced: [],
   removed: { files: [], folders: [] },
   records: [],
+  drops: [],
   commandsDone: {
     removedCarried: [],
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
     recountedDebt: [],
+    prunedExcludes: [],
+    prunedFixtures: [],
     projected: [],
   },
 } satisfies Omit<ProofCarriedOver, "written">;

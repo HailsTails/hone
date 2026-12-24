@@ -398,6 +398,7 @@ const removedAfterPassing = (
             ],
           },
           records: request.plan.lines,
+          drops: request.plan.drops,
           commandsDone: request.passing.commandsDone,
         },
       };

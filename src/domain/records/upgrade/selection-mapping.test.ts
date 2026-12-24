@@ -90,7 +90,38 @@ describe("mapSelectionToVersionTwo", () => {
 
     expect(mapped).toEqual({
       outcome: "ok",
-      value: { ...EXPECTED_VERSION_TWO, checkSettings: [] },
+      value: { settings: { ...EXPECTED_VERSION_TWO, checkSettings: [] }, drops: [] },
+    });
+  });
+
+  it("names the optional file exception why chains it drops, since version 2 has no setting for them", () => {
+    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+    assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({
+      entries: [[importBoundaries.value, IMPORT_BOUNDARIES_CHECKS]],
+    });
+
+    const mapped = mapSelectionToVersionTwo({
+      selection: {
+        ...createSelection({
+          clauses: createMemberClauseIndex({
+            members: [
+              { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+            ],
+          }),
+          clauseSettings: createMemberClauseIndex({ members: [] }),
+        }),
+        fileExceptionWhyChains: "optional",
+      },
+      versionOne: { clauseChecks },
+    });
+
+    expect(mapped).toEqual({
+      outcome: "ok",
+      value: {
+        settings: { ...EXPECTED_VERSION_TWO, checkSettings: [] },
+        drops: [{ kind: "file-exception-why-chains", value: "optional" }],
+      },
     });
   });
 
@@ -118,16 +149,19 @@ describe("mapSelectionToVersionTwo", () => {
     expect(mapped).toEqual({
       outcome: "ok",
       value: {
-        ...EXPECTED_VERSION_TWO,
-        checkSettings: [
-          {
-            address: {
-              ruleSet: "hone",
-              check: "outside-import-past-a-boundary#import-or-require",
+        settings: {
+          ...EXPECTED_VERSION_TWO,
+          checkSettings: [
+            {
+              address: {
+                ruleSet: "hone",
+                check: "outside-import-past-a-boundary#import-or-require",
+              },
+              values: { confinedOutsideDependencies: ["uuid"] },
             },
-            values: { confinedOutsideDependencies: ["uuid"] },
-          },
-        ],
+          ],
+        },
+        drops: [],
       },
     });
   });
