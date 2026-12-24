@@ -21,7 +21,7 @@ const mapUnreadReplyToFields = (request: {
   ];
 };
 
-export const MEASUREMENT_FAULT_FIELDS: FailureFieldsTable<MeasurementFault, unknown> = {
+export const MEASUREMENT_FAULT_FIELDS: FailureFieldsTable<MeasurementFault> = {
   "measurement-arguments-refused": ({ failure }) => [
     ARGUMENTS_INVALID,
     "the measurement's arguments are refused:",

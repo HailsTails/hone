@@ -4,7 +4,7 @@ import {
   mapFailureToFields,
 } from "./load-failures/failure-fields-table.ts";
 
-const TEMPORARY_DIRECTORY_FAILURE_FIELDS: FailureFieldsTable<TemporaryDirectoryFailure, unknown> = {
+const TEMPORARY_DIRECTORY_FAILURE_FIELDS: FailureFieldsTable<TemporaryDirectoryFailure> = {
   "inside-repository": () => [
     "The system temporary directory must be outside the checked repository",
   ],

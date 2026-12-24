@@ -2,7 +2,7 @@ import type { RunnerModuleFault } from "../../../domain/runner/runner-module-fau
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 
-export const RUNNER_MODULE_FAULT_FIELDS: FailureFieldsTable<RunnerModuleFault, unknown> = {
+export const RUNNER_MODULE_FAULT_FIELDS: FailureFieldsTable<RunnerModuleFault> = {
   "module-unloadable": ({ failure }) => [
     `the runner module ${failure.path} cannot be loaded:`,
     failure.detail,

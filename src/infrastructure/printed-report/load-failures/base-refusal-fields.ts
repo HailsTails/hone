@@ -7,7 +7,7 @@ import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-ta
 const SHALLOW_CLONE_NEEDS_HISTORY =
   "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow";
 
-const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
+const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal> = {
   "target-unreadable": ({ failure }) => [
     failure.kind,
     failure.target,
