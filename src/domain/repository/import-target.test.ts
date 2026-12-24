@@ -1,7 +1,7 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { everyOk } from "../settings/every-ok.ts";
-import { mapImportToRepoPath } from "./import-target.ts";
+import { mapImportToRepoPath, type OwnPackage, type ResolvedModule } from "./import-target.ts";
 import { createRepoPath } from "./repo-path.ts";
 
 describe("mapImportToRepoPath", () => {
@@ -113,11 +113,18 @@ describe("mapImportToRepoPath", () => {
       target: "packages/core/src/orders.ts",
     },
     {
-      name: "a workspace package resolved to an untracked build, at its package.json",
+      name: "a workspace package resolved to an untracked build, at its nearest package.json",
       specifier: "@acme/core",
-      files: ["packages/core/package.json"],
+      files: ["packages/core/package.json", "packages/package.json"],
       resolved: "packages/core/dist/index.d.ts",
       target: "packages/core/package.json",
+    },
+    {
+      name: "an untracked file no package holds, at that file",
+      specifier: "#generated",
+      files: [],
+      resolved: "tools/out/generated.ts",
+      target: "tools/out/generated.ts",
     },
     {
       name: "a tracked file under node_modules, at no file",
@@ -128,11 +135,16 @@ describe("mapImportToRepoPath", () => {
     },
   ] as const)("names, at the declared reach, $name", ({ specifier, files, resolved, target }) => {
     const paths = everyOk({
-      entries: ["src/domain/order.ts", "packages/core/package.json", resolved] as const,
+      entries: [
+        "src/domain/order.ts",
+        "packages/core/package.json",
+        "packages/package.json",
+        resolved,
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [importer, coreManifest, resolvedFile] = paths.value;
+    const [importer, coreManifest, packagesManifest, resolvedFile] = paths.value;
 
     const named = mapImportToRepoPath({
       importer,
@@ -140,8 +152,11 @@ describe("mapImportToRepoPath", () => {
       files: new Set(files),
       reach: {
         reach: "declared",
-        ownPackages: [{ name: "@acme/core", manifest: coreManifest }],
-        readResolvedFile: () => resolvedFile,
+        readOwnPackages: () => [
+          { name: "@acme/packages", manifest: packagesManifest },
+          { name: "@acme/core", manifest: coreManifest },
+        ],
+        readResolvedModule: () => ({ resolved: "file", file: resolvedFile }),
       },
     });
 
@@ -152,45 +167,95 @@ describe("mapImportToRepoPath", () => {
     {
       name: "a relative import, as the relative reach resolves it",
       specifier: "../infrastructure/git.js",
-      files: ["src/infrastructure/git.ts"],
+      resolved: "none",
       target: "src/infrastructure/git.ts",
     },
     {
       name: "a workspace package TypeScript cannot resolve, at its package.json",
       specifier: "@acme/core",
-      files: ["packages/core/package.json"],
+      resolved: "none",
       target: "packages/core/package.json",
     },
     {
-      name: "an installed package, at no file",
+      name: "an installed package nothing tracked names, at no file",
       specifier: "zod",
-      files: ["packages/core/package.json"],
+      resolved: "none",
+      target: undefined,
+    },
+    {
+      name: "a name two tracked manifests share, at no file",
+      specifier: "@acme/twin",
+      resolved: "none",
+      target: undefined,
+    },
+    {
+      name: "a package resolved outside the repository, at no file, though a tracked fixture shares its name",
+      specifier: "fixture-named",
+      resolved: "outside",
       target: undefined,
     },
   ] as const)(
-    "names, at the declared reach with nothing resolved, $name",
-    ({ specifier, files, target }) => {
+    "names, at the declared reach with no file resolved, $name",
+    ({ specifier, resolved, target }) => {
       const paths = everyOk({
-        entries: ["src/domain/order.ts", "packages/core/package.json"] as const,
+        entries: [
+          "src/domain/order.ts",
+          "packages/core/package.json",
+          "test/fixtures/app/package.json",
+          "twins/a/package.json",
+          "twins/b/package.json",
+        ] as const,
         resolve: createRepoPath,
       });
       assert(paths.outcome === "ok");
-      const [importer, coreManifest] = paths.value;
+      const [importer, coreManifest, fixtureManifest, firstTwin, secondTwin] = paths.value;
 
       const named = mapImportToRepoPath({
         importer,
         specifier,
-        files: new Set(files),
+        files: new Set(["src/infrastructure/git.ts"]),
         reach: {
           reach: "declared",
-          ownPackages: [{ name: "@acme/core", manifest: coreManifest }],
-          readResolvedFile: () => undefined,
+          readOwnPackages: () => [
+            { name: "@acme/core", manifest: coreManifest },
+            { name: "fixture-named", manifest: fixtureManifest },
+            { name: "@acme/twin", manifest: firstTwin },
+            { name: "@acme/twin", manifest: secondTwin },
+          ],
+          readResolvedModule: () => ({ resolved }),
         },
       });
 
       expect(named).toBe(target);
     },
   );
+
+  it("reads neither the packages nor the resolver for a relative import, and no packages for a tracked file", () => {
+    const paths = everyOk({
+      entries: ["src/domain/order.ts", "src/orders/orders.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [importer, orders] = paths.value;
+    const readOwnPackages = vi.fn<() => readonly OwnPackage[]>().mockReturnValue([]);
+    const readResolvedModule = vi
+      .fn<() => ResolvedModule>()
+      .mockReturnValue({ resolved: "file", file: orders });
+    const reach = { reach: "declared", readOwnPackages, readResolvedModule } as const;
+    const files = new Set(["src/orders/orders.ts"]);
+
+    const relative = mapImportToRepoPath({
+      importer,
+      specifier: "../orders/orders.ts",
+      files,
+      reach,
+    });
+    const declared = mapImportToRepoPath({ importer, specifier: "#orders", files, reach });
+
+    expect([relative, declared]).toEqual([orders, orders]);
+    expect(readResolvedModule).toHaveBeenCalledOnce();
+    expect(readOwnPackages).not.toHaveBeenCalled();
+  });
 
   it("names no file for a workspace package at the relative reach", () => {
     const importer = createRepoPath("src/domain/order.ts");

@@ -57,6 +57,7 @@ export type WalkerDisk = {
   readonly readText: (request: {
     readonly path: string;
   }) => Result<string, { readonly detail: string }>;
+  readonly readRealPath: (request: { readonly path: string }) => string;
 };
 
 export type WalkerRepository = {

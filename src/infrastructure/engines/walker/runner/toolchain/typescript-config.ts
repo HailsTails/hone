@@ -1,3 +1,4 @@
+import type { ResolvedModule } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { WalkerDisk } from "../pieces/walker-piece.ts";
@@ -111,23 +112,74 @@ export const createTsconfigReader = (request: {
   };
 };
 
-export const readModuleFile = (request: {
+export type ModuleUsage = "import" | "require" | "file";
+
+type ResolutionMode = ReturnType<SyntaxApi["getImpliedNodeFormatForFile"]>;
+
+type ModuleRequest = {
   readonly syntaxApi: SyntaxApi;
   readonly disk: WalkerDisk;
   readonly specifier: string;
   readonly from: RepoPath;
   readonly options: CompilerOptions;
-}): RepoPath | undefined => {
-  const { syntaxApi, disk } = request;
-  const { resolvedModule } = syntaxApi.resolveModuleName(
-    request.specifier,
-    `${disk.root}/${request.from}`,
+};
+
+const mapUsageToMode = (
+  request: ModuleRequest & { readonly usage: ModuleUsage; readonly host: TypeScriptHost },
+): ResolutionMode => {
+  const { syntaxApi } = request;
+  if (request.usage === "import") return syntaxApi.ModuleKind.ESNext;
+  if (request.usage === "require") return syntaxApi.ModuleKind.CommonJS;
+  return syntaxApi.getImpliedNodeFormatForFile(
+    `${request.disk.root}/${request.from}`,
+    undefined,
+    request.host,
     request.options,
-    mapWalkerDiskToTypeScriptHost(request),
   );
-  if (resolvedModule === undefined) return undefined;
-  const path = resolvedModule.resolvedFileName;
-  if (!path.startsWith(`${disk.root}/`)) return undefined;
-  const file = repoPathSchema.safeParse(path.slice(disk.root.length + 1));
-  return file.success ? file.data : undefined;
+};
+
+const resolveModulePath = (
+  request: ModuleRequest & { readonly host: TypeScriptHost; readonly mode: ResolutionMode },
+): string | undefined =>
+  request.syntaxApi.resolveModuleName(
+    request.specifier,
+    `${request.disk.root}/${request.from}`,
+    request.options,
+    request.host,
+    undefined,
+    undefined,
+    request.mode,
+  ).resolvedModule?.resolvedFileName;
+
+const mapPathToResolvedModule = (request: {
+  readonly disk: WalkerDisk;
+  readonly path: string | undefined;
+}): ResolvedModule => {
+  if (request.path === undefined) return { resolved: "none" };
+  if (!request.path.startsWith(`${request.disk.root}/`)) return { resolved: "outside" };
+  const file = repoPathSchema.safeParse(request.path.slice(request.disk.root.length + 1));
+  return file.success ? { resolved: "file", file: file.data } : { resolved: "outside" };
+};
+
+export const readResolvedModule = (
+  request: ModuleRequest & { readonly usage: ModuleUsage },
+): ResolvedModule => {
+  const host = mapWalkerDiskToTypeScriptHost(request);
+  const mode = mapUsageToMode({ ...request, host });
+  return mapPathToResolvedModule({
+    disk: request.disk,
+    path: resolveModulePath({ ...request, host, mode }),
+  });
+};
+
+export const readModuleFile = (request: ModuleRequest): RepoPath | undefined => {
+  const resolved = mapPathToResolvedModule({
+    disk: request.disk,
+    path: resolveModulePath({
+      ...request,
+      host: mapWalkerDiskToTypeScriptHost(request),
+      mode: undefined,
+    }),
+  });
+  return resolved.resolved === "file" ? resolved.file : undefined;
 };
