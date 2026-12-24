@@ -184,7 +184,7 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/git/git-port.ts",
-      "findings": 1
+      "findings": 2
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
@@ -209,6 +209,11 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/upgrade/team-layout/moved-imports.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/git/history-listing.ts",
       "findings": 1
     }
   ]
