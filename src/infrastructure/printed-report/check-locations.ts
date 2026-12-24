@@ -9,7 +9,7 @@ import type { VersionOneLoadFailure } from "../../domain/report/version-one-load
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { REPORT_OUTPUTS, type ReportOutput } from "../../domain/settings/report-output.ts";
-import { argumentsInvalid } from "../command-line/arguments/argument-problem.ts";
+import { createArgumentsInvalid } from "../command-line/arguments/argument-problem.ts";
 import { parseCheckArguments } from "../command-line/arguments/command-arguments.ts";
 import { mapEntryToInstallRoot } from "../node/modules/install-root.ts";
 
@@ -19,14 +19,14 @@ type CheckLocationsFailure =
   | Extract<VersionOneLoadFailure, { readonly kind: "selection-absent" }>
   | CommandLineFailure;
 
-export const repoRootOf = (request: {
+export const readVersionOneRepoRoot = (request: {
   readonly path: PathPort;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly repo: string;
 }): Result<AbsolutePath, CheckLocationsFailure> => {
   const resolved = request.path.resolve({ path: request.repo });
   if (resolved.outcome === "failed") {
-    return argumentsInvalid({ problem: { kind: "repo-unresolvable", given: request.repo } });
+    return createArgumentsInvalid({ problem: { kind: "repo-unresolvable", given: request.repo } });
   }
   const selection = request.path.join({ segments: [resolved.value, SELECTION_FILE_NAME] });
   return request.fileText.exists({ path: selection }) === "absent"
@@ -34,13 +34,13 @@ export const repoRootOf = (request: {
     : resolved;
 };
 
-export const checkLocationsOf = (request: {
+export const readCheckLocations = (request: {
   readonly arguments: CheckArguments<ReportOutput>;
   readonly path: PathPort;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly moduleUrl: string;
 }): Result<CheckLocations, CheckLocationsFailure> => {
-  const repoRoot = repoRootOf({
+  const repoRoot = readVersionOneRepoRoot({
     path: request.path,
     fileText: request.fileText,
     repo: request.arguments.repo,
@@ -65,7 +65,7 @@ export const checkLocationsOf = (request: {
       };
 };
 
-export const checkLocationsFor = (request: {
+export const mapArgumentsToCheckLocations = (request: {
   readonly arguments: readonly string[];
   readonly path: PathPort;
   readonly fileText: Pick<FileTextPort, "exists">;
@@ -77,5 +77,5 @@ export const checkLocationsFor = (request: {
   });
   return parsed.outcome === "failed"
     ? parsed
-    : checkLocationsOf({ ...request, arguments: parsed.value });
+    : readCheckLocations({ ...request, arguments: parsed.value });
 };

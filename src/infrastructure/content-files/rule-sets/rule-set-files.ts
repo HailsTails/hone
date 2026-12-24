@@ -2,8 +2,8 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { ModuleExtension } from "../../../application/ports/host/module-extension.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { Held, LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -16,7 +16,7 @@ import { readLocatedPieceFile } from "../../upgrade/version-one-rule-sets/locate
 import { pieceFilePath } from "../../upgrade/version-one-rule-sets/version-one-rule-set-reader.ts";
 import { readInstallChecks } from "./install-checks.ts";
 
-export type HeldResult<File> = Result<Held<File>, LoadFailure>;
+export type HeldResult<File> = Result<Held<File>, UpgradeReadFailure>;
 
 export type RuleSetFiles = {
   readonly discipline: (request: {
@@ -33,7 +33,7 @@ export type RuleSetFiles = {
   readonly checks: (request: {
     readonly installRoot: AbsolutePath;
     readonly clause: ClauseAddress;
-  }) => Result<readonly AddressedCheck[], LoadFailure>;
+  }) => Result<readonly AddressedCheck[], UpgradeReadFailure>;
   readonly runner: (request: {
     readonly installRoot: AbsolutePath;
     readonly mechanism: EngineId;
@@ -43,7 +43,7 @@ export type RuleSetFiles = {
 
 const heldOf = <File>(request: {
   readonly presence: "present" | "absent";
-  readonly read: () => Result<File, LoadFailure>;
+  readonly read: () => Result<File, UpgradeReadFailure>;
 }): HeldResult<File> => {
   if (request.presence === "absent") {
     return { outcome: "ok", value: { held: "absent" } };

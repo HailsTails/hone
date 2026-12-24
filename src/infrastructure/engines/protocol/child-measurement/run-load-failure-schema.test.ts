@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
-import { OUTDATED_FORMS } from "../../../../domain/settings/settings-file-failure.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
 describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commit", () => {
@@ -337,7 +336,7 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it.each(OUTDATED_FORMS)(
+  it.each(["version-one-file", "layers-object-form"])(
     "reads an upgrade needed for the %s back with its path under the settings",
     (outdated) => {
       const failure = {

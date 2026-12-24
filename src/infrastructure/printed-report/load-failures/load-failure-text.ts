@@ -3,8 +3,14 @@ import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.
 import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { VersionOneLoadFailure } from "../../../domain/report/version-one-load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
+import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { onOneLine } from "../printed-text.ts";
+import {
+  type EachEngineFailure,
+  mapEngineFailureToEachFailure,
+  mapEngineFailureToFields,
+} from "./engine-failure-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
 import { mapDetailToLoadFailureLine, mapRunLoadFailureToDetails } from "./load-failure-lines.ts";
 import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
@@ -102,9 +108,7 @@ const mapVersionOneFailureToFields = <Kind extends VersionOneKind>(request: {
 };
 
 const mapEachVersionOneFailureToDetail = (failure: EachVersionOneFailure): string =>
-  [failure.kind, ...mapVersionOneFailureToFields({ failure })]
-    .map((text) => onOneLine({ text }))
-    .join(" ");
+  mapFieldsToDetail([failure.kind, ...mapVersionOneFailureToFields({ failure })]);
 
 const mapVersionOneFailureToDetails = (request: {
   readonly failure: VersionOneLoadFailure;
@@ -117,6 +121,26 @@ const mapVersionOneFailureToDetails = (request: {
     mapEachVersionOneFailureToDetail({ ...runner, failure: first }),
     ...rest.map((each) => mapEachVersionOneFailureToDetail({ ...runner, failure: each })),
   ];
+};
+
+const PRINTED_ENGINE_KINDS: { readonly [Kind in EngineFailure["kind"]]: string } = {
+  "engine-missing": "runner-missing",
+  "check-missing": "piece-missing",
+  "engine-invalid": "runner-invalid",
+  "engine-failed": "runner-failed",
+};
+
+const mapFieldsToDetail = (fields: readonly string[]): string =>
+  fields.map((text) => onOneLine({ text })).join(" ");
+
+const mapEachEngineFailureToDetail = (failure: EachEngineFailure): string => {
+  const [, ...fields] = mapEngineFailureToFields({ failure });
+  return mapFieldsToDetail([PRINTED_ENGINE_KINDS[failure.kind], ...fields]);
+};
+
+const mapEngineFailureToDetails = (request: { readonly failure: EngineFailure }): Details => {
+  const [first, ...rest] = mapEngineFailureToEachFailure(request.failure);
+  return [mapEachEngineFailureToDetail(first), ...rest.map(mapEachEngineFailureToDetail)];
 };
 
 const mapContextFailureToDetails = (request: {
@@ -150,21 +174,25 @@ const FRONT_DOOR_DETAILS: FrontDoorDetails = {
   "file-malformed": mapContextFailureToDetails,
   "file-unwritable": mapContextFailureToDetails,
   "unsupported-version": mapContextFailureToDetails,
-  "item-facts-in-page": mapContextFailureToDetails,
-  "rule-sets-share-a-check": mapContextFailureToDetails,
+  "item-facts-in-page": ({ failure }) => [mapFieldsToDetail([failure.kind, failure.path])],
+  "rule-sets-share-a-check": ({ failure }) => [
+    mapFieldsToDetail([failure.kind, failure.check, ...failure.ruleSets]),
+  ],
   "unknown-rule-set": mapContextFailureToDetails,
   "rule-set-invalid": mapContextFailureToDetails,
-  "rule-set-not-upgraded": mapContextFailureToDetails,
-  "rule-set-half-upgraded": mapContextFailureToDetails,
+  "rule-set-not-upgraded": ({ failure }) => [mapFieldsToDetail([failure.kind, failure.path])],
+  "rule-set-half-upgraded": ({ failure }) => [
+    mapFieldsToDetail([failure.kind, failure.path, ...failure.files]),
+  ],
   "reserved-rule-set-name": mapContextFailureToDetails,
   "rule-set-name-collision": mapContextFailureToDetails,
   "upgrade-needed": mapContextFailureToDetails,
   "config-absent": mapContextFailureToDetails,
   "settings-in-both-versions": mapContextFailureToDetails,
-  "engine-missing": mapContextFailureToDetails,
-  "check-missing": mapContextFailureToDetails,
-  "engine-invalid": mapContextFailureToDetails,
-  "engine-failed": mapContextFailureToDetails,
+  "engine-missing": mapEngineFailureToDetails,
+  "check-missing": mapEngineFailureToDetails,
+  "engine-invalid": mapEngineFailureToDetails,
+  "engine-failed": mapEngineFailureToDetails,
   "symptom-unheld": mapContextFailureToDetails,
 };
 

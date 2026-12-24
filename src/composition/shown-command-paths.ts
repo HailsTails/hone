@@ -8,7 +8,7 @@ import {
   packageLinkOf,
   UNLINKED,
 } from "../infrastructure/command-line/installation/package-link.ts";
-import { mapFailureToShown } from "../infrastructure/command-line/installation/shown-path.ts";
+import { mapFailureToShownFailure } from "../infrastructure/command-line/installation/shown-path.ts";
 
 type ShownPathsRequest = {
   readonly path: PathPort;
@@ -28,7 +28,7 @@ export const withShownPaths = <Value>(
   request.run.outcome === "failed"
     ? {
         outcome: "failed",
-        error: mapFailureToShown({
+        error: mapFailureToShownFailure({
           failure: request.run.error,
           path: request.path,
           repoRoot: request.repoRoot,

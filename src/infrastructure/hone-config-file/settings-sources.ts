@@ -33,7 +33,7 @@ type SourcesOptions = {
 
 type SettingsFileReadFailure = SettingsFileFailure | FileReadFailure;
 
-const failed = (
+const createFailedRead = (
   error: SettingsFileReadFailure,
 ): { readonly outcome: "failed"; readonly error: SettingsFileReadFailure } => ({
   outcome: "failed",
@@ -45,15 +45,15 @@ export const readSettingsFileText = (
 ): Result<SettingsFileText, SettingsFileReadFailure> => {
   const path = request.path.join({ segments: [request.repoRoot, SETTINGS_FILE_NAME] });
   if (request.fileText.exists({ path }) === "absent") {
-    return failed({ kind: "config-absent", repo: request.repoRoot });
+    return createFailedRead({ kind: "config-absent", repo: request.repoRoot });
   }
   const text = request.fileText.read({ path });
   if (text.outcome === "failed") {
-    return failed({ kind: "file-unreadable", path, detail: text.error.detail });
+    return createFailedRead({ kind: "file-unreadable", path, detail: text.error.detail });
   }
   const document = mapTextToJson({ text: text.value });
   return document.outcome === "failed"
-    ? failed({ kind: "file-malformed", path, detail: document.error })
+    ? createFailedRead({ kind: "file-malformed", path, detail: document.error })
     : { outcome: "ok", value: { path, text: text.value, document: document.value } };
 };
 
