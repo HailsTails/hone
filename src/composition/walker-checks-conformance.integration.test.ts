@@ -55,6 +55,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "duplicate-decision#closed-list-restated",
   "export-from-a-test#test-file-export",
   "failure-shaped-as-success#empty-catch",
+  "failure-shaped-as-success#unread-outcome",
   "fixture-outside-a-test#fixture-imports",
   "floating-version#version-selector",
   "inherited-environment-in-a-subprocess#git-spawn-environment",

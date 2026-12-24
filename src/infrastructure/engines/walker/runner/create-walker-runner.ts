@@ -17,6 +17,7 @@ import {
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
 import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { AssessingRun } from "../../../../domain/settings/assessment.ts";
 import { USUAL_FIXTURE_FOLDERS } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
@@ -25,6 +26,8 @@ import type {
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { createHitsInSourceOrder } from "./hit-order.ts";
+import { observeTypedFiles } from "./observe-typed-files.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { DirectiveEscape } from "./pieces/type-directives.ts";
 import { createWalkerBinding, mapWalkerBindingToEscape } from "./pieces/walker-binding.ts";
@@ -38,6 +41,11 @@ import {
   prepareWalkerPieces,
   type SelectedWalkerBinding,
 } from "./prepare-walker-pieces.ts";
+import {
+  createReadCaseCoverage,
+  createReadRepositoryCoverage,
+  type ReadTypeCoverage,
+} from "./toolchain/type-coverage.ts";
 import type { TypeScriptParsePort } from "./toolchain/typescript-parse.ts";
 import {
   createPieceInvalidFailure,
@@ -54,11 +62,9 @@ type WalkerPorts = {
   readonly entryKind: EntryKindPort;
 };
 
-type BindingOrder = { readonly bindings: readonly CheckBinding[] };
-
 type WalkerRunReport = Pick<
   NamedChecksRunReport,
-  "hits" | "nativeExceptions" | "measured" | "inapplicable"
+  "hits" | "nativeExceptions" | "measured" | "inapplicable" | "withoutTypes"
 >;
 
 type SettledBindings = {
@@ -147,20 +153,6 @@ const preparePieces = (request: {
   );
 };
 
-const checkRank = (request: BindingOrder & { readonly hit: CheckHit }): number =>
-  request.bindings.findIndex((binding) => binding.address === request.hit.check);
-
-const inSourceOrder = (
-  request: BindingOrder & { readonly hits: readonly CheckHit[] },
-): readonly CheckHit[] =>
-  [...request.hits].sort(
-    (left, right) =>
-      left.anchor.line - right.anchor.line ||
-      left.anchor.column - right.anchor.column ||
-      checkRank({ bindings: request.bindings, hit: left }) -
-        checkRank({ bindings: request.bindings, hit: right }),
-  );
-
 const observedReport = (request: {
   readonly ports: WalkerPorts;
   readonly prepared: PreparedPieces;
@@ -178,7 +170,7 @@ const observedReport = (request: {
     outcome: "ok",
     value: [
       {
-        hits: inSourceOrder({ bindings: request.bindings, hits: observed.value.hits }),
+        hits: createHitsInSourceOrder({ bindings: request.bindings, hits: observed.value.hits }),
         nativeExceptions: observed.value.nativeExceptions,
         inapplicable: observed.value.inapplicable.map((check) => ({
           check,
@@ -213,9 +205,15 @@ const mapObservedToReport = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly files: readonly WalkerFile[];
 }): Outcome<WalkerRunReport> => {
+  const { pieces: prepared, escapes } = request.prepared;
+  const untyped = prepared.filter(({ typeNeed }) => typeNeed !== "needs-types");
   const observed: Outcome<readonly WalkerRunReport[]>[] = [];
   request.files.some((file) => {
-    const fileReport = observedReport({ ...request, file });
+    const fileReport = observedReport({
+      ...request,
+      prepared: { pieces: untyped, escapes },
+      file,
+    });
     observed.push(fileReport);
     return fileReport.outcome === "failed" && fileReport.error.kind !== "pieces-on-old-names";
   });
@@ -227,17 +225,49 @@ const mapObservedToReport = (request: {
   if (pieces.length > 0) return createPiecesOnOldNamesFailure({ pieces });
   const fromFiles = gatheredOutcomes({ outcomes: observed });
   if (fromFiles.outcome === "failed") return fromFiles;
-  const finished = gatheredOutcomes({
-    outcomes: request.prepared.pieces.map((piece) => finishedPiece({ piece })),
-  });
-  if (finished.outcome === "failed") return finished;
   return {
     outcome: "ok",
     value: {
-      hits: [...fromFiles.value.flatMap((report) => report.hits), ...finished.value],
+      hits: fromFiles.value.flatMap((report) => report.hits),
       nativeExceptions: fromFiles.value.flatMap((report) => report.nativeExceptions),
       measured: fromFiles.value.flatMap((report) => report.measured),
       inapplicable: fromFiles.value.flatMap((report) => report.inapplicable),
+    },
+  };
+};
+
+type TypedReading = {
+  readonly files: readonly WalkerFile[];
+  readonly readTypeCoverage: ReadTypeCoverage;
+  readonly typedChecks: AssessingRun | undefined;
+};
+
+const mapPreparedToReport = (request: {
+  readonly ports: WalkerPorts;
+  readonly prepared: PreparedPieces;
+  readonly bindings: readonly CheckBinding[];
+  readonly files: readonly WalkerFile[];
+  readonly typed: TypedReading;
+}): Outcome<WalkerRunReport> => {
+  const { bindings, prepared, typed } = request;
+  const untypedReport = mapObservedToReport(request);
+  if (untypedReport.outcome === "failed") return untypedReport;
+  const typedPieces = prepared.pieces.filter(({ typeNeed }) => typeNeed === "needs-types");
+  const typedReport = observeTypedFiles({ ...typed, bindings, pieces: typedPieces });
+  if (typedReport.outcome === "failed") return typedReport;
+  const finished = gatheredOutcomes({
+    outcomes: prepared.pieces.map((piece) => finishedPiece({ piece })),
+  });
+  if (finished.outcome === "failed") return finished;
+  const { hits, nativeExceptions, measured, inapplicable } = untypedReport.value;
+  return {
+    outcome: "ok",
+    value: {
+      hits: [...hits, ...typedReport.value.hits, ...finished.value],
+      nativeExceptions,
+      measured: [...measured, ...typedReport.value.measured],
+      inapplicable: [...inapplicable, ...typedReport.value.inapplicable],
+      ...(typedPieces.length === 0 ? {} : { withoutTypes: typedReport.value.withoutTypes }),
     },
   };
 };
@@ -292,13 +322,23 @@ const runOverRepository = (request: {
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
-    return mapObservedToReport({
+    const files = request.run.trackedPaths.map((file) =>
+      repositoryFile({ ports: request.ports, repoRoot: request.run.repoRoot, file }),
+    );
+    const unchecked = new Set(request.run.uncheckedPaths);
+    return mapPreparedToReport({
       ports: request.ports,
       prepared: prepared.value,
       bindings: request.run.bindings,
-      files: request.run.trackedPaths.map((file) =>
-        repositoryFile({ ports: request.ports, repoRoot: request.run.repoRoot, file }),
-      ),
+      files,
+      typed: {
+        files: files.filter(({ file }) => !unchecked.has(file)),
+        readTypeCoverage: createReadRepositoryCoverage({
+          syntaxApi: request.ports.parse.syntaxApi,
+          repoRoot: request.run.repoRoot,
+        }),
+        typedChecks: request.run.typedChecks,
+      },
     });
   });
 };
@@ -335,11 +375,21 @@ const createCaseVerdicts = (request: {
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
-    const report = mapObservedToReport({
+    const files = [caseFile(request)];
+    const report = mapPreparedToReport({
       ports: request.ports,
       prepared: prepared.value,
       bindings: request.bindings,
-      files: [caseFile(request)],
+      files,
+      typed: {
+        files,
+        readTypeCoverage: createReadCaseCoverage({
+          syntaxApi: request.ports.parse.syntaxApi,
+          root: CASE_ROOT,
+          sourceCase: request.sourceCase,
+        }),
+        typedChecks: undefined,
+      },
     });
     if (report.outcome === "failed") return report;
     return {

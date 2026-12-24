@@ -11,6 +11,7 @@ import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-valu
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { listUntypedRules, mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { createBatchBudget, createOxlintBatches } from "./oxlint-batches.ts";
@@ -27,7 +28,6 @@ import {
   OXLINT_DIRECTIVE_OPTIONS,
   type DisableDirective,
 } from "./oxlint-directives.ts";
-import { createSlashedPath } from "./slashed-path.ts";
 
 const configSchema = z.object({
   options: z.object({ typeAware: z.boolean().nullish() }).nullish(),

@@ -9,6 +9,7 @@ import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conve
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
   CommentRange,
+  Program,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -29,6 +30,12 @@ export type SourceObservers = {
   readonly readHits: () => readonly PieceHit[];
 };
 
+export type TypedFile = {
+  readonly program: Program;
+  readonly sourceFile: SyntaxTree;
+  readonly createAnchor: (request: { readonly position: number }) => Anchor;
+};
+
 export type PreparedFileCheck =
   | { readonly kind: "skipped" }
   | { readonly kind: "complete"; readonly hits: readonly PieceHit[] }
@@ -44,6 +51,10 @@ export type PreparedFileCheck =
       readonly mapCodeLinesToHits: (request: {
         readonly codeLines: readonly CodeLine[];
       }) => readonly PieceHit[];
+    }
+  | {
+      readonly kind: "typed";
+      readonly mapTypesToHits: (request: TypedFile) => readonly PieceHit[];
     };
 
 export type PreparedWalkerCheck = {

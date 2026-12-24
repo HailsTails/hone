@@ -1,0 +1,141 @@
+import { assert, describe, expect, it, vi } from "vitest";
+
+import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { createReadCaseCoverage, createReadRepositoryCoverage } from "./type-coverage.ts";
+import { defaultTypeScriptModules } from "./typescript-parse.ts";
+
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
+
+describe("createReadCaseCoverage", () => {
+  it("reads a case's types against the language's own library", () => {
+    const file = repoPathSchema.parse("src/a.ts");
+    const readTypeCoverage = createReadCaseCoverage({
+      syntaxApi: SYNTAX_API,
+      root: "/repository",
+      sourceCase: {
+        name: "a list's first entry",
+        fileName: file,
+        source: 'const [name] = ["a"].slice();\n',
+        expectedLines: [],
+      },
+    });
+
+    const { covered, uncovered } = readTypeCoverage({ files: [file] });
+
+    const [{ files, createTypeProgram }] = covered;
+    const typeProgram = createTypeProgram();
+    assert(typeProgram.outcome === "ok");
+    const tree = typeProgram.value.readTree({ file });
+    assert(tree !== undefined);
+    const [statement] = tree.statements;
+    assert(SYNTAX_API.isVariableStatement(statement));
+    const [{ name }] = statement.declarationList.declarations;
+    assert(SYNTAX_API.isArrayBindingPattern(name));
+    const checker = typeProgram.value.program.getTypeChecker();
+    const type = checker.typeToString(checker.getTypeAtLocation(name.elements[0]));
+
+    expect({ files, uncovered, type }).toEqual({
+      files: [file],
+      uncovered: [],
+      type: "string | undefined",
+    });
+  });
+
+  it("reads an optional field as absent or set, and never as set to undefined", () => {
+    const file = repoPathSchema.parse("src/a.ts");
+    const readTypeCoverage = createReadCaseCoverage({
+      syntaxApi: SYNTAX_API,
+      root: "/repository",
+      sourceCase: {
+        name: "a step set to undefined",
+        fileName: file,
+        source: "export const step: { done?: false } = { done: undefined };\n",
+        expectedLines: [],
+      },
+    });
+    const { covered } = readTypeCoverage({ files: [file] });
+    const typeProgram = covered[0].createTypeProgram();
+    assert(typeProgram.outcome === "ok");
+    const { program } = typeProgram.value;
+
+    const problems = program.getSemanticDiagnostics(program.getSourceFile("/repository/src/a.ts"));
+
+    expect(problems).toHaveLength(1);
+  });
+});
+
+describe("createReadRepositoryCoverage", () => {
+  it("covers no file where the repository holds no tsconfig", () => {
+    const file = repoPathSchema.parse("src/a.ts");
+    const readTypeCoverage = createReadRepositoryCoverage({
+      syntaxApi: SYNTAX_API,
+      repoRoot: absolutePathSchema.parse(`${import.meta.dirname}/no-repository-here`),
+    });
+
+    const coverage = readTypeCoverage({ files: [file] });
+
+    expect(coverage).toEqual({ covered: [], uncovered: [file] });
+  });
+
+  it("puts tsconfigs that parse files alike together, so their programs can share them", () => {
+    const files = [
+      repoPathSchema.parse("web/a.ts"),
+      repoPathSchema.parse("api/a.ts"),
+      repoPathSchema.parse("app/a.ts"),
+    ];
+    const createConfig = (request: { readonly file: string; readonly target: number }) => ({
+      fileNames: [`/repository/${request.file}`],
+      options: { target: request.target },
+      errors: [],
+    });
+    const { ES2020, ES2022 } = SYNTAX_API.ScriptTarget;
+    const configs = new Map([
+      ["/repository/web/tsconfig.json", createConfig({ file: "web/a.ts", target: ES2020 })],
+      ["/repository/api/tsconfig.json", createConfig({ file: "api/a.ts", target: ES2022 })],
+      ["/repository/app/tsconfig.json", createConfig({ file: "app/a.ts", target: ES2020 })],
+    ]);
+    const readTypeCoverage = createReadRepositoryCoverage({
+      repoRoot: absolutePathSchema.parse("/repository"),
+      syntaxApi: {
+        ...SYNTAX_API,
+        getParsedCommandLineOfConfigFile: (path) => configs.get(path),
+      },
+    });
+
+    const { covered } = readTypeCoverage({ files });
+
+    expect(covered).toEqual([
+      { files: ["web/a.ts"], createTypeProgram: expect.any(Function) },
+      { files: ["app/a.ts"], createTypeProgram: expect.any(Function) },
+      { files: ["api/a.ts"], createTypeProgram: expect.any(Function) },
+    ]);
+  });
+
+  it("names the tsconfig whose program TypeScript stopped on, and why", () => {
+    const file = repoPathSchema.parse("a.ts");
+    const readTypeCoverage = createReadRepositoryCoverage({
+      repoRoot: absolutePathSchema.parse("/repository"),
+      syntaxApi: {
+        ...SYNTAX_API,
+        getParsedCommandLineOfConfigFile: () => ({
+          fileNames: ["/repository/a.ts"],
+          options: {},
+          errors: [],
+        }),
+        createCompilerHost: vi
+          .fn<typeof SYNTAX_API.createCompilerHost>()
+          .mockThrow(new Error("Debug Failure")),
+      },
+    });
+
+    const { covered } = readTypeCoverage({ files: [file] });
+
+    const typeProgram = covered[0].createTypeProgram();
+
+    expect(typeProgram).toEqual({
+      outcome: "failed",
+      error: { reason: "program-failed", detail: "tsconfig.json: Debug Failure", files: 1 },
+    });
+  });
+});

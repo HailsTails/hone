@@ -1,6 +1,6 @@
-import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createSlashedPath } from "./slashed-path.ts";
 import type { ReadTsconfig, Tsconfig } from "./typescript-compiler.ts";
 

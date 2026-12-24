@@ -216,6 +216,51 @@ describe("readNamedPiece", () => {
     });
   });
 
+  it.each([
+    {
+      moduleScope: "piece",
+      segments: [
+        "/install",
+        "src",
+        "infrastructure",
+        "engines",
+        "walker",
+        "ambient-randomness",
+        "direct-call",
+      ],
+    },
+    {
+      moduleScope: "runner",
+      segments: ["/install", "src", "infrastructure", "engines", "walker", "runner"],
+    },
+    {
+      moduleScope: "shared",
+      segments: ["/install", "src", "infrastructure", "engines", "protocol", "plugin-rules"],
+    },
+  ])("finds a $moduleScope module in its own folder", ({ moduleScope, segments }) => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+
+    readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: {
+        exists: () => "present",
+        read: () => ({
+          outcome: "ok",
+          value: `{"version":2,"anchor":{"kind":"file"},"moduleScope":"${moduleScope}","settings":{"module":"direct-call.ts"}}`,
+        }),
+      },
+    });
+
+    expect(join).toHaveBeenLastCalledWith({ segments });
+  });
+
   it("reads the team's own settings for a check with a built-in name", () => {
     const positionalParameters = createCatalogueName("positional-parameters");
     assert(positionalParameters.outcome === "ok");
@@ -629,7 +674,7 @@ describe("readNamedPiece", () => {
 });
 
 describe("mapNamedPieceToCheckPiece", () => {
-  it("hands settings load the conventions the check reads, its scope and its specific editions", () => {
+  it("hands settings load the conventions the check reads, its scope, its specific editions and its need for types", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -648,7 +693,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       anchor: { kind: "file" },
       exceptions: "allowed",
       pieceRoot: PIECE_ROOT,
-      settings: { module: "ambient-randomness.ts" },
+      settings: { module: "ambient-randomness.ts", types: "read" },
       declarations: {},
       editions,
       forms: {},
@@ -661,19 +706,20 @@ describe("mapNamedPieceToCheckPiece", () => {
       examplesPath: EXAMPLES_PATH,
     };
 
-    const piece = mapNamedPieceToCheckPiece(namedPiece);
+    const piece = mapNamedPieceToCheckPiece({ mechanism: "walker", piece: namedPiece });
 
     expect(piece).toEqual({
       anchor: { kind: "file" },
       exceptions: "allowed",
       pieceRoot: PIECE_ROOT,
-      settings: { module: "ambient-randomness.ts" },
+      settings: { module: "ambient-randomness.ts", types: "read" },
       declarations: {},
       editions,
       forms: {},
       conventions: ["layers"],
       scope: "production",
       findingSpecificsFrom: { "target-type": "2" },
+      typeNeed: "needs-types",
     });
   });
 });

@@ -79,7 +79,7 @@ describe("createNamedCheckExamplesRepository", () => {
     expect(fileText.exists).toHaveBeenNthCalledWith(2, { path: OWNER_PATH });
   });
 
-  it.each([
+  it.each<{ readonly name: string; readonly document: string; readonly detail: unknown }>([
     {
       name: "a shared example without a tag",
       document:
@@ -224,6 +224,39 @@ describe("createNamedCheckExamplesRepository", () => {
     expect(path.join).toHaveBeenNthCalledWith(1, {
       segments: ["/repo/acme", "engines", "walker", "scratch-file", "scratch-files", "piece.json"],
     });
+  });
+
+  it("gives a check's piece its need for types", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const examples = createNamedCheckExamplesRepository({
+      fileText: {
+        exists: () => "present",
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value:
+              '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"unread.ts","types":"read"}}',
+          })
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value:
+              '{"flag":[{"name":"unread","fileName":"src/a.ts","source":"save();","expectedLines":[1]}],"allow":[{"name":"read","fileName":"src/a.ts","source":"","expectedLines":[]}]}',
+          }),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/install/unread") },
+    });
+
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "unread#outcome",
+      engine: "walker",
+    });
+
+    expect(read).toHaveProperty("value.piece.typeNeed", "needs-types");
   });
 
   it("refuses an invalid check address before accessing disk", () => {
