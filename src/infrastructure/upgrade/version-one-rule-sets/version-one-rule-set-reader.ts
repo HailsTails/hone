@@ -20,7 +20,11 @@ import {
   readVersionOneJson,
   SUPPORTED_VERSION,
 } from "../../content-files/rule-sets/rule-set-documents.ts";
-import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import type {
+  DeepReadonly,
+  DeepReadonlyKeepingTuples,
+  Equal,
+} from "../../engines/protocol/runner-module/type-equality.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
@@ -106,7 +110,7 @@ export const pieceFileSchema = z.object({
 });
 
 export const isDisciplineFileSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof disciplineFileSchema>>,
+  DeepReadonlyKeepingTuples<z.output<typeof disciplineFileSchema>>,
   DisciplineFile
 > = true;
 

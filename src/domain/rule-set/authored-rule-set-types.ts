@@ -9,6 +9,11 @@ export type ClauseExceptions = ClauseExceptionChoices[number];
 
 export const CLAUSE_EXCEPTIONS: ClauseExceptionChoices = ["allowed", "refused"];
 
+type AuthoredAlongsideFile = {
+  readonly fileName: string;
+  readonly source: string;
+};
+
 export type AuthoredExample = {
   readonly name: string;
   readonly fileName: string;
@@ -17,6 +22,7 @@ export type AuthoredExample = {
   readonly edition?: string | undefined;
   readonly layers?: readonly DeclaredLayer[] | undefined;
   readonly generated?: Pick<GeneratedFiles, "outsideParty"> | undefined;
+  readonly alongside?: readonly [AuthoredAlongsideFile, ...AuthoredAlongsideFile[]] | undefined;
   readonly check?: string | undefined;
 };
 

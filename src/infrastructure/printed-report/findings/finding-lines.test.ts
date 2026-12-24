@@ -464,6 +464,36 @@ describe("mapFindingToLine", () => {
     );
   });
 
+  it("names after its specifics the other files a finding says also write it", () => {
+    const { content, engines } = REPORT_CONTENT;
+    const paths = everyOk({
+      entries: [ORDER_FILE, "src/export/rows.ts", "src/sync/rows.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, exportFile, syncFile] = paths.value;
+    const restatedFinding: CheckFinding = {
+      ...CLOCK_FINDING,
+      file: orderFile,
+      snippet: "/^\\d+$/u",
+      specifics: { "target-type": "Stamp" },
+      alsoWrittenIn: [exportFile, syncFile],
+    };
+
+    const line = mapFindingToLine({
+      content,
+      engines,
+      finding: restatedFinding,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toStrictEqual(
+      expect.stringContaining(
+        "src/orders/charge-order.ts:14:0 /^\\d+$/u target-type: Stamp also written in: src/export/rows.ts, src/sync/rows.ts symptom:",
+      ),
+    );
+  });
+
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
     const { content, engines } = REPORT_CONTENT;
     const testFile = createRepoPath(TEST_FILE);

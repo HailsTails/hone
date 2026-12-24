@@ -86,6 +86,12 @@ export const mapRunnerFailureToFields = (request: {
         failure.packageName,
         `resolved from ${failure.location} inside the core install ${failure.installRoot}: delete ${failure.installRoot}/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used`,
       ];
+    case "case-alongside-unsupported":
+      return [
+        failure.kind,
+        failure.caseName,
+        "this engine runs a case on its own file only: write the case without alongside files",
+      ];
     case "tool-failed":
     case "plugin-conflict":
     case "team-config-unloadable":

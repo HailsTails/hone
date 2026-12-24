@@ -20,6 +20,7 @@ import type {
   NamedChecksRunner,
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
+import { refuseAlongsideCases } from "../../protocol/checks/single-file-cases.ts";
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import type { ProjectionRule } from "./projection/oxlint-projection.ts";
@@ -212,6 +213,8 @@ const createConform =
   }: Parameters<NamedChecksRunner["conform"]>[0]): Promise<
     Result<readonly CheckCaseVerdict[], RunnerFailure>
   > => {
+    const refused = refuseAlongsideCases({ cases });
+    if (refused.outcome === "failed") return refused;
     const bound = gatheredOutcomes({
       outcomes: bindings.map((binding) =>
         listedOutcome({ outcome: readProjectedRule({ binding }) }),

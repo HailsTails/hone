@@ -11,7 +11,10 @@ import {
   jsonKindOf,
   sameJsonValue,
 } from "../../../domain/settings/json-values/json-kind.ts";
-import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import type {
+  DeepReadonlyKeepingTuples,
+  Equal,
+} from "../../engines/protocol/runner-module/type-equality.ts";
 import { layersWireSchema } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { editionSchema } from "../edition.ts";
@@ -72,6 +75,8 @@ export const readVersionOneJson = (request: {
 export const mapEntriesToCount = (entries: readonly unknown[]): "empty" | "some" =>
   entries.length > 0 ? "some" : "empty";
 
+const alongsideFileSchema = z.object({ fileName: repoPathSchema, source: z.string() });
+
 export const sourceCaseSchema = z.object({
   name: z.string(),
   fileName: repoPathSchema,
@@ -80,6 +85,7 @@ export const sourceCaseSchema = z.object({
   edition: editionSchema.optional(),
   layers: layersWireSchema.optional(),
   generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
+  alongside: z.tuple([alongsideFileSchema], alongsideFileSchema).optional(),
 });
 
 const flagCaseSchema = sourceCaseSchema.refine(
@@ -107,7 +113,7 @@ export const clauseCasesSchema = z.object({
 });
 
 export const isSourceCaseSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof sourceCaseSchema>>,
+  DeepReadonlyKeepingTuples<z.output<typeof sourceCaseSchema>>,
   SourceCase
 > = true;
 

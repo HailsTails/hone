@@ -19,6 +19,7 @@
     "date-used-directly#clock-sources": "walker",
     "default-on-a-closed-union#default-arm": "walker",
     "duplicate-decision#closed-list-restated": "walker",
+    "duplicate-decision#regular-expression-restated": "walker",
     "double-with-a-body#logic-in-a-passed-function": "walker",
     "double-with-a-body#stub-implementation": "walker",
     "drawer-path#drawer-names": "walker",

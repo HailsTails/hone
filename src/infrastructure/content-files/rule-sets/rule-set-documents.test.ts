@@ -175,6 +175,44 @@ describe("clauseCasesSchema", () => {
     expect(parsed).toEqual({ success: true, data: cases });
   });
 
+  it("reads a flag case that brings files alongside its own", () => {
+    const cases = {
+      flag: [
+        {
+          name: "restated",
+          fileName: "src/a.ts",
+          source: "const a = /x/;",
+          expectedLines: [1],
+          alongside: [{ fileName: "src/b.ts", source: "const b = /x/;" }],
+        },
+      ],
+      allow: [{ name: "allowed", fileName: "b.ts", source: "const b = 1;", expectedLines: [] }],
+    };
+
+    const parsed = clauseCasesSchema.safeParse(cases);
+
+    expect(parsed).toEqual({ success: true, data: cases });
+  });
+
+  it("refuses a case that brings an empty list of files alongside", () => {
+    const cases = {
+      flag: [
+        {
+          name: "restated",
+          fileName: "src/a.ts",
+          source: "const a = /x/;",
+          expectedLines: [1],
+          alongside: [],
+        },
+      ],
+      allow: [],
+    };
+
+    const parsed = clauseCasesSchema.safeParse(cases);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("refuses a generated case that names no outside party", () => {
     const cases = {
       flag: [{ name: "flagged", fileName: "a.ts", source: "class A {}", expectedLines: [1] }],

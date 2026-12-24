@@ -20,7 +20,10 @@ import {
   readNamedPiece,
   type NamedPiece,
 } from "../../engines/named-piece.ts";
-import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import type {
+  DeepReadonlyKeepingTuples,
+  Equal,
+} from "../../engines/protocol/runner-module/type-equality.ts";
 import { parsedJson } from "../parsed-json.ts";
 import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-documents.ts";
 
@@ -43,7 +46,7 @@ const examplesSchema = z.strictObject({
 });
 
 export const isAuthoredExamplesSchemaEqual: Equal<
-  DeepReadonly<z.input<typeof examplesSchema>>,
+  DeepReadonlyKeepingTuples<z.input<typeof examplesSchema>>,
   AuthoredExamples
 > = true;
 
