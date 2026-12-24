@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";

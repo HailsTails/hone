@@ -4,7 +4,8 @@ import type {
 } from "../../application/ports/command/command-arguments.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
+import type { CommandLineFailure } from "../../domain/command-line/command-line-failure.ts";
+import type { VersionOneLoadFailure } from "../../domain/report/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { REPORT_OUTPUTS, type ReportOutput } from "../../domain/settings/report-output.ts";
@@ -14,11 +15,15 @@ import { mapEntryToInstallRoot } from "../node/modules/install-root.ts";
 
 const SELECTION_FILE_NAME = "disciplines.json";
 
+type CheckLocationsFailure =
+  | Extract<VersionOneLoadFailure, { readonly kind: "selection-absent" }>
+  | CommandLineFailure;
+
 export const repoRootOf = (request: {
   readonly path: PathPort;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly repo: string;
-}): Result<AbsolutePath, LoadFailure> => {
+}): Result<AbsolutePath, CheckLocationsFailure> => {
   const resolved = request.path.resolve({ path: request.repo });
   if (resolved.outcome === "failed") {
     return argumentsInvalid({ problem: { kind: "repo-unresolvable", given: request.repo } });
@@ -34,7 +39,7 @@ export const checkLocationsOf = (request: {
   readonly path: PathPort;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly moduleUrl: string;
-}): Result<CheckLocations, LoadFailure> => {
+}): Result<CheckLocations, CheckLocationsFailure> => {
   const repoRoot = repoRootOf({
     path: request.path,
     fileText: request.fileText,
@@ -65,7 +70,7 @@ export const checkLocationsFor = (request: {
   readonly path: PathPort;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly moduleUrl: string;
-}): Result<CheckLocations, LoadFailure> => {
+}): Result<CheckLocations, CheckLocationsFailure> => {
   const parsed = parseCheckArguments({
     arguments: request.arguments,
     reportOutputs: REPORT_OUTPUTS,

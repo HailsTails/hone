@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { CatalogueFailure } from "../../../../domain/language-layer/catalogue-failure.ts";
-import type { CatalogueReadFailure } from "../../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../../domain/language-layer/catalogue-failure.ts";
 import { ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { fileReadFailureSchema } from "./content-file-failure-schema.ts";

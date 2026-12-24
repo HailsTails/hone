@@ -9,8 +9,9 @@ import type {
   VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { LoadFailure, VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
@@ -72,7 +73,7 @@ type MechanicalDefinition = Extract<
   { readonly kind: "mechanical" }
 >;
 
-type Read<Value> = Result<Value, VersionTwoLoadFailure>;
+type Read<Value> = Result<Value, UpgradeReadFailure>;
 
 const RULES_FOLDER = "rules";
 

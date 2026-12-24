@@ -1,5 +1,5 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";

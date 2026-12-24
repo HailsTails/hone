@@ -3,7 +3,7 @@ import { moduleExtensionOf } from "../application/ports/host/module-extension.ts
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";

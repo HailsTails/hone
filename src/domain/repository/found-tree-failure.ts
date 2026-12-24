@@ -1,4 +1,4 @@
-import type { LoadFailure } from "../report/load-failure.ts";
+import type { LoadFailure } from "../command-line/load-failure.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 
 export type FoundTreeFailure =

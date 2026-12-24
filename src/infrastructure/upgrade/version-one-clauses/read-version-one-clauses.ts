@@ -1,10 +1,10 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   VersionOneClause,
   VersionOneSight,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
@@ -70,7 +70,7 @@ export const readVersionOneClauses = (request: {
   readonly ruleSetRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly ruleSet: RuleSetIdentity;
-}): Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure> => {
+}): Result<ClauseIndex<VersionOneClause>, UpgradeReadFailure> => {
   const names = readRuleSetVersionOneNames(request);
   if (names.outcome === "failed") {
     return names;

@@ -2,7 +2,7 @@ import type { CheckArguments } from "../application/ports/command/command-argume
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { GitPrePushPort, PrePushScope } from "../application/ports/git-port.ts";
 import type { VersionTwoRun } from "../application/run/version-two-run.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import { runVerdictOf } from "../domain/report/report-sections.ts";
 import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { Result } from "../domain/result.ts";
