@@ -2,9 +2,11 @@ import { assert, expect, it } from "vitest";
 
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import type { ImportForm } from "../../../../domain/runner/written-import-types.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createResolvedModuleReader } from "./import-targets.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
+import type { WalkerRepository } from "./pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
@@ -122,3 +124,75 @@ it.each<{
 
   expect(read).toEqual(resolved);
 });
+
+it.each<{
+  readonly form: ImportForm["form"];
+  readonly inModule: string;
+  readonly inCommonJs: string;
+}>([
+  { form: "import-from", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
+  { form: "export-from", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
+  { form: "side-effect-import", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
+  { form: "import-type", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
+  { form: "module-mock", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
+  { form: "import-call", inModule: "src/infra/store.js", inCommonJs: "src/infra/store.js" },
+  { form: "require-call", inModule: "src/domain/store.js", inCommonJs: "src/domain/store.js" },
+  { form: "import-equals", inModule: "src/domain/store.js", inCommonJs: "src/domain/store.js" },
+])(
+  "resolves a $form site in an ES module and a CommonJS package by its own mode",
+  ({ form, inModule, inCommonJs }) => {
+    const paths = everyOk({
+      entries: ["src/domain/order.js", "tsconfig.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [order, tsconfig] = paths.value;
+    const repository: Omit<WalkerRepository, "disk"> = {
+      files: [order, tsconfig],
+      readPresence: () => "present",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    };
+    const store = {
+      "tsconfig.json": '{ "compilerOptions": { "module": "nodenext" } }',
+      "src/infra/store.js": "export const store = 1;\n",
+      "src/domain/store.js": "export const store = 1;\n",
+    };
+    const readInModule = createResolvedModuleReader({
+      repository: {
+        ...repository,
+        disk: textsDisk({
+          root: "/repo",
+          texts: {
+            ...store,
+            "package.json":
+              '{ "type": "module", "imports": { "#store": { "import": "./src/infra/store.js", "default": "./src/domain/store.js" } } }',
+          },
+        }),
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    const readInCommonJs = createResolvedModuleReader({
+      repository: {
+        ...repository,
+        disk: textsDisk({
+          root: "/repo",
+          texts: {
+            ...store,
+            "package.json":
+              '{ "type": "commonjs", "imports": { "#store": { "import": "./src/infra/store.js", "default": "./src/domain/store.js" } } }',
+          },
+        }),
+      },
+      syntaxApi: SYNTAX_API,
+    });
+
+    const module = readInModule({ file: order, specifier: "#store", form });
+    const commonJs = readInCommonJs({ file: order, specifier: "#store", form });
+
+    expect([module, commonJs]).toEqual([
+      { resolved: "file", file: inModule },
+      { resolved: "file", file: inCommonJs },
+    ]);
+  },
+);
