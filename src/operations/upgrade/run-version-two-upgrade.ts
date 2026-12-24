@@ -9,7 +9,6 @@ import {
 import type { UpgradeReadFailure } from "../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import type { UpgradeNeeded } from "../../domain/settings/settings-file-failure.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
 
 export type VersionTwoUpgrade = {
@@ -18,7 +17,7 @@ export type VersionTwoUpgrade = {
   readonly repoRoot: AbsolutePath;
 };
 
-export type VersionTwoUpgradeStop = UpgradeReadFailure | UpgradeNeeded;
+export type VersionTwoUpgradeStop = UpgradeReadFailure;
 
 const createStop = (stop: VersionTwoUpgradeStop): Result<never, VersionTwoUpgradeStop> => ({
   outcome: "failed",
