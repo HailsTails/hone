@@ -1,6 +1,6 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { ShownPathOfRepository } from "../../../application/ports/installation/shown-path-of.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { type PackageLink, packageLinkOf } from "./package-link.ts";

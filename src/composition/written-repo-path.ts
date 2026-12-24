@@ -1,4 +1,4 @@
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import {
   NOT_A_REPO_PATH,

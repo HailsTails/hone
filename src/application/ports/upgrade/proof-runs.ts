@@ -1,3 +1,4 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   CheckEngines,
   HeldCheck,
@@ -5,7 +6,6 @@ import type {
 } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { CheckReport } from "../../../domain/report/check-report.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";

@@ -1,5 +1,6 @@
 import type { FileReadFailure } from "../../domain/content-files/content-file-failure.ts";
 import type { AnchorKind } from "../../domain/finding/anchor.ts";
+import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
 import type {
   CheckAddressText,
   CheckNames,
@@ -7,7 +8,6 @@ import type {
 import type { SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { CatalogueHolding } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { CatalogueReadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { CheckScope } from "../../domain/rule-set/authored-rule-set-types.ts";

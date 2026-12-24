@@ -1,10 +1,10 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";

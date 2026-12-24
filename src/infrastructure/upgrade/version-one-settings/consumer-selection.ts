@@ -2,8 +2,8 @@ import type { ModuleExtension } from "../../../application/ports/host/module-ext
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
 import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";

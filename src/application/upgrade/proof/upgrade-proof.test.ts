@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckFinding } from "../../../domain/finding/governance.ts";
 import type {
   Check,
@@ -18,7 +19,6 @@ import {
   createVersionOneContent,
   type ToolUpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot, isAbsolutePath } from "../../../domain/repository/absolute-path.ts";

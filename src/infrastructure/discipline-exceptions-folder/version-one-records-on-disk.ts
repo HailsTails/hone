@@ -4,7 +4,7 @@ import type {
 } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { RecordsOnDisk } from "../../application/ports/records/version-one-reading.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../domain/repository/create-absolute-path.ts";
 import type { FilePresence } from "../../domain/repository/file-presence.ts";

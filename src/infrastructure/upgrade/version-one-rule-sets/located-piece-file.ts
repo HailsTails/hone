@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -29,7 +29,7 @@ type LocatedPieceEntry = LocatedPieceFile["clauses"][number];
 
 const readInstalledPieceFile = (
   request: PieceRequest,
-): Result<LocatedPieceFile, VersionTwoLoadFailure> => {
+): Result<LocatedPieceFile, UpgradeReadFailure> => {
   const names = readInstalledNames(request);
   if (names.outcome === "failed") {
     return names;
@@ -38,7 +38,7 @@ const readInstalledPieceFile = (
     entries: request.discipline.clauses.filter(
       (clause) => clause.kind === "mechanical" && clause.mechanisms.includes(request.mechanism),
     ),
-    resolve: ({ id }): Result<LocatedPieceEntry | undefined, VersionTwoLoadFailure> => {
+    resolve: ({ id }): Result<LocatedPieceEntry | undefined, UpgradeReadFailure> => {
       const installed = firstInstalledPieceFor({
         ...request,
         names: names.value,
@@ -82,7 +82,7 @@ const readInstalledPieceFile = (
 
 export const readLocatedPieceFile = (
   request: PieceRequest,
-): Result<LocatedPieceFile, VersionTwoLoadFailure> => {
+): Result<LocatedPieceFile, UpgradeReadFailure> => {
   if (request.ruleSetRoot === request.installRoot) {
     return readInstalledPieceFile(request);
   }

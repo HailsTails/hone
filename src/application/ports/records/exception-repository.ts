@@ -1,8 +1,8 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   PlacedEntry,
   StructuralExceptionEntry,
 } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";

@@ -27,6 +27,7 @@ import type {
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
@@ -39,7 +40,6 @@ import {
   type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";

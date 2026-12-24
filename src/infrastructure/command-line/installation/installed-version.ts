@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";

@@ -71,6 +71,7 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import {
   createVersionOneContent,
   listToolCheckAddresses,
@@ -78,7 +79,6 @@ import {
   type UpgradeCatalogue,
   type VersionOneContent,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";

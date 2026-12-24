@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
