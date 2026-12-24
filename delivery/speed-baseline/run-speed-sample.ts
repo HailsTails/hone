@@ -1,6 +1,7 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
 import type { HoneCheckFailure } from "./hone-check-port.ts";
+import type { PlacedSample } from "./remove-sample.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 import type { WrittenSample } from "./write-sample.ts";
@@ -41,7 +42,7 @@ export type SampleStages = {
   }) => WrittenSample;
   readonly removeSample: (request: {
     readonly repo: AbsolutePath;
-    readonly copy: AbsolutePath;
+    readonly sample: PlacedSample;
   }) => readonly Leftover[];
 };
 
@@ -67,7 +68,7 @@ export const runSpeedSample = <Value>(request: {
     return { kind: "unprepared", refusal: sample.refusal, leftovers: [] };
   }
   if (sample.kind === "unwritten") {
-    const leftovers = stages.removeSample({ repo, copy: sample.copy });
+    const leftovers = stages.removeSample({ repo, sample });
     return { kind: "unprepared", refusal: sample.refusal, leftovers };
   }
   const checked = request.check({
@@ -76,7 +77,7 @@ export const runSpeedSample = <Value>(request: {
     copy: sample.copy,
     baseRevision: request.baseRevision,
   });
-  const leftovers = stages.removeSample({ repo, copy: sample.copy });
+  const leftovers = stages.removeSample({ repo, sample });
   return checked.outcome === "failed"
     ? { kind: "check-failed", failure: checked.error, leftovers }
     : {

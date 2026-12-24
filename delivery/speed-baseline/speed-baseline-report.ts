@@ -152,8 +152,6 @@ const mapSampleFailureToText = (request: {
       return `Hone resolved to ${failure.resolved} from the sample, but to ${failure.installResolved} from the side's install ${failure.install}`;
     case "temporary-folder-unwritten":
       return `the sample's temporary folder could not be made: ${failure.detail}`;
-    case "temporary-folder-unresolved":
-      return `the sample's temporary folder ${failure.path} cannot be resolved`;
     case "directory-unremoved":
       return `${failure.directory} could not be removed: ${failure.detail}`;
   }
@@ -165,7 +163,7 @@ const mapSideRecordsFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "sample-settings-unread":
-      return `the side's sample settings ${failure.path} could not be read: ${failure.detail}`;
+      return `the head's sample settings ${failure.path} could not be read: ${failure.detail}`;
     case "sample-settings-unwritten":
       return `the sample settings could not be written to ${failure.path}: ${failure.detail}`;
     case "hone-command-failed":
@@ -208,7 +206,6 @@ const mapPreparationFailureToText = (request: {
     case "package-manifest-unresolved":
     case "hone-outside-install":
     case "temporary-folder-unwritten":
-    case "temporary-folder-unresolved":
     case "directory-unremoved":
       return mapSampleFailureToText({ failure });
     case "sample-settings-unread":

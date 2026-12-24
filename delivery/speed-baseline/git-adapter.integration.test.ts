@@ -83,8 +83,6 @@ describe("readTargetTree, through real git", () => {
     assert(entriesBefore.outcome === "ok");
     const ports = {
       temporaryFolders: createTemporaryFolderPort({
-        path,
-        directories: hostDirectories,
         allocateOutside: createTemporaryDirectoryOutside,
       }),
       directories,
@@ -154,8 +152,6 @@ describe("readTargetTree leaving out the adoption files, through real git", () =
     });
     const ports = {
       temporaryFolders: createTemporaryFolderPort({
-        path,
-        directories: hostDirectories,
         allocateOutside: createTemporaryDirectoryOutside,
       }),
       directories,

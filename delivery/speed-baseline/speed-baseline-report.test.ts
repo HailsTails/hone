@@ -151,9 +151,11 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
-    expect(report).toMatchObject({ out: "", exitCode: 3 });
-    expect(report.error).toContain("exited 1: hook refused");
-    expect(report.error).toContain("/work/hone/baseline");
+    expect(report).toEqual({
+      out: "",
+      error: expect.stringMatching(/hook refused[\s\S]*\/work\/hone\/baseline/),
+      exitCode: 3,
+    });
   });
 
   it("prints each measure's spread and exits 0 when calibrating", () => {
@@ -297,14 +299,41 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("names the sample settings a side could not read, and exits 3", () => {
+  it("names the check in the head's sample that the baseline's Hone cannot run, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "baseline",
+        failure: {
+          kind: "hone-command-failed",
+          subcommand: "project",
+          command: {
+            kind: "exited",
+            status: 2,
+            output: "load failure: unknown-check wide-input#unread-parameter\n",
+          },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error: expect.stringContaining("wide-input#unread-parameter"),
+      exitCode: 3,
+    });
+  });
+
+  it("names the head's sample settings when they cannot be read, and exits 3", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
       refusal: {
         side: "baseline",
         failure: {
           kind: "sample-settings-unread",
-          path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
+          path: "/work/hone/delivery/speed-baseline/sample-settings.json",
           detail: "ENOENT",
         },
       },
@@ -316,7 +345,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out: "",
       error:
-        "speed-baseline: the baseline was not set up: the side's sample settings /work/baseline/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
+        "speed-baseline: the baseline was not set up: the head's sample settings /work/hone/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
       exitCode: 3,
     });
   });

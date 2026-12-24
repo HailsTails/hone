@@ -13,20 +13,20 @@ export type SideTrees = {
 
 export type WriteSideTreeStage = (request: {
   readonly install: SideInstall;
-  readonly root: AbsolutePath;
+  readonly settingsRoot: AbsolutePath;
   readonly sample: SideSample;
 }) => TargetTree;
 
 export const writeSideTrees = (request: {
   readonly writeSideTree: WriteSideTreeStage;
   readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
-  readonly roots: Readonly<Record<SpeedSide, AbsolutePath>>;
+  readonly settingsRoot: AbsolutePath;
   readonly sample: SideSample;
 }): SideTrees => {
-  const { installs, roots, sample } = request;
+  const { installs, settingsRoot, sample } = request;
   const baseline = request.writeSideTree({
     install: installs.baseline,
-    root: roots.baseline,
+    settingsRoot,
     sample,
   });
   if (baseline.tree.outcome === "failed") {
@@ -37,7 +37,7 @@ export const writeSideTrees = (request: {
   }
   const head = request.writeSideTree({
     install: installs.head,
-    root: roots.head,
+    settingsRoot,
     sample,
   });
   const leftovers = [...baseline.leftovers, ...head.leftovers];

@@ -38,7 +38,7 @@ import {
 } from "./pnpm-adapter.ts";
 import { createEnvironmentVariablePort, defaultRunningProcessSurface } from "./process-adapter.ts";
 import { readTargetTree } from "./read-target-tree.ts";
-import { removeTargetCopy } from "./remove-sample.ts";
+import { removeSample } from "./remove-sample.ts";
 import { runReportedStep } from "./reported-step.ts";
 import { runSpeedBaseline } from "./run-speed-baseline.ts";
 import { runSpeedPairs } from "./run-speed-pairs.ts";
@@ -85,11 +85,7 @@ const ports: SpeedBaselinePorts = {
     pnpm: createPnpmTargetInstallPort(pnpm),
   },
   installedCommands: createInstalledCommandPort({ path, fileText }),
-  temporaryFolders: createTemporaryFolderPort({
-    path,
-    directories,
-    allocateOutside: createTemporaryDirectoryOutside,
-  }),
+  temporaryFolders: createTemporaryFolderPort({ allocateOutside: createTemporaryDirectoryOutside }),
   directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort() }),
   resolutions: createDefaultPackageManifestPort({ path }),
   checks: createHoneCheckPort({
@@ -122,7 +118,7 @@ const sideTreePorts = {
 
 const sampleStages: SampleStages = {
   writeSample: (request) => writeSample({ ...request, ports }),
-  removeSample: (request) => removeTargetCopy({ ...request, ports }),
+  removeSample: (request) => removeSample({ ...request, ports }),
 };
 
 const oxlintLaunches = createOxlintLaunchPort({

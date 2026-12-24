@@ -166,7 +166,18 @@ describe("countOxlintLaunches", () => {
         leftovers: [],
       },
       counted: [],
-      removed: [[{ repo: "/work/large-repo", copy: "/work/samples/5" }]],
+      removed: [
+        [
+          {
+            repo: "/work/large-repo",
+            sample: {
+              kind: "unwritten",
+              copy: "/work/samples/5",
+              refusal: { side: "baseline", failure: { kind: "lockfile-missing" } },
+            },
+          },
+        ],
+      ],
     });
   });
 
