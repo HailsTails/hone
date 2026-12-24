@@ -3,6 +3,8 @@ import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 
 export const TYPESCRIPT_EXTENSIONS: readonly string[] = ["ts", "tsx", "mts", "cts"];
 
+const JAVASCRIPT_EXTENSIONS: readonly string[] = ["js", "jsx", "mjs", "cjs"];
+
 export const TEST_EXTENSIONS: readonly string[] = ["ts", "tsx"];
 
 export const DECLARATION_EXTENSIONS: readonly string[] = ["ts", "mts", "cts"];
@@ -79,12 +81,24 @@ const TYPESCRIPT_FILE = new RegExp(
   "u",
 );
 
+const SCRIPT_FILE = new RegExp(
+  `\\.${mapExtensionsToAlternatives([...TYPESCRIPT_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS])}$`,
+  "u",
+);
+
 const DECLARATION_FILE = new RegExp(
   `\\.d\\.${mapExtensionsToAlternatives(DECLARATION_EXTENSIONS)}$`,
   "u",
 );
 
 const TEST_EXTENSION = new RegExp(`\\.${mapExtensionsToAlternatives(TEST_EXTENSIONS)}$`, "u");
+
+export const mapFileToScriptEligibility = (request: {
+  readonly file: string;
+}): "eligible" | "skipped" =>
+  SCRIPT_FILE.test(request.file) && mapFileToFolderScope(request) === "authored"
+    ? "eligible"
+    : "skipped";
 
 export const typeScriptSourceEligibility = (request: {
   readonly file: string;

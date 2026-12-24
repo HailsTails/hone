@@ -11,9 +11,30 @@
       "fileName": "requires.ts",
       "source": "export const loaded = require(\"node:path\");\n",
       "expectedLines": [1]
+    },
+    {
+      "name": "node: import in a module script",
+      "fileName": "reads-file.mjs",
+      "source": "import { readFileSync } from \"node:fs\";\n\nexport const read = readFileSync;\n",
+      "expectedLines": [1],
+      "edition": "3"
+    },
+    {
+      "name": "require of a node: module in a CommonJS script",
+      "fileName": "requires.cjs",
+      "source": "module.exports = require(\"node:path\");\n",
+      "expectedLines": [1],
+      "edition": "3"
     }
   ],
   "allow": [
+    {
+      "name": "node: import in a module script before edition 3",
+      "fileName": "reads-file.mjs",
+      "source": "import { readFileSync } from \"node:fs\";\n\nexport const read = readFileSync;\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
     {
       "name": "library import while no specifier is confined",
       "fileName": "imports-winston.ts",
