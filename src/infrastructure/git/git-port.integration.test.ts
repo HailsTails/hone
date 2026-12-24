@@ -224,11 +224,15 @@ describe("createDefaultGitPort at the git root", () => {
     fileText.write({ path: `${root}/src/untracked.ts`, text: "export const untracked = 1;\n" });
     fileText.write({ path: `${root}/ignored.ts`, text: "export const ignored = 1;\n" });
 
-    const tracked = port.trackedPaths({ repoRoot: root });
+    const tracked = port.trackedEntries({ repoRoot: root });
 
     expect(tracked).toEqual({
       outcome: "ok",
-      value: [".gitignore", "src/naïve name.ts", "src/plain.ts"],
+      value: [
+        { kind: "file", path: ".gitignore" },
+        { kind: "file", path: "src/naïve name.ts" },
+        { kind: "file", path: "src/plain.ts" },
+      ],
     });
   });
 

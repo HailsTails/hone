@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import type { ListedEntry } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
@@ -24,16 +25,18 @@ const DIST = "dist";
 
 const WEB_CONFIG = "packages/web/hone.config.json";
 
+const VENDOR = "vendor";
+
 const POSIX: Pick<PathPort, "join"> = {
   join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts"),
 };
 
 const trackedByGit = (request: {
-  readonly tracked: readonly RepoPath[];
-}): Pick<GitPort, "trackedPaths"> => ({
-  trackedPaths: vi
-    .fn<GitPort["trackedPaths"]>()
-    .mockReturnValue({ outcome: "ok", value: request.tracked }),
+  readonly entries: readonly ListedEntry[];
+}): Pick<GitPort, "trackedEntries"> => ({
+  trackedEntries: vi
+    .fn<GitPort["trackedEntries"]>()
+    .mockReturnValue({ outcome: "ok", value: request.entries }),
 });
 
 const ALL_PRESENT: Pick<FileTextPort, "exists"> = {
@@ -42,7 +45,7 @@ const ALL_PRESENT: Pick<FileTextPort, "exists"> = {
 
 const createCheckedTree = (request: {
   readonly repoRoot: AbsolutePath;
-  readonly tracked: readonly RepoPath[];
+  readonly entries: readonly ListedEntry[];
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly roots: readonly RepoPath[];
@@ -70,7 +73,11 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, distB, webX],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: distB },
+        { kind: "file", path: webX },
+      ],
       excluded: [dist],
       fixtures: [],
       roots: [packagesWeb],
@@ -101,7 +108,7 @@ describe("readCheckedTree", () => {
     const join = vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts");
 
     const checkedTree = readCheckedTree({
-      git: trackedByGit({ tracked: [a.value] }),
+      git: trackedByGit({ entries: [{ kind: "file", path: a.value }] }),
       fileText: { exists },
       path: { join },
       repoRoot: repo.value,
@@ -134,7 +141,7 @@ describe("readCheckedTree", () => {
     };
 
     const checkedTree = readCheckedTree({
-      git: trackedByGit({ tracked: [a.value] }),
+      git: trackedByGit({ entries: [{ kind: "file", path: a.value }] }),
       fileText: absent,
       path: POSIX,
       repoRoot: repo.value,
@@ -169,7 +176,12 @@ describe("readCheckedTree", () => {
     };
 
     const tree = readCheckedTree({
-      git: trackedByGit({ tracked: [a, distB] }),
+      git: trackedByGit({
+        entries: [
+          { kind: "file", path: a },
+          { kind: "file", path: distB },
+        ],
+      }),
       fileText: absent,
       path: POSIX,
       repoRoot: repo.value,
@@ -190,11 +202,70 @@ describe("readCheckedTree", () => {
     });
   });
 
+  it("passes over a name Hone can't hold inside an excluded folder or a nested repository", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({ entries: [A, WEB_CONFIG, VENDOR] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, webConfig, vendor] = paths.value;
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      entries: [
+        { kind: "file", path: a },
+        { kind: "unheld", name: "vendor/\uDCE9.txt" },
+        { kind: "file", path: webConfig },
+        { kind: "unheld", name: "packages/web/z\uDCFF.ts" },
+      ],
+      excluded: [vendor],
+      fixtures: [],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [A], unchecked: [WEB_CONFIG], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        unmatchedFixtures: [],
+        nestedRepositories: [PACKAGES_WEB],
+        fixtureFiles: [],
+      },
+    });
+  });
+
+  it.each([
+    { place: "outside every exclude", name: "src/z\uDCFF.ts" },
+    { place: "beside an excluded folder that shares its prefix", name: "vendored/\uDCE9.txt" },
+  ])("stops on a judged name Hone can't hold, $place, naming it", ({ name }) => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({ entries: [A, VENDOR] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, vendor] = paths.value;
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      entries: [
+        { kind: "file", path: a },
+        { kind: "unheld", name },
+      ],
+      excluded: [vendor],
+      fixtures: [],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "failed",
+      error: { kind: "git-failed", detail: { kind: "tracked-name-unheld", name } },
+    });
+  });
+
   it("fails as a git failure when git cannot list the tracked files", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const failing: Pick<GitPort, "trackedPaths"> = {
-      trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+    const failing: Pick<GitPort, "trackedEntries"> = {
+      trackedEntries: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
@@ -228,7 +299,11 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, webConfig, webX],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: webConfig },
+        { kind: "file", path: webX },
+      ],
       excluded: [],
       fixtures: [],
       roots: [],
@@ -258,7 +333,11 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, webConfig, webX],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: webConfig },
+        { kind: "file", path: webX },
+      ],
       excluded: [],
       fixtures: [],
       roots: [packagesWeb],
@@ -288,7 +367,11 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, distConfig, distB],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: distConfig },
+        { kind: "file", path: distB },
+      ],
       excluded: [dist],
       fixtures: [],
       roots: [],
@@ -322,7 +405,10 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, orderFixture],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: orderFixture },
+      ],
       excluded: [],
       fixtures: ["fixtures"],
       roots: [],
@@ -358,7 +444,12 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, distFixture, webConfig, webFixture],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: distFixture },
+        { kind: "file", path: webConfig },
+        { kind: "file", path: webFixture },
+      ],
       excluded: [dist],
       fixtures: ["fixtures"],
       roots: [],
@@ -388,10 +479,14 @@ describe("readCheckedTree", () => {
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
+    const [a, sample] = paths.value;
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: paths.value,
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: sample },
+      ],
       excluded: [],
       fixtures: ["fixtures", "samples", "test-data"],
       roots: [],
@@ -421,7 +516,12 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a, distHeld, webConfig, webShelved],
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: distHeld },
+        { kind: "file", path: webConfig },
+        { kind: "file", path: webShelved },
+      ],
       excluded: [dist],
       fixtures: ["held", "shelved"],
       roots: [],
@@ -453,7 +553,7 @@ describe("readCheckedTree", () => {
     };
 
     const tree = readCheckedTree({
-      git: trackedByGit({ tracked: [held.value] }),
+      git: trackedByGit({ entries: [{ kind: "file", path: held.value }] }),
       fileText: absent,
       path: POSIX,
       repoRoot: repo.value,
@@ -483,7 +583,7 @@ describe("readCheckedTree", () => {
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [a],
+      entries: [{ kind: "file", path: a }],
       excluded: [],
       fixtures: [],
       roots: [packagesWeb],

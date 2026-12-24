@@ -331,8 +331,8 @@ const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
   }),
 };
 
-const createGitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
-  trackedPaths: request.tracked,
+const createGitListing = (request: { readonly tracked: GitPort["trackedEntries"] }): GitPort => ({
+  trackedEntries: request.tracked,
   entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({ outcome: "ok", value: [] }),
   textInBase: vi.fn<GitPort["textInBase"]>(),
@@ -387,7 +387,7 @@ const createVersionTwoPorts = (request: {
 };
 
 const GIT_EMPTY = createGitListing({
-  tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
+  tracked: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
 const createStages = (request: {
@@ -825,7 +825,7 @@ describe("createVersionTwoStages", () => {
     assert(files.outcome === "ok");
     const [settingsFile, recordsFolder] = files.value;
     const failing = createGitListing({
-      tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+      tracked: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
@@ -861,9 +861,9 @@ describe("createVersionTwoStages", () => {
     const orderFixture = createRepoPath("src/testdata/order.ts");
     assert(orderFixture.outcome === "ok");
     const listing = createGitListing({
-      tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+      tracked: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
         outcome: "ok",
-        value: [orderFixture.value],
+        value: [{ kind: "file", path: orderFixture.value }],
       }),
     });
     const settings: NamedSettingsReading = {
@@ -922,7 +922,7 @@ describe("createVersionTwoStages", () => {
       web,
     ] = paths.value;
     const git: GitPort = {
-      ...createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() }),
+      ...createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() }),
       entriesNotInGit: vi.fn<GitPort["entriesNotInGit"]>().mockReturnValue({
         outcome: "ok",
         value: [
@@ -970,7 +970,7 @@ describe("createVersionTwoStages", () => {
       commit: baseCommit.value,
       provenance: "in-history",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },
@@ -1017,7 +1017,7 @@ describe("createVersionTwoStages", () => {
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     vi.mocked(git.renamedSince).mockReturnValue({
       outcome: "ok",
       value: new Map([[cart, { basePath: basket, content: "unchanged" }]]),
@@ -1058,7 +1058,7 @@ describe("createVersionTwoStages", () => {
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     const records: RecordsReading = {
       records: [],
       refused: [],
@@ -1103,7 +1103,7 @@ describe("createVersionTwoStages", () => {
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile] });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
@@ -1164,7 +1164,7 @@ describe("createVersionTwoStages", () => {
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile] });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
@@ -1223,7 +1223,7 @@ describe("createVersionTwoStages", () => {
       commit: baseCommit.value,
       provenance: "in-history",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },
@@ -1326,7 +1326,7 @@ describe("createChildMeasuredStagesOver", () => {
       commit: baseCommit.value,
       provenance: "in-history",
     };
-    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },

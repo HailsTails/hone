@@ -68,7 +68,7 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
   },
   modules: { load: vi.fn() },
   git: {
-    trackedPaths: vi.fn(),
+    trackedEntries: vi.fn(),
     entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn(),
     textInBase: vi.fn(),
@@ -248,7 +248,7 @@ describe("createPlannedProjection", () => {
         fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
         git: {
           ...EMPTY_REPOSITORY_COMMAND.git,
-          trackedPaths: () => ({ outcome: "ok", value: [orderFixture] }),
+          trackedEntries: () => ({ outcome: "ok", value: [{ kind: "file", path: orderFixture }] }),
         },
       },
       repoRoot,

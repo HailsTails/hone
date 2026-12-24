@@ -48,7 +48,7 @@ export const createFoundTreeRunReach = (
     };
   },
 ): {
-  readonly git: Pick<GitPort, "trackedPaths">;
+  readonly git: Pick<GitPort, "trackedEntries">;
   readonly recordsSourceOf: CreateFoundTreeRecordsSource;
 } => ({
   git: createFoundTreeGit({

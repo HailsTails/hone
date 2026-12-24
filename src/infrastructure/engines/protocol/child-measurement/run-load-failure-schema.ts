@@ -137,6 +137,7 @@ const gitFailedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),
   z.strictObject({ kind: z.literal("tracked-file-skipped"), file: z.string() }),
   z.strictObject({ kind: z.literal("tracked-files-changed") }),
+  z.strictObject({ kind: z.literal("tracked-name-unheld"), name: z.string() }),
 ]);
 
 const catalogueReadFailureSchema = z.discriminatedUnion("kind", [

@@ -18,6 +18,7 @@ import {
   createVersionOneContent,
   type ToolUpgradeCatalogue,
 } from "../../src/domain/records/upgrade/version-one-clauses.ts";
+import type { ListedEntry } from "../../src/domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
@@ -283,7 +284,7 @@ const createBeforeReading = (request: {
   >;
   readonly projectionFile: RepoPath;
   readonly selectionFile: RepoPath;
-  readonly trackedPaths: readonly RepoPath[];
+  readonly trackedEntries: readonly ListedEntry[];
 }) =>
   createUpgradeBefore({
     ...request.upgradeInput,
@@ -299,9 +300,9 @@ const createBeforeReading = (request: {
       }),
       git: {
         ...UNUSED_GIT_OPERATIONS,
-        trackedPaths: vi
-          .fn<GitPort["trackedPaths"]>()
-          .mockReturnValue({ outcome: "ok", value: request.trackedPaths }),
+        trackedEntries: vi
+          .fn<GitPort["trackedEntries"]>()
+          .mockReturnValue({ outcome: "ok", value: request.trackedEntries }),
       },
     },
   });
@@ -341,7 +342,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     assert(addresses.outcome === "ok");
     const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [selectionFile, projectionFile, file] = paths.value;
+    const [selectionFile, projectionFile, file, eslintConfig, exceptionsFile] = paths.value;
     const fixtures = createPassFixtures({
       addresses: addresses.value,
       file,
@@ -353,7 +354,13 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
       selectionFile,
-      trackedPaths: paths.value,
+      trackedEntries: [
+        { kind: "file", path: selectionFile },
+        { kind: "file", path: projectionFile },
+        { kind: "file", path: file },
+        { kind: "file", path: eslintConfig },
+        { kind: "file", path: exceptionsFile },
+      ],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot, eslintConfig: TEAM_CONFIG }),
@@ -385,7 +392,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     assert(addresses.outcome === "ok");
     const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [selectionFile, projectionFile, file] = paths.value;
+    const [selectionFile, projectionFile, file, eslintConfig, exceptionsFile] = paths.value;
     const fixtures = createPassFixtures({
       addresses: addresses.value,
       file,
@@ -396,7 +403,13 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
       selectionFile,
-      trackedPaths: paths.value,
+      trackedEntries: [
+        { kind: "file", path: selectionFile },
+        { kind: "file", path: projectionFile },
+        { kind: "file", path: file },
+        { kind: "file", path: eslintConfig },
+        { kind: "file", path: exceptionsFile },
+      ],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot: ORACLE_REPO, eslintConfig: TEAM_CONFIG }),
@@ -441,7 +454,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
     assert(addresses.outcome === "ok");
     assert(paths.outcome === "ok");
     assert(projectionFile.outcome === "ok");
-    const [selectionFile, file] = paths.value;
+    const [selectionFile, file, eslintConfig, exceptionsFile] = paths.value;
     const unprojectingConfig = 'export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];\n';
     const { upgradeInput, carveOut } = createPassFixtures({
       addresses: addresses.value,
@@ -453,7 +466,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       upgradeInput,
       projectionFile: projectionFile.value,
       selectionFile,
-      trackedPaths: paths.value,
+      trackedEntries: [
+        { kind: "file", path: selectionFile },
+        { kind: "file", path: file },
+        { kind: "file", path: eslintConfig },
+        { kind: "file", path: exceptionsFile },
+      ],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot: UNPROJECTED_REPO, eslintConfig: unprojectingConfig }),
