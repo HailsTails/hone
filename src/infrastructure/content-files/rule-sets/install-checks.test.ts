@@ -51,6 +51,37 @@ describe("readInstallChecks", () => {
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: NAMES_PATH });
   });
 
+  it("orders the checks by code unit, so a symptom's checks come before a longer symptom's", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{ "version": 1, "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "outside-the-cases" }, "checks": ["loop-keyword#loop-statement", "loop#loop-statement"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
+      }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const installChecks = readInstallChecks({
+      fileText,
+      path: PATH,
+      installRoot: installRoot.value,
+      clause: loops.value,
+    });
+
+    expect(installChecks).toEqual({
+      outcome: "ok",
+      value: [
+        { name: "loop-statement", symptom: { name: "loop" } },
+        { name: "loop-statement", symptom: { name: "loop-keyword" } },
+      ],
+    });
+  });
+
   it("gives no checks for a clause the map names with none", () => {
     const classIntent = createClauseAddress("CD-14#class-intent");
     assert(classIntent.outcome === "ok");

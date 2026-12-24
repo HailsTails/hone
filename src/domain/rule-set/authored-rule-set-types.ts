@@ -60,6 +60,12 @@ export type CheckScope = CheckScopes[number];
 
 export const CHECK_SCOPES: CheckScopes = ["tests", "unit-tests", "production"];
 
+export const CHECK_SCOPE_ORDER = {
+  production: 0,
+  tests: 1,
+  "unit-tests": 2,
+} as const satisfies Readonly<Record<CheckScope, number>>;
+
 export type AuthoredPieceDeclaration =
   | {
       readonly version: 2;

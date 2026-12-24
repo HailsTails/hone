@@ -1,6 +1,8 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { mapTextToCheckNames } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { CHECK_SCOPE_ORDER } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { compareRuleSets } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -112,7 +114,7 @@ const createScopedOverrides = (request: {
         },
       ];
     })
-    .toSorted((left, right) => left.scope.localeCompare(right.scope, "en"))
+    .toSorted((left, right) => CHECK_SCOPE_ORDER[left.scope] - CHECK_SCOPE_ORDER[right.scope])
     .map(({ override }) => override);
 
 export const createOxlintProjection = (request: {
@@ -127,7 +129,7 @@ export const createOxlintProjection = (request: {
   const { scope } = request;
   const root = request.path.join({ segments: [request.root, scope.directory ?? ""] });
   const sortedRules = request.rules.toSorted((left, right) =>
-    left.rule.id.localeCompare(right.rule.id, "en"),
+    compareCodeUnits({ left: left.rule.id, right: right.rule.id }),
   );
   const selected = sortedRules.map(({ rule }) => rule);
   const plugins = new Map(

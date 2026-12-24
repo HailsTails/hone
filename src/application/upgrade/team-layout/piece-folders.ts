@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -122,8 +123,8 @@ const firstFailureOf = <Value>(
       };
 };
 
-const byClauseName = (left: PieceMember, right: PieceMember): number =>
-  left.clause.clause.localeCompare(right.clause.clause);
+const compareClauseNames = (left: PieceMember, right: PieceMember): number =>
+  compareCodeUnits({ left: left.clause.clause, right: right.clause.clause });
 
 const sharedModuleOf = (request: {
   readonly folder: RepoPath;
@@ -150,7 +151,7 @@ const folderFilesOf = (request: {
   readonly members: readonly PieceMember[];
   readonly importsRewrittenOf: ImportsRewrittenOf;
 }): Result<readonly PlannedRepoFile[], PlanRefusal> => {
-  const members = request.members.toSorted(byClauseName);
+  const members = request.members.toSorted(compareClauseNames);
   const [first] = members;
   if (first === undefined) return { outcome: "ok", value: [] };
   const shared = sharedModuleOf({ folder: request.folder, members });
