@@ -44,7 +44,7 @@ describe("readCheckUnderTest", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
+        error: { kind: "check-missing", address: "example#absent", engine: "walker" },
       }),
     };
 
@@ -61,7 +61,7 @@ describe("readCheckUnderTest", () => {
       outcome: "failed",
       error: {
         kind: "check-missing",
-        failure: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
+        failure: { kind: "check-missing", address: "example#absent", engine: "walker" },
       },
     });
   });

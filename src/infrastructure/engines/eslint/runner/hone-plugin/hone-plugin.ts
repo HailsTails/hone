@@ -58,7 +58,7 @@ const readPieceSource = async (
           outcome: "failed",
           error: { kind: "piece-unreadable", pieceFile, detail: error.detail },
         };
-      case "piece-missing":
+      case "check-missing":
         return {
           outcome: "failed",
           error: { kind: "check-rule-missing", ruleId: checkRuleIdOf({ check }) },
