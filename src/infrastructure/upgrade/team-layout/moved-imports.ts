@@ -4,6 +4,7 @@ import type {
   ImportsRewrittenOf,
   SpecifierRefusal,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import { RELATIVE_SPECIFIER } from "../../../domain/repository/relative-specifier.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ImportSpecifierSite } from "../../../domain/runner/written-import-types.ts";
@@ -20,8 +21,6 @@ type MovedFile = {
   readonly folder: RepoPath;
   readonly moved: ReadonlyMap<RepoPath, RepoPath>;
 };
-
-const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
 
 const PARENT_SPECIFIER = /^\.\.(\/|$)/;
 

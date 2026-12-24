@@ -1,1 +1,1 @@
-export const RELATIVE_SPECIFIER = /^\.\.?\//;
+export const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
