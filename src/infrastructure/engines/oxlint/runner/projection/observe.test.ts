@@ -451,8 +451,8 @@ describe("observeProjection", () => {
       hit: {
         check: PARAMETER_COUNT,
         file: "src/value.ts",
-        anchor: { line: 1, column: 1 },
-        snippet: "{}",
+        anchor: { line: 2, column: 3 },
+        snippet: '"rules": {}',
       },
     },
     {
@@ -460,13 +460,13 @@ describe("observeProjection", () => {
       hit: {
         check: PARAMETER_COUNT,
         file: "src/value.ts",
-        anchor: { line: 1, column: 1 },
-        snippet: "{}",
+        anchor: { line: 2, column: 3 },
+        snippet: '"rules": {}',
         specifics: { "flagged-name": "item_count" },
       },
     },
   ] as const)(
-    "reports a flagged name from its edition, at edition $edition",
+    "reports a hit with its own line's text, and a flagged name from its edition, at edition $edition",
     ({ edition, hit }) => {
       const repoRoot = createAbsoluteRoot("C:/repo");
       assert(repoRoot.outcome === "ok");
@@ -485,7 +485,8 @@ describe("observeProjection", () => {
         edition: bound.value,
         findingSpecificsFrom: { "flagged-name": introduced.value },
       });
-      const site = { rule: "eslint/max-params", index: 0, line: 1, column: 1 };
+      const site = { rule: "eslint/max-params", index: 0, line: 2, column: 3 };
+      const text = '{\n  "rules": {}\n}\n';
       const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
         outcome: "ok",
         value: {
@@ -502,12 +503,15 @@ describe("observeProjection", () => {
           file: projection,
           config,
           files: [file],
-          generated: { kind: "write", file: projection, text: "{}\n" },
+          generated: { kind: "write", file: projection, text },
         },
         repoRoot: repoRoot.value,
         testFiles: DEFAULT_TEST_FILES,
         rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
-        fileText: { read: () => PROJECTION_READ, exists: () => "absent" },
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text }),
+          exists: () => "absent",
+        },
         resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
         disableConfiguration: "/install/disable-inspection.json",
         configured,

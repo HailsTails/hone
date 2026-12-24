@@ -11,6 +11,7 @@ import type {
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { createSpanSpecifics } from "../../../protocol/reported-span/span-specifics.ts";
@@ -186,7 +187,7 @@ const mapScopeObservations = (
       file: scope.file,
       hits: observed.sites.flatMap(({ rule, index, line, column, spanText }) => {
         const { file, source } = sources[index];
-        const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
+        const snippet = mapSourceToLines(source)[line - 1]?.trim() ?? "";
         const reached = new Set(reachedRules(file));
         return (byRule.get(rule) ?? [])
           .filter((entry) => reached.has(entry))
