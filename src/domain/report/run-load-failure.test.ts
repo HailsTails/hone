@@ -93,13 +93,13 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
   });
 });
 
-describe("createRunLoadFailure, a failure no context owns yet", () => {
+describe("createRunLoadFailure, a version 1 selection failure", () => {
   it.each<TaggedRow>([
     {
       name: "mechanism-not-allowed",
       source: { kind: "mechanism-not-allowed", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
-        context: "shared",
+        context: "version-one",
         failure: {
           kind: "mechanism-not-allowed",
           address: "loop-keyword#loops",
@@ -111,11 +111,11 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
       name: "piece-missing",
       source: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
-        context: "shared",
+        context: "version-one",
         failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       },
     },
-  ])("tags $name as shared", ({ source, failure }) => {
+  ])("tags $name as version 1's", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);

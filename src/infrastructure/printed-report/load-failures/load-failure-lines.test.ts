@@ -56,6 +56,14 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: arguments-invalid the tree is not JSON: Unexpected token q$/u,
     },
     {
+      name: "a version 1 selection failure",
+      failure: {
+        context: "version-one",
+        failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
+      },
+      line: /^load failure: check-missing loop-keyword#loops walker$/u,
+    },
+    {
       name: "a settings failure",
       failure: {
         context: "settings",

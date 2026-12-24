@@ -1,4 +1,13 @@
+import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RunLoadFailure, RunLoadFailureSource } from "./run-load-failure.ts";
+
+export type VersionOneSelectionFailure =
+  | {
+      readonly kind: "mechanism-not-allowed";
+      readonly address: string;
+      readonly mechanism: EngineId;
+    }
+  | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId };
 
 export type VersionOneFailureSource = Extract<
   RunLoadFailureSource,
