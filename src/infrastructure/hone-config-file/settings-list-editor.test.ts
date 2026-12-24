@@ -174,6 +174,32 @@ describe("settingsListEditor", () => {
     expect(edited).toBe('{ "version": 2, "exclude": ["dist"], "checks": {} ');
   });
 
+  it("keeps an entry that is not text beside a named entry it removes", () => {
+    const text = '{ "exclude": [7, "dist"] }';
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
+
+    expect(edited).toBe('{ "exclude": [7] }');
+  });
+
+  it("leaves an exclude setting that is not a list as it was", () => {
+    const text = '{ "exclude": "dist" }';
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
+
+    expect(edited).toBe('{ "exclude": "dist" }');
+  });
+
   it("leaves an exclude list nested below the top level as it was", () => {
     const text = '{ "version": 2, "checks": { "exclude": ["dist"] } }';
     const dist = createRepoPath("dist");

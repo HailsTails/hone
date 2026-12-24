@@ -102,7 +102,7 @@ describe("VENDOR_BOUNDARIES", () => {
     },
     {
       boundary: "jsonc parse",
-      file: "src/infrastructure/content-files/jsonc-parse.ts",
+      file: "src/infrastructure/kernel/jsonc-parse.ts",
       specifier: "jsonc-parser",
       form: "dynamic",
     },

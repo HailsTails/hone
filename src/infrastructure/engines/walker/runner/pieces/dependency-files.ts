@@ -5,8 +5,9 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
   createDefaultJsoncTreePort,
-  type JsoncNode,
-} from "../../../../content-files/jsonc-parse.ts";
+  type JsoncSpan,
+  type JsoncTree,
+} from "../../../../kernel/jsonc-parse.ts";
 import { mapFileToFolderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
@@ -72,35 +73,47 @@ const propertyAnchor = (offset: number, locations: ManifestSource): Anchor => {
   return { line: line + 1, column: offset - (starts[line] ?? 0) };
 };
 
-const sourceToken = (source: string, token: JsoncNode): string =>
+const mapSpanToSourceText = (source: string, token: JsoncSpan): string =>
   source.slice(token.offset, token.offset + token.length);
 
-const locatedFieldsOf = (request: {
-  readonly node: JsoncNode | undefined;
+const mapTreeToValue = (tree: JsoncTree): unknown => {
+  switch (tree.kind) {
+    case "object":
+    case "array":
+      return undefined;
+    case "null":
+      return null;
+    case "true":
+      return true;
+    case "false":
+      return false;
+    case "string":
+    case "number":
+      return tree.value;
+  }
+};
+
+const createLocatedFields = (request: {
+  readonly node: JsoncTree | undefined;
   readonly locations: ManifestSource;
 }): LocatedManifest => {
   const { node, locations } = request;
-  if (node?.type !== "object") return new Map();
+  if (node?.kind !== "object") return new Map();
   const { source } = locations;
   return new Map(
-    node.children?.flatMap((property): readonly (readonly [string, ManifestField])[] => {
-      const [key, propertyValue] = property.children ?? [];
-      if (key === undefined || typeof key.value !== "string" || propertyValue === undefined)
-        return [];
-      const keyToken = sourceToken(source, key);
+    node.properties.map((property): readonly [string, ManifestField] => {
+      const keyToken = mapSpanToSourceText(source, property.keySpan);
       return [
-        [
-          key.value,
-          {
-            value: propertyValue.value,
-            anchor: propertyAnchor(key.offset, locations),
-            snippet:
-              propertyValue.type === "string"
-                ? `${keyToken}: ${sourceToken(source, propertyValue)}`
-                : keyToken,
-            fields: locatedFieldsOf({ node: propertyValue, locations }),
-          },
-        ],
+        property.key,
+        {
+          value: mapTreeToValue(property.value),
+          anchor: propertyAnchor(property.keySpan.offset, locations),
+          snippet:
+            property.value.kind === "string"
+              ? `${keyToken}: ${mapSpanToSourceText(source, property.value.span)}`
+              : keyToken,
+          fields: createLocatedFields({ node: property.value, locations }),
+        },
       ];
     }),
   );
@@ -119,7 +132,7 @@ export const locatedPackageManifestOf = (file: WalkerFile): ReadFile<LocatedMani
   ];
   return {
     outcome: "ok",
-    value: locatedFieldsOf({ node: parsed.value, locations: { source, starts } }),
+    value: createLocatedFields({ node: parsed.value, locations: { source, starts } }),
   };
 };
 
