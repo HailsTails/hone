@@ -2,6 +2,7 @@ export {
   fileRoleOf,
   mapFileToCheckScopes,
   mapFileToFolderScope,
+  mapFileToScriptEligibility,
   mapTestFileToKind,
   testFileEligibility,
   type TestKind,

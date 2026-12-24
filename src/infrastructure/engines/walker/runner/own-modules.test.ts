@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { createModuleOriginReader } from "./own-modules.ts";
@@ -400,6 +401,55 @@ describe("createModuleOriginReader", () => {
     expect(read).toBe("outside");
   });
 
+  it("places the same alias by the tsconfig.json that governs each test file", async () => {
+    const paths = {
+      webTsconfig: "web/tsconfig.json",
+      webOwn: "web/own.ts",
+      apiTsconfig: "api/tsconfig.json",
+      webTest: "web/a.test.ts",
+      apiTest: "api/a.test.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { webTsconfig, webOwn, apiTsconfig, webTest, apiTest } = paths;
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const readModuleOrigin = createModuleOriginReader({
+      repository: {
+        files: [webTsconfig, webOwn, apiTsconfig],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: textsDisk({
+          root: "/repo",
+          texts: {
+            "web/tsconfig.json": '{ "compilerOptions": { "paths": { "shared": ["./own.ts"] } } }',
+            "web/own.ts": "",
+            "api/tsconfig.json":
+              '{ "compilerOptions": { "paths": { "shared": ["../node_modules/vendor/index.ts"] } } }',
+            "node_modules/vendor/index.ts": "",
+          },
+        }),
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: {
+        ...loaded.value.syntaxApi,
+        sys: {
+          ...loaded.value.syntaxApi.sys,
+          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
+        },
+      },
+    });
+
+    const web = readModuleOrigin({ file: webTest, specifier: "shared" });
+    const api = readModuleOrigin({ file: apiTest, specifier: "shared" });
+
+    expect({ web, api }).toEqual({ web: "own", api: "outside" });
+  });
+
   it("reads each tsconfig.json once for every test file it governs", async () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
     assert(tsconfigPath.outcome === "ok");
@@ -449,11 +499,11 @@ describe("createModuleOriginReader", () => {
       },
     });
 
-    readModuleOrigin({ file: aTest.value, specifier: "@/paths" });
-    readModuleOrigin({ file: bTest.value, specifier: "@/paths" });
+    const first = readModuleOrigin({ file: aTest.value, specifier: "@/paths" });
+    const again = readModuleOrigin({ file: bTest.value, specifier: "@/paths" });
+    const missing = readModuleOrigin({ file: cTest.value, specifier: "@/other" });
 
-    readModuleOrigin({ file: cTest.value, specifier: "@/other" });
-
+    expect({ first, again, missing }).toEqual({ first: "own", again: "own", missing: "outside" });
     expect(readText.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
   });
 

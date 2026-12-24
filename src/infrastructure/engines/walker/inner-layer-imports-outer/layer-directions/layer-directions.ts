@@ -4,12 +4,10 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
-import { mapNodeToImportSpecifierSites } from "../../runner/import-specifier-sites.ts";
-import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
+import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
+import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
-
-const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
 type LayerReading = {
   readonly layers: readonly Layer[];
@@ -53,7 +51,7 @@ const mapNodeToHits = (
     readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
   },
 ): readonly PieceHit[] =>
-  mapNodeToImportSpecifierSites(request).flatMap((site) => {
+  mapNodeToWrittenImports(request).flatMap(({ specifier: site }) => {
     if (site.site === "computed") return [];
     const wrongTarget = mapImportToWrongTarget({ ...request, specifier: site.text });
     if (wrongTarget === undefined) return [];
@@ -82,8 +80,7 @@ export const check: WalkerPiece = {
           const layer = mapFileToLayer({ layers, file });
           if (
             layer === undefined ||
-            !SOURCE_FILE.test(file) ||
-            mapFileToFolderScope({ file }) === "generated" ||
+            mapFileToScriptEligibility({ file }) === "skipped" ||
             mapFileToGeneratedFiles({ generated, file }) !== undefined
           ) {
             return { outcome: "ok", value: { kind: "skipped" } };

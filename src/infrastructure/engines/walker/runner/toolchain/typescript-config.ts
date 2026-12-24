@@ -36,14 +36,6 @@ export type TsconfigReader = {
   readonly readTsconfigJson: (request: { readonly path: string }) => unknown;
 };
 
-export type ModuleResolution =
-  | { readonly kind: "repository"; readonly file: RepoPath }
-  | { readonly kind: "outside" };
-
-const OUTSIDE: ModuleResolution = { kind: "outside" };
-
-const NODE_MODULES_FOLDER = "/node_modules/";
-
 type ListingHost = {
   readonly host: TypeScriptHost;
   readonly listedIncludes: readonly string[];
@@ -119,13 +111,13 @@ export const createTsconfigReader = (request: {
   };
 };
 
-export const resolveOwnModule = (request: {
+export const readModuleFile = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly disk: WalkerDisk;
   readonly specifier: string;
   readonly from: RepoPath;
   readonly options: CompilerOptions;
-}): ModuleResolution => {
+}): RepoPath | undefined => {
   const { syntaxApi, disk } = request;
   const { resolvedModule } = syntaxApi.resolveModuleName(
     request.specifier,
@@ -133,9 +125,9 @@ export const resolveOwnModule = (request: {
     request.options,
     mapWalkerDiskToTypeScriptHost(request),
   );
-  if (resolvedModule === undefined) return OUTSIDE;
+  if (resolvedModule === undefined) return undefined;
   const path = resolvedModule.resolvedFileName;
-  if (!path.startsWith(`${disk.root}/`) || path.includes(NODE_MODULES_FOLDER)) return OUTSIDE;
+  if (!path.startsWith(`${disk.root}/`)) return undefined;
   const file = repoPathSchema.safeParse(path.slice(disk.root.length + 1));
-  return file.success ? { kind: "repository", file: file.data } : OUTSIDE;
+  return file.success ? file.data : undefined;
 };

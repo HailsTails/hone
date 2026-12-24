@@ -11,6 +11,7 @@ describe("source-scope, the shared file classification as walker pieces import i
       fileRoleOf: sharedScope.fileRoleOf,
       mapFileToCheckScopes: sharedScope.mapFileToCheckScopes,
       mapFileToFolderScope: sharedScope.mapFileToFolderScope,
+      mapFileToScriptEligibility: sharedScope.mapFileToScriptEligibility,
       mapTestFileToKind: sharedScope.mapTestFileToKind,
       testFileEligibility: sharedScope.testFileEligibility,
       typeScriptSourceEligibility: sharedScope.typeScriptSourceEligibility,

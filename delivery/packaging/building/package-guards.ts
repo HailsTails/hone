@@ -1,3 +1,4 @@
+import { mapSpecifierToPackageListing } from "../../../src/domain/runner/package-listing.ts";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import type { DependencyPins } from "../published-manifest/published-manifest.ts";
 import type { BundledOutput } from "./esbuild-bundler-port.ts";
@@ -24,16 +25,17 @@ const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|#)/i;
 
 type ExternalImport = "builtin" | "declared" | "undeclared";
 
-const externalImportOf = (request: {
+const mapSpecifierToExternalImport = (request: {
   readonly specifier: string;
   readonly declared: readonly string[];
 }): ExternalImport => {
   if (request.specifier.startsWith(BUILTIN_PREFIX)) {
     return "builtin";
   }
-  return request.declared.some(
-    (name) => request.specifier === name || request.specifier.startsWith(`${name}/`),
-  )
+  return mapSpecifierToPackageListing({
+    specifier: request.specifier,
+    packageNames: request.declared,
+  }) === "listed"
     ? "declared"
     : "undeclared";
 };
@@ -45,7 +47,8 @@ export const undeclaredImportsOf = (request: {
   request.outputs.flatMap((output) =>
     output.externalImports
       .filter(
-        (specifier) => externalImportOf({ specifier, declared: request.declared }) === "undeclared",
+        (specifier) =>
+          mapSpecifierToExternalImport({ specifier, declared: request.declared }) === "undeclared",
       )
       .map((specifier) => `${output.path} imports ${specifier}`),
   );

@@ -5,12 +5,12 @@ import type {
   RunnerModuleOf,
 } from "../../../../application/ports/engine/runner-location.ts";
 import type {
-  ImportSpecifierSite,
   LoadImportSpecifierSites,
   ReadImportSpecifierSites,
 } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { runnerInvalidOutput } from "../../../../domain/runner/runner-failure.ts";
+import type { ImportSpecifierSite } from "../../../../domain/runner/written-import-types.ts";
 import {
   createRunnerFailed,
   loadRunnerModule,
@@ -33,7 +33,7 @@ const importSpecifierSiteSchema = z.discriminatedUnion("site", [
       line: lineSchema,
     })
     .readonly(),
-  z.object({ site: z.literal("computed"), line: lineSchema }).readonly(),
+  z.object({ site: z.literal("computed"), text: z.string(), line: lineSchema }).readonly(),
 ]);
 
 export const isImportSpecifierSiteSchemaEqual: Equal<

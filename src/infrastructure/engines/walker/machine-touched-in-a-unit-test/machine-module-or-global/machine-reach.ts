@@ -1,6 +1,7 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
@@ -130,11 +131,10 @@ const mapSiteToReachingChecks = (request: {
   if (site.kind === "global") return request.stubbed.has(site.name) ? [] : request.checks;
   if (request.mocked.has(mapSpecifierToMockIdentity(site.specifier))) return [];
   if (mapSpecifierToBuiltInReach(site.specifier) === "reaches-machine") return request.checks;
-  return request.checks.filter(({ packages }) =>
-    packages.some(
-      (packageName) =>
-        site.specifier === packageName || site.specifier.startsWith(`${packageName}/`),
-    ),
+  return request.checks.filter(
+    ({ packages }) =>
+      mapSpecifierToPackageListing({ specifier: site.specifier, packageNames: packages }) ===
+      "listed",
   );
 };
 

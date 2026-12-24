@@ -1,7 +1,7 @@
 import { mapImportToRepoPath } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
-import { mapNodeToImportSpecifierSites } from "../../runner/import-specifier-sites.ts";
+import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
@@ -137,10 +137,10 @@ const createFileLists = (request: {
           ];
     }),
     imports: nodes.flatMap((node) =>
-      mapNodeToImportSpecifierSites({ syntaxApi, tree: sourceFile, node }).flatMap((site) => {
+      mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).flatMap(({ specifier }) => {
         const target =
-          site.site === "literal"
-            ? mapImportToRepoPath({ importer: file, specifier: site.text, files })
+          specifier.site === "literal"
+            ? mapImportToRepoPath({ importer: file, specifier: specifier.text, files })
             : undefined;
         return target === undefined ? [] : [target];
       }),

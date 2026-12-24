@@ -2,7 +2,7 @@ import { mapPathToFixturePlace } from "../../../../../domain/repository/fixture-
 import { mapImportToRepoPath } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { mapNodeToImportSpecifierSites } from "../../runner/import-specifier-sites.ts";
+import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -16,7 +16,7 @@ const mapNodeToHits = (request: {
   readonly files: ReadonlySet<string>;
   readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
 }): readonly PieceHit[] =>
-  mapNodeToImportSpecifierSites(request).flatMap((site) => {
+  mapNodeToWrittenImports(request).flatMap(({ specifier: site }) => {
     if (site.site === "computed") return [];
     const target = mapImportToRepoPath({
       importer: request.file,

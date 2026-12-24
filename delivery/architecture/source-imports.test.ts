@@ -4,9 +4,14 @@ import type { DirectoryPort } from "../../src/application/ports/file-system/dire
 import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import type { TypeScriptParsePort } from "../../src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
-import type { ReadModuleImports } from "./module-imports.ts";
-import { createRepositoryImportsReader, readSourceImports } from "./source-imports.ts";
+import type { ModuleImport } from "./module-imports.ts";
+import {
+  createRepositoryImportsReader,
+  type ReadImports,
+  readSourceImports,
+} from "./source-imports.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -26,8 +31,8 @@ describe("readSourceImports", () => {
       .mockReturnValueOnce({ outcome: "ok", value: "first text" })
       .mockReturnValueOnce({ outcome: "ok", value: "second text" });
     const readModuleImports = vi
-      .fn<ReadModuleImports>()
-      .mockReturnValueOnce([{ specifier: "zod", kind: "import", form: "value", names: ["z"] }])
+      .fn<ReadImports<ModuleImport>>()
+      .mockReturnValueOnce([{ specifier: "zod", form: "value" }])
       .mockReturnValueOnce([]);
 
     const sources = readSourceImports({
@@ -36,7 +41,7 @@ describe("readSourceImports", () => {
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       fileText: { read },
       path: PATH,
-      readModuleImports,
+      readImports: readModuleImports,
     });
 
     expect(sources).toEqual({
@@ -44,7 +49,7 @@ describe("readSourceImports", () => {
       value: [
         {
           file: "a.ts",
-          imports: [{ specifier: "zod", kind: "import", form: "value", names: ["z"] }],
+          imports: [{ specifier: "zod", form: "value" }],
         },
         { file: "b.ts", imports: [] },
       ],
@@ -74,7 +79,7 @@ describe("readSourceImports", () => {
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       fileText: { read },
       path: PATH,
-      readModuleImports: vi.fn<ReadModuleImports>(),
+      readImports: vi.fn<ReadImports<ModuleImport>>(),
     });
 
     expect(sources).toEqual({ outcome: "failed", error: "a.ts: EACCES" });
@@ -94,7 +99,7 @@ describe("readSourceImports", () => {
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       fileText: { read: vi.fn<FileTextPort["read"]>() },
       path: PATH,
-      readModuleImports: vi.fn<ReadModuleImports>(),
+      readImports: vi.fn<ReadImports<ModuleImport>>(),
     });
 
     expect(sources).toEqual({ outcome: "failed", error: "/repo: EACCES" });
@@ -114,7 +119,11 @@ describe("createRepositoryImportsReader when TypeScript cannot be loaded", () =>
           { kind: "plugin-conflict", detail: "two plugins named acme" },
         ],
       });
-    const readImports = createRepositoryImportsReader({ load });
+    const readImports = createRepositoryImportsReader({
+      load,
+      createReader:
+        vi.fn<(request: { readonly parse: TypeScriptParsePort }) => ReadImports<ModuleImport>>(),
+    });
 
     const sources = await readImports({ repoRoot: repoRoot.value });
 

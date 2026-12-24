@@ -10,20 +10,20 @@ describe("ESLINT_MAJOR_BOUNDARIES", () => {
       sources: [
         {
           file: "hone.eslint.d.mts",
-          imports: [{ specifier: "eslint", kind: "import", form: "type-only", names: ["Linter"] }],
+          imports: [{ specifier: "eslint", form: "type-only" }],
         },
         {
           file: "src/infrastructure/engines/eslint/runner/hone.eslint.d.mts",
           imports: [
-            { specifier: "eslint-9/side-effect", kind: "import", form: "value", names: [] },
-            { specifier: "eslint-plugin", kind: "import", form: "value", names: ["plugin"] },
-            { specifier: "zod", kind: "import", form: "value", names: ["z"] },
-            { specifier: "eslint-9", kind: "load", form: "dynamic", names: [] },
+            { specifier: "eslint-9/side-effect", form: "value" },
+            { specifier: "eslint-plugin", form: "value" },
+            { specifier: "zod", form: "value" },
+            { specifier: "eslint-9", form: "dynamic" },
           ],
         },
         {
           file: "delivery/install-proof/consumer-proof/eslint.config.mjs",
-          imports: [{ specifier: "eslint", kind: "import", form: "value", names: ["ESLint"] }],
+          imports: [{ specifier: "eslint", form: "value" }],
         },
       ],
       boundaries: ESLINT_MAJOR_BOUNDARIES,
@@ -35,25 +35,19 @@ describe("ESLINT_MAJOR_BOUNDARIES", () => {
         boundary: "no ESLint major",
         file: "hone.eslint.d.mts",
         specifier: "eslint",
-        kind: "import",
         form: "type-only",
-        names: ["Linter"],
       },
       {
         boundary: "no ESLint major",
         file: "src/infrastructure/engines/eslint/runner/hone.eslint.d.mts",
         specifier: "eslint-9/side-effect",
-        kind: "import",
         form: "value",
-        names: [],
       },
       {
         boundary: "no ESLint major",
         file: "src/infrastructure/engines/eslint/runner/hone.eslint.d.mts",
         specifier: "eslint-9",
-        kind: "load",
         form: "dynamic",
-        names: [],
       },
     ]);
   });

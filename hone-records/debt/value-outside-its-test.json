@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/architecture/eslint-major-imports.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/published-manifest/peer-manifest.test.ts",
       "findings": 1
     },
@@ -70,11 +65,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/probe-piece-imports.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",

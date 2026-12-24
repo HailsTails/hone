@@ -295,7 +295,7 @@ describe("createMovedImportsRewrite", () => {
     assert(draftMovedTo.outcome === "ok");
     const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
-      readSites: () => ({ outcome: "ok", value: [{ site: "computed", line: 2 }] }),
+      readSites: () => ({ outcome: "ok", value: [{ site: "computed", text: "name", line: 2 }] }),
     });
 
     const outcome = importsRewrittenOf({

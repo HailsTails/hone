@@ -1,12 +1,26 @@
-import type { ImportSpecifierSite } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import type {
+  ImportBinding,
+  ImportForm,
+  ImportSpecifierSite,
+  WrittenImport,
+} from "../../../../domain/runner/written-import-types.ts";
 import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
+  ExportDeclaration,
+  ExportSpecifier,
+  ImportDeclaration,
+  ImportSpecifier,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
   TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
+
+export type ReadWrittenImports = (request: {
+  readonly file: string;
+  readonly text: string;
+}) => readonly WrittenImport[];
 
 export type ParseImportSpecifierSites = (request: {
   readonly file: RepoPath;
@@ -30,98 +44,178 @@ const REQUIRE = "require";
 
 const QUOTE_LENGTH = 1;
 
-const mapNodeToImportCall = (request: {
+type WrittenSpecifier = ImportForm & { readonly expression: SyntaxNode };
+
+type CallForm = Extract<WrittenImport["form"], "import-call" | "require-call" | "module-mock">;
+
+const mapElementsToBinding = (
+  elements: readonly (ImportSpecifier | ExportSpecifier)[],
+): ImportBinding => (elements.every(({ isTypeOnly }) => isTypeOnly) ? "named-types" : "value");
+
+export const mapImportDeclarationToBinding = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-}): SyntaxNode | undefined =>
-  request.syntaxApi.isCallExpression(request.node) &&
-  request.node.expression.kind === request.syntaxApi.SyntaxKind.ImportKeyword
-    ? request.node
+  readonly declaration: ImportDeclaration;
+}): ImportBinding => {
+  const clause = request.declaration.importClause;
+  if (clause === undefined) return "value";
+  if (clause.isTypeOnly) return "type-only";
+  const bindings = clause.namedBindings;
+  return clause.name === undefined &&
+    bindings !== undefined &&
+    request.syntaxApi.isNamedImports(bindings)
+    ? mapElementsToBinding(bindings.elements)
+    : "value";
+};
+
+const mapExportDeclarationToBinding = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly declaration: ExportDeclaration;
+}): ImportBinding => {
+  const { exportClause, isTypeOnly } = request.declaration;
+  if (isTypeOnly) return "type-only";
+  return exportClause !== undefined && request.syntaxApi.isNamedExports(exportClause)
+    ? mapElementsToBinding(exportClause.elements)
+    : "value";
+};
+
+const mapCallToForm = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly callee: SyntaxNode;
+}): CallForm | undefined => {
+  const { syntaxApi, callee } = request;
+  if (callee.kind === syntaxApi.SyntaxKind.ImportKeyword) return "import-call";
+  if (syntaxApi.isIdentifier(callee)) return callee.text === REQUIRE ? "require-call" : undefined;
+  return syntaxApi.isPropertyAccessExpression(callee) &&
+    syntaxApi.isIdentifier(callee.expression) &&
+    MOCKING_RECEIVERS.has(callee.expression.text) &&
+    MOCKING_METHODS.has(callee.name.text)
+    ? "module-mock"
     : undefined;
+};
 
 const mapCallToSpecifier = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-}): SyntaxNode | undefined => {
+}): WrittenSpecifier | undefined => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
+  const form = mapCallToForm({ syntaxApi, callee: node.expression });
+  if (form === undefined) return undefined;
   const [first] = node.arguments;
-  if (first !== undefined && mapNodeToImportCall({ syntaxApi, node: first }) !== undefined)
-    return undefined;
-  const named =
-    mapNodeToImportCall(request) !== undefined ||
-    (syntaxApi.isIdentifier(callee) && callee.text === REQUIRE) ||
-    (syntaxApi.isPropertyAccessExpression(callee) &&
-      syntaxApi.isIdentifier(callee.expression) &&
-      MOCKING_RECEIVERS.has(callee.expression.text) &&
-      MOCKING_METHODS.has(callee.name.text));
-  return named ? (first ?? node) : undefined;
+  if (first === undefined) return { form, expression: node };
+  return syntaxApi.isCallExpression(first) &&
+    first.expression.kind === syntaxApi.SyntaxKind.ImportKeyword
+    ? undefined
+    : { form, expression: first };
 };
 
 const mapNodeToSpecifier = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-}): SyntaxNode | undefined => {
+}): WrittenSpecifier | undefined => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isImportDeclaration(node)) return node.moduleSpecifier;
-  if (syntaxApi.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (syntaxApi.isImportDeclaration(node)) {
+    const { importClause, moduleSpecifier } = node;
+    return importClause === undefined
+      ? { form: "side-effect-import", expression: moduleSpecifier }
+      : {
+          form: "import-from",
+          binding: mapImportDeclarationToBinding({ syntaxApi, declaration: node }),
+          expression: moduleSpecifier,
+        };
+  }
+  if (syntaxApi.isExportDeclaration(node)) {
+    return node.moduleSpecifier === undefined
+      ? undefined
+      : {
+          form: "export-from",
+          binding: mapExportDeclarationToBinding({ syntaxApi, declaration: node }),
+          expression: node.moduleSpecifier,
+        };
+  }
   if (
     syntaxApi.isImportEqualsDeclaration(node) &&
     syntaxApi.isExternalModuleReference(node.moduleReference)
   ) {
-    return node.moduleReference.expression;
+    return {
+      form: "import-equals",
+      binding: node.isTypeOnly ? "type-only" : "value",
+      expression: node.moduleReference.expression,
+    };
   }
   if (syntaxApi.isImportTypeNode(node)) {
-    return syntaxApi.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument;
+    return {
+      form: "import-type",
+      expression: syntaxApi.isLiteralTypeNode(node.argument)
+        ? node.argument.literal
+        : node.argument,
+    };
   }
   return mapCallToSpecifier(request);
 };
 
-const mapNodeToLine = (request: { readonly tree: SyntaxTree; readonly node: SyntaxNode }): number =>
-  request.tree.getLineAndCharacterOfPosition(request.node.getStart(request.tree)).line + 1;
+const mapExpressionToSite = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly tree: SyntaxTree;
+  readonly expression: SyntaxNode;
+}): ImportSpecifierSite => {
+  const { syntaxApi, tree, expression } = request;
+  const line = tree.getLineAndCharacterOfPosition(expression.getStart(tree)).line + 1;
+  return syntaxApi.isStringLiteralLike(expression)
+    ? {
+        site: "literal",
+        text: expression.text,
+        start: expression.getStart(tree) + QUOTE_LENGTH,
+        end: expression.getEnd() - QUOTE_LENGTH,
+        line,
+      }
+    : { site: "computed", text: expression.getText(tree), line };
+};
 
-export const mapNodeToImportSpecifierSites = (request: {
+export const mapNodeToWrittenImports = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
-}): readonly ImportSpecifierSite[] => {
+}): readonly WrittenImport[] => {
   const { syntaxApi, tree } = request;
-  const specifier = mapNodeToSpecifier(request);
-  if (specifier === undefined) return [];
-  const line = mapNodeToLine({ tree, node: specifier });
-  return syntaxApi.isStringLiteralLike(specifier)
-    ? [
-        {
-          site: "literal",
-          text: specifier.text,
-          start: specifier.getStart(tree) + QUOTE_LENGTH,
-          end: specifier.getEnd() - QUOTE_LENGTH,
-          line,
-        },
-      ]
-    : [{ site: "computed", line }];
+  const written = mapNodeToSpecifier(request);
+  if (written === undefined) return [];
+  const { expression, ...form } = written;
+  return [
+    {
+      ...form,
+      position: expression.getStart(tree),
+      specifier: mapExpressionToSite({ syntaxApi, tree, expression }),
+    },
+  ];
 };
 
-const mapTreeToSites = (request: {
+const mapTreeToWrittenImports = (request: {
   readonly parse: TypeScriptParsePort;
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
-}): readonly ImportSpecifierSite[] => [
-  ...mapNodeToImportSpecifierSites({
+}): readonly WrittenImport[] => [
+  ...mapNodeToWrittenImports({
     syntaxApi: request.parse.syntaxApi,
     tree: request.tree,
     node: request.node,
   }),
   ...request.parse
     .children({ node: request.node })
-    .flatMap((child) => mapTreeToSites({ ...request, node: child })),
+    .flatMap((child) => mapTreeToWrittenImports({ ...request, node: child })),
 ];
 
-export const createImportSpecifierSites =
-  (options: { readonly parse: TypeScriptParsePort }): ParseImportSpecifierSites =>
+export const createWrittenImportsReader =
+  (options: { readonly parse: TypeScriptParsePort }): ReadWrittenImports =>
   ({ file, text }) => {
     if (!SCRIPT_FILE.test(file)) return [];
     const tree = options.parse.parse({ fileName: file, source: text });
-    return mapTreeToSites({ parse: options.parse, tree, node: tree });
+    return mapTreeToWrittenImports({ parse: options.parse, tree, node: tree });
   };
+
+export const createImportSpecifierSites = (options: {
+  readonly parse: TypeScriptParsePort;
+}): ParseImportSpecifierSites => {
+  const readWrittenImports = createWrittenImportsReader(options);
+  return (request) => readWrittenImports(request).map(({ specifier }) => specifier);
+};

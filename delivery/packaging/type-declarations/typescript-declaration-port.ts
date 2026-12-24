@@ -1,5 +1,6 @@
 import type { Result } from "../../../src/domain/result.ts";
 import type { RunnerFailures } from "../../../src/domain/runner/runner-failure.ts";
+import { mapImportDeclarationToBinding } from "../../../src/infrastructure/engines/walker/runner/import-specifier-sites.ts";
 import type {
   CompilerOptions,
   CustomTransformers,
@@ -118,35 +119,27 @@ const natureOf = (request: StatementRequest): "value" | "other" =>
     ? "value"
     : "other";
 
-const importKindOf = (request: {
+const mapImportToPublishedBinding = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly declaration: ImportDeclaration;
+}): "type-only" | "value" =>
+  mapImportDeclarationToBinding(request) === "value" ? "value" : "type-only";
+
+type ImportRequest = {
   readonly syntaxApi: SyntaxApi;
   readonly imported: ImportDeclaration;
-}): "type-only" | "value" => {
-  const clause = request.imported.importClause;
-  if (clause === undefined) return "value";
-  if (clause.isTypeOnly) return "type-only";
-  const bindings = clause.namedBindings;
-  return clause.name === undefined &&
-    bindings !== undefined &&
-    request.syntaxApi.isNamedImports(bindings) &&
-    bindings.elements.every((element) => element.isTypeOnly)
-    ? "type-only"
-    : "value";
 };
 
-const importedNames = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly imported: ImportDeclaration;
-}): readonly string[] => {
-  const clause = request.imported.importClause;
-  const bindings = clause?.namedBindings;
-  const named =
-    bindings === undefined
-      ? []
-      : request.syntaxApi.isNamedImports(bindings)
-        ? bindings.elements.map((element) => element.name.text)
-        : [bindings.name.text];
-  return [...(clause?.name === undefined ? [] : [clause.name.text]), ...named];
+const readBoundNames = (request: ImportRequest): readonly string[] => {
+  const bindings = request.imported.importClause?.namedBindings;
+  if (bindings === undefined) return [];
+  if (!request.syntaxApi.isNamedImports(bindings)) return [bindings.name.text];
+  return bindings.elements.map((element) => element.name.text);
+};
+
+const readImportedNames = (request: ImportRequest): readonly string[] => {
+  const defaultName = request.imported.importClause?.name;
+  return [...(defaultName === undefined ? [] : [defaultName.text]), ...readBoundNames(request)];
 };
 
 const typeNamesOf = (request: StatementRequest): readonly string[] => {
@@ -156,8 +149,8 @@ const typeNamesOf = (request: StatementRequest): readonly string[] => {
     return [statement.name.text];
   }
   return syntaxApi.isImportDeclaration(statement) &&
-    importKindOf({ syntaxApi, imported: statement }) === "type-only"
-    ? importedNames({ syntaxApi, imported: statement })
+    mapImportToPublishedBinding({ syntaxApi, declaration: statement }) === "type-only"
+    ? readImportedNames({ syntaxApi, imported: statement })
     : [];
 };
 
@@ -269,7 +262,7 @@ const statementPublication = (request: PublicationRequest): StatementPublication
     return exportDeclarationPublication({ ...request, exported: statement });
   }
   if (syntaxApi.isImportDeclaration(statement)) {
-    return importKindOf({ syntaxApi, imported: statement }) === "type-only"
+    return mapImportToPublishedBinding({ syntaxApi, declaration: statement }) === "type-only"
       ? { kind: "kept", statement }
       : refused({
           reason: `a value import from ${syntaxApi.isStringLiteral(statement.moduleSpecifier) ? statement.moduleSpecifier.text : "another module"}`,

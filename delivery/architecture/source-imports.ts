@@ -2,6 +2,8 @@ import type { FileTextPort } from "../../src/application/ports/file-system/file-
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { createWrittenImportsReader } from "../../src/infrastructure/engines/walker/runner/import-specifier-sites.ts";
+import type { TypeScriptParsePort } from "../../src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -10,26 +12,27 @@ import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/fi
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import {
-  createModuleImportsReader,
-  type ModuleImport,
-  type ReadModuleImports,
-} from "./module-imports.ts";
+import { mapWrittenImportToModuleImport, type ModuleImport } from "./module-imports.ts";
 import { listSourceFiles, type SourceTree } from "./source-files.ts";
 
-export type SourceImports = {
+export type ReadImports<Import> = (request: {
   readonly file: string;
-  readonly imports: readonly ModuleImport[];
+  readonly text: string;
+}) => readonly Import[];
+
+export type SourceImports<Import = ModuleImport> = {
+  readonly file: string;
+  readonly imports: readonly Import[];
 };
 
-type SourceReading = SourceTree & {
+type SourceReading<Import> = SourceTree & {
   readonly fileText: Pick<FileTextPort, "read">;
-  readonly readModuleImports: ReadModuleImports;
+  readonly readImports: ReadImports<Import>;
 };
 
-const readFileImports = (
-  request: SourceReading & { readonly file: string },
-): Result<readonly SourceImports[], string> => {
+const readFileImports = <Import>(
+  request: SourceReading<Import> & { readonly file: string },
+): Result<readonly SourceImports<Import>[], string> => {
   const { file } = request;
   const text = request.fileText.read({
     path: request.path.join({ segments: [request.repoRoot, file] }),
@@ -38,13 +41,13 @@ const readFileImports = (
     ? { outcome: "failed", error: `${file}: ${text.error.detail}` }
     : {
         outcome: "ok",
-        value: [{ file, imports: request.readModuleImports({ file, text: text.value }) }],
+        value: [{ file, imports: request.readImports({ file, text: text.value }) }],
       };
 };
 
-export const readSourceImports = (
-  request: SourceReading,
-): Result<readonly SourceImports[], string> => {
+export const readSourceImports = <Import>(
+  request: SourceReading<Import>,
+): Result<readonly SourceImports<Import>[], string> => {
   const files = listSourceFiles(request);
   return files.outcome === "failed"
     ? files
@@ -54,10 +57,15 @@ export const readSourceImports = (
 };
 
 export const createRepositoryImportsReader =
-  (options: { readonly load: typeof loadParsePort }) =>
+  <Import>(options: {
+    readonly load: typeof loadParsePort;
+    readonly createReader: (request: {
+      readonly parse: TypeScriptParsePort;
+    }) => ReadImports<Import>;
+  }) =>
   async (request: {
     readonly repoRoot: AbsolutePath;
-  }): Promise<Result<readonly SourceImports[], string>> => {
+  }): Promise<Result<readonly SourceImports<Import>[], string>> => {
     const parse = await options.load({
       peers: defaultTypeScriptPeers({ installRoot: request.repoRoot, installForm: "source" }),
     });
@@ -69,8 +77,23 @@ export const createRepositoryImportsReader =
           directoryTree: createDefaultDirectoryTreePort(),
           fileText: createDefaultFileTextPort({}),
           path: createDefaultPathPort({}),
-          readModuleImports: createModuleImportsReader({ parse: parse.value }),
+          readImports: options.createReader({ parse: parse.value }),
         });
   };
 
-export const readRepositoryImports = createRepositoryImportsReader({ load: loadParsePort });
+const createModuleImportsReader = (options: {
+  readonly parse: TypeScriptParsePort;
+}): ReadImports<ModuleImport> => {
+  const readWrittenImports = createWrittenImportsReader(options);
+  return (request) => readWrittenImports(request).map(mapWrittenImportToModuleImport);
+};
+
+export const readRepositoryImports = createRepositoryImportsReader({
+  load: loadParsePort,
+  createReader: createModuleImportsReader,
+});
+
+export const readRepositoryWrittenImports = createRepositoryImportsReader({
+  load: loadParsePort,
+  createReader: createWrittenImportsReader,
+});

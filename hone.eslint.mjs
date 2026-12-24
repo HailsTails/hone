@@ -4,7 +4,6 @@ export default [...checks,
   name: "hone/answered/tangled-function#nested-ternary",
   files: [
     "delivery/bound-result/bound-result.ts",
-    "delivery/packaging/type-declarations/typescript-declaration-port.ts",
     "src/application/upgrade/record-answers/record-answers.ts",
     "src/infrastructure/engines/named-piece.ts",
     "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
