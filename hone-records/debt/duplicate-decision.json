@@ -34,11 +34,6 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "delivery/packaging/type-declarations/package-declarations.ts",
-      "findings": 2
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
       "findings": 1
     },
     {
