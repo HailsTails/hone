@@ -1,5 +1,6 @@
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
+import type { EntryNotInGit } from "../../domain/repository/entry-not-in-git.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type {
   AddedLine,
@@ -31,9 +32,9 @@ export type GitPort = {
   readonly trackedPaths: (request: {
     readonly repoRoot: AbsolutePath;
   }) => Result<readonly RepoPath[], GitFailure>;
-  readonly pathsNotInGit: (request: {
+  readonly entriesNotInGit: (request: {
     readonly repoRoot: AbsolutePath;
-  }) => Result<readonly RepoPath[], GitFailure>;
+  }) => Result<readonly EntryNotInGit[], GitFailure>;
   readonly changedSince: (request: GitChangeQuery) => Result<readonly RepoPath[], GitFailure>;
   readonly textInBase: (request: GitContentQuery) => Result<BaseFileText, GitFailure>;
   readonly renamedSince: (request: GitChangeQuery) => Result<RenamedPaths, GitFailure>;

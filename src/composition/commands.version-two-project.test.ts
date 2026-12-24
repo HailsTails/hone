@@ -408,7 +408,7 @@ const createCommandRequest = (request: {
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
   git: {
     trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-    pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+    entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn<GitPort["changedSince"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
     renamedSince: vi.fn<GitPort["renamedSince"]>(),

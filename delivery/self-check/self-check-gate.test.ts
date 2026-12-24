@@ -337,7 +337,7 @@ describe("runSelfCheck", () => {
       modules: { load: vi.fn() },
       git: {
         trackedPaths: vi.fn(),
-        pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+        entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
         changedSince: vi.fn(),
         textInBase: vi.fn(),
         renamedSince: vi.fn(),

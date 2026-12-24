@@ -5,6 +5,8 @@ export const mapFileNotInGitToLine = (request: { readonly notInGit: FileNotInGit
   switch (notInGit.kind) {
     case "file":
       return notInGit.path;
+    case "unheld":
+      return `${JSON.stringify(notInGit.name)}, a name Hone can't hold as a repository path`;
     case "unlisted":
       return `git could not list them: ${notInGit.failure.command}: ${notInGit.failure.detail}`;
   }

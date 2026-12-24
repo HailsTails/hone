@@ -90,7 +90,7 @@ const createListingGit = (request: {
   readonly tracked: ReturnType<GitPort["trackedPaths"]>;
 }): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(request.tracked),
-  pathsNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+  entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn(),
   textInBase: vi.fn(),
   renamedSince: vi.fn(),
