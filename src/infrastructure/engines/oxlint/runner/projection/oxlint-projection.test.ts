@@ -6,6 +6,7 @@ import { createEdition } from "../../../../../domain/rule-set/create-edition.ts"
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
 import { createOxlintProjection } from "./oxlint-projection.ts";
 
 const EXPLICIT_ANY_BINDING = {
@@ -266,6 +267,63 @@ describe("createOxlintProjection", () => {
     });
 
     expect(projection.file.text).toBe(orderedProjectionText);
+  });
+
+  it("writes the unit-tests override after the tests override, so its setting of a rule wins where both reach", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [config, projectionFile] = paths.value;
+
+    const tests = createScopePatterns({
+      scope: "tests",
+      testFiles: DEFAULT_TEST_FILES,
+      sliceDirectory: undefined,
+    });
+    const unitTests = createScopePatterns({
+      scope: "unit-tests",
+      testFiles: DEFAULT_TEST_FILES,
+      sliceDirectory: undefined,
+    });
+    assert(tests.reach === "patterns");
+    assert(unitTests.reach === "patterns");
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file: projectionFile, files: [] },
+      rules: [
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [{ max: 3 }] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "unit-tests" },
+        },
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [{ max: 5 }] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "tests" },
+        },
+      ],
+      answers: [],
+      testFiles: DEFAULT_TEST_FILES,
+    });
+
+    expect(projection.config.overrides).toEqual([
+      { files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/max-params": "off" } },
+      {
+        files: tests.files,
+        excludeFiles: tests.ignores,
+        rules: { "eslint/max-params": ["error", { max: 5 }] },
+      },
+      {
+        files: unitTests.files,
+        excludeFiles: unitTests.ignores,
+        rules: { "eslint/max-params": ["error", { max: 3 }] },
+      },
+    ]);
   });
 
   it("writes no override for a scope that reaches nothing in a slice inside a test folder", () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -97,7 +98,7 @@ const selectRules = (request: {
   Object.fromEntries(
     Object.entries(request.rules)
       .filter(([id]) => request.ids.has(id))
-      .toSorted(([left], [right]) => left.localeCompare(right, "en")),
+      .toSorted(([left], [right]) => compareCodeUnits({ left, right })),
   );
 
 export const readEffectiveChecks = (request: {
@@ -108,7 +109,7 @@ export const readEffectiveChecks = (request: {
   plugins: request.config.jsPlugins
     .filter((plugin) => typeof plugin !== "string")
     .filter(({ name }) => request.namespaces.has(name))
-    .toSorted((left, right) => left.name.localeCompare(right.name, "en")),
+    .toSorted((left, right) => compareCodeUnits({ left: left.name, right: right.name })),
   overrides: request.config.overrides.flatMap(({ files, excludeFiles, rules }) => {
     const selected = selectRules({ rules, ids: request.ids });
     return Object.keys(selected).length === 0 ? [] : [{ files, excludeFiles, rules: selected }];

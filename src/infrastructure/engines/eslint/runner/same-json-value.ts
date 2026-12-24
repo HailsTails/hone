@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../../../domain/code-unit-order.ts";
 export type JsonComparison = "same" | "different";
 
 type JsonScalar = string | number | boolean | null;
@@ -22,7 +23,7 @@ const plainPrototype = (candidate: object): "plain" | "instance" => {
 };
 
 const byKey = (left: readonly [string, unknown], right: readonly [string, unknown]): number =>
-  left[0].localeCompare(right[0], "en");
+  compareCodeUnits({ left: left[0], right: right[0] });
 
 const recordShapeOf = (candidate: object): JsonShape => {
   const entries: readonly (readonly [string, unknown])[] = Object.entries(candidate);
