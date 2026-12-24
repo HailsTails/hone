@@ -12,6 +12,7 @@ import {
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { readLayersObjectForm } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToWire } from "./layers.ts";
+import { NAME_PART } from "./name-part.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 
@@ -36,8 +37,6 @@ const generatedGlobsSchema = z
 const generatedWireSchema = z
   .array(z.strictObject({ files: generatedGlobsSchema, outsideParty: z.string().min(1) }))
   .optional();
-
-const NAME_PART = /^[\w-]+$/;
 
 const namePartSchema = (request: { readonly refusal: string }) =>
   z.string().regex(NAME_PART, { error: request.refusal });
