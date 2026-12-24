@@ -1,5 +1,9 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
+import {
+  type ListedEntry,
+  mapListedEntriesToPaths,
+} from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -41,22 +45,28 @@ const readTextInTree = (
 
 const mapTrackedToUpgraded = (
   request: FoundTreeChanges & {
-    readonly tracked: Result<readonly RepoPath[], GitFailure>;
+    readonly tracked: Result<readonly ListedEntry[], GitFailure>;
   },
-): Result<readonly RepoPath[], GitFailure> => {
+): Result<readonly ListedEntry[], GitFailure> => {
   if (request.tracked.outcome === "failed") {
     return request.tracked;
   }
-  const kept = request.tracked.value.filter((path) => !request.removed.includes(path));
-  return { outcome: "ok", value: [...new Set([...kept, ...request.written])] };
+  const kept = request.tracked.value.filter(
+    (entry) => entry.kind === "unheld" || !request.removed.includes(entry.path),
+  );
+  const keptPaths = mapListedEntriesToPaths({ entries: kept });
+  const added = request.written
+    .filter((path) => !keptPaths.includes(path))
+    .map((path): ListedEntry => ({ kind: "file", path }));
+  return { outcome: "ok", value: [...kept, ...added] };
 };
 
 export const createFoundTreeGit = (
-  request: { readonly git: Pick<GitPort, "trackedPaths"> } & FoundTreeChanges,
-): Pick<GitPort, "trackedPaths"> => ({
-  trackedPaths: (query) =>
+  request: { readonly git: Pick<GitPort, "trackedEntries"> } & FoundTreeChanges,
+): Pick<GitPort, "trackedEntries"> => ({
+  trackedEntries: (query) =>
     mapTrackedToUpgraded({
-      tracked: request.git.trackedPaths(query),
+      tracked: request.git.trackedEntries(query),
       written: request.written,
       removed: request.removed,
     }),

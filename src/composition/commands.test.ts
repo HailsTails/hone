@@ -141,7 +141,7 @@ const createCommandRequest = (request: {
   fileText: request.fileText,
   modules: { load: vi.fn() },
   git: {
-    trackedPaths: vi.fn(),
+    trackedEntries: vi.fn(),
     entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn(),
     textInBase: vi.fn(),

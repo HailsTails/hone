@@ -3,7 +3,12 @@ import type { GitPort } from "../../src/application/ports/git-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
+import {
+  mapListedEntriesToPaths,
+  mapListedEntriesToUnheldNames,
+} from "../../src/domain/repository/listed-entry.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
 import type { ShippedText } from "../packaging/building/package-guards.ts";
 
 export type RepositoryPages = {
@@ -13,7 +18,7 @@ export type RepositoryPages = {
 
 type PageReading = {
   readonly repoRoot: AbsolutePath;
-  readonly git: Pick<GitPort, "trackedPaths">;
+  readonly git: Pick<GitPort, "trackedEntries">;
   readonly fileText: Pick<FileTextPort, "read">;
   readonly path: Pick<PathPort, "join">;
 };
@@ -33,16 +38,22 @@ const readPage = (
 };
 
 export const readRepositoryPages = (request: PageReading): Result<RepositoryPages, string> => {
-  const tracked = request.git.trackedPaths({ repoRoot: request.repoRoot });
+  const tracked = request.git.trackedEntries({ repoRoot: request.repoRoot });
   if (tracked.outcome === "failed") {
     return { outcome: "failed", error: `${tracked.error.command}: ${tracked.error.detail}` };
   }
+  const [unheld] = mapListedEntriesToUnheldNames({ entries: tracked.value });
+  if (unheld !== undefined) {
+    return {
+      outcome: "failed",
+      error: `git tracks a name Hone can't hold: ${quoted({ text: unheld })}`,
+    };
+  }
+  const paths = mapListedEntriesToPaths({ entries: tracked.value });
   const pages = gatheredOutcomes({
-    outcomes: tracked.value
-      .filter((file) => PAGE.test(file))
-      .map((file) => readPage({ ...request, file })),
+    outcomes: paths.filter((file) => PAGE.test(file)).map((file) => readPage({ ...request, file })),
   });
   return pages.outcome === "failed"
     ? pages
-    : { outcome: "ok", value: { pages: pages.value, paths: tracked.value } };
+    : { outcome: "ok", value: { pages: pages.value, paths } };
 };

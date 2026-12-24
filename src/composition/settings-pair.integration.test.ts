@@ -468,7 +468,7 @@ const VERSION_ONE_CLAUSE_ROOT_ROWS = [
 
 const UNREAD_GIT_PORTS = {
   git: {
-    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    trackedEntries: vi.fn<GitPort["trackedEntries"]>(),
     entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn<GitPort["changedSince"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),

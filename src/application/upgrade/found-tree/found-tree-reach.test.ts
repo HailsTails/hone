@@ -4,6 +4,7 @@ import { createRuleContent } from "../../../domain/language-layer/rule-content.t
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import type { ListedEntry } from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -59,9 +60,9 @@ const createAuthorisedDocument = (request: { readonly file: RepoPath }): Records
   },
 });
 
-const createGitPort = (request: { readonly tracked: readonly RepoPath[] }): GitPort => ({
-  trackedPaths: vi
-    .fn<GitPort["trackedPaths"]>()
+const createGitPort = (request: { readonly tracked: readonly ListedEntry[] }): GitPort => ({
+  trackedEntries: vi
+    .fn<GitPort["trackedEntries"]>()
     .mockReturnValue({ outcome: "ok", value: request.tracked }),
   entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
@@ -151,16 +152,16 @@ describe("createFoundTreeRunReach", () => {
       createFoundTreeRecordsSourceFactory: vi.fn<FoundTreeRecordsSourceOf>(),
       mapLoadFailureToDetail,
       command: {
-        git: createGitPort({ tracked: [trackedFile] }),
+        git: createGitPort({ tracked: [{ kind: "file", path: trackedFile }] }),
         fileText: fileText(),
         path: PATH,
         exceptionRepositoryOf: () => createExceptions({ file: exceptionsFile }),
       },
     });
 
-    const tracked = reach.git.trackedPaths({ repoRoot: repoRoot.value });
+    const tracked = reach.git.trackedEntries({ repoRoot: repoRoot.value });
 
-    expect(tracked).toEqual({ outcome: "ok", value: [written] });
+    expect(tracked).toEqual({ outcome: "ok", value: [{ kind: "file", path: written }] });
   });
 
   it("gives a version 2 run records at the base made from the working tree's entries, asking not the records folder", () => {
@@ -275,7 +276,7 @@ describe("createFoundTreeRunReach", () => {
       createFoundTreeRecordsSourceFactory,
       mapLoadFailureToDetail,
       command: {
-        git: createGitPort({ tracked: [trackedFile] }),
+        git: createGitPort({ tracked: [{ kind: "file", path: trackedFile }] }),
         fileText: treeText,
         path: {
           ...PATH,

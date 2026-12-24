@@ -57,7 +57,7 @@ const createCommandRequest = (request: {
   fileText: request.fileText,
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
   git: {
-    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    trackedEntries: vi.fn<GitPort["trackedEntries"]>(),
     entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn<GitPort["changedSince"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
@@ -144,7 +144,7 @@ const UNUSED_FILE_TEXT: FileTextPort = {
 const UNUSED_MODULES: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
 const UNUSED_GIT: GitPort = {
-  trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+  trackedEntries: vi.fn<GitPort["trackedEntries"]>(),
   entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
