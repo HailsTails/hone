@@ -4,9 +4,21 @@ import { everyOk } from "../settings/every-ok.ts";
 import {
   createUnmatchedFixtures,
   mapFixtureFilesToFolders,
+  mapNameToFixturePlace,
   mapPathToFixturePlace,
 } from "./fixture-files.ts";
 import { createRepoPath } from "./repo-path.ts";
+
+describe("mapNameToFixturePlace", () => {
+  it.each([
+    { name: "a name in a fixture folder", text: "test/fixtures/z\uDCFF.ts", place: "fixture" },
+    { name: "a name beside the fixture folder", text: "test/z\uDCFF.ts", place: "checked" },
+  ] as const)("places $name as $place, though Hone can't hold it as a path", ({ text, place }) => {
+    const placed = mapNameToFixturePlace({ name: text, fixtures: ["fixtures"] });
+
+    expect(placed).toBe(place);
+  });
+});
 
 describe("mapPathToFixturePlace", () => {
   it.each([
@@ -84,16 +96,25 @@ describe("createUnmatchedFixtures", () => {
 
     const unmatched = createUnmatchedFixtures({
       fixtures: ["test-data", "route-brackets", "samples"],
-      files: files.value,
+      trackedNames: files.value,
     });
 
     expect(unmatched).toEqual(["route-brackets", "samples"]);
   });
 
+  it("counts a fixture folder that holds only a name Hone can't hold as matched", () => {
+    const unmatched = createUnmatchedFixtures({
+      fixtures: ["test-data"],
+      trackedNames: ["src/test-data/z\uDCFF.ts"],
+    });
+
+    expect(unmatched).toEqual([]);
+  });
+
   it("leaves out the usual fixture folders", () => {
     const unmatched = createUnmatchedFixtures({
       fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
-      files: [],
+      trackedNames: [],
     });
 
     expect(unmatched).toEqual([]);
@@ -103,7 +124,10 @@ describe("createUnmatchedFixtures", () => {
     const file = createRepoPath("src/test-data");
     assert(file.outcome === "ok");
 
-    const unmatched = createUnmatchedFixtures({ fixtures: ["test-data"], files: [file.value] });
+    const unmatched = createUnmatchedFixtures({
+      fixtures: ["test-data"],
+      trackedNames: [file.value],
+    });
 
     expect(unmatched).toEqual(["test-data"]);
   });
