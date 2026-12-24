@@ -105,6 +105,7 @@ const LINE_BREAK_OR_NUL = /[\n\r\0]/;
 export const NOT_A_REPO_PATH = "not a repo-relative path";
 
 export const isRepoPathText = (request: { readonly text: string }): RepoPathVerdict =>
+  request.text.isWellFormed() &&
   !request.text.startsWith("/") &&
   !LEADING_DRIVE_LETTER.test(request.text) &&
   !request.text.includes("\\") &&
