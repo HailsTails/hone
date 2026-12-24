@@ -444,6 +444,26 @@ describe("createGitPort trackedPaths", () => {
     });
   });
 
+  it("refuses a tracked name that was not UTF-8, so the run fails rather than skipping the file", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const trackedListing = gitOver(
+      vi
+        .fn<GitSpawn>()
+        .mockReturnValue({ ...EXITED_WITH_LISTING, stdout: "a.ts\0src/z\uDCFF.ts\0" }),
+    ).trackedPaths({ repoRoot: repoRoot.value });
+
+    expect(trackedListing).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command: "git -C /repo ls-files -z",
+        detail: "git listed a path that is not a repo path: src/z\uDCFF.ts",
+      },
+    });
+  });
+
   it("lists no paths for empty output", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -513,6 +533,7 @@ describe("createGitPort entriesNotInGit", () => {
     { entry: "a folder holding its own repository", name: "vendor/clone/" },
     { entry: "the macOS folder icon file", name: "Icon\r" },
     { entry: "a file name with a backslash", name: "src/a\\b.ts" },
+    { entry: "a name that was not UTF-8", name: "src/z\uDCFF.ts" },
     { entry: "a name outside the repository", name: "../outside.ts" },
   ])("keeps $entry as a raw name Hone can't hold as a path", ({ name }) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -714,6 +735,7 @@ describe("createGitPort changedSince", () => {
     { entry: "a folder holding its own repository", name: "vendor/clone/" },
     { entry: "the macOS folder icon file", name: "Icon\r" },
     { entry: "a file name with a backslash", name: "src/a\\b.ts" },
+    { entry: "a name that was not UTF-8", name: "src/z\uDCFF.ts" },
     { entry: "a name outside the repository", name: "../outside.ts" },
   ])("leaves out $entry when git does not track it, making no path from it", ({ name }) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
