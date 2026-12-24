@@ -9,6 +9,7 @@ import type { Debt, Deviation, PlacedRecord, StatedDebt } from "../hone-records/
 import { createMeasurementIndex, type RunMeasurement } from "../measurement/measured-at.ts";
 import {
   createDebtCounts,
+  createUndercountedDebts,
   type DebtCount,
   mapDebtCountsToMiscounted,
   mapDebtCountsToNotes,
@@ -166,7 +167,7 @@ describe("createDebtCounts", () => {
     ]);
   });
 
-  it("counts no carried debt with a reached check left unmeasured at its file", () => {
+  it("counts no carried debt with a reached check left unmeasured at its file, even one that already answers more than it records", () => {
     const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(roots.outcome === "ok");
     const [order, ledger] = roots.value;
@@ -175,6 +176,7 @@ describe("createDebtCounts", () => {
       symptom: LOOP_KEYWORD,
       reach: { reaches: "whole-symptom" },
       file: order,
+      findings: 0,
       holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
     };
     const measurements = createMeasurementIndex({
@@ -311,56 +313,6 @@ describe("createDebtCounts", () => {
     ]);
   });
 
-  it.each([
-    { recorded: 1, counted: 1 },
-    { recorded: 2, counted: 0 },
-    { recorded: 3, counted: 0 },
-  ] as const)(
-    "counts debt recording $recorded and answering 2, with a reached check left unmeasured, only when it already answers more than it records",
-    ({ recorded, counted }) => {
-      const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-      assert(roots.outcome === "ok");
-      const [order, ledger] = roots.value;
-      const forOf = { check: "loop-keyword#for-of", file: order } as const;
-      const debt: StatedDebt = {
-        kind: "debt",
-        symptom: LOOP_KEYWORD,
-        reach: { reaches: "whole-symptom" },
-        file: order,
-        findings: recorded,
-        holding: { held: "stated" },
-      };
-      const measurements = createMeasurementIndex({
-        engines: ENGINES,
-        measurements: {
-          runs: [
-            {
-              mechanism: "walker",
-              selected: SELECTED,
-              generatedReaders: [],
-              inapplicable: [],
-              measured: [forOf],
-            },
-          ],
-          tracked: [order],
-          nestedRepositories: [],
-          generated: [],
-          excluded: [],
-          fixtures: [],
-        },
-      });
-
-      const debtCounts = createDebtCounts({
-        credited: [{ place: { file: ledger, index: 0 }, record: debt }],
-        checks: CHECKS,
-        measurements,
-        counts: createFindingCounts({ findings: [forOf, forOf] }),
-      });
-
-      expect(debtCounts).toHaveLength(counted);
-    },
-  );
-
   it("counts the findings answered by established carried debt when its check measured the file", () => {
     const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(roots.outcome === "ok");
@@ -472,8 +424,151 @@ describe("createDebtCounts", () => {
         answered: 1,
         recorded: 3,
         reason: "miscounted",
+        measured: "every-check",
       },
     ]);
+  });
+});
+
+describe("createUndercountedDebts", () => {
+  it("lists debt that already answers more than it records while a check it reaches could not judge its file", () => {
+    const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+    assert(roots.outcome === "ok");
+    const [order, ledger] = roots.value;
+    const forOf = { check: "loop-keyword#for-of", file: order } as const;
+    const place = { file: ledger, index: 0 };
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD,
+      reach: { reaches: "whole-symptom" },
+      file: order,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const measurements = createMeasurementIndex({
+      engines: ENGINES,
+      measurements: {
+        runs: [
+          {
+            mechanism: "walker",
+            selected: SELECTED,
+            generatedReaders: [],
+            inapplicable: [],
+            measured: [forOf],
+          },
+        ],
+        tracked: [order],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+        fixtures: [],
+      },
+    });
+
+    const undercounted = createUndercountedDebts({
+      credited: [{ place, record: debt }],
+      checks: CHECKS,
+      measurements,
+      counts: createFindingCounts({ findings: [forOf, forOf] }),
+    });
+
+    expect(undercounted).toEqual([
+      { reason: "miscounted", measured: "some-checks", place, debt, recorded: 1, answered: 2 },
+    ]);
+  });
+
+  it.each([
+    { standing: "equal to", recorded: 2 },
+    { standing: "above", recorded: 3 },
+  ])(
+    "lists no debt whose count is $standing what the checks that could judge its file find",
+    ({ recorded }) => {
+      const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+      assert(roots.outcome === "ok");
+      const [order, ledger] = roots.value;
+      const forOf = { check: "loop-keyword#for-of", file: order } as const;
+      const place = { file: ledger, index: 0 };
+      const debt: StatedDebt = {
+        kind: "debt",
+        symptom: LOOP_KEYWORD,
+        reach: { reaches: "whole-symptom" },
+        file: order,
+        findings: recorded,
+        holding: { held: "stated" },
+      };
+      const measurements = createMeasurementIndex({
+        engines: ENGINES,
+        measurements: {
+          runs: [
+            {
+              mechanism: "walker",
+              selected: SELECTED,
+              generatedReaders: [],
+              inapplicable: [],
+              measured: [forOf],
+            },
+          ],
+          tracked: [order],
+          nestedRepositories: [],
+          generated: [],
+          excluded: [],
+          fixtures: [],
+        },
+      });
+
+      const undercounted = createUndercountedDebts({
+        credited: [{ place, record: debt }],
+        checks: CHECKS,
+        measurements,
+        counts: createFindingCounts({ findings: [forOf, forOf] }),
+      });
+
+      expect(undercounted).toEqual([]);
+    },
+  );
+
+  it("leaves debt whose every check judged its file to its exact count", () => {
+    const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+    assert(roots.outcome === "ok");
+    const [order, ledger] = roots.value;
+    const forOf = { check: "loop-keyword#for-of", file: order } as const;
+    const place = { file: ledger, index: 0 };
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD,
+      reach: { reaches: "whole-symptom" },
+      file: order,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const measurements = createMeasurementIndex({
+      engines: ENGINES,
+      measurements: {
+        runs: [
+          {
+            mechanism: "walker",
+            selected: SELECTED,
+            generatedReaders: [],
+            inapplicable: [],
+            measured: [forOf, { check: "loop-keyword#while", file: order }],
+          },
+        ],
+        tracked: [order],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+        fixtures: [],
+      },
+    });
+
+    const undercounted = createUndercountedDebts({
+      credited: [{ place, record: debt }],
+      checks: CHECKS,
+      measurements,
+      counts: createFindingCounts({ findings: [forOf, forOf] }),
+    });
+
+    expect(undercounted).toEqual([]);
   });
 });
 
@@ -521,6 +616,7 @@ describe("mapDebtCountsToMiscounted", () => {
     expect(miscounted).toEqual([
       {
         reason: "miscounted",
+        measured: "every-check",
         place: { file: ledger, index: 0 },
         debt: { ...debt, findings: 3 },
         recorded: 3,
@@ -528,6 +624,7 @@ describe("mapDebtCountsToMiscounted", () => {
       },
       {
         reason: "miscounted",
+        measured: "every-check",
         place: { file: ledger, index: 2 },
         debt: { ...debt, findings: 1 },
         recorded: 1,

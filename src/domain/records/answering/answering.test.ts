@@ -620,7 +620,10 @@ const NOTHING_ANSWERED = {
   debtFindingCounts: createFindingCounts({ findings: [] }),
 };
 
-const MISCOUNTED = { reason: "miscounted" } satisfies Pick<MiscountedDebt, "reason">;
+const MISCOUNTED = { reason: "miscounted", measured: "every-check" } satisfies Pick<
+  MiscountedDebt,
+  "reason" | "measured"
+>;
 
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
@@ -3736,6 +3739,58 @@ describe("answerFindings, debt counts", () => {
           checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
+    });
+  });
+
+  it("lists under stale a whole-symptom debt that already answers more than it records while a check it reaches could not judge its file, and gives no count to write", () => {
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: WHOLE_SYMPTOM,
+      file: fileA,
+      findings: 0,
+      holding: { held: "stated" },
+    };
+    const placed: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA });
+
+    const answering = answerFindings({
+      content,
+      engines,
+      records: [placed],
+      findings: [noClassInA],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        ...NOTHING_MEASURED,
+        runs: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: createTracked({ fileA, fileB, idsAdapter }),
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: CLASS_SYNTAX_ADDRESS, file: fileA }],
+      }),
+      answered: [{ finding: noClassInA, by: [placed] }],
+      stale: [
+        {
+          reason: "miscounted",
+          measured: "some-checks",
+          place: placed.place,
+          debt,
+          recorded: 0,
+          answered: 1,
+        },
+      ],
+      debtCounts: [],
     });
   });
 
