@@ -5,6 +5,7 @@ import { engineFailureSchema } from "./engine-failure-schema.ts";
 describe("engineFailureSchema", () => {
   it.each([
     { kind: "engine-missing", engine: "eslint" },
+    { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
     {
       kind: "engine-invalid",
       engine: "walker",

@@ -55,7 +55,7 @@ const installedPieceOf = (
   const piece = readNamedPiece(location);
   if (piece.outcome === "failed") {
     const { error } = piece;
-    return error.kind === "piece-missing"
+    return error.kind === "check-missing"
       ? { outcome: "ok", value: undefined }
       : { outcome: "failed", error };
   }

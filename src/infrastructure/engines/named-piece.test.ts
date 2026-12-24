@@ -595,9 +595,9 @@ describe("readNamedPiece", () => {
     expect(piece).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-missing",
+        kind: "check-missing",
         address: "ambient-randomness#direct-call",
-        mechanism: "walker",
+        engine: "walker",
       },
     });
     expect(read).not.toHaveBeenCalled();

@@ -53,8 +53,8 @@ describe("createImportsRewriterOf", () => {
       loadSites: async () => ({
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "walker",
+          kind: "engine-failed",
+          engine: "walker",
           failures: [
             {
               kind: "runner-invalid-output",
@@ -71,8 +71,8 @@ describe("createImportsRewriterOf", () => {
     expect(rewriter).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",

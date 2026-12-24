@@ -216,6 +216,14 @@ describe("createRunLoadFailure, a failure the command line owns", () => {
         failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
       },
     },
+    {
+      name: "a command not ready yet",
+      source: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
+      failure: {
+        context: "command-line",
+        failure: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
+      },
+    },
   ])("tags $name as the command line's", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
@@ -229,6 +237,14 @@ describe("createRunLoadFailure, a failure the engines own", () => {
       name: "a missing engine",
       source: { kind: "engine-missing", engine: "oxlint" },
       failure: { context: "engines", failure: { kind: "engine-missing", engine: "oxlint" } },
+    },
+    {
+      name: "a check its engine does not hold",
+      source: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
+      failure: {
+        context: "engines",
+        failure: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
+      },
     },
     {
       name: "an invalid engine",

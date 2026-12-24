@@ -1021,13 +1021,13 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
+        error: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
       }),
     });
 
     expect(settingsRead).toEqual({
       outcome: "failed",
-      error: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
+      error: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
     });
   });
 });

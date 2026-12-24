@@ -14,6 +14,10 @@ describe("mapEngineFailureToFields", () => {
       fields: ["engine-missing", "eslint"],
     },
     {
+      failure: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
+      fields: ["check-missing", "loop-keyword#loops", "walker"],
+    },
+    {
       failure: {
         kind: "engine-invalid",
         engine: "walker",
