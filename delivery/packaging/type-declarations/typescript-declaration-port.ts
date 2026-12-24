@@ -19,11 +19,12 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
-import type {
-  DeclarationEmit,
-  DeclarationFailure,
-  DeclarationPort,
-  EmittedDeclaration,
+import {
+  type DeclarationEmit,
+  type DeclarationFailure,
+  type DeclarationPort,
+  type EmittedDeclaration,
+  mapSourceToDeclarationPath,
 } from "./package-declarations.ts";
 
 type DeclarationTransformerFactory = NonNullable<CustomTransformers["afterDeclarations"]>[number];
@@ -38,10 +39,6 @@ const PROJECT_CONFIG = "tsconfig.json";
 const SOURCE_SPECIFIER = /^(\.\.?\/.*)\.ts$/;
 
 const DECLARATION_FILE = /\.d\.ts$/;
-
-const SOURCE_FILE = /\.ts$/;
-
-const DECLARATION_SUFFIX = ".d.ts";
 
 const declarationsFailed = (request: { readonly detail: string }): Emitted => ({
   outcome: "failed",
@@ -587,9 +584,7 @@ const createDeclarationEmit = (request: {
       syntaxApi,
       written,
       entryDeclarations: new Set(
-        request.entryPoints.map((entryPoint) =>
-          entryPoint.replace(SOURCE_FILE, DECLARATION_SUFFIX),
-        ),
+        request.entryPoints.map((entryPoint) => mapSourceToDeclarationPath({ source: entryPoint })),
       ),
     }),
     diagnostics: [...syntaxApi.getPreEmitDiagnostics(program), ...emitted.diagnostics].map(
