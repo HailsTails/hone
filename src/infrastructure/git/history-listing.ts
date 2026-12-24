@@ -38,18 +38,19 @@ const mapPairToChange = (request: {
 };
 
 const mapMatchToEntry = (groups: Partial<Record<string, string>>): ListedEntry => {
-  if (groups.commit !== undefined) {
-    return { kind: "commit", text: groups.commit };
+  const { commit, pairedStatus, from, to, path } = groups;
+  if (commit !== undefined) {
+    return { kind: "commit", text: commit };
   }
-  if (groups.pairedStatus !== undefined && groups.from !== undefined && groups.to !== undefined) {
+  if (pairedStatus !== undefined && from !== undefined && to !== undefined) {
     return {
       kind: "change",
-      change: mapPairToChange({ status: groups.pairedStatus, from: groups.from, to: groups.to }),
+      change: mapPairToChange({ status: pairedStatus, from, to }),
     };
   }
-  return groups.path === undefined
+  return path === undefined
     ? { kind: "change", change: { outcome: "failed", error: "an entry with no path" } }
-    : { kind: "change", change: mapPathToChange(groups.path) };
+    : { kind: "change", change: mapPathToChange(path) };
 };
 
 const mapListedToCommit = (request: {
