@@ -7,7 +7,7 @@ import {
 } from "../rule-set/team-rule-set-names.ts";
 import type { ClauseSettingValues } from "../runner/runner-module-types.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "./assessment.ts";
-import type { CheckEditions } from "./clause-settings/check-editions.ts";
+import type { CheckEditions } from "./clause-settings/clause-edition.ts";
 import type { ConventionsReading } from "./conventions.ts";
 import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
 import type { ListedAddress } from "./listed-address.ts";
