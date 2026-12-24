@@ -7,17 +7,24 @@ import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
+import type { SettingsFileFailure } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
-import type { VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
 import type { ProjectionFailure } from "./projection-failure.ts";
 import {
   mapVersionOneSourceToFailure,
+  type VersionOneRunFailure,
   type VersionOneSelectionFailure,
 } from "./version-one-load-failure.ts";
 
 export type RunLoadFailureSource =
-  | VersionTwoLoadFailure
+  | VersionOneRunFailure
+  | RuleSetsFailure
+  | SettingsFileFailure
+  | RepositoryFailure
+  | CommandLineFailure
+  | ContentFileFailure
+  | EngineFailure
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure

@@ -72,7 +72,11 @@ describe("readCheckUnderTest", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "rule-set-not-upgraded", path: "/install/rules/typescript" },
+        error: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/example.examples.json",
+          detail: "ENOENT",
+        },
       }),
     };
 
@@ -89,7 +93,11 @@ describe("readCheckUnderTest", () => {
       outcome: "failed",
       error: {
         kind: "rule-set-unloadable",
-        failure: { kind: "rule-set-not-upgraded", path: "/install/rules/typescript" },
+        failure: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/example.examples.json",
+          detail: "ENOENT",
+        },
       },
     });
   });

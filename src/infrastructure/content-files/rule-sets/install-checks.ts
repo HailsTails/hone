@@ -5,7 +5,7 @@ import {
   type AddressedCheck,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -26,7 +26,7 @@ export const readInstallChecks = (request: {
   readonly path: PathPort;
   readonly installRoot: AbsolutePath;
   readonly clause: ClauseAddress;
-}): Result<readonly AddressedCheck[], VersionTwoLoadFailure> => {
+}): Result<readonly AddressedCheck[], CatalogueReadFailure> => {
   const names = readVersionOneNames({
     fileText: request.fileText,
     path: request.path.join({ segments: [request.installRoot, ...VERSION_ONE_NAMES_SEGMENTS] }),

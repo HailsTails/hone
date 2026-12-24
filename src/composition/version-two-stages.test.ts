@@ -504,7 +504,7 @@ describe("createCatalogueStages", () => {
       settingsSourcesOf: vi.fn<SettingsSourcesOf>().mockReturnValue({
         settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "selection-absent", repo: "/repo" },
+          error: { kind: "config-absent", repo: "/repo" },
         }),
         ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
         catalogue: vi.fn<SettingsSources["catalogue"]>(),
@@ -665,7 +665,7 @@ describe("createVersionTwoStages", () => {
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "selection-absent", repo: "/repo" },
+        error: { kind: "config-absent", repo: "/repo" },
       }),
       ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
       catalogue: vi.fn<SettingsSources["catalogue"]>(),
