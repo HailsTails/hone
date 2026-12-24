@@ -55,7 +55,7 @@ import { createSettingsText } from "../infrastructure/hone-config-file/settings-
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
-import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
+import { readVersionOneRepoRoot } from "../infrastructure/printed-report/check-locations.ts";
 import {
   mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
@@ -200,7 +200,7 @@ export const SPLIT_RECORDS: ToolCommand<
   parse: parseSplitRecordsArguments,
   run: ({ command, ports, parsed }) => {
     const { path, fileText } = ports;
-    const repoRoot = repoRootOf({ path, fileText, repo: parsed.repo });
+    const repoRoot = readVersionOneRepoRoot({ path, fileText, repo: parsed.repo });
     if (repoRoot.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: repoRoot.error }));
     }

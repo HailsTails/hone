@@ -1301,7 +1301,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: engine-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bno readSites\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bno readSites\n[^\n]+\n$/u,
       ),
     });
   });

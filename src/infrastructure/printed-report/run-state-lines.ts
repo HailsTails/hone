@@ -3,7 +3,6 @@ import { RECORDS_FOLDER } from "../../domain/records/hone-records/records-layout
 import type { RecordsUnmeasured } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
   EngineNotRun,
-  MissingProjection,
   RunAssessment,
   RunProjectionProblem,
   RunUnmeasured,
@@ -14,9 +13,8 @@ import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
 import { mapFoundTreeFailureToText } from "./found-tree-failure-text.ts";
 import { mapGitFaultToReasonText } from "./git-fault-text.ts";
 import { counted, quoted } from "./printed-text.ts";
-import { mapNotIncludedCauseToText, mapUnconfiguredCauseToText } from "./projection-cause-text.ts";
-
-export type ProjectCommand = { readonly projectCommand: string };
+import { mapNotIncludedCauseToText } from "./projection-cause-text.ts";
+import { type ProjectCommand, projectionMissingLine } from "./projection-lines.ts";
 
 const PASS_A_BASE = `pass ${TARGET_OPTION.name} with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
 
@@ -61,9 +59,6 @@ const createRecordsUnmeasuredLine = (request: {
   }
 };
 
-const refreshStep = (request: ProjectCommand): string =>
-  `run ${request.projectCommand} and commit every file it writes`;
-
 type EngineRequest = ProjectCommand & { readonly problems: readonly RunProjectionProblem[] };
 
 const sliceNote = (request: EngineRequest & { readonly engine: Engine }): string =>
@@ -77,13 +72,6 @@ const measuredNothingNextStep = (request: EngineRequest & { readonly engine: Eng
   request.problems.some((problem) => problem.engine.name === request.engine.name)
     ? `the ${request.engine.name} lines under projection-problems name what to fix`
     : `check that the ${request.engine.name} configuration lints the files under check`;
-
-export const projectionMissingLine = (
-  request: ProjectCommand & { readonly unmeasured: MissingProjection },
-): string => {
-  const { engine } = request.unmeasured;
-  return `${request.unmeasured.kind} ${engine.name} missing: ${request.unmeasured.file} is not written; ${refreshStep(request)}`;
-};
 
 const mapEngineNotRunToLine = (
   request: EngineRequest & { readonly unmeasured: EngineNotRun },
@@ -110,40 +98,6 @@ export const unmeasuredLine = (
       return createRecordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
       return mapEngineNotRunToLine({ ...request, unmeasured });
-  }
-};
-
-type SliceProblem = Extract<RunProjectionProblem, { readonly scope: "slice" }>;
-
-const mapSliceProblemToReason = (
-  request: ProjectCommand & { readonly problem: SliceProblem },
-): string => {
-  switch (request.problem.state) {
-    case "out-of-date":
-      return `that slice differs from what hone project writes now; ${refreshStep(request)}`;
-    case "missing":
-      return `that slice is not written; ${refreshStep(request)}`;
-    case "not-included":
-      return mapNotIncludedCauseToText(request.problem);
-    case "unconfigured":
-      return mapUnconfiguredCauseToText({
-        ...request.problem,
-        projectCommand: request.projectCommand,
-      });
-  }
-};
-
-export const projectionProblemLine = (
-  request: ProjectCommand & { readonly problem: RunProjectionProblem },
-): string => {
-  const { problem } = request;
-  switch (problem.scope) {
-    case "projection":
-      return `${problem.engine.name} ${problem.state}: ${problem.file} differs from what hone project writes now; ${refreshStep(request)}`;
-    case "file":
-      return `${problem.engine.name} left-over ${problem.file}: hone project no longer writes this file for the selected projection kind; run ${request.projectCommand} to remove it`;
-    case "slice":
-      return `${problem.engine.name} ${problem.state} ${problem.file}: ${mapSliceProblemToReason({ ...request, problem })}`;
   }
 };
 

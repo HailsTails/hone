@@ -23,7 +23,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
-import { argumentsInvalid } from "./argument-problem.ts";
+import { createArgumentsInvalid } from "./argument-problem.ts";
 import {
   BASE_REVISION_OPTION,
   COMMANDS,
@@ -56,10 +56,6 @@ const FLAG_MARKER = "-";
 const JOINED_VALUE_MARKER = "=";
 
 const END_OF_OPTIONS = "--";
-
-const failedWith = (request: {
-  readonly problem: ArgumentProblem;
-}): { readonly outcome: "failed"; readonly error: CommandLineFailure } => argumentsInvalid(request);
 
 const optionNamed = (request: {
   readonly subcommand: Subcommand;
@@ -115,7 +111,7 @@ const readSwitch = (request: {
   readonly read: GivenOptions;
 }): Result<GivenOptions, CommandLineFailure> =>
   request.read.switches.has(request.option.name)
-    ? failedWith({ problem: { kind: "option-repeated", option: request.option } })
+    ? createArgumentsInvalid({ problem: { kind: "option-repeated", option: request.option } })
     : {
         outcome: "ok",
         value: {
@@ -131,11 +127,11 @@ const readValue = (request: {
 }): Result<GivenOptions, CommandLineFailure> => {
   const { option, given, read } = request;
   if (given === undefined || given.startsWith(FLAG_MARKER)) {
-    return failedWith({ problem: { kind: "value-missing", option } });
+    return createArgumentsInvalid({ problem: { kind: "value-missing", option } });
   }
   const earlier = read.values.get(option.name) ?? [];
   if (earlier.length > 0 && option.occurrence === "once") {
-    return failedWith({ problem: { kind: "option-repeated", option } });
+    return createArgumentsInvalid({ problem: { kind: "option-repeated", option } });
   }
   return {
     outcome: "ok",
@@ -154,7 +150,7 @@ const readOptions = (request: {
   }
   const option = optionNamed({ subcommand: request.subcommand, given: first.name });
   if (option === undefined) {
-    return failedWith({
+    return createArgumentsInvalid({
       problem: unknownArgumentProblem({ subcommand: request.subcommand, given: first.name }),
     });
   }
@@ -177,7 +173,7 @@ const mapArgumentsToGivenOptions = (request: {
     read: NO_OPTIONS,
   });
 
-const givenOptionValues = (request: {
+const readGivenOptionValues = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
 }): Result<OptionValues, CommandLineFailure> => {
@@ -195,14 +191,14 @@ const readRepoValue = (request: {
   readonly values: OptionValues;
 }): string => singleValue(request) ?? CURRENT_FOLDER;
 
-const requiredValue = (request: {
+const readRequiredValue = (request: {
   readonly subcommand: Subcommand;
   readonly option: ValueOption;
   readonly values: OptionValues;
 }): Result<string, CommandLineFailure> => {
   const given = singleValue(request);
   return given === undefined
-    ? failedWith({
+    ? createArgumentsInvalid({
         problem: {
           kind: "option-required",
           subcommand: request.subcommand,
@@ -212,7 +208,7 @@ const requiredValue = (request: {
     : { outcome: "ok", value: given };
 };
 
-const chosenValue = <Choice extends string>(request: {
+const readChosenValue = <Choice extends string>(request: {
   readonly option: ValueOption;
   readonly choices: readonly Choice[];
   readonly values: OptionValues;
@@ -220,7 +216,7 @@ const chosenValue = <Choice extends string>(request: {
   const given = singleValue(request);
   const chosen = request.choices.find((choice) => choice === given);
   if (given !== undefined && chosen === undefined) {
-    return failedWith({
+    return createArgumentsInvalid({
       problem: { kind: "choice-invalid", option: request.option, choices: request.choices, given },
     });
   }
@@ -233,7 +229,7 @@ const mapOptionValuesToBaseOptions = (request: {
   const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
   const target = singleValue({ option: TARGET_OPTION, values: request.values });
   return baseRevision !== undefined && target !== undefined
-    ? failedWith({ problem: { kind: "target-with-base-revision" } })
+    ? createArgumentsInvalid({ problem: { kind: "target-with-base-revision" } })
     : { outcome: "ok", value: { baseRevision, target } };
 };
 
@@ -249,7 +245,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   readonly reportOutputs: readonly Output[];
 }): Result<ParsedCheckArguments<Output>, CommandLineFailure> => {
   const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
-  const reportOutput = chosenValue({
+  const reportOutput = readChosenValue({
     option: REPORT_OUTPUT_OPTION,
     choices: request.reportOutputs,
     values: request.values,
@@ -257,7 +253,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   if (reportOutput.outcome === "failed") {
     return reportOutput;
   }
-  const forfeiture = chosenValue({
+  const forfeiture = readChosenValue({
     option: FORFEITURE_OPTION,
     choices: FORFEITURE_ASSESSMENTS,
     values: request.values,
@@ -283,7 +279,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
             forfeiture: forfeiture.value,
           },
         }
-      : failedWith({ problem: { kind: "pre-push-with-base-revision" } });
+      : createArgumentsInvalid({ problem: { kind: "pre-push-with-base-revision" } });
   }
   return {
     outcome: "ok",
@@ -300,7 +296,7 @@ export const parseCheckArguments = <Output extends string>(request: {
   readonly arguments: readonly string[];
   readonly reportOutputs: readonly Output[];
 }): Result<ParsedCheckArguments<Output>, CommandLineFailure> => {
-  const values = givenOptionValues({ subcommand: "check", arguments: request.arguments });
+  const values = readGivenOptionValues({ subcommand: "check", arguments: request.arguments });
   return values.outcome === "failed"
     ? values
     : mapWordsToCheckArguments({ values: values.value, reportOutputs: request.reportOutputs });
@@ -310,7 +306,7 @@ const mapWordsToPruneDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<PruneDebtArguments, CommandLineFailure> => {
   const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
-  const forfeiture = chosenValue({
+  const forfeiture = readChosenValue({
     option: FORFEITURE_OPTION,
     choices: FORFEITURE_ASSESSMENTS,
     values: request.values,
@@ -327,7 +323,7 @@ const mapWordsToPruneDebtArguments = (request: {
 export const parsePruneDebtArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<PruneDebtArguments, CommandLineFailure> => {
-  const values = givenOptionValues({ subcommand: "prune-debt", arguments: request.arguments });
+  const values = readGivenOptionValues({ subcommand: "prune-debt", arguments: request.arguments });
   return values.outcome === "failed"
     ? values
     : mapWordsToPruneDebtArguments({ values: values.value });
@@ -336,7 +332,7 @@ export const parsePruneDebtArguments = (request: {
 export const parseProjectArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<ProjectArguments, CommandLineFailure> => {
-  const values = givenOptionValues({ subcommand: "project", arguments: request.arguments });
+  const values = readGivenOptionValues({ subcommand: "project", arguments: request.arguments });
   if (values.outcome === "failed") {
     return values;
   }
@@ -347,7 +343,10 @@ export const parseProjectArguments = (request: {
 export const parseSplitRecordsArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<SplitRecordsArguments, CommandLineFailure> => {
-  const values = givenOptionValues({ subcommand: "split-records", arguments: request.arguments });
+  const values = readGivenOptionValues({
+    subcommand: "split-records",
+    arguments: request.arguments,
+  });
   if (values.outcome === "failed") {
     return values;
   }
@@ -358,7 +357,7 @@ export const parseSplitRecordsArguments = (request: {
 export const parseUpgradeArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<UpgradeArguments, CommandLineFailure> => {
-  const values = givenOptionValues({ subcommand: "upgrade", arguments: request.arguments });
+  const values = readGivenOptionValues({ subcommand: "upgrade", arguments: request.arguments });
   if (values.outcome === "failed") {
     return values;
   }
@@ -396,7 +395,7 @@ export const parseExplainArguments = (request: {
   }
   const { values, switches } = given.value;
   const repo = readRepoValue({ values, option: REPO_OPTION });
-  const name = requiredValue({ subcommand: "explain", values, option: NAME_OPTION });
+  const name = readRequiredValue({ subcommand: "explain", values, option: NAME_OPTION });
   return name.outcome === "failed"
     ? name
     : {
@@ -411,14 +410,14 @@ export const parseExplainArguments = (request: {
 
 const GLOB_MARKER = "*";
 
-const leavePaths = (request: {
+const readLeavePaths = (request: {
   readonly values: OptionValues;
 }): Result<readonly RepoPath[], CommandLineFailure> => {
   const given = request.values.get(LEAVE_OPTION.name) ?? [];
   const parsed = given.map((path) => ({ path, parsed: repoPathSchema.safeParse(path) }));
   const refused = parsed.find((entry) => !entry.parsed.success || entry.path.includes(GLOB_MARKER));
   if (refused !== undefined) {
-    return failedWith({
+    return createArgumentsInvalid({
       problem: { kind: "path-invalid", option: LEAVE_OPTION, given: refused.path },
     });
   }
@@ -436,7 +435,7 @@ const mapWordsToRecordDebtArguments = (request: {
   if (base.outcome === "failed") {
     return base;
   }
-  const leave = leavePaths(request);
+  const leave = readLeavePaths(request);
   return leave.outcome === "failed"
     ? leave
     : { outcome: "ok", value: { repo, ...base.value, leave: leave.value } };
@@ -445,7 +444,7 @@ const mapWordsToRecordDebtArguments = (request: {
 export const parseRecordDebtArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<RecordDebtArguments, CommandLineFailure> => {
-  const values = givenOptionValues({ subcommand: "record-debt", arguments: request.arguments });
+  const values = readGivenOptionValues({ subcommand: "record-debt", arguments: request.arguments });
   return values.outcome === "failed"
     ? values
     : mapWordsToRecordDebtArguments({ values: values.value });
@@ -470,7 +469,7 @@ const toolFlagOf = (request: {
   return request.given === VERSION_FLAG ? "version" : undefined;
 };
 
-const toolFlagInvocation = (request: {
+const mapToolFlagToInvocation = (request: {
   readonly flag: "help" | "version";
   readonly given: string;
   readonly rest: readonly string[];
@@ -485,7 +484,7 @@ const toolFlagInvocation = (request: {
   const topic =
     request.flag === "help" && beyond.length === 0 ? subcommandOf({ given: after }) : undefined;
   return topic === undefined
-    ? failedWith({ problem: { kind: "flag-extra", flag: request.given, given: after } })
+    ? createArgumentsInvalid({ problem: { kind: "flag-extra", flag: request.given, given: after } })
     : { outcome: "ok", value: { kind: "help", topic } };
 };
 
@@ -495,11 +494,11 @@ export const parseInvocation = (request: {
   const [given, ...rest] = request.arguments;
   const flag = toolFlagOf({ given });
   if (flag !== undefined && given !== undefined) {
-    return toolFlagInvocation({ flag, given, rest });
+    return mapToolFlagToInvocation({ flag, given, rest });
   }
   const subcommand = subcommandOf({ given });
   if (subcommand === undefined) {
-    return failedWith({
+    return createArgumentsInvalid({
       problem:
         given === undefined ? { kind: "command-missing" } : { kind: "command-unknown", given },
     });

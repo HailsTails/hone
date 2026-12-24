@@ -172,7 +172,7 @@ export const mapEngineStageToEnginesRequest = <Stage extends ProjectionStageRequ
   answered: answeredFilesOf({ records: request.stage.records.records }),
 });
 
-const runtimeOutcome = <Value>(request: {
+const mapSourceOutcomeToRunOutcome = <Value>(request: {
   readonly outcome: Result<Value, RunLoadFailureSource>;
 }): Result<Value, RunLoadFailure> =>
   request.outcome.outcome === "ok"
@@ -216,11 +216,11 @@ export const createVersionTwoStages = (
   records: (stage) => createRecordsStage({ ...request, ...stage }),
   tree: (stage) => readTreeStage({ ...request, ...stage }),
   engines: async (stage) =>
-    runtimeOutcome({
+    mapSourceOutcomeToRunOutcome({
       outcome: await runNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
   projections: async (stage) =>
-    runtimeOutcome({
+    mapSourceOutcomeToRunOutcome({
       outcome: await projectNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
   renamed: (stage) => stage.renamedSinceBase(),

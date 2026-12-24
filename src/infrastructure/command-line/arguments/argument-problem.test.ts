@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { argumentsInvalid } from "./argument-problem.ts";
+import { createArgumentsInvalid } from "./argument-problem.ts";
 
-describe("argumentsInvalid", () => {
+describe("createArgumentsInvalid", () => {
   it("carries the problem in an arguments-invalid load failure", () => {
     const problem = { kind: "command-unknown", given: "lint" } as const;
 
-    const invalid = argumentsInvalid({ problem });
+    const invalid = createArgumentsInvalid({ problem });
 
     expect(invalid).toEqual({
       outcome: "failed",

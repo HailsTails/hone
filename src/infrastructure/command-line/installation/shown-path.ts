@@ -87,7 +87,7 @@ const mapRunnerFailureToShown = (
   }
 };
 
-export const shownFailureOf = (
+export const mapFailureToShownFailure = (
   request: ShownRequest & { readonly failure: LoadFailure },
 ): LoadFailure => {
   const { failure } = request;

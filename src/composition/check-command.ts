@@ -10,7 +10,7 @@ import {
   VERSION_TWO_REPORT_OUTPUTS,
   type VersionTwoReportOutput,
 } from "../domain/settings/report-output.ts";
-import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
+import { createArgumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import {
   type ParsedCheckArguments,
   parseCheckArguments,
@@ -144,7 +144,7 @@ export const VERSION_TWO_CHECK: ToolCommand<
   parse: (request) => {
     const parsed = parseVersionTwoCheck(request);
     return parsed.outcome === "ok" && "prePushRemote" in parsed.value
-      ? argumentsInvalid({ problem: { kind: "pre-push-outside-hook" } })
+      ? createArgumentsInvalid({ problem: { kind: "pre-push-outside-hook" } })
       : parsed;
   },
   run: (request) => {

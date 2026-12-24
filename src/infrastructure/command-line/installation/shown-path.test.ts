@@ -5,7 +5,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
-import { shownFailureOf, shownPathOf } from "./shown-path.ts";
+import { mapFailureToShownFailure, shownPathOf } from "./shown-path.ts";
 
 const WINDOWS = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\work" });
 
@@ -102,7 +102,7 @@ describe("shownPathOf", () => {
   });
 });
 
-describe("shownFailureOf", () => {
+describe("mapFailureToShownFailure", () => {
   it.each([
     {
       failure: {
@@ -160,7 +160,7 @@ describe("shownFailureOf", () => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");
 
-      const shownFailure = shownFailureOf({
+      const shownFailure = mapFailureToShownFailure({
         failure,
         path: WINDOWS,
         repoRoot: repoRoot.value,
@@ -175,7 +175,7 @@ describe("shownFailureOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShownFailure({
       failure: {
         kind: "engine-failed",
         engine: "eslint",
@@ -213,7 +213,7 @@ describe("shownFailureOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShownFailure({
       failure: {
         kind: "runner-failed",
         mechanism: "eslint",
@@ -253,7 +253,7 @@ describe("shownFailureOf", () => {
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShownFailure({
       failure: {
         kind: "runner-failed",
         mechanism: "walker",
@@ -306,7 +306,7 @@ describe("shownFailureOf", () => {
       ],
     } as const;
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShownFailure({
       failure,
       path: WINDOWS,
       repoRoot,
@@ -360,7 +360,7 @@ describe("shownFailureOf", () => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");
 
-      const shownFailure = shownFailureOf({
+      const shownFailure = mapFailureToShownFailure({
         failure: {
           kind: "runner-failed",
           mechanism: "walker",
@@ -383,7 +383,7 @@ describe("shownFailureOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShownFailure({
       failure: {
         kind: "runner-failed",
         mechanism: "walker",
@@ -422,7 +422,7 @@ describe("shownFailureOf", () => {
       failures: [{ kind: "file-unreadable", file: unreadable.value, detail: "EACCES" }],
     } as const;
 
-    const shownFailure = shownFailureOf({
+    const shownFailure = mapFailureToShownFailure({
       failure,
       path: WINDOWS,
       repoRoot: repoRoot.value,

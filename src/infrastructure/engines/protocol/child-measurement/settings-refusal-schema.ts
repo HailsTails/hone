@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-import {
-  OUTDATED_FORMS,
-  type SettingsFileFailure,
-} from "../../../../domain/settings/settings-file-failure.ts";
+import type { SettingsFileFailure } from "../../../../domain/settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../../../../domain/settings/settings-refusal.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
@@ -18,7 +15,7 @@ const settingsFileFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("upgrade-needed"),
     path: z.string(),
-    outdated: z.enum(OUTDATED_FORMS),
+    outdated: z.enum(["version-one-file", "layers-object-form"]),
   }),
   z.strictObject({ kind: z.literal("config-absent"), repo: z.string() }),
   z.strictObject({ kind: z.literal("settings-in-both-versions"), repo: z.string() }),

@@ -160,8 +160,8 @@ describe("createEslintPlugin", () => {
       buildPlugin: vi.fn<BuildPlugin<string>>().mockResolvedValue({
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "tool-failed",
