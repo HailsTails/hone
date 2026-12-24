@@ -118,11 +118,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-10/eslint-10-boundary.test.ts",
       "findings": 2
     },

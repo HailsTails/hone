@@ -16,7 +16,7 @@ it("lists where a piece's module may sit", () => {
 });
 
 it("lists the files a check can be scoped to", () => {
-  expect(CHECK_SCOPES).toEqual(["tests", "unit-tests", "production"]);
+  expect(CHECK_SCOPES).toEqual(["production", "tests", "unit-tests"]);
 });
 
 it("lists the kinds a check setting is declared as", () => {
