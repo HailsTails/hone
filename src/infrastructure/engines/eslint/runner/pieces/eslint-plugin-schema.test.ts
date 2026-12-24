@@ -24,13 +24,15 @@ describe("eslintPluginModuleSchema", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("rejects an explicitly undefined message catalogue", () => {
+  it("omits an explicitly undefined message catalogue", () => {
     const rule = { ...noClassRule, meta: { type: "problem", messages: undefined } };
     const plugin = { default: { rules: { "no-class": rule } } };
 
-    const parsed = eslintPluginModuleSchema.safeParse(plugin);
+    const parsed = eslintPluginModuleSchema.parse(plugin);
+    const loaded = parsed.default.rules["no-class"];
+    assert.isDefined(loaded);
 
-    expect(parsed.success).toBe(false);
+    expect(loaded.meta).toStrictEqual({ type: "problem" });
   });
 
   it("accepts a rule whose meta has no messages", () => {

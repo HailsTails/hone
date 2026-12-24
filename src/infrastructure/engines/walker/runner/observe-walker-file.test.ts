@@ -205,9 +205,13 @@ describe("observeWalkerFile", () => {
     const first = preparedPiece({
       modulePath: "first.ts",
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
-      createFileCheck: vi
-        .fn()
-        .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [FIRST_HIT] } }),
+      createFileCheck: vi.fn().mockReturnValue({
+        outcome: "ok",
+        value: {
+          kind: "complete",
+          hits: [{ ...FIRST_HIT, remedy: undefined, specifics: undefined }],
+        },
+      }),
     });
     const skipped = preparedPiece({
       modulePath: "second.ts",
@@ -223,7 +227,7 @@ describe("observeWalkerFile", () => {
       escapes: [],
     });
 
-    expect(observed).toEqual({
+    expect(observed).toStrictEqual({
       outcome: "ok",
       value: {
         hits: [{ ...FIRST_HIT, file: FILE }],
@@ -1093,7 +1097,7 @@ describe("observeWalkerFile", () => {
       escapes: [],
     });
 
-    expect(observed).toEqual({
+    expect(observed).toStrictEqual({
       outcome: "ok",
       value: {
         hits: [{ ...FIRST_HIT, file: FILE }],

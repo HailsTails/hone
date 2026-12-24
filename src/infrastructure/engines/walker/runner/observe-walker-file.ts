@@ -9,7 +9,7 @@ import type {
 } from "../../../../domain/runner/check-observations.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
+import { pieceHitSchema } from "../../protocol/checks/check-wire.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { type CodeLine, createCodeLines } from "./pieces/code-text.ts";
 import {
@@ -51,7 +51,7 @@ export type ObserveWalkerFileResult = Result<WalkerFileObservations, RunnerFailu
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
-const pieceHitsSchema = z.array(checkHitSchema.unwrap().omit({ file: true }).readonly());
+const pieceHitsSchema = z.array(pieceHitSchema);
 type PieceCall = (argument: unknown) => unknown;
 type PieceFinish = () => unknown;
 

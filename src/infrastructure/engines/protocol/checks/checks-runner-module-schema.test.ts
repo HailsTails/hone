@@ -259,12 +259,12 @@ describe("checksProjectResultSchema", () => {
 });
 
 describe("namedChecksRunResultSchema", () => {
-  it("rejects a current projection with an undefined file", () => {
+  it("omits an undefined file from a current projection", () => {
     const report = { ...REPORT, projectionFile: undefined };
 
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
-    expect(parsed.success).toBe(false);
+    expect(parsed).toStrictEqual({ success: true, data: { outcome: "ok", value: REPORT } });
   });
 
   it("accepts a report naming checks and misnamed rule ids, keeping every field", () => {
