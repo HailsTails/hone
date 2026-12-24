@@ -1,3 +1,4 @@
+import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -8,7 +9,7 @@ import type { CheckPiece } from "../settings-sources.ts";
 type ExamplesLookup = {
   readonly installRoot: AbsolutePath;
   readonly ruleSetRoot: AbsolutePath;
-  readonly check: string;
+  readonly check: CheckNames;
   readonly engine: EngineId;
 };
 
