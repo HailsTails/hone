@@ -93,6 +93,12 @@ const createProductionIgnores = (request: { readonly testFiles: TestFiles }): re
   ),
 ];
 
+export const createTestPatterns = (request: {
+  readonly testFiles: TestFiles;
+  readonly sliceDirectory: RepoPath | undefined;
+}): readonly string[] =>
+  mapSliceToFolders(request) === "test" ? [SOURCE_FILES] : createProductionIgnores(request);
+
 const createScopedPatterns = (request: {
   readonly scope: CheckScope;
   readonly testFiles: TestFiles;

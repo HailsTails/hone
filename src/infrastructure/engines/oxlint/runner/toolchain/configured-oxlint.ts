@@ -30,6 +30,7 @@ import {
 import { createSlashedPath } from "./slashed-path.ts";
 
 const configSchema = z.object({
+  options: z.object({ typeAware: z.boolean().nullish() }).nullish(),
   jsPlugins: z
     .array(z.union([z.string(), z.object({ name: z.string(), specifier: z.string() })]))
     .nullish()
@@ -117,7 +118,7 @@ export type OxlintOverride = {
 
 type ProjectionState =
   | { readonly state: "not-included"; readonly overriding: OxlintOverride | undefined }
-  | { readonly state: "with-off-switches" }
+  | { readonly state: "measured-raw" }
   | { readonly state: "included" };
 
 type SelectedOverride = {
@@ -181,10 +182,8 @@ const readProjectionState = (request: {
         }),
       },
     };
-  return {
-    outcome: "ok",
-    value: { state: required.overrides.length > 1 ? "with-off-switches" : "included" },
-  };
+  const measuredRaw = required.overrides.length > 1 || active.value.options?.typeAware === true;
+  return { outcome: "ok", value: { state: measuredRaw ? "measured-raw" : "included" } };
 };
 
 type ConfiguredSource = { readonly fileName: string; readonly source: string };

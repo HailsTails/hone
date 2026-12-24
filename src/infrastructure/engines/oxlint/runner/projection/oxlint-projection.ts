@@ -8,17 +8,25 @@ import type {
   AnsweredFile,
   ProjectedFile,
 } from "../../../../../domain/runner/checks-run-report.ts";
+import type { GeneratedFiles } from "../../../../../domain/settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-import { createScopePatterns, SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
-import type { SelectedOxlintRule } from "../selected-rule.ts";
-import type { ProjectionScope } from "./scopes.ts";
+import {
+  createScopePatterns,
+  createTestPatterns,
+  SOURCE_FILES,
+} from "../../../protocol/check-scope/scope-patterns.ts";
+import { mapRulesToTypeNeed, type SelectedOxlintRule } from "../selected-rule.ts";
+import { createScopeFileName, type ProjectionScope } from "./scopes.ts";
+import { createTypeReach } from "./type-reach.ts";
+import { createUnjudgedPatterns } from "./unjudged-patterns.ts";
 
 export type ProjectionRule = { readonly binding: CheckBinding; readonly rule: SelectedOxlintRule };
 
 type ConfigRule = readonly ["error", ...ReadonlyJsonValue[]] | "off";
 
 export type OxlintProjectionConfig = {
+  readonly options?: { readonly typeAware: true };
   readonly jsPlugins: readonly { readonly name: string; readonly specifier: string }[];
   readonly overrides: readonly OxlintOverride[];
 };
@@ -115,6 +123,51 @@ const createScopedOverrides = (request: {
     .toSorted((left, right) => left.scope.localeCompare(right.scope, "en"))
     .map(({ override }) => override);
 
+const createFilteredOverrides = (request: {
+  readonly rules: readonly ProjectionRule[];
+  readonly testFiles: TestFiles;
+  readonly sliceDirectory: RepoPath | undefined;
+}): readonly OxlintOverride[] => {
+  const filtered = request.rules.filter(({ rule }) => rule.leavesOut !== undefined);
+  return filtered.length === 0
+    ? []
+    : [
+        {
+          files: createTestPatterns(request),
+          rules: Object.fromEntries(filtered.map(({ rule }) => [rule.id, "off"] as const)),
+        },
+      ];
+};
+
+const createUnjudgedOverrides = (request: {
+  readonly rules: readonly ProjectionRule[];
+  readonly scope: ProjectionScope;
+  readonly generated: readonly GeneratedFiles[];
+}): readonly OxlintOverride[] => {
+  const { directory, files, unchecked } = request.scope;
+  const mapPairToTypeReach = createTypeReach(request);
+  const unjudged = request.rules
+    .filter(({ rule }) => rule.kind === "typed")
+    .map((entry) => {
+      const { judged = [], generated = [] } = Object.groupBy(files, (file) =>
+        mapPairToTypeReach({ entry, file }) === "generated" ? "generated" : "judged",
+      );
+      const patterns = createUnjudgedPatterns({
+        directory,
+        judged,
+        unjudged: [...unchecked, ...generated],
+      });
+      return { id: entry.rule.id, patterns };
+    })
+    .filter(({ patterns }) => patterns.length > 0);
+  return [...Map.groupBy(unjudged, ({ patterns }) => patterns.join("\n")).values()].map(
+    (rules) => ({
+      files: rules[0].patterns,
+      rules: Object.fromEntries(rules.map(({ id }) => [id, "off"] as const)),
+    }),
+  );
+};
+
 export const createOxlintProjection = (request: {
   readonly path: PathPort;
   readonly root: string;
@@ -123,6 +176,7 @@ export const createOxlintProjection = (request: {
   readonly rules: readonly ProjectionRule[];
   readonly answers: readonly AnsweredFile[];
   readonly testFiles: TestFiles;
+  readonly generated: readonly GeneratedFiles[];
 }): { readonly file: ProjectedFile; readonly config: OxlintProjectionConfig } => {
   const { scope } = request;
   const root = request.path.join({ segments: [request.root, scope.directory ?? ""] });
@@ -141,6 +195,7 @@ export const createOxlintProjection = (request: {
     ({ file }) => file,
   );
   const config: OxlintProjectionConfig = {
+    ...(mapRulesToTypeNeed(selected) === "needs-types" ? { options: { typeAware: true } } : {}),
     jsPlugins: [...plugins].map(([name, module]) => ({
       name,
       specifier: pluginSpecifier({ ...request, root, module }),
@@ -149,9 +204,9 @@ export const createOxlintProjection = (request: {
       {
         files: [SOURCE_FILES],
         rules: Object.fromEntries(
-          sortedRules.map(({ binding, rule }) => [
-            rule.id,
-            binding.scope === undefined ? createEnabledRule({ rule }) : "off",
+          sortedRules.map((entry) => [
+            entry.rule.id,
+            entry.binding.scope === undefined ? createEnabledRule(entry) : "off",
           ]),
         ),
       },
@@ -160,9 +215,15 @@ export const createOxlintProjection = (request: {
         testFiles: request.testFiles,
         sliceDirectory: scope.directory,
       }),
+      ...createFilteredOverrides({
+        rules: sortedRules,
+        testFiles: request.testFiles,
+        sliceDirectory: scope.directory,
+      }),
+      ...createUnjudgedOverrides({ ...request, rules: sortedRules }),
       ...[...answers.keys()].toSorted().flatMap((file) =>
         createOverride({
-          file: scope.directory === undefined ? file : file.slice(scope.directory.length + 1),
+          file: createScopeFileName({ directory: scope.directory, file }),
           answers: answers.get(file) ?? [],
           rules: request.rules,
         }),

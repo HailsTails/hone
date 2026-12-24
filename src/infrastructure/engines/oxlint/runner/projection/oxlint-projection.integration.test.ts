@@ -112,6 +112,7 @@ const writeProjectedScratch = (request: {
       config: repoPathSchema.parse(".oxlintrc.json"),
       file: repoPathSchema.parse("hone.oxlint.json"),
       files: [],
+      unchecked: [],
     },
     rules: [
       createScopedRule(TESTS_RULE),
@@ -120,6 +121,7 @@ const writeProjectedScratch = (request: {
     ],
     answers: [],
     testFiles: TEST_FILES,
+    generated: [],
   });
   return writeScratch({
     scratch: request.scratch,
