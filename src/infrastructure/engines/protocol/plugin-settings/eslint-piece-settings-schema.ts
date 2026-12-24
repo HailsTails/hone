@@ -6,7 +6,11 @@ import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
 import type { Equal } from "../runner-module/type-equality.ts";
 import { type EslintPieceSettings, REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 import { PLUGIN_NAMESPACE_SHAPE } from "./plugin-namespace.ts";
-import { optionsByEditionSchema, ruleOptionsSchema } from "./rule-options.ts";
+import {
+  createByEditionSchema,
+  optionsByEditionSchema,
+  ruleOptionsSchema,
+} from "./rule-options.ts";
 
 export type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
 
@@ -31,16 +35,23 @@ const sharedSettings = {
   optionsByEdition: optionsByEditionSchema.optional(),
 };
 
+const reusedRuleSourceSchema = z.enum(REUSED_RULE_SOURCES);
+
 export const eslintModulePieceSettingsSchema = z.strictObject({
   ...sharedSettings,
   pluginModule: pieceModulePathSchema,
   reuses: z.undefined().optional(),
+  reusesByEdition: z.undefined().optional(),
 });
 
 export const eslintPieceSettingsSchema = z
   .discriminatedUnion("reuses", [
     eslintModulePieceSettingsSchema,
-    z.strictObject({ ...sharedSettings, reuses: z.enum(REUSED_RULE_SOURCES) }),
+    z.strictObject({
+      ...sharedSettings,
+      reuses: reusedRuleSourceSchema,
+      reusesByEdition: createByEditionSchema({ setting: reusedRuleSourceSchema }).optional(),
+    }),
   ])
   .readonly();
 

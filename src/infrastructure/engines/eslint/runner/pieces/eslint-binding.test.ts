@@ -54,7 +54,7 @@ describe("createEslintBindings", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = { module: "skipped-tests.ts" };
-    const refused = createEslintPieceSettings({ settings });
+    const refused = createEslintPieceSettings({ settings, edition: firstEdition.value });
     assert(refused.outcome === "failed");
 
     const created = createEslintBindings({
@@ -133,6 +133,32 @@ describe("createEslintBindings", () => {
       settings: {
         pluginNamespace: "team",
         reuses: "typescript-eslint",
+        rule: "naming-convention",
+        options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+      },
+    });
+
+    const created = createEslintBindings({ bindings: [binding] });
+
+    expect(created).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/repo/rules/names",
+        detail: expect.stringMatching(/\bnaming-convention\b/u),
+      },
+    });
+  });
+
+  it("refuses a binding whose naming rule filters by type at the edition that reuses the extended rule, naming its piece and the rule", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const binding = createNamingBinding({
+      edition: thirdEdition.value,
+      settings: {
+        pluginNamespace: "team",
+        reuses: "typescript-eslint",
+        reusesByEdition: { "3": "typescript-eslint-extended" },
         rule: "naming-convention",
         options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
       },

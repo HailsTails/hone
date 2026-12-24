@@ -212,7 +212,10 @@ describe("createRequestChecksRunner, an ESLint binding whose settings are not an
   it("refuses the run, naming the piece and why", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const refused = createEslintPieceSettings({ settings: WALKER_SHAPED_BINDING.settings });
+    const refused = createEslintPieceSettings({
+      settings: WALKER_SHAPED_BINDING.settings,
+      edition: firstEdition.value,
+    });
     assert(refused.outcome === "failed");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -246,7 +249,10 @@ describe("createRequestChecksRunner, an ESLint binding whose settings are not an
   it("refuses to project, naming the piece and why", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const refused = createEslintPieceSettings({ settings: WALKER_SHAPED_BINDING.settings });
+    const refused = createEslintPieceSettings({
+      settings: WALKER_SHAPED_BINDING.settings,
+      edition: firstEdition.value,
+    });
     assert(refused.outcome === "failed");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -3216,6 +3222,57 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
   });
 });
 
+describe("createRequestChecksRunner, over Hone's naming check bound at an edition", () => {
+  it.each([
+    { edition: "2", reuses: "typescript-eslint" },
+    { edition: "3", reuses: "typescript-eslint-extended" },
+  ] as const)("reads the naming rule from $reuses at edition $edition", async (row) => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const edition = createEdition(row.edition);
+    assert(edition.outcome === "ok");
+    const rule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const read = vi.fn<ReusedRulePort["read"]>().mockReturnValue({ outcome: "ok", value: rule });
+    const { runner } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: { read },
+    });
+
+    await runner.run({
+      ...createClassCheckRequest({ kept: built.value }),
+      checks: [
+        {
+          name: "naming-convention",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "name-off-its-casing", title: "Name off" },
+          engines: [{ name: "eslint" }],
+        },
+      ],
+      bindings: [
+        {
+          address: "name-off-its-casing#naming-convention",
+          ruleSet: TOOL_RULE_SET,
+          engine: "eslint",
+          checkOptions: { kind: "piece" },
+          pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/name-off-its-casing/naming-convention`,
+          settings: {
+            pluginNamespace: "hone-cd6",
+            reuses: "typescript-eslint",
+            rule: "naming-convention",
+          },
+          anchor: { kind: "keyword", keyword: "identifier" },
+          settingValues: {},
+          edition: edition.value,
+        },
+      ],
+    });
+
+    expect(read.mock.calls).toEqual([[{ reuses: row.reuses, rule: "naming-convention" }]]);
+  });
+});
+
 describe("createRequestChecksRunner, over a team's check whose piece reuses an outside rule", () => {
   const createReusingCheck = (request: { readonly acme: TeamRuleSet }): EngineCheck => ({
     name: "no-reassign",
@@ -3729,6 +3786,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         },
       },
       "typescript-eslint": { state: "unread" },
+      "typescript-eslint-extended": { state: "unread" },
     });
     const { reusingRunner, createGovernanceInstance } = createReusingRunner({
       read,

@@ -202,7 +202,7 @@ describe("createEslintRunnerModule", () => {
       kind: "piece-invalid",
       pieceRoot: "/repo/rules/max-params",
       detail:
-        "✖ Invalid discriminator value. Expected 'undefined' | 'eslint' | 'typescript-eslint'\n  → at reuses",
+        "✖ Invalid discriminator value. Expected 'undefined' | 'eslint' | 'typescript-eslint' | 'typescript-eslint-extended'\n  → at reuses",
     };
 
     const RUN = {
