@@ -73,11 +73,6 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/domain/settings/generated.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-records.ts",
       "findings": 1
     },
@@ -140,11 +135,6 @@
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.ts",
       "findings": 2
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.ts",
-      "findings": 1
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
