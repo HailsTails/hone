@@ -27,7 +27,7 @@ const existingTextOf = (request: {
     ? {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "files",
           failure: { kind: "file-unreadable", path: request.location, detail: read.error.detail },
         },
       }
@@ -49,7 +49,7 @@ const writtenFileOf = (request: FileWrite): Result<ProjectionWrite, RunLoadFailu
     ? {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "files",
           failure: { kind: "file-unwritable", path: location, detail: written.error.detail },
         },
       }
