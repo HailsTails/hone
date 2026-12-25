@@ -231,4 +231,36 @@ describe("readRule", () => {
       },
     });
   });
+
+  it("refuses Hone's binding whose plugin namespace is off the namespace shape, naming the piece", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "name" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "Acme",
+          module: "naming-plugin.ts",
+        },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/naming-convention",
+        detail: expect.any(String),
+      },
+    });
+  });
 });
