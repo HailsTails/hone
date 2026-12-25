@@ -182,4 +182,19 @@ describe("eslintPieceSettingsSchema", () => {
       },
     ]);
   });
+
+  it("refuses a plugin namespace off the namespace shape, at the pluginNamespace key", () => {
+    const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginNamespace: "Acme" });
+
+    expect(parsed.error).toHaveProperty("issues", [
+      {
+        origin: "string",
+        code: "invalid_format",
+        format: "regex",
+        pattern: "/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/",
+        path: ["pluginNamespace"],
+        message: "Invalid string: must match pattern /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/",
+      },
+    ]);
+  });
 });
