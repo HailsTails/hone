@@ -30,6 +30,7 @@ import {
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
 import { installRootCauseSchema } from "./install-root-cause-schema.ts";
+import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
@@ -335,6 +336,7 @@ const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
 
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   ...catalogueReadFailureSchema.options,
+  ...measurementFaultSchema.options,
   z.strictObject({ kind: z.literal("arguments-invalid"), detail: z.string() }),
   z.strictObject({
     kind: z.literal("install-root-unresolvable"),
