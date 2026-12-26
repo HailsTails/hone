@@ -1,4 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
+import { GLOB_WILDCARD } from "../../../../../domain/settings/generated.ts";
 import {
   createTsconfigReader,
   type Tsconfig,
@@ -24,8 +26,6 @@ const FILE_LIST_DIAGNOSTICS: readonly number[] = [18002, 18003];
 const STRICT_FAMILY: readonly StrictOption[] = ["strict", "useUnknownInCatchVariables"];
 
 type Paths = { readonly root: string };
-
-const WILDCARD = /[*?]/;
 
 const shownPath = (request: Paths & { readonly path: string }): string =>
   request.path.startsWith(`${request.root}/`)
@@ -135,24 +135,25 @@ const createBaseConfig = (
   settings: settingsOf({ config: request.reader.readTsconfigJson({ path: request.path }) }),
 });
 
-const unresolvedDetail = (
-  request: Paths & {
-    readonly syntaxApi: SyntaxApi;
-    readonly diagnostics: readonly Diagnostic[];
+const mapDiagnosticToConfigDiagnostic = (
+  request: Paths & { readonly syntaxApi: SyntaxApi; readonly diagnostic: Diagnostic },
+): ConfigDiagnostic => ({
+  code: request.diagnostic.code,
+  message: {
+    kind: "parser-text",
+    parser: "typescript",
+    text: shownText({
+      ...request,
+      text: request.syntaxApi.flattenDiagnosticMessageText(request.diagnostic.messageText, " "),
+    }),
   },
-): string =>
-  request.diagnostics
-    .map(
-      (diagnostic) =>
-        `TS${diagnostic.code} ${shownText({ ...request, text: request.syntaxApi.flattenDiagnosticMessageText(diagnostic.messageText, " ") })}`,
-    )
-    .join("; ");
+});
 
 const mapTsconfigToCompiledFiles = (request: { readonly tsconfig: Tsconfig }): "some" | "none" => {
   const { fileNames, wildcardFolders, listedIncludes } = request.tsconfig;
   if (fileNames.length > 0) return "some";
   if (wildcardFolders.length > 0) return "some";
-  return listedIncludes.some((include) => !WILDCARD.test(include)) ? "some" : "none";
+  return listedIncludes.some((include) => !GLOB_WILDCARD.test(include)) ? "some" : "none";
 };
 
 const mapTsconfigToResolvedConfig = (
@@ -166,8 +167,15 @@ const mapTsconfigToResolvedConfig = (
   const diagnostics = tsconfig.errors.filter(
     (diagnostic) => !FILE_LIST_DIAGNOSTICS.includes(diagnostic.code),
   );
-  if (diagnostics.length > 0)
-    return { kind: "unresolved", detail: unresolvedDetail({ ...request, diagnostics }) };
+  const [first, ...rest] = diagnostics;
+  if (first !== undefined)
+    return {
+      kind: "unresolved",
+      diagnostics: [
+        mapDiagnosticToConfigDiagnostic({ ...request, diagnostic: first }),
+        ...rest.map((diagnostic) => mapDiagnosticToConfigDiagnostic({ ...request, diagnostic })),
+      ],
+    };
   if (mapTsconfigToCompiledFiles({ tsconfig }) === "none") return { kind: "compiles-nothing" };
   return {
     kind: "resolved",

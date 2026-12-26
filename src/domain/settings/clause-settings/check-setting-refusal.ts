@@ -7,7 +7,7 @@ export type CheckSettingValueRefusal =
       readonly kind: "not-a-pattern";
       readonly setting: string;
       readonly entry: string;
-      readonly engine: ParserText;
+      readonly engine: ParserText<"regular-expression">;
     };
 
 export type CheckSettingDeclarationRefusal =

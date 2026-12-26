@@ -1110,6 +1110,14 @@ const mapFileToRepeatedNames = (request: { readonly file: CatalogueFile }): read
       mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom } } }),
     ),
   }),
+  ...repeatsIn({
+    listing: "the forms of checks",
+    names: request.file.checks.flatMap((check) => check.forms ?? []),
+  }),
+  ...repeatsIn({
+    listing: "the fixes of checks",
+    names: request.file.checks.flatMap((check) => Object.values(check.fixes ?? {})),
+  }),
   ...mapFileToCheckedClauseRepeats(request),
   ...formSectionRepeatsOf(request),
   ...listExampleRepeats(request),

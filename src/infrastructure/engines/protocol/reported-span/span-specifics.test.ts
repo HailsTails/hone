@@ -21,6 +21,7 @@ describe("createSpanSpecifics", () => {
     { name: "no specific", reported: [] },
     { name: "only specifics its piece reports", reported: ["outside-party", "target-type"] },
     { name: "a pattern, which its piece reports", reported: ["pattern"] },
+    { name: "only the config it was referenced from", reported: ["referenced-from"] },
   ] as const)("adds no specifics when the check reports $name", ({ reported }) => {
     const fields = createSpanSpecifics({ reported, spanText: "GIT_DIR" });
 

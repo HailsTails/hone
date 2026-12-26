@@ -320,6 +320,42 @@ describe("holdsAt, debt and authorised locations", () => {
     },
   );
 
+  it("holds a debt recorded on a strictness check's config before findings named the root that reached it, over a finding that now reports referenced-from", () => {
+    const appConfig = createRepoPath("packages/web/tsconfig.app.json");
+    const rootConfig = createRepoPath("packages/web/tsconfig.json");
+    assert(appConfig.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    const strictnessWeakened: SymptomAddress = {
+      ruleSet: TOOL_RULE_SET,
+      name: "strictness-weakened",
+    };
+    const strictCheck: Check = {
+      name: "strict",
+      symptom: strictnessWeakened,
+      page: "strictness-weakened/strict.md",
+      engines: [],
+      forms: [{ name: "unresolved-reference", fix: "Point each reference at a config." }],
+      findingSpecifics: ["referenced-from"],
+    };
+    const record: Debt = {
+      kind: "debt",
+      symptom: strictnessWeakened,
+      reach: { reaches: "one-check", check: strictCheck },
+      file: appConfig.value,
+      holding: { held: "stated" },
+    };
+    const site = {
+      check: strictCheck,
+      file: appConfig.value,
+      specifics: { "referenced-from": rootConfig.value },
+      recipes: [],
+    };
+
+    const holding = holdsAt({ record, site, content: CONTENT });
+
+    expect(holding).toBe("holds");
+  });
+
   it.each([
     { kind: "debt", recordOver: createDebt },
     { kind: "authorised-location", recordOver: createCastLocation },
@@ -1232,6 +1268,50 @@ describe("holdsAt, an authorised location bound to a pattern", () => {
         check: CAST_CHECK,
         file: adapter.value,
         specifics: { pattern: reportedPattern },
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, content });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
+describe("holdsAt, an authorised location bound to the config a finding was referenced from", () => {
+  it.each([
+    { reportedRoot: "packages/web/tsconfig.json", holding: "holds" },
+    { reportedRoot: "packages/api/tsconfig.json", holding: "does-not-hold" },
+  ] as const)(
+    "bound to packages/web/tsconfig.json, answers a site referenced from $reportedRoot as: $holding",
+    ({ reportedRoot, holding }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const referencedSymptom: Symptom = {
+        ...CLAIMED_TYPE_SYMPTOM,
+        correctUses: [
+          { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["referenced-from"] },
+        ],
+      };
+      const content = createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { ...CATALOGUE, symptoms: [referencedSymptom] },
+          },
+        ],
+      });
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: {
+          ...CARRIED_HOLDING,
+          binding: { "referenced-from": "packages/web/tsconfig.json" },
+        },
+      };
+      const site = {
+        check: CAST_CHECK,
+        file: adapter.value,
+        specifics: { "referenced-from": reportedRoot },
         recipes: [],
       };
 

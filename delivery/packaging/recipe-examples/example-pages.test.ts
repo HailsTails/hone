@@ -31,16 +31,18 @@ describe("readExamplePages", () => {
         recipe: "stub-with-vi-fn",
         example: "a-let",
         answers: [{ check, form: "a-let" }],
-        before: "let a = 1;\n",
+        before: { kind: "typescript", source: "let a = 1;\n" },
         after: [],
+        misnamedFiles: [],
       },
       {
         kind: "read",
         recipe: "stub-with-vi-fn",
         example: "a-var",
         answers: [{ check, form: "a-var" }],
-        before: "var a = 1;\n",
+        before: { kind: "typescript", source: "var a = 1;\n" },
         after: [],
+        misnamedFiles: [],
       },
     ]);
     expect(read.mock.calls).toEqual([[{ path: "/repo/a-let.md" }], [{ path: "/repo/a-var.md" }]]);

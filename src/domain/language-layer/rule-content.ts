@@ -61,6 +61,7 @@ export type RuleContent<
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
   readonly examplesOfForm: (answered: AnsweredForm) => readonly RecipeExample[];
+  readonly formHome: (answered: AnsweredForm) => CheckContent | undefined;
   readonly catalogue: RuleSetContent<Each>["catalogue"];
 };
 
@@ -186,6 +187,20 @@ const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
     })),
   );
 
+const createFormHomesIndex = (request: {
+  readonly catalogues: readonly RuleSetContent[];
+}): ReadonlyMap<string, CheckContent> =>
+  new Map(
+    request.catalogues.flatMap(({ catalogue }) =>
+      catalogue.checks.flatMap((check) =>
+        check.forms.map(({ name }): readonly [string, CheckContent] => [
+          ownedNameText({ ruleSet: check.symptom.ruleSet, name }),
+          check,
+        ]),
+      ),
+    ),
+  );
+
 const createExamplesIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): ReadonlyMap<string, ReadonlyMap<string, readonly RecipeExample[]>> =>
@@ -276,6 +291,7 @@ export const createRuleContent = <Each extends CheckContent>(request: {
 }): RuleContent<keyof Symptom, Each> => {
   const { catalogues } = request;
   const examples = createExamplesIndex({ catalogues });
+  const formHomes = createFormHomesIndex({ catalogues });
   return {
     catalogue: createRunCatalogue({ catalogues }),
     ...createCheckLookups({ catalogues }),
@@ -286,6 +302,8 @@ export const createRuleContent = <Each extends CheckContent>(request: {
     }),
     examplesOfForm: ({ check, form }) =>
       examples.get(qualifiedCheckAddressOf({ check }))?.get(form) ?? [],
+    formHome: ({ check, form }) =>
+      formHomes.get(ownedNameText({ ruleSet: check.symptom.ruleSet, name: form })),
     symptom: createOwnedNameAccessor({
       contents: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
       miss: createSymptomUnheld,

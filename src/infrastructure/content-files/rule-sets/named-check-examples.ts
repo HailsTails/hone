@@ -82,15 +82,16 @@ const readExamplesDocument = (request: {
     : malformed({ path, detail: { kind: "unconverted", text: z.prettifyError(parsed.error) } });
 };
 
-const exampleChecksOf = (
+const listExampleChecks = (
   request: Lookup & { readonly piece: NamedPiece },
 ): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
   const owner = request.piece.exampleOwner;
   const ownerAddress = mapCheckNamesToAddressText(owner);
-  const addresses = new Set<string>([
-    ownerAddress,
-    ...Object.values(request.piece.forms).map(mapCheckNamesToAddressText),
-  ]);
+  const formHomes =
+    mapCheckNamesToAddressText(request.piece.implementation) === ownerAddress
+      ? Object.values(request.piece.forms).map(mapCheckNamesToAddressText)
+      : [];
+  const addresses = new Set<string>([ownerAddress, ...formHomes]);
   if (!addresses.has(request.check)) {
     return malformed({
       path: request.piece.declarationPath,
@@ -189,7 +190,7 @@ const readExamples = (
   if (piece.outcome === "failed") {
     return piece;
   }
-  const checks = exampleChecksOf({ ...request, piece: piece.value });
+  const checks = listExampleChecks({ ...request, piece: piece.value });
   if (checks.outcome === "failed") {
     return checks;
   }

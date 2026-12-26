@@ -57,6 +57,20 @@ describe("mapTextToItemPage", () => {
     expect(page).toEqual({ outcome: "ok", value: { title: "Debt", prose: "" } });
   });
 
+  it("keeps in the prose a fenced block whose fence names a file after its language", () => {
+    const text = "# A missing reference\n\n```jsonc packages/web/tsconfig.json\n{}\n```\n";
+
+    const page = mapTextToItemPage({ text });
+
+    expect(page).toEqual({
+      outcome: "ok",
+      value: {
+        title: "A missing reference",
+        prose: "```jsonc packages/web/tsconfig.json\n{}\n```",
+      },
+    });
+  });
+
   it("keeps a fenced block of another language in the prose, even one that holds a heading line", () => {
     const text = "# Debt\n\n```ts\n# not a title\nconst a = 1;\n```\n";
 
