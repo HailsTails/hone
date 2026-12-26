@@ -120,6 +120,10 @@ const fixedOptions: Readonly<Partial<Record<CheckAddressText, HoneCheckOptions>>
   },
 };
 
+export type PositionalDestructureOptions = { readonly maximumEntries: number };
+
+export const positionalDestructureOptions: PositionalDestructureOptions = { maximumEntries: 5 };
+
 export type CheckOptionBinding =
   | {
       readonly ruleSet: ToolRuleSet;

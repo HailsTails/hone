@@ -1,0 +1,24 @@
+{
+  "flag": [
+    {
+      "name": "six names paired with a tuple by position",
+      "fileName": "src/setup.ts",
+      "source": "declare const paths: readonly [string, string, string, string, string, string];\nconst [root, settings, records, projection, report, outside] = paths;\nexport const all = { root, settings, records, projection, report, outside };",
+      "expectedLines": [2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "five names by position",
+      "fileName": "src/setup.ts",
+      "source": "declare const paths: readonly [string, string, string, string, string];\nconst [root, settings, records, projection, report] = paths;\nexport const all = { root, settings, records, projection, report };",
+      "expectedLines": []
+    },
+    {
+      "name": "six names read by key",
+      "fileName": "src/setup.ts",
+      "source": "declare const paths: { readonly root: string; readonly settings: string; readonly records: string; readonly projection: string; readonly report: string; readonly outside: string };\nconst { root, settings, records, projection, report, outside } = paths;\nexport const all = { root, settings, records, projection, report, outside };",
+      "expectedLines": []
+    }
+  ]
+}
