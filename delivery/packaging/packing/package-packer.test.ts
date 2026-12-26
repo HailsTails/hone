@@ -91,7 +91,10 @@ describe("createPackagePacker", () => {
     });
 
     expect({ packed, made: makeDirectory.mock.calls, runs: run.mock.calls }).toEqual({
-      packed: { outcome: "failed", error: "FAIL: bundle: broken" },
+      packed: {
+        outcome: "failed",
+        error: { kind: "build-failed", failure: { kind: "bundle-failed", detail: "broken" } },
+      },
       made: [],
       runs: [],
     });
@@ -124,7 +127,10 @@ describe("createPackagePacker", () => {
     });
 
     expect({ packed, runs: run.mock.calls }).toEqual({
-      packed: { outcome: "failed", error: "FAIL: create /work/tarball: EACCES" },
+      packed: {
+        outcome: "failed",
+        error: { kind: "pack-destination-uncreatable", path: "/work/tarball", detail: "EACCES" },
+      },
       runs: [],
     });
   });
@@ -161,8 +167,11 @@ describe("createPackagePacker", () => {
     expect({ packed, listed: listTree.mock.calls }).toEqual({
       packed: {
         outcome: "failed",
-        error:
-          'FAIL: npm pack /work/build: {"outcome":"exited","exitCode":1,"output":"npm ERR! pack"}',
+        error: {
+          kind: "npm-pack-failed",
+          outputRoot: "/work/build",
+          run: { outcome: "exited", exitCode: 1, output: "npm ERR! pack" },
+        },
       },
       listed: [],
     });
@@ -204,7 +213,7 @@ describe("createPackagePacker", () => {
 
     expect(packed).toEqual({
       outcome: "failed",
-      error: "FAIL: npm pack left 2 tarballs in /work/tarball, not one",
+      error: { kind: "tarballs-not-one", destination: "/work/tarball", count: 2 },
     });
   });
 });
