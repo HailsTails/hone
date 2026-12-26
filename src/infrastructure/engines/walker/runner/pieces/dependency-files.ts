@@ -10,6 +10,8 @@ import {
 import { mapFileToFolderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
+export { LINE_BREAK } from "../../../../../domain/line-break.ts";
+
 export const DEPENDENCY_SECTIONS: readonly string[] = [
   "dependencies",
   "devDependencies",

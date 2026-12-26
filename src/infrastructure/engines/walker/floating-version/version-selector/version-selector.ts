@@ -4,6 +4,7 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import {
   DEPENDENCY_SECTIONS,
   dependencySourceOf,
+  LINE_BREAK,
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
   PNPM_WORKSPACE,
@@ -94,7 +95,7 @@ const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
     : {
         outcome: "ok",
         value: source.value
-          ?.split("\n")
+          ?.split(LINE_BREAK)
           .flatMap((line, index) =>
             mapWorkflowLineToFloating(line) === "floating"
               ? [{ anchor: { line: index + 1, column: 0 }, snippet: line.trim() }]
