@@ -19,9 +19,14 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
+import type {
+  DeclarationDiagnostic,
+  DeclarationFailure,
+  DeclarationRefusal,
+  ModuleNamed,
+} from "./declaration-failure.ts";
 import {
   type DeclarationEmit,
-  type DeclarationFailure,
   type DeclarationPort,
   type EmittedDeclaration,
   mapSourceToDeclarationPath,
@@ -40,11 +45,6 @@ const SOURCE_SPECIFIER = /^(\.\.?\/.*)\.ts$/;
 
 const DECLARATION_FILE = /\.d\.ts$/;
 
-const declarationsFailed = (request: { readonly detail: string }): Emitted => ({
-  outcome: "failed",
-  error: { kind: "declarations-failed", detail: request.detail },
-});
-
 const repositoryRootOf = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly sourceRoot: string;
@@ -59,7 +59,7 @@ const publishedSpecifier = (request: { readonly specifier: string }): string =>
 type StatementPublication =
   | { readonly kind: "kept"; readonly statement: Statement }
   | { readonly kind: "dropped" }
-  | { readonly kind: "refused"; readonly detail: string };
+  | { readonly kind: "refused"; readonly refusal: DeclarationRefusal };
 
 type FileBindings = {
   readonly types: ReadonlySet<string>;
@@ -75,13 +75,18 @@ type PublicationRequest = StatementRequest & {
   readonly role: DeclarationRole;
 };
 
-const ONLY_TYPES =
-  "a shipped declaration may hold only type declarations, type-only imports and type-only exports";
-
-const refused = (request: { readonly reason: string }): StatementPublication => ({
+const createRefusal = (refusal: DeclarationRefusal): StatementPublication => ({
   kind: "refused",
-  detail: `${request.reason}; ${ONLY_TYPES}`,
+  refusal,
 });
+
+const mapSpecifierToModule = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly specifier: SyntaxNode;
+}): ModuleNamed =>
+  request.syntaxApi.isStringLiteral(request.specifier)
+    ? { kind: "specifier", specifier: request.specifier.text }
+    : { kind: "unnamed" };
 
 const visibilityOf = (request: StatementRequest): "exported" | "local" =>
   request.syntaxApi.canHaveModifiers(request.statement) &&
@@ -168,13 +173,16 @@ const bindingsIn = (request: {
   ),
 });
 
-const localExportPublication = (
+const mapLocalExportToPublication = (
   request: PublicationRequest & { readonly exported: ExportDeclaration },
 ): StatementPublication => {
   const syntaxApi = request.syntaxApi;
   const clause = request.exported.exportClause;
   if (clause === undefined || !syntaxApi.isNamedExports(clause)) {
-    return refused({ reason: "an export without a list" });
+    return createRefusal({
+      kind: "statement-unpublishable",
+      syntaxKind: request.exported.kind,
+    });
   }
   const localName = (element: (typeof clause.elements)[number]): string =>
     (element.propertyName ?? element.name).text;
@@ -185,9 +193,7 @@ const localExportPublication = (
       !request.bindings.privateValues.has(localName(element)),
   );
   if (unknown !== undefined) {
-    return refused({
-      reason: `"${localName(unknown)}" is exported but is not a type declared or imported as a type here`,
-    });
+    return createRefusal({ kind: "value-exported", name: localName(unknown) });
   }
   const typeElements = clause.elements.filter(
     (element) => element.isTypeOnly || request.bindings.types.has(localName(element)),
@@ -210,7 +216,7 @@ const localExportPublication = (
       };
 };
 
-const exportDeclarationPublication = (
+const mapExportDeclarationToPublication = (
   request: PublicationRequest & { readonly exported: ExportDeclaration },
 ): StatementPublication => {
   if (request.exported.isTypeOnly) {
@@ -218,26 +224,27 @@ const exportDeclarationPublication = (
   }
   const specifier = request.exported.moduleSpecifier;
   if (specifier !== undefined) {
-    return refused({
-      reason: `a value re-export from ${request.syntaxApi.isStringLiteral(specifier) ? specifier.text : "another module"}`,
+    return createRefusal({
+      kind: "value-re-exported",
+      from: mapSpecifierToModule({ syntaxApi: request.syntaxApi, specifier }),
     });
   }
-  return localExportPublication(request);
+  return mapLocalExportToPublication(request);
 };
 
-const otherStatementPublication = (request: StatementRequest): StatementPublication => {
+const mapOtherStatementToPublication = (request: StatementRequest): StatementPublication => {
   const syntaxApi = request.syntaxApi;
   const statement = request.statement;
   if (syntaxApi.isModuleDeclaration(statement)) {
-    return refused({ reason: `the module declaration "${statement.name.text}"` });
+    return createRefusal({ kind: "module-declared", name: statement.name.text });
   }
   if (syntaxApi.isImportEqualsDeclaration(statement)) {
-    return refused({ reason: `the import-equals "${statement.name.text}"` });
+    return createRefusal({ kind: "import-equals", name: statement.name.text });
   }
   if (syntaxApi.isNamespaceExportDeclaration(statement)) {
-    return refused({ reason: `"export as namespace ${statement.name.text}"` });
+    return createRefusal({ kind: "namespace-exported", name: statement.name.text });
   }
-  return refused({ reason: `a statement of kind ${statement.kind}` });
+  return createRefusal({ kind: "statement-unpublishable", syntaxKind: statement.kind });
 };
 
 const exportAssignmentPublication = (
@@ -253,17 +260,18 @@ const exportAssignmentPublication = (
     : { kind: "dropped" };
 };
 
-const statementPublication = (request: PublicationRequest): StatementPublication => {
+const mapStatementToPublication = (request: PublicationRequest): StatementPublication => {
   const syntaxApi = request.syntaxApi;
   const statement = request.statement;
   if (syntaxApi.isExportDeclaration(statement)) {
-    return exportDeclarationPublication({ ...request, exported: statement });
+    return mapExportDeclarationToPublication({ ...request, exported: statement });
   }
   if (syntaxApi.isImportDeclaration(statement)) {
     return mapImportToPublishedBinding({ syntaxApi, declaration: statement }) === "type-only"
       ? { kind: "kept", statement }
-      : refused({
-          reason: `a value import from ${syntaxApi.isStringLiteral(statement.moduleSpecifier) ? statement.moduleSpecifier.text : "another module"}`,
+      : createRefusal({
+          kind: "value-imported",
+          from: mapSpecifierToModule({ syntaxApi, specifier: statement.moduleSpecifier }),
         });
   }
   if (syntaxApi.isTypeAliasDeclaration(statement) || syntaxApi.isInterfaceDeclaration(statement)) {
@@ -277,7 +285,7 @@ const statementPublication = (request: PublicationRequest): StatementPublication
   if (syntaxApi.isExportAssignment(statement)) {
     return exportAssignmentPublication({ ...request, assigned: statement });
   }
-  return otherStatementPublication(request);
+  return mapOtherStatementToPublication(request);
 };
 const findNamedBinding = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -352,7 +360,7 @@ const refuseDroppedValueQuery = (request: {
   });
   return name === undefined
     ? request.publication
-    : refused({ reason: `a type query names local value "${name}" dropped from this file` });
+    : createRefusal({ kind: "dropped-value-queried", name });
 };
 
 const publishedLiteral = (request: {
@@ -414,10 +422,10 @@ const moduleMarkerFor = (request: {
 
 export type PublishedDeclarationText = {
   readonly text: string;
-  readonly refusals: readonly string[];
+  readonly refusals: readonly DeclarationRefusal[];
 };
 
-export const publishedDeclarationText = (request: {
+export const createPublishedDeclarationText = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly path: string;
   readonly text: string;
@@ -433,7 +441,7 @@ export const publishedDeclarationText = (request: {
   const bindings = bindingsIn({ syntaxApi, statements: sourceFile.statements });
   const decisions = sourceFile.statements.map((statement) => ({
     statement,
-    publication: statementPublication({ syntaxApi, statement, bindings, role: request.role }),
+    publication: mapStatementToPublication({ syntaxApi, statement, bindings, role: request.role }),
   }));
   const droppedValues = new Set(
     decisions.flatMap(({ statement, publication }) =>
@@ -456,7 +464,7 @@ export const publishedDeclarationText = (request: {
         ]),
       ),
     refusals: publications.flatMap((publication) =>
-      publication.kind === "refused" ? [`${request.path}: ${publication.detail}`] : [],
+      publication.kind === "refused" ? [publication.refusal] : [],
     ),
   };
 };
@@ -491,19 +499,27 @@ const specifierTransformer =
     return (root) => syntaxApi.visitEachChild(root, visit, context);
   };
 
-const diagnosticText = (request: {
+export const mapDiagnosticToDeclarationDiagnostic = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly root: string;
   readonly diagnostic: Diagnostic;
-}): string => {
-  const message = request.syntaxApi.flattenDiagnosticMessageText(
-    request.diagnostic.messageText,
-    " ",
-  );
-  return request.diagnostic.file === undefined
-    ? message
-    : `${repositoryPathOf({ root: request.root, fileName: request.diagnostic.file.fileName })}: ${message}`;
-};
+}): DeclarationDiagnostic => ({
+  place:
+    request.diagnostic.file === undefined
+      ? { kind: "program" }
+      : {
+          kind: "file",
+          path: repositoryPathOf({
+            root: request.root,
+            fileName: request.diagnostic.file.fileName,
+          }),
+        },
+  message: {
+    kind: "parser-text",
+    parser: "typescript",
+    text: request.syntaxApi.flattenDiagnosticMessageText(request.diagnostic.messageText, " "),
+  },
+});
 
 const specifiersIn = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -515,16 +531,24 @@ const specifiersIn = (request: {
   );
 };
 
-const projectOptionsOf = (request: {
+const readProjectOptions = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly root: string;
-}): Result<CompilerOptions, string> => {
+}): Result<CompilerOptions, DeclarationFailure> => {
   const syntaxApi = request.syntaxApi;
   const read = syntaxApi.readConfigFile(`${request.root}${PROJECT_CONFIG}`, syntaxApi.sys.readFile);
   if (read.error !== undefined) {
     return {
       outcome: "failed",
-      error: syntaxApi.flattenDiagnosticMessageText(read.error.messageText, " "),
+      error: {
+        kind: "project-config-unread",
+        path: PROJECT_CONFIG,
+        message: {
+          kind: "parser-text",
+          parser: "typescript",
+          text: syntaxApi.flattenDiagnosticMessageText(read.error.messageText, " "),
+        },
+      },
     };
   }
   const parsed = syntaxApi.parseJsonConfigFileContent(read.config, syntaxApi.sys, request.root);
@@ -543,7 +567,7 @@ export const mapWrittenFilesToDeclarations = (request: {
     .filter(([path]) => DECLARATION_FILE.test(path))
     .toSorted(([left], [right]) => compareCodeUnits({ left, right }))
     .map(([path, text]) => {
-      const publication = publishedDeclarationText({
+      const publication = createPublishedDeclarationText({
         syntaxApi: request.syntaxApi,
         path,
         text,
@@ -588,20 +612,21 @@ const createDeclarationEmit = (request: {
       ),
     }),
     diagnostics: [...syntaxApi.getPreEmitDiagnostics(program), ...emitted.diagnostics].map(
-      (diagnostic) => diagnosticText({ syntaxApi, root: request.root, diagnostic }),
+      (diagnostic) =>
+        mapDiagnosticToDeclarationDiagnostic({ syntaxApi, root: request.root, diagnostic }),
     ),
   };
 };
 
-const emittedBy = (request: {
+const runDeclarationEmit = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly sourceRoot: string;
   readonly entryPoints: readonly string[];
 }): Emitted => {
   const root = repositoryRootOf(request);
-  const options = projectOptionsOf({ syntaxApi: request.syntaxApi, root });
+  const options = readProjectOptions({ syntaxApi: request.syntaxApi, root });
   return options.outcome === "failed"
-    ? declarationsFailed({ detail: `read ${PROJECT_CONFIG}: ${options.error}` })
+    ? options
     : {
         outcome: "ok",
         value: createDeclarationEmit({
@@ -619,10 +644,8 @@ export const createTypeScriptDeclarationPort = (options: {
   emit: async (request) => {
     const parsePort = await options.load({ installRoot: request.sourceRoot });
     return parsePort.outcome === "failed"
-      ? declarationsFailed({
-          detail: parsePort.error.map(({ kind }) => `load typescript: ${kind}`).join("\n"),
-        })
-      : emittedBy({
+      ? { outcome: "failed", error: { kind: "typescript-unloaded", failures: parsePort.error } }
+      : runDeclarationEmit({
           syntaxApi: parsePort.value.syntaxApi,
           sourceRoot: request.sourceRoot,
           entryPoints: request.entryPoints,
