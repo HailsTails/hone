@@ -35,7 +35,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { VERSION_TWO_PROJECT } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { StagesOver } from "./version-two-stages.ts";
 
@@ -45,7 +45,7 @@ const runVersionTwoProject = (request: {
   };
   readonly command: CommandRequest;
 }) => {
-  const handler = commandOf({
+  const handler = createCommandHandler({
     tool: VERSION_TWO_PROJECT,
     ports: { fileRemoval: { remove: vi.fn() }, ...request.command, ...request.ports },
   });
@@ -398,7 +398,10 @@ const ENTRY_URL = "file:///install/src/hone.ts";
 
 const fileTextAbsent = (): FileTextPort => ({
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-  read: vi.fn<FileTextPort["read"]>(),
+  read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+    outcome: "failed",
+    error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+  }),
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
 });
 
@@ -579,7 +582,7 @@ describe("versionTwoProjectCommandOf", () => {
     });
 
     expect(ran).toEqual({
-      writes: [[{ text: "load failure: file-unwritable /repo/hone.eslint.mjs ENOSPC\n" }]],
+      writes: [[{ text: "load failure: file-unwritable hone.eslint.mjs ENOSPC\n" }]],
       exits: [[{ code: 2 }]],
     });
   });

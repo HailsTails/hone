@@ -4,20 +4,23 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { VERSION_TWO_NEEDED } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 
 describe("VERSION_TWO_NEEDED", () => {
   it("names the version 1 file that needs upgrading when the folder holds disciplines.json", async () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: VERSION_TWO_NEEDED,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       },
@@ -47,13 +50,16 @@ describe("VERSION_TWO_NEEDED", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: VERSION_TWO_NEEDED,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       },
@@ -81,13 +87,16 @@ describe("VERSION_TWO_NEEDED", () => {
     const exists = vi.fn<FileTextPort["exists"]>();
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: VERSION_TWO_NEEDED,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       },
