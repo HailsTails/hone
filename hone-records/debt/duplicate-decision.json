@@ -38,11 +38,6 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "delivery/packaging/published-manifest/pnpm-lock.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "delivery/packaging/type-declarations/package-declarations.ts",
       "findings": 2
     },
@@ -54,11 +49,6 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/application/upgrade/patching/projection-patching.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/application/upgrade/proof-writes/version-one-removal.ts",
       "findings": 1
     },
     {
@@ -88,11 +78,6 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/content-files/item-folders/item-text.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-records.ts",
       "findings": 1
     },
@@ -110,11 +95,6 @@
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-diagnostics.ts",
       "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/package-scripts/package-script-scanner.ts",
-      "findings": 2
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
@@ -139,11 +119,6 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-target.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
       "findings": 1
     },
     {
@@ -173,16 +148,6 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/git/git-port.ts",
-      "findings": 2
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/hone-config-file/conventions.ts",
       "findings": 1
     },
@@ -198,17 +163,7 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/upgrade/rule-set-items/line-breaks.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/upgrade/team-layout/moved-imports.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/git/history-listing.ts",
       "findings": 1
     },
     {
