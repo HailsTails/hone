@@ -414,6 +414,69 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     expect(hits).toEqual([]);
   });
 
+  it.each([
+    {
+      name: "flags a for...in header at edition 2",
+      edition: "2",
+      code: "for (const key in prices) visit(key);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (const key in prices) visit(key);",
+        },
+      ],
+    },
+    {
+      name: "leaves a for...in header to edition 2",
+      edition: "1",
+      code: "for (const key in prices) visit(key);",
+      expected: [],
+    },
+    {
+      name: "leaves `in` used as an operator alone at edition 2",
+      edition: "2",
+      code: 'const known = "id" in value;',
+      expected: [],
+    },
+    {
+      name: "reports a counted for whose test uses `in` once at edition 2",
+      edition: "2",
+      code: 'for (let index = 0; "id" in value; index++) drop(value);',
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: 'for (let index = 0; "id" in value; index++) drop(value);',
+        },
+      ],
+    },
+  ] as const)("$name", ({ edition, code, expected }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const selectedEdition = createEdition(edition);
+    assert(selectedEdition.outcome === "ok");
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.mapCodeLinesToHits({ codeLines: [{ source: code, code }] });
+
+    expect(hits).toEqual(expected);
+  });
+
   it("never reads the file text itself for an eligible file", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
