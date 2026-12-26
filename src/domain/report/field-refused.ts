@@ -1,21 +1,42 @@
-type FieldTypes = readonly ["string", "array", "object"];
+type FieldTypes = readonly ["string", "array", "object", "number", "integer"];
 
 export type FieldType = FieldTypes[number];
 
-export const FIELD_TYPES: FieldTypes = ["string", "array", "object"];
+export const FIELD_TYPES: FieldTypes = ["string", "array", "object", "number", "integer"];
+
+type TextForms = readonly [
+  "catalogue-name",
+  "check-address",
+  "repo-path",
+  "recorded-reach",
+  "package-name",
+  "outside-party",
+];
+
+export type TextForm = TextForms[number];
+
+export const TEXT_FORMS: TextForms = [
+  "catalogue-name",
+  "check-address",
+  "repo-path",
+  "recorded-reach",
+  "package-name",
+  "outside-party",
+];
 
 export type FieldRefusal =
   | { readonly kind: "missing" }
   | { readonly kind: "wrong-type"; readonly type: FieldType }
   | { readonly kind: "text-too-short"; readonly minimum: number }
   | { readonly kind: "list-too-short"; readonly minimum: number }
+  | { readonly kind: "number-too-small"; readonly minimum: number }
   | { readonly kind: "value-not-allowed"; readonly allowed: readonly (string | number)[] }
-  | { readonly kind: "not-a-catalogue-name" }
-  | { readonly kind: "not-a-check-address" }
+  | { readonly kind: "text-misformed"; readonly form: TextForm }
   | { readonly kind: "fits-no-form" }
-  | { readonly kind: "key-not-allowed" };
+  | { readonly kind: "key-not-allowed" }
+  | { readonly kind: "key-renamed"; readonly to: string };
 
-type FieldPath = readonly (string | number)[];
+export type FieldPath = readonly (string | number)[];
 
 export type FieldRefused = {
   readonly kind: "field-refused";

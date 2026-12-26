@@ -630,7 +630,7 @@ describe("createRecord, debt", () => {
     });
   });
 
-  it("refuses debt that names no site, with the form's issues as values", () => {
+  it("refuses debt that names no site, with the form's faults as values", () => {
     const paths = everyOk({
       entries: [RECORDS_FOLDER, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -656,7 +656,7 @@ describe("createRecord, debt", () => {
       error: [
         {
           kind: "form-refused",
-          issues: [{ path: ["file"], message: expect.any(String) }],
+          faults: [{ kind: "field-refused", path: ["file"], refusal: { kind: "missing" } }],
         },
       ],
     });
@@ -1129,7 +1129,9 @@ describe("createRecord, authorised locations", () => {
       error: [
         {
           kind: "form-refused",
-          issues: [{ path: ["flaggedNames", 0], message: expect.any(String) }],
+          faults: [
+            { kind: "field-refused", path: ["flaggedNames", 0], refusal: { kind: "missing" } },
+          ],
         },
       ],
     });
@@ -1420,7 +1422,7 @@ describe("createRecord, authorised locations", () => {
     });
   });
 
-  it("refuses an authorised location whose why-chain does not hold, with the chain's issues as values", () => {
+  it("refuses an authorised location whose why-chain does not hold, with the chain's faults as values", () => {
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1449,21 +1451,118 @@ describe("createRecord, authorised locations", () => {
       error: [
         {
           kind: "form-refused",
-          issues: [
+          faults: [
+            { kind: "readback-without-therefore" },
             {
-              path: ["whyChain", "readback"],
-              message:
-                '`whyChain.readback` must read from the root back to the symptom with "therefore"',
+              kind: "readback-root-unnamed",
+              root: [
+                "json",
+                "canonical",
+                "serialisation",
+                "octets",
+                "wire",
+                "shared",
+                "form",
+                "signature",
+                "cover",
+              ],
             },
             {
-              path: ["whyChain", "readback"],
-              message:
-                "`whyChain.readback` must name the root it starts from (json, canonical, serialisation, octets, wire, shared, form, signature, cover)",
+              kind: "readback-symptom-unnamed",
+              symptom: ["stripe", "webhook", "cast", "parsed", "event"],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("refuses an authorised location for a wrong field and for its why-chain's faults together", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, authorisedFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
+
+    const record = createRecord({
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...STATED_AUTHORISED_LOCATION,
+        file: "../outside.ts",
+        whyChain: {
+          whys: WHY_CHAIN.whys,
+          rootCause: WHY_CHAIN.rootCause,
+          rootCheck: WHY_CHAIN.rootEvidence,
+          readback: WHY_CHAIN.readback,
+          owner: "",
+        },
+      },
+    });
+
+    expect(record).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "form-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["file"],
+              refusal: { kind: "text-misformed", form: "repo-path" },
             },
             {
-              path: ["whyChain", "readback"],
-              message:
-                "`whyChain.readback` must name the symptom why 1 asks about (stripe, webhook, cast, parsed, event)",
+              kind: "field-refused",
+              path: ["whyChain", "rootCheck"],
+              refusal: { kind: "key-renamed", to: "whyChain.rootEvidence" },
+            },
+            { kind: "root-evidence-missing" },
+            { kind: "owner-missing" },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("refuses an authorised location with no why-chain for that alone", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, authorisedFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
+
+    const record = createRecord({
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, whyChain: "five whys" },
+    });
+
+    expect(record).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "form-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["whyChain"],
+              refusal: { kind: "wrong-type", type: "object" },
             },
           ],
         },
@@ -2492,11 +2591,11 @@ describe("createRecord, an authorised location's outside party", () => {
       error: [
         {
           kind: "form-refused",
-          issues: [
+          faults: [
             {
+              kind: "field-refused",
               path: ["outsideParty"],
-              message:
-                "is not a package's name, a module such as node:fs, or a scheme such as node:",
+              refusal: { kind: "text-misformed", form: "outside-party" },
             },
           ],
         },
@@ -2624,11 +2723,11 @@ describe("createRecord, a record's own text never stops the reader", () => {
       error: [
         {
           kind: "form-refused",
-          issues: [
+          faults: [
             {
+              kind: "field-refused",
               path: ["answers"],
-              message:
-                "is not a symptom's name, or a symptom's name and one of its checks written <symptom>#<check>",
+              refusal: { kind: "text-misformed", form: "recorded-reach" },
             },
           ],
         },
@@ -2662,7 +2761,13 @@ describe("createRecord, a record's own text never stops the reader", () => {
       error: [
         {
           kind: "form-refused",
-          issues: [{ path: ["recipe"], message: "is not a lower-case hyphenated name" }],
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["recipe"],
+              refusal: { kind: "text-misformed", form: "catalogue-name" },
+            },
+          ],
         },
       ],
     });
@@ -3073,8 +3178,12 @@ describe("createRecord, dependency records", () => {
         error: [
           {
             kind: "form-refused",
-            issues: [
-              { path: ["dependency"], message: "is not the name of one direct outside dependency" },
+            faults: [
+              {
+                kind: "field-refused",
+                path: ["dependency"],
+                refusal: { kind: "text-misformed", form: "package-name" },
+              },
             ],
           },
         ],

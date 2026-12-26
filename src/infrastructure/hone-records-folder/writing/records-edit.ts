@@ -21,7 +21,7 @@ import {
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { mapZodIssuesToRecordIssues } from "../reading/record-issues.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { readEntries } from "../reading/records-entries.ts";
 
 type Edited = Result<readonly RecordsDocument[], RecordsEditFailure>;
@@ -104,25 +104,24 @@ const mapEntryToChanged = (request: {
 }): Result<ReadonlyJsonValue, RecordsEditFailure> => {
   const { change } = request;
   if (change === undefined) return { outcome: "ok", value: request.entry };
-  const fields = entryFieldsSchema.safeParse(request.entry);
-  return fields.success
-    ? { outcome: "ok", value: mapFieldsToChanged({ entry: fields.data, fields: change.fields }) }
-    : {
-        outcome: "failed",
-        error: {
-          kind: "records-documents",
-          refusals: [
-            {
-              kind: "document-refused",
-              file: request.file,
-              issues: mapZodIssuesToRecordIssues({ issues: fields.error.issues }).map((issue) => ({
-                ...issue,
-                path: ["records", request.index, ...issue.path],
-              })),
-            },
-          ],
-        },
-      };
+  const fields = readDocumentFields({ schema: entryFieldsSchema, document: request.entry });
+  if (fields.outcome === "ok") {
+    return {
+      outcome: "ok",
+      value: mapFieldsToChanged({ entry: fields.value, fields: change.fields }),
+    };
+  }
+  const refused = fields.error.map((field) => ({
+    ...field,
+    path: ["records", request.index, ...field.path],
+  }));
+  return {
+    outcome: "failed",
+    error: {
+      kind: "records-documents",
+      refusals: [{ kind: "document-refused", file: request.file, fields: refused }],
+    },
+  };
 };
 
 const mapDocumentsToChanged = (request: {
