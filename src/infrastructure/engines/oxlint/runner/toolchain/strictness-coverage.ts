@@ -1,7 +1,7 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { StrictnessOptions } from "../../../../../domain/runner/strictness.ts";
+import type { CoveringTsconfig } from "../../../protocol/toolchain/tsconfig-coverage.ts";
 import { mapRuleToStrictness } from "../rule-strictness.ts";
-import type { CoveringTsconfig } from "./tsconfig-coverage.ts";
 
 export type LooselyTyped = {
   readonly rule: string;

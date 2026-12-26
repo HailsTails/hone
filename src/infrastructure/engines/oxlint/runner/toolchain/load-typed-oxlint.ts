@@ -11,8 +11,8 @@ import {
   createDefaultPackageLocationPort,
   type PackageLocationPort,
 } from "../../../../node/modules/package-location-port.ts";
+import { loadReadTsconfig } from "../../../protocol/toolchain/typescript-compiler.ts";
 import { createRunTypedOxlint, NOTHING_TYPED, type RunTypedOxlint } from "./typed-oxlint.ts";
-import { loadReadTsconfig } from "./typescript-compiler.ts";
 
 export type LoadTypedOxlint = (request: {
   readonly installRoot: AbsolutePath;

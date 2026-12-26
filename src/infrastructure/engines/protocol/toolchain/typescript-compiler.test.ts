@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ModuleLoad } from "../../../../../application/ports/host/module-loader-port.ts";
-import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
-import { loadReadTsconfig } from "./typescript-compiler.ts";
+import type { ModuleLoad } from "../../../../application/ports/host/module-loader-port.ts";
+import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
+import { loadReadTsconfig, mapCompilerToReadTsconfig } from "./typescript-compiler.ts";
 
 const LOCATION: PackageLocationPort = {
   installRoot: "/repo/node_modules/hone",
@@ -126,6 +126,28 @@ describe("loadReadTsconfig", () => {
           },
         ],
       },
+    });
+  });
+});
+
+describe("mapCompilerToReadTsconfig", () => {
+  it("reads a tsconfig through a compiler that is already loaded", () => {
+    const readTsconfig = mapCompilerToReadTsconfig({
+      version: "6.0.3",
+      sys: {},
+      getParsedCommandLineOfConfigFile: () => ({
+        fileNames: ["/repo/src/a.ts"],
+        options: { strict: true, noUncheckedIndexedAccess: true },
+      }),
+      resolveProjectReferencePath: ({ path }: { readonly path: string }) => path,
+    });
+
+    const tsconfig = readTsconfig({ path: "/repo/tsconfig.json" });
+
+    expect(tsconfig).toEqual({
+      files: new Set(["/repo/src/a.ts"]),
+      references: [],
+      optionsOff: [],
     });
   });
 });

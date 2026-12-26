@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "production",
+  "conventions": ["generated"],
+  "settings": {
+    "module": "unread-outcome.ts",
+    "types": "read"
+  }
+}

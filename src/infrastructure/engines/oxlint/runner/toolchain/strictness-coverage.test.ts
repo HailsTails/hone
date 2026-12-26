@@ -2,8 +2,8 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import type { CoveringTsconfig } from "../../../protocol/toolchain/tsconfig-coverage.ts";
 import { listLooselyTyped } from "./strictness-coverage.ts";
-import type { CoveringTsconfig } from "./tsconfig-coverage.ts";
 
 describe("listLooselyTyped", () => {
   it("lists the files of each tsconfig that leaves a needed option off, for the rule that needs it", () => {

@@ -11,6 +11,12 @@ import {
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
+import {
+  type CoveringTsconfig,
+  mapFilesToTsconfigs,
+} from "../../../protocol/toolchain/tsconfig-coverage.ts";
+import type { ReadTsconfig } from "../../../protocol/toolchain/typescript-compiler.ts";
 import type { TypedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { createBatchBudget, createOxlintBatches } from "./oxlint-batches.ts";
@@ -21,10 +27,7 @@ import {
   type OxlintSite,
   readOxlintDiagnostics,
 } from "./oxlint-diagnostics.ts";
-import { createSlashedPath } from "./slashed-path.ts";
 import { listLooselyTyped, type LooselyTyped } from "./strictness-coverage.ts";
-import { type CoveringTsconfig, mapFilesToTsconfigs } from "./tsconfig-coverage.ts";
-import type { ReadTsconfig } from "./typescript-compiler.ts";
 
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});

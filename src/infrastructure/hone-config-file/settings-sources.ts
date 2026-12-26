@@ -17,7 +17,6 @@ import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
-import { mapPieceToTypeNeed } from "../engines/oxlint/runner/rule-type-need.ts";
 import { runnerModuleSegmentsOf } from "../node/modules/install-layout.ts";
 import { ruleSetRootOf } from "./rule-set-root.ts";
 
@@ -113,13 +112,8 @@ export const createCheckPieceSource =
       mechanism: request.mechanism,
     });
     if (piece.outcome === "failed") return piece;
-    const { settings } = piece.value;
-    const typeNeed = mapPieceToTypeNeed({ mechanism: request.mechanism, settings });
     return {
       outcome: "ok",
-      value: {
-        ...mapNamedPieceToCheckPiece(piece.value),
-        ...(typeNeed === "needs-types" ? { typeNeed } : {}),
-      },
+      value: mapNamedPieceToCheckPiece({ mechanism: request.mechanism, piece: piece.value }),
     };
   };

@@ -4,12 +4,12 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import * as temporaryDirectory from "../../../../node/file-system/temporary-directory-port.ts";
+import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
+import type { ReadTsconfig, Tsconfig } from "../../../protocol/toolchain/typescript-compiler.ts";
 import type { TypedOxlintRule } from "../selected-rule.ts";
 import * as batches from "./oxlint-batches.ts";
 import * as command from "./oxlint-command.ts";
-import { createSlashedPath } from "./slashed-path.ts";
 import { createRunTypedOxlint } from "./typed-oxlint.ts";
-import type { ReadTsconfig, Tsconfig } from "./typescript-compiler.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
