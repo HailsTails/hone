@@ -887,7 +887,9 @@ describe("createUpgradeBefore", () => {
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
     const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: rootFile });
-    const parseExceptionEntries = vi.fn().mockReturnValue({ records: [], invalid: [] });
+    const parseExceptionEntries = vi
+      .fn<typeof input.check.exceptionEntryParser.parseExceptionEntries>()
+      .mockReturnValue({ records: [], invalid: [] });
     const before = createUpgradeBefore({
       ...input,
       check: {
@@ -913,12 +915,10 @@ describe("createUpgradeBefore", () => {
     await before.report();
 
     const [[parsed]] = parseExceptionEntries.mock.calls;
-    const changedSinceCalls = vi.mocked(input.check.git.changedSince).mock.calls;
-    const textInBaseCalls = vi.mocked(input.check.git.textInBase).mock.calls;
-    const renamedSinceCalls = vi.mocked(input.check.git.renamedSince).mock.calls;
+    const { changedSince, textInBase, renamedSince } = vi.mocked(input.check.git);
     const observed = {
       baseline: parsed.baseline,
-      askedGit: [changedSinceCalls, textInBaseCalls, renamedSinceCalls],
+      askedGit: [changedSince.mock.calls, textInBase.mock.calls, renamedSince.mock.calls],
     };
 
     expect(observed).toEqual({

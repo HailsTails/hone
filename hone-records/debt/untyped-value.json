@@ -18,11 +18,6 @@
     },
     {
       "answers": "untyped-value#assigned-any",
-      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "untyped-value#assigned-any",
       "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
       "findings": 1
     },
