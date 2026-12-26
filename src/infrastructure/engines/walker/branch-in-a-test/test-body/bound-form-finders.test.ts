@@ -26,7 +26,7 @@ describe("findFormBinding", () => {
     const form: TestBodyForm = {
       introducedIn: "2",
       describes: "logic",
-      remedy: { fix: "Build it once.", form: "a-call-repeated-with-the-same-arguments" },
+      remedy: { form: "a-call-repeated-with-the-same-arguments" },
     };
 
     const owner = findFormBinding({ bindings: [binding], form });
@@ -51,7 +51,7 @@ describe("findFormBinding", () => {
     const form: TestBodyForm = {
       introducedIn: "2",
       describes: "logic",
-      remedy: { fix: "Build it once.", form: "a-call-repeated-with-the-same-arguments" },
+      remedy: { form: "a-call-repeated-with-the-same-arguments" },
     };
 
     const owner = findFormBinding({ bindings: [binding], form });

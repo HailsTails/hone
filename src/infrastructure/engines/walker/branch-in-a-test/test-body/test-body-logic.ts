@@ -61,83 +61,63 @@ const createThirdEditionForm = (remedy: Remedy): TestBodyForm => ({
 });
 
 const BRANCHING = createFirstEditionForm({
-  fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
   form: "branching-with-if",
 });
 const TRY_BLOCK = createFirstEditionForm({
-  fix: "Catching inside the test can let it pass when no error occurs. Assert the failure the unit returns. Where an adapter's caller relies on a throw, assert the throw.",
   form: "a-try-block",
 });
 const TERNARY = createFirstEditionForm({
-  fix: "The test chooses between values at runtime. State the expected value for each case so the assertion cannot adapt to the result.",
   form: "a-ternary",
 });
 const LET = createFirstEditionForm({
-  fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
   form: "a-let",
 });
 const PICKING_METHOD = createFirstEditionForm({
-  fix: "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
   form: "a-method-that-picks-or-tests-an-element",
 });
 const COMPUTING_METHOD = createFirstEditionForm({
-  fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
   form: "a-method-that-computes-a-value",
 });
 const MUTATING_METHOD = createFirstEditionForm({
-  fix: "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
   form: "a-method-that-mutates",
 });
 const SHORT_CIRCUIT = createSecondEditionForm({
-  fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
   form: "a-short-circuit",
 });
 const INDEXED_OPTIONAL_CHAIN = createSecondEditionForm({
-  fix: "Optional access hides whether the expected element exists. Assert the whole collection, or assert that the element is defined and then read it.",
   form: "an-optional-chain-after-an-index",
 });
 const MOCK_CALL_OPTIONAL_CHAIN = createSecondEditionForm({
-  fix: "Optional access hides whether the dependency was called. Assert the expected call and its arguments.",
   form: "an-optional-chain-on-a-mock-call",
 });
 const MOCK_RESULT_OPTIONAL_CHAIN = createSecondEditionForm({
-  fix: "Optional access hides whether the dependency returned a value. Write out what the collaborator gives back, then check what the unit returns and the call it makes.",
   form: "an-optional-chain-on-a-mock-result",
 });
 const PROPERTY_OPTIONAL_CHAIN = createSecondEditionForm({
-  fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
   form: "an-optional-chain-on-a-property",
 });
 const OPTIONAL_CALL = createSecondEditionForm({
-  fix: "The unit's output makes the function optional, so callers cannot count on being able to call it. Make the function required in the return type or test the absent case separately.",
   form: "an-optional-call",
 });
 const SWITCH = createSecondEditionForm({
-  fix: "The test branches on a value and can omit assertions for unexpected cases. State the expected outcome for each case separately.",
   form: "a-switch",
 });
 const JSON_CALL = createSecondEditionForm({
-  fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
   form: "serialising-or-parsing-json",
 });
 const OBJECT_ASSIGN = createSecondEditionForm({
-  fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
   form: "merging-objects",
 });
 const OBJECT_FROM_ENTRIES = createSecondEditionForm({
-  fix: "Building the expected object from entries hides the shape the assertion promises. Write the whole object out.",
   form: "building-an-object-from-entries",
 });
 const ARRAY_FROM = createSecondEditionForm({
-  fix: "Generating the expected array hides the sequence being asserted. Write the array out.",
   form: "building-an-array-from-a-length",
 });
 const MATH_CALL = createSecondEditionForm({
-  fix: "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
   form: "a-math-call",
 });
 const TEMPLATE_IN_EXPECTED_VALUE = createThirdEditionForm({
-  fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
   form: "building-an-expected-value-from-a-template",
 });
 const TEMPLATE_IN_A_PROPERTY_VALUE: TestBodyForm = {
@@ -146,7 +126,6 @@ const TEMPLATE_IN_A_PROPERTY_VALUE: TestBodyForm = {
 };
 const CALL_PASSED_TO_EXPECT = createFirstEditionForm(
   {
-    fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
     form: "a-call-passed-to-expect",
   },
   "an-assertion-shape",
@@ -156,7 +135,6 @@ const CALL_INSIDE_THE_VALUE_PASSED_TO_EXPECT: TestBodyForm = {
   introducedIn: "4",
 };
 const PASSED_ON_FUNCTION: Remedy = {
-  fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
   form: "logic-inside-a-function-the-test-passes-on",
 };
 
@@ -184,7 +162,7 @@ const FORMS_IN_PAGE_ORDER: readonly TestBodyForm[] = [
   CALL_PASSED_TO_EXPECT,
 ];
 
-export const TEST_BODY_REMEDIES: readonly Remedy[] = [
+const TEST_BODY_REMEDIES: readonly Remedy[] = [
   ...FORMS_IN_PAGE_ORDER.map((form) => form.remedy),
   PASSED_ON_FUNCTION,
   ...TEST_STEP_FORMS.map((form) => form.remedy),

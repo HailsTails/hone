@@ -1,4 +1,7 @@
 {
   "misses": "a local `let` in production.",
-  "settingsTracedTo": "none."
+  "settingsTracedTo": "none.",
+  "fixes": {
+    "a-let": "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe."
+  }
 }

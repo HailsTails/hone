@@ -5,7 +5,6 @@ import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 
 export type Remedy = {
-  readonly fix: string;
   readonly form: string;
 };
 

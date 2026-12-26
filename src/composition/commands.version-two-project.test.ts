@@ -39,7 +39,7 @@ import { commandOf } from "./composed-command.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { StagesOver } from "./version-two-stages.ts";
 
-const ranVersionTwoProject = (request: {
+const runVersionTwoProject = (request: {
   readonly ports: Omit<VersionTwoRepositoryPorts, keyof CommandRequest> & {
     readonly fileRemoval?: FileRemovalPort;
   };
@@ -276,7 +276,12 @@ const TEST_BODY_CHECK = {
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
   engines: [WALKER],
-  forms: ["branching-with-if"],
+  forms: [
+    {
+      name: "branching-with-if",
+      fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
+    },
+  ],
   findingSpecifics: [],
 } satisfies Check;
 
@@ -428,7 +433,7 @@ const runCommand = async ({
 }) => {
   const processPort = processWith({ arguments: request.arguments });
   const { fileText } = request;
-  await ranVersionTwoProject({
+  await runVersionTwoProject({
     ports: {
       fileRemoval,
       namedEngine: { load: vi.fn() },
@@ -625,7 +630,7 @@ describe("versionTwoProjectCommandOf", () => {
     const readCommit = vi.fn<GitCommitPort["readCommit"]>();
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
 
-    await ranVersionTwoProject({
+    await runVersionTwoProject({
       ports: {
         fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
         namedEngine: { load: vi.fn() },

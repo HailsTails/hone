@@ -159,7 +159,10 @@ const createAssemblyFileText = (): FileTextPort =>
           '{ "group": "The outside world reached directly", "seen": "Any use of Date.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "rule": "written-out-answers" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": ["world-values-through-a-port"], "correctUses": [{ "situation": "correct use", "kind": "debt" }] }',
       })
       .mockReturnValueOnce({ outcome: "ok", value: "# Clock sources\n" })
-      .mockReturnValueOnce({ outcome: "ok", value: "{}" }),
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: '{ "fixes": { "a-date-call": "Read the time through a port." } }',
+      }),
   );
 
 const createAssembledReferences = () => {
@@ -270,7 +273,7 @@ const createAssembledContent = () => {
         name: "clock-sources",
         symptom: { ruleSet: acme, name: "date-used-directly" },
         page: "/content/typescript/symptoms/date-used-directly/clock-sources.md",
-        forms: ["a-date-call"],
+        forms: [{ name: "a-date-call", fix: "Read the time through a port." }],
         findingSpecifics: [],
       },
     ],

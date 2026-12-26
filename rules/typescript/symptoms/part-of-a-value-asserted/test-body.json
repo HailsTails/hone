@@ -1,4 +1,8 @@
 {
   "misses": "a dropped type argument on `toEqual<T>`, which only a diff shows; `expect.arrayContaining`; and a partial match through an alias of `expect`.",
-  "settingsTracedTo": "none."
+  "settingsTracedTo": "none.",
+  "fixes": {
+    "a-partial-object-match": "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
+    "a-type-only-match": "A type match passes whatever value of that type the unit gives back. Write the value out, taking what only the run knows from the fake that supplies it. For a function, assert the very function the unit should pass on, or call it and assert what it does."
+  }
 }

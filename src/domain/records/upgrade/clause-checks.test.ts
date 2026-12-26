@@ -47,7 +47,12 @@ describe("mapAddressToNamedCheck", () => {
       symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
       page: "rebinding/test-body.md",
       engines: [{ name: "walker" }],
-      forms: ["a-let"],
+      forms: [
+        {
+          name: "a-let",
+          fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
+        },
+      ],
       findingSpecifics: [],
     };
     const clauseChecks = createClauseIndex({

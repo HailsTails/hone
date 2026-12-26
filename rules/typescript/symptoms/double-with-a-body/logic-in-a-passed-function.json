@@ -1,4 +1,7 @@
 {
   "misses": "hand-written doubles.",
-  "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention."
+  "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention.",
+  "fixes": {
+    "logic-inside-a-function-the-test-passes-on": "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used."
+  }
 }

@@ -162,7 +162,7 @@ const createCommandRequest = (request: {
 
 const gitTreeStub = (): GitTreePort => ({ pathsAt: () => ({ outcome: "ok", value: [] }) });
 
-const authoriseArgumentsFor = (request: {
+const createAuthoriseArguments = (request: {
   readonly repo: string;
   readonly answers: string;
   readonly rootCause: string;
@@ -447,7 +447,12 @@ const TEST_BODY_CHECK = {
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
   engines: [WALKER],
-  forms: ["branching-with-if"],
+  forms: [
+    {
+      name: "branching-with-if",
+      fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
+    },
+  ],
   findingSpecifics: [],
 } satisfies Check;
 
@@ -2655,7 +2660,7 @@ const ROOT_EVIDENCE =
 
 const OWNER = "capture 01a0b421";
 
-const ACCEPTED_ARGUMENTS = authoriseArgumentsFor({
+const ACCEPTED_ARGUMENTS = createAuthoriseArguments({
   repo: "/repo",
   answers: "claimed-type#cast-expressions",
   rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2664,7 +2669,7 @@ const ACCEPTED_ARGUMENTS = authoriseArgumentsFor({
 });
 
 const REPOINTED_ARGUMENTS = [
-  ...authoriseArgumentsFor({
+  ...createAuthoriseArguments({
     repo: "/repo",
     answers: "claimed-type#cast-expressions",
     rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2720,7 +2725,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await runCommandHandler({
       recordsFolder,
       handler: versionTwoAuthoriseCommandOf,
-      arguments: authoriseArgumentsFor({
+      arguments: createAuthoriseArguments({
         repo: "/repo",
         answers: "acme/team-cast#casts",
         rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2975,7 +2980,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       recordsFolder,
       handler: versionTwoAuthoriseCommandOf,
       arguments: [
-        ...authoriseArgumentsFor({
+        ...createAuthoriseArguments({
           repo: "/repo",
           answers: "claimed-type#cast-expressions",
           rootCause: ACCEPTED_ROOT_CAUSE,
@@ -3031,7 +3036,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await runCommandHandler({
       recordsFolder,
       handler: versionTwoAuthoriseCommandOf,
-      arguments: authoriseArgumentsFor({
+      arguments: createAuthoriseArguments({
         repo: "/repo",
         answers: "claimed-type#cast-expressions",
         rootCause: "no",

@@ -1,5 +1,8 @@
 {
   "flagsBeyondTheSymptom": "a query, such as `screen.getByRole(\"button\")`, and a double, such as `vi.fn()`: syntax cannot tell an act from a query.",
   "misses": "a call passed to `assert`; before edition 4, a property or index read of a call, such as `expect(unit().outcome)`, and a call under an angle-bracket type assertion, such as `expect(<Total>unit())`; and `new X()`.",
-  "settingsTracedTo": "none."
+  "settingsTracedTo": "none.",
+  "fixes": {
+    "a-call-passed-to-expect": "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name."
+  }
 }
