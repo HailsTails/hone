@@ -12,6 +12,8 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
+import { PLUGIN_NAMESPACE_SHAPE } from "../../protocol/plugin-settings/plugin-namespace.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -61,7 +63,7 @@ const optionFields = {
 const settingsSchema = z.union([
   z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields }),
   z.strictObject({
-    pluginNamespace: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+    pluginNamespace: z.string().regex(PLUGIN_NAMESPACE_SHAPE),
     rule: z.string().min(1),
     module: z
       .string()
@@ -130,10 +132,7 @@ export const readRule = (request: {
       detail: "Expected a built-in Hone check",
     });
   }
-  if (
-    settings.rule === "naming-convention" &&
-    options.some((option) => typeof option === "object" && option !== null && "types" in option)
-  ) {
+  if (mapRuleOptionsToTypeNeed({ rule: settings.rule, options }) === "needs-types") {
     return createPieceFailure({
       pieceRoot: binding.pieceRoot,
       detail: "Oxlint naming rules require options without type filters",

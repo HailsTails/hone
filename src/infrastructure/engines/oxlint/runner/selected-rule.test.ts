@@ -125,4 +125,38 @@ describe("readRule", () => {
       },
     });
   });
+
+  it("refuses Hone's naming binding when its options filter by type, naming the piece", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "identifier" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "hone-name-off-its-casing-naming-convention",
+          module: "naming-plugin.ts",
+          peer: "typescript-eslint",
+          options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+        },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/naming-convention",
+        detail: expect.any(String),
+      },
+    });
+  });
 });
