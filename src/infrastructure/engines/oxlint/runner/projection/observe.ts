@@ -34,7 +34,7 @@ import {
 import { mapDisabledChecks } from "./inline.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
 import type { PlannedProjection } from "./project.ts";
-import { createScopeFilePath } from "./scopes.ts";
+import { createScopeFileName, createScopeFilePath } from "./scopes.ts";
 import { createTypeReach, type MapPairToTypeReach } from "./type-reach.ts";
 
 const path = createDefaultPathPort({});
@@ -108,10 +108,10 @@ const readSource = (
         outcome: "ok",
         value: {
           file: request.file,
-          fileName:
-            request.scope.directory === undefined
-              ? request.file
-              : request.file.slice(request.scope.directory.length + 1),
+          fileName: createScopeFileName({
+            directory: request.scope.directory,
+            file: request.file,
+          }),
           source: read.value,
         },
       };

@@ -5,6 +5,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -88,6 +89,64 @@ describe("createProjectionPlan", () => {
     expect(planned).toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "More than one Oxlint config governs packages/app" },
+    });
+  });
+
+  it("turns a typed check off in the files the run doesn't check and in generated files", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [".oxlintrc.json", "src/a.ts", "client/api.ts", "legacy/old.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [config, judged, generated, unchecked] = paths.value;
+    const binding = bindCheck({
+      ruleSet: TOOL_IDENTITY.ownRuleSet,
+      engine: "oxlint",
+      address: "failure-shaped-as-success#unhandled-promise",
+      anchor: { kind: "file" },
+      pieceRoot: "/installed/unhandled-promise",
+      settings: { rule: "typescript/no-floating-promises" },
+      settingValues: {},
+      conventions: ["generated"],
+      edition: FIRST_EDITION,
+    });
+
+    const planned = createProjectionPlan({
+      ...UNCONFIGURED_REQUEST,
+      repoRoot: repoRoot.value,
+      trackedPaths: paths.value,
+      files: [judged, generated],
+      uncheckedPaths: [config, unchecked],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [{ files: ["client"], outsideParty: "the API's owner" }],
+      bindings: [binding],
+    });
+
+    const text =
+      '{\n  "options": {\n    "typeAware": true\n  },\n  "jsPlugins": [],\n  "overrides": [\n    {\n      "files": [\n        "**/*.{ts,tsx,mts,cts}"\n      ],\n      "rules": {\n        "typescript/no-floating-promises": [\n          "error"\n        ]\n      }\n    },\n    {\n      "files": [\n        "./client/**",\n        "./legacy/**"\n      ],\n      "rules": {\n        "typescript/no-floating-promises": "off"\n      }\n    }\n  ]\n}\n';
+    const written = { kind: "write", file: "hone.oxlint.json", text };
+    expect(planned).toEqual({
+      outcome: "ok",
+      value: {
+        scopes: [
+          {
+            directory: undefined,
+            config,
+            file: "hone.oxlint.json",
+            files: [judged, generated],
+            generated: written,
+          },
+        ],
+        entries: [written],
+        rules: [
+          {
+            binding,
+            rule: { kind: "typed", id: "typescript/no-floating-promises", options: [] },
+          },
+        ],
+      },
     });
   });
 

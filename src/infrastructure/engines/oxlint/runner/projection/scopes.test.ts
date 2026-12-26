@@ -1,10 +1,16 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { createProjectionScopes, createScopeFilePath, findUntrackedConfig } from "./scopes.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import {
+  createProjectionScopes,
+  createScopeFileName,
+  createScopeFilePath,
+  findUntrackedConfig,
+} from "./scopes.ts";
 
 describe("createProjectionScopes", () => {
-  it("assigns each file to its nearest tracked Oxlint config", () => {
+  it("assigns each checked file, and each unchecked TypeScript file, to its nearest tracked Oxlint config", () => {
     const root = createRepoPath(".oxlintrc.json");
     assert(root.outcome === "ok");
     const parent = createRepoPath("packages/.oxlintrc.jsonc");
@@ -17,27 +23,42 @@ describe("createProjectionScopes", () => {
     assert(shared.outcome === "ok");
     const app = createRepoPath("packages/app/index.ts");
     assert(app.outcome === "ok");
+    const unchecked = everyOk({
+      entries: ["legacy/old.ts", "legacy/notes.md", "packages/app/vendored/old.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(unchecked.outcome === "ok");
+    const [legacy, notes, old] = unchecked.value;
 
     const scopes = createProjectionScopes({
       trackedPaths: [nested.value, root.value, parent.value, main.value, shared.value, app.value],
       files: [main.value, shared.value, app.value],
+      uncheckedPaths: [legacy, notes, old],
     });
 
     expect(scopes).toEqual({
       outcome: "ok",
       value: [
-        { directory: undefined, config: root.value, file: "hone.oxlint.json", files: [main.value] },
+        {
+          directory: undefined,
+          config: root.value,
+          file: "hone.oxlint.json",
+          files: [main.value],
+          unchecked: [legacy],
+        },
         {
           directory: "packages",
           config: parent.value,
           file: "packages/hone.oxlint.json",
           files: [shared.value],
+          unchecked: [],
         },
         {
           directory: "packages/app",
           config: nested.value,
           file: "packages/app/hone.oxlint.json",
           files: [app.value],
+          unchecked: [old],
         },
       ],
     });
@@ -49,7 +70,11 @@ describe("createProjectionScopes", () => {
     const second = createRepoPath("packages/app/oxlint.config.ts");
     assert(second.outcome === "ok");
 
-    const scopes = createProjectionScopes({ trackedPaths: [first.value, second.value], files: [] });
+    const scopes = createProjectionScopes({
+      trackedPaths: [first.value, second.value],
+      files: [],
+      uncheckedPaths: [],
+    });
 
     expect(scopes).toEqual({
       outcome: "failed",
@@ -102,5 +127,23 @@ describe("findUntrackedConfig", () => {
 
     expect(found).toBe(nested);
     expect(exists).not.toHaveBeenCalledWith(root.value);
+  });
+});
+
+describe("createScopeFileName", () => {
+  it("names a file from its scope's folder, or from the root where the scope has none", () => {
+    const paths = everyOk({
+      entries: ["packages/app", "packages/app/src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [directory, file] = paths.value;
+
+    const names = [
+      createScopeFileName({ directory, file }),
+      createScopeFileName({ directory: undefined, file }),
+    ];
+
+    expect(names).toEqual(["src/a.ts", "packages/app/src/a.ts"]);
   });
 });
