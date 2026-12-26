@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
@@ -39,6 +39,10 @@ const SAVED =
 
 const AWAITED =
   'type Saved = { outcome: "ok" } | { outcome: "failed"; error: string };\ndeclare const save: () => Promise<Saved>;\n';
+
+const OUTCOME_LIST_EDITION = editionSchema.parse("2");
+
+const OUTCOME_LISTS = `${AWAITED}await Promise.allSettled([save(), save()]);\nawait Promise.all([save(), save()]);\ndeclare const pending: readonly Promise<Saved>[];\nawait Promise.all(pending);`;
 
 describe("an outcome nobody reads", () => {
   it.each([
@@ -230,10 +234,49 @@ describe("an outcome nobody reads", () => {
       source: `${SAVED}declare const send: <Sent>(sent: Sent) => Sent;\ndeclare const saved: Saved;\nsend(saved);`,
       hits: [],
     },
-  ])("reads $name as $hits.length unread", ({ source, hits }) => {
+    {
+      name: "dropped promises of outcome arrays and tuples in edition one",
+      source: OUTCOME_LISTS,
+      hits: [],
+    },
+    {
+      name: "dropped promises of outcome arrays and tuples in edition two",
+      edition: OUTCOME_LIST_EDITION,
+      source: OUTCOME_LISTS,
+      hits: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "Promise.allSettled([save(), save()])",
+        },
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "Promise.all([save(), save()])",
+        },
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "Promise.all(pending)",
+        },
+      ],
+    },
+    {
+      name: "a bound list and lists already held",
+      edition: OUTCOME_LIST_EDITION,
+      source: `${AWAITED}export const saved = await Promise.all([save()]);\ndeclare const waiting: Saved[][];\nwaiting.pop();\ndeclare const send: <Sent>(sent: Sent) => Sent;\nsend(saved);`,
+      hits: [],
+    },
+    {
+      name: "a tuple whose individual slots have no outcome union",
+      edition: OUTCOME_LIST_EDITION,
+      source: 'declare const read: () => [{ state: "ok" }, { state: "failed" }];\nread();',
+      hits: [],
+    },
+  ])("reads $name as $hits.length unread", ({ source, hits, edition = FIRST_EDITION }) => {
     const file = repoPathSchema.parse("src/orders.ts");
     const prepared = check.createPreparedCheck({
-      bindings: [BINDING],
+      bindings: [{ ...BINDING, edition }],
       repository: REPOSITORY,
       syntaxApi: SYNTAX_API,
     });
