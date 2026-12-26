@@ -16,6 +16,7 @@ const CASES = [
   {
     name: "trailing parameters and unread destructured names",
     fileName: "src/order.ts",
+    options: [],
     source:
       "const delivery = (order: Order, _options: Options) => order.id;\nconst send = ({ order, options }: Input) => order.id;",
     expectedLines: [1, 2],
@@ -23,12 +24,14 @@ const CASES = [
   {
     name: "an unread slot before a value the callback reads",
     fileName: "src/order.ts",
+    options: [],
     source: "const delivery = (_error: Error, order: Order) => order.id;",
     expectedLines: [],
   },
   {
     name: "unread destructured bindings before a parameter that is read",
     fileName: "src/order.ts",
+    options: [],
     source:
       "const delivery = ({ order, options }: Input, log: Log) => log(order);\nconst send = ([order, options]: Pair = fallback, log: Log) => log(order);",
     expectedLines: [1, 2],
@@ -36,6 +39,7 @@ const CASES = [
   {
     name: "setters must declare one parameter",
     fileName: "src/order.ts",
+    options: [],
     source:
       "class Delivery { set order(input: Order) {} }\nconst delivery = { set order(input: Order) {} };",
     expectedLines: [],
@@ -43,6 +47,7 @@ const CASES = [
   {
     name: "unread parameters on class and object methods",
     fileName: "src/order.ts",
+    options: [],
     source:
       "class Delivery { send(order: Order) { return 1; } }\nconst delivery = { send(order: Order) { return 1; } };",
     expectedLines: [1, 2],
@@ -50,6 +55,7 @@ const CASES = [
   {
     name: "found through nested closures but not through shadowed names",
     fileName: "src/order.ts",
+    options: [],
     source:
       "const outer = (order: Order) => () => order.id;\nconst inner = (order: Order) => (order: Order) => order.id;",
     expectedLines: [2],
@@ -57,6 +63,7 @@ const CASES = [
   {
     name: "a write, type query or type predicate is not a value read",
     fileName: "src/order.ts",
+    options: [],
     source:
       "function load(order: Order) { order = fresh(); }\nfunction send(order: Order) { type Shape = typeof order; return {} satisfies Partial<Shape>; }\nconst isOrder = (value: unknown): value is Order => true;\nfunction assertOrder(value: unknown): asserts value is Order {}",
     expectedLines: [1, 2, 3, 4],
@@ -64,6 +71,7 @@ const CASES = [
   {
     name: "overload declarations and signatures have no body to read",
     fileName: "src/order.ts",
+    options: [],
     source:
       "declare function delivery(order: Order): string;\ntype Delivery = (input: Order) => string;",
     expectedLines: [],
@@ -71,6 +79,7 @@ const CASES = [
   {
     name: "standalone parameter updates do not constitute a read",
     fileName: "src/order.ts",
+    options: [],
     source:
       "function increment(value: number) { value++; }\nfunction add(value: number) { value += 1; }\nfunction returnPrevious(value: number) { return value++; }",
     expectedLines: [1, 2],
@@ -78,6 +87,7 @@ const CASES = [
   {
     name: "a function can read its parameters through arguments",
     fileName: "src/order.ts",
+    options: [],
     source:
       "function read(order: Order) { return arguments[0]; }\nfunction forward(order: Order) { publish(arguments); }",
     expectedLines: [],
@@ -85,12 +95,14 @@ const CASES = [
   {
     name: "a this parameter supplies the receiver type",
     fileName: "src/order.ts",
+    options: [],
     source: "function load(this: OrderStore) { return this.order; }",
     expectedLines: [],
   },
   {
     name: "constructor parameter properties initialise fields",
     fileName: "src/order.ts",
+    options: [],
     source:
       "class Delivery { constructor(config: Config, private readonly repo: Repo) {} find() { return this.repo.find(); } }",
     expectedLines: [],
@@ -98,6 +110,7 @@ const CASES = [
   {
     name: "bindings beside rest keep values out of the remainder",
     fileName: "src/order.ts",
+    options: [],
     source:
       "const omit = ({ order, ...rest }: Input) => rest;\nconst tail = ([first, ...rest]: Input) => rest;",
     expectedLines: [],
@@ -105,58 +118,87 @@ const CASES = [
   {
     name: "defaulted bindings beside rest keep values out of the remainder",
     fileName: "src/order.ts",
+    options: [],
     source: "const omit = ({ order = fallback, ...rest }: Input) => rest;",
     expectedLines: [],
   },
   {
     name: "an unread nested binding does not change its containing rest object",
     fileName: "src/order.ts",
+    options: [],
     source: "const omit = ({ order: { number }, ...rest }: Input) => rest;",
     expectedLines: [1],
   },
   {
     name: "unread parameters on function declarations, function expressions and arrow functions",
     fileName: "src/order.ts",
+    options: [],
     source:
       "function load(order: Order) { return 1; }\nconst send = function (order: Order) { return 1; };\nconst ship = (order: Order) => 1;",
     expectedLines: [1, 2, 3],
   },
-] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
-
-const OWN_SIGNATURE_CASES = [
   {
     name: "a leading unread parameter of a declaration, a plain class method and an unannotated const, when own signatures are judged",
+    fileName: "src/label.ts",
     options: [{ leading: "own-signatures" }],
     source:
       "function label(first: string, last: string) { return last; }\nclass Labels { label(first: string, last: string) { return last; } }\nconst label2 = (first: string, last: string) => last;",
     expectedLines: [1, 2, 3],
   },
   {
-    name: "the same leading parameters, when callers may set them",
+    name: "a leading unread parameter of a declaration, when callers may set it",
+    fileName: "src/label.ts",
     options: [],
-    source:
-      "function label(first: string, last: string) { return last; }\nclass Labels { label(first: string, last: string) { return last; } }\nconst label2 = (first: string, last: string) => last;",
+    source: "function title(prefix: string, name: string) { return name; }",
     expectedLines: [],
   },
   {
-    name: "a callback passed as an argument, an annotated handler, and methods of classes that implement or extend",
+    name: "a declaration that hands its own read parameter to a call, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source: "function forward(first: string, last: string) { return send(last); }",
+    expectedLines: [1],
+  },
+  {
+    name: "a const and a declaration the unit calls itself, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'const join = (first: string, last: string) => last;\njoin("a", "b");\nfunction pick(first: string, last: string) { return last; }\npick("a", "b");',
+    expectedLines: [1, 3],
+  },
+  {
+    name: "a callback passed as an argument, an annotated handler, and methods of classes that implement or extend, when own signatures are judged",
+    fileName: "src/label.ts",
     options: [{ leading: "own-signatures" }],
     source:
       "items.map((item: Item, index: number) => index);\nitems.map(function (item: Item, index: number) { return index; });\nconst onError: Handler = (error: Error, order: Order) => order.id;\nclass Sender implements Port { send(order: Order, log: Log) { return log; } }\nclass Child extends Base { send(order: Order, log: Log) { return log; } }",
     expectedLines: [],
   },
   {
-    name: "an object literal method, whose positions its holder's type may set",
+    name: "a const or a declaration handed by name to a call or a constructor, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "const byIndex = (item: string, index: number) => index;\nitems.map(byIndex);\nfunction reach(item: string, index: number) { return index; }\nitems.map(reach);\nconst health = (request: Request, response: Response) => response;\nnew Route(health);",
+    expectedLines: [],
+  },
+  {
+    name: "an object literal method, whose positions its holder's type may set, when own signatures are judged",
+    fileName: "src/label.ts",
     options: [{ leading: "own-signatures" }],
     source: "const port = { send(order: Order, log: Log) { return log; } };",
     expectedLines: [],
   },
-] as const;
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & {
+  readonly fileName: string;
+  readonly options: readonly unknown[];
+})[];
 
 describe("the unread-parameter rule", () => {
   it.each(CASES)(
     "matches the expected unread parameters for $name",
-    async ({ fileName, ...sourceCase }) => {
+    async ({ fileName, options, ...sourceCase }) => {
       const ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
       const PEERS = defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" });
       const loaded = await loadEslintToolchain({ peers: PEERS });
@@ -174,7 +216,7 @@ describe("the unread-parameter rule", () => {
         plugin: loadedPlugin,
         pluginNamespace: "hone",
         rule: "unread-parameter",
-        options: [],
+        options,
         cases: [{ ...sourceCase, fileName: path.value }],
       });
 
@@ -185,7 +227,14 @@ describe("the unread-parameter rule", () => {
     },
   );
 
-  it.each(OWN_SIGNATURE_CASES)("judges leading parameters for $name", async (sourceCase) => {
+  it.each([
+    { name: "an option with no leading answer", options: [{}] },
+    { name: "a leading answer the rule doesn't know", options: [{ leading: "everywhere" }] },
+    {
+      name: "a key beside the leading answer",
+      options: [{ leading: "own-signatures", scope: "all" }],
+    },
+  ])("refuses $name", async ({ options }) => {
     const ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
     const PEERS = defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" });
     const loaded = await loadEslintToolchain({ peers: PEERS });
@@ -203,20 +252,23 @@ describe("the unread-parameter rule", () => {
       plugin: loadedPlugin,
       pluginNamespace: "hone",
       rule: "unread-parameter",
-      options: sourceCase.options,
+      options,
       cases: [
         {
-          name: sourceCase.name,
+          name: "a declaration",
           fileName: path.value,
-          source: sourceCase.source,
-          expectedLines: sourceCase.expectedLines,
+          source: "function title(prefix: string, name: string) { return name; }",
+          expectedLines: [],
         },
       ],
     });
 
     expect(findings).toEqual({
-      outcome: "ok",
-      value: [{ caseName: sourceCase.name, flaggedLines: sourceCase.expectedLines }],
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "eslint", text: expect.any(String) },
+      },
     });
   });
 });
