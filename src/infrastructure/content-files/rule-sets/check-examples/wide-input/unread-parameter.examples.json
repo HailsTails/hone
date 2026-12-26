@@ -11,6 +11,13 @@
       "fileName": "src/order.ts",
       "source": "export const delivery = ({ order, options }: Input) => order.id;",
       "expectedLines": [1]
+    },
+    {
+      "name": "a leading unread parameter of a function the unit owns",
+      "fileName": "src/label.ts",
+      "source": "export function label(first: string, last: string) {\n  return last;\n}\n",
+      "expectedLines": [1],
+      "edition": "2"
     }
   ],
   "allow": [
@@ -43,6 +50,20 @@
       "fileName": "src/order.ts",
       "source": "const omit = ({ order, ...rest }: Input) => rest;",
       "expectedLines": []
+    },
+    {
+      "name": "edition one leaves a leading unread parameter to its callers",
+      "fileName": "src/label.ts",
+      "source": "export function label(first: string, last: string) {\n  return last;\n}\n",
+      "expectedLines": [],
+      "edition": "1"
+    },
+    {
+      "name": "a callback whose positions its caller sets",
+      "fileName": "src/label.ts",
+      "source": "declare const items: readonly string[];\nexport const positions = items.map((item, index) => index);\n",
+      "expectedLines": [],
+      "edition": "2"
     }
   ]
 }

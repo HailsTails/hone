@@ -123,6 +123,36 @@ const CASES = [
   },
 ] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
+const OWN_SIGNATURE_CASES = [
+  {
+    name: "a leading unread parameter of a declaration, a plain class method and an unannotated const, when own signatures are judged",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "function label(first: string, last: string) { return last; }\nclass Labels { label(first: string, last: string) { return last; } }\nconst label2 = (first: string, last: string) => last;",
+    expectedLines: [1, 2, 3],
+  },
+  {
+    name: "the same leading parameters, when callers may set them",
+    options: [],
+    source:
+      "function label(first: string, last: string) { return last; }\nclass Labels { label(first: string, last: string) { return last; } }\nconst label2 = (first: string, last: string) => last;",
+    expectedLines: [],
+  },
+  {
+    name: "a callback passed as an argument, an annotated handler, and methods of classes that implement or extend",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "items.map((item: Item, index: number) => index);\nitems.map(function (item: Item, index: number) { return index; });\nconst onError: Handler = (error: Error, order: Order) => order.id;\nclass Sender implements Port { send(order: Order, log: Log) { return log; } }\nclass Child extends Base { send(order: Order, log: Log) { return log; } }",
+    expectedLines: [],
+  },
+  {
+    name: "an object literal method, whose positions its holder's type may set",
+    options: [{ leading: "own-signatures" }],
+    source: "const port = { send(order: Order, log: Log) { return log; } };",
+    expectedLines: [],
+  },
+] as const;
+
 describe("the unread-parameter rule", () => {
   it.each(CASES)(
     "matches the expected unread parameters for $name",
@@ -154,4 +184,39 @@ describe("the unread-parameter rule", () => {
       });
     },
   );
+
+  it.each(OWN_SIGNATURE_CASES)("judges leading parameters for $name", async (sourceCase) => {
+    const ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
+    const PEERS = defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" });
+    const loaded = await loadEslintToolchain({ peers: PEERS });
+    const loadedPlugin = eslintPluginModuleSchema.parse({ default: plugin }).default;
+    const path = createRepoPath("src/label.ts");
+    assert(path.outcome === "ok");
+    assert(loaded.outcome === "ok");
+    const eslint = createEslintPort({
+      toolchain: loaded.value,
+      reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+    });
+
+    const findings = await eslint.lintSourceCases({
+      cwd: ROOT,
+      plugin: loadedPlugin,
+      pluginNamespace: "hone",
+      rule: "unread-parameter",
+      options: sourceCase.options,
+      cases: [
+        {
+          name: sourceCase.name,
+          fileName: path.value,
+          source: sourceCase.source,
+          expectedLines: sourceCase.expectedLines,
+        },
+      ],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: [{ caseName: sourceCase.name, flaggedLines: sourceCase.expectedLines }],
+    });
+  });
 });
