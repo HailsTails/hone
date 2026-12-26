@@ -49,6 +49,7 @@ const createStrictOptions = (request: {
   readonly program: ConsumerProgram;
 }): CompilerOptions => ({
   strict: true,
+  noUncheckedIndexedAccess: true,
   noEmit: true,
   skipLibCheck: false,
   target: request.syntaxApi.ScriptTarget.ESNext,

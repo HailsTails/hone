@@ -54,6 +54,66 @@ describe("eslintPieceSettingsSchema", () => {
     expect(parsed).toEqual({ success: true, data: reusing });
   });
 
+  it("accepts a reusing piece's sources by edition", () => {
+    const reusing = {
+      pluginNamespace: "hone",
+      rule: "naming-convention",
+      reuses: "typescript-eslint",
+      reusesByEdition: { "3": "typescript-eslint-extended" },
+    };
+
+    const parsed = eslintPieceSettingsSchema.safeParse(reusing);
+
+    expect(parsed).toEqual({
+      success: true,
+      data: { ...reusing, reusesByEdition: new Map([["3", "typescript-eslint-extended"]]) },
+    });
+  });
+
+  it.each([
+    {
+      name: "a source no reuse names",
+      reusesByEdition: { "3": "typescript-eslint-wider" },
+      issue: {
+        code: "invalid_value",
+        message:
+          'Invalid option: expected one of "eslint"|"typescript-eslint"|"typescript-eslint-extended"',
+        path: ["reusesByEdition", "3"],
+        values: ["eslint", "typescript-eslint", "typescript-eslint-extended"],
+      },
+    },
+    {
+      name: "a key that is not an edition",
+      reusesByEdition: { third: "typescript-eslint" },
+      issue: {
+        code: "custom",
+        message: "not an edition: a whole number from 1, written as text",
+        path: ["reusesByEdition", "third"],
+      },
+    },
+  ])("refuses sources by edition naming $name", ({ reusesByEdition, issue }) => {
+    const reusing = { pluginNamespace: "hone", rule: "naming-convention", reuses: "eslint" };
+
+    const parsed = eslintPieceSettingsSchema.safeParse({ ...reusing, reusesByEdition });
+
+    expect(parsed.error).toHaveProperty("issues", [issue]);
+  });
+
+  it("refuses sources by edition on a piece that loads its own plugin module", () => {
+    const reusesByEdition = { "3": "typescript-eslint" };
+
+    const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, reusesByEdition });
+
+    expect(parsed.error).toHaveProperty("issues", [
+      {
+        code: "invalid_type",
+        expected: "undefined",
+        message: "Invalid input: expected undefined, received object",
+        path: ["reusesByEdition"],
+      },
+    ]);
+  });
+
   it("accepts a plugin module ending in .js, as a built install ships it", () => {
     const parsed = eslintPieceSettingsSchema.safeParse({
       ...settings,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import plugin from "./eslint-plugin.ts";
+import plugin, { editions } from "./eslint-plugin.ts";
 
 describe("@hailstails/hone/eslint-plugin", () => {
   it("exports as its default the one plugin built at this install's root, holding every ESLint check's rule", () => {
@@ -30,6 +30,12 @@ describe("@hailstails/hone/eslint-plugin", () => {
         "module-or-global-patched#module-mock-call": expect.anything(),
         "throw-or-catch-in-a-test#throw-statement": expect.anything(),
       },
+    });
+  });
+
+  it("exports as editions each later edition's rules for the checks whose source changes there", () => {
+    expect(editions).toEqual({
+      "3": { rules: { "name-off-its-casing#naming-convention": expect.anything() } },
     });
   });
 });

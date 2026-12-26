@@ -15,6 +15,8 @@ import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
 import { PLUGIN_NAMESPACE_SHAPE } from "../../protocol/plugin-settings/plugin-namespace.ts";
 import {
+  createByEditionSchema,
+  mapEditionToSetting,
   optionsByEditionSchema,
   ruleOptionsOf,
   ruleOptionsSchema,
@@ -60,14 +62,17 @@ const optionFields = {
   optionsByEdition: optionsByEditionSchema.optional(),
 };
 
+const moduleSchema = z
+  .string()
+  .refine((module) => isRepoPath(module) && moduleFileForm({ text: module }) === "module-file");
+
 const settingsSchema = z.union([
   z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields }),
   z.strictObject({
     pluginNamespace: z.string().regex(PLUGIN_NAMESPACE_SHAPE),
     rule: z.string().min(1),
-    module: z
-      .string()
-      .refine((module) => isRepoPath(module) && moduleFileForm({ text: module }) === "module-file"),
+    module: moduleSchema,
+    moduleByEdition: createByEditionSchema({ setting: moduleSchema }).optional(),
     peer: z.literal("typescript-eslint").optional(),
     ...optionFields,
   }),
@@ -145,7 +150,13 @@ export const readRule = (request: {
       kind: "plugin",
       namespace,
       id: `${namespace}/${settings.rule}`,
-      module: path.join({ segments: [binding.pieceRoot, settings.module] }),
+      module: path.join({
+        segments: [
+          binding.pieceRoot,
+          mapEditionToSetting({ byEdition: settings.moduleByEdition, edition: binding.edition }) ??
+            settings.module,
+        ],
+      }),
       ...(settings.peer === undefined ? {} : { peerFolder: binding.pieceRoot }),
       options,
     },

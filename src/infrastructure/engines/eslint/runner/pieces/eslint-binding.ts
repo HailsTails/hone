@@ -32,13 +32,16 @@ export const createEslintBinding = (request: {
   readonly binding: LintCheckBinding;
 }): Result<EslintBinding, EslintBindingFailure> => {
   const { binding } = request;
-  const settings = createEslintPieceSettings({ settings: binding.settings });
+  const settings = createEslintPieceSettings({
+    settings: binding.settings,
+    edition: binding.edition,
+  });
   if (settings.outcome === "failed") {
     return createBindingFailure({ binding, detail: settings.error });
   }
   const { reuses, rule } = settings.value;
   const options = readEslintCheckOptions({ ...binding, settings: settings.value });
-  return reuses === "typescript-eslint" &&
+  return (reuses === "typescript-eslint" || reuses === "typescript-eslint-extended") &&
     mapRuleOptionsToTypeNeed({ rule, options }) === "needs-types"
     ? createBindingFailure({
         binding,

@@ -188,6 +188,55 @@ export default [
     });
   });
 
+  it.each([
+    {
+      edition: "2",
+      reuses: "typescript-eslint",
+      text: 'import piece0 from "./node_modules/@hailstails/hone/src/reused-typescript-eslint-rules.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/acme",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "acme": piece0 },\n    rules: { "acme/naming-convention": "error" },\n  },\n];\n',
+    },
+    {
+      edition: "3",
+      reuses: "typescript-eslint-extended",
+      text: 'import piece0 from "./node_modules/@hailstails/hone/src/reused-typescript-eslint-extended-rules.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/acme",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "acme": piece0 },\n    rules: { "acme/naming-convention": "error" },\n  },\n];\n',
+    },
+  ] as const)("imports the reused rules edition $edition reaches, $reuses", async (row) => {
+    assert(isEveryValue(ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = createRepoPath("disciplines.eslint.mjs");
+    assert(built.outcome === "ok");
+    const edition = createEdition(row.edition);
+    assert(edition.outcome === "ok");
+    const fileText = createFileText();
+    const steps = createStepsReading({ fileText });
+    const rule = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: edition.value,
+      settings: {
+        pluginNamespace: "acme",
+        reuses: "typescript-eslint",
+        reusesByEdition: { "3": "typescript-eslint-extended" },
+        rule: "naming-convention",
+      },
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile: built.value,
+      trackedPaths: [],
+      declaredConfigRoots: [],
+      rules: [rule],
+    });
+
+    const written = await steps.write({ ...request, offBlocks: [] });
+
+    const writes = fileText.write.mock.calls;
+
+    expect({ written, writes }).toEqual({
+      written: { outcome: "ok", value: [{ path: built.value, effect: "written" }] },
+      writes: [[{ path: "/repo/disciplines.eslint.mjs", text: row.text }]],
+    });
+  });
+
   it("writes the projection generated from the rules and off blocks to the projection file at the repository root", async () => {
     assert(isEveryValue(ROOTS, isAbsolutePath));
     const { repoRoot, installRoot } = ROOTS;
