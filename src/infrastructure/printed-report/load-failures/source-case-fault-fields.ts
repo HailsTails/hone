@@ -8,7 +8,7 @@ import {
 import { mapTextsToLines, WHOLE_FILE } from "./refused-fields-text.ts";
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 
-export const SOURCE_CASE_FAULT_FIELDS: FailureFieldsTable<SourceCaseFault, unknown> = {
+export const SOURCE_CASE_FAULT_FIELDS: FailureFieldsTable<SourceCaseFault> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "case-layers-refused": ({ failure }) => [
     `case ${failure.sourceCase},`,

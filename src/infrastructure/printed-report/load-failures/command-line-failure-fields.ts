@@ -1,10 +1,9 @@
 import type { CommandLineFailure } from "../../../domain/command-line/command-line-failure.ts";
-import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 
-const COMMAND_LINE_FAILURE_FIELDS: FailureFieldsTable<CommandLineFailure, object> = {
+const COMMAND_LINE_FAILURE_FIELDS: FailureFieldsTable<CommandLineFailure> = {
   "arguments-invalid": ({ failure }) => [failure.kind, mapArgumentProblemToText(failure)],
   "install-root-unresolvable": ({ failure }) => [
     failure.kind,
@@ -14,7 +13,7 @@ const COMMAND_LINE_FAILURE_FIELDS: FailureFieldsTable<CommandLineFailure, object
   "not-ready-yet": ({ failure }) => [
     failure.kind,
     `${failure.what.command}:`,
-    `this release runs ${failure.what.command} on version 1 files only, and this repository holds ${SETTINGS_FILE_NAME}`,
+    `this release runs ${failure.what.command} on version 1 files only, and this repository holds ${failure.settingsFile}`,
   ],
   "unexpected-error": ({ failure }) => [failure.kind, failure.detail],
 };

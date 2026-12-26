@@ -5,7 +5,7 @@ import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { mapRefusedFieldsToLines, WHOLE_FILE } from "./refused-fields-text.ts";
 import { mapSourceCaseFaultsToLines } from "./source-case-fault-fields.ts";
 
-export const RULE_SET_FAULT_FIELDS: FailureFieldsTable<RuleSetFault, unknown> = {
+export const RULE_SET_FAULT_FIELDS: FailureFieldsTable<RuleSetFault> = {
   "clause-cases-refused": ({ failure }) => [mapSourceCaseFaultsToLines(failure)],
   "fields-refused": ({ failure }) => [
     mapRefusedFieldsToLines({ fields: failure.fields, whole: WHOLE_FILE }),

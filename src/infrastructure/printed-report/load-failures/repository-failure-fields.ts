@@ -3,7 +3,7 @@ import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.t
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 
-const REPOSITORY_FAILURE_FIELDS: FailureFieldsTable<RepositoryFailure, object> = {
+const REPOSITORY_FAILURE_FIELDS: FailureFieldsTable<RepositoryFailure> = {
   "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "config-root-untracked": ({ failure }) => [
     failure.kind,

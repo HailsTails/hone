@@ -3,7 +3,7 @@ import { RULE_SET_SUFFIX_SEPARATOR } from "../../domain/rule-set/rule-set-facts.
 import type { TeamRuleSetFault } from "../../domain/rule-set/team-rule-set-fault.ts";
 import { type FailureFieldsTable, mapFailureToText } from "./load-failures/failure-fields-table.ts";
 
-const TEAM_RULE_SET_FAULT_FIELDS: FailureFieldsTable<TeamRuleSetFault, unknown> = {
+const TEAM_RULE_SET_FAULT_FIELDS: FailureFieldsTable<TeamRuleSetFault> = {
   "name-refused": ({ failure }) => [
     `${failure.name} is not a team rule set name: use lower-case letters, digits and hyphens, and neither ${TOOL_RULE_SET} nor a name starting ${TOOL_RULE_SET}${RULE_SET_SUFFIX_SEPARATOR}`,
   ],

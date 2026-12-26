@@ -42,9 +42,15 @@ describe("mapLoadFailureToText", () => {
   it("prints an untracked ESLint config root", () => {
     const root = createRepoPath("packages/Web");
     assert(root.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
 
     const failureText = mapLoadFailureToText({
-      failure: { kind: "config-root-untracked", root: root.value },
+      failure: {
+        kind: "config-root-untracked",
+        root: root.value,
+        settingsFile: settingsFile.value,
+      },
     });
 
     expect(failureText).toMatch(/^load failure: config-root-untracked packages\/Web: [^\n]+\n$/u);

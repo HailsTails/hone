@@ -14,7 +14,7 @@ import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-ta
 const mapValuesToText = (request: { readonly values: readonly ReadonlyJsonValue[] }): string =>
   request.values.map((choice) => JSON.stringify(choice)).join(", ");
 
-const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal, unknown> = {
+const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal> = {
   "not-a-text-list": ({ failure }) => [failure.setting, "must be a list of non-empty text"],
   "not-a-pattern": ({ failure }) => [
     failure.setting,
@@ -25,7 +25,7 @@ const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal, unknown
   ],
 };
 
-export const CLAUSE_SETTING_FIELDS: FailureFieldsTable<ClauseSettingRefusal, unknown> = {
+export const CLAUSE_SETTING_FIELDS: FailureFieldsTable<ClauseSettingRefusal> = {
   "edition-undeclared": ({ failure }) => [
     RESERVED_EDITION_SETTING,
     "must be one of",
@@ -50,12 +50,12 @@ export const CLAUSE_SETTING_FIELDS: FailureFieldsTable<ClauseSettingRefusal, unk
   ],
 };
 
-const CHECK_SETTING_FIELDS: FailureFieldsTable<CheckSettingRefusal, unknown> = {
+const CHECK_SETTING_FIELDS: FailureFieldsTable<CheckSettingRefusal> = {
   ...SETTING_VALUE_FIELDS,
   ...CLAUSE_SETTING_FIELDS,
 };
 
-const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefusal, unknown> = {
+const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefusal> = {
   "kind-disagrees": ({ failure }) => [
     failure.setting,
     "is declared",

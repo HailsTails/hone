@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 import type { RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
-import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { catalogueFailureSchema } from "./catalogue-failure-schema.ts";
 import { commandLineFailureSchema } from "./command-line-failure-schema.ts";
 import { contentFileFailureSchema } from "./content-file-failure-schema.ts";
+import { engineFailureSchema } from "./engine-failure-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { projectionFailureSchema } from "./projection-failure-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";

@@ -5,7 +5,7 @@ import { OXLINT_FAULT_FIELDS } from "./oxlint-fault-fields.ts";
 import { PIECE_FAULT_FIELDS } from "./piece-fault-fields.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 
-export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
+export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault> = {
   unconverted: ({ failure }) => [failure.text],
   "parser-text": ({ failure }) => [failure.text],
   ...OXLINT_FAULT_FIELDS,

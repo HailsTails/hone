@@ -36,6 +36,7 @@ const recordsRefusalSchema = z.discriminatedUnion("kind", [
     kind: z.literal("unknown-rule-set"),
     file: repoPathSchema,
     ruleSet: ruleSetNameSchema,
+    settingsFile: repoPathSchema,
   }),
   z.strictObject({
     kind: z.literal("document-refused"),
