@@ -9,7 +9,7 @@ import {
 
 const ENGINE_FIELDS: FailureFieldsTable<EngineFailure, { readonly lead: string }> = {
   "engine-missing": ({ failure, lead }) => [lead, failure.kind, failure.engine],
-  "engine-invalid": ({ failure, lead }) => [lead, failure.kind, failure.detail],
+  "engine-invalid": ({ failure, lead }) => [lead, failure.kind, failure.fault.kind],
   "engine-failed": ({ failure, lead }) => [lead, failure.kind, failure.failures[0].kind],
 };
 
@@ -26,11 +26,15 @@ describe("mapFailureToFields", () => {
   });
 
   it("words another kind with its own entry", () => {
-    const failure: EngineFailure = { kind: "engine-invalid", engine: "walker", detail: "no run" };
+    const failure: EngineFailure = {
+      kind: "engine-invalid",
+      engine: "walker",
+      fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
+    };
 
     const fields = mapFailureToFields({ table: ENGINE_FIELDS, wording: { failure, lead: "next" } });
 
-    expect(fields).toEqual(["next", "engine-invalid", "no run"]);
+    expect(fields).toEqual(["next", "engine-invalid", "module-unloadable"]);
   });
 });
 

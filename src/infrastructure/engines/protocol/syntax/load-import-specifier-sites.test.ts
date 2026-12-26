@@ -98,8 +98,16 @@ describe("createImportSpecifierSitesLoader", () => {
           {
             kind: "runner-invalid-output",
             detail: {
-              kind: "unconverted",
-              text: expect.stringMatching(/ \[0\]\.start\n.* \[0\]\.end\n.* \[0\]\.line$/su),
+              kind: "output-refused",
+              fields: [
+                { kind: "field-refused", path: [0, "start"], refusal: { kind: "missing" } },
+                { kind: "field-refused", path: [0, "end"], refusal: { kind: "missing" } },
+                {
+                  kind: "field-refused",
+                  path: [0, "line"],
+                  refusal: { kind: "number-too-small", minimum: 1 },
+                },
+              ],
             },
           },
         ],
@@ -112,7 +120,7 @@ describe("createImportSpecifierSitesLoader", () => {
     assert(installRoot.outcome === "ok");
     const failure = {
       kind: "runner-invalid-output",
-      detail: { kind: "unconverted", text: "typescript could not be loaded" },
+      detail: { kind: "call-threw", detail: "typescript could not be loaded" },
     };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -169,7 +177,10 @@ describe("createImportSpecifierSitesLoader", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: { kind: "unconverted", text: "✖ Invalid input" },
+            detail: {
+              kind: "output-refused",
+              fields: [{ kind: "field-refused", path: ["value"], refusal: { kind: "missing" } }],
+            },
           },
         ],
       },
@@ -198,8 +209,16 @@ describe("createImportSpecifierSitesLoader", () => {
       error: {
         kind: "runner-invalid",
         mechanism: "walker",
-        detail:
-          "✖ Invalid input: expected function, received undefined\n  → at loadImportSpecifierSites",
+        fault: {
+          kind: "module-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["loadImportSpecifierSites"],
+              refusal: { kind: "missing" },
+            },
+          ],
+        },
       },
     });
   });
@@ -233,7 +252,11 @@ describe("createImportSpecifierSitesLoader", () => {
       error: {
         kind: "runner-invalid",
         mechanism: "walker",
-        detail: "Cannot find module '/install/runner.js'",
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/runner.js",
+          detail: "Cannot find module '/install/runner.js'",
+        },
       },
     });
   });
@@ -266,7 +289,7 @@ describe("createImportSpecifierSitesLoader", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: { kind: "unconverted", text: "the runner call threw or rejected: gone" },
+            detail: { kind: "call-threw", detail: "gone" },
           },
         ],
       },

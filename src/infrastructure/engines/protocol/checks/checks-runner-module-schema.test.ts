@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { COMMANDS_AFTERWARDS } from "../../../../domain/runner/checks-run-report.ts";
 import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import {
   checksProjectResultSchema,
   namedChecksRunnerModuleSchema,
@@ -202,6 +203,17 @@ describe("namedChecksRunnerModuleSchema", () => {
 });
 
 describe("checksProjectResultSchema", () => {
+  it("names the field refused in an entry to write", () => {
+    const document = { outcome: "ok", value: [{ kind: "write", file: "eslint.config.mjs" }] };
+
+    const read = readDocumentFields({ schema: checksProjectResultSchema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["value", 0, "text"], refusal: { kind: "missing" } }],
+    });
+  });
+
   it("accepts entries to write and remove, keeping every field", () => {
     const projected = {
       outcome: "ok",
@@ -282,6 +294,24 @@ describe("namedChecksRunResultSchema", () => {
     const parsed = namedChecksRunResultSchema.safeParse(failed);
 
     expect(parsed).toEqual({ success: true, data: failed });
+  });
+
+  it("names a slice's state when it is not one Hone knows", () => {
+    const slices = [{ file: "packages/web/hone.eslint.mjs", state: "not-applied" }];
+    const document = { outcome: "ok", value: { ...REPORT, slices } };
+
+    const read = readDocumentFields({ schema: namedChecksRunResultSchema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["value", "slices", 0, "state"],
+          refusal: { kind: "value-not-allowed", allowed: expect.any(Array) },
+        },
+      ],
+    });
   });
 
   it("requires the folders the projection does not reach", () => {

@@ -6,8 +6,11 @@ import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
+  mapTextToPackageScripts,
   createPackageScriptsReader,
+  scannedScriptsFor,
   scriptCommandsOf,
+  type SelectNamedRules,
   trackedPackagePaths,
 } from "./package-script-scanner.ts";
 
@@ -190,8 +193,69 @@ describe("createPackageScriptsReader", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "package.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+          kind: "package-manifest-unparseable",
+          file: "package.json",
+          detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
+        },
+      },
+    });
+  });
+});
+
+describe("mapTextToPackageScripts", () => {
+  it("fails as tool-failed, naming the package.json and each script that is no text", () => {
+    const path = "packages/a/package.json";
+    assert(isRepoPath(path));
+    const text = '{ "scripts": { "lint": 7 } }';
+
+    const scripts = mapTextToPackageScripts({ path, text });
+
+    expect(scripts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "package-manifest-refused",
+          file: "packages/a/package.json",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["scripts", "lint"],
+              refusal: { kind: "wrong-type", type: "string" },
+            },
+          ],
+        },
+      },
+    });
+  });
+});
+
+describe("scannedScriptsFor", () => {
+  it("fails as tool-failed, naming the script whose suppressions location leaves the repository", () => {
+    const path = "packages/a/package.json";
+    assert(isRepoPath(path));
+
+    const scanned = scannedScriptsFor({
+      path,
+      scripts: { lint: "eslint --suppressions-location ../../../elsewhere.json src" },
+      selectedRules: [],
+      vocabulary: {
+        launchers: { names: ["eslint"], packageName: "eslint" },
+        weakeningOptions: [],
+        selectNamedRules: vi.fn<SelectNamedRules>(),
+        suppressionLocationOptions: ["--suppressions-location"],
+      },
+    });
+
+    expect(scanned).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "suppressions-location-outside-repository",
+          file: "packages/a/package.json",
+          script: "lint",
+          location: "../../../elsewhere.json",
         },
       },
     });

@@ -11,15 +11,16 @@ import type {
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { createInvalidOutputFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ImportSpecifierSite } from "../../../../domain/runner/written-import-types.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import {
   createRunnerFailed,
   loadRunnerModule,
   runRunnerCall,
 } from "../runner-module/runner-outcome.ts";
-import { runnerCallResultSchema } from "../runner-module/runner-result-schema.ts";
+import { createRunnerCallResultSchema } from "../runner-module/runner-result-schema.ts";
 import type { DeepReadonly, Equal } from "../runner-module/type-equality.ts";
 
-const lineSchema = z.number().int().positive();
+const lineSchema = z.number().int().min(1);
 
 const offsetSchema = z.number().int().nonnegative();
 
@@ -43,7 +44,7 @@ export const isImportSpecifierSiteSchemaEqual: Equal<
 
 const sitesSchema = z.array(importSpecifierSiteSchema).readonly();
 
-const readSitesSchema = runnerCallResultSchema({
+const readSitesSchema = createRunnerCallResultSchema({
   value: z.function({ input: [z.unknown()], output: z.unknown() }),
 });
 
@@ -57,10 +58,12 @@ const createCheckedSitesReader =
     readonly read: (request: unknown) => unknown;
   }): ReadImportSpecifierSites =>
   (sitesRequest) => {
-    const sites = sitesSchema.safeParse(request.read(sitesRequest));
-    if (sites.success) return { outcome: "ok", value: sites.data };
-    const failure = createInvalidOutputFailure({ detail: z.prettifyError(sites.error) }).error;
-    return createRunnerFailed({ mechanism: request.mechanism, failures: [failure] });
+    const sites = readDocumentFields({ schema: sitesSchema, document: request.read(sitesRequest) });
+    if (sites.outcome === "ok") return sites;
+    const failure = createInvalidOutputFailure({
+      fault: { kind: "output-refused", fields: sites.error },
+    });
+    return createRunnerFailed({ mechanism: request.mechanism, failures: [failure.error] });
   };
 
 export const createImportSpecifierSitesLoader =

@@ -34,6 +34,7 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapTeamRuleSetFaultToText } from "../../src/infrastructure/printed-report/team-rule-set-fault-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -97,6 +98,7 @@ const runShippedConformance = (request: {
     modules: createDefaultModuleLoaderPort({}),
     examples: request.examples,
     mapLoadFailureToDetail,
+    mapTeamRuleSetFaultToText,
     enginePort: {
       load: vi
         .fn<NamedConformancePort["load"]>()
