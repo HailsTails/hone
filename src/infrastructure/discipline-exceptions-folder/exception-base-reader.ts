@@ -10,7 +10,7 @@ import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { sortInTextOrder, mapPathToRecordsFileStanding } from "./exception-layout-files.ts";
-import { exceptionEntriesOfText } from "./exception-records.ts";
+import { mapTextToExceptionEntries } from "./exception-records.ts";
 
 export type ExceptionBaseReaderPorts = {
   readonly git: Pick<GitPort, "textInBase">;
@@ -42,7 +42,7 @@ const readFileEntries = (
     outcome: "ok",
     value:
       text.value.presence === "present-in-base"
-        ? exceptionEntriesOfText({ text: text.value.text })
+        ? mapTextToExceptionEntries({ text: text.value.text })
         : [],
   };
 };

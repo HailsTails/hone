@@ -251,7 +251,7 @@ describe("readVersionTwoNames", () => {
       error: {
         kind: "file-malformed",
         path: PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });

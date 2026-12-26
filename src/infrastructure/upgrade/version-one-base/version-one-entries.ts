@@ -7,7 +7,7 @@ import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { createSelectionFile } from "../version-one-settings/selection-file.ts";
 
 export type VersionOneEntry = { readonly [key: string]: ReadonlyJsonValue };
@@ -33,7 +33,7 @@ const readSelectionText = (request: {
   readonly text: string;
   readonly selectionFile: RepoPath;
 }): BaseSelection => {
-  const document = parsedJson(request);
+  const document = mapTextToJson(request);
   if (document.outcome === "failed") {
     return { presence: "unreadable-in-base" };
   }

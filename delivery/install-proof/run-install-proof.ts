@@ -14,18 +14,18 @@ import type { CommandRunPort, ProofCommand } from "./command-run-port.ts";
 import {
   type CommandScript,
   consumerSettingsOf,
-  installedVersionOf,
+  readInstalledVersion,
   judgedStep,
   mapOutputToPackagePages,
   minimumReleaseAgeOf,
-  packageManagerPinOf,
+  readPackageManagerPin,
   packagedScriptsOf,
   packagedConsumerManifest,
   type ProofAction,
   type ProofCase,
   type StepExpectation,
   type StepRun,
-  toolchainPinsOf,
+  readToolchainPins,
 } from "./install-proof-plan.ts";
 import type { ScratchFilesPort } from "./install-proof-ports.ts";
 import type { InstallProofReadsPort } from "./install-proof-reads-port.ts";
@@ -555,7 +555,7 @@ const containedPathOf = (request: {
 const consumerDependenciesOf = (
   request: CaseRequest & { readonly repo: string },
 ): Result<Readonly<Record<string, string>>, string> => {
-  const pins = toolchainPinsOf({
+  const pins = readToolchainPins({
     developmentManifest: request.packageManifest,
     toolchain: request.proofCase.toolchain,
   });
@@ -641,7 +641,7 @@ const installedDependencyOf = (request: {
       error: `${request.name} is not installed at ${folder}: ${manifest.error.detail}`,
     };
   }
-  const version = installedVersionOf({ manifestText: manifest.value });
+  const version = readInstalledVersion({ manifestText: manifest.value });
   if (version.outcome === "failed") {
     return { outcome: "failed", error: `${request.name} at ${folder}: ${version.error.detail}` };
   }
@@ -943,7 +943,7 @@ const installSettingsOf = (request: {
 }): Result<InstallSettings, string> => {
   const packageManager = labelled({
     label: "package.json",
-    result: packageManagerPinOf({ developmentManifest: request.packageManifest }),
+    result: readPackageManagerPin({ developmentManifest: request.packageManifest }),
   });
   if (packageManager.outcome === "failed") {
     return packageManager;

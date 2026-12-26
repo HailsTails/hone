@@ -6,7 +6,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import {
   mapSuppressionsToExceptions,
-  suppressionsFileOf,
+  mapTextToSuppressionsFile,
   suppressionsReaderOf,
 } from "./suppressions-scanner.ts";
 
@@ -164,12 +164,12 @@ describe("mapSuppressionsToExceptions", () => {
   });
 });
 
-describe("suppressionsFileOf", () => {
+describe("mapTextToSuppressionsFile", () => {
   it("reports malformed JSON as tool-failed", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
 
-    const suppressionsFile = suppressionsFileOf({
+    const suppressionsFile = mapTextToSuppressionsFile({
       location: defaultLocation.value,
       text: `{ "src/a.ts": `,
     });

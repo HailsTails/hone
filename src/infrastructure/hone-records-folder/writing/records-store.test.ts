@@ -7,7 +7,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
 import { documentsWithRepointed } from "./records-edit.ts";
@@ -18,8 +18,6 @@ const REPO_ROOT = "/work/shop";
 const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
 const OTHER_FILE = "hone-records/debt/date-used-directly.json";
-
-const KEPT_FILE = "src/kept.ts";
 
 const OK = { outcome: "ok", value: undefined } as const;
 
@@ -68,7 +66,8 @@ describe("the store that writes and removes the files of hone-records", () => {
   it("writes a debt record the editor repointed as text that reads back through the wire as the same record", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const files = everyOk({ entries: [DEBT_FILE, KEPT_FILE] as const, resolve: createRepoPath });
+    const keptSource = "src/kept.ts";
+    const files = everyOk({ entries: [DEBT_FILE, keptSource] as const, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [debtFile, keptFile] = files.value;
     const { write, ports } = createPorts({ repoRoot: repoRoot.value });
@@ -90,7 +89,7 @@ describe("the store that writes and removes the files of hone-records", () => {
     createRecordsStore(ports).apply({ edit: { write: repointed.value, remove: [] } });
     const written = write.mock.lastCall;
     assert(written !== undefined, "the store writes the document");
-    const read = parsedJson({ text: written[0].text });
+    const read = mapTextToJson({ text: written[0].text });
     assert(read.outcome === "ok", "the written text is JSON");
     const [record] = recordsDocumentSchema.parse(read.value).records;
 
