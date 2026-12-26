@@ -7,16 +7,19 @@ import { TOOL_RULE_SET, clauseAddressText } from "../../../domain/rule-set/claus
 import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-names-fault.ts";
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
+import { CHECK_EXAMPLES_FAULT_FIELDS } from "./check-examples-fault-fields.ts";
 import {
   mapCheckSettingRefusedToFields,
   mapSettingDeclarationRefusedToFields,
 } from "./check-setting-refusal-fields.ts";
-import { type FailureFieldsTable, mapFailureToText } from "./failure-fields-table.ts";
-import { mapRefusedFieldsToLines, mapTextsToLines } from "./refused-fields-text.ts";
+import {
+  type FailureFieldsTable,
+  mapFailureToFields,
+  mapFailureToText,
+} from "./failure-fields-table.ts";
+import { mapRefusedFieldsToLines, mapTextsToLines, WHOLE_FILE } from "./refused-fields-text.ts";
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
-
-const WHOLE_FILE = "the whole file";
 
 const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
   "title-missing": () => ["does not start with a title line, # <title>"],
@@ -117,62 +120,77 @@ const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault, u
   "check-named-twice": ({ failure }) => [failure.check, NAMED_BY_MORE_THAN_ONE_CLAUSE],
 };
 
-export const mapMalformedDetailToText = (request: { readonly detail: MalformedDetail }): string => {
-  const { detail } = request;
-  switch (detail.kind) {
-    case "parser-text":
-    case "unconverted":
-      return detail.text;
-    case "check-setting-refused":
-      return mapCheckSettingRefusedToFields({ refused: detail }).join(" ");
-    case "setting-declaration-refused":
-      return mapSettingDeclarationRefusedToFields({ refused: detail }).join(" ");
-    case "item":
-      return mapFailureToText({
-        table: ITEM_FAULT_FIELDS,
-        wording: { failure: detail.fault },
-      });
-    case "exceptions-file":
-      return mapTextsToLines({
-        texts: detail.faults.map((failure) =>
-          mapFailureToText({ table: EXCEPTIONS_FILE_FAULT_FIELDS, wording: { failure } }),
-        ),
-      });
-    case "settings-file":
-      return mapTextsToLines({
-        texts: detail.faults.map((failure) =>
-          mapFailureToText({
-            table: SETTINGS_FAULT_FIELDS,
-            wording: { failure, whole: WHOLE_FILE },
-          }),
-        ),
-      });
-    case "version-one-settings":
-      return mapTextsToLines({
-        texts: detail.faults.map((failure) =>
-          mapFailureToText({
-            table: VERSION_ONE_SETTINGS_FAULT_FIELDS,
-            wording: { failure, whole: WHOLE_FILE },
-          }),
-        ),
-      });
-    case "version-one-names":
-      return mapTextsToLines({
-        texts: detail.faults.map((failure) =>
-          mapFailureToText({ table: NAMES_FAULT_FIELDS, wording: { failure } }),
-        ),
-      });
-    case "catalogue":
-      return mapTextsToLines({
-        texts: detail.faults.map((failure) =>
-          mapFailureToText({ table: CATALOGUE_FAULT_FIELDS, wording: { failure } }),
-        ),
-      });
-    case "version-two-names":
-      return mapTextsToLines({
-        texts: detail.faults.map((failure) =>
-          mapFailureToText({ table: VERSION_TWO_NAMES_FAULT_FIELDS, wording: { failure } }),
-        ),
-      });
-  }
+const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail, unknown> = {
+  "parser-text": ({ failure }) => [failure.text],
+  unconverted: ({ failure }) => [failure.text],
+  "check-setting-refused": ({ failure }) => mapCheckSettingRefusedToFields({ refused: failure }),
+  "setting-declaration-refused": ({ failure }) =>
+    mapSettingDeclarationRefusedToFields({ refused: failure }),
+  "checks-unrun": ({ failure }) => ["no piece runs the clause of", failure.checks.join(", ")],
+  "form-check-unregistered": ({ failure }) => [
+    `form ${failure.form} names ${failure.check},`,
+    "and no piece of that check points back here",
+  ],
+  "examples-shared-without-form": ({ failure }) => [
+    failure.check,
+    `shares the examples of ${failure.owner},`,
+    "which gives it no form",
+  ],
+  "check-examples": ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({ table: CHECK_EXAMPLES_FAULT_FIELDS, wording: { failure } }),
+      ),
+    }),
+  ],
+  item: ({ failure }) =>
+    mapFailureToFields({ table: ITEM_FAULT_FIELDS, wording: { failure: failure.fault } }),
+  "exceptions-file": ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({ table: EXCEPTIONS_FILE_FAULT_FIELDS, wording: { failure } }),
+      ),
+    }),
+  ],
+  "settings-file": ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({ table: SETTINGS_FAULT_FIELDS, wording: { failure, whole: WHOLE_FILE } }),
+      ),
+    }),
+  ],
+  "version-one-settings": ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({
+          table: VERSION_ONE_SETTINGS_FAULT_FIELDS,
+          wording: { failure, whole: WHOLE_FILE },
+        }),
+      ),
+    }),
+  ],
+  "version-one-names": ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({ table: NAMES_FAULT_FIELDS, wording: { failure } }),
+      ),
+    }),
+  ],
+  catalogue: ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({ table: CATALOGUE_FAULT_FIELDS, wording: { failure } }),
+      ),
+    }),
+  ],
+  "version-two-names": ({ failure: detail }) => [
+    mapTextsToLines({
+      texts: detail.faults.map((failure) =>
+        mapFailureToText({ table: VERSION_TWO_NAMES_FAULT_FIELDS, wording: { failure } }),
+      ),
+    }),
+  ],
 };
+
+export const mapMalformedDetailToText = (request: { readonly detail: MalformedDetail }): string =>
+  mapFailureToText({ table: MALFORMED_DETAIL_FIELDS, wording: { failure: request.detail } });

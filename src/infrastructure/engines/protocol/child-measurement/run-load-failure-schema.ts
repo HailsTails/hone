@@ -22,6 +22,7 @@ import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
+import { checkExamplesFaultSchema } from "./check-examples-fault-schema.ts";
 import {
   checkSettingRefusedSchema,
   settingDeclarationRefusedSchema,
@@ -31,6 +32,7 @@ import { gitFailureSchema } from "./git-failure-schema.ts";
 import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
+import { layersFaultSchema } from "./source-case-fault-schema.ts";
 import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
 
 const engineSchema = z.strictObject({ name: engineIdSchema });
@@ -244,18 +246,7 @@ const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
 
 const settingsFaultSchema = z.discriminatedUnion("kind", [
   fieldRefusedSchema,
-  z.strictObject({ kind: z.literal("layer-named-twice"), layer: z.string() }),
-  z.strictObject({ kind: z.literal("layer-folder-listed-twice"), folder: z.string() }),
-  z.strictObject({
-    kind: z.literal("later-layer-reached"),
-    layer: z.string(),
-    reached: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("layer-reached-twice"),
-    layer: z.string(),
-    reached: z.string(),
-  }),
+  ...layersFaultSchema.options,
   z.strictObject({ kind: z.literal("suffix-in-two-roles"), suffix: z.string() }),
   z.strictObject({ kind: z.literal("folder-in-two-roles"), folder: z.string() }),
   z.strictObject({
@@ -269,6 +260,24 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
   unconvertedTextSchema,
   checkSettingRefusedSchema,
   settingDeclarationRefusedSchema,
+  z.strictObject({
+    kind: z.literal("checks-unrun"),
+    checks: z.array(checkAddressSchema).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("form-check-unregistered"),
+    form: z.string(),
+    check: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("examples-shared-without-form"),
+    check: z.string(),
+    owner: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("check-examples"),
+    faults: z.array(checkExamplesFaultSchema).readonly(),
+  }),
   z.strictObject({ kind: z.literal("item"), fault: itemFaultSchema }),
   z.strictObject({
     kind: z.literal("catalogue"),

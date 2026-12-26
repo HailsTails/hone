@@ -394,8 +394,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ a mechanical clause has no flag case\n  → at clauses[0].cases.flag",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "cases", "flag"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
         },
       },
     });
@@ -416,8 +422,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ a mechanical clause has no allow case\n  → at clauses[0].cases.allow",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "cases", "allow"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
         },
       },
     });
@@ -438,8 +450,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ an allow case names expected lines\n  → at clauses[0].cases.allow[0]",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "cases", "allow", 0, "expectedLines"],
+              refusal: { kind: "list-too-long", maximum: 0 },
+            },
+          ],
         },
       },
     });
@@ -460,8 +478,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ a flag case names no expected line\n  → at clauses[0].cases.flag[0]",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "cases", "flag", 0, "expectedLines"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
         },
       },
     });
@@ -548,8 +572,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ not an edition: a whole number from 1, written as text\n  → at clauses[0].cases.flag[0].edition",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "cases", "flag", 0, "edition"],
+              refusal: { kind: "text-misformed", form: "edition" },
+            },
+          ],
         },
       },
     });
@@ -570,8 +600,46 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ not a repo-relative path\n  → at clauses[0].cases.flag[0].fileName",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "cases", "flag", 0, "fileName"],
+              refusal: { kind: "text-misformed", form: "repo-path" },
+            },
+          ],
+        },
+      },
+    });
+  });
+  it("refuses the cases of every clause at once, each named by its own place", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"judgement","id":"reviewed","summary":"","enforcedBy":"review"},{"kind":"mechanical","id":"first","summary":"","mechanisms":["walker"],"anchor":{"kind":"file"},"cases":{"flag":[],"allow":[{"name":"kept","fileName":"a.ts","source":"","expectedLines":[]}]}},{"kind":"mechanical","id":"second","summary":"","mechanisms":["walker"],"anchor":{"kind":"file"},"cases":{"flag":[{"name":"layered","fileName":"a.ts","source":"","expectedLines":[1],"layers":[{"name":"app","role":"application","folders":["src/app"],"reaches":["core"]}]}],"allow":[{"name":"kept","fileName":"a.ts","source":"","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
+
+    expect(discipline).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: DISCIPLINE_PATH,
+        fault: {
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "cases", "flag"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+            {
+              kind: "case-layers-refused",
+              sourceCase: "layered",
+              fault: { kind: "later-layer-reached", layer: "app", reached: "core" },
+            },
+          ],
         },
       },
     });
