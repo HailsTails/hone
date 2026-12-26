@@ -827,6 +827,37 @@ describe("readNamedSettings and the settings document", () => {
     });
   });
 
+  it("refuses a listed check whose name the catalogue misspells before reading its piece", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const readPiece = vi.fn<CheckPieceSource>();
+
+    const settingsRead = readNamedSettings({
+      catalogue: {
+        ...settingsCatalogue,
+        checks: [{ ...LOOP_KEYWORD_LOOPS, name: "Loops" }],
+      },
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          checks: [
+            { address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#Loops" }, state: WALKER_RUN },
+          ],
+          checkSettings: [],
+        },
+      }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece,
+    });
+
+    expect(settingsRead).toEqual({
+      outcome: "failed",
+      error: { kind: "unknown-check", address: "loop-keyword#Loops" },
+    });
+  });
+
   it("refuses an edition the piece does not declare, naming the check it was given on", () => {
     const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -859,8 +890,9 @@ describe("readNamedSettings and the settings document", () => {
         kind: "file-malformed",
         path: SETTINGS_PATH,
         detail: {
-          kind: "unconverted",
-          text: 'checkSettings for loop-keyword#loops: edition must be one of "1", "2"',
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: { kind: "edition-undeclared", declared: ["1", "2"] },
         },
       },
     });
