@@ -793,13 +793,11 @@ const CONFIG_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const CONFIG_ABSENT_LINE = expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u);
+const CONFIG_ABSENT_LINE = /^load failure: config-absent \/repo\b[^\n]*\n$/u;
 
 const RECOUNTED_LINE = /^claimed-type recounted src\/a\.ts\b[^\n]*\b3\b[^\n]*\b1\b[^\n]*\n$/u;
 
-const ARGUMENTS_INVALID_LINE = expect.stringMatching(
-  /^load failure: arguments-invalid --repo\b[^\n]*\n$/u,
-);
+const ARGUMENTS_INVALID_LINE = /^load failure: arguments-invalid --repo\b[^\n]*\n$/u;
 
 const RECORD_ARGUMENTS = ["--repo", "/repo", "--base-revision", "origin/main"] as const;
 
@@ -1586,7 +1584,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: CONFIG_ABSENT_LINE }]],
+      writes: [[{ text: expect.stringMatching(CONFIG_ABSENT_LINE) }]],
       exits: [[{ code: 2 }]],
     });
   });
@@ -1703,9 +1701,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
-    const printed = expect.stringMatching(
-      /^\S+ recounted src\/a\.ts\b.*\b2\b.*\n\S+ in src\/a\.ts\b/u,
-    );
+    const printed = /^\S+ recounted src\/a\.ts\b.*\b2\b.*\n\S+ in src\/a\.ts\b/u;
     const debt: PlacedRecord = {
       place: { file: debtFile, index: 0 },
       record: {
@@ -1750,7 +1746,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: printed }]],
+      writes: [[{ text: expect.stringMatching(printed) }]],
       exits: [[{ code: 0 }]],
     });
   });
@@ -1797,7 +1793,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [[{ text: expect.stringMatching(ARGUMENTS_INVALID_LINE) }]],
       exits: [[{ code: 2 }]],
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();
@@ -2649,7 +2645,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: CONFIG_ABSENT_LINE }]],
+      writes: [[{ text: expect.stringMatching(CONFIG_ABSENT_LINE) }]],
       exits: [[{ code: 2 }]],
     });
   });
@@ -2671,7 +2667,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [[{ text: expect.stringMatching(ARGUMENTS_INVALID_LINE) }]],
       exits: [[{ code: 2 }]],
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();
@@ -3109,7 +3105,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: CONFIG_ABSENT_LINE }]],
+      writes: [[{ text: expect.stringMatching(CONFIG_ABSENT_LINE) }]],
       exits: [[{ code: 2 }]],
     });
   });
@@ -3131,7 +3127,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [[{ text: expect.stringMatching(ARGUMENTS_INVALID_LINE) }]],
       exits: [[{ code: 2 }]],
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();

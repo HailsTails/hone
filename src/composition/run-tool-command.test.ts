@@ -596,9 +596,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: expect.stringMatching(
-        /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
-      ),
+      line: /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
     },
     {
       case: "a folder holding neither settings file",
@@ -606,7 +604,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
+      line: /^load failure: config-absent \/repo\b[^\n]*\n$/u,
     },
     {
       case: "no --repo, run from a folder without hone.config.json",
@@ -614,7 +612,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: [],
-      line: expect.stringMatching(/^load failure: config-absent \/work\b[^\n]*\n$/u),
+      line: /^load failure: config-absent \/work\b[^\n]*\n$/u,
     },
     {
       case: "a --repo that resolves to no absolute path",
@@ -622,7 +620,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: UNRESOLVABLE_PATH,
       arguments: ["--repo", "src"],
-      line: expect.stringMatching(/^load failure: arguments-invalid --repo src\b[^\n]*\n$/u),
+      line: /^load failure: arguments-invalid --repo src\b[^\n]*\n$/u,
     },
   ] as const)(
     "prints one load failure line naming what is wrong, and exits 2, given $case",
@@ -652,7 +650,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       const output = outputOf({ process: processPort });
 
       expect(output).toEqual({
-        writes: [[{ text: line }]],
+        writes: [[{ text: expect.stringMatching(line) }]],
         exits: [[{ code: 2 }]],
       });
     },
