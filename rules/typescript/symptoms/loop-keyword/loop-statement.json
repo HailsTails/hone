@@ -1,3 +1,4 @@
 {
+  "misses": "Edition 1 misses `for...in` loops. Both editions miss loop headers split over several lines.",
   "settingsTracedTo": "none."
 }

@@ -414,6 +414,202 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     expect(hits).toEqual([]);
   });
 
+  it.each([
+    {
+      name: "flags a for...in header at edition 2",
+      edition: "2",
+      code: "for (const key in prices) visit(key);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (const key in prices) visit(key);",
+        },
+      ],
+    },
+    {
+      name: "leaves a for...in header to edition 2",
+      edition: "1",
+      code: "for (const key in prices) visit(key);",
+      expected: [],
+    },
+    {
+      name: "leaves `in` used as an operator alone at edition 2",
+      edition: "2",
+      code: 'const known = "id" in value;',
+      expected: [],
+    },
+    {
+      name: "reports a counted for whose test uses `in` once at edition 2",
+      edition: "2",
+      code: 'for (let index = 0; "id" in value; index++) drop(value);',
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: 'for (let index = 0; "id" in value; index++) drop(value);',
+        },
+      ],
+    },
+    {
+      name: "reports a for...of over a member named in once at edition 2",
+      edition: "2",
+      code: "for (const edge of graph.in) visit(edge);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (const edge of graph.in) visit(edge);",
+        },
+      ],
+    },
+    {
+      name: "reports a for...of that destructures a key named in once at edition 2",
+      edition: "2",
+      code: "for (const { in: from } of routes) visit(from);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (const { in: from } of routes) visit(from);",
+        },
+      ],
+    },
+    {
+      name: "reports a counted for that reads a member named in once at edition 2",
+      edition: "2",
+      code: "for (let index = 0, end = range.in; index < end; index++) visit(index);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (let index = 0, end = range.in; index < end; index++) visit(index);",
+        },
+      ],
+    },
+    {
+      name: "flags a for...in header that binds no declaration at edition 2",
+      edition: "2",
+      code: "for (key in prices) visit(key);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (key in prices) visit(key);",
+        },
+      ],
+    },
+    {
+      name: "flags a for...in header that destructures its key at edition 2",
+      edition: "2",
+      code: "for (const [key] in prices) visit(key);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (const [key] in prices) visit(key);",
+        },
+      ],
+    },
+    {
+      name: "flags a for...in header that destructures its key as an object at edition 2",
+      edition: "2",
+      code: "for (const { length } in prices) visit(length);",
+      expected: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "for (const { length } in prices) visit(length);",
+        },
+      ],
+    },
+    {
+      name: "leaves a test.for table with a key named in alone at edition 2",
+      edition: "2",
+      code: 'test.for([{ in: 1, out: 2 }])("maps", run);',
+      expected: [],
+    },
+  ] as const)("$name", ({ edition, code, expected }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const selectedEdition = createEdition(edition);
+    assert(selectedEdition.outcome === "ok");
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.mapCodeLinesToHits({ codeLines: [{ source: code, code }] });
+
+    expect(hits).toEqual(expected);
+  });
+
+  it("reads each binding's own edition on one line", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        { ...CLAUSE, edition: firstEdition.value },
+        { ...CLAUSE, address: "loop-keyword#key-loops", edition: secondEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.mapCodeLinesToHits({
+      codeLines: [
+        {
+          source: "for (const key in prices) visit(key);",
+          code: "for (const key in prices) visit(key);",
+        },
+        { source: "while (queue.length) queue.pop();", code: "while (queue.length) queue.pop();" },
+      ],
+    });
+
+    expect(hits).toEqual([
+      {
+        check: "loop-keyword#key-loops",
+        anchor: { line: 1, column: 0 },
+        snippet: "for (const key in prices) visit(key);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet: "while (queue.length) queue.pop();",
+      },
+      {
+        check: "loop-keyword#key-loops",
+        anchor: { line: 2, column: 0 },
+        snippet: "while (queue.length) queue.pop();",
+      },
+    ]);
+  });
+
   it("never reads the file text itself for an eligible file", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
