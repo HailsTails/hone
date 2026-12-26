@@ -23,9 +23,9 @@ import {
   type CommandScript,
   consumerSettingsOf,
   readInstalledVersion,
-  judgedStep,
+  judgeStep,
   mapOutputToPackagePages,
-  minimumReleaseAgeOf,
+  readMinimumReleaseAge,
   readPackageManagerPin,
   packagedScriptsOf,
   packagedConsumerManifest,
@@ -54,7 +54,6 @@ export type InstallProofRequest = {
 type Step = () => Result<null, ProofFailure>;
 
 type ProofContext = {
-  readonly process: ProcessPort;
   readonly path: PathPort;
   readonly fileText: FileTextPort;
   readonly reads: InstallProofReadsPort;
@@ -103,7 +102,7 @@ const createStepFailure = (request: {
   error: { kind: "step-failed", ...request },
 });
 
-const stepped = <T>(request: {
+const mapDetailResultToStepResult = <T>(request: {
   readonly step: ProofStep;
   readonly result: Result<T, { readonly detail: string }>;
 }): Result<T, ProofFailure> =>
@@ -114,12 +113,12 @@ const stepped = <T>(request: {
       })
     : request.result;
 
-const emptied = (request: {
+const mapResultToSucceeded = (request: {
   readonly result: Result<unknown, ProofFailure>;
 }): Result<null, ProofFailure> =>
   request.result.outcome === "failed" ? request.result : SUCCEEDED;
 
-const succeededRun = (request: {
+const mapRunToStepResult = (request: {
   readonly step: ProofStep;
   readonly run: StepRun;
 }): Result<null, ProofFailure> => {
@@ -141,14 +140,14 @@ const succeededRun = (request: {
       });
 };
 
-const ranCommand = (request: {
+const runCommand = (request: {
   readonly context: ProofContext;
   readonly step: ProofStep;
   readonly command: ProofCommand;
   readonly arguments: readonly string[];
   readonly directory: string;
 }): Result<null, ProofFailure> =>
-  succeededRun({
+  mapRunToStepResult({
     step: request.step,
     run: request.context.commands.run({
       command: request.command,
@@ -163,7 +162,7 @@ const git = (request: {
   readonly consumer: string;
   readonly arguments: readonly string[];
 }): Result<null, ProofFailure> =>
-  ranCommand({
+  runCommand({
     context: request.context,
     step: { kind: "git", consumer: request.consumer, arguments: request.arguments },
     command: "git",
@@ -207,7 +206,7 @@ const judgeInstalledStep = (request: {
   readonly expectation: StepExpectation;
   readonly run: StepRun;
 }): Result<null, ProofFailure> => {
-  const judged = judgedStep({ expectation: request.expectation, run: request.run });
+  const judged = judgeStep({ expectation: request.expectation, run: request.run });
   if (judged.outcome === "failed") {
     return createStepFailure({ step: request.step, fault: judged.error });
   }
@@ -322,7 +321,7 @@ const readExactly = (request: {
   readonly path: string;
   readonly text: string;
 }): Result<null, ProofFailure> => {
-  const read = stepped({
+  const read = mapDetailResultToStepResult({
     step: request.step,
     result: request.context.reads.readConsumerFile({ path: request.path }),
   });
@@ -406,8 +405,8 @@ const writtenFile = (request: {
   readonly path: string;
   readonly text: string;
 }): Result<null, ProofFailure> =>
-  emptied({
-    result: stepped({
+  mapResultToSucceeded({
+    result: mapDetailResultToStepResult({
       step: request.step,
       result: request.context.fileText.write({ path: request.path, text: request.text }),
     }),
@@ -463,7 +462,7 @@ const preparedConsumer = (request: {
   return inOrder({
     steps: [
       () =>
-        stepped({
+        mapDetailResultToStepResult({
           step,
           result: request.context.scratch.copyTree({
             from: request.fixture,
@@ -474,7 +473,7 @@ const preparedConsumer = (request: {
       ...directories.map(
         (directory): Step =>
           () =>
-            stepped({
+            mapDetailResultToStepResult({
               step,
               result: request.context.scratch.makeDirectory({
                 path: request.context.path.join({ segments: [request.repo, directory] }),
@@ -524,7 +523,7 @@ const packageShipsNoSource = (request: {
   readonly installedPackage: string;
 }): Result<null, ProofFailure> => {
   const step: ProofStep = { kind: "ship-no-source", consumer: request.consumer };
-  const listed = stepped({
+  const listed = mapDetailResultToStepResult({
     step,
     result: request.context.scratch.listTree({ path: request.installedPackage }),
   });
@@ -555,7 +554,7 @@ const packageShipsNoSource = (request: {
   return SUCCEEDED;
 };
 
-const pathFrom = (request: {
+const createRelativePath = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly path: string;
@@ -571,12 +570,12 @@ const pathFrom = (request: {
 
 const PARENT_FOLDER = "..";
 
-const containedPathOf = (request: {
+const createContainedPath = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly path: string;
 }): Result<string, ProofFault> => {
-  const placed = pathFrom(request);
+  const placed = createRelativePath(request);
   return placed.outcome === "ok" &&
     placed.value !== PARENT_FOLDER &&
     !placed.value.startsWith(`${PARENT_FOLDER}/`)
@@ -587,7 +586,7 @@ const containedPathOf = (request: {
       };
 };
 
-const consumerDependenciesOf = (
+const createConsumerDependencies = (
   request: CaseRequest & { readonly repo: string },
 ): Result<Readonly<Record<string, string>>, ProofFailure> => {
   const pins = readToolchainPins({
@@ -600,7 +599,11 @@ const consumerDependenciesOf = (
       fault: { kind: "manifest-invalid", fault: pins.error },
     });
   }
-  const tarball = pathFrom({ context: request.context, repo: request.repo, path: request.tarball });
+  const tarball = createRelativePath({
+    context: request.context,
+    repo: request.repo,
+    path: request.tarball,
+  });
   return tarball.outcome === "failed"
     ? createStepFailure({
         step: { kind: "locate-tarball", consumer: request.proofCase.consumer },
@@ -612,20 +615,20 @@ const consumerDependenciesOf = (
       };
 };
 
-const installedLocationOf = (request: {
+const readInstalledLocation = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly consumer: string;
 }): Result<string, ProofFailure> => {
   const step: ProofStep = { kind: "run-from-install", consumer: request.consumer };
-  const realRepo = stepped({
+  const realRepo = mapDetailResultToStepResult({
     step,
     result: request.context.scratch.realPathOf({ path: request.repo }),
   });
   if (realRepo.outcome === "failed") {
     return realRepo;
   }
-  const real = stepped({
+  const real = mapDetailResultToStepResult({
     step,
     result: request.context.scratch.realPathOf({
       path: request.context.path.join({ segments: [request.repo, LINKED_INSTALL] }),
@@ -634,7 +637,7 @@ const installedLocationOf = (request: {
   if (real.outcome === "failed") {
     return real;
   }
-  const installed = containedPathOf({
+  const installed = createContainedPath({
     context: request.context,
     repo: realRepo.value,
     path: real.value,
@@ -665,7 +668,7 @@ const folderAbove = (request: {
 
 type InstalledDependency = { readonly name: string; readonly version: string };
 
-const installedDependencyOf = (request: {
+const readInstalledDependency = (request: {
   readonly context: ProofContext;
   readonly besideInstall: string;
   readonly name: string;
@@ -727,7 +730,7 @@ const dependenciesBesideInstall = (request: {
       if (sofar.outcome === "failed") {
         return sofar;
       }
-      const installed = installedDependencyOf({
+      const installed = readInstalledDependency({
         context: request.context,
         besideInstall,
         name,
@@ -756,7 +759,7 @@ const dependenciesBesideInstall = (request: {
 const installedConsumer = (
   request: CaseRequest & { readonly repo: string },
 ): Result<null, ProofFailure> => {
-  const devDependencies = consumerDependenciesOf(request);
+  const devDependencies = createConsumerDependencies(request);
   if (devDependencies.outcome === "failed") {
     return devDependencies;
   }
@@ -780,7 +783,7 @@ const installedConsumer = (
           ],
         }),
       () =>
-        ranCommand({
+        runCommand({
           context,
           step: { kind: "install-tarball", consumer },
           command: "pnpm",
@@ -805,7 +808,7 @@ const provenCase = (request: CaseRequest): Result<null, ProofFailure> => {
   if (installed.outcome === "failed") {
     return installed;
   }
-  const location = installedLocationOf({ context, repo, consumer });
+  const location = readInstalledLocation({ context, repo, consumer });
   if (location.outcome === "failed") {
     return location;
   }
@@ -849,7 +852,7 @@ const TARBALL_OPTION = "--tarball";
 const GIVEN_TARBALL_FOLDER = "given-tarball";
 const GIVEN_TARBALL_NAME = `${packageFileStemOf({ packageName: TOOL_IDENTITY.packageName })}.tgz`;
 
-const unrecognisedArguments = (request: {
+const createArgumentsUnrecognised = (request: {
   readonly arguments: readonly string[];
 }): Result<TarballSource, ProofFailure> =>
   createStepFailure({
@@ -857,7 +860,7 @@ const unrecognisedArguments = (request: {
     fault: { kind: "arguments-unrecognised", option: TARBALL_OPTION },
   });
 
-const tarballSourceOf = (request: {
+const mapArgumentsToTarballSource = (request: {
   readonly path: PathPort;
   readonly arguments: readonly string[];
 }): Result<TarballSource, ProofFailure> => {
@@ -866,7 +869,7 @@ const tarballSourceOf = (request: {
   }
   const [option, given, ...rest] = request.arguments;
   if (option !== TARBALL_OPTION || given === undefined || rest.length > 0) {
-    return unrecognisedArguments(request);
+    return createArgumentsUnrecognised(request);
   }
   const resolved = request.path.resolve({ path: given });
   return resolved.outcome === "failed"
@@ -885,7 +888,7 @@ const copiedTarball = (request: {
   const copy = request.context.path.join({
     segments: [request.temporaryRoot, GIVEN_TARBALL_FOLDER, GIVEN_TARBALL_NAME],
   });
-  const copied = stepped({
+  const copied = mapDetailResultToStepResult({
     step: { kind: "copy-tarball", given: request.given },
     result: request.context.scratch.copyTree({
       from: request.given,
@@ -944,7 +947,7 @@ const provenWithin = async (request: {
   readonly settings: InstallSettings;
   readonly proofCases: readonly ProofCase[];
 }): Promise<Result<null, ProofFailure>> => {
-  const temporaryRoot = stepped({
+  const temporaryRoot = mapDetailResultToStepResult({
     step: { kind: "create-temporary-root" },
     result: request.context.scratch.createTemporaryDirectory({ prefix: TEMPORARY_PREFIX }),
   });
@@ -952,7 +955,7 @@ const provenWithin = async (request: {
     return temporaryRoot;
   }
   const proven = await provenWithTarball({ ...request, temporaryRoot: temporaryRoot.value });
-  const removed = stepped({
+  const removed = mapDetailResultToStepResult({
     step: { kind: "remove-temporary-root" },
     result: request.context.scratch.removeTree({ path: temporaryRoot.value }),
   });
@@ -960,11 +963,11 @@ const provenWithin = async (request: {
 };
 const FOLDERS_BETWEEN_PACKAGE_ROOT_AND_SCRIPT = 2;
 
-const packageRootOf = (request: {
+const mapModuleUrlToPackageRoot = (request: {
   readonly path: PathPort;
   readonly moduleUrl: string;
 }): Result<string, ProofFailure> => {
-  const entryPath = stepped({
+  const entryPath = mapDetailResultToStepResult({
     step: { kind: "locate-package-root" },
     result: request.path.fromFileUrl({ url: request.moduleUrl }),
   });
@@ -985,7 +988,7 @@ const PACKAGE_INSTALL_SETTINGS = "pnpm-workspace.yaml";
 const readPackageManifest = (request: {
   readonly context: ProofContext;
 }): Result<string, ProofFailure> =>
-  stepped({
+  mapDetailResultToStepResult({
     step: { kind: "read-file", file: PACKAGE_MANIFEST },
     result: request.context.reads.readPackageManifest({
       path: request.context.path.join({
@@ -997,7 +1000,7 @@ const readPackageManifest = (request: {
 const readInstallSettings = (request: {
   readonly context: ProofContext;
 }): Result<string, ProofFailure> =>
-  stepped({
+  mapDetailResultToStepResult({
     step: { kind: "read-file", file: PACKAGE_INSTALL_SETTINGS },
     result: request.context.reads.readInstallSettings({
       path: request.context.path.join({
@@ -1006,7 +1009,7 @@ const readInstallSettings = (request: {
     }),
   });
 
-const manifestStepped = <T>(request: {
+const mapManifestResultToStepResult = <T>(request: {
   readonly file: string;
   readonly result: Result<T, ManifestFault>;
 }): Result<T, ProofFailure> =>
@@ -1017,11 +1020,11 @@ const manifestStepped = <T>(request: {
       })
     : request.result;
 
-const installSettingsOf = (request: {
+const createInstallSettings = (request: {
   readonly context: ProofContext;
   readonly packageManifest: string;
 }): Result<InstallSettings, ProofFailure> => {
-  const packageManager = manifestStepped({
+  const packageManager = mapManifestResultToStepResult({
     file: PACKAGE_MANIFEST,
     result: readPackageManagerPin({ developmentManifest: request.packageManifest }),
   });
@@ -1032,14 +1035,14 @@ const installSettingsOf = (request: {
   if (workspaceSettings.outcome === "failed") {
     return workspaceSettings;
   }
-  const minimumReleaseAge = manifestStepped({
+  const minimumReleaseAge = mapManifestResultToStepResult({
     file: PACKAGE_INSTALL_SETTINGS,
-    result: minimumReleaseAgeOf({ workspaceSettings: workspaceSettings.value }),
+    result: readMinimumReleaseAge({ workspaceSettings: workspaceSettings.value }),
   });
   if (minimumReleaseAge.outcome === "failed") {
     return minimumReleaseAge;
   }
-  const dependencyPins = stepped({
+  const dependencyPins = mapDetailResultToStepResult({
     step: { kind: "settings-in", file: PACKAGE_MANIFEST },
     result: mapManifestToDependencyPins({ developmentManifest: request.packageManifest }),
   });
@@ -1065,7 +1068,7 @@ const proof = (request: {
   if (packageManifest.outcome === "failed") {
     return Promise.resolve(packageManifest);
   }
-  const settings = installSettingsOf({
+  const settings = createInstallSettings({
     context: request.context,
     packageManifest: packageManifest.value,
   });
@@ -1084,11 +1087,17 @@ const proof = (request: {
 export const proveInstall = (
   request: InstallProofRequest & { readonly reportPass: (pass: ProofPass) => void },
 ): Promise<Result<null, ProofFailure>> => {
-  const packageRoot = packageRootOf({ path: request.path, moduleUrl: request.moduleUrl });
+  const packageRoot = mapModuleUrlToPackageRoot({
+    path: request.path,
+    moduleUrl: request.moduleUrl,
+  });
   if (packageRoot.outcome === "failed") {
     return Promise.resolve(packageRoot);
   }
-  const source = tarballSourceOf({ path: request.path, arguments: request.process.arguments });
+  const source = mapArgumentsToTarballSource({
+    path: request.path,
+    arguments: request.process.arguments,
+  });
   if (source.outcome === "failed") {
     return Promise.resolve(source);
   }
@@ -1096,7 +1105,6 @@ export const proveInstall = (
     packer: request.packer,
     source: source.value,
     context: {
-      process: request.process,
       path: request.path,
       fileText: request.fileText,
       reads: request.reads,
