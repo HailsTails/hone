@@ -1,46 +1,37 @@
 import type { AuthoriseRequest } from "../../../application/ports/authorising.ts";
+import type { CommandLineFailure } from "../../../domain/command-line/command-line-failure.ts";
 import type { Why } from "../../../domain/records/why-chain.ts";
-import type { ArgumentProblem } from "../../../domain/report/argument-problem.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type OwnedName, ownedNameOf } from "../../../domain/rule-set/rule-set-identity.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { createArgumentsInvalid } from "./argument-problem.ts";
 import {
   AUTHORISE_OPTIONS,
   AUTHORISE_SUBCOMMAND,
   type AuthoriseOptionName,
 } from "./command-line.ts";
 
-export type AuthoriseArgumentsInvalid = {
-  readonly kind: "arguments-invalid";
-  readonly problem: ArgumentProblem;
-};
-
 export type OptionValues = ReadonlyMap<string, readonly string[]>;
 
-type Read<Value> = Result<Value, AuthoriseArgumentsInvalid>;
+type Read<Value> = Result<Value, CommandLineFailure>;
 
 type Reading = { readonly values: OptionValues };
 
-const invalid = (request: { readonly problem: ArgumentProblem }): Read<never> => ({
-  outcome: "failed",
-  error: { kind: "arguments-invalid", problem: request.problem },
-});
-
-const onceOf = (request: Reading & { readonly option: AuthoriseOptionName }): Read<string> => {
+const readOnce = (request: Reading & { readonly option: AuthoriseOptionName }): Read<string> => {
   const option = AUTHORISE_OPTIONS[request.option];
   const [only, ...rest] = request.values.get(option.name) ?? [];
   if (only === undefined) {
-    return invalid({
+    return createArgumentsInvalid({
       problem: { kind: "option-required", subcommand: AUTHORISE_SUBCOMMAND, option },
     });
   }
   return rest.length > 0
-    ? invalid({ problem: { kind: "option-repeated", option } })
+    ? createArgumentsInvalid({ problem: { kind: "option-repeated", option } })
     : { outcome: "ok", value: only };
 };
 
-const whysOf = (request: Reading): Read<readonly Why[]> => {
+const readWhys = (request: Reading): Read<readonly Why[]> => {
   const questions = request.values.get(AUTHORISE_OPTIONS.why.name) ?? [];
   const answers = request.values.get(AUTHORISE_OPTIONS.because.name) ?? [];
   const evidence = request.values.get(AUTHORISE_OPTIONS.evidence.name) ?? [];
@@ -54,7 +45,7 @@ const whysOf = (request: Reading): Read<readonly Why[]> => {
     answers.length !== questions.length ||
     evidence.length !== questions.length
   ) {
-    return invalid({ problem: { kind: "whys-unpaired" } });
+    return createArgumentsInvalid({ problem: { kind: "whys-unpaired" } });
   }
   return { outcome: "ok", value: whys };
 };
@@ -65,7 +56,7 @@ const readOptional = (request: Reading & { readonly option: keyof Specified }): 
   const option = AUTHORISE_OPTIONS[request.option];
   const [only, ...rest] = request.values.get(option.name) ?? [];
   if (rest.length > 0) {
-    return invalid({ problem: { kind: "option-repeated", option } });
+    return createArgumentsInvalid({ problem: { kind: "option-repeated", option } });
   }
   return { outcome: "ok", value: only === undefined ? {} : { [request.option]: only } };
 };
@@ -75,16 +66,16 @@ const readFlaggedNames = (request: Reading): Pick<AuthoriseRequest, "flaggedName
   return first === undefined ? {} : { flaggedNames: [first, ...rest] };
 };
 
-const fileOf = (request: Reading): Read<RepoPath> => {
-  const given = onceOf({ ...request, option: "file" });
+const readFilePath = (request: Reading): Read<RepoPath> => {
+  const given = readOnce({ ...request, option: "file" });
   if (given.outcome === "failed") {
     return given;
   }
   const file = repoPathSchema.safeParse(given.value);
   return file.success
     ? { outcome: "ok", value: file.data }
-    : invalid({
-        problem: { kind: "path-invalid", option: AUTHORISE_OPTIONS.file, given: given.value },
+    : createArgumentsInvalid({
+        problem: { kind: "file-invalid", given: given.value },
       });
 };
 
@@ -92,22 +83,22 @@ type Site = Pick<AuthoriseRequest, "answers" | "case" | "owes" | "owner">;
 
 type Root = Pick<AuthoriseRequest, "rootCause" | "rootEvidence" | "readback">;
 
-const answersOf = (request: Reading): Read<OwnedName> => {
-  const given = onceOf({ ...request, option: "answers" });
+const readAnswers = (request: Reading): Read<OwnedName> => {
+  const given = readOnce({ ...request, option: "answers" });
   if (given.outcome === "failed") {
     return given;
   }
   const owned = ownedNameOf({ text: given.value });
   return owned === "not-an-owned-name"
-    ? invalid({ problem: { kind: "answers-unowned", given: given.value } })
+    ? createArgumentsInvalid({ problem: { kind: "answers-unowned", given: given.value } })
     : { outcome: "ok", value: owned };
 };
 
-const siteOf = (request: Reading): Read<Site> => {
-  const answers = answersOf(request);
-  const caseName = onceOf({ ...request, option: "case" });
-  const owes = onceOf({ ...request, option: "owes" });
-  const owner = onceOf({ ...request, option: "owner" });
+const readSite = (request: Reading): Read<Site> => {
+  const answers = readAnswers(request);
+  const caseName = readOnce({ ...request, option: "case" });
+  const owes = readOnce({ ...request, option: "owes" });
+  const owner = readOnce({ ...request, option: "owner" });
   if (answers.outcome === "failed") {
     return answers;
   }
@@ -130,10 +121,10 @@ const siteOf = (request: Reading): Read<Site> => {
       };
 };
 
-const rootOf = (request: Reading): Read<Root> => {
-  const rootCause = onceOf({ ...request, option: "rootCause" });
-  const rootEvidence = onceOf({ ...request, option: "rootEvidence" });
-  const readback = onceOf({ ...request, option: "readback" });
+const readRoot = (request: Reading): Read<Root> => {
+  const rootCause = readOnce({ ...request, option: "rootCause" });
+  const rootEvidence = readOnce({ ...request, option: "rootEvidence" });
+  const readback = readOnce({ ...request, option: "readback" });
   if (rootCause.outcome === "failed") {
     return rootCause;
   }
@@ -152,14 +143,14 @@ const rootOf = (request: Reading): Read<Root> => {
       };
 };
 
-export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => {
-  const site = siteOf(request);
-  const file = fileOf(request);
+export const readAuthoriseRequest = (request: Reading): Read<AuthoriseRequest> => {
+  const site = readSite(request);
+  const file = readFilePath(request);
   const outsideParty = readOptional({ ...request, option: "outsideParty" });
   const targetType = readOptional({ ...request, option: "targetType" });
   const pattern = readOptional({ ...request, option: "pattern" });
-  const root = rootOf(request);
-  const whys = whysOf(request);
+  const root = readRoot(request);
+  const whys = readWhys(request);
   if (site.outcome === "failed") {
     return site;
   }

@@ -30,4 +30,5 @@ export type ArgumentProblem =
   | { readonly kind: "pre-push-with-base-revision" }
   | { readonly kind: "pre-push-outside-hook" }
   | { readonly kind: "whys-unpaired" }
+  | { readonly kind: "file-invalid"; readonly given: string }
   | { readonly kind: "answers-unowned"; readonly given: string };

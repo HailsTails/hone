@@ -77,6 +77,8 @@ export const mapArgumentProblemToText = (request: {
       return `run ${COMMAND} check ${PRE_PUSH_OPTION.name} from the Git pre-push hook, which gives it the pushed refs`;
     case "whys-unpaired":
       return `${COMMAND} ${AUTHORISE_SUBCOMMAND} needs ${AUTHORISE_OPTIONS.why.name}, ${AUTHORISE_OPTIONS.because.name} and ${AUTHORISE_OPTIONS.evidence.name} the same number of times, one of each for every why`;
+    case "file-invalid":
+      return `${COMMAND} ${AUTHORISE_SUBCOMMAND} takes one file inside the repository, written relative to it, for ${AUTHORISE_OPTIONS.file.name}, not ${JSON.stringify(problem.given)}`;
     case "answers-unowned":
       return `${COMMAND} ${AUTHORISE_SUBCOMMAND} takes a symptom or check address for ${AUTHORISE_OPTIONS.answers.name}, after its rule set and a slash when a team's rule set holds it, not ${JSON.stringify(problem.given)}`;
   }
