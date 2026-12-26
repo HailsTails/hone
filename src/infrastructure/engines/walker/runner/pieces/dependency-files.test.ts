@@ -107,6 +107,34 @@ describe("locatedPackageManifestOf", () => {
     });
   });
 
+  it.each([
+    { source: '{"private": null}', fieldValue: null },
+    { source: '{"private": true}', fieldValue: true },
+    { source: '{"private": false}', fieldValue: false },
+    { source: '{"private": 7}', fieldValue: 7 },
+    { source: '{"private": ["a"]}', fieldValue: undefined },
+  ])("gives the field in $source its value and names only its key", ({ source, fieldValue }) => {
+    const manifest = locatedPackageManifestOf({
+      file: repoPathSchema.parse("package.json"),
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+
+    expect(manifest).toEqual({
+      outcome: "ok",
+      value: new Map([
+        [
+          "private",
+          {
+            value: fieldValue,
+            anchor: { line: 1, column: 1 },
+            snippet: '"private"',
+            fields: new Map(),
+          },
+        ],
+      ]),
+    });
+  });
+
   it("uses the last value and anchor when a property is repeated", () => {
     const source =
       '{\n  "packageManager": "pnpm@1.2.3",\n  "packageManager": /* latest */ "pnpm@2"\n}';

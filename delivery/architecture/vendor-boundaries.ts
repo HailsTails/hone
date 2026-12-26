@@ -9,12 +9,11 @@ import {
   ZOD_IMPORT,
 } from "./import-allowances.ts";
 import type { ImportBoundary } from "./import-confinement.ts";
+import { CONSUMER_PROOF, EVERY_FILE, SOURCE_FILES } from "./repository-areas.ts";
 
 const TEST_FILE = /\.test\.[^/]+$/;
 
 const PLACED_TEST_FILE = /^(?:(?:src|rules|delivery)\/.*)?[^/]*\.test\.[^/]+$/;
-
-const CONSUMER_PROOF = /^delivery\/install-proof\/consumer-proof\//;
 
 const MECHANISM = /^src\/infrastructure\/engines\/(?:walker|eslint\/[^/]+)\//;
 
@@ -31,7 +30,7 @@ const BUNDLER_PORT = /^delivery\/packaging\/building\/esbuild-bundler-port\.ts$/
 const TYPESCRIPT_PARSE =
   /^src\/infrastructure\/engines\/walker\/runner\/toolchain\/typescript-parse\.ts$/;
 
-const JSONC_PARSE = /^src\/infrastructure\/content-files\/jsonc-parse\.ts$/;
+const JSONC_PARSE = /^src\/infrastructure\/kernel\/jsonc-parse\.ts$/;
 
 const WALKER_DEPENDENCY_FILES =
   /^src\/infrastructure\/engines\/walker\/runner\/pieces\/dependency-files\.ts$/;
@@ -72,7 +71,7 @@ const PROBE_ESLINT_PIECE =
 export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
   {
     name: "core",
-    holds: [/^src\//],
+    holds: [SOURCE_FILES],
     leavesOut: [
       TEST_FILE,
       /^src\/(?:walker|eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing)\.ts$/,
@@ -90,7 +89,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
   },
   {
     name: "outside mechanisms",
-    holds: [/^/],
+    holds: [EVERY_FILE],
     leavesOut: [
       PLACED_TEST_FILE,
       CONSUMER_PROOF,

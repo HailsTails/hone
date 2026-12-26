@@ -10,9 +10,9 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
-import type { JsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
-import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { JsoncParsePort } from "../../../../kernel/jsonc-parse.ts";
+import { createDefaultJsoncParsePort } from "../../../../kernel/jsonc-parse.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type {
   WalkerFile,

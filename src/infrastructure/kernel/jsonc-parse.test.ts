@@ -86,25 +86,65 @@ describe("createDefaultJsoncParsePort", () => {
 });
 
 describe("createDefaultJsoncTreePort", () => {
-  it("keeps the offsets of property names and values in a parsed document", () => {
-    const parsed = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({
-      source: '{"tool": "1.2"}',
-    });
+  it("gives each property its name, the name's span and its value's span", () => {
+    const source = '{"tool": "1.2"}';
 
-    expect(parsed).toMatchObject({
+    const parsed = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: {
-        type: "object",
-        children: [
+        kind: "object",
+        span: { offset: 0, length: 15 },
+        properties: [
           {
-            type: "property",
-            children: [
-              { type: "string", offset: 1, value: "tool" },
-              { type: "string", offset: 9, value: "1.2" },
-            ],
+            key: "tool",
+            keySpan: { offset: 1, length: 6 },
+            value: { kind: "string", span: { offset: 9, length: 5 }, value: "1.2" },
           },
         ],
       },
+    });
+  });
+
+  it.each([
+    {
+      name: "an array of numbers",
+      source: "[1, 2]",
+      tree: {
+        kind: "array",
+        span: { offset: 0, length: 6 },
+        elements: [
+          { kind: "number", span: { offset: 1, length: 1 }, value: 1 },
+          { kind: "number", span: { offset: 4, length: 1 }, value: 2 },
+        ],
+      },
+    },
+    {
+      name: "true",
+      source: "true",
+      tree: { kind: "true", span: { offset: 0, length: 4 } },
+    },
+    {
+      name: "false",
+      source: "false",
+      tree: { kind: "false", span: { offset: 0, length: 5 } },
+    },
+    { name: "null", source: "null", tree: { kind: "null", span: { offset: 0, length: 4 } } },
+  ])("gives $name its own tree", ({ source, tree }) => {
+    const parsed = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source });
+
+    expect(parsed).toEqual({ outcome: "ok", value: tree });
+  });
+
+  it("refuses a property with no value as a parse error", () => {
+    const source = '{"name"}';
+
+    const parsed = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source });
+
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: { detail: "JSONC parse error 5 at offset 7 (length 1)" },
     });
   });
 
@@ -114,14 +154,24 @@ describe("createDefaultJsoncTreePort", () => {
     const refused = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source });
     const allowed = createDefaultJsoncTreePort({ trailingCommas: "allowed" }).parse({ source });
 
-    expect({ refused, allowed }).toMatchObject({
+    expect({ refused, allowed }).toEqual({
       refused: {
         outcome: "failed",
-        error: { detail: expect.stringContaining("JSONC parse error") },
+        error: { detail: "JSONC parse error 3 at offset 15 (length 1)" },
       },
       allowed: {
         outcome: "ok",
-        value: { type: "object", children: [{ type: "property", offset: 1 }] },
+        value: {
+          kind: "object",
+          span: { offset: 0, length: 16 },
+          properties: [
+            {
+              key: "tool",
+              keySpan: { offset: 1, length: 6 },
+              value: { kind: "string", span: { offset: 9, length: 5 }, value: "1.2" },
+            },
+          ],
+        },
       },
     });
   });
