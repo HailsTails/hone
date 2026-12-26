@@ -1,0 +1,6 @@
+{
+  "findingSpecifics": ["pattern"],
+  "flagsBeyondTheSymptom": "the same pattern written for unrelated decisions, such as a short `/\\s+/g` used for two different jobs.",
+  "misses": "a pattern built with `new RegExp(...)` or from a string, patterns that differ only in how they are written but match the same text, and a copy written twice in one file.",
+  "settingsTracedTo": "none."
+}

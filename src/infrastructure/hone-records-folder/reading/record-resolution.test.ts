@@ -974,6 +974,68 @@ describe("createRecord, authorised locations", () => {
     });
   });
 
+  it("reads the pattern an authorised location states on a symptom that binds it, at a check that reports it", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, authorisedFile] = paths.value;
+    const claimedType: Symptom = {
+      ...CLAIMED_TYPE,
+      correctUses: [
+        {
+          situation: "an outside contract forces the type",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["pattern"],
+        },
+      ],
+    };
+    const castCheck: Check = {
+      ...CAST_CHECK,
+      findingSpecifics: ["pattern"],
+    };
+    const cases = [GIVES_A_VALUE_ITS_TYPE];
+    const catalogue = { ...NO_ITEMS, symptoms: [claimedType], checks: [castCheck], cases };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const resolved = createRecord({
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, pattern: "/^\\d+$/u" },
+    });
+
+    expect(resolved).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "authorised-location",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+        },
+        file: "src/adapters/stripe-webhook.ts",
+        holding: {
+          binding: { pattern: "/^\\d+$/u" },
+          held: "stated",
+          owing: {
+            matches: "the-catalogue",
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+          },
+          whyChain: WHY_CHAIN,
+        },
+      },
+    });
+  });
+
   it("refuses an authorised location whose flaggedNames list is empty", () => {
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,

@@ -551,6 +551,51 @@ describe("runConformOnCheck", () => {
     });
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
+
+  it("lints no case and refuses, naming the case, when a case brings files alongside", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    const otherFile = createRepoPath("cases/other.ts");
+    assert(classFile.outcome === "ok");
+    assert(otherFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+    const load = vi.fn<ModuleLoaderPort["load"]>();
+
+    const verdicts = await runConformOnCheck({
+      binding: createAcmePieceBinding({
+        address: "authored-class-or-this#class-declaration",
+        ruleSetName: acmeRuleSet.value,
+        edition: firstEdition.value,
+        settings: { pluginModule: "plugin.mjs", rule: "no-class-authoring" },
+      }),
+      cases: [
+        {
+          ...CLASS_CASE,
+          fileName: classFile.value,
+          alongside: [{ fileName: otherFile.value, source: "class B {}\n" }],
+        },
+      ],
+      path: POSIX_PATH,
+      modules: { load },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: [{ kind: "case-alongside-unsupported", caseName: "class" }],
+    });
+    expect(load).not.toHaveBeenCalled();
+    expect(lintSourceCases).not.toHaveBeenCalled();
+  });
 });
 
 describe("runConformOnChecks", () => {

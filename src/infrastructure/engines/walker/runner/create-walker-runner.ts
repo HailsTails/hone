@@ -9,7 +9,7 @@ import { gatheredOutcomes } from "../../../../domain/gathered-outcomes.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
-import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
+import type { AlongsideFile, SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
 import {
@@ -303,22 +303,26 @@ const runOverRepository = (request: {
   });
 };
 
-const caseFile = (request: { readonly sourceCase: SourceCase }): WalkerFile => ({
-  file: request.sourceCase.fileName,
-  readText: () => ({ outcome: "ok", value: request.sourceCase.source }),
-});
+const mapCaseToFiles = (request: {
+  readonly sourceCase: SourceCase;
+}): readonly [AlongsideFile, ...AlongsideFile[]] => [
+  { fileName: request.sourceCase.fileName, source: request.sourceCase.source },
+  ...(request.sourceCase.alongside ?? []),
+];
 
 const createCaseVerdicts = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly sourceCase: SourceCase;
 }): Promise<Outcome<readonly CheckCaseVerdict[]>> => {
+  const caseFiles = mapCaseToFiles(request);
+  const names: ReadonlySet<string> = new Set(caseFiles.map(({ fileName }) => fileName));
   const repository: WalkerRepository = {
-    files: [request.sourceCase.fileName],
-    readPresence: ({ file }) => (file === request.sourceCase.fileName ? "present" : "absent"),
+    files: caseFiles.map(({ fileName }) => fileName),
+    readPresence: ({ file }) => (names.has(file) ? "present" : "absent"),
     disk: textsDisk({
       root: CASE_ROOT,
-      texts: { [request.sourceCase.fileName]: request.sourceCase.source },
+      texts: Object.fromEntries(caseFiles.map(({ fileName, source }) => [fileName, source])),
     }),
     testFiles: DEFAULT_TEST_FILES,
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
@@ -339,7 +343,10 @@ const createCaseVerdicts = (request: {
       ports: request.ports,
       prepared: prepared.value,
       bindings: request.bindings,
-      files: [caseFile(request)],
+      files: caseFiles.map(({ fileName, source }): WalkerFile => ({
+        file: fileName,
+        readText: () => ({ outcome: "ok", value: source }),
+      })),
     });
     if (report.outcome === "failed") return report;
     return {
@@ -350,7 +357,9 @@ const createCaseVerdicts = (request: {
         flaggedLines: [
           ...new Set(
             report.value.hits
-              .filter(({ check }) => check === address)
+              .filter(
+                ({ check, file }) => check === address && file === request.sourceCase.fileName,
+              )
               .map(({ anchor }) => anchor.line),
           ),
         ],

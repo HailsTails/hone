@@ -15,6 +15,12 @@ export type CheckHit = CheckMeasurement & {
   readonly snippet: string;
   readonly remedy?: Remedy;
   readonly specifics?: ReportedSpecifics;
+  readonly alsoWrittenIn?: OtherWriters;
+};
+
+export type OtherWriters = {
+  readonly files: readonly [RepoPath, ...RepoPath[]];
+  readonly more: number;
 };
 
 type DirectiveExtents = readonly ["lines", "to-end-of-file"];

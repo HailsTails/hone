@@ -12,6 +12,7 @@ export type AuthoriseOptionName =
   | "outsideParty"
   | "targetType"
   | "flaggedName"
+  | "pattern"
   | "case"
   | "owes"
   | "why"
@@ -29,6 +30,7 @@ export const AUTHORISE_OPTIONS: Readonly<Record<AuthoriseOptionName, string>> = 
   outsideParty: "--outside-party",
   targetType: "--target-type",
   flaggedName: "--flagged-name",
+  pattern: "--pattern",
   case: "--case",
   owes: "--owes",
   why: "--why",
@@ -90,7 +92,7 @@ const whysOf = (request: Reading): Read<readonly Why[]> => {
   return { outcome: "ok", value: whys };
 };
 
-type Specified = Pick<AuthoriseRequest, "outsideParty" | "targetType">;
+type Specified = Pick<AuthoriseRequest, "outsideParty" | "targetType" | "pattern">;
 
 const readOptional = (request: Reading & { readonly option: keyof Specified }): Read<Specified> => {
   const name = AUTHORISE_OPTIONS[request.option];
@@ -190,6 +192,7 @@ export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => 
   const file = fileOf(request);
   const outsideParty = readOptional({ ...request, option: "outsideParty" });
   const targetType = readOptional({ ...request, option: "targetType" });
+  const pattern = readOptional({ ...request, option: "pattern" });
   const root = rootOf(request);
   const whys = whysOf(request);
   if (site.outcome === "failed") {
@@ -204,6 +207,9 @@ export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => 
   if (targetType.outcome === "failed") {
     return targetType;
   }
+  if (pattern.outcome === "failed") {
+    return pattern;
+  }
   if (root.outcome === "failed") {
     return root;
   }
@@ -216,6 +222,7 @@ export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => 
           ...root.value,
           ...outsideParty.value,
           ...targetType.value,
+          ...pattern.value,
           ...readFlaggedNames(request),
           file: file.value,
           whys: whys.value,

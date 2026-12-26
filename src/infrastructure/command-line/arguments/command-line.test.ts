@@ -116,6 +116,19 @@ describe("COMMANDS", () => {
     );
   });
 
+  it("gives authorise --pattern once when given", () => {
+    const options = AUTHORISE_COMMAND_OPTIONS;
+
+    expect(options).toContainEqual({
+      name: "--pattern",
+      takes: "value",
+      summary: expect.stringMatching(/\S/),
+      need: "optional",
+      occurrence: "once",
+      value: "<pattern>",
+    });
+  });
+
   it("gives authorise --flagged-name as often as there are names", () => {
     const options = AUTHORISE_COMMAND_OPTIONS;
 
