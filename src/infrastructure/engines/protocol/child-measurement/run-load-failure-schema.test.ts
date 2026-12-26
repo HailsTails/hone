@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
-import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
 import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
@@ -400,7 +399,7 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
         {
           kind: "field-refused",
           path: ["answers", 0, "check"],
-          refusal: { kind: "not-a-check-address" },
+          refusal: { kind: "text-misformed", form: "check-address" },
         },
       ],
     },
@@ -422,72 +421,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     const parsed = runLoadFailureSchema.safeParse(failure);
 
     expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it.each(FIELD_TYPES)("reads back a field that must be of type %s", (type) => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "file-malformed",
-        path: "/repo/rules/version-one-names.json",
-        detail: {
-          kind: "version-one-names",
-          faults: [
-            { kind: "field-refused", path: ["clauses", 0], refusal: { kind: "wrong-type", type } },
-          ],
-        },
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it.each([
-    { kind: "text-too-short", minimum: 7 },
-    { kind: "list-too-short", minimum: 7 },
-    { kind: "value-not-allowed", allowed: [1, "none-yet"] },
-  ])("reads a field refused as $kind back with what it should hold", (refusal) => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "file-malformed",
-        path: "/repo/rules/version-one-names.json",
-        detail: {
-          kind: "version-one-names",
-          faults: [{ kind: "field-refused", path: ["clauses", 0], refusal }],
-        },
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("refuses a field that must be of a type Hone doesn't name", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "file-malformed",
-        path: "/repo/rules/version-one-names.json",
-        detail: {
-          kind: "version-one-names",
-          faults: [
-            {
-              kind: "field-refused",
-              path: ["clauses", 0],
-              refusal: { kind: "wrong-type", type: "tuple" },
-            },
-          ],
-        },
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed.success).toBe(false);
   });
 
   it("reads an unreadable catalogue back with the failure of the file behind it", () => {
@@ -667,7 +600,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
           {
             kind: "document-refused",
             file: "hone-records/debt/claimed-type.json",
-            issues: [{ path: ["records", 0, "file"], message: "Required" }],
+            fields: [
+              { kind: "field-refused", path: ["records", 0, "file"], refusal: { kind: "missing" } },
+            ],
           },
         ],
       },

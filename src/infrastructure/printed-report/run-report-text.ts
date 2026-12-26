@@ -41,7 +41,7 @@ import {
   mapPaidToLine,
   mapStaleToLine,
 } from "./records/debt-lines.ts";
-import { carriedLine, mapRecordNoteToLine, refusedLines } from "./records/record-lines.ts";
+import { carriedLine, mapRecordNoteToLine, mapRefusedToLines } from "./records/record-lines.ts";
 import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
 import {
   createAssessmentLine,
@@ -133,7 +133,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   misnamed: (request) => request.report.misnamed.map((misnamed) => misnamedLine({ misnamed })),
   paid: (request) =>
     request.report.paid.map((paid) => mapPaidToLine({ paid, pruneCommand: request.pruneCommand })),
-  refused: (request) => request.report.refused.flatMap((refused) => refusedLines({ refused })),
+  refused: (request) => request.report.refused.flatMap((refused) => mapRefusedToLines({ refused })),
   unmeasured: (request) =>
     request.report.unmeasured.map((unmeasured) =>
       createUnmeasuredLine({

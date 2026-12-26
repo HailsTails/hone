@@ -9,11 +9,11 @@ const RECORDED_REACH = new RegExp(
   `^${CATALOGUE_NAME}(?:${CHECK_ADDRESS_SEPARATOR}${CATALOGUE_NAME})?$`,
 );
 
-export const recordedReachOf = (request: {
+export const mapTextToRecordedReach = (request: {
   readonly text: string;
-}): RecordedReach | "not-a-recorded-reach" => {
+}): RecordedReach | undefined => {
   if (!RECORDED_REACH.test(request.text)) {
-    return "not-a-recorded-reach";
+    return undefined;
   }
   const mark = request.text.indexOf(CHECK_ADDRESS_SEPARATOR);
   return mark === -1
