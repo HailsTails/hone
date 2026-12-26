@@ -23,9 +23,9 @@ import {
   type VersionOneNames,
   mapDocumentToVersionOneNames,
 } from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
-import { mapLoadFailureToText } from "../../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { casesPageOf } from "./cases-page.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
+import type { CataloguePageFailure } from "./catalogue-page-failure.ts";
 import type { CataloguePage, ItemPathPort, Rendered } from "./catalogue-page.ts";
 import { addressedCheckOf, checksPageOf } from "./checks-page.ts";
 import { principlesPageOf } from "./principles-page.ts";
@@ -41,19 +41,16 @@ const RULES_FOLDER = "rules/";
 
 const NAMES_PATH = VERSION_ONE_NAMES_SEGMENTS.join("/");
 
-const mapRefusalToError = (request: ItemFileRefusal): string =>
-  mapLoadFailureToText({
-    failure: {
-      kind: "file-malformed",
-      path: `${RULES_FOLDER}${request.path}`,
-      detail: request.detail,
-    },
-  });
+const mapRefusalToFailure = (request: ItemFileRefusal): CataloguePageFailure => ({
+  kind: "item-file-refused",
+  path: `${RULES_FOLDER}${request.path}`,
+  detail: request.detail,
+});
 
-const mapPlacedItemRefusalToError = (request: PlacedItemRefusal): string =>
+const mapPlacedItemRefusalToFailure = (request: PlacedItemRefusal): CataloguePageFailure =>
   request.kind === "facts-in-page"
-    ? `${RULES_FOLDER}${request.path} holds its facts in a fenced json block; move them into the .json file beside it`
-    : mapRefusalToError(request);
+    ? { kind: "facts-in-page", path: `${RULES_FOLDER}${request.path}` }
+    : mapRefusalToFailure(request);
 
 const readSourceText = (request: {
   readonly texts: ReadonlyMap<string, string>;
@@ -61,7 +58,10 @@ const readSourceText = (request: {
 }): Rendered<string> => {
   const text = request.texts.get(request.path);
   return text === undefined
-    ? { outcome: "failed", error: `${RULES_FOLDER}${request.path} is not among the files` }
+    ? {
+        outcome: "failed",
+        error: { kind: "source-missing", path: `${RULES_FOLDER}${request.path}` },
+      }
     : { outcome: "ok", value: text };
 };
 
@@ -93,7 +93,7 @@ const readCataloguePageItem = (request: {
   }
   const prosedItem = createPlacedItem({ files, page: page.value, facts: facts.value });
   return prosedItem.outcome === "failed"
-    ? { outcome: "failed", error: mapPlacedItemRefusalToError(prosedItem.error) }
+    ? { outcome: "failed", error: mapPlacedItemRefusalToFailure(prosedItem.error) }
     : { outcome: "ok", value: { ...prosedItem.value, path: files.page } };
 };
 
@@ -109,7 +109,7 @@ const readCataloguePageItems = (request: {
     paths: [...texts.keys()].toSorted((left, right) => compareCodeUnits({ left, right })),
   });
   if (paired.outcome === "failed") {
-    return { outcome: "failed", error: mapRefusalToError(paired.error) };
+    return { outcome: "failed", error: mapRefusalToFailure(paired.error) };
   }
   const read = paired.value.map((files) => readCataloguePageItem({ texts, files }));
   const failure = read.find((each) => each.outcome === "failed");
@@ -123,24 +123,25 @@ const readVersionOneNames = (request: {
 }): Rendered<VersionOneNames> => {
   const file = request.files.find((each) => each.path === NAMES_PATH);
   if (file === undefined) {
-    return { outcome: "failed", error: `${NAMES_PATH} is not among the files` };
+    return { outcome: "failed", error: { kind: "source-missing", path: NAMES_PATH } };
   }
   const document = mapTextToJson({ text: file.text });
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
-      error: mapLoadFailureToText({
+      error: {
+        kind: "catalogue-unloaded",
         failure: { kind: "file-malformed", path: NAMES_PATH, detail: document.error },
-      }),
+      },
     };
   }
   const names = mapDocumentToVersionOneNames({ document: document.value, path: NAMES_PATH });
   return names.outcome === "failed"
-    ? { outcome: "failed", error: mapLoadFailureToText({ failure: names.error }) }
+    ? { outcome: "failed", error: { kind: "catalogue-unloaded", failure: names.error } }
     : names;
 };
 
-const bindingsOf = (request: {
+const readCheckBindings = (request: {
   readonly file: CatalogueFile;
   readonly engineBindings: EngineBindingsRepository;
 }): Rendered<EngineBindings> => {
@@ -148,7 +149,7 @@ const bindingsOf = (request: {
     checks: request.file.checks.map(addressedCheckOf),
   });
   return bindings.outcome === "failed"
-    ? { outcome: "failed", error: mapLoadFailureToText({ failure: bindings.error }) }
+    ? { outcome: "failed", error: { kind: "catalogue-unloaded", failure: bindings.error } }
     : bindings;
 };
 
@@ -168,7 +169,7 @@ export const createCataloguePages = (request: {
   }
   const sights = request.clauses.read({ names: names.value });
   if (sights.outcome === "failed") {
-    return { outcome: "failed", error: mapLoadFailureToText({ failure: sights.error }) };
+    return { outcome: "failed", error: { kind: "catalogue-unloaded", failure: sights.error } };
   }
   const placed = items.value.map((each) => each.placed);
   const checkForms = readFormsOfCheckItems({
@@ -176,7 +177,7 @@ export const createCataloguePages = (request: {
     readCheckForms: request.clauses.readCheckForms,
   });
   if (checkForms.outcome === "failed") {
-    return { outcome: "failed", error: mapLoadFailureToText({ failure: checkForms.error }) };
+    return { outcome: "failed", error: { kind: "catalogue-unloaded", failure: checkForms.error } };
   }
   const file = createCatalogueFile({
     items: placed,
@@ -190,10 +191,10 @@ export const createCataloguePages = (request: {
   if (file.outcome === "failed") {
     return {
       outcome: "failed",
-      error: mapRefusalToError({ path: "", detail: { kind: "item", fault: file.error } }),
+      error: mapRefusalToFailure({ path: "", detail: { kind: "item", fault: file.error } }),
     };
   }
-  const bindings = bindingsOf({ file: file.value, engineBindings: request.engineBindings });
+  const bindings = readCheckBindings({ file: file.value, engineBindings: request.engineBindings });
   if (bindings.outcome === "failed") {
     return bindings;
   }
