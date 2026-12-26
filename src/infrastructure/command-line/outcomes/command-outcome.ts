@@ -17,16 +17,11 @@ export const loadFailureOutcome = (request: { readonly failure: LoadFailure }): 
 });
 
 export const projectCommandOutcome = (request: {
-  readonly result: Result<readonly ProjectionWrite[], LoadFailure>;
-}): CommandOutcome => {
-  if (request.result.outcome === "failed") {
-    return loadFailureOutcome({ failure: request.result.error });
-  }
-  return {
-    code: 0,
-    text: request.result.value.map((write) => `${write.path} ${write.effect}\n`).join(""),
-  };
-};
+  readonly writes: readonly ProjectionWrite[];
+}): CommandOutcome => ({
+  code: 0,
+  text: request.writes.map((write) => `${write.path} ${write.effect}\n`).join(""),
+});
 
 export const versionCommandOutcome = (request: {
   readonly result: Result<string, LoadFailure>;

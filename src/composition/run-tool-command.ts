@@ -98,6 +98,7 @@ export const createToolSubcommands = (ports: ToolPorts): Subcommands => ({
     versionTwo: createNotReadyCommand({
       command: "split-records",
       settingsFile: ports.settingsFile,
+      ports,
     }),
   }),
   upgrade: settingsRequiringCommandOf({

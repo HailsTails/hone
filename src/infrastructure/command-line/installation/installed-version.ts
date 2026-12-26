@@ -8,7 +8,7 @@ import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";
 import { UNLINKED } from "./package-link.ts";
-import { mapFailureToShownFailure } from "./shown-path.ts";
+import { mapFailureToShown } from "./shown-failure.ts";
 
 const PACKAGE_MANIFEST = "package.json";
 
@@ -66,7 +66,7 @@ export const installedVersionOf = (request: {
   return version.outcome === "failed"
     ? {
         outcome: "failed",
-        error: mapFailureToShownFailure({
+        error: mapFailureToShown({
           failure: version.error,
           path: request.path,
           repoRoot: undefined,
