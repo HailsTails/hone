@@ -19,6 +19,10 @@ import {
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import {
+  type CheckFormsFault,
+  createCheckForms,
+} from "../../../domain/language-layer/check-forms.ts";
+import {
   createUnowedPointFault,
   findOwedPoint,
   type OwedPoint,
@@ -166,6 +170,7 @@ export const checkWireSchema = z.strictObject({
   name: catalogueNameSchema,
   clause: clauseAddressSchema.optional(),
   forms: z.array(textSchema).optional(),
+  fixes: z.record(z.string(), textSchema).optional(),
   findingSpecifics: specificsSchema.optional(),
   flagsBeyondTheSymptom: textSchema.optional(),
   misses: textSchema.optional(),
@@ -770,19 +775,46 @@ const createCheckPage = (request: {
   readonly name: string;
 }): string => `${request.symptom.name}/${request.name}${ITEM_PAGE_EXTENSION}`;
 
+const mapCheckFormsFaultToText = (request: {
+  readonly fault: CheckFormsFault;
+  readonly check: string;
+}): string =>
+  request.fault.kind === "form-without-a-fix"
+    ? `${request.check} has no fix for its form ${request.fault.form}`
+    : `${request.check} has a fix for ${request.fault.form}, which none of its pieces reports`;
+
+const createCheckContent = (request: {
+  readonly wire: CheckWire;
+  readonly symptom: SymptomAddress;
+}): Resolution<CheckContent> => {
+  const forms = createCheckForms({
+    forms: request.wire.forms ?? [],
+    fixes: request.wire.fixes ?? {},
+  });
+  const check = mapCheckToAddressText({
+    check: { name: request.wire.name, symptom: request.symptom },
+  });
+  return forms.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: forms.error.map((fault) => mapCheckFormsFaultToText({ fault, check })),
+      }
+    : resolved({
+        name: request.wire.name,
+        symptom: request.symptom,
+        page: createCheckPage({ symptom: request.symptom, name: request.wire.name }),
+        forms: forms.value,
+        findingSpecifics: request.wire.findingSpecifics ?? [],
+      });
+};
+
 const createSightedCheck = (request: {
   readonly wire: CheckWire;
   readonly symptom: SymptomAddress;
   readonly clause: CataloguedClause;
 }): Resolution<CheckContent> =>
   sightedNamesOf({ clause: request.clause }).includes(request.symptom.name)
-    ? resolved({
-        name: request.wire.name,
-        symptom: request.symptom,
-        page: createCheckPage({ symptom: request.symptom, name: request.wire.name }),
-        forms: request.wire.forms ?? [],
-        findingSpecifics: request.wire.findingSpecifics ?? [],
-      })
+    ? createCheckContent(request)
     : {
         outcome: "failed",
         error: [
@@ -790,7 +822,9 @@ const createSightedCheck = (request: {
         ],
       };
 
-const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<CheckContent> => {
+const mapCheckWireToContent = (
+  request: Checking & { readonly wire: CheckWire },
+): Resolution<CheckContent> => {
   const { wire } = request;
   const symptom = mapped({
     resolution: heldEntryNamed({
@@ -803,13 +837,7 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
   if (wire.clause === undefined) {
     return symptom.outcome === "failed"
       ? symptom
-      : resolved({
-          name: wire.name,
-          symptom: symptom.value,
-          page: createCheckPage({ symptom: symptom.value, name: wire.name }),
-          forms: wire.forms ?? [],
-          findingSpecifics: wire.findingSpecifics ?? [],
-        });
+      : createCheckContent({ wire, symptom: symptom.value });
   }
   const clause = checkedClauseOf({ ...request, address: wire.clause });
   return symptom.outcome === "failed" || clause.outcome === "failed"
@@ -872,7 +900,7 @@ const listReviewOnlyChecks = (request: {
 const resolveChecks = (
   request: Checking & { readonly wires: readonly CheckWire[] },
 ): Resolution<readonly CheckContent[]> =>
-  allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
+  allResolved(request.wires.map((wire) => mapCheckWireToContent({ ...request, wire })));
 
 const mapExampleFaultToText = (request: { readonly fault: ExampleFault }): string => {
   const { fault } = request;

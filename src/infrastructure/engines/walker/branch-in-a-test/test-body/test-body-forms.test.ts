@@ -17,7 +17,7 @@ import {
   loadParsePort,
   typeScriptPeersNamed,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
+import { check, TEST_BODY_FORMS, testBodyFormOf } from "./test-body-logic.ts";
 
 const FILE = "src/form.test.ts";
 const PACKAGE_PATHS = ["package.json", "packages/paths/package.json"] as const;
@@ -72,22 +72,18 @@ const REPOSITORY = {
 } satisfies Omit<WalkerRepository, "files">;
 
 const PASSED_ON_FUNCTION_REMEDY: Remedy = {
-  fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
   form: "logic-inside-a-function-the-test-passes-on",
 };
 
 const COMPUTING_METHOD_REMEDY: Remedy = {
-  fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
   form: "a-method-that-computes-a-value",
 };
 
 const PICKING_METHOD_REMEDY: Remedy = {
-  fix: "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
   form: "a-method-that-picks-or-tests-an-element",
 };
 
 const MUTATING_METHOD_REMEDY: Remedy = {
-  fix: "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
   form: "a-method-that-mutates",
 };
 
@@ -351,7 +347,6 @@ const PLAIN_EXPRESSIONS = [
 ];
 
 const CALL_PASSED_TO_EXPECT_REMEDY = {
-  fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
   form: "a-call-passed-to-expect",
 };
 
@@ -505,7 +500,6 @@ describe("testBodyFormOf", () => {
       introducedIn: "2",
       describes: "logic",
       remedy: {
-        fix: "Optional access hides whether the expected element exists. Assert the whole collection, or assert that the element is defined and then read it.",
         form: "an-optional-chain-after-an-index",
       },
     });
@@ -545,215 +539,6 @@ describe("TEST_BODY_FORMS", () => {
       "a-type-only-match",
       "a-module-constant-one-test-reads",
     ]);
-  });
-});
-
-type RemedyRow = { readonly index: number; readonly remedy: Remedy };
-
-describe("TEST_BODY_REMEDIES", () => {
-  it.each<RemedyRow>([
-    {
-      index: 0,
-      remedy: {
-        fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
-        form: "branching-with-if",
-      },
-    },
-    {
-      index: 1,
-      remedy: {
-        fix: "Catching inside the test can let it pass when no error occurs. Assert the failure the unit returns. Where an adapter's caller relies on a throw, assert the throw.",
-        form: "a-try-block",
-      },
-    },
-    {
-      index: 2,
-      remedy: {
-        fix: "The test chooses between values at runtime. State the expected value for each case so the assertion cannot adapt to the result.",
-        form: "a-ternary",
-      },
-    },
-    {
-      index: 3,
-      remedy: {
-        fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
-        form: "a-let",
-      },
-    },
-    {
-      index: 4,
-      remedy: {
-        fix: "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
-        form: "a-method-that-picks-or-tests-an-element",
-      },
-    },
-    {
-      index: 5,
-      remedy: {
-        fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
-        form: "a-method-that-computes-a-value",
-      },
-    },
-    {
-      index: 6,
-      remedy: {
-        fix: "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
-        form: "a-method-that-mutates",
-      },
-    },
-    {
-      index: 7,
-      remedy: {
-        fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
-        form: "a-short-circuit",
-      },
-    },
-    {
-      index: 8,
-      remedy: {
-        fix: "Optional access hides whether the expected element exists. Assert the whole collection, or assert that the element is defined and then read it.",
-        form: "an-optional-chain-after-an-index",
-      },
-    },
-    {
-      index: 9,
-      remedy: {
-        fix: "Optional access hides whether the dependency was called. Assert the expected call and its arguments.",
-        form: "an-optional-chain-on-a-mock-call",
-      },
-    },
-    {
-      index: 10,
-      remedy: {
-        fix: "Optional access hides whether the dependency returned a value. Write out what the collaborator gives back, then check what the unit returns and the call it makes.",
-        form: "an-optional-chain-on-a-mock-result",
-      },
-    },
-    {
-      index: 11,
-      remedy: {
-        fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
-        form: "an-optional-chain-on-a-property",
-      },
-    },
-    {
-      index: 12,
-      remedy: {
-        fix: "The unit's output makes the function optional, so callers cannot count on being able to call it. Make the function required in the return type or test the absent case separately.",
-        form: "an-optional-call",
-      },
-    },
-    {
-      index: 13,
-      remedy: {
-        fix: "The test branches on a value and can omit assertions for unexpected cases. State the expected outcome for each case separately.",
-        form: "a-switch",
-      },
-    },
-    {
-      index: 14,
-      remedy: {
-        fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
-        form: "serialising-or-parsing-json",
-      },
-    },
-    {
-      index: 15,
-      remedy: {
-        fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
-        form: "merging-objects",
-      },
-    },
-    {
-      index: 16,
-      remedy: {
-        fix: "Building the expected object from entries hides the shape the assertion promises. Write the whole object out.",
-        form: "building-an-object-from-entries",
-      },
-    },
-    {
-      index: 17,
-      remedy: {
-        fix: "Generating the expected array hides the sequence being asserted. Write the array out.",
-        form: "building-an-array-from-a-length",
-      },
-    },
-    {
-      index: 18,
-      remedy: {
-        fix: "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
-        form: "a-math-call",
-      },
-    },
-    {
-      index: 19,
-      remedy: {
-        fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
-        form: "building-an-expected-value-from-a-template",
-      },
-    },
-    {
-      index: 20,
-      remedy: CALL_PASSED_TO_EXPECT_REMEDY,
-    },
-    {
-      index: 21,
-      remedy: {
-        fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
-        form: "logic-inside-a-function-the-test-passes-on",
-      },
-    },
-    {
-      index: 22,
-      remedy: {
-        fix: "The assertion runs straight on from the act, so the reader cannot see where acting stops. Put a blank line before the first assertion.",
-        form: "an-assertion-straight-after-a-step",
-      },
-    },
-    {
-      index: 23,
-      remedy: {
-        fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
-        form: "arrange-and-act-in-one-paragraph",
-      },
-    },
-    {
-      index: 24,
-      remedy: {
-        fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
-        form: "a-step-after-the-first-assertion",
-      },
-    },
-    {
-      index: 25,
-      remedy: {
-        fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
-        form: "a-call-repeated-with-the-same-arguments",
-      },
-    },
-    {
-      index: 26,
-      remedy: {
-        fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
-        form: "a-partial-object-match",
-      },
-    },
-    {
-      index: 27,
-      remedy: {
-        fix: "A type match passes whatever value of that type the unit gives back. Write the value out, taking what only the run knows from the fake that supplies it. For a function, assert the very function the unit should pass on, or call it and assert what it does.",
-        form: "a-type-only-match",
-      },
-    },
-    {
-      index: 28,
-      remedy: {
-        fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
-        form: "a-module-constant-one-test-reads",
-      },
-    },
-  ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {
-    expect(TEST_BODY_REMEDIES[index]).toEqual(remedy);
   });
 });
 

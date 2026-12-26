@@ -11,7 +11,6 @@ const ONE_TEST_CONSTANT: TestBodyForm = {
   introducedIn: "1",
   describes: "logic",
   remedy: {
-    fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
     form: "a-module-constant-one-test-reads",
   },
 };

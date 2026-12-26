@@ -246,7 +246,12 @@ const TEST_BODY_CHECK = {
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
   engines: [WALKER],
-  forms: ["branching-with-if"],
+  forms: [
+    {
+      name: "branching-with-if",
+      fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
+    },
+  ],
   findingSpecifics: [],
 } satisfies Check;
 
@@ -371,7 +376,7 @@ describe("locateCheckSite, a finding", () => {
       mechanism: AUDIT,
       anchor: { line: 22, column: 2 },
       snippet: "if (result.ok) {",
-      remedy: { fix: "write one test per case", form: "branching-with-if" },
+      remedy: { form: "branching-with-if" },
     } satisfies Omit<CheckFinding, "file">;
 
     const { site } = locateCheckSite({

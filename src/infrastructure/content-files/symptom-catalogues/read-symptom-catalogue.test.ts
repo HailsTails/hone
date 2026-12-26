@@ -207,7 +207,7 @@ const TEST_BODY_PIECE_TEXT =
 
 const TEST_BODY_PAGE_TEXT = "# test-body\n";
 
-const TEST_BODY_FACTS_TEXT = "{}";
+const TEST_BODY_FACTS_TEXT = '{ "fixes": { "a-let": "Keep the expected values fixed." } }';
 
 const RULES_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
   { name: "cases", kind: "directory" },
@@ -437,7 +437,7 @@ describe("createSymptomCatalogueRepository", () => {
               name: "test-body",
               symptom: { ruleSet: "hone", name: "rebinding" },
               page: "/install/rules/typescript/symptoms/rebinding/test-body.md",
-              forms: ["a-let"],
+              forms: [{ name: "a-let", fix: "Keep the expected values fixed." }],
               findingSpecifics: [],
             },
           ],

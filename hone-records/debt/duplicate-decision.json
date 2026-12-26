@@ -1,0 +1,225 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/architecture/eslint-major-boundaries.ts",
+      "findings": 2
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/architecture/import-allowances.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/architecture/layer-directions.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/architecture/static-reach.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/architecture/vendor-boundaries.ts",
+      "findings": 3
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/packaging/building/package-guards.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/packaging/published-manifest/caret-range.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/packaging/published-manifest/pnpm-lock.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/packaging/type-declarations/package-declarations.ts",
+      "findings": 2
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/application/upgrade/patching/projection-patching.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/application/upgrade/proof-writes/version-one-removal.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/application/upgrade/proof/team-config-finder.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/domain/repository/checked-tree.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/domain/repository/import-target.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/domain/rule-set/identifiers.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/domain/settings/generated.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/content-files/item-folders/item-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/oxlint/runner/projection/observe.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/oxlint/runner/selected-rule.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-diagnostics.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/package-scripts/package-script-scanner.ts",
+      "findings": 2
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-target.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/runner/import-specifier-sites.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/runner/pieces/code-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.ts",
+      "findings": 2
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/git/git-port.ts",
+      "findings": 2
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/hone-config-file/conventions.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/hone-config-file/layers.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/hone-config-file/settings-file.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/upgrade/rule-set-items/line-breaks.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/upgrade/team-layout/moved-imports.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/git/history-listing.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts",
+      "findings": 1
+    }
+  ]
+}

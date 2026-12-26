@@ -10,6 +10,7 @@ const SPAN_SPECIFICS: {
 } = {
   "outside-party": () => ({}),
   "target-type": () => ({}),
+  pattern: () => ({}),
   "flagged-name": ({ name }) => ({ "flagged-name": name }),
 };
 

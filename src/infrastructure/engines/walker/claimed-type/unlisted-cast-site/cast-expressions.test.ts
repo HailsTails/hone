@@ -362,7 +362,7 @@ describe("CD-2 existing cast capability", () => {
     expect(observations).toEqual([{ check: ADDRESS, anchor: { line: 3, column: 2 }, snippet }]);
   });
 
-  it("flags a double cast through unknown with its own message, and its unknown half", () => {
+  it("flags a double cast through unknown as its own form, and its unknown half", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -391,8 +391,8 @@ describe("CD-2 existing cast capability", () => {
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
-        snippet:
-          "cast through unknown — check the value's shape at runtime instead: rows as unknown as ReadonlyArray<RowShape>; ",
+        snippet: "rows as unknown as ReadonlyArray<RowShape>; ",
+        remedy: { form: "a-cast-through-unknown" },
       },
       {
         check: ADDRESS,
@@ -536,8 +536,8 @@ describe("unlisted-cast-site edition 2", () => {
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
-        snippet:
-          "cast through unknown — check the value's shape at runtime instead: rows as unknown as ReadonlyArray<RowShape>; ",
+        snippet: "rows as unknown as ReadonlyArray<RowShape>; ",
+        remedy: { form: "a-cast-through-unknown" },
         specifics: { "target-type": "ReadonlyArray<RowShape>" },
       },
     ]);

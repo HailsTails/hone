@@ -23,12 +23,25 @@ const pieceHit = z.strictObject({
   snippet: snippetSchema,
   remedy: remedySchema.optional(),
   specifics: reportedSpecificsSchema.optional(),
+  alsoWrittenIn: z
+    .object({
+      files: z.tuple([repoPathSchema], repoPathSchema).readonly(),
+      more: z.number().int().nonnegative(),
+    })
+    .readonly()
+    .optional(),
 });
 
-const decodeHit = <Hit extends z.output<typeof pieceHit>>({ remedy, specifics, ...hit }: Hit) => ({
+const decodeHit = <Hit extends z.output<typeof pieceHit>>({
+  remedy,
+  specifics,
+  alsoWrittenIn,
+  ...hit
+}: Hit) => ({
   ...hit,
   ...(remedy === undefined ? {} : { remedy }),
   ...(specifics === undefined ? {} : { specifics }),
+  ...(alsoWrittenIn === undefined ? {} : { alsoWrittenIn }),
 });
 
 const checkHit = pieceHit.extend({ file: repoPathSchema });

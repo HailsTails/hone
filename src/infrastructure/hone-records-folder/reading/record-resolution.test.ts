@@ -19,6 +19,7 @@ import type {
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
@@ -178,7 +179,12 @@ const TEST_BODY_CHECK: Check = {
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
   engines: [],
-  forms: ["branching-with-if"],
+  forms: [
+    {
+      name: "branching-with-if",
+      fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
+    },
+  ],
   findingSpecifics: [],
 };
 
@@ -931,6 +937,65 @@ describe("createRecord, authorised locations", () => {
         file: "src/adapters/stripe-webhook.ts",
         holding: {
           binding: { "flagged-name": ["GIT_DIR", "PATH"] },
+          held: "stated",
+          owing: {
+            matches: "the-catalogue",
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+          },
+          whyChain: WHY_CHAIN,
+        },
+      },
+    });
+  });
+
+  it("reads the pattern an authorised location states on a symptom that binds it, at a check that reports it", () => {
+    const paths = { recordsFolder: RECORDS_FOLDER, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, authorisedFile } = paths;
+    const claimedType: Symptom = {
+      ...CLAIMED_TYPE,
+      correctUses: [
+        {
+          situation: "an outside contract forces the type",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["pattern"],
+        },
+      ],
+    };
+    const castCheck: Check = {
+      ...CAST_CHECK,
+      findingSpecifics: ["pattern"],
+    };
+    const cases = [GIVES_A_VALUE_ITS_TYPE];
+    const catalogue = { ...NO_ITEMS, symptoms: [claimedType], checks: [castCheck], cases };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const resolved = createRecord({
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, pattern: "/^\\d+$/u" },
+    });
+
+    expect(resolved).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "authorised-location",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+        },
+        file: "src/adapters/stripe-webhook.ts",
+        holding: {
+          binding: { pattern: "/^\\d+$/u" },
           held: "stated",
           owing: {
             matches: "the-catalogue",

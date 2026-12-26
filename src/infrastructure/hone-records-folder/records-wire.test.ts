@@ -313,6 +313,31 @@ describe("the version 2 records forms", () => {
     });
   });
 
+  it("reads the pattern a stated authorised location names", () => {
+    const location = {
+      answers: "name-off-its-casing#naming-convention",
+      file: "src/infrastructure/git/git-port.test.ts",
+      case: "names-something",
+      owes: "our-code-reads-in-the-common-language",
+      whyChain: CAUSAL_WHY_CHAIN,
+      pattern: "/^\\d+$/u",
+    };
+
+    const parsed = statedAuthorisedLocationWireSchema.safeParse(location);
+
+    expect(parsed).toEqual({
+      success: true,
+      data: {
+        ...location,
+        answers: {
+          reaches: "one-check",
+          symptom: "name-off-its-casing",
+          check: "naming-convention",
+        },
+      },
+    });
+  });
+
   it.each([
     { outsideParty: "c:/Users/x" },
     { outsideParty: String.raw`c:\Users` },

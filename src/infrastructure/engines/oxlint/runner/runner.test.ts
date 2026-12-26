@@ -308,6 +308,54 @@ describe("createOxlintRunner", () => {
     });
   });
 
+  it("lints nothing and refuses, naming the case, when a case brings files alongside", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileName = createRepoPath("src/value.ts");
+    const otherFile = createRepoPath("src/other.ts");
+    assert(fileName.outcome === "ok");
+    assert(otherFile.outcome === "ok");
+    const binding: LintCheckBinding = {
+      address: "untyped-value#explicit-any",
+      checkOptions: { kind: "piece" },
+      ruleSet: TOOL_RULE_SET,
+      engine: "oxlint",
+      anchor: { kind: "keyword", keyword: "any" },
+      pieceRoot: "/hone/explicit-any",
+      settings: { rule: "typescript/no-explicit-any" },
+      settingValues: {},
+      edition: firstEdition.value,
+    };
+    const cases = [
+      {
+        name: "explicit beside another file",
+        fileName: fileName.value,
+        source: "let value: any;",
+        expectedLines: [1],
+        alongside: [{ fileName: otherFile.value, source: "let other: any;" }],
+      },
+    ] as const;
+    const lint = vi.fn<RunOxlint>();
+    const readToolchain = vi.fn<typeof readOxlintToolchain>();
+
+    const report = await createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain,
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+    }).conform({ bindings: [binding], cases });
+
+    expect(report).toEqual({
+      outcome: "failed",
+      error: [{ kind: "case-alongside-unsupported", caseName: "explicit beside another file" }],
+    });
+    expect(readToolchain).not.toHaveBeenCalled();
+    expect(lint).not.toHaveBeenCalled();
+  });
+
   it("lints several checks with distinct rules in one Oxlint run, giving each check its own rule's lines", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

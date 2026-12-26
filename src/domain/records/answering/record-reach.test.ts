@@ -15,6 +15,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,
   AuthorisedLocationLack,
@@ -1203,6 +1204,90 @@ describe("holdsAt, an authorised location bound to flagged names", () => {
       expect(held).toBe(holding);
     },
   );
+});
+
+describe("holdsAt, an authorised location bound to a pattern", () => {
+  it.each([
+    { reportedPattern: "/^\\d+$/u", holding: "holds" },
+    { reportedPattern: "/^\\d+$/", holding: "does-not-hold" },
+  ] as const)(
+    "bound to /^\\d+$/u, answers a site reporting $reportedPattern as: $holding",
+    ({ reportedPattern, holding }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const patternSymptom: Symptom = {
+        ...CLAIMED_TYPE_SYMPTOM,
+        correctUses: [
+          { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["pattern"] },
+        ],
+      };
+      const content = createRuleContent({
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...CATALOGUE, symptoms: [patternSymptom] } },
+        ],
+      });
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: { ...CARRIED_HOLDING, binding: { pattern: "/^\\d+$/u" } },
+      };
+      const site = {
+        check: CAST_CHECK,
+        file: adapter.value,
+        specifics: { pattern: reportedPattern },
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, content });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
+describe("holdsAt, a pattern's location when copies elsewhere come and go", () => {
+  it.each([
+    { name: "one other file", others: ["src/export/rows.ts"], more: 0 },
+    { name: "a copy added", others: ["src/export/rows.ts", "src/sync/rows.ts"], more: 0 },
+    {
+      name: "copies past those shown",
+      others: ["src/export/rows.ts", "src/sync/rows.ts"],
+      more: 40,
+    },
+  ] as const)("holds at a site whose finding names $name", ({ others, more }) => {
+    const adapterPath = createRepoPath(ADAPTER);
+    assert(adapterPath.outcome === "ok");
+    const adapter = adapterPath.value;
+    const paths = everyOk({ entries: others, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [first, ...rest] = paths.value;
+    assert(first !== undefined);
+    const patternSymptom: Symptom = {
+      ...CLAIMED_TYPE_SYMPTOM,
+      correctUses: [
+        { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["pattern"] },
+      ],
+    };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...CATALOGUE, symptoms: [patternSymptom] } },
+      ],
+    });
+    const record: AuthorisedLocation = {
+      ...createCastLocation({ adapter }),
+      holding: { ...CARRIED_HOLDING, binding: { pattern: "/^\\d+$/u" } },
+    };
+    const finding = {
+      check: CAST_CHECK,
+      file: adapter,
+      specifics: { pattern: "/^\\d+$/u" },
+      recipes: [],
+      alsoWrittenIn: { files: [first, ...rest], more },
+    };
+
+    const held = holdsAt({ record, site: finding, content });
+
+    expect(held).toBe("holds");
+  });
 });
 
 describe("mapSiteToUnreportedSpecifics", () => {

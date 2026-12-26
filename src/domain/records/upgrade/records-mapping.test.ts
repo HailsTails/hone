@@ -64,7 +64,7 @@ const CATALOGUE_LOOP_KEYWORD_TEST_BODY = {
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/test-body.md",
   engines: [WALKER],
-  forms: ["a-for-loop"],
+  forms: [{ name: "a-for-loop", fix: "Write out each case the loop would visit." }],
   findingSpecifics: [],
 } satisfies Check;
 
@@ -73,7 +73,12 @@ const CATALOGUE_REBINDING_TEST_BODY = {
   symptom: REBINDING,
   page: "rebinding/test-body.md",
   engines: [WALKER],
-  forms: ["a-let"],
+  forms: [
+    {
+      name: "a-let",
+      fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
+    },
+  ],
   findingSpecifics: [],
 } satisfies Check;
 

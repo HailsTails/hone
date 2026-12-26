@@ -33,6 +33,7 @@ import type {
 } from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
+import type { OtherWriters } from "../../../domain/runner/check-observations.ts";
 import type { CheckInlineReach } from "../../../domain/runner/check-observations.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
@@ -45,11 +46,21 @@ const mapFindingToSpecificsText = (request: { readonly finding: CheckFinding }):
     .map(({ specific, reported }) => ` ${specific}: ${reported}`)
     .join("");
 
+const mapOtherWritersToText = (writers: OtherWriters): string =>
+  writers.more === 0
+    ? ` also written in: ${writers.files.join(", ")}`
+    : ` also written in: ${writers.files.join(", ")} and ${writers.more} more`;
+
+const mapFindingToAlsoWrittenInText = (request: { readonly finding: CheckFinding }): string =>
+  request.finding.alsoWrittenIn === undefined
+    ? ""
+    : mapOtherWritersToText(request.finding.alsoWrittenIn);
+
 const locatedText = (request: {
   readonly site: CheckSite;
   readonly finding: CheckFinding;
 }): string =>
-  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
+  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}${mapFindingToAlsoWrittenInText(request)}`;
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 
@@ -100,7 +111,9 @@ const mapCheckToFixNote = (request: {
   } = request;
   if (check.outcome === "failed" || remedy === undefined) return "";
   const examples = content.examplesOfForm({ check: check.value, form: remedy.form });
-  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  const declared = check.value.forms.find(({ name }) => name === remedy.form);
+  const fix = declared === undefined ? "" : ` fix: ${onOneLine({ text: declared.fix })}`;
+  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form})${fix}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const mapFindingToLine = (request: {

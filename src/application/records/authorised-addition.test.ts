@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
@@ -192,6 +193,47 @@ describe("the record a person's authorise arguments state", () => {
           answers: "claimed-type#unlisted-cast-site",
           file: "src/adapters/webhook.ts",
           flaggedNames: ["GIT_DIR", "PATH"],
+          case: "gives-a-value-its-type",
+          owes: "declared-not-asserted",
+          whyChain: {
+            whys: WHYS,
+            rootCause: "The root.",
+            rootEvidence: "`git grep root` shows src/root.ts:9",
+            readback: "The root, therefore five.",
+            owner: "capture 01a0b421",
+          },
+        },
+      },
+    });
+  });
+
+  it("states the pattern a location binds", () => {
+    const paths = { recordsFolder: "hone-records", file: "src/import/rows.ts" };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, file } = paths;
+    const request: AuthoriseRequest = {
+      answers: { ruleSet: TOOL_RULE_SET, name: "duplicate-decision#regular-expression-restated" },
+      file,
+      pattern: "/^\\d+$/u",
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+      whys: WHYS,
+      rootCause: "The root.",
+      rootEvidence: "`git grep root` shows src/root.ts:9",
+      readback: "The root, therefore five.",
+      owner: "capture 01a0b421",
+    };
+
+    const addition = createAuthorisedAddition({ request, recordsFolder });
+
+    expect(addition).toEqual({
+      outcome: "ok",
+      value: {
+        file: "hone-records/authorised-locations/duplicate-decision.json",
+        entry: {
+          answers: "duplicate-decision#regular-expression-restated",
+          file: "src/import/rows.ts",
+          pattern: "/^\\d+$/u",
           case: "gives-a-value-its-type",
           owes: "declared-not-asserted",
           whyChain: {

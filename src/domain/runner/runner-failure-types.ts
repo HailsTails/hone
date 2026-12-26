@@ -35,6 +35,7 @@ export type RunnerFailure =
   | { readonly kind: "plugin-conflict"; readonly detail: string }
   | { readonly kind: "team-config-unloadable"; readonly detail: string }
   | { readonly kind: "runner-invalid-output"; readonly detail: string }
+  | { readonly kind: "case-alongside-unsupported"; readonly caseName: string }
   | { readonly kind: "toolchain-unavailable"; readonly peers: UnavailablePeers }
   | {
       readonly kind: "toolchain-shadowed";

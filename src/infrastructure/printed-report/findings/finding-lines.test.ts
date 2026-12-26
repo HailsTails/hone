@@ -30,6 +30,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
@@ -278,7 +279,7 @@ const TEST_BODY_CHECK: Check = {
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
   engines: [WALKER],
-  forms: ["branching-with-if"],
+  forms: [{ name: "branching-with-if", fix: "write one test per case, or one it.each table" }],
   findingSpecifics: [],
 };
 
@@ -336,7 +337,6 @@ const BRANCH_FINDING = {
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {\n  return;",
   remedy: {
-    fix: "write one test per case, or one it.each table",
     form: "branching-with-if",
   },
 } satisfies Omit<CheckFinding, "file">;
@@ -462,6 +462,49 @@ describe("mapFindingToLine", () => {
     );
   });
 
+  it.each([
+    {
+      name: "every other file",
+      more: 0,
+      written:
+        "src/orders/charge-order.ts:14:0 /^\\d+$/u target-type: Stamp also written in: src/export/rows.ts, src/sync/rows.ts symptom:",
+    },
+    {
+      name: "the files shown, then how many more",
+      more: 41,
+      written:
+        "src/orders/charge-order.ts:14:0 /^\\d+$/u target-type: Stamp also written in: src/export/rows.ts, src/sync/rows.ts and 41 more symptom:",
+    },
+  ])(
+    "names after its specifics the other files a finding says also write it: $name",
+    ({ more, written }) => {
+      const { content, engines } = REPORT_CONTENT;
+      const paths = {
+        orderFile: ORDER_FILE,
+        exportFile: "src/export/rows.ts",
+        syncFile: "src/sync/rows.ts",
+      };
+      assert(areRepoPaths(paths));
+      const { orderFile, exportFile, syncFile } = paths;
+      const restatedFinding: CheckFinding = {
+        ...CLOCK_FINDING,
+        file: orderFile,
+        snippet: "/^\\d+$/u",
+        specifics: { "target-type": "Stamp" },
+        alsoWrittenIn: { files: [exportFile, syncFile], more },
+      };
+
+      const line = mapFindingToLine({
+        content,
+        engines,
+        finding: restatedFinding,
+        showPage: ({ target }) => target,
+      });
+
+      expect(line).toStrictEqual(expect.stringContaining(written));
+    },
+  );
+
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
     const { content, engines } = REPORT_CONTENT;
     const testFile = createRepoPath(TEST_FILE);
@@ -479,6 +522,19 @@ describe("mapFindingToLine", () => {
     );
   });
 
+  it("ends with the form and its check's page and no fix when the check declares no such form", () => {
+    const { content, engines } = REPORT_CONTENT;
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+    const finding = { ...BRANCH_FINDING, file: testFile.value, remedy: { form: "a-switch" } };
+
+    const line = mapFindingToLine({ content, engines, finding, showPage: ({ target }) => target });
+
+    expect(line).toBe(
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: a-switch (branch-in-a-test/test-body.md#a-switch)",
+    );
+  });
+
   it("names after a Hone finding's fix each Hone example of its form, and no other form's", () => {
     const remedyCheck: CheckAddress = {
       name: "test-body",
@@ -488,7 +544,10 @@ describe("mapFindingToLine", () => {
     const honeRemedyTestBody: Check = {
       ...TEST_BODY_CHECK,
       page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
-      forms: ["a-ternary", "branching-with-if"],
+      forms: [
+        { name: "a-ternary", fix: "state the value for each case" },
+        { name: "branching-with-if", fix: "write one test per case, or one it.each table" },
+      ],
     };
     const honeRemedyCatalogue: SymptomCatalogue = {
       ...REPORT_CATALOGUE,
@@ -559,7 +618,7 @@ describe("mapFindingToLine", () => {
       symptom: { ruleSet: acme, name: "branch-in-a-test" },
       page: "team-rules/rules/typescript/checks/branch-in-a-test/test-body.md",
       engines: [WALKER],
-      forms: ["branching-with-if"],
+      forms: [{ name: "branching-with-if", fix: "write one test per case, or one it.each table" }],
       findingSpecifics: [],
     };
     const catalogue: SymptomCatalogue = {

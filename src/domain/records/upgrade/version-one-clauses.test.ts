@@ -38,19 +38,19 @@ describe("mapFindingToSymptomReading", () => {
     {
       name: "names the symptom of the form a by-form clause's finding gives as its form",
       address: "CD-27#test-body-logic",
-      remedy: { fix: "write it out", form: "branching-with-if" },
+      remedy: { form: "branching-with-if" },
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
     },
     {
       name: "names another form's symptom for another section of the same clause",
       address: "CD-27#test-body-logic",
-      remedy: { fix: "write it out", form: "a-let" },
+      remedy: { form: "a-let" },
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
     {
       name: "is not in the catalogue for a by-form clause's form the clause does not list",
       address: "CD-27#test-body-logic",
-      remedy: { fix: "write it out", form: "a-new-form" },
+      remedy: { form: "a-new-form" },
       reading: { reading: "not-in-catalogue" },
     },
     {
