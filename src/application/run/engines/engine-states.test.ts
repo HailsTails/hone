@@ -348,7 +348,16 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
       runs: [
         {
           ...createMissingProjection(projectionFile),
-          withoutTypes: [{ reason: "program-failed", detail: "out of memory", files: 2 }],
+          withoutTypes: [
+            {
+              reason: "program-failed",
+              stop: {
+                kind: "oxlint-said",
+                said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+              },
+              files: 2,
+            },
+          ],
         },
       ],
       tracked: [source],
@@ -366,7 +375,10 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
         kind: "types-not-read",
         engine: ESLINT_ENGINE,
         reason: "program-failed",
-        detail: "out of memory",
+        stop: {
+          kind: "oxlint-said",
+          said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+        },
         files: 2,
       },
     ]);

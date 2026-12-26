@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import {
   measurePosixOxlintArgument,
   measureWindowsOxlintArgument,
   runOxlintCommand,
-  runTypedOxlintCommand,
+  runTypedOxlintProcess,
 } from "./oxlint-command.ts";
 
 describe("measureWindowsOxlintArgument", () => {
@@ -101,11 +101,11 @@ describe("runOxlintCommand", () => {
   });
 });
 
-describe("runTypedOxlintCommand", () => {
+describe("runTypedOxlintProcess", () => {
   it("gives the JSON of a process that exits with findings", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
 
-    const ran = runTypedOxlintCommand({
+    const ran = runTypedOxlintProcess({
       cli: "--eval",
       folder,
       arguments: ['process.stdout.write("{}"); process.exitCode = 1;'],
@@ -117,7 +117,7 @@ describe("runTypedOxlintCommand", () => {
   it("stops with the first line of each stream of a process that writes no JSON", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
 
-    const ran = runTypedOxlintCommand({
+    const ran = runTypedOxlintProcess({
       cli: "--eval",
       folder,
       arguments: [
@@ -127,14 +127,20 @@ describe("runTypedOxlintCommand", () => {
 
     expect(ran).toEqual({
       outcome: "failed",
-      error: { kind: "stopped", detail: "out of memory; tsgolint failed" },
+      error: {
+        kind: "oxlint-said",
+        said: [
+          { kind: "parser-text", parser: "oxlint", text: "out of memory" },
+          { kind: "parser-text", parser: "oxlint", text: "tsgolint failed" },
+        ],
+      },
     });
   });
 
   it("stops with the exit status of a process that writes nothing", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
 
-    const ran = runTypedOxlintCommand({
+    const ran = runTypedOxlintProcess({
       cli: "--eval",
       folder,
       arguments: ["process.exitCode = 3;"],
@@ -142,18 +148,18 @@ describe("runTypedOxlintCommand", () => {
 
     expect(ran).toEqual({
       outcome: "failed",
-      error: { kind: "stopped", detail: expect.stringMatching(/\b3$/u) },
+      error: { kind: "oxlint-silent-exit", status: 3 },
     });
   });
 
   it("stops with the launch error when the process cannot start", () => {
     const folder = absolutePathSchema.parse("/absent-folder-for-an-oxlint-launch");
 
-    const ran = runTypedOxlintCommand({ cli: "--eval", folder, arguments: ["1"] });
+    const ran = runTypedOxlintProcess({ cli: "--eval", folder, arguments: ["1"] });
 
-    expect(ran).toEqual({
-      outcome: "failed",
-      error: { kind: "stopped", detail: expect.stringMatching(/ENOENT$/) },
-    });
+    assert(ran.outcome === "failed");
+    assert(ran.error.kind === "oxlint-run-failed");
+    assert(ran.error.failure.kind === "launch-failed");
+    expect(ran.error.failure.parserText.text).toMatch(/ENOENT$/u);
   });
 });
