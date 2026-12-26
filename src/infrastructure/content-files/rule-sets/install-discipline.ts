@@ -6,11 +6,13 @@ import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { readClauseEntries } from "../../../domain/rule-set/clause-address.ts";
 import {
   type DisciplineId,
   VERSION_ONE_ENGINE_IDS,
 } from "../../../domain/rule-set/identifier-types.ts";
+import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import type { ClauseDefinition, DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedClause, VersionOneNames } from "../../disciplines-file/version-one-names.ts";
@@ -30,17 +32,17 @@ type InstallSource = {
 
 type MechanicalClause = Extract<ClauseDefinition, { readonly kind: "mechanical" }>;
 
-const ruleSetInvalid = (request: {
+const createRuleSetInvalid = (request: {
   readonly path: string;
-  readonly detail: string;
+  readonly fault: RuleSetFault;
 }): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
   outcome: "failed",
-  error: { kind: "rule-set-invalid", path: request.path, detail: request.detail },
+  error: { kind: "rule-set-invalid", path: request.path, fault: request.fault },
 });
 
-const casesOf = (
+const readClauseCases = (
   request: InstallSource & {
-    readonly address: string;
+    readonly clause: ClauseAddress;
     readonly examplesPaths: readonly string[];
     readonly namesPath: string;
   },
@@ -49,9 +51,9 @@ const casesOf = (
     (path) => request.fileText.exists({ path }) === "present",
   );
   if (path === undefined) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       path: request.namesPath,
-      detail: `no piece that runs ${request.address} holds its examples`,
+      fault: { kind: "clause-without-examples", clause: request.clause },
     });
   }
   const document = readVersionOneJson({ fileText: request.fileText, path });
@@ -61,10 +63,13 @@ const casesOf = (
   const cases = clauseCasesSchema.safeParse(document.value);
   return cases.success
     ? { outcome: "ok", value: cases.data }
-    : ruleSetInvalid({ path, detail: z.prettifyError(cases.error) });
+    : createRuleSetInvalid({
+        path,
+        fault: { kind: "unconverted", text: z.prettifyError(cases.error) },
+      });
 };
 
-const definitionOf = (
+const readClauseDefinition = (
   request: InstallSource & {
     readonly named: NamedClause;
     readonly names: VersionOneNames;
@@ -86,13 +91,15 @@ const definitionOf = (
   if (running.outcome === "failed") {
     return running;
   }
-  const address = `${request.discipline}#${named.clause.clause}`;
   if (running.value.length === 0) {
-    return ruleSetInvalid({ path: request.namesPath, detail: `no piece runs ${address}` });
+    return createRuleSetInvalid({
+      path: request.namesPath,
+      fault: { kind: "clause-without-piece", clause: named.clause },
+    });
   }
-  const cases = casesOf({
+  const cases = readClauseCases({
     ...request,
-    address,
+    clause: named.clause,
     examplesPaths: running.value.map((piece) => piece.examplesPath),
   });
   return cases.outcome === "failed"
@@ -126,7 +133,8 @@ export const readInstallDiscipline = (
   }
   const clauses = everyOk({
     entries: named,
-    resolve: (entry) => definitionOf({ ...request, named: entry, names: names.value, namesPath }),
+    resolve: (entry) =>
+      readClauseDefinition({ ...request, named: entry, names: names.value, namesPath }),
   });
   return clauses.outcome === "failed"
     ? clauses

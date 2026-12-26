@@ -147,7 +147,7 @@ export const proofWriteEffectsOf = (request: {
       };
 };
 
-const writeOf = (request: { readonly effect: ProofEffect }): readonly ProofWrite[] => {
+const mapEffectToWrites = (request: { readonly effect: ProofEffect }): readonly ProofWrite[] => {
   const { effect } = request;
   switch (effect.kind) {
     case "create-directory":
@@ -158,23 +158,19 @@ const writeOf = (request: { readonly effect: ProofEffect }): readonly ProofWrite
       return [{ kind: "file-replaced", path: effect.path, original: effect.original }];
     case "remove-restorable-file":
       return [{ kind: "file-removed", path: effect.path, original: effect.original }];
-    case "remove-file":
-    case "remove-directory-if-empty":
-      return [];
   }
 };
 
-const failureOf = (request: { readonly stopped: StoppedEffect }): ProofWriteFailure => {
-  const { effect, outcome, detail } = request.stopped;
-  if (outcome === "already-exists") {
-    return { kind: "path-already-exists", path: effect.path };
+const mapStoppedToFailure = (request: { readonly stopped: StoppedEffect }): ProofWriteFailure => {
+  const { stopped } = request;
+  if (stopped.outcome === "already-exists") {
+    return { kind: "path-already-exists", path: stopped.effect.path };
   }
+  const { effect, detail } = stopped;
   switch (effect.kind) {
     case "create-directory":
       return { kind: "directory-uncreatable", path: effect.path, detail };
-    case "remove-file":
     case "remove-restorable-file":
-    case "remove-directory-if-empty":
       return { kind: "unremovable", path: effect.path, detail };
     case "create-file":
     case "replace-file":
@@ -182,9 +178,9 @@ const failureOf = (request: { readonly stopped: StoppedEffect }): ProofWriteFail
   }
 };
 
-const attemptedReplacementOf = (request: { readonly stopped: StoppedEffect }): ProofWrites =>
+const mapStoppedToAttempted = (request: { readonly stopped: StoppedEffect }): ProofWrites =>
   request.stopped.effect.kind === "replace-file" && request.stopped.outcome === "failed"
-    ? writeOf(request.stopped)
+    ? mapEffectToWrites(request.stopped)
     : [];
 
 export type ProofWritesApplied =
@@ -195,17 +191,17 @@ export type ProofWritesApplied =
       readonly attempted: ProofWrites;
     };
 
-export const proofWritesAppliedOf = (request: {
+export const mapAppliedToProofWrites = (request: {
   readonly applied: EffectsApplied;
 }): ProofWritesApplied => {
   const { applied } = request;
-  const writes = applied.settled.flatMap(({ effect }) => writeOf({ effect }));
+  const writes = applied.settled.flatMap(({ effect }) => mapEffectToWrites({ effect }));
   return applied.outcome === "all-applied"
     ? { outcome: "written", writes }
     : {
         outcome: "stopped",
-        failure: failureOf({ stopped: applied.stopped }),
-        attempted: [...writes, ...attemptedReplacementOf({ stopped: applied.stopped })],
+        failure: mapStoppedToFailure({ stopped: applied.stopped }),
+        attempted: [...writes, ...mapStoppedToAttempted({ stopped: applied.stopped })],
       };
 };
 
@@ -237,7 +233,7 @@ export const writtenProofFiles = (request: {
   if (effects.outcome === "failed") {
     return { outcome: "failed", error: { failure: effects.error, unrestored: [] } };
   }
-  const applied = proofWritesAppliedOf({
+  const applied = mapAppliedToProofWrites({
     applied: request.effects.apply({ effects: [...effects.value, ...(request.following ?? [])] }),
   });
   return applied.outcome === "written"

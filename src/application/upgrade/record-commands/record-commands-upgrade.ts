@@ -17,7 +17,7 @@ import {
   type ProofQueries,
   type ProofWrites,
   restoredAfterRefusal,
-  proofWritesAppliedOf,
+  mapAppliedToProofWrites,
 } from "../proof-writes/proof-writes.ts";
 import { mapChangesToEffects, type RecordCommandEffects } from "./record-command-effects.ts";
 
@@ -168,7 +168,7 @@ const writeCommandChanges = (
       }),
     };
   }
-  const applied = proofWritesAppliedOf({
+  const applied = mapAppliedToProofWrites({
     applied:
       planned.value.effects.length === 0
         ? NOTHING_APPLIED

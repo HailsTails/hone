@@ -311,7 +311,7 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "id CD-15 differs from its folder name CD-14",
+        fault: { kind: "unconverted", text: "id CD-15 differs from its folder name CD-14" },
       },
     });
   });
@@ -330,7 +330,7 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ two clauses share an id\n  → at clauses",
+        fault: { kind: "unconverted", text: "✖ two clauses share an id\n  → at clauses" },
       },
     });
   });
@@ -349,8 +349,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail:
-          "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at clauses[0].mechanisms[1]",
+        fault: {
+          kind: "unconverted",
+          text: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at clauses[0].mechanisms[1]",
+        },
       },
     });
   });
@@ -369,7 +371,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ a mechanical clause names no mechanism\n  → at clauses[0].mechanisms",
+        fault: {
+          kind: "unconverted",
+          text: "✖ a mechanical clause names no mechanism\n  → at clauses[0].mechanisms",
+        },
       },
     });
   });
@@ -388,7 +393,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ a mechanical clause has no flag case\n  → at clauses[0].cases.flag",
+        fault: {
+          kind: "unconverted",
+          text: "✖ a mechanical clause has no flag case\n  → at clauses[0].cases.flag",
+        },
       },
     });
   });
@@ -407,7 +415,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ a mechanical clause has no allow case\n  → at clauses[0].cases.allow",
+        fault: {
+          kind: "unconverted",
+          text: "✖ a mechanical clause has no allow case\n  → at clauses[0].cases.allow",
+        },
       },
     });
   });
@@ -426,7 +437,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ an allow case names expected lines\n  → at clauses[0].cases.allow[0]",
+        fault: {
+          kind: "unconverted",
+          text: "✖ an allow case names expected lines\n  → at clauses[0].cases.allow[0]",
+        },
       },
     });
   });
@@ -445,7 +459,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ a flag case names no expected line\n  → at clauses[0].cases.flag[0]",
+        fault: {
+          kind: "unconverted",
+          text: "✖ a flag case names no expected line\n  → at clauses[0].cases.flag[0]",
+        },
       },
     });
   });
@@ -530,8 +547,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail:
-          "✖ not an edition: a whole number from 1, written as text\n  → at clauses[0].cases.flag[0].edition",
+        fault: {
+          kind: "unconverted",
+          text: "✖ not an edition: a whole number from 1, written as text\n  → at clauses[0].cases.flag[0].edition",
+        },
       },
     });
   });
@@ -550,7 +569,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: "✖ not a repo-relative path\n  → at clauses[0].cases.flag[0].fileName",
+        fault: {
+          kind: "unconverted",
+          text: "✖ not a repo-relative path\n  → at clauses[0].cases.flag[0].fileName",
+        },
       },
     });
   });
@@ -675,26 +697,37 @@ describe("readPieceFile", () => {
     {
       name: "editions out of order",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["2","1"]}]}',
-      kind: "rule-set-invalid",
-      detail: "✖ editions must be listed in ascending order, each once\n  → at clauses[0].editions",
+      refusal: {
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "unconverted",
+          text: "✖ editions must be listed in ascending order, each once\n  → at clauses[0].editions",
+        },
+      },
     },
     {
       name: "an edition that is not a whole number",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","two"]}]}',
-      kind: "rule-set-invalid",
-      detail:
-        "✖ not an edition: a whole number from 1, written as text\n  → at clauses[0].editions[1]",
+      refusal: {
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "unconverted",
+          text: "✖ not an edition: a whole number from 1, written as text\n  → at clauses[0].editions[1]",
+        },
+      },
     },
     {
       name: "no editions",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":[]}]}',
-      kind: "file-malformed",
-      detail: {
-        kind: "unconverted",
-        text: "✖ Invalid input: expected string, received undefined\n  → at clauses[0].editions[0]",
+      refusal: {
+        kind: "file-malformed",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid input: expected string, received undefined\n  → at clauses[0].editions[0]",
+        },
       },
     },
-  ])("refuses $name as $kind", ({ text, kind, detail }) => {
+  ])("refuses $name as $refusal.kind", ({ text, refusal }) => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
@@ -713,7 +746,7 @@ describe("readPieceFile", () => {
 
     expect(piece).toEqual({
       outcome: "failed",
-      error: { kind, path: PIECE_PATH, detail },
+      error: { ...refusal, path: PIECE_PATH },
     });
   });
 
@@ -739,8 +772,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail:
-          "✖ edition is reserved for the clause's editions; declare them under editions\n  → at clauses[0].clauseSettings",
+        fault: {
+          kind: "unconverted",
+          text: "✖ edition is reserved for the clause's editions; declare them under editions\n  → at clauses[0].clauseSettings",
+        },
       },
     });
   });
@@ -795,8 +830,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail:
-          "case class declaration of clause class-syntax runs under edition 2, which this piece does not declare; it declares 1",
+        fault: {
+          kind: "unconverted",
+          text: "case class declaration of clause class-syntax runs under edition 2, which this piece does not declare; it declares 1",
+        },
       },
     });
   });
@@ -823,7 +860,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+        fault: {
+          kind: "unconverted",
+          text: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+        },
       },
     });
   });
@@ -891,54 +931,70 @@ describe("readPieceFile", () => {
     {
       name: "a declaration with no default",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"choices":["camelCase"]}}}]}',
-      kind: "file-malformed",
-      detail: {
-        kind: "unconverted",
-        text: "✖ Invalid input\n  → at clauses[0].clauseSettings.convention.default",
+      refusal: {
+        kind: "file-malformed",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid input\n  → at clauses[0].clauseSettings.convention.default",
+        },
       },
     },
     {
       name: "a declaration with an unknown field",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","values":[]}}}]}',
-      kind: "file-malformed",
-      detail: {
-        kind: "unconverted",
-        text: '✖ Unrecognized key: "values"\n  → at clauses[0].clauseSettings.convention',
+      refusal: {
+        kind: "file-malformed",
+        detail: {
+          kind: "unconverted",
+          text: '✖ Unrecognized key: "values"\n  → at clauses[0].clauseSettings.convention',
+        },
       },
     },
     {
       name: "empty choices",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":[]}}}]}',
-      kind: "file-malformed",
-      detail: {
-        kind: "unconverted",
-        text: "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices\n✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+      refusal: {
+        kind: "file-malformed",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices\n✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+        },
       },
     },
     {
       name: "an empty key",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"":{"default":[]}}}]}',
-      kind: "file-malformed",
-      detail: {
-        kind: "unconverted",
-        text: "✖ Invalid key in record\n  → at clauses[0].clauseSettings.",
+      refusal: {
+        kind: "file-malformed",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid key in record\n  → at clauses[0].clauseSettings.",
+        },
       },
     },
     {
       name: "a choice of another JSON kind",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase",1]}}}]}',
-      kind: "rule-set-invalid",
-      detail:
-        "✖ every choice must be a string, as the default is\n  → at clauses[0].clauseSettings.convention.choices",
+      refusal: {
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "unconverted",
+          text: "✖ every choice must be a string, as the default is\n  → at clauses[0].clauseSettings.convention.choices",
+        },
+      },
     },
     {
       name: "a default outside its choices",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["snake_case"]}}}]}',
-      kind: "rule-set-invalid",
-      detail:
-        "✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+      refusal: {
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "unconverted",
+          text: "✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+        },
+      },
     },
-  ])("refuses $name as $kind", ({ text, kind, detail }) => {
+  ])("refuses $name as $refusal.kind", ({ text, refusal }) => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
@@ -957,7 +1013,7 @@ describe("readPieceFile", () => {
 
     expect(piece).toEqual({
       outcome: "failed",
-      error: { kind, path: PIECE_PATH, detail },
+      error: { ...refusal, path: PIECE_PATH },
     });
   });
 
@@ -983,8 +1039,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail:
-          "✖ every choice must be an array, as the default is\n  → at clauses[0].clauseSettings.allowed.choices",
+        fault: {
+          kind: "unconverted",
+          text: "✖ every choice must be an array, as the default is\n  → at clauses[0].clauseSettings.allowed.choices",
+        },
       },
     });
   });
@@ -1112,7 +1170,7 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail: "discipline CD-15 differs from its folder name CD-14",
+        fault: { kind: "unconverted", text: "discipline CD-15 differs from its folder name CD-14" },
       },
     });
   });
@@ -1139,7 +1197,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail: "mechanism eslint differs from its folder name walker",
+        fault: {
+          kind: "unconverted",
+          text: "mechanism eslint differs from its folder name walker",
+        },
       },
     });
   });
@@ -1166,7 +1227,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail: "clause no-such-clause is not declared by discipline CD-14",
+        fault: {
+          kind: "unconverted",
+          text: "clause no-such-clause is not declared by discipline CD-14",
+        },
       },
     });
   });
@@ -1193,7 +1257,7 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail: "✖ two entries name the same clause\n  → at clauses",
+        fault: { kind: "unconverted", text: "✖ two entries name the same clause\n  → at clauses" },
       },
     });
   });

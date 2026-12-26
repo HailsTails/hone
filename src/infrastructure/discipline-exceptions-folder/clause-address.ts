@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import type { ClauseAddress, ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, clauseAddressOf } from "../../domain/rule-set/clause-address.ts";
 import { createReadTextSchema } from "../content-files/text-form-schema.ts";
@@ -30,3 +31,8 @@ export const clauseAddressSchema = createReadTextSchema({
     return address === "not-a-clause-address" ? undefined : address;
   },
 });
+
+export const clauseAddressTextSchema = z.stringFormat<TextForm>(
+  "clause-address",
+  (text) => clauseAddressOf({ text }) !== "not-a-clause-address",
+);

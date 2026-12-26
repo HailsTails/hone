@@ -9,6 +9,7 @@ import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
+import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
 type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
@@ -79,7 +80,10 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
       wording: { failure: failure.fault },
     }),
   ],
-  "rule-set-invalid": mapPathAndDetailToFields,
+  "rule-set-invalid": ({ failure }) => [
+    failure.path,
+    ...mapFailureToFields({ table: RULE_SET_FAULT_FIELDS, wording: { failure: failure.fault } }),
+  ],
   "rule-set-not-upgraded": ({ failure }) => [failure.path],
   "item-facts-in-page": ({ failure }) => [failure.path],
   "rule-set-half-upgraded": ({ failure }) => [failure.path, ...failure.files],

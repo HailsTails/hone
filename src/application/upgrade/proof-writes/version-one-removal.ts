@@ -5,10 +5,10 @@ import type { Result } from "../../../domain/result.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type {
-  EffectsApplied,
-  ProofEffect,
-  ProofEffects,
-  SettledEffect,
+  RemovalEffect,
+  RemovalEffects,
+  RemovalsApplied,
+  SettledRemoval,
 } from "../../ports/upgrade/proof-effect.ts";
 import type { OutsideRoot, RemovalFailure, Removed } from "../../ports/upgrade/proof-outcome.ts";
 
@@ -119,18 +119,17 @@ const foldersToTryOf = (request: {
 
 const createFileRemovals = (request: {
   readonly paths: readonly AbsolutePath[];
-}): readonly ProofEffect[] =>
-  request.paths.map((path): ProofEffect => ({ kind: "remove-file", path }));
+}): readonly RemovalEffect[] => request.paths.map((path) => ({ kind: "remove-file", path }));
 
 const createFolderRemovals = (request: {
   readonly paths: readonly AbsolutePath[];
-}): readonly ProofEffect[] =>
-  request.paths.map((path): ProofEffect => ({ kind: "remove-directory-if-empty", path }));
+}): readonly RemovalEffect[] =>
+  request.paths.map((path) => ({ kind: "remove-directory-if-empty", path }));
 
-export const removalEffectsOf = (request: {
+export const createRemovalEffects = (request: {
   readonly path: RemovalPath;
   readonly removal: VersionOneRemoval;
-}): readonly ProofEffect[] => [
+}): readonly RemovalEffect[] => [
   ...createFileRemovals({ paths: request.removal.recordsFiles }),
   ...createFolderRemovals({ paths: foldersToTryOf(request) }),
   ...createFileRemovals({ paths: request.removal.projections }),
@@ -140,7 +139,9 @@ export const removalEffectsOf = (request: {
   ...createFolderRemovals({ paths: request.removal.ruleSetFolders }),
 ];
 
-const removedOf = (request: { readonly settled: readonly SettledEffect[] }): Removed => ({
+const mapSettledToRemoved = (request: {
+  readonly settled: readonly SettledRemoval[];
+}): Removed => ({
   files: request.settled.flatMap(({ effect, outcome }) =>
     effect.kind === "remove-file" && outcome === "applied" ? [effect.path] : [],
   ),
@@ -149,11 +150,11 @@ const removedOf = (request: { readonly settled: readonly SettledEffect[] }): Rem
   ),
 });
 
-export const removalOutcomeOf = (request: {
-  readonly applied: EffectsApplied;
+export const mapAppliedToRemoval = (request: {
+  readonly applied: RemovalsApplied;
 }): Result<Removed, RemovalFailure> => {
   const { applied } = request;
-  const removed = removedOf(applied);
+  const removed = mapSettledToRemoved(applied);
   return applied.outcome === "all-applied"
     ? { outcome: "ok", value: removed }
     : {
@@ -185,13 +186,15 @@ export const filesStillPresentOf = (request: {
     : files;
 };
 
-export const removedVersionOneFiles = (request: {
+export const removeVersionOneFiles = (request: {
   readonly path: RemovalPath;
-  readonly effects: Pick<ProofEffects, "apply">;
+  readonly effects: RemovalEffects;
   readonly removal: VersionOneRemoval;
 }): Result<Removed, RemovalFailure> => {
   const outside = recordsOutsideRoot(request);
   return outside === undefined
-    ? removalOutcomeOf({ applied: request.effects.apply({ effects: removalEffectsOf(request) }) })
+    ? mapAppliedToRemoval({
+        applied: request.effects.remove({ effects: createRemovalEffects(request) }),
+      })
     : { outcome: "failed", error: outside };
 };
