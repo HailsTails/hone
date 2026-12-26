@@ -18,6 +18,7 @@ import {
   createTestPatterns,
   SOURCE_FILES,
 } from "../../../protocol/check-scope/scope-patterns.ts";
+import { mapRuleToStrictness } from "../rule-strictness.ts";
 import { mapRulesToTypeNeed, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createScopeFileName, type ProjectionScope } from "./scopes.ts";
 import { createTypeReach } from "./type-reach.ts";
@@ -170,6 +171,9 @@ const createUnjudgedOverrides = (request: {
   );
 };
 
+export const listProjectedRules = (rules: readonly ProjectionRule[]): readonly ProjectionRule[] =>
+  rules.filter(({ rule }) => mapRuleToStrictness(rule.id).length === 0);
+
 export const createOxlintProjection = (request: {
   readonly path: PathPort;
   readonly root: string;
@@ -182,7 +186,8 @@ export const createOxlintProjection = (request: {
 }): { readonly file: ProjectedFile; readonly config: OxlintProjectionConfig } => {
   const { scope } = request;
   const root = request.path.join({ segments: [request.root, scope.directory ?? ""] });
-  const sortedRules = request.rules.toSorted((left, right) =>
+  const projected = listProjectedRules(request.rules);
+  const sortedRules = projected.toSorted((left, right) =>
     compareCodeUnits({ left: left.rule.id, right: right.rule.id }),
   );
   const selected = sortedRules.map(({ rule }) => rule);
@@ -227,7 +232,7 @@ export const createOxlintProjection = (request: {
         createOverride({
           file: createScopeFileName({ directory: scope.directory, file }),
           answers: answers.get(file) ?? [],
-          rules: request.rules,
+          rules: projected,
         }),
       ),
     ],

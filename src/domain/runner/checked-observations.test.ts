@@ -7,6 +7,7 @@ import { everyOk } from "../settings/every-ok.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { CheckHit, CheckMeasurement, CheckNativeException } from "./check-observations.ts";
 import { checkedObservations } from "./checked-observations.ts";
+import type { FilesWithoutTypes } from "./checks-run-report.ts";
 
 const BINDING = {
   address: "rebinding#test-body",
@@ -17,6 +18,8 @@ const BINDING = {
   settings: {},
   pieceRoot: "/install/test-body",
 } satisfies Omit<CheckBinding, "edition">;
+
+const NOTHING_REPORTED = { hits: [], measured: [], inapplicable: [], nativeExceptions: [] };
 
 describe("checkedObservations", () => {
   it("keeps the selected rule-set owner of hits, pairs and inline exceptions", () => {
@@ -63,6 +66,61 @@ describe("checkedObservations", () => {
         inapplicable: [{ check: BINDING.address, file: file.value, ruleSet }],
         nativeExceptions: [{ ...inline, ruleSet }],
       },
+    });
+  });
+
+  it("keeps the rule-set owner of a check whose tsconfig leaves options off, and the other reasons as they are", () => {
+    const tsconfig = createRepoPath("web/tsconfig.json");
+    assert(tsconfig.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
+    const requested = { files: [], bindings: [{ ...BINDING, ruleSet, edition: edition.value }] };
+    const stopped: FilesWithoutTypes = {
+      reason: "program-failed",
+      detail: "out of memory",
+      files: 2,
+    };
+    const loose: FilesWithoutTypes = {
+      reason: "options-off",
+      check: BINDING.address,
+      tsconfig: tsconfig.value,
+      options: ["strictNullChecks"],
+      files: 3,
+    };
+
+    const checked = checkedObservations({
+      requested,
+      report: { ...NOTHING_REPORTED, withoutTypes: [stopped, loose] },
+    });
+
+    expect(checked).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_REPORTED, withoutTypes: [stopped, { ...loose, ruleSet }] },
+    });
+  });
+
+  it("refuses options left off for a check the request did not hold", () => {
+    const tsconfig = createRepoPath("web/tsconfig.json");
+    assert(tsconfig.outcome === "ok");
+    const loose: FilesWithoutTypes = {
+      reason: "options-off",
+      check: BINDING.address,
+      tsconfig: tsconfig.value,
+      options: ["strictNullChecks"],
+      files: 3,
+    };
+
+    const checked = checkedObservations({
+      requested: { files: [], bindings: [] },
+      report: { ...NOTHING_REPORTED, withoutTypes: [loose] },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-invalid-output", detail: expect.stringContaining(BINDING.address) },
     });
   });
 

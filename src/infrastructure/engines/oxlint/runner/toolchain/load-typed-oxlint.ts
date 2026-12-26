@@ -29,7 +29,12 @@ const LEAVES_TYPES_UNREAD: Result<RunTypedOxlint, RunnerFailure> = {
   outcome: "ok",
   value: ({ sources }) => ({
     outcome: "ok",
-    value: { sites: [], unread: sources.map(({ file }) => file), withoutTypes: [] },
+    value: {
+      sites: [],
+      unread: sources.map(({ file }) => file),
+      withoutTypes: [],
+      looselyTyped: [],
+    },
   }),
 };
 

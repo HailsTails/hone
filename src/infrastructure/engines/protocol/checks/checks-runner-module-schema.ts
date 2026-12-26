@@ -17,7 +17,9 @@ import {
   type ProjectedFile,
 } from "../../../../domain/runner/checks-run-report.ts";
 import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
+import { ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 import { runnerFailuresSchema } from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { nativeExceptionKindSchema } from "../runner-module/runner-result-schema.ts";
@@ -111,24 +113,43 @@ export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scop
 
 export const checksSliceProblemSchema = createChecksSliceProblemSchema({});
 
-const filesWithoutTypesSchema = z.discriminatedUnion("reason", [
-  z.strictObject({ reason: z.literal("no-tsconfig"), file: repoPathSchema }).readonly(),
-  z
-    .strictObject({
-      reason: z.literal("tsconfig-invalid"),
-      tsconfig: repoPathSchema,
-      detail: z.string().min(1),
-      files: z.number().int().min(1),
-    })
-    .readonly(),
-  z
-    .strictObject({
-      reason: z.literal("program-failed"),
-      detail: z.string().min(1),
-      files: z.number().int().min(1),
-    })
-    .readonly(),
-]);
+const strictnessOptionSchema = z.enum(["strictNullChecks", "noUncheckedIndexedAccess"]);
+
+const createFilesWithoutTypesSchema = <Shape extends z.ZodRawShape>(identity: Shape) =>
+  z.discriminatedUnion("reason", [
+    z.strictObject({ reason: z.literal("no-tsconfig"), file: repoPathSchema }).readonly(),
+    z
+      .strictObject({
+        reason: z.literal("options-off"),
+        check: checkAddressSchema,
+        ...identity,
+        tsconfig: repoPathSchema,
+        options: z.tuple([strictnessOptionSchema], strictnessOptionSchema).readonly(),
+        files: z.number().int().min(1),
+      })
+      .readonly(),
+    z
+      .strictObject({
+        reason: z.literal("tsconfig-invalid"),
+        tsconfig: repoPathSchema,
+        detail: z.string().min(1),
+        files: z.number().int().min(1),
+      })
+      .readonly(),
+    z
+      .strictObject({
+        reason: z.literal("program-failed"),
+        detail: z.string().min(1),
+        files: z.number().int().min(1),
+      })
+      .readonly(),
+  ]);
+
+const filesWithoutTypesSchema = createFilesWithoutTypesSchema({});
+
+const boundFilesWithoutTypesSchema = createFilesWithoutTypesSchema({
+  ruleSet: ruleSetIdentitySchema,
+});
 
 const checksReportSchema = z.strictObject({
   slices: z
@@ -141,7 +162,6 @@ const checksReportSchema = z.strictObject({
     .readonly(),
   unprojectedFolders: z.array(unprojectedFolderSchema).readonly(),
   misnamedRuleIds: z.array(misnamedRuleIdSchema).readonly(),
-  withoutTypes: z.array(filesWithoutTypesSchema).readonly().optional(),
   measured: z.array(checkMeasurementSchema).readonly(),
 });
 
@@ -175,15 +195,17 @@ export const boundChecksRunReportSchema = reportWithProjection({
   hits: z.array(boundCheckHitSchema).readonly(),
   measured: z.array(boundCheckMeasurementSchema).readonly(),
   nativeExceptions: z.array(boundCheckExceptionSchema).readonly(),
+  withoutTypes: z.array(boundFilesWithoutTypesSchema).readonly().optional(),
 });
 
 export const namedChecksRunReportSchema = reportWithProjection({
   hits: z.array(checkHitSchema).readonly(),
   nativeExceptions: z.array(checkNativeExceptionSchema).readonly(),
+  withoutTypes: z.array(filesWithoutTypesSchema).readonly().optional(),
   inapplicable: z.array(checkMeasurementSchema).readonly(),
 });
 
-type ReportObservations<Hit, Exception, Measurement> = Omit<
+type ReportObservations<Hit, Exception, Measurement, Unread> = Omit<
   NamedEngineRun,
   | keyof NamedEngineProjection
   | "mechanism"
@@ -193,19 +215,22 @@ type ReportObservations<Hit, Exception, Measurement> = Omit<
   | "hits"
   | "measured"
   | "nativeExceptions"
+  | "withoutTypes"
 > & {
   readonly hits: readonly Hit[];
   readonly measured: readonly Measurement[];
   readonly nativeExceptions: readonly Exception[];
+  readonly withoutTypes?: readonly Unread[];
 };
 
 export const decodeUnscopedChecksReport = <
   Hit extends CheckHit,
   Exception extends CheckNativeException,
   Measurement extends CheckMeasurement,
+  Unread extends FilesWithoutTypes,
 >(
-  wire: ReportObservations<Hit, Exception, Measurement> & ChecksRunProjection,
-): ReportObservations<Hit, Exception, Measurement> & NamedEngineProjection => {
+  wire: ReportObservations<Hit, Exception, Measurement, Unread> & ChecksRunProjection,
+): ReportObservations<Hit, Exception, Measurement, Unread> & NamedEngineProjection => {
   if (wire.projection !== "current") return wire;
   const { projectionFile, ...report } = wire;
   return projectionFile === undefined
@@ -264,6 +289,6 @@ export const isMisnamedRuleIdSchemaEqual: Equal<
 > = true;
 
 export const isFilesWithoutTypesSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof filesWithoutTypesSchema>>,
+  DeepReadonlyKeepingTuples<z.output<typeof filesWithoutTypesSchema>>,
   FilesWithoutTypes
 > = true;

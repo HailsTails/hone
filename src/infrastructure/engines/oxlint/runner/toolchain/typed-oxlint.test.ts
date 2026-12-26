@@ -9,7 +9,7 @@ import * as batches from "./oxlint-batches.ts";
 import * as command from "./oxlint-command.ts";
 import { createSlashedPath } from "./slashed-path.ts";
 import { createRunTypedOxlint } from "./typed-oxlint.ts";
-import type { ReadTsconfig } from "./typescript-compiler.ts";
+import type { ReadTsconfig, Tsconfig } from "./typescript-compiler.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -30,6 +30,7 @@ const COVERS_EVERY_FILE: ReadTsconfig = () => ({
     `${SLASHED_ROOT}/web/b.ts`,
   ]),
   references: [],
+  optionsOff: [],
 });
 
 describe("createRunTypedOxlint", () => {
@@ -66,6 +67,7 @@ describe("createRunTypedOxlint", () => {
         ],
         unread: [],
         withoutTypes: [],
+        looselyTyped: [],
       },
     });
     expect(run).toHaveBeenCalledExactlyOnceWith({
@@ -100,6 +102,7 @@ describe("createRunTypedOxlint", () => {
         sites: [{ file: file.value, rule: FLOATING.id, ...place }],
         unread: [],
         withoutTypes: [],
+        looselyTyped: [],
       },
     });
   });
@@ -150,6 +153,7 @@ describe("createRunTypedOxlint", () => {
         ],
         unread: [],
         withoutTypes: [],
+        looselyTyped: [],
       },
     });
   });
@@ -200,6 +204,7 @@ describe("createRunTypedOxlint", () => {
         sites: [],
         unread: [file.value],
         withoutTypes: [{ reason: "no-tsconfig", file: file.value }],
+        looselyTyped: [],
       },
     });
     expect(run).not.toHaveBeenCalled();
@@ -244,6 +249,158 @@ describe("createRunTypedOxlint", () => {
             files: 2,
           },
         ],
+        looselyTyped: [],
+      },
+    });
+  });
+
+  it("drops the findings of a rule in the files whose tsconfig leaves off an option it needs, and no others", () => {
+    const paths = everyOk({ entries: ["web/a.ts", "api/a.ts"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [loose, strict] = paths.value;
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"web/a.ts","code":"typescript(no-unnecessary-condition)","message":"Always true","labels":[{"span":{"offset":0,"line":1,"length":3}}]},{"filename":"web/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":3}}]},{"filename":"api/a.ts","code":"typescript(no-unnecessary-condition)","message":"Always true","labels":[{"span":{"offset":0,"line":1,"length":3}}]}],"number_of_files":2,"number_of_rules":2}',
+    });
+    const tsconfigs = new Map<string, Tsconfig>([
+      [
+        `${SLASHED_ROOT}/web/tsconfig.json`,
+        {
+          files: new Set([`${SLASHED_ROOT}/web/a.ts`]),
+          references: [],
+          optionsOff: ["noUncheckedIndexedAccess"],
+        },
+      ],
+      [
+        `${SLASHED_ROOT}/api/tsconfig.json`,
+        { files: new Set([`${SLASHED_ROOT}/api/a.ts`]), references: [], optionsOff: [] },
+      ],
+    ]);
+    const runTyped = createRunTypedOxlint({ readTsconfig: ({ path }) => tsconfigs.get(path) });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING, { kind: "typed", id: "typescript/no-unnecessary-condition", options: [] }],
+      sources: [
+        { file: loose, fileName: "web/a.ts", source: "a()" },
+        { file: strict, fileName: "api/a.ts", source: "b()" },
+      ],
+    });
+
+    const place = { line: 1, column: 1 };
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [
+          { ...place, file: loose, rule: FLOATING.id, spanText: "a()" },
+          {
+            ...place,
+            file: strict,
+            rule: "typescript/no-unnecessary-condition",
+            spanText: "b()",
+          },
+        ],
+        unread: [],
+        withoutTypes: [],
+        looselyTyped: [
+          {
+            rule: "typescript/no-unnecessary-condition",
+            tsconfig: "web/tsconfig.json",
+            options: ["noUncheckedIndexedAccess"],
+            files: [loose],
+          },
+        ],
+      },
+    });
+  });
+
+  it("names a loose tsconfig once for two checks that share a rule", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value: '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({
+      readTsconfig: () => ({
+        files: new Set([`${SLASHED_ROOT}/web/a.ts`]),
+        references: [],
+        optionsOff: ["strictNullChecks"],
+      }),
+    });
+    const shared = {
+      kind: "typed",
+      id: "typescript/no-unnecessary-condition",
+      options: [],
+    } as const;
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [shared, shared],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "a()" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [],
+        unread: [],
+        withoutTypes: [],
+        looselyTyped: [
+          {
+            rule: shared.id,
+            tsconfig: "web/tsconfig.json",
+            options: ["strictNullChecks"],
+            files: [file.value],
+          },
+        ],
+      },
+    });
+  });
+
+  it("names a file the type checker didn't read once, not also for the options its tsconfig leaves off", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"web/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","help":"Option baseUrl is removed","labels":[]}],"number_of_files":1,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({
+      readTsconfig: () => ({
+        files: new Set([`${SLASHED_ROOT}/web/a.ts`]),
+        references: [],
+        optionsOff: ["noUncheckedIndexedAccess"],
+      }),
+    });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [{ kind: "typed", id: "typescript/no-unnecessary-condition", options: [] }],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "a()" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [],
+        unread: [file.value],
+        withoutTypes: [
+          {
+            reason: "tsconfig-invalid",
+            tsconfig: "web/tsconfig.json",
+            detail: "Option baseUrl is removed",
+            files: 1,
+          },
+        ],
+        looselyTyped: [],
       },
     });
   });
@@ -278,6 +435,7 @@ describe("createRunTypedOxlint", () => {
             files: 1,
           },
         ],
+        looselyTyped: [],
       },
     });
   });
@@ -305,6 +463,7 @@ describe("createRunTypedOxlint", () => {
         sites: [],
         unread: [file.value],
         withoutTypes: [{ reason: "program-failed", detail: "out of memory", files: 1 }],
+        looselyTyped: [],
       },
     });
   });
@@ -377,7 +536,7 @@ describe("createRunTypedOxlint", () => {
     const site = { rule: FLOATING.id, line: 1, column: 1, spanText: "start()" };
     expect(observed).toEqual({
       outcome: "ok",
-      value: { sites: [{ ...site, file: second }], unread: [], withoutTypes: [] },
+      value: { sites: [{ ...site, file: second }], unread: [], withoutTypes: [], looselyTyped: [] },
     });
   });
 
@@ -429,6 +588,7 @@ describe("createRunTypedOxlint", () => {
         sites: [],
         unread: [file.value],
         withoutTypes: [{ reason: "tsconfig-invalid", tsconfig, detail, files: 1 }],
+        looselyTyped: [],
       },
     });
   });

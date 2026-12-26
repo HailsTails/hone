@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { StrictnessOption } from "../../../../../domain/runner/strictness.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
+import { readStrictFamilyOption } from "../../../protocol/toolchain/strict-family.ts";
 import { loadedPeer } from "../../../protocol/toolchain/toolchain-requirement.ts";
 import {
   createTypescriptModuleLoader,
@@ -20,6 +22,10 @@ type ParseConfigFile = (
   ]
 ) => unknown;
 
+type ReadStrictOption = (
+  ...request: readonly [options: Readonly<Record<string, unknown>>, option: string]
+) => unknown;
+
 type ResolveReference = (reference: { readonly path: string }) => string;
 
 const compilerModuleSchema = z.object({
@@ -32,6 +38,9 @@ const compilerModuleSchema = z.object({
     resolveProjectReferencePath: z.custom<ResolveReference>(
       (resolve) => typeof resolve === "function",
     ),
+    getStrictOptionValue: z
+      .custom<ReadStrictOption>((read) => typeof read === "function")
+      .optional(),
   }),
 });
 
@@ -39,15 +48,32 @@ type CompilerModule = z.output<typeof compilerModuleSchema>;
 
 const parsedConfigSchema = z.object({
   fileNames: z.array(z.string()),
+  options: z.object({
+    strict: z.boolean().optional(),
+    strictNullChecks: z.boolean().optional(),
+    noUncheckedIndexedAccess: z.boolean().default(false),
+  }),
   projectReferences: z.array(z.object({ path: z.string() })).default([]),
 });
 
 export type Tsconfig = {
   readonly files: ReadonlySet<string>;
   readonly references: readonly string[];
+  readonly optionsOff: readonly StrictnessOption[];
 };
 
 export type ReadTsconfig = (request: { readonly path: string }) => Tsconfig | undefined;
+
+const listOptionsOff = (request: {
+  readonly compiler: CompilerModule["default"];
+  readonly options: z.output<typeof parsedConfigSchema>["options"];
+}): readonly StrictnessOption[] => {
+  const nullChecks = readStrictFamilyOption({ ...request, option: "strictNullChecks" });
+  return [
+    ...(nullChecks === "on" ? [] : (["strictNullChecks"] as const)),
+    ...(request.options.noUncheckedIndexedAccess ? [] : (["noUncheckedIndexedAccess"] as const)),
+  ];
+};
 
 const createReadTsconfig =
   (compiler: CompilerModule["default"]): ReadTsconfig =>
@@ -63,6 +89,7 @@ const createReadTsconfig =
           references: parsed.projectReferences.map(({ path: referenced }) =>
             compiler.resolveProjectReferencePath({ path: referenced }),
           ),
+          optionsOff: listOptionsOff({ compiler, options: parsed.options }),
         };
   };
 
