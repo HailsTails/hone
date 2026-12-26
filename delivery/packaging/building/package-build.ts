@@ -8,6 +8,7 @@ import {
 import { createEngineBindingsRepository } from "../../../src/infrastructure/engines/piece-engines.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { DeclarationPort } from "../type-declarations/package-declarations.ts";
+import type { BuildFailure } from "./build-failure.ts";
 import type { BundlerPort } from "./esbuild-bundler-port.ts";
 import type { BuiltPackage } from "./package-output.ts";
 import { type PublishedPackagePorts, writePublishedPackage } from "./published-package.ts";
@@ -63,7 +64,7 @@ export const buildPackage = (request: {
   readonly ports: PackageBuildPorts;
   readonly packageRoot: string;
   readonly outputRoot: string;
-}): Promise<Result<BuiltPackage, string>> =>
+}): Promise<Result<BuiltPackage, BuildFailure>> =>
   writePublishedPackage({
     ports: createPublishedPackagePorts({ ports: request.ports }),
     packageRoot: request.packageRoot,
