@@ -17,10 +17,58 @@ describe("toolFaultSchema", () => {
       namespace: "acme",
       fault: { kind: "plugin-unloadable", path: "/repo/plugin.ts", detail: "SyntaxError" },
     },
+    { kind: "parser-text", parser: "eslint", text: "visitor is not a function" },
+    { kind: "eslint-major-unsupported", version: "8.57.0" },
+    { kind: "hone-plugin-unimportable", importingDirectory: "/repo/apps/web" },
+    { kind: "namespace-plugin-unimportable", importingDirectory: "/repo/apps/web" },
+    { kind: "reused-rules-unimportable", reuses: "unicorn", importingDirectory: "/repo/apps/web" },
+    {
+      kind: "plugin-source-unimportable",
+      namespace: "acme",
+      source: "/pieces/acme.ts",
+      importingDirectory: "/repo/apps/web",
+    },
+    { kind: "install-manifest-unreadable", manifest: "/install/package.json", detail: "ENOENT" },
+    {
+      kind: "install-manifest-unparseable",
+      manifest: "/install/package.json",
+      detail: { kind: "parser-text", parser: "json", text: "Unexpected token n" },
+    },
+    { kind: "install-manifest-unnamed", manifest: "/install/package.json" },
+    { kind: "rule-enabled-twice", namespace: "acme", rule: "no-loops" },
+    { kind: "rule-without-check", ruleId: "acme/no-any" },
+    { kind: "check-not-on-eslint", address: "loops#counted" },
+    { kind: "linted-outside-repository", path: "/elsewhere/a.ts" },
+    { kind: "case-inline-config-unreadable", caseName: "class" },
+    { kind: "projection-unread", file: "src/a.ts" },
+    { kind: "projection-unwritten", detail: "EROFS", file: "src/a.ts" },
+    { kind: "projection-unremoved", detail: "EPERM", file: "src/a.ts" },
+    { kind: "inline-config-unreadable", file: "src/a.ts" },
+    {
+      kind: "suppressions-unparseable",
+      detail: { kind: "parser-text", parser: "json", text: "Unexpected end" },
+      location: "ci/suppressions.json",
+    },
+    {
+      kind: "suppressions-refused",
+      fields: [
+        { kind: "field-refused", path: ["src/a.ts", "count"], refusal: { kind: "missing" } },
+      ],
+      location: "ci/suppressions.json",
+    },
+    { kind: "suppression-outside-repository", key: "../b.ts", location: "ci/suppressions.json" },
   ])("reads a tool fault of $kind back with its data", (fault) => {
     const parsed = toolFaultSchema.safeParse(fault);
 
     expect(parsed).toEqual({ success: true, data: fault });
+  });
+
+  it("refuses a file outside the repository", () => {
+    const fault = { kind: "projection-unread", file: "../a.ts" };
+
+    const parsed = toolFaultSchema.safeParse(fault);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("refuses a piece fault that isn't one", () => {

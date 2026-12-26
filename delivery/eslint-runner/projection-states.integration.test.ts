@@ -193,11 +193,10 @@ describe.each([
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { runner } = createRunner({
       row,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const madeFiles = [
       scratch.removeTree({ path: repo }),
@@ -246,11 +245,10 @@ describe.each([
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { eslint, runner } = createRunner({
       row,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const madeFiles = writeProjectedRepository({
       repo,
@@ -306,11 +304,10 @@ export default [...checks, { name: "hand-edited", rules: {} }];
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { eslint, runner } = createRunner({
       row,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const madeFiles = writeProjectedRepository({
       repo,

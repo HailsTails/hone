@@ -289,11 +289,10 @@ describe.each([
       });
       assert(toolchain.outcome === "ok", "the toolchain loads");
       const projectionFiles = createEslintProjectionFiles();
-      assert(projectionFiles.outcome === "ok");
       const runner = createLineRunner({
         toolchainModules: row.toolchainModules,
         toolchain: toolchain.value,
-        projectionFiles: projectionFiles.value,
+        projectionFiles,
       });
       const edition = createEdition("1");
       assert(edition.outcome === "ok");

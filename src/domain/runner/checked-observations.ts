@@ -12,7 +12,7 @@ import type {
   CheckNativeException,
 } from "./check-observations.ts";
 import type { BoundFilesWithoutTypes, FilesWithoutTypes } from "./checks-run-report.ts";
-import { type RunnerFailure, runnerInvalidOutput } from "./runner-failure.ts";
+import { type RunnerFailure, createInvalidOutputFailure } from "./runner-failure.ts";
 
 type CheckObservations = {
   readonly hits: readonly CheckHit[];
@@ -51,7 +51,7 @@ const bindFileObservations = <Observation extends CheckMeasurement>(
       const { check, file } = observation;
       const binding = request.checks.get(check);
       return binding === undefined || !request.files.has(file)
-        ? runnerInvalidOutput({
+        ? createInvalidOutputFailure({
             detail: `${request.kind} names ${check} in ${file}, which the request did not hold`,
           })
         : { outcome: "ok", value: [{ ...observation, ruleSet: binding.ruleSet }] };
@@ -64,7 +64,7 @@ const bindException = (
   const { exception } = request;
   const binding = request.checks.get(exception.check);
   return binding === undefined
-    ? runnerInvalidOutput({
+    ? createInvalidOutputFailure({
         detail: `a native exception names ${exception.check}, which the request did not hold`,
       })
     : { outcome: "ok", value: { ...exception, ruleSet: binding.ruleSet } };
@@ -77,7 +77,7 @@ const bindFilesWithoutTypes = (
   if (unread.reason !== "options-off") return { outcome: "ok", value: unread };
   const binding = request.checks.get(unread.check);
   return binding === undefined
-    ? runnerInvalidOutput({
+    ? createInvalidOutputFailure({
         detail: `a tsconfig with options off names ${unread.check}, which the request did not hold`,
       })
     : { outcome: "ok", value: { ...unread, ruleSet: binding.ruleSet } };

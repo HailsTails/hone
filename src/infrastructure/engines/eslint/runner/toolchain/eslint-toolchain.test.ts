@@ -2,7 +2,7 @@ import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
-import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
+import { loadEslintBoundary } from "./eslint-boundary-load.ts";
 import {
   defaultEslintToolchainModules,
   defaultEslintToolchainPeers,
@@ -74,7 +74,7 @@ describe("loadEslintToolchain over the development install", () => {
   ])("loads the $line toolchain and names the ESLint version it loaded", async ({ modules }) => {
     const { ESLint } = await modules.eslint();
     const typescriptParser = await modules.typescriptParser();
-    const boundary = await eslintBoundaryFor({ version: ESLint.version });
+    const boundary = await loadEslintBoundary({ version: ESLint.version });
     assert(boundary.outcome === "ok");
 
     const eslintToolchain = await loadEslintToolchain({
