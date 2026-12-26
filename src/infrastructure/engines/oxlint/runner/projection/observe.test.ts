@@ -11,6 +11,7 @@ import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
 import {
   NOTHING_TYPED,
@@ -644,13 +645,39 @@ describe("observeProjection", () => {
     expect(configured).toHaveBeenCalledExactlyOnceWith({
       cli: "/oxlint",
       disableConfiguration: REQUEST.disableConfiguration,
-      folder: REQUEST.repoRoot,
+      folder: expect.any(String),
       sources: [{ file: VALUE, fileName: "src/value.ts", source: "{}\n" }],
       repoRoot: REQUEST.repoRoot,
       config: ".oxlintrc.json",
       projection: "hone.oxlint.json",
       rules: [MAX_PARAMS],
     });
+  });
+
+  it.each([
+    { name: "the repository root", scope: { ...ROOT_SCOPE, files: [VALUE] }, inRepository: "" },
+    {
+      name: "a package",
+      scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] },
+      inRepository: "packages/app",
+    },
+  ])("runs Oxlint in the folder of $name", ({ scope, inRepository }) => {
+    const path = createDefaultPathPort({});
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [] },
+    });
+    observeProjection({
+      ...REQUEST,
+      scope,
+      rules: [{ binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS }],
+      configured,
+    });
+    const [[{ folder }]] = configured.mock.calls;
+
+    const location = path.relative({ from: REQUEST.repoRoot, to: folder });
+
+    expect(location).toEqual({ relation: "within-root", path: inRepository });
   });
 
   it("asks for types only for linted files outside declared generated code, where the check is inapplicable", () => {
