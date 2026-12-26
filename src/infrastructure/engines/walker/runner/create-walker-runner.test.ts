@@ -75,7 +75,11 @@ const RUN = {
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
 >;
 
-const DISK_READS = { readKind: expect.any(Function), readText: expect.any(Function) };
+const DISK_READS = {
+  readKind: expect.any(Function),
+  readText: expect.any(Function),
+  readRealPath: expect.any(Function),
+};
 const RUN_REPOSITORY = {
   readPresence: expect.any(Function),
   disk: { root: REPO_ROOT, ...DISK_READS },
@@ -465,6 +469,50 @@ describe("createWalkerRunner run", () => {
         },
       ],
     ]);
+  });
+
+  it.each([
+    {
+      name: "TypeScript's own real path",
+      realpath: (path: string) => `/real${path}`,
+      realPath: "/real/repo/node_modules/core",
+    },
+    {
+      name: "the path itself where TypeScript has no real path",
+      realpath: undefined,
+      realPath: "/repo/node_modules/core",
+    },
+  ])("reads the disk's real path as $name", async ({ realpath, realPath: expected }) => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createPreparedCheck = createSkippingCheck();
+    await createWalkerRunner({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      parse: createParsePort({ syntaxApi: { ...syntaxApi, sys: { ...syntaxApi.sys, realpath } } }),
+      entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("absent") },
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      uncheckedPaths: [],
+      bindings: [clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value })],
+    });
+    const [call] = createPreparedCheck.mock.calls;
+    assert(call !== undefined);
+    const [{ repository }] = call;
+
+    const realPath = repository.disk.readRealPath({ path: "/repo/node_modules/core" });
+
+    expect(realPath).toBe(expected);
   });
 
   it("prepares each piece with the test files the run declares", async () => {

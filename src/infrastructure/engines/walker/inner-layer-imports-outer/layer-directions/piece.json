@@ -4,6 +4,7 @@
     "kind": "file"
   },
   "conventions": ["generated", "layers"],
+  "editions": ["1", "2"],
   "settings": {
     "module": "layer-directions.ts"
   }
