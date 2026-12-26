@@ -1,135 +1,34 @@
 import { z } from "zod";
 
-import {
-  OUTDATED_FORMS,
-  type RunLoadFailure,
-  type SharedLoadFailure,
-} from "../../../../domain/report/run-load-failure.ts";
-import type {
-  MissingProjection,
-  RunProjectionProblem,
-} from "../../../../domain/report/run-report.ts";
-import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
-import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
+import type { RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
-import { argumentProblemSchema } from "./argument-problem-schema.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
-import { catalogueFailureSchema, catalogueFileFailureSchema } from "./catalogue-failure-schema.ts";
-import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
-import { gitFailureSchema } from "./git-failure-schema.ts";
-import { installRootCauseSchema } from "./install-root-cause-schema.ts";
+import { catalogueFailureSchema } from "./catalogue-failure-schema.ts";
+import { commandLineFailureSchema } from "./command-line-failure-schema.ts";
+import { contentFileFailureSchema } from "./content-file-failure-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
+import { projectionFailureSchema } from "./projection-failure-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
+import { repositoryFailureSchema } from "./repository-failure-schema.ts";
 import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
-
-const engineSchema = z.strictObject({ name: engineIdSchema });
-
-const projectionProblemSchema = z.union([
-  z.strictObject({
-    scope: z.literal("projection"),
-    engine: engineSchema,
-    state: z.literal("out-of-date"),
-    file: repoPathSchema,
-  }),
-  z.strictObject({
-    scope: z.literal("file"),
-    engine: engineSchema,
-    state: z.literal("left-over"),
-    file: repoPathSchema,
-  }),
-  createChecksSliceProblemSchema({ scope: z.literal("slice"), engine: engineSchema }),
-  z.strictObject({
-    kind: z.literal("engine-not-run"),
-    engine: engineSchema,
-    projection: z.literal("missing"),
-    file: repoPathSchema,
-  }),
-]);
-
-const gitFailedDetailSchema = z.discriminatedUnion("kind", [
-  gitFailureSchema,
-  z.strictObject({ kind: z.literal("pushed-refs-unreadable") }),
-  z.strictObject({ kind: z.literal("pushed-ref-not-checked-out"), ref: z.string() }),
-  z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),
-  z.strictObject({ kind: z.literal("tracked-file-skipped"), file: z.string() }),
-  z.strictObject({ kind: z.literal("tracked-files-changed") }),
-  z.strictObject({ kind: z.literal("tracked-name-unheld"), name: z.string() }),
-]);
-
-const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
-  ...catalogueFileFailureSchema.options,
-  ...measurementFaultSchema.options,
-  z.strictObject({ kind: z.literal("arguments-invalid"), problem: argumentProblemSchema }),
-  z.strictObject({
-    kind: z.literal("install-root-unresolvable"),
-    url: z.string(),
-    cause: installRootCauseSchema,
-  }),
-  z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
-  z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),
-  z.strictObject({ kind: z.literal("reserved-rule-set-name"), name: z.string() }),
-  z.strictObject({
-    kind: z.literal("rule-set-name-collision"),
-    name: z.string(),
-    other: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("mechanism-not-allowed"),
-    address: z.string(),
-    mechanism: engineIdSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("piece-missing"),
-    address: z.string(),
-    mechanism: engineIdSchema,
-  }),
-  z.strictObject({ kind: z.literal("git-failed"), detail: gitFailedDetailSchema }),
-  z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
-  z.strictObject({ kind: z.literal("unexpected-error"), detail: z.string() }),
-  z.strictObject({ kind: z.literal("config-absent"), repo: z.string() }),
-  z.strictObject({ kind: z.literal("settings-in-both-versions"), repo: z.string() }),
-  z.strictObject({
-    kind: z.literal("not-ready-yet"),
-    what: z.strictObject({ thing: z.literal("command"), command: z.string() }),
-  }),
-  z.strictObject({
-    kind: z.literal("projection-stale"),
-    problem: projectionProblemSchema,
-    projectCommand: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("upgrade-needed"),
-    path: z.string(),
-    outdated: z.enum(OUTDATED_FORMS),
-  }),
-]);
-
-const settingsRefusalSchema = z.discriminatedUnion("kind", [
-  ...checkChoiceRefusalSchema.options,
-  z.strictObject({ kind: z.literal("landing-revision-required") }),
-]);
+import { settingsRefusalSchema } from "./settings-refusal-schema.ts";
+import { versionOneSelectionFailureSchema } from "./version-one-selection-failure-schema.ts";
 
 export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("records"), failure: recordsFailureSchema }),
   z.strictObject({ context: z.literal("settings"), failure: settingsRefusalSchema }),
   z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
   z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
+  z.strictObject({ context: z.literal("repository"), failure: repositoryFailureSchema }),
+  z.strictObject({ context: z.literal("command-line"), failure: commandLineFailureSchema }),
+  z.strictObject({ context: z.literal("files"), failure: contentFileFailureSchema }),
+  z.strictObject({ context: z.literal("projection"), failure: projectionFailureSchema }),
+  z.strictObject({ context: z.literal("measurement"), failure: measurementFaultSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
-  z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
+  z.strictObject({ context: z.literal("version-one"), failure: versionOneSelectionFailureSchema }),
 ]);
-
-export const isProjectionProblemSchemaEqual: Equal<
-  DeepReadonlyKeepingTuples<z.output<typeof projectionProblemSchema>>,
-  RunProjectionProblem | MissingProjection
-> = true;
-
-export const isSharedLoadFailureSchemaEqual: Equal<
-  DeepReadonlyKeepingTuples<z.output<typeof sharedLoadFailureSchema>>,
-  SharedLoadFailure
-> = true;
 
 export const isRunLoadFailureSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof runLoadFailureSchema>>,

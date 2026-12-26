@@ -44,7 +44,7 @@ describe("readCheckUnderTest", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
+        error: { kind: "check-missing", address: "example#absent", engine: "walker" },
       }),
     };
 
@@ -61,7 +61,7 @@ describe("readCheckUnderTest", () => {
       outcome: "failed",
       error: {
         kind: "check-missing",
-        failure: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
+        failure: { kind: "check-missing", address: "example#absent", engine: "walker" },
       },
     });
   });
@@ -72,7 +72,11 @@ describe("readCheckUnderTest", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "rule-set-not-upgraded", path: "/install/rules/typescript" },
+        error: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/example.examples.json",
+          detail: "ENOENT",
+        },
       }),
     };
 
@@ -89,7 +93,11 @@ describe("readCheckUnderTest", () => {
       outcome: "failed",
       error: {
         kind: "rule-set-unloadable",
-        failure: { kind: "rule-set-not-upgraded", path: "/install/rules/typescript" },
+        failure: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/example.examples.json",
+          detail: "ENOENT",
+        },
       },
     });
   });
@@ -211,7 +219,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
     expect(examples.read).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
       ruleSetRoot: "/repo/tools/acme",
-      check: "scratch-file#scratch-files",
+      check: { symptom: "scratch-file", check: "scratch-files" },
       engine: "walker",
     });
   });
@@ -492,8 +500,8 @@ describe("runCheckConformance's problems", () => {
         load: vi.fn<NamedConformancePort["load"]>().mockResolvedValueOnce({
           outcome: "failed",
           error: {
-            kind: "runner-failed",
-            mechanism: "eslint",
+            kind: "engine-failed",
+            engine: "eslint",
             failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
           },
         }),
@@ -506,8 +514,8 @@ describe("runCheckConformance's problems", () => {
       error: {
         kind: "runner-unloadable",
         failure: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
         },
       },

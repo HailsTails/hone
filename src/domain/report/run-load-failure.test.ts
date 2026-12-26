@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../repository/repo-path.ts";
 import {
   createRunLoadFailure,
-  OUTDATED_FORMS,
   type RunLoadFailure,
   type RunLoadFailureSource,
 } from "./run-load-failure.ts";
@@ -23,17 +22,6 @@ describe("createRunLoadFailure, a base the change refuses", () => {
     expect(tagged).toEqual({
       context: "change",
       failure: { kind: "revision-without-merge-base", revision: "origin/main" },
-    });
-  });
-
-  it("tags an item whose facts sit in its page as shared", () => {
-    const tagged = createRunLoadFailure({
-      source: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
-    });
-
-    expect(tagged).toEqual({
-      context: "shared",
-      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
     });
   });
 });
@@ -104,29 +92,13 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
   });
 });
 
-describe("createRunLoadFailure, a failure no context owns yet", () => {
+describe("createRunLoadFailure, a version 1 selection failure", () => {
   it.each<TaggedRow>([
-    {
-      name: "arguments-invalid",
-      source: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
-      failure: {
-        context: "shared",
-        failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
-      },
-    },
-    {
-      name: "file-unreadable",
-      source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-      failure: {
-        context: "shared",
-        failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-      },
-    },
     {
       name: "mechanism-not-allowed",
       source: { kind: "mechanism-not-allowed", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
-        context: "shared",
+        context: "version-one",
         failure: {
           kind: "mechanism-not-allowed",
           address: "loop-keyword#loops",
@@ -138,13 +110,196 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
       name: "piece-missing",
       source: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
-        context: "shared",
+        context: "version-one",
         failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       },
     },
+  ])("tags $name as version 1's", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure of a content file", () => {
+  it.each<TaggedRow>([
     {
-      name: "git-failed",
+      name: "an unreadable file",
+      source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
+      failure: {
+        context: "files",
+        failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
+      },
+    },
+    {
+      name: "a malformed file",
       source: {
+        kind: "file-malformed",
+        path: "hone.config.json",
+        detail: { kind: "unconverted", text: "checks: expected an array" },
+      },
+      failure: {
+        context: "files",
+        failure: {
+          kind: "file-malformed",
+          path: "hone.config.json",
+          detail: { kind: "unconverted", text: "checks: expected an array" },
+        },
+      },
+    },
+    {
+      name: "an unwritable file",
+      source: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+      failure: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+      },
+    },
+    {
+      name: "an unsupported version",
+      source: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+      failure: {
+        context: "files",
+        failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+      },
+    },
+  ])("tags $name as the files'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+
+  it("tags an item whose facts sit in its page as the files'", () => {
+    const tagged = createRunLoadFailure({
+      source: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    });
+
+    expect(tagged).toEqual({
+      context: "files",
+      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    });
+  });
+});
+
+describe("createRunLoadFailure, a failure the command line owns", () => {
+  it.each<TaggedRow>([
+    {
+      name: "invalid arguments",
+      source: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+      failure: {
+        context: "command-line",
+        failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+      },
+    },
+    {
+      name: "an install root that does not resolve",
+      source: {
+        kind: "install-root-unresolvable",
+        url: "file:///hone/src/hone.ts",
+        cause: { kind: "root-not-absolute", foldersAbove: 2 },
+      },
+      failure: {
+        context: "command-line",
+        failure: {
+          kind: "install-root-unresolvable",
+          url: "file:///hone/src/hone.ts",
+          cause: { kind: "root-not-absolute", foldersAbove: 2 },
+        },
+      },
+    },
+    {
+      name: "an unexpected error",
+      source: { kind: "unexpected-error", detail: "the measurement child stopped" },
+      failure: {
+        context: "command-line",
+        failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
+      },
+    },
+    {
+      name: "a command not ready yet",
+      source: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
+      failure: {
+        context: "command-line",
+        failure: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
+      },
+    },
+  ])("tags $name as the command line's", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure the engines own", () => {
+  it.each<TaggedRow>([
+    {
+      name: "a missing engine",
+      source: { kind: "engine-missing", engine: "oxlint" },
+      failure: { context: "engines", failure: { kind: "engine-missing", engine: "oxlint" } },
+    },
+    {
+      name: "a check its engine does not hold",
+      source: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
+      failure: {
+        context: "engines",
+        failure: { kind: "check-missing", address: "loop-keyword#loops", engine: "walker" },
+      },
+    },
+    {
+      name: "an invalid engine",
+      source: {
+        kind: "engine-invalid",
+        engine: "walker",
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
+      },
+      failure: {
+        context: "engines",
+        failure: {
+          kind: "engine-invalid",
+          engine: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
+        },
+      },
+    },
+    {
+      name: "a failed engine",
+      source: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "stopped" } }],
+      },
+      failure: {
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "eslint",
+          failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "stopped" } }],
+        },
+      },
+    },
+  ])("tags $name as the engines'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure the repository owns", () => {
+  it("tags a failed git command as the repository's", () => {
+    const source: RunLoadFailureSource = {
+      kind: "git-failed",
+      detail: {
+        kind: "git-failed",
+        command: "git ls-files",
+        fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+      },
+    };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({
+      context: "repository",
+      failure: {
         kind: "git-failed",
         detail: {
           kind: "git-failed",
@@ -152,33 +307,10 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
           fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
         },
       },
-      failure: {
-        context: "shared",
-        failure: {
-          kind: "git-failed",
-          detail: {
-            kind: "git-failed",
-            command: "git ls-files",
-            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
-          },
-        },
-      },
-    },
-    {
-      name: "upgrade-needed",
-      source: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
-      failure: {
-        context: "shared",
-        failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
-      },
-    },
-  ])("tags $name as shared", ({ source, failure }) => {
-    const tagged = createRunLoadFailure({ source });
-
-    expect(tagged).toEqual(failure);
+    });
   });
 
-  it("tags config-root-untracked as shared", () => {
+  it("tags an untracked config root as the repository's", () => {
     const goneFolder = createRepoPath("packages/gone");
     assert(goneFolder.outcome === "ok");
     const source: RunLoadFailureSource = { kind: "config-root-untracked", root: goneFolder.value };
@@ -186,7 +318,7 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual({
-      context: "shared",
+      context: "repository",
       failure: { kind: "config-root-untracked", root: goneFolder.value },
     });
   });
@@ -309,7 +441,7 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
     {
       name: "the absent settings file",
       source: { kind: "selection-absent", repo: "/work/shop" },
-      failure: { context: "shared", failure: { kind: "config-absent", repo: "/work/shop" } },
+      failure: { context: "settings", failure: { kind: "config-absent", repo: "/work/shop" } },
     },
     {
       name: "a runner that failed",
@@ -336,10 +468,6 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
 
     expect(tagged).toEqual(failure);
   });
-});
-
-it("lists the outdated settings forms that need an upgrade", () => {
-  expect(OUTDATED_FORMS).toEqual(["version-one-file", "layers-object-form"]);
 });
 
 describe("createRunLoadFailure, a failure the catalogue owns", () => {
@@ -369,6 +497,36 @@ describe("createRunLoadFailure, a failure the catalogue owns", () => {
       },
     },
   ])("tags $name as the catalogue's", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure the settings file owns", () => {
+  it.each<TaggedRow>([
+    {
+      name: "upgrade-needed",
+      source: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      failure: {
+        context: "settings",
+        failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      },
+    },
+    {
+      name: "reserved-rule-set-name",
+      source: { kind: "reserved-rule-set-name", name: "hone" },
+      failure: { context: "settings", failure: { kind: "reserved-rule-set-name", name: "hone" } },
+    },
+    {
+      name: "rule-set-name-collision",
+      source: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      failure: {
+        context: "settings",
+        failure: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      },
+    },
+  ])("tags $name as the settings'", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);

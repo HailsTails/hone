@@ -762,7 +762,7 @@ describe("createRecordCommands", () => {
       error: {
         kind: "run-failed",
         failure: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: {

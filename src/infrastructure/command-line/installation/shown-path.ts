@@ -1,6 +1,6 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { ShownPathOfRepository } from "../../../application/ports/installation/shown-path-of.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { type PackageLink, packageLinkOf } from "./package-link.ts";
@@ -94,7 +94,23 @@ const mapRunnerFailureToShown = (
   }
 };
 
-export const mapFailureToShown = (
+const mapEngineFailureToShown = (
+  request: ShownRequest & {
+    readonly failure: Extract<LoadFailure, { readonly kind: "runner-failed" | "engine-failed" }>;
+  },
+): LoadFailure => {
+  const { failure } = request;
+  const [first, ...rest] = failure.failures;
+  return {
+    ...failure,
+    failures: [
+      mapRunnerFailureToShown({ ...request, failure: first }),
+      ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
+    ],
+  };
+};
+
+export const mapFailureToShownFailure = (
   request: ShownRequest & { readonly failure: LoadFailure },
 ): LoadFailure => {
   const { failure } = request;
@@ -102,7 +118,6 @@ export const mapFailureToShown = (
     case "file-unreadable":
     case "file-malformed":
     case "file-unwritable":
-    case "why-chains-required":
     case "records-unsplittable":
     case "unsupported-version":
     case "rule-set-invalid":
@@ -116,16 +131,9 @@ export const mapFailureToShown = (
         path: shownPathOf({ ...request, target: failure.path }),
         folder: shownPathOf({ ...request, target: failure.folder }),
       };
-    case "runner-failed": {
-      const [first, ...rest] = failure.failures;
-      return {
-        ...failure,
-        failures: [
-          mapRunnerFailureToShown({ ...request, failure: first }),
-          ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
-        ],
-      };
-    }
+    case "runner-failed":
+    case "engine-failed":
+      return mapEngineFailureToShown({ ...request, failure });
     case "arguments-invalid":
     case "install-root-unresolvable":
     case "reserved-rule-set-name":
@@ -139,8 +147,14 @@ export const mapFailureToShown = (
     case "judgement-clause-listed":
     case "mechanism-not-allowed":
     case "runner-missing":
-    case "runner-invalid":
     case "piece-missing":
+    case "engine-missing":
+    case "engine-invalid":
+    case "check-missing":
+    case "not-ready-yet":
+    case "config-absent":
+    case "settings-in-both-versions":
+    case "upgrade-needed":
     case "git-failed":
     case "config-root-untracked":
     case "selection-absent":

@@ -137,7 +137,7 @@ const createStaleProjectionRun = (file: RepoPath) =>
   ({
     kind: "run-failed",
     failure: {
-      context: "shared",
+      context: "projection",
       failure: {
         kind: "projection-stale",
         problem: { scope: "projection", engine: { name: "eslint" }, state: "out-of-date", file },
@@ -594,7 +594,7 @@ describe("runRecordCommands", () => {
         failure: {
           kind: "run-failed",
           failure: {
-            context: "shared",
+            context: "command-line",
             failure: { kind: "unexpected-error", detail: "the run threw" },
           },
         },

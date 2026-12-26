@@ -69,7 +69,8 @@ const mapRuleSetToPlacedRuleSet = (
 };
 
 const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupProblem> => {
-  if (mapTextToCheckNames({ text: request.check }) === undefined) {
+  const names = mapTextToCheckNames({ text: request.check });
+  if (names === undefined) {
     return { outcome: "failed", error: { kind: "address-invalid", check: request.check } };
   }
   const placed = mapRuleSetToPlacedRuleSet(request);
@@ -77,7 +78,7 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
   const read = request.examples.read({
     installRoot: request.installRoot,
     ruleSetRoot: placed.value.root,
-    check: request.check,
+    check: names,
     engine: request.engine,
   });
   if (read.outcome === "ok") {
@@ -86,7 +87,7 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
   return {
     outcome: "failed",
     error:
-      read.error.kind === "piece-missing"
+      read.error.kind === "check-missing"
         ? { kind: "check-missing", failure: read.error }
         : { kind: "rule-set-unloadable", failure: read.error },
   };

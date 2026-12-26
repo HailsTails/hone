@@ -32,8 +32,8 @@ import type {
 import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
-import type { RunFailureSource } from "../domain/report/run-failure.ts";
-import { createRunFailure } from "../domain/report/run-failure.ts";
+import type { RunLoadFailureSource } from "../domain/report/run-load-failure.ts";
+import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
@@ -103,7 +103,7 @@ const readSettingsStage = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: createRunFailure({ source: read.error }),
+        error: createRunLoadFailure({ source: read.error }),
       }
     : read;
 };
@@ -134,7 +134,7 @@ const createRecordsStage = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: createRunFailure({ source: read.error }),
+        error: createRunLoadFailure({ source: read.error }),
       }
     : read;
 };
@@ -153,7 +153,7 @@ const readTreeStage = (
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
-    ? { outcome: "failed", error: createRunFailure({ source: tree.error }) }
+    ? { outcome: "failed", error: createRunLoadFailure({ source: tree.error }) }
     : tree;
 };
 
@@ -173,14 +173,14 @@ export const mapEngineStageToEnginesRequest = <Stage extends ProjectionStageRequ
   answered: answeredFilesOf({ records: request.stage.records.records }),
 });
 
-const runtimeOutcome = <Value>(request: {
-  readonly outcome: Result<Value, RunFailureSource>;
+const mapSourceOutcomeToRunOutcome = <Value>(request: {
+  readonly outcome: Result<Value, RunLoadFailureSource>;
 }): Result<Value, RunLoadFailure> =>
   request.outcome.outcome === "ok"
     ? request.outcome
     : {
         outcome: "failed",
-        error: createRunFailure({ source: request.outcome.error }),
+        error: createRunLoadFailure({ source: request.outcome.error }),
       };
 
 export const createCatalogueStages = (
@@ -227,11 +227,11 @@ export const createVersionTwoStages = (
       nestedRepositories: stage.nestedRepositories,
     }),
   engines: async (stage) =>
-    runtimeOutcome({
+    mapSourceOutcomeToRunOutcome({
       outcome: await runNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
   projections: async (stage) =>
-    runtimeOutcome({
+    mapSourceOutcomeToRunOutcome({
       outcome: await projectNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
   renamed: (stage) => stage.renamedSinceBase(),

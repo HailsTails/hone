@@ -1,3 +1,4 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
@@ -5,16 +6,16 @@ import type {
   CarveOutAnswer,
   LocationAnswer,
 } from "../../../domain/records/upgrade/records-mapping.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   ClauseNameRefusals,
   UpgradeRefusals,
 } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import type { LoadFailure, VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
-import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckChoiceRefusal } from "../../../domain/settings/check-choices.ts";
+import type { UpgradeNeeded } from "../../../domain/settings/settings-file-failure.ts";
 
 export type FileCarveOutRecord = Extract<ExceptionRecord, { readonly kind: "file-carve-out" }>;
 
@@ -47,7 +48,7 @@ export type RecordAnswered = CarveOutAnswered | LocationAnswered;
 export type OracleFailure =
   | {
       readonly kind: "version-one-bindings-unread";
-      readonly failure: VersionTwoLoadFailure | CheckChoiceRefusal | UpgradeNeeded;
+      readonly failure: UpgradeReadFailure | CheckChoiceRefusal | UpgradeNeeded;
     }
   | {
       readonly kind: "check-without-version-one-clause";

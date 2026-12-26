@@ -3,10 +3,10 @@ import { moduleExtensionOf } from "../application/ports/host/module-extension.ts
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
-import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
+import { createArgumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import type { InstallEntry } from "../infrastructure/node/modules/install-layout.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import type { ToolPorts } from "./tool-ports.ts";
@@ -20,7 +20,7 @@ export const repoRootOf = (request: {
 }): Result<AbsolutePath, LoadFailure> => {
   const resolved = request.path.resolve({ path: request.repo });
   return resolved.outcome === "failed"
-    ? argumentsInvalid({ problem: { kind: "repo-unresolvable", given: request.repo } })
+    ? createArgumentsInvalid({ problem: { kind: "repo-unresolvable", given: request.repo } })
     : resolved;
 };
 

@@ -86,7 +86,7 @@ const loadSteps = async (request: {
     schema: stepsModuleSchema,
   });
   if (loaded.outcome === "failed") {
-    return loaded.error.kind === "runner-failed"
+    return loaded.error.kind === "engine-failed"
       ? { outcome: "failed", error: loaded.error.failures }
       : mapFailureToFailures(createInvalidOutputFailure({ fault: loaded.error.fault }));
   }

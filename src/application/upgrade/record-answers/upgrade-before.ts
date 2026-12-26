@@ -1,7 +1,7 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { CheckReport } from "../../../domain/report/check-report.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";

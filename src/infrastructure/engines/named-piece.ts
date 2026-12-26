@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { CheckPiece, PieceClause } from "../../application/ports/settings-sources.ts";
+import type { ContentFileFailure } from "../../domain/content-files/content-file-failure.ts";
 import { isCatalogueName, type CatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import {
   mapCheckNamesToAddressText,
@@ -11,7 +12,6 @@ import {
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { FieldRefused } from "../../domain/report/field-refused.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { ParserText } from "../../domain/report/parser-text.ts";
 import type { Result } from "../../domain/result.ts";
 import type {
@@ -27,6 +27,7 @@ import {
 } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { PieceDeclarationFault } from "../../domain/rule-set/piece-declaration-fault.ts";
+import type { EngineFailure } from "../../domain/runner/engine-failure.ts";
 import {
   createCheckSettingDeclarations,
   type CheckSettingDeclarations,
@@ -127,8 +128,9 @@ type NamedPieceRequest = {
 };
 
 export type NamedPieceFailure =
-  | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
-  | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
+  | Extract<ContentFileFailure, { readonly kind: "file-unreadable" }>
+  | Extract<EngineFailure, { readonly kind: "check-missing" }>
+  | (Extract<ContentFileFailure, { readonly kind: "file-malformed" }> & {
       readonly detail: ParserText<"json"> | SettingDeclarationRefused | PieceDeclarationFault;
     });
 
@@ -235,7 +237,7 @@ const readDeclaredPiece = (
   if (request.fileText.exists({ path }) === "absent") {
     return {
       outcome: "failed",
-      error: { kind: "piece-missing", address, mechanism: request.mechanism },
+      error: { kind: "check-missing", address, engine: request.mechanism },
     };
   }
   return readPieceDeclaration({ fileText: request.fileText, path, address });
@@ -247,7 +249,7 @@ const readSharedPiece = (
   const declarationPath = namedPiecePathOf(request);
   const shared = readDeclaredPiece({ ...request, declarationPath });
   if (shared.outcome === "failed") {
-    return shared.error.kind === "piece-missing"
+    return shared.error.kind === "check-missing"
       ? {
           outcome: "failed",
           error: {

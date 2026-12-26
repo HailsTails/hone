@@ -1,9 +1,9 @@
-import type { RunFailureSource } from "../../../domain/report/run-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { CheckConformanceFailure } from "../../../domain/runner/conformance-types.ts";
+import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionKind } from "../settings/settings-file-format.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "./engine-run.ts";
@@ -22,8 +22,8 @@ export type NamedConformancePort = {
 };
 
 export type NamedEngineFailure = Extract<
-  RunFailureSource,
-  { readonly kind: "runner-invalid" | "runner-failed" }
+  EngineFailure,
+  { readonly kind: "engine-invalid" | "engine-failed" }
 >;
 
 export type LoadedEngine = {

@@ -1,4 +1,6 @@
+import type { FileReadFailure } from "../../domain/content-files/content-file-failure.ts";
 import type { AnchorKind } from "../../domain/finding/anchor.ts";
+import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
 import type {
   CheckAddressText,
   CheckNames,
@@ -6,7 +8,6 @@ import type {
 import type { SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { CatalogueHolding } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { CheckScope } from "../../domain/rule-set/authored-rule-set-types.ts";
@@ -14,9 +15,12 @@ import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.t
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { ClauseExceptions } from "../../domain/rule-set/rule-set-types.ts";
+import type { RuleSetsFailure } from "../../domain/rule-set/rule-sets-failure.ts";
+import type { EngineFailure } from "../../domain/runner/engine-failure.ts";
 import type { TypeNeed } from "../../domain/runner/type-need.ts";
 import type { CheckSettingDeclarations } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import type { ConventionKey } from "../../domain/settings/conventions.ts";
+import type { SettingsFileFailure } from "../../domain/settings/settings-file-failure.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import type { DirectoryPort } from "./file-system/directory-port.ts";
 import type { FileTextPort } from "./file-system/file-text-port.ts";
@@ -48,18 +52,18 @@ export type CheckPieceSource = (request: {
   readonly ruleSetRoot: AbsolutePath;
   readonly names: CheckNames;
   readonly mechanism: EngineId;
-}) => Result<CheckPiece, VersionTwoLoadFailure>;
+}) => Result<CheckPiece, FileReadFailure | EngineFailure>;
 
 export type SettingsSources = {
-  readonly settingsFile: () => Result<SettingsDocument, VersionTwoLoadFailure>;
+  readonly settingsFile: () => Result<SettingsDocument, SettingsFileFailure | FileReadFailure>;
   readonly ruleSetRoot: (request: {
     readonly ruleSet: ClauseAddress["ruleSet"];
     readonly ruleSets: readonly DeclaredRuleSet[];
-  }) => Result<AbsolutePath, VersionTwoLoadFailure>;
+  }) => Result<AbsolutePath, RuleSetsFailure>;
   readonly catalogue: (request: {
     readonly ruleSetRoot: AbsolutePath;
     readonly ruleSet: ClauseAddress["ruleSet"];
-  }) => Result<CatalogueHolding, VersionTwoLoadFailure>;
+  }) => Result<CatalogueHolding, CatalogueReadFailure>;
 };
 
 export type SettingsSourceContext = {

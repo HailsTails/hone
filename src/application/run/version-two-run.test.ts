@@ -1508,7 +1508,7 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settingsAbsent: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const stages = createStubStages({
@@ -1568,7 +1568,7 @@ describe("runVersionTwo", () => {
     const webRoot = createRepoPath("packages/web");
     assert(webRoot.outcome === "ok");
     const untracked: RunLoadFailure = {
-      context: "shared",
+      context: "repository",
       failure: { kind: "config-root-untracked", root: webRoot.value },
     };
     const stages = createStubStages({

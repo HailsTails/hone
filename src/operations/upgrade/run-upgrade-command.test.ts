@@ -27,6 +27,7 @@ import type {
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
@@ -39,7 +40,6 @@ import {
   type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -193,7 +193,7 @@ const CONFIG_ABSENT_REACH = {
   stages: {
     catalogue: () => ({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     }),
     settings: vi.fn(),
     base: vi.fn(),
@@ -1102,7 +1102,7 @@ describe("runUpgrade", () => {
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
   });
 
@@ -1322,7 +1322,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         kind: "run-failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       },
     });
   });

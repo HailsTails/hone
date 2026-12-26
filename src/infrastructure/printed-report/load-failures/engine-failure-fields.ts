@@ -12,6 +12,7 @@ export type EachEngineFailure =
 
 const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EachEngineFailure, object> = {
   "engine-missing": ({ failure }) => [failure.kind, failure.engine],
+  "check-missing": ({ failure }) => [failure.kind, failure.address, failure.engine],
   "engine-invalid": ({ failure }) => [
     failure.kind,
     failure.engine,
@@ -30,3 +31,15 @@ const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EachEngineFailure, object> = {
 export const mapEngineFailureToFields = (request: {
   readonly failure: EachEngineFailure;
 }): readonly string[] => mapFailureToFields({ table: ENGINE_FAILURE_FIELDS, wording: request });
+
+export const mapEngineFailureToEachFailure = (
+  failure: EngineFailure,
+): readonly [EachEngineFailure, ...EachEngineFailure[]] => {
+  if (failure.kind !== "engine-failed") return [failure];
+  const { failures, ...engine } = failure;
+  const [first, ...rest] = failures;
+  return [
+    { ...engine, failure: first },
+    ...rest.map((each): EachEngineFailure => ({ ...engine, failure: each })),
+  ];
+};

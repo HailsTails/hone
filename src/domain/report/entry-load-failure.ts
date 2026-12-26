@@ -1,4 +1,4 @@
-import type { LoadFailure } from "./load-failure.ts";
+import type { LoadFailure } from "../command-line/load-failure.ts";
 import type { RunLoadFailure } from "./run-load-failure.ts";
 
 export type EntryLoadFailure =

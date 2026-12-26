@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
@@ -13,8 +12,8 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses it from the shared context", () => {
-    const failure = { context: "shared", failure: { kind: "landing-revision-required" } };
+  it("refuses it from version 1's context", () => {
+    const failure = { context: "version-one", failure: { kind: "landing-revision-required" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
@@ -22,137 +21,10 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
   });
 });
 
-describe("runLoadFailureSchema, a failure no context owns yet", () => {
-  it("reads a load failure back with its kind", () => {
-    const failure = { context: "shared", failure: { kind: "config-absent", repo: "/repo" } };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads invalid arguments back with the problem they hold", () => {
+describe("runLoadFailureSchema, a version 1 selection failure", () => {
+  it("reads a check missing from its engine back with its address and mechanism under version 1", () => {
     const failure = {
-      context: "shared",
-      failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads a refused measurement tree back whole", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "measurement-tree-refused",
-        fields: [{ kind: "field-refused", path: ["tracked"], refusal: { kind: "missing" } }],
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it.each([
-    { kind: "root-not-absolute", foldersAbove: 2 },
-    { kind: "entry-unresolved", detail: "the text is not a file: URL" },
-  ])("reads an unresolvable install root's $kind cause back whole", (cause) => {
-    const failure = {
-      context: "shared",
-      failure: { kind: "install-root-unresolvable", url: "file:///hone/src/hone.ts", cause },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it.each([
-    {
-      kind: "git-failed",
-      command: "git ls-files",
-      fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
-    },
-    { kind: "pushed-refs-unreadable" },
-    { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
-    { kind: "tracked-file-skipped", file: "src/hidden.ts" },
-    { kind: "tracked-file-assumed-unchanged", file: "src/hidden.ts" },
-    { kind: "tracked-files-changed" },
-    { kind: "tracked-name-unheld", name: "src/z\uDCFF.ts" },
-  ])("reads a git failure's $kind back whole", (detail) => {
-    const failure = { context: "shared", failure: { kind: "git-failed", detail } };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads a stale projection back with the project command and the file", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: "hone.eslint.ts",
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads a stale projection failure for an obsolete output", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "file",
-          engine: { name: "eslint" },
-          state: "left-over",
-          file: "hone.eslint.ts",
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads an out-of-date package projection with its recovery command", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "slice",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: "packages/web/hone.eslint.ts",
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads a check missing from its engine back with its address and mechanism", () => {
-    const failure = {
-      context: "shared",
+      context: "version-one",
       failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
     };
 
@@ -161,30 +33,8 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads an item whose facts sit in its page back with its path", () => {
-    const failure = {
-      context: "shared",
-      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it.each(OUTDATED_FORMS)("reads an upgrade needed for the %s back with its path", (outdated) => {
-    const failure = {
-      context: "shared",
-      failure: { kind: "upgrade-needed", path: "/repo/hone.config.json", outdated },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("refuses a kind no shared failure has", () => {
-    const failure = { context: "shared", failure: { kind: "engine-exploded" } };
+  it("refuses a kind no version 1 selection failure has", () => {
+    const failure = { context: "version-one", failure: { kind: "engine-exploded" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
@@ -228,9 +78,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a rule set's failure under the shared context", () => {
+  it("refuses a rule set's failure under version 1's context", () => {
     const failure = {
-      context: "shared",
+      context: "version-one",
       failure: { kind: "unknown-rule-set", name: "acme" },
     };
 
@@ -257,9 +107,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a catalogue's failure under the shared context", () => {
+  it("refuses a catalogue's failure under version 1's context", () => {
     const failure = {
-      context: "shared",
+      context: "version-one",
       failure: { kind: "catalogue-not-read", path: "/install/rules", reason: { reason: "absent" } },
     };
 
@@ -301,6 +151,207 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
       },
     };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a failed git command back under the repository", () => {
+    const failure = {
+      context: "repository",
+      failure: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a repository's failure under version 1's context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "version-one",
+      failure: { kind: "config-root-untracked", root: "packages/gone" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads invalid arguments back with the problem they hold under the command line", () => {
+    const failure = {
+      context: "command-line",
+      failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
+    { kind: "root-not-absolute", foldersAbove: 2 },
+    { kind: "entry-unresolved", detail: "the text is not a file: URL" },
+  ])(
+    "reads an unresolvable install root's $kind cause back whole under the command line",
+    (cause) => {
+      const failure = {
+        context: "command-line",
+        failure: { kind: "install-root-unresolvable", url: "file:///hone/src/hone.ts", cause },
+      };
+
+      const parsed = runLoadFailureSchema.safeParse(failure);
+
+      expect(parsed).toEqual({ success: true, data: failure });
+    },
+  );
+
+  it("refuses a command line failure under version 1's context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "version-one",
+      failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads an item whose facts sit in its page back with its path under the files", () => {
+    const failure = {
+      context: "files",
+      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a content file's failure under version 1's context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "version-one",
+      failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads a stale projection back with the project command and the file under the projection", () => {
+    const failure = {
+      context: "projection",
+      failure: {
+        kind: "projection-stale",
+        problem: {
+          scope: "projection",
+          engine: { name: "eslint" },
+          state: "out-of-date",
+          file: "hone.eslint.ts",
+        },
+        projectCommand: "hone project --repo /repo",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a stale projection failure for an obsolete output under the projection", () => {
+    const failure = {
+      context: "projection",
+      failure: {
+        kind: "projection-stale",
+        problem: {
+          scope: "file",
+          engine: { name: "eslint" },
+          state: "left-over",
+          file: "hone.eslint.ts",
+        },
+        projectCommand: "hone project --repo /repo",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads an out-of-date package projection with its recovery command under the projection", () => {
+    const failure = {
+      context: "projection",
+      failure: {
+        kind: "projection-stale",
+        problem: {
+          scope: "slice",
+          engine: { name: "eslint" },
+          state: "out-of-date",
+          file: "packages/web/hone.eslint.ts",
+        },
+        projectCommand: "hone project --repo /repo",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a projection's failure under version 1's context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "version-one",
+      failure: { kind: "file-unremovable", file: "hone.eslint.mjs", detail: "EACCES" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads a refused measurement tree back whole under the measurement", () => {
+    const failure = {
+      context: "measurement",
+      failure: {
+        kind: "measurement-tree-refused",
+        fields: [{ kind: "field-refused", path: ["tracked"], refusal: { kind: "missing" } }],
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a measurement fault under version 1's context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "version-one",
+      failure: {
+        kind: "measurement-tree-unparseable",
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected token q" },
+      },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each(["version-one-file", "layers-object-form"])(
+    "reads an upgrade needed for the %s back with its path under the settings",
+    (outdated) => {
+      const failure = {
+        context: "settings",
+        failure: { kind: "upgrade-needed", path: "/repo/hone.config.json", outdated },
+      };
+
+      const parsed = runLoadFailureSchema.safeParse(failure);
+
+      expect(parsed).toEqual({ success: true, data: failure });
+    },
+  );
+
+  it("reads a missing settings file back under the settings", () => {
+    const failure = { context: "settings", failure: { kind: "config-absent", repo: "/repo" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 

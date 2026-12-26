@@ -1,4 +1,4 @@
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeclaredRuleSet } from "../../../domain/settings/settings-file.ts";
@@ -9,10 +9,10 @@ import type { SettingsFileFormat } from "../settings/settings-file-format.ts";
 export type MovedItemFile = { readonly path: AbsolutePath };
 
 export type VersionTwoUpgradePorts = {
-  readonly readSettingsFile: () => Result<SettingsFileText, VersionTwoLoadFailure>;
+  readonly readSettingsFile: () => Result<SettingsFileText, UpgradeReadFailure>;
   readonly fileText: Pick<FileTextPort, "write">;
   readonly settingsFormat: SettingsFileFormat;
   readonly moveRuleSetItems: (request: {
     readonly ruleSets: readonly DeclaredRuleSet[];
-  }) => Result<readonly MovedItemFile[], VersionTwoLoadFailure>;
+  }) => Result<readonly MovedItemFile[], UpgradeReadFailure>;
 };

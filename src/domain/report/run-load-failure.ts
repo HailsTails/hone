@@ -1,80 +1,48 @@
+import type { CommandLineFailure } from "../command-line/command-line-failure.ts";
+import type { ContentFileFailure } from "../content-files/content-file-failure.ts";
 import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
-import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
+import type { SettingsFileFailure } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
-import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
-import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
-import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
-
-type KeptKind =
-  | "arguments-invalid"
-  | "install-root-unresolvable"
-  | "file-unreadable"
-  | "file-malformed"
-  | "file-unwritable"
-  | "unsupported-version"
-  | "reserved-rule-set-name"
-  | "rule-set-name-collision"
-  | "item-facts-in-page"
-  | "mechanism-not-allowed"
-  | "piece-missing"
-  | "git-failed"
-  | "config-root-untracked"
-  | "unexpected-error";
-
-export type NotReadyYet = { readonly thing: "command"; readonly command: string };
-
-type OutdatedForms = readonly ["version-one-file", "layers-object-form"];
-
-export type OutdatedForm = OutdatedForms[number];
-
-export const OUTDATED_FORMS: OutdatedForms = ["version-one-file", "layers-object-form"];
-
-export type UpgradeNeeded = {
-  readonly kind: "upgrade-needed";
-  readonly path: string;
-  readonly outdated: OutdatedForm;
-};
+import type { ProjectionFailure } from "./projection-failure.ts";
+import {
+  mapVersionOneSourceToFailure,
+  type VersionOneRunFailure,
+  type VersionOneSelectionFailure,
+} from "./version-one-load-failure.ts";
 
 export type RunLoadFailureSource =
-  | VersionTwoLoadFailure
+  | VersionOneRunFailure
+  | RuleSetsFailure
+  | SettingsFileFailure
+  | RepositoryFailure
+  | CommandLineFailure
+  | ContentFileFailure
+  | EngineFailure
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure
-  | CatalogueFailure
-  | UpgradeNeeded;
-
-export type SharedLoadFailure =
-  | Extract<LoadFailure, { readonly kind: KeptKind }>
-  | { readonly kind: "config-absent"; readonly repo: string }
-  | { readonly kind: "settings-in-both-versions"; readonly repo: string }
-  | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
-  | {
-      readonly kind: "file-unremovable";
-      readonly file: RepoPath;
-      readonly detail: string;
-    }
-  | {
-      readonly kind: "projection-stale";
-      readonly problem: RunProjectionProblem | MissingProjection;
-      readonly projectCommand: string;
-    }
-  | UpgradeNeeded
-  | MeasurementFault;
+  | CatalogueFailure;
 
 export type RunLoadFailure =
   | { readonly context: "records"; readonly failure: HoneRecordsFailure }
   | { readonly context: "settings"; readonly failure: SettingsRefusal }
   | { readonly context: "engines"; readonly failure: EngineFailure }
   | { readonly context: "change"; readonly failure: BaseRefusal }
+  | { readonly context: "repository"; readonly failure: RepositoryFailure }
+  | { readonly context: "command-line"; readonly failure: CommandLineFailure }
+  | { readonly context: "files"; readonly failure: ContentFileFailure }
+  | { readonly context: "projection"; readonly failure: ProjectionFailure }
+  | { readonly context: "measurement"; readonly failure: MeasurementFault }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
-  | { readonly context: "shared"; readonly failure: SharedLoadFailure };
+  | { readonly context: "version-one"; readonly failure: VersionOneSelectionFailure };
 
 type SourceKind = RunLoadFailureSource["kind"];
 
@@ -88,6 +56,25 @@ type RunLoadFailureCreators = {
 
 const createChangeFailure = (request: { readonly source: BaseRefusal }): RunLoadFailure => ({
   context: "change",
+  failure: request.source,
+});
+
+const createRepositoryFailure = (request: {
+  readonly source: RepositoryFailure;
+}): RunLoadFailure => ({
+  context: "repository",
+  failure: request.source,
+});
+
+const createCommandLineFailure = (request: {
+  readonly source: CommandLineFailure;
+}): RunLoadFailure => ({
+  context: "command-line",
+  failure: request.source,
+});
+
+const createFilesFailure = (request: { readonly source: ContentFileFailure }): RunLoadFailure => ({
+  context: "files",
   failure: request.source,
 });
 
@@ -115,8 +102,15 @@ const createCatalogueFailure = (request: {
   failure: request.source,
 });
 
-const createSharedFailure = (request: { readonly source: SharedLoadFailure }): RunLoadFailure => ({
-  context: "shared",
+const createVersionOneFailure = (request: {
+  readonly source: VersionOneSelectionFailure;
+}): RunLoadFailure => ({
+  context: "version-one",
+  failure: request.source,
+});
+
+const createEnginesFailure = (request: { readonly source: EngineFailure }): RunLoadFailure => ({
+  context: "engines",
   failure: request.source,
 });
 
@@ -129,8 +123,11 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "judgement-clause-listed": mapVersionOneSourceToFailure,
   "duplicate-clause": mapVersionOneSourceToFailure,
   "runner-missing": mapVersionOneSourceToFailure,
-  "runner-invalid": mapVersionOneSourceToFailure,
   "runner-failed": mapVersionOneSourceToFailure,
+  "engine-missing": createEnginesFailure,
+  "check-missing": createEnginesFailure,
+  "engine-invalid": createEnginesFailure,
+  "engine-failed": createEnginesFailure,
   "unknown-check": createSettingsFailure,
   "review-only-listed": createSettingsFailure,
   "engine-not-allowed": createSettingsFailure,
@@ -147,21 +144,24 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "rule-set-invalid": createRuleSetsFailure,
   "rule-set-not-upgraded": createRuleSetsFailure,
   "rule-set-half-upgraded": createRuleSetsFailure,
-  "arguments-invalid": createSharedFailure,
-  "install-root-unresolvable": createSharedFailure,
-  "file-unreadable": createSharedFailure,
-  "file-malformed": createSharedFailure,
-  "file-unwritable": createSharedFailure,
-  "unsupported-version": createSharedFailure,
-  "reserved-rule-set-name": createSharedFailure,
-  "rule-set-name-collision": createSharedFailure,
-  "item-facts-in-page": createSharedFailure,
-  "mechanism-not-allowed": createSharedFailure,
-  "piece-missing": createSharedFailure,
-  "git-failed": createSharedFailure,
-  "config-root-untracked": createSharedFailure,
-  "unexpected-error": createSharedFailure,
-  "upgrade-needed": createSharedFailure,
+  "arguments-invalid": createCommandLineFailure,
+  "install-root-unresolvable": createCommandLineFailure,
+  "file-unreadable": createFilesFailure,
+  "file-malformed": createFilesFailure,
+  "file-unwritable": createFilesFailure,
+  "unsupported-version": createFilesFailure,
+  "reserved-rule-set-name": createSettingsFailure,
+  "rule-set-name-collision": createSettingsFailure,
+  "item-facts-in-page": createFilesFailure,
+  "mechanism-not-allowed": createVersionOneFailure,
+  "piece-missing": createVersionOneFailure,
+  "git-failed": createRepositoryFailure,
+  "config-root-untracked": createRepositoryFailure,
+  "unexpected-error": createCommandLineFailure,
+  "not-ready-yet": createCommandLineFailure,
+  "upgrade-needed": createSettingsFailure,
+  "config-absent": createSettingsFailure,
+  "settings-in-both-versions": createSettingsFailure,
   "catalogue-not-read": createCatalogueFailure,
   "symptom-unheld": createCatalogueFailure,
 };

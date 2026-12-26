@@ -60,7 +60,7 @@ const AUTHORISING = {
 const PROJECT_COMMAND = "node /tool/hone.js project --repo /repo";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
@@ -916,7 +916,7 @@ describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
     expect(recorded).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "projection",
         failure: {
           kind: "projection-stale",
           problem: {
@@ -992,7 +992,7 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
       pruned: {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: {
@@ -1189,7 +1189,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
     expect(pruned).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "files",
         failure: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
       },
     });

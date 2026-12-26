@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
-import { catalogueFailureSchema, catalogueFileFailureSchema } from "./catalogue-failure-schema.ts";
+import { catalogueFailureSchema } from "./catalogue-failure-schema.ts";
 
 describe("catalogueFailureSchema", () => {
   it.each([
@@ -53,20 +53,5 @@ describe("catalogueFailureSchema", () => {
     assert(issue !== undefined);
 
     expect(issue.path).toEqual(["reason", "failure", "kind"]);
-  });
-});
-
-describe("catalogueFileFailureSchema", () => {
-  it("refuses a file failure no catalogue read meets", () => {
-    const parsed = catalogueFileFailureSchema.safeParse({
-      kind: "file-unwritable",
-      path: "/install/rules/casts.json",
-      detail: "EACCES",
-    });
-    assert(!parsed.success);
-    const [issue] = parsed.error.issues;
-    assert(issue !== undefined);
-
-    expect(issue.path).toEqual(["kind"]);
   });
 });

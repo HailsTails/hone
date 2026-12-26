@@ -1295,8 +1295,8 @@ describe("upgradeFailureOutcomeOf", () => {
         kind: "imports-unread",
         folder: pieceFolder.value,
         failure: {
-          kind: "runner-invalid",
-          mechanism: "walker",
+          kind: "engine-invalid",
+          engine: "walker",
           fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
         },
       },
@@ -1366,7 +1366,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "run-failed",
         failure: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: {
