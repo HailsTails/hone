@@ -8,6 +8,7 @@ import type {
   MissingProjection,
   RunProjectionProblem,
   RunUnmeasured,
+  TypesNotRead,
 } from "../../../domain/report/run-report.ts";
 import { typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import { excludeProjectionOutputs } from "../../../domain/repository/projection-outputs.ts";
@@ -146,18 +147,26 @@ const problemOf = (request: { readonly run: NamedEngineRun }): readonly RunProje
   ];
 };
 
-export const engineUnmeasuredOf = (request: {
+const mapRunToTypesNotRead = (run: NamedEngineRun): readonly TypesNotRead[] =>
+  (run.withoutTypes ?? []).map((unread) => ({
+    ...unread,
+    kind: "types-not-read",
+    engine: { name: run.mechanism },
+  }));
+
+export const listUnmeasuredEngines = (request: {
   readonly runs: readonly NamedEngineRun[];
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
-}): readonly EngineNotRun[] =>
-  request.runs.flatMap((run) =>
-    listEngineNotRuns({
-      run,
-      selected: request.selected,
-      tracked: request.tracked,
-    }),
-  );
+}): readonly (EngineNotRun | TypesNotRead)[] =>
+  request.runs.flatMap((run): readonly (EngineNotRun | TypesNotRead)[] => {
+    const { selected, tracked } = request;
+    const typesNotRead = mapRunToTypesNotRead(run);
+    const notRun = listEngineNotRuns({ run, selected, tracked });
+    return typesNotRead.length === 0
+      ? notRun
+      : [...notRun.filter(({ projection }) => projection !== "measured-nothing"), ...typesNotRead];
+  });
 
 export const engineProblemsOf = (request: {
   readonly runs: readonly NamedEngineRun[];

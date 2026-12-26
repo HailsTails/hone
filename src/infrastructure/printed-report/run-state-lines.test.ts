@@ -16,7 +16,7 @@ import {
   projectionProblemLine,
   settingsNoteLine,
   mapSettingsNoteToText,
-  unmeasuredLine,
+  createUnmeasuredLine,
 } from "./run-state-lines.ts";
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
@@ -55,7 +55,7 @@ const ESLINT_SLICE_PROBLEM = {
   "file"
 >;
 
-describe("unmeasuredLine", () => {
+describe("createUnmeasuredLine", () => {
   it.each<{ readonly name: string; readonly unmeasured: RunUnmeasured; readonly line: RegExp }>([
     {
       name: "forfeiture with no base revision given",
@@ -78,7 +78,11 @@ describe("unmeasuredLine", () => {
       line: /^import-unmeasured base-git-failed "origin\/main".*\bhone-records\b.*"fatal: bad revision".*\bhone-records\b/u,
     },
   ])("prints $name", ({ unmeasured, line }) => {
-    const printed = unmeasuredLine({ projectCommand: PROJECT_COMMAND, unmeasured, problems: [] });
+    const printed = createUnmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured,
+      problems: [],
+    });
 
     expect(printed).toMatch(line);
   });
@@ -87,7 +91,7 @@ describe("unmeasuredLine", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const printed = unmeasuredLine({
+    const printed = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: {
         kind: "engine-not-run",
@@ -109,7 +113,7 @@ describe("unmeasuredLine", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const printed = unmeasuredLine({
+    const printed = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { ...NOT_INCLUDED, file: projectionFile.value },
       problems: [],
@@ -122,7 +126,7 @@ describe("unmeasuredLine", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const printed = unmeasuredLine({
+    const printed = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: {
         ...NOT_INCLUDED,
@@ -141,7 +145,7 @@ describe("unmeasuredLine", () => {
   });
 
   it("asks a shallow clone for more history when the base shares no history with HEAD", () => {
-    const line = unmeasuredLine({
+    const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: {
         kind: "forfeiture-unmeasured",
@@ -165,7 +169,7 @@ describe("unmeasuredLine", () => {
     assert(paths.outcome === "ok");
     const [projectionFile, sliceFile] = paths.value;
 
-    const line = unmeasuredLine({
+    const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { ...NOT_INCLUDED, file: projectionFile },
       problems: [{ ...ESLINT_SLICE_PROBLEM, file: sliceFile }],
@@ -186,7 +190,7 @@ describe("unmeasuredLine", () => {
     assert(paths.outcome === "ok");
     const [projectionFile, sliceFile] = paths.value;
 
-    const line = unmeasuredLine({
+    const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { ...NOT_INCLUDED, file: projectionFile },
       problems: [{ scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile }],
@@ -199,7 +203,7 @@ describe("unmeasuredLine", () => {
     const sliceFile = createRepoPath(SLICE_FILE);
     assert(sliceFile.outcome === "ok");
 
-    const line = unmeasuredLine({
+    const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
       problems: [{ ...ESLINT_SLICE_PROBLEM, file: sliceFile.value }],
@@ -216,7 +220,7 @@ describe("unmeasuredLine", () => {
     const sliceFile = createRepoPath(SLICE_FILE);
     assert(sliceFile.outcome === "ok");
 
-    const line = unmeasuredLine({
+    const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
       problems: [
@@ -228,6 +232,64 @@ describe("unmeasuredLine", () => {
       expect.stringMatching(/^engine-not-run eslint measured-nothing: .*\beslint\b.*\beslint\b/u),
     );
     expect(line).not.toMatch(/\bprojection-problems\b/u);
+  });
+});
+
+describe("createUnmeasuredLine, for files whose types were not read", () => {
+  it("names the file no tsconfig covers", () => {
+    const file = createRepoPath("tools/build.ts");
+    assert(file.outcome === "ok");
+
+    const line = createUnmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      problems: [],
+      unmeasured: {
+        kind: "types-not-read",
+        engine: { name: "oxlint" },
+        reason: "no-tsconfig",
+        file: file.value,
+      },
+    });
+
+    expect(line).toMatch(/^types-not-read oxlint no-tsconfig tools\/build\.ts: /u);
+  });
+
+  it("names the refused tsconfig, what the type checker said and how many files it left out", () => {
+    const tsconfig = createRepoPath("web/tsconfig.json");
+    assert(tsconfig.outcome === "ok");
+
+    const line = createUnmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      problems: [],
+      unmeasured: {
+        kind: "types-not-read",
+        engine: { name: "oxlint" },
+        reason: "tsconfig-invalid",
+        tsconfig: tsconfig.value,
+        detail: "Option baseUrl is removed",
+        files: 3,
+      },
+    });
+
+    expect(line).toMatch(
+      /^types-not-read oxlint tsconfig-invalid web\/tsconfig\.json: .*"Option baseUrl is removed".*\b3 files\b/u,
+    );
+  });
+
+  it("names what the type checker said when it stopped and how many files it left out", () => {
+    const line = createUnmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      problems: [],
+      unmeasured: {
+        kind: "types-not-read",
+        engine: { name: "oxlint" },
+        reason: "program-failed",
+        detail: "out of memory",
+        files: 1,
+      },
+    });
+
+    expect(line).toMatch(/^types-not-read oxlint program-failed: .*"out of memory".*\b1 file$/u);
   });
 });
 

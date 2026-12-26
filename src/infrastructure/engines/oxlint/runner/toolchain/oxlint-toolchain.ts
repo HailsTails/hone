@@ -11,6 +11,7 @@ import type {
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultPackageManifestPort } from "../../../../node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import type { TypeNeed } from "../../../protocol/plugin-settings/naming-type-filter.ts";
 import {
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
@@ -31,6 +32,12 @@ const OXLINT_REQUIREMENT: ToolchainRequirement = {
   lines: [{ floor: "1.95.0", below: "2.0.0" }],
 };
 
+const TSGOLINT_REQUIREMENT: ToolchainRequirement = {
+  packageName: "oxlint-tsgolint",
+  peer: "optional",
+  lines: [{ floor: "7.0.2008", below: "8.0.0" }],
+};
+
 const REUSED_RULE_PEER_REQUIREMENTS: readonly ToolchainRequirement[] = [
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
@@ -38,6 +45,8 @@ const REUSED_RULE_PEER_REQUIREMENTS: readonly ToolchainRequirement[] = [
 ];
 
 export const OXLINT_RANGE = supportedRange({ requirement: OXLINT_REQUIREMENT });
+
+export const TSGOLINT_RANGE = supportedRange({ requirement: TSGOLINT_REQUIREMENT });
 
 const createUnavailable = (
   requirement: ToolchainRequirement,
@@ -97,6 +106,7 @@ export const createReadOxlintToolchain =
   (request: {
     readonly folder: string;
     readonly peerFolders: readonly string[];
+    readonly typeNeed: TypeNeed;
   }): OxlintToolchain => {
     const oxlint = readManifest({
       ...ports,
@@ -108,7 +118,13 @@ export const createReadOxlintToolchain =
         readManifest({ ...ports, folder, requirement }),
       ),
     );
-    const unavailable = peers.flatMap((peer) => (peer.outcome === "failed" ? [peer.error] : []));
+    const typed =
+      request.typeNeed === "needs-types"
+        ? [readManifest({ ...ports, folder: request.folder, requirement: TSGOLINT_REQUIREMENT })]
+        : [];
+    const unavailable = [...typed, ...peers].flatMap((peer) =>
+      peer.outcome === "failed" ? [peer.error] : [],
+    );
     const [first, ...rest] =
       oxlint.outcome === "failed" ? [oxlint.error, ...unavailable] : unavailable;
     if (first !== undefined)

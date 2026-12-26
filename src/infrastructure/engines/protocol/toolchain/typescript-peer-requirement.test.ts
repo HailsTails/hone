@@ -1,12 +1,34 @@
 import { describe, expect, it } from "vitest";
 
 import type { ModuleLoad } from "../../../../application/ports/host/module-loader-port.ts";
-import { createTypescriptLoader, loadInstalledTypescript } from "./typescript-peer-requirement.ts";
+import { editionSchema } from "../../../content-files/edition.ts";
+import {
+  createTypescriptLoader,
+  createTypescriptModuleLoader,
+  loadInstalledTypescript,
+} from "./typescript-peer-requirement.ts";
 
 const LOCATED = {
   outcome: "ok",
   value: "/repo/node_modules/typescript/lib/typescript.js",
 } as const;
+
+describe("createTypescriptModuleLoader", () => {
+  it("gives the located typescript as the caller's schema reads it", async () => {
+    const modules = {
+      load: (): Promise<ModuleLoad> => Promise.resolve({ outcome: "ok", value: "6" }),
+    };
+    const load = createTypescriptModuleLoader({
+      locate: () => LOCATED,
+      modules,
+      schema: editionSchema,
+    });
+
+    const loaded = await load();
+
+    expect(loaded).toBe("6");
+  });
+});
 
 describe("createTypescriptLoader", () => {
   it("reads the version of the typescript it locates", async () => {

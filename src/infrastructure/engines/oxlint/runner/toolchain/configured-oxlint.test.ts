@@ -8,6 +8,7 @@ import {
   readEffectiveChecks,
   runConfiguredOxlint,
 } from "./configured-oxlint.ts";
+import * as measurement from "./measurement-configuration.ts";
 import * as command from "./oxlint-command.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -27,9 +28,6 @@ type OverridingRow = {
   readonly plugin: readonly SelectedOxlintRule[];
   readonly expected: ConfiguredOxlintResult;
 };
-
-const SCOPED_EFFECTIVE =
-  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
 
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
@@ -110,6 +108,35 @@ describe("runConfiguredOxlint", () => {
     });
     expect(run).toHaveBeenCalledTimes(6);
     expect(measure.mock.calls).toEqual([["a.ts"], ["b.ts"], ["c.ts"]]);
+  });
+
+  it("lists the files and starts no lint when every selected rule needs types", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-floating-promises":"error"}}]}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.ts\n" });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "typed", id: "typescript/no-floating-promises", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenCalledTimes(3);
   });
 
   it("fails as the tool when Oxlint cannot print the adopted configuration", () => {
@@ -286,16 +313,15 @@ describe("runConfiguredOxlint", () => {
 
   it("measures a scoped projection raw, every selected rule on and nothing ignored, because its base override switches the scoped rule off", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     const run = vi
       .spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
       .mockReturnValueOnce({ outcome: "ok", value: "src/__tests__/a.ts\n" })
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value: '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}',
-      });
+      .mockReturnValueOnce({ outcome: "ok", value: ONE_CLEAN_FILE });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -313,15 +339,8 @@ describe("runConfiguredOxlint", () => {
       value: { state: "included", linted: ["src/__tests__/a.ts"], sites: [], disables: [] },
     });
     expect(run).toHaveBeenNthCalledWith(4, {
-      folder,
-      repoRoot: folder,
       cli: "oxlint",
-      config: "adopted.json",
-      projection: "projected.json",
-      disableConfiguration: "disable-inspection.json",
-      rules: ["typescript/no-explicit-any"],
-      sources: [{ fileName: "src/__tests__/a.ts", source: "" }],
-      measurement: { kind: "raw", config: expect.stringMatching(/[/\\]\.oxlintrc\.json$/u) },
+      folder,
       arguments: [
         "--config",
         expect.stringMatching(/[/\\]\.oxlintrc\.json$/u),
@@ -339,10 +358,12 @@ describe("runConfiguredOxlint", () => {
   it("fails as the tool when it cannot make the folder a raw measurement runs in", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const repoRoot = absolutePathSchema.parse("/");
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/*.test.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     vi.spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE });
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -359,6 +380,33 @@ describe("runConfiguredOxlint", () => {
       outcome: "failed",
       error: { kind: "tool-failed", detail: expect.any(String) },
     });
+  });
+
+  it("leaves a rule that needs types out of the configuration a scoped projection is measured with", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off","typescript/no-floating-promises":"error"}},{"files":["**/*.test.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const untyped = { kind: "native", id: "typescript/no-explicit-any", options: [] } as const;
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    vi.spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.test.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: ONE_CLEAN_FILE });
+    const configuration = vi.spyOn(measurement, "createMeasurementConfiguration");
+
+    runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [untyped, { kind: "typed", id: "typescript/no-floating-promises", options: [] }],
+      sources: [{ fileName: "a.test.ts", source: "" }],
+    });
+
+    expect(configuration).toHaveBeenCalledExactlyOnceWith([untyped]);
   });
 
   it("reports the diagnostic from a file the selected engine cannot read", () => {

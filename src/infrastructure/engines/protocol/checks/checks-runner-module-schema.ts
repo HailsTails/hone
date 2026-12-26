@@ -12,6 +12,7 @@ import type {
 import {
   type ChecksSliceProblem,
   COMMANDS_AFTERWARDS,
+  type FilesWithoutTypes,
   type MisnamedRuleId,
   type ProjectedFile,
 } from "../../../../domain/runner/checks-run-report.ts";
@@ -110,6 +111,25 @@ export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scop
 
 export const checksSliceProblemSchema = createChecksSliceProblemSchema({});
 
+const filesWithoutTypesSchema = z.discriminatedUnion("reason", [
+  z.strictObject({ reason: z.literal("no-tsconfig"), file: repoPathSchema }).readonly(),
+  z
+    .strictObject({
+      reason: z.literal("tsconfig-invalid"),
+      tsconfig: repoPathSchema,
+      detail: z.string().min(1),
+      files: z.number().int().min(1),
+    })
+    .readonly(),
+  z
+    .strictObject({
+      reason: z.literal("program-failed"),
+      detail: z.string().min(1),
+      files: z.number().int().min(1),
+    })
+    .readonly(),
+]);
+
 const checksReportSchema = z.strictObject({
   slices: z
     .array(
@@ -121,6 +141,7 @@ const checksReportSchema = z.strictObject({
     .readonly(),
   unprojectedFolders: z.array(unprojectedFolderSchema).readonly(),
   misnamedRuleIds: z.array(misnamedRuleIdSchema).readonly(),
+  withoutTypes: z.array(filesWithoutTypesSchema).readonly().optional(),
   measured: z.array(checkMeasurementSchema).readonly(),
 });
 
@@ -240,4 +261,9 @@ export const isChecksSliceProblemSchemaEqual: Equal<
 export const isMisnamedRuleIdSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof misnamedRuleIdSchema>>,
   MisnamedRuleId
+> = true;
+
+export const isFilesWithoutTypesSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof filesWithoutTypesSchema>>,
+  FilesWithoutTypes
 > = true;

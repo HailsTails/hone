@@ -1,0 +1,69 @@
+{
+  "flag": [
+    {
+      "name": "parsed JSON given a type",
+      "fileName": "src/user.ts",
+      "source": "type User = { readonly name: string };\nexport const read = (text: string): User => {\n  const user: User = JSON.parse(text);\n  return user;\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "response body given a type",
+      "fileName": "src/fetched.ts",
+      "source": "type User = { readonly name: string };\nexport const read = async (response: Response): Promise<User> => {\n  const user: User = await response.json();\n  return user;\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "parsed JSON with no annotation",
+      "fileName": "src/raw.ts",
+      "source": "export const read = (text: string): void => {\n  const parsed = JSON.parse(text);\n  void parsed;\n};\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "untyped value in a test",
+      "fileName": "src/user.test.ts",
+      "source": "declare const readBody: () => any;\nexport const body = readBody();\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "value typed any by hand passed on",
+      "fileName": "src/passed.ts",
+      "source": "export const read = (given: any): void => {\n  const user = given;\n  void user;\n};\n",
+      "expectedLines": [2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "parsed JSON held as unknown",
+      "fileName": "src/user.ts",
+      "source": "export const read = (text: string): unknown => {\n  const parsed: unknown = JSON.parse(text);\n  return parsed;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "value narrowed from unknown",
+      "fileName": "src/name.ts",
+      "source": "export const read = (text: string): string => {\n  const parsed: unknown = JSON.parse(text);\n  const name: string = typeof parsed === \"string\" ? parsed : \"\";\n  return name;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "asserted value",
+      "fileName": "src/asserted.ts",
+      "source": "type User = { readonly name: string };\nexport const read = (text: string): User => {\n  const user = JSON.parse(text) as User;\n  return user;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "parsed JSON given a type in a generated file",
+      "fileName": "src/client.ts",
+      "source": "type User = { readonly name: string };\nexport const read = (text: string): User => {\n  const user: User = JSON.parse(text);\n  return user;\n};\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    },
+    {
+      "name": "a test runner's asymmetric matcher",
+      "fileName": "src/user.test.ts",
+      "source": "interface Matchers {\n  any(type: unknown): any;\n  readonly not: { stringContaining(text: string): any };\n}\ndeclare const expect: Matchers;\nexport const expected = {\n  id: expect.any(String),\n  \"file#name\": expect.not.stringContaining(\"tmp\"),\n};\n",
+      "expectedLines": []
+    }
+  ]
+}

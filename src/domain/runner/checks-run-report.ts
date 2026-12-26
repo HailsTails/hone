@@ -66,3 +66,13 @@ export type ChecksSliceProblem =
       readonly state: "unconfigured";
       readonly recovery: ConfigurationInstructions;
     };
+
+export type FilesWithoutTypes =
+  | { readonly reason: "no-tsconfig"; readonly file: RepoPath }
+  | {
+      readonly reason: "tsconfig-invalid";
+      readonly tsconfig: RepoPath;
+      readonly detail: string;
+      readonly files: number;
+    }
+  | { readonly reason: "program-failed"; readonly detail: string; readonly files: number };

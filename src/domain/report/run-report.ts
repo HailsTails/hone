@@ -28,6 +28,7 @@ import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type {
   ChecksSliceProblem,
+  FilesWithoutTypes,
   MisnamedRuleId,
   EngineInstructions,
 } from "../runner/checks-run-report.ts";
@@ -73,7 +74,12 @@ export type EngineNotRun =
 
 export type MissingProjection = Extract<EngineNotRun, { readonly projection: "missing" }>;
 
-export type RunUnmeasured = RecordsUnmeasured | EngineNotRun;
+export type TypesNotRead = FilesWithoutTypes & {
+  readonly kind: "types-not-read";
+  readonly engine: Engine;
+};
+
+export type RunUnmeasured = RecordsUnmeasured | EngineNotRun | TypesNotRead;
 
 export type RunProjectionProblem =
   | {
