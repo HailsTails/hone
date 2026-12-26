@@ -4,11 +4,6 @@ import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { sortInTextOrder, mapPathToRecordsFileStanding } from "./exception-layout-files.ts";
 
-const DEFAULT_FILE = "discipline-exceptions.json";
-const DEFAULT_FOLDER = "discipline-exceptions";
-const CONFIG_FILE = "config/exceptions.json";
-const CONFIG_FOLDER = "config/exceptions";
-
 describe("sortInTextOrder", () => {
   it("orders paths by their text", () => {
     const paths = everyOk({
@@ -29,6 +24,24 @@ describe("sortInTextOrder", () => {
       "discipline-exceptions/file-carve-outs/cd-6.json",
     ]);
   });
+
+  it("orders paths in code-unit order, so an upper-case name sorts before a lower-case one", () => {
+    const paths = everyOk({
+      entries: [
+        "discipline-exceptions/file-carve-outs/alpha.json",
+        "discipline-exceptions/file-carve-outs/Zeta.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+
+    const ordered = sortInTextOrder({ paths: paths.value });
+
+    expect(ordered).toEqual([
+      "discipline-exceptions/file-carve-outs/Zeta.json",
+      "discipline-exceptions/file-carve-outs/alpha.json",
+    ]);
+  });
 });
 
 describe("mapPathToRecordsFileStanding", () => {
@@ -39,7 +52,7 @@ describe("mapPathToRecordsFileStanding", () => {
     { path: "src/a.json", standing: "other-file" },
   ] as const)("finds $path to be a $standing", ({ path, standing }) => {
     const paths = everyOk({
-      entries: [path, DEFAULT_FILE, DEFAULT_FOLDER] as const,
+      entries: [path, "discipline-exceptions.json", "discipline-exceptions"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -64,7 +77,7 @@ describe("mapPathToRecordsFileStanding", () => {
     "finds $path to be a $standing under the paths it is handed",
     ({ path, standing }) => {
       const paths = everyOk({
-        entries: [path, CONFIG_FILE, CONFIG_FOLDER] as const,
+        entries: [path, "config/exceptions.json", "config/exceptions"] as const,
         resolve: createRepoPath,
       });
       assert(paths.outcome === "ok");

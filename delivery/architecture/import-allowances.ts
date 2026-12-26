@@ -1,4 +1,5 @@
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
+import { RELATIVE_SPECIFIER } from "../../src/domain/repository/relative-specifier.ts";
 import { IMPORT_FORMS, type ImportForm, type ModuleImport } from "./module-imports.ts";
 
 export type ImportAllowance =
@@ -10,8 +11,6 @@ export type ImportAllowance =
   | { readonly kind: "relative-reach"; readonly reach: RegExp };
 
 export type ImportVerdict = "allowed" | "outside";
-
-const RELATIVE_SPECIFIER = /^\.\.?\//;
 
 export const STATIC_FORMS: readonly ImportForm[] = ["value", "type-only"];
 

@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../../src/domain/code-unit-order.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { RunnerFailures } from "../../../src/domain/runner/runner-failure.ts";
 import { mapImportDeclarationToBinding } from "../../../src/infrastructure/engines/walker/runner/import-specifier-sites.ts";
@@ -18,11 +19,12 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
-import type {
-  DeclarationEmit,
-  DeclarationFailure,
-  DeclarationPort,
-  EmittedDeclaration,
+import {
+  type DeclarationEmit,
+  type DeclarationFailure,
+  type DeclarationPort,
+  type EmittedDeclaration,
+  mapSourceToDeclarationPath,
 } from "./package-declarations.ts";
 
 type DeclarationTransformerFactory = NonNullable<CustomTransformers["afterDeclarations"]>[number];
@@ -37,10 +39,6 @@ const PROJECT_CONFIG = "tsconfig.json";
 const SOURCE_SPECIFIER = /^(\.\.?\/.*)\.ts$/;
 
 const DECLARATION_FILE = /\.d\.ts$/;
-
-const SOURCE_FILE = /\.ts$/;
-
-const DECLARATION_SUFFIX = ".d.ts";
 
 const declarationsFailed = (request: { readonly detail: string }): Emitted => ({
   outcome: "failed",
@@ -536,7 +534,30 @@ const projectOptionsOf = (request: {
   };
 };
 
-const emittedWith = (request: {
+export const mapWrittenFilesToDeclarations = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly written: ReadonlyMap<string, string>;
+  readonly entryDeclarations: ReadonlySet<string>;
+}): readonly EmittedDeclaration[] =>
+  [...request.written]
+    .filter(([path]) => DECLARATION_FILE.test(path))
+    .toSorted(([left], [right]) => compareCodeUnits({ left, right }))
+    .map(([path, text]) => {
+      const publication = publishedDeclarationText({
+        syntaxApi: request.syntaxApi,
+        path,
+        text,
+        role: request.entryDeclarations.has(path) ? "entry" : "internal",
+      });
+      return {
+        path,
+        text: publication.text,
+        specifiers: specifiersIn({ syntaxApi: request.syntaxApi, text: publication.text }),
+        refusals: publication.refusals,
+      };
+    });
+
+const createDeclarationEmit = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly root: string;
   readonly options: CompilerOptions;
@@ -558,28 +579,14 @@ const emittedWith = (request: {
   const emitted = program.emit(undefined, undefined, undefined, true, {
     afterDeclarations: [specifierTransformer({ syntaxApi })],
   });
-  const entryDeclarations = new Set(
-    request.entryPoints.map((entryPoint) => entryPoint.replace(SOURCE_FILE, DECLARATION_SUFFIX)),
-  );
-  const published = [...written]
-    .filter(([path]) => DECLARATION_FILE.test(path))
-    .sort(([left], [right]) => (left < right ? -1 : 1))
-    .map(([path, text]) => ({
-      path,
-      publication: publishedDeclarationText({
-        syntaxApi,
-        path,
-        text,
-        role: entryDeclarations.has(path) ? "entry" : "internal",
-      }),
-    }));
   return {
-    declarations: published.map(({ path, publication }): EmittedDeclaration => ({
-      path,
-      text: publication.text,
-      specifiers: specifiersIn({ syntaxApi, text: publication.text }),
-      refusals: publication.refusals,
-    })),
+    declarations: mapWrittenFilesToDeclarations({
+      syntaxApi,
+      written,
+      entryDeclarations: new Set(
+        request.entryPoints.map((entryPoint) => mapSourceToDeclarationPath({ source: entryPoint })),
+      ),
+    }),
     diagnostics: [...syntaxApi.getPreEmitDiagnostics(program), ...emitted.diagnostics].map(
       (diagnostic) => diagnosticText({ syntaxApi, root: request.root, diagnostic }),
     ),
@@ -597,7 +604,7 @@ const emittedBy = (request: {
     ? declarationsFailed({ detail: `read ${PROJECT_CONFIG}: ${options.error}` })
     : {
         outcome: "ok",
-        value: emittedWith({
+        value: createDeclarationEmit({
           syntaxApi: request.syntaxApi,
           root,
           options: options.value,

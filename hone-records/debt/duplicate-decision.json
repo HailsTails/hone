@@ -8,17 +8,7 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "delivery/architecture/import-allowances.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "delivery/architecture/layer-directions.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "delivery/architecture/static-reach.ts",
       "findings": 1
     },
     {
@@ -29,16 +19,6 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "delivery/packaging/published-manifest/caret-range.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "delivery/packaging/type-declarations/package-declarations.ts",
-      "findings": 2
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
       "findings": 1
     },
     {

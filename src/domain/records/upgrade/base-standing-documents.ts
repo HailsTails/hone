@@ -1,9 +1,8 @@
-import { compareCodeUnits } from "../../code-unit-order.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
-import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
+import { createRecordsDocuments } from "../records-documents.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import {
   type BaseSelection,
@@ -92,14 +91,9 @@ export const mapStandingsToHeldDocuments = (request: {
   const held = request.standings.flatMap((each) =>
     each.standing === "not-held-at-base" ? [] : each.documents,
   );
-  const files: readonly RepoPath[] = [...new Set(held.map(({ file }) => file))];
-  return files
-    .toSorted((left, right) => compareCodeUnits({ left, right }))
-    .map((file) => ({
-      file,
-      version: RECORDS_VERSION,
-      records: held.filter((document) => document.file === file).flatMap(({ records }) => records),
-    }));
+  return createRecordsDocuments({
+    filed: held.flatMap(({ file, records }) => records.map((record) => ({ file, record }))),
+  });
 };
 
 export const createBaseStandingRecords = (request: {

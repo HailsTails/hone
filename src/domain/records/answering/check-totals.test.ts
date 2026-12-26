@@ -55,6 +55,49 @@ it("sums one check's landing counts and findings across the changed paths", () =
   ]);
 });
 
+it("lists a check's files in code-unit order, so an upper-case path sorts before a lower-case one", () => {
+  const zeta = createRepoPath("src/Zeta.ts");
+  assert(zeta.outcome === "ok");
+  const alpha = createRepoPath("src/alpha.ts");
+  assert(alpha.outcome === "ok");
+  const request: Parameters<typeof createCheckTotals>[0] = {
+    landing: [],
+    observed: [
+      { ruleSet: "hone", check: LOOP, file: alpha.value },
+      { ruleSet: "hone", check: LOOP, file: zeta.value },
+    ],
+    changed: new Set([alpha.value, zeta.value]),
+    baselined: [],
+  };
+
+  const totals = createCheckTotals(request);
+
+  expect(totals).toEqual([
+    { check: LOOP, landing: 0, observed: 2, files: [zeta.value, alpha.value] },
+  ]);
+});
+
+it("lists the checks in code-unit order of their addresses, so `#` sorts before `-`", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const request: Parameters<typeof createCheckTotals>[0] = {
+    landing: [],
+    observed: [
+      { ruleSet: "hone", check: "loop-keyword#a", file: order.value },
+      { ruleSet: "hone", check: "loop#a", file: order.value },
+    ],
+    changed: new Set([order.value]),
+    baselined: [],
+  };
+
+  const totals = createCheckTotals(request);
+
+  expect(totals).toEqual([
+    { check: "loop#a", landing: 0, observed: 1, files: [order.value] },
+    { check: "loop-keyword#a", landing: 0, observed: 1, files: [order.value] },
+  ]);
+});
+
 it("compares same-named team and Hone checks against their own landing counts", () => {
   const order = createRepoPath(ORDER);
   assert(order.outcome === "ok");

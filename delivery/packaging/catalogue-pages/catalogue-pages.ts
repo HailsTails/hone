@@ -1,4 +1,5 @@
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
+import { compareCodeUnits } from "../../../src/domain/code-unit-order.ts";
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import {
   catalogueFileOf,
@@ -99,7 +100,7 @@ const readCataloguePageItems = (request: {
       .map((file): readonly [string, string] => [file.path.slice(RULES_FOLDER.length), file.text]),
   );
   const paired = mapPathsToItemFiles({
-    paths: [...texts.keys()].toSorted((left, right) => (left < right ? -1 : 1)),
+    paths: [...texts.keys()].toSorted((left, right) => compareCodeUnits({ left, right })),
   });
   if (paired.outcome === "failed") {
     return { outcome: "failed", error: mapRefusalToError(paired.error) };
