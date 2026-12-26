@@ -15,6 +15,7 @@ Needs `typescript`, and a `tsconfig.json` or `jsconfig.json` that covers each fi
 - Allowed: a value that was already in the program, because dropping it loses no new outcome, such as an array's `waiting.pop()` or a generic `dispatch(action)` that returns its argument.
 - Not found: an outcome that is a class instance, or that has no literal field in every member, such as `{ data: Order } | { error: Error }`.
 - Not found: an outcome stored in a variable nothing reads, which TypeScript's `noUnusedLocals` reports, and one returned to a callback's caller, as in `orders.forEach((order) => save(order))`.
-- Not found: several outcomes in one list, `await Promise.all([save(a), save(b)])` or `await Promise.allSettled(saves)`, a call followed by `!`, `save(order)!`, and calls in JavaScript files.
+- Edition 2 also flags a dropped array or tuple containing outcomes, such as `await Promise.all([save(a), save(b)])` or `await Promise.allSettled(saves)`. Edition 1 only flags a single outcome.
+- Not found: a call followed by `!`, `save(order)!`, and calls in JavaScript files.
 - Not found: an outcome a generic function makes in the same type as a value handed to it, as in `orders.reduce(retry, first)`.
 - Not found: a call whose type can't be resolved, such as one from a package that isn't installed.

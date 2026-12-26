@@ -8,5 +8,6 @@
   "settings": {
     "module": "unread-outcome.ts",
     "types": "read"
-  }
+  },
+  "editions": ["1", "2"]
 }

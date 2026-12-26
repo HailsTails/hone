@@ -59,6 +59,13 @@
       "fileName": "src/orders.ts",
       "source": "declare const lines: AsyncIterator<string>;\nexport const run = async () => {\n  await lines.return?.();\n};",
       "expectedLines": [3]
+    },
+    {
+      "name": "an unread batch of outcomes",
+      "edition": "2",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { outcome: \"ok\" } | { outcome: \"failed\" };\ndeclare const save: () => Promise<Saved>;\nexport const run = async () => {\n  await Promise.allSettled([save(), save()]);\n  await Promise.all([save(), save()]);\n};",
+      "expectedLines": [4, 5]
     }
   ],
   "allow": [

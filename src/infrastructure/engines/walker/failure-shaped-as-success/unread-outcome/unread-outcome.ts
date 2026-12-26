@@ -1,3 +1,4 @@
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
@@ -11,6 +12,7 @@ import type {
   SyntaxNode,
   Type,
   TypeChecker,
+  TypeReference,
 } from "../../runner/toolchain/typescript-parse.ts";
 
 type ExpressionRequest = { readonly syntaxApi: SyntaxApi; readonly expression: Expression };
@@ -83,6 +85,25 @@ const mapTypeToOutcome = (request: TypeRequest): "outcome" | "other" => {
   return isToldApart ? "outcome" : "other";
 };
 
+type ReturnedOutcome = "outcome" | "outcome-list" | "other";
+
+const OUTCOME_LIST_EDITION = "2";
+
+const isArrayOrTuple = (checker: TypeChecker, type: Type): type is TypeReference =>
+  checker.isArrayType(type) || checker.isTupleType(type);
+
+const mapTypeToOutcomeOrList = (request: TypeRequest): ReturnedOutcome => {
+  const outcome = mapTypeToOutcome(request);
+  if (outcome === "outcome") return outcome;
+  const { checker, type } = request;
+  return isArrayOrTuple(checker, type) &&
+    checker
+      .getTypeArguments(type)
+      .some((element) => mapTypeToOutcome({ ...request, type: element }) === "outcome")
+    ? "outcome-list"
+    : "other";
+};
+
 type SignatureRequest = {
   readonly syntaxApi: SyntaxApi;
   readonly checker: TypeChecker;
@@ -117,17 +138,26 @@ const listConstraints = (
   );
 };
 
-const mapSignatureToMember = (request: SignatureRequest): "member" | "other" => {
-  const { syntaxApi, checker, signature } = request;
+const mapSignatureToCollectionValue = (
+  request: SignatureRequest & { readonly outcome: Exclude<ReturnedOutcome, "other"> },
+): "held" | "other" => {
+  const { syntaxApi, checker, signature, outcome } = request;
   const { TypeParameter, Undefined } = syntaxApi.TypeFlags;
   const own: readonly Type[] = signature.typeParameters ?? [];
   const returned = checker.getReturnTypeOfSignature(signature);
-  return (returned.isUnion() ? returned.types : [returned]).every((part) =>
+  const parts = returned.isUnion() ? returned.types : [returned];
+  const members =
+    outcome === "outcome-list"
+      ? parts.flatMap((part) =>
+          isArrayOrTuple(checker, part) ? checker.getTypeArguments(part) : [part],
+        )
+      : parts;
+  return members.every((part) =>
     (own.includes(part) ? listConstraints({ syntaxApi, checker, parameter: part }) : [part]).some(
       ({ flags }) => (flags & (TypeParameter | Undefined)) !== 0,
     ),
   )
-    ? "member"
+    ? "held"
     : "other";
 };
 
@@ -135,55 +165,68 @@ const mapCallToOutcome = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly program: TypedFile["program"];
   readonly call: CallExpression;
-}): "outcome" | "other" => {
-  const { syntaxApi, program, call } = request;
+  readonly mapReturnedType: (request: TypeRequest) => ReturnedOutcome;
+}): ReturnedOutcome => {
+  const { syntaxApi, program, call, mapReturnedType } = request;
   const checker = program.getTypeChecker();
   const returned = checker.getTypeAtLocation(call);
   const type = checker.getAwaitedType(returned) ?? returned;
-  if (mapTypeToOutcome({ syntaxApi, checker, call, type }) === "other") return "other";
+  const outcome = mapReturnedType({ syntaxApi, checker, call, type });
+  if (outcome === "other") return outcome;
   const declaration = checker.getResolvedSignature(call)?.declaration;
-  if (declaration === undefined || syntaxApi.isJSDocSignature(declaration)) return "outcome";
+  if (declaration === undefined || syntaxApi.isJSDocSignature(declaration)) return outcome;
   const signature = checker.getSignatureFromDeclaration(declaration);
-  if (signature === undefined) return "outcome";
+  if (signature === undefined) return outcome;
   const declaredBy = program.isSourceFileDefaultLibrary(declaration.getSourceFile())
     ? "typescript"
     : "repository";
-  const isTakenFromCollection =
+  const isHeldCollectionValue =
     type === returned &&
     declaredBy === "typescript" &&
-    mapSignatureToMember({ syntaxApi, checker, signature }) === "member";
-  return isTakenFromCollection ||
+    mapSignatureToCollectionValue({ syntaxApi, checker, signature, outcome }) === "held";
+  return isHeldCollectionValue ||
     mapSignatureToHandedBack({ syntaxApi, checker, signature, declaration, declaredBy }) ===
       "handed-back"
     ? "other"
-    : "outcome";
+    : outcome;
 };
 
 export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi, generated = [] }) => ({
-    outcome: "ok",
-    value: {
-      createFileCheck: ({ file }) =>
-        typeScriptSourceEligibility({ file }) === "skipped" ||
-        mapFileToGeneratedFiles({ generated, file }) !== undefined
-          ? { outcome: "ok", value: { kind: "skipped" } }
-          : {
-              outcome: "ok",
-              value: {
-                kind: "typed",
-                mapTypesToHits: ({ program, sourceFile, createAnchor }) =>
-                  listStatementCalls({ syntaxApi, node: sourceFile })
-                    .filter((call) => mapCallToOutcome({ syntaxApi, program, call }) === "outcome")
-                    .flatMap((call) =>
-                      bindings.map(({ address }) => ({
-                        check: address,
-                        anchor: createAnchor({ position: call.getStart(sourceFile) }),
-                        snippet: compactSourceSnippetOf(call.getText(sourceFile)),
-                      })),
-                    ),
+  createPreparedCheck: ({ bindings, syntaxApi, generated = [] }) => {
+    const listBindings = bindings.filter(
+      ({ edition }) =>
+        mapEditionToReach({ edition, introducedIn: OUTCOME_LIST_EDITION }) === "reached",
+    );
+    const mapReturnedType = listBindings.length === 0 ? mapTypeToOutcome : mapTypeToOutcomeOrList;
+    return {
+      outcome: "ok",
+      value: {
+        createFileCheck: ({ file }) =>
+          typeScriptSourceEligibility({ file }) === "skipped" ||
+          mapFileToGeneratedFiles({ generated, file }) !== undefined
+            ? { outcome: "ok", value: { kind: "skipped" } }
+            : {
+                outcome: "ok",
+                value: {
+                  kind: "typed",
+                  mapTypesToHits: ({ program, sourceFile, createAnchor }) =>
+                    listStatementCalls({ syntaxApi, node: sourceFile }).flatMap((call) => {
+                      const outcome = mapCallToOutcome({
+                        syntaxApi,
+                        program,
+                        call,
+                        mapReturnedType,
+                      });
+                      if (outcome === "other") return [];
+                      const reached = outcome === "outcome-list" ? listBindings : bindings;
+                      const anchor = createAnchor({ position: call.getStart(sourceFile) });
+                      const snippet = compactSourceSnippetOf(call.getText(sourceFile));
+                      return reached.map(({ address }) => ({ check: address, anchor, snippet }));
+                    }),
+                },
               },
-            },
-      readHits: () => ({ outcome: "ok", value: [] }),
-    },
-  }),
+        readHits: () => ({ outcome: "ok", value: [] }),
+      },
+    };
+  },
 };
