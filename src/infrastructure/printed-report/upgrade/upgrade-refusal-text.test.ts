@@ -5,6 +5,7 @@ import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
@@ -45,17 +46,21 @@ type Row = {
 
 describe("upgradeFailureOutcomeOf", () => {
   it("reports the original refusal and the file that still needs restoration", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, oldFile] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const oldFile = createAbsoluteRoot(OLD_FILE);
+    assert(oldFile.outcome === "ok");
     const failure = {
       kind: "oracle-failed",
       failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
+      unrestored: [{ written: "file-replaced", path: oldFile.value, detail: "EBUSY" }],
     } satisfies UpgradeFailure;
 
-    const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
+    const outcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
 
     expect(outcome).toEqual({
       code: 1,
@@ -66,17 +71,21 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("reports a known failed restoration when the v1 project also fails", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, oldFile] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const oldFile = createAbsoluteRoot(OLD_FILE);
+    assert(oldFile.outcome === "ok");
     const failure = {
       kind: "version-one-project-failed",
       failure: { kind: "unexpected-error", detail: "disk full" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
+      unrestored: [{ written: "file-replaced", path: oldFile.value, detail: "EBUSY" }],
     } satisfies UpgradeFailure;
 
-    const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
+    const outcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
 
     expect(outcome).toEqual({
       code: 1,
@@ -498,12 +507,10 @@ describe("upgradeFailureOutcomeOf", () => {
   it("names each clause of version 1 that maps to no check on its own line", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const clauses = everyOk({
-      entries: ["CD-1#claimed-type", "CD-2#claimed-members"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(clauses.outcome === "ok");
-    const [claimedType, claimedMembers] = clauses.value;
+    const claimedType = createClauseAddress("CD-1#claimed-type");
+    assert(claimedType.outcome === "ok");
+    const claimedMembers = createClauseAddress("CD-2#claimed-members");
+    assert(claimedMembers.outcome === "ok");
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure: {
@@ -511,8 +518,8 @@ describe("upgradeFailureOutcomeOf", () => {
         failure: {
           kind: "version-one-names-refused",
           refusals: [
-            { kind: "clause-without-check", clause: claimedType },
-            { kind: "clause-without-check", clause: claimedMembers },
+            { kind: "clause-without-check", clause: claimedType.value },
+            { kind: "clause-without-check", clause: claimedMembers.value },
           ],
         },
         unrestored: [],
@@ -561,20 +568,18 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when a version 1 projection has no version 2 projection to take its place", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["packages/a/disciplines.eslint.mjs", "packages/a/eslint.config.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [packageProjection, packageEslintConfig] = paths.value;
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const packageEslintConfig = createRepoPath("packages/a/eslint.config.mjs");
+    assert(packageEslintConfig.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "projections-unpaired",
         refusal: {
           kind: "version-one-projection-unpaired",
-          projection: packageProjection,
-          config: packageEslintConfig,
+          projection: packageProjection.value,
+          config: packageEslintConfig.value,
           folder: "packages/a",
         },
       },
@@ -662,17 +667,15 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when a version 1 slice belongs to no config root and is out of date", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["old/disciplines.eslint.mjs", "older/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [oldProjection, olderProjection] = paths.value;
+    const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
+    assert(oldProjection.outcome === "ok");
+    const olderProjection = createRepoPath("older/disciplines.eslint.mjs");
+    assert(olderProjection.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "slice-left-in-place",
-        files: [oldProjection, olderProjection],
+        files: [oldProjection.value, olderProjection.value],
       },
       unrestored: [],
       removedByVersionOne: [],
@@ -694,23 +697,21 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when a refusal comes after version 1's project removed a slice", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["disciplines.eslint.mjs", "old/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, oldProjection] = paths.value;
+    const rootProjection = createRepoPath("disciplines.eslint.mjs");
+    assert(rootProjection.outcome === "ok");
+    const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
+    assert(oldProjection.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "team-config-refused",
         refusal: {
           kind: "no-file-imports-projection",
-          projection: rootProjection,
+          projection: rootProjection.value,
         },
       },
       unrestored: [],
-      removedByVersionOne: [oldProjection],
+      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
@@ -729,21 +730,19 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when the root projection is in no config", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["disciplines.eslint.mjs", "old/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, oldProjection] = paths.value;
+    const rootProjection = createRepoPath("disciplines.eslint.mjs");
+    assert(rootProjection.outcome === "ok");
+    const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
+    assert(oldProjection.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "oracle-failed",
       failure: {
         kind: "projection-not-current",
-        file: rootProjection,
+        file: rootProjection.value,
         state: "not-included",
       },
       unrestored: [],
-      removedByVersionOne: [oldProjection],
+      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
@@ -849,20 +848,18 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when the team config's import is not static", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["packages/a/eslint.config.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [packageEslintConfig, packageProjection] = paths.value;
+    const packageEslintConfig = createRepoPath("packages/a/eslint.config.mjs");
+    assert(packageEslintConfig.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "config-import-refused",
         refusal: {
           kind: "no-projection-import",
-          file: packageEslintConfig,
-          projection: packageProjection,
+          file: packageEslintConfig.value,
+          projection: packageProjection.value,
         },
       },
       unrestored: [],
@@ -998,17 +995,15 @@ describe("upgradeFailureOutcomeOf", () => {
   it("names the team config and both next steps when it still names a namespace the upgrade leaves out", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["disciplines.eslint.mjs", "eslint.config.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, config] = paths.value;
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "dropped-namespace-named",
-      projection,
+      projection: projection.value,
       namespace: "hone-cd2",
-      file: config,
+      file: config.value,
       unrestored: [],
       removedByVersionOne: [],
     };
@@ -1029,33 +1024,33 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when inline directives of both kinds, after version 1's own project removed a file", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/a.ts", "src/b.ts", "old/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [srcA, srcB, oldProjection] = paths.value;
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
+    assert(oldProjection.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "directives-name-no-check",
       directives: [
         {
           kind: "names-no-check",
           ruleId: "hone/no-such-check",
-          file: srcA,
+          file: srcA.value,
           line: 3,
           text: "the text",
         },
         {
           kind: "version-1-id",
           ruleId: "hone/no-class-authoring",
-          file: srcB,
+          file: srcB.value,
           line: 7,
           text: "the text",
           replacedBy: ["hone/authored-class-or-this#class-keyword"],
         },
       ],
       unrestored: [],
-      removedByVersionOne: [oldProjection],
+      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
@@ -1143,38 +1138,34 @@ describe("upgradeFailureOutcomeOf", () => {
     assert(acmeRuleSet.outcome === "ok");
     const acme2 = createDisciplineId("ACME-2");
     assert(acme2.outcome === "ok");
-    const clauseIds = everyOk({
-      entries: ["draft-files", "scratch-files"] as const,
-      resolve: createClauseId,
-    });
-    assert(clauseIds.outcome === "ok");
-    const [draftFiles, scratchFiles] = clauseIds.value;
+    const draftFiles = createClauseId("draft-files");
+    assert(draftFiles.outcome === "ok");
+    const scratchFiles = createClauseId("scratch-files");
+    assert(scratchFiles.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["acme/mechanisms/audit/ACME-2", "scratch.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [pieceFolder, scratch] = paths.value;
+    const pieceFolder = createRepoPath("acme/mechanisms/audit/ACME-2");
+    assert(pieceFolder.outcome === "ok");
+    const scratch = createRepoPath("scratch.ts");
+    assert(scratch.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "piece-folder-unsplittable",
-        folder: pieceFolder,
+        folder: pieceFolder.value,
         split: {
           fault: "module-shared",
-          module: scratch,
+          module: scratch.value,
           clauses: [
             {
               ruleSet: { name: acmeRuleSet.value },
               discipline: acme2.value,
-              clause: draftFiles,
+              clause: draftFiles.value,
             },
             {
               ruleSet: { name: acmeRuleSet.value },
               discipline: acme2.value,
-              clause: scratchFiles,
+              clause: scratchFiles.value,
             },
           ],
         },
@@ -1199,20 +1190,18 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when a moved file names a module with an expression", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["acme/mechanisms/audit/ACME-2", "acme/mechanisms/audit/ACME-2/drafts.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [pieceFolder, drafts] = paths.value;
+    const pieceFolder = createRepoPath("acme/mechanisms/audit/ACME-2");
+    assert(pieceFolder.outcome === "ok");
+    const drafts = createRepoPath("acme/mechanisms/audit/ACME-2/drafts.ts");
+    assert(drafts.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "piece-folder-unsplittable",
-        folder: pieceFolder,
+        folder: pieceFolder.value,
         split: {
           fault: "specifier-not-literal",
-          file: drafts,
+          file: drafts.value,
           line: 4,
         },
       },
@@ -1265,20 +1254,18 @@ describe("upgradeFailureOutcomeOf", () => {
   it("says what to do when a moved file imports something in its folder that the upgrade does not move", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["acme/mechanisms/audit/ACME-2", "acme/mechanisms/audit/ACME-2/drafts.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [pieceFolder, drafts] = paths.value;
+    const pieceFolder = createRepoPath("acme/mechanisms/audit/ACME-2");
+    assert(pieceFolder.outcome === "ok");
+    const drafts = createRepoPath("acme/mechanisms/audit/ACME-2/drafts.ts");
+    assert(drafts.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
         kind: "piece-folder-unsplittable",
-        folder: pieceFolder,
+        folder: pieceFolder.value,
         split: {
           fault: "target-not-moved",
-          file: drafts,
+          file: drafts.value,
           line: 2,
         },
       },
@@ -1300,9 +1287,10 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when a record command's run fails and a removed file cannot be put back", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
     const honeProjection = createRepoPath("hone.eslint.mjs");
     assert(honeProjection.outcome === "ok");
     const failure = {
@@ -1324,13 +1312,13 @@ describe("upgradeFailureOutcomeOf", () => {
           },
         },
       },
-      unrestored: [{ written: "file-removed", path: settings, detail: "EPERM" }],
+      unrestored: [{ written: "file-removed", path: settings.value, detail: "EPERM" }],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1342,19 +1330,20 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when a records file a record command removes cannot be read", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
     const failure = {
       kind: "write-refused",
-      failure: { kind: "removed-file-unreadable", path: settings, detail: "EACCES" },
+      failure: { kind: "removed-file-unreadable", path: settings.value, detail: "EACCES" },
       unrestored: [],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1366,21 +1355,22 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when a file the upgrade wrote cannot be put back after version 1's project removed a slice", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
     const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
     assert(oldProjection.outcome === "ok");
     const failure = {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
-      unrestored: [{ written: "file-created", path: settings, detail: "EBUSY" }],
+      unrestored: [{ written: "file-created", path: settings.value, detail: "EBUSY" }],
       removedByVersionOne: [oldProjection.value],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1392,19 +1382,20 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when a version 2 file already exists", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
     const failure = {
       kind: "write-refused",
-      failure: { kind: "path-already-exists", path: settings },
+      failure: { kind: "path-already-exists", path: settings.value },
       unrestored: [],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1416,19 +1407,20 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when a file cannot be removed", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, oldFile] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const oldFile = createAbsoluteRoot(OLD_FILE);
+    assert(oldFile.outcome === "ok");
     const failure = {
       kind: "write-refused",
-      failure: { kind: "unremovable", path: oldFile, detail: "EBUSY" },
+      failure: { kind: "unremovable", path: oldFile.value, detail: "EBUSY" },
       unrestored: [],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1440,27 +1432,29 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when the version 2 run fails and a file cannot be put back", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, SETTINGS, OLD_FILE, "/repo/hone-records"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings, oldFile, recordsFolder] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
+    const oldFile = createAbsoluteRoot(OLD_FILE);
+    assert(oldFile.outcome === "ok");
+    const recordsFolder = createAbsoluteRoot("/repo/hone-records");
+    assert(recordsFolder.outcome === "ok");
     const failure = {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
       unrestored: [
-        { written: "file-created", path: settings, detail: "EBUSY" },
-        { written: "directory-created", path: recordsFolder, detail: "EACCES" },
-        { written: "file-replaced", path: oldFile, detail: "EPERM" },
-        { written: "file-removed", path: oldFile, detail: "EEXIST" },
+        { written: "file-created", path: settings.value, detail: "EBUSY" },
+        { written: "directory-created", path: recordsFolder.value, detail: "EACCES" },
+        { written: "file-replaced", path: oldFile.value, detail: "EPERM" },
+        { written: "file-removed", path: oldFile.value, detail: "EEXIST" },
       ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1472,42 +1466,39 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when a version 1 file cannot be removed", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, OLD_FILE, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, oldFile, oldSettings] = roots.value;
-    const paths = everyOk({
-      entries: [
-        "hone.config.json",
-        "hone.eslint.mjs",
-        "eslint.config.mjs",
-        "packages/a/eslint.config.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, honeProjection, rootEslintConfig, packageEslintConfig] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const oldFile = createAbsoluteRoot(OLD_FILE);
+    assert(oldFile.outcome === "ok");
+    const oldSettings = createAbsoluteRoot("/repo/disciplines.json");
+    assert(oldSettings.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const honeProjection = createRepoPath("hone.eslint.mjs");
+    assert(honeProjection.outcome === "ok");
+    const rootEslintConfig = createRepoPath("eslint.config.mjs");
+    assert(rootEslintConfig.outcome === "ok");
+    const packageEslintConfig = createRepoPath("packages/a/eslint.config.mjs");
+    assert(packageEslintConfig.outcome === "ok");
     const failure = {
       kind: "removal-failed",
       failure: {
         kind: "unremovable",
-        path: oldFile,
+        path: oldFile.value,
         detail: "EBUSY",
         removed: { files: [], folders: [] },
       },
-      written: [honeConfig, honeProjection],
-      replaced: [rootEslintConfig, packageEslintConfig],
+      written: [honeConfig.value, honeProjection.value],
+      replaced: [rootEslintConfig.value, packageEslintConfig.value],
       records: [],
       drops: [],
       commandsDone: NO_COMMANDS_DONE,
-      remaining: [oldFile, oldSettings],
+      remaining: [oldFile.value, oldSettings.value],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1523,12 +1514,9 @@ describe("upgradeFailureOutcomeOf", () => {
     assert(repoRoot.outcome === "ok");
     const oldFile = createAbsoluteRoot(OLD_FILE);
     assert(oldFile.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone.config.json", "generated/old"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, removedExclude] = paths.value;
+    const paths = { honeConfig: "hone.config.json", removedExclude: "generated/old" };
+    assert(areRepoPaths(paths));
+    const { honeConfig, removedExclude } = paths;
     const failure: UpgradeFailure = {
       kind: "removal-failed",
       failure: {
@@ -1559,12 +1547,12 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when the rule set written from the names file cannot be read", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, "/repo/acme/rules/typescript/symptoms/direct-console.md"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, directConsole] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const directConsole = createAbsoluteRoot(
+      "/repo/acme/rules/typescript/symptoms/direct-console.md",
+    );
+    assert(directConsole.outcome === "ok");
     const failure = {
       kind: "team-layout-unreadable",
       failure: {
@@ -1575,7 +1563,7 @@ describe("upgradeFailureOutcomeOf", () => {
       unrestored: [
         {
           written: "file-created",
-          path: directConsole,
+          path: directConsole.value,
           detail: "EBUSY",
         },
       ],
@@ -1584,7 +1572,7 @@ describe("upgradeFailureOutcomeOf", () => {
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure,
-      placement: { repoRoot, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1596,12 +1584,10 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("says what to do when team clauses and definitions have not been written", () => {
-    const addresses = everyOk({
-      entries: ["acme/ACME-1#console-calls", "acme/ACME-1#loop-calls"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [consoleCalls, loopCalls] = addresses.value;
+    const consoleCalls = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const loopCalls = createClauseAddress("acme/ACME-1#loop-calls");
+    assert(loopCalls.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const loopKeyword = createCatalogueName("loop-keyword");
@@ -1617,12 +1603,12 @@ describe("upgradeFailureOutcomeOf", () => {
         missing: [
           {
             missing: "clause",
-            clause: consoleCalls,
+            clause: consoleCalls.value,
             namesFile: namesFile.value,
           },
           {
             missing: "own-check-name",
-            clause: loopCalls,
+            clause: loopCalls.value,
             check: { symptom: loopKeyword.value, check: loops.value },
             namesFile: namesFile.value,
           },
@@ -2096,12 +2082,13 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("words each way a write is refused apart from the others", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings] = roots.value;
-    const placement = { repoRoot, path: POSIX };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
+    const placement = { repoRoot: repoRoot.value, path: POSIX };
     const refused = { kind: "write-refused", unrestored: [], removedByVersionOne: [] } as const;
-    const at = { path: settings, detail: "EBUSY" };
+    const at = { path: settings.value, detail: "EBUSY" };
 
     const replacedUnreadable = upgradeFailureOutcomeOf({
       failure: { ...refused, failure: { kind: "replaced-file-unreadable", ...at } },
@@ -2135,16 +2122,17 @@ describe("upgradeFailureOutcomeOf", () => {
   });
 
   it("words the three repairs for a file that could not be put back apart from each other", () => {
-    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, settings] = roots.value;
-    const placement = { repoRoot, path: POSIX };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const settings = createAbsoluteRoot(SETTINGS);
+    assert(settings.outcome === "ok");
+    const placement = { repoRoot: repoRoot.value, path: POSIX };
     const refused = {
       kind: "version-one-run-failed",
       failure: { kind: "run-failed", detail: "disk full" },
       removedByVersionOne: [],
     } as const;
-    const left = { path: settings, detail: "EBUSY" };
+    const left = { path: settings.value, detail: "EBUSY" };
 
     const created = upgradeFailureOutcomeOf({
       failure: { ...refused, unrestored: [{ written: "file-created", ...left }] },
@@ -2273,22 +2261,20 @@ describe("upgradeFailureOutcomeOf", () => {
   it.each(["replaced-file-unreadable", "directory-uncreatable", "unwritable"] as const)(
     "names the path and the detail of a write refused as %s",
     (kind) => {
-      const roots = everyOk({
-        entries: [REPO_ROOT, SETTINGS] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, settings] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const settings = createAbsoluteRoot(SETTINGS);
+      assert(settings.outcome === "ok");
       const failure = {
         kind: "write-refused",
-        failure: { kind, path: settings, detail: "EACCES" },
+        failure: { kind, path: settings.value, detail: "EACCES" },
         unrestored: [],
         removedByVersionOne: [],
       } satisfies UpgradeFailure;
 
       const upgradeFailureOutcome = upgradeFailureOutcomeOf({
         failure,
-        placement: { repoRoot, path: POSIX },
+        placement: { repoRoot: repoRoot.value, path: POSIX },
       });
 
       expect(upgradeFailureOutcome).toEqual({

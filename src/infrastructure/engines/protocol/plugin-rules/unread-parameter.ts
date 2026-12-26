@@ -52,9 +52,9 @@ const referenceSchema = z.object({
   identifier: z.custom<Identifier>(
     (node) =>
       isSyntaxNode(node) &&
-      typeof node.name === "string" &&
+      typeof node["name"] === "string" &&
       node.range !== undefined &&
-      isSyntaxNode(node.parent),
+      isSyntaxNode(node["parent"]),
   ),
 });
 
@@ -94,8 +94,8 @@ const valueUse = (request: {
   const { parent } = identifier;
   if (
     (parent.type === "UpdateExpression" ||
-      (parent.type === "AssignmentExpression" && parent.left === identifier)) &&
-    readNode(parent.parent)?.type === "ExpressionStatement"
+      (parent.type === "AssignmentExpression" && parent["left"] === identifier)) &&
+    readNode(parent["parent"])?.type === "ExpressionStatement"
   )
     return "unread";
   return sourceCode
@@ -117,23 +117,23 @@ const bindingReach = (request: {
 const restDisposition = (identifier: Identifier): "excluded" | "included" => {
   const parent = identifier.parent;
   const entry =
-    parent.type === "AssignmentPattern" && parent.left === identifier ? parent : identifier;
-  const containing = readNode(entry.parent);
-  if (containing?.type === "Property" && containing.value === entry) {
-    const pattern = readNode(containing.parent);
+    parent.type === "AssignmentPattern" && parent["left"] === identifier ? parent : identifier;
+  const containing = readNode(entry["parent"]);
+  if (containing?.type === "Property" && containing["value"] === entry) {
+    const pattern = readNode(containing["parent"]);
     return pattern?.type === "ObjectPattern" &&
-      readNodes(pattern.properties).some((property) => property.type === "RestElement")
+      readNodes(pattern["properties"]).some((property) => property.type === "RestElement")
       ? "excluded"
       : "included";
   }
   return containing?.type === "ArrayPattern" &&
-    readNodes(containing.elements).some((element) => element.type === "RestElement")
+    readNodes(containing["elements"]).some((element) => element.type === "RestElement")
     ? "excluded"
     : "included";
 };
 
 const bindingKindOf = (parameter: FunctionSite["params"][number]): "destructured" | "slot" => {
-  const binding = parameter.type === "AssignmentPattern" ? readNode(parameter.left) : parameter;
+  const binding = parameter.type === "AssignmentPattern" ? readNode(parameter["left"]) : parameter;
   return binding?.type === "ArrayPattern" || binding?.type === "ObjectPattern"
     ? "destructured"
     : "slot";
@@ -176,7 +176,10 @@ const observeParameters = (request: {
 }): void => {
   const { context, site } = request;
   const parent = site.parent;
-  if ((parent.type === "MethodDefinition" || parent.type === "Property") && parent.kind === "set")
+  if (
+    (parent.type === "MethodDefinition" || parent.type === "Property") &&
+    parent["kind"] === "set"
+  )
     return;
   if (
     site.type !== "ArrowFunctionExpression" &&

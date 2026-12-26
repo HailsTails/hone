@@ -8,7 +8,6 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../../src/infrastructure/content-files/rule-sets/named-check-examples.ts";
 import {
@@ -189,20 +188,18 @@ describe.each([
           engine: "eslint",
         });
         assert(piece.outcome === "ok");
-        const files = everyOk({
-          entries: [flagged.fileName, allowed.fileName],
-          resolve: createRepoPath,
-        });
-        assert(files.outcome === "ok");
-        const [flaggedFile, allowedFile] = files.value;
+        const flaggedFile = createRepoPath(flagged.fileName);
+        assert(flaggedFile.outcome === "ok");
+        const allowedFile = createRepoPath(allowed.fileName);
+        assert(allowedFile.outcome === "ok");
         const examples = {
           read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValue({
             outcome: "ok",
             value: {
               piece: piece.value.piece,
               examples: [
-                { ...flagged, fileName: flaggedFile },
-                { ...allowed, fileName: allowedFile },
+                { ...flagged, fileName: flaggedFile.value },
+                { ...allowed, fileName: allowedFile.value },
               ],
             },
           }),

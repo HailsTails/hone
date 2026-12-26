@@ -4,7 +4,6 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { ListedEntry } from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -126,12 +125,13 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
   it("counts each file the upgrade wrote as tracked, once, as committing the upgrade will", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: [FILE, WRITTEN] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, written] = paths.value;
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const written = createRepoPath(WRITTEN);
+    assert(written.outcome === "ok");
     const { found } = createFoundTree({
-      tracked: [{ kind: "file", path: file }],
-      written: [written, file],
+      tracked: [{ kind: "file", path: file.value }],
+      written: [written.value, file.value],
       removed: [],
     });
 
@@ -149,20 +149,20 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
   it("leaves out what the upgrade removes, keeps a name it can't hold, then adds what it writes, so a file in both stays", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: [FILE, WRITTEN, "rules/acme/old.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, written, moved] = paths.value;
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const written = createRepoPath(WRITTEN);
+    assert(written.outcome === "ok");
+    const moved = createRepoPath("rules/acme/old.ts");
+    assert(moved.outcome === "ok");
     const { found } = createFoundTree({
       tracked: [
-        { kind: "file", path: moved },
-        { kind: "file", path: file },
+        { kind: "file", path: moved.value },
+        { kind: "file", path: file.value },
         { kind: "unheld", name: "src/z\uDCFF.ts" },
       ],
-      written: [written, file],
-      removed: [moved, file],
+      written: [written.value, file.value],
+      removed: [moved.value, file.value],
     });
 
     const tracked = found.trackedEntries({ repoRoot: repoRoot.value });

@@ -5,12 +5,12 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
 import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { FIRST_EDITION } from "../../../content-files/edition.ts";
@@ -238,12 +238,12 @@ describe("createOxlintRunner", () => {
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/value.ts", "package.json", ".oxlintrc.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, packageFile, config] = paths.value;
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const packageFile = createRepoPath("package.json");
+    assert(packageFile.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
       configured: vi.fn<typeof runConfiguredOxlint>(),
@@ -262,8 +262,8 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file],
-      trackedPaths: [packageFile, file, config],
+      files: [file.value],
+      trackedPaths: [packageFile.value, file.value, config.value],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -976,12 +976,9 @@ describe("createOxlintRunner", () => {
   });
 
   it("names the override after the projection in the root's not-included instructions", async () => {
-    const paths = everyOk({
-      entries: ["src/value.ts", ".oxlintrc.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, config] = paths.value;
+    const paths = { file: "src/value.ts", config: ".oxlintrc.json" };
+    assert(areRepoPaths(paths));
+    const { file, config } = paths;
     const root = createAbsoluteRoot("C:/repo");
     assert(root.outcome === "ok");
     const runner = createOxlintRunner({
@@ -1066,16 +1063,12 @@ describe("createOxlintRunner", () => {
     async ({ expected }) => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const paths = everyOk({
-        entries: [
-          "packages/app/src/value.ts",
-          "packages/app/.oxlintrc.json",
-          ".oxlintrc.json",
-        ] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [file, packageConfig, rootConfig] = paths.value;
+      const file = createRepoPath("packages/app/src/value.ts");
+      assert(file.outcome === "ok");
+      const packageConfig = createRepoPath("packages/app/.oxlintrc.json");
+      assert(packageConfig.outcome === "ok");
+      const rootConfig = createRepoPath(".oxlintrc.json");
+      assert(rootConfig.outcome === "ok");
       const root = createAbsoluteRoot("C:/repo");
       assert(root.outcome === "ok");
       const runner = createOxlintRunner({
@@ -1101,8 +1094,8 @@ describe("createOxlintRunner", () => {
       const report = await runner.run({
         ...PLAIN_RUN_REQUEST,
         repoRoot: root.value,
-        files: [file],
-        trackedPaths: [rootConfig, packageConfig, file],
+        files: [file.value],
+        trackedPaths: [rootConfig.value, packageConfig.value, file.value],
         bindings: [{ ...PARAMETER_COUNT_BINDING, edition: firstEdition.value }],
       });
 
@@ -1152,18 +1145,18 @@ describe("createOxlintRunner", () => {
       assert(repoRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const paths = everyOk({
-        entries: [".oxlintrc.json", "src/__tests__/value.ts", "src/value.ts"] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [config, test, production] = paths.value;
+      const config = createRepoPath(".oxlintrc.json");
+      assert(config.outcome === "ok");
+      const test = createRepoPath("src/__tests__/value.ts");
+      assert(test.outcome === "ok");
+      const production = createRepoPath("src/value.ts");
+      assert(production.outcome === "ok");
       const request = {
         ...PLAIN_RUN_REQUEST,
         repoRoot: repoRoot.value,
         testFiles,
-        files: [test, production],
-        trackedPaths: [config, test, production],
+        files: [test.value, production.value],
+        trackedPaths: [config.value, test.value, production.value],
         bindings: [
           { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value, scope: "tests" as const },
         ],

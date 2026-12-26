@@ -52,7 +52,7 @@ const lockLineOf = (request: { readonly raw: string }): LockLine => {
   const content = request.raw.trimStart();
   const indent = request.raw.length - content.length;
   const quoted = QUOTED_LINE.exec(content);
-  if (quoted !== null) {
+  if (quoted?.[1] !== undefined) {
     return {
       indent,
       key: quoted[1].replaceAll(ESCAPED_QUOTE, QUOTE),
@@ -60,7 +60,7 @@ const lockLineOf = (request: { readonly raw: string }): LockLine => {
     };
   }
   const plain = PLAIN_LINE.exec(content);
-  return plain === null
+  return plain?.[1] === undefined
     ? { indent, key: content, value: "" }
     : { indent, key: plain[1], value: unquoted({ text: plain[2] ?? "" }) };
 };
@@ -115,7 +115,7 @@ const childOf = (request: {
 }): LockNode | undefined => request.node?.children.get(request.key);
 
 const withoutPeerSuffix = (request: { readonly version: string }): string =>
-  request.version.split(PEER_SUFFIX_START)[0];
+  request.version.split(PEER_SUFFIX_START)[0] ?? request.version;
 
 const problemOfVersion = (request: { readonly value: string }): string | undefined => {
   const bare = withoutPeerSuffix({ version: request.value });

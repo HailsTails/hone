@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
 import { mapFailureToShown, shownPathOf } from "./shown-path.ts";
@@ -60,15 +59,13 @@ describe("shownPathOf", () => {
   ])(
     "shows $target through the repository's link to the running package as $shown",
     ({ target, shown }) => {
-      const roots = everyOk({
-        entries: [REPO_ROOT, STORE_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const link = { ...LINKED, installRoot };
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(STORE_ROOT);
+      assert(installRoot.outcome === "ok");
+      const link = { ...LINKED, installRoot: installRoot.value };
 
-      const shownPath = shownPathOf({ path: WINDOWS, repoRoot, link, target });
+      const shownPath = shownPathOf({ path: WINDOWS, repoRoot: repoRoot.value, link, target });
 
       expect(shownPath).toBe(shown);
     },
@@ -251,12 +248,10 @@ describe("mapFailureToShown", () => {
   });
 
   it("shows a piece folder inside the running package through the repository's link", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, STORE_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(STORE_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const shownFailure = mapFailureToShown({
       failure: {
@@ -271,8 +266,8 @@ describe("mapFailureToShown", () => {
         ],
       },
       path: WINDOWS,
-      repoRoot,
-      link: { ...LINKED, installRoot },
+      repoRoot: repoRoot.value,
+      link: { ...LINKED, installRoot: installRoot.value },
     });
 
     expect(shownFailure).toEqual({
@@ -289,12 +284,10 @@ describe("mapFailureToShown", () => {
   });
 
   it("shows each piece folder on old walker contract names relative to the repository", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, STORE_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(STORE_ROOT);
+    assert(installRoot.outcome === "ok");
     const failure = {
       kind: "runner-failed",
       mechanism: "walker",
@@ -314,8 +307,8 @@ describe("mapFailureToShown", () => {
     const shownFailure = mapFailureToShown({
       failure,
       path: WINDOWS,
-      repoRoot,
-      link: { ...LINKED, installRoot },
+      repoRoot: repoRoot.value,
+      link: { ...LINKED, installRoot: installRoot.value },
     });
 
     expect(shownFailure).toEqual({

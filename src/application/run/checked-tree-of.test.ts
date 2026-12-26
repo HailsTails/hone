@@ -5,7 +5,7 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { ListedEntry } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -64,23 +64,27 @@ describe("readCheckedTree", () => {
   it("gives the tracked files that are present and not excluded, and the declared config roots", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, DIST_B, WEB_X, DIST, PACKAGES_WEB] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, distB, webX, dist, packagesWeb] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const distB = createRepoPath(DIST_B);
+    assert(distB.outcome === "ok");
+    const webX = createRepoPath(WEB_X);
+    assert(webX.outcome === "ok");
+    const dist = createRepoPath(DIST);
+    assert(dist.outcome === "ok");
+    const packagesWeb = createRepoPath(PACKAGES_WEB);
+    assert(packagesWeb.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: distB },
-        { kind: "file", path: webX },
+        { kind: "file", path: a.value },
+        { kind: "file", path: distB.value },
+        { kind: "file", path: webX.value },
       ],
-      excluded: [dist],
+      excluded: [dist.value],
       fixtures: [],
-      roots: [packagesWeb],
+      roots: [packagesWeb.value],
     });
 
     expect(tree).toEqual({
@@ -165,12 +169,14 @@ describe("readCheckedTree", () => {
   it("names each exclude entry that matches no file git tracks, even one whose files are not on disk", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, DIST_B, DIST, PACKAGES_WEB] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, distB, dist, packagesWeb] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const distB = createRepoPath(DIST_B);
+    assert(distB.outcome === "ok");
+    const dist = createRepoPath(DIST);
+    assert(dist.outcome === "ok");
+    const packagesWeb = createRepoPath(PACKAGES_WEB);
+    assert(packagesWeb.outcome === "ok");
     const absent: Pick<FileTextPort, "exists"> = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
@@ -178,14 +184,14 @@ describe("readCheckedTree", () => {
     const tree = readCheckedTree({
       git: createTrackedGit({
         entries: [
-          { kind: "file", path: a },
-          { kind: "file", path: distB },
+          { kind: "file", path: a.value },
+          { kind: "file", path: distB.value },
         ],
       }),
       fileText: absent,
       path: POSIX,
       repoRoot: repo.value,
-      excluded: [dist, packagesWeb],
+      excluded: [dist.value, packagesWeb.value],
       fixtures: [],
       eslintConfigRoots: [],
     });
@@ -205,9 +211,9 @@ describe("readCheckedTree", () => {
   it("passes over a name Hone can't hold inside an excluded folder, a nested repository or a fixture folder", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: [A, WEB_CONFIG, VENDOR] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, webConfig, vendor] = paths.value;
+    const paths = { a: A, webConfig: WEB_CONFIG, vendor: VENDOR };
+    assert(areRepoPaths(paths));
+    const { a, webConfig, vendor } = paths;
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
@@ -245,9 +251,9 @@ describe("readCheckedTree", () => {
   ])("stops on a judged name Hone can't hold, $place, naming it", ({ name }) => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: [A, VENDOR] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, vendor] = paths.value;
+    const paths = { a: A, vendor: VENDOR };
+    assert(areRepoPaths(paths));
+    const { a, vendor } = paths;
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
@@ -298,16 +304,19 @@ describe("readCheckedTree", () => {
   it("leaves out every file of a folder that tracks its own hone.config.json, holds them unchecked, and names the folder", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: [A, WEB_CONFIG, WEB_X] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, webConfig, webX] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const webConfig = createRepoPath(WEB_CONFIG);
+    assert(webConfig.outcome === "ok");
+    const webX = createRepoPath(WEB_X);
+    assert(webX.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: webConfig },
-        { kind: "file", path: webX },
+        { kind: "file", path: a.value },
+        { kind: "file", path: webConfig.value },
+        { kind: "file", path: webX.value },
       ],
       excluded: [],
       fixtures: [],
@@ -329,23 +338,25 @@ describe("readCheckedTree", () => {
   it("leaves out a declared config root in a folder that tracks its own hone.config.json", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, WEB_CONFIG, WEB_X, PACKAGES_WEB] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, webConfig, webX, packagesWeb] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const webConfig = createRepoPath(WEB_CONFIG);
+    assert(webConfig.outcome === "ok");
+    const webX = createRepoPath(WEB_X);
+    assert(webX.outcome === "ok");
+    const packagesWeb = createRepoPath(PACKAGES_WEB);
+    assert(packagesWeb.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: webConfig },
-        { kind: "file", path: webX },
+        { kind: "file", path: a.value },
+        { kind: "file", path: webConfig.value },
+        { kind: "file", path: webX.value },
       ],
       excluded: [],
       fixtures: [],
-      roots: [packagesWeb],
+      roots: [packagesWeb.value],
     });
 
     expect(tree).toEqual({
@@ -363,21 +374,23 @@ describe("readCheckedTree", () => {
   it("names no folder whose hone.config.json the settings exclude", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, "dist/hone.config.json", DIST_B, DIST] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, distConfig, distB, dist] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const distConfig = createRepoPath("dist/hone.config.json");
+    assert(distConfig.outcome === "ok");
+    const distB = createRepoPath(DIST_B);
+    assert(distB.outcome === "ok");
+    const dist = createRepoPath(DIST);
+    assert(dist.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: distConfig },
-        { kind: "file", path: distB },
+        { kind: "file", path: a.value },
+        { kind: "file", path: distConfig.value },
+        { kind: "file", path: distB.value },
       ],
-      excluded: [dist],
+      excluded: [dist.value],
       fixtures: [],
       roots: [],
     });
@@ -401,18 +414,16 @@ describe("readCheckedTree", () => {
   it("sets a file in a fixture folder aside from the checked files, holds it unchecked and lists it, and keeps a file beside the folder", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, "src/fixtures/order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, orderFixture] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const orderFixture = createRepoPath("src/fixtures/order.ts");
+    assert(orderFixture.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: orderFixture },
+        { kind: "file", path: a.value },
+        { kind: "file", path: orderFixture.value },
       ],
       excluded: [],
       fixtures: ["fixtures"],
@@ -434,28 +445,26 @@ describe("readCheckedTree", () => {
   it("lists no fixture file that the settings exclude or a nested repository holds", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        A,
-        "dist/fixtures/order.ts",
-        WEB_CONFIG,
-        "packages/web/fixtures/order.ts",
-        DIST,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, distFixture, webConfig, webFixture, dist] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const distFixture = createRepoPath("dist/fixtures/order.ts");
+    assert(distFixture.outcome === "ok");
+    const webConfig = createRepoPath(WEB_CONFIG);
+    assert(webConfig.outcome === "ok");
+    const webFixture = createRepoPath("packages/web/fixtures/order.ts");
+    assert(webFixture.outcome === "ok");
+    const dist = createRepoPath(DIST);
+    assert(dist.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: distFixture },
-        { kind: "file", path: webConfig },
-        { kind: "file", path: webFixture },
+        { kind: "file", path: a.value },
+        { kind: "file", path: distFixture.value },
+        { kind: "file", path: webConfig.value },
+        { kind: "file", path: webFixture.value },
       ],
-      excluded: [dist],
+      excluded: [dist.value],
       fixtures: ["fixtures"],
       roots: [],
     });
@@ -479,12 +488,9 @@ describe("readCheckedTree", () => {
   it("names each fixtures entry that no tracked file sits in, leaving the defaults out", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, "src/samples/user.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, sample] = paths.value;
+    const paths = { a: A, sample: "src/samples/user.json" };
+    assert(areRepoPaths(paths));
+    const { a, sample } = paths;
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
@@ -512,22 +518,26 @@ describe("readCheckedTree", () => {
   it("names no fixtures entry whose folder the settings exclude or a nested repository holds", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [A, "dist/held/x.ts", WEB_CONFIG, "packages/web/shelved/y.ts", DIST] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, distHeld, webConfig, webShelved, dist] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const distHeld = createRepoPath("dist/held/x.ts");
+    assert(distHeld.outcome === "ok");
+    const webConfig = createRepoPath(WEB_CONFIG);
+    assert(webConfig.outcome === "ok");
+    const webShelved = createRepoPath("packages/web/shelved/y.ts");
+    assert(webShelved.outcome === "ok");
+    const dist = createRepoPath(DIST);
+    assert(dist.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
       entries: [
-        { kind: "file", path: a },
-        { kind: "file", path: distHeld },
-        { kind: "file", path: webConfig },
-        { kind: "file", path: webShelved },
+        { kind: "file", path: a.value },
+        { kind: "file", path: distHeld.value },
+        { kind: "file", path: webConfig.value },
+        { kind: "file", path: webShelved.value },
       ],
-      excluded: [dist],
+      excluded: [dist.value],
       fixtures: ["held", "shelved"],
       roots: [],
     });
@@ -582,16 +592,17 @@ describe("readCheckedTree", () => {
   it("fails naming a declared config root that holds no tracked file", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: [A, PACKAGES_WEB] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, packagesWeb] = paths.value;
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const packagesWeb = createRepoPath(PACKAGES_WEB);
+    assert(packagesWeb.outcome === "ok");
 
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      entries: [{ kind: "file", path: a }],
+      entries: [{ kind: "file", path: a.value }],
       excluded: [],
       fixtures: [],
-      roots: [packagesWeb],
+      roots: [packagesWeb.value],
     });
 
     expect(tree).toEqual({

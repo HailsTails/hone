@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { mapFilesToTsconfigs } from "./tsconfig-coverage.ts";
 import type { ReadTsconfig, Tsconfig } from "./typescript-compiler.ts";
@@ -10,12 +10,13 @@ const REPO_ROOT = absolutePathSchema.parse("/repo");
 
 describe("mapFilesToTsconfigs", () => {
   it("gives each file the nearest tsconfig that covers it with the options it leaves off, and leaves out a file none covers", () => {
-    const paths = everyOk({
-      entries: ["packages/web/src/a.ts", "packages/web/b.config.ts", "tools/c.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [nearest, above] = paths.value;
+    const paths = {
+      nearest: "packages/web/src/a.ts",
+      above: "packages/web/b.config.ts",
+      uncovered: "tools/c.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { nearest, above, uncovered } = paths;
     const tsconfigs = new Map<string, Tsconfig>([
       [
         "/repo/tsconfig.json",
@@ -37,7 +38,7 @@ describe("mapFilesToTsconfigs", () => {
 
     const covering = mapFilesToTsconfigs({
       repoRoot: REPO_ROOT,
-      files: paths.value,
+      files: [nearest, above, uncovered],
       readTsconfig: ({ path }) => tsconfigs.get(path),
     });
 

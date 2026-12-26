@@ -48,9 +48,11 @@ describe("mapFunctionToTestBody", () => {
       true,
     );
     const [registration] = sourceFile.statements;
+    assert.isDefined(registration);
     assert(syntaxApi.isExpressionStatement(registration));
     assert(syntaxApi.isCallExpression(registration.expression));
     const [, callback] = registration.expression.arguments;
+    assert.isDefined(callback);
     assert(syntaxApi.isArrowFunction(callback));
 
     const testBody = mapFunctionToTestBody({ syntaxApi, node: callback });
@@ -74,9 +76,11 @@ describe("mapFunctionToTestBody", () => {
       true,
     );
     const [registration] = sourceFile.statements;
+    assert.isDefined(registration);
     assert(syntaxApi.isExpressionStatement(registration));
     assert(syntaxApi.isCallExpression(registration.expression));
     const [, callback] = registration.expression.arguments;
+    assert.isDefined(callback);
     assert(syntaxApi.isFunctionExpression(callback));
 
     const testBody = mapFunctionToTestBody({ syntaxApi, node: callback });
@@ -100,10 +104,12 @@ describe("mapFunctionToTestBody", () => {
       true,
     );
     const [registration] = sourceFile.statements;
+    assert.isDefined(registration);
     assert(syntaxApi.isExpressionStatement(registration));
     assert(syntaxApi.isCallExpression(registration.expression));
     const callback = registration.expression.arguments[position];
 
+    assert.isDefined(callback);
     const testBody = mapFunctionToTestBody({ syntaxApi, node: callback });
 
     expect(testBody).toBeUndefined();
@@ -125,8 +131,11 @@ describe("mapFunctionToTestBody", () => {
       true,
     );
     const [declared] = sourceFile.statements;
+    assert.isDefined(declared);
     assert(syntaxApi.isVariableStatement(declared));
-    const [{ initializer }] = declared.declarationList.declarations;
+    const [declaration] = declared.declarationList.declarations;
+    assert.isDefined(declaration);
+    const { initializer } = declaration;
     assert.isDefined(initializer);
 
     const testBody = mapFunctionToTestBody({ syntaxApi, node: initializer });
@@ -152,6 +161,7 @@ describe("mapExpressionToRoot", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
     assert(syntaxApi.isArrowFunction(statement.expression));
 

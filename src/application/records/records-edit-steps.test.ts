@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts";
 
 const CLOCK_FILE = "hone-records/debt/date-used-directly.json";
@@ -20,13 +19,14 @@ describe("createRecordsEdit", () => {
   });
 
   it("hands each step the documents as the steps before it left them", () => {
-    const paths = everyOk({ entries: [CLOCK_FILE, CAST_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [clockFile, castFile] = paths.value;
-    const clock: RecordsDocument = { file: clockFile, document: { version: 2, records: [] } };
-    const cast: RecordsDocument = { file: castFile, document: { version: 2, records: [] } };
+    const clockFile = createRepoPath(CLOCK_FILE);
+    assert(clockFile.outcome === "ok");
+    const castFile = createRepoPath(CAST_FILE);
+    assert(castFile.outcome === "ok");
+    const clock: RecordsDocument = { file: clockFile.value, document: { version: 2, records: [] } };
+    const cast: RecordsDocument = { file: castFile.value, document: { version: 2, records: [] } };
     const recounted: RecordsDocument = {
-      file: clockFile,
+      file: clockFile.value,
       document: { version: 2, records: [{ findings: 1 }] },
     };
     const recount = vi
@@ -68,13 +68,14 @@ describe("createRecordsEdit", () => {
   });
 
   it("keeps one step's write beside another step's removal of a different file", () => {
-    const paths = everyOk({ entries: [CLOCK_FILE, CAST_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [clockFile, castFile] = paths.value;
-    const clock: RecordsDocument = { file: clockFile, document: { version: 2, records: [] } };
-    const cast: RecordsDocument = { file: castFile, document: { version: 2, records: [] } };
+    const clockFile = createRepoPath(CLOCK_FILE);
+    assert(clockFile.outcome === "ok");
+    const castFile = createRepoPath(CAST_FILE);
+    assert(castFile.outcome === "ok");
+    const clock: RecordsDocument = { file: clockFile.value, document: { version: 2, records: [] } };
+    const cast: RecordsDocument = { file: castFile.value, document: { version: 2, records: [] } };
     const recounted: RecordsDocument = {
-      file: castFile,
+      file: castFile.value,
       document: { version: 2, records: [{ findings: 1 }] },
     };
     const recount: RecordsEditStep = () => ({
@@ -83,7 +84,7 @@ describe("createRecordsEdit", () => {
     });
     const remove: RecordsEditStep = () => ({
       outcome: "ok",
-      value: { write: [], remove: [clockFile] },
+      value: { write: [], remove: [clockFile.value] },
     });
 
     const edit = createRecordsEdit({ documents: [clock, cast], steps: [recount, remove] });

@@ -156,7 +156,9 @@ it("measures change for an explicitly requested comparison even when no debt is 
   });
 
   assert(run.outcome === "ok");
-  const [[measured]] = touched.mock.calls;
+  const measuredCall = touched.mock.calls[0];
+  assert.isDefined(measuredCall);
+  const [measured] = measuredCall;
 
   expect(run.value.output).toBe("counts");
   expect(stages.settings).toHaveBeenCalledTimes(1);
@@ -237,7 +239,9 @@ it("runs no-new-findings from the config file against a full landing SHA", async
   });
 
   assert(run.outcome === "ok");
-  const [[measured]] = touched.mock.calls;
+  const measuredCall = touched.mock.calls[0];
+  assert.isDefined(measuredCall);
+  const [measured] = measuredCall;
 
   expect(measured.scope).toEqual({ forfeiture: "no-new-findings" });
   expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
@@ -269,7 +273,9 @@ it("hands the engines the run that runs the typed checks", async () => {
     requested: { kind: "given", base: { kind: "none" } },
     arguments: { forfeiture: undefined, reportOutput: undefined, typedChecks: "elsewhere" },
   });
-  const [[measuring]] = engines.mock.calls;
+  const [measuredCall] = engines.mock.calls;
+  assert.isDefined(measuredCall);
+  const [measuring] = measuredCall;
 
   expect(measuring.typedChecks).toBe("elsewhere");
 });
@@ -305,7 +311,9 @@ it("plans no-new-findings against the target key's branch point when no option n
   });
 
   assert(run.outcome === "ok");
-  const [[measured]] = touched.mock.calls;
+  const measuredCall = touched.mock.calls[0];
+  assert.isDefined(measuredCall);
+  const [measured] = measuredCall;
   const baseCalls = vi.mocked(stages.base).mock.calls;
 
   expect({
@@ -411,7 +419,9 @@ describe("the run's forfeiture against the override each check carries", () => {
     });
 
     assert(run.outcome === "ok");
-    const [[measured]] = touched.mock.calls;
+    const measuredCall = touched.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect({ forfeitures: run.value.report.forfeitures, scope: measured.scope }).toEqual({
       forfeitures: [

@@ -2,16 +2,13 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createCommit } from "../../repository/commit.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import type { Debt, StatedDebt } from "../hone-records/hone-record.ts";
 import { createRecountedDebt } from "./recounted-debt.ts";
 
-const ORDER = "src/order.ts";
-
-const LEDGER = "hone-records/debt/loop-keyword.json";
+const DEBT_PATHS = { order: "src/order.ts", ledger: "hone-records/debt/loop-keyword.json" };
 
 const UNCOUNTED_DEBT = {
   kind: "debt",
@@ -33,9 +30,8 @@ describe("createRecountedDebt", () => {
   ])(
     "writes what the run answers over a count $standing it, on a file the change touched",
     ({ recorded, answered }) => {
-      const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
-      assert(paths.outcome === "ok");
-      const [ledger, order] = paths.value;
+      assert(areRepoPaths(DEBT_PATHS));
+      const { order, ledger } = DEBT_PATHS;
       const debt: StatedDebt = { ...UNCOUNTED_DEBT, file: order, findings: recorded };
       const place = { file: ledger, index: 0 };
       const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered }];
@@ -55,9 +51,8 @@ describe("createRecountedDebt", () => {
     ["left to another run", { measured: "elsewhere" }],
     ["left to a later change", { measured: "later-change" }],
   ] as const)("writes a wrong count and a missing count on a file %s", (_case, touched) => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const counted: StatedDebt = { ...UNCOUNTED_DEBT, file: order, findings: 1 };
     const uncounted: StatedDebt = { ...UNCOUNTED_DEBT, file: order };
     const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered: 2 }];
@@ -75,9 +70,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("leaves a count equal to what the run answers", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
 
     const debtCounts: readonly DebtCount[] = [
       {
@@ -94,9 +88,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("writes the measured count on untouched carried debt without changing its holding", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
 
     const debt: Debt = {
       ...UNCOUNTED_DEBT,
@@ -127,9 +120,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("writes a missing count on a file the change touched", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const debt: StatedDebt = { ...UNCOUNTED_DEBT, file: order };
     const place = { file: ledger, index: 0 };
     const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered: 1 }];
@@ -143,9 +135,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("replaces whole-symptom debt on a file the change left alone with counted debt for each check with findings there, under no-new-findings", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
     const touched: TouchedSet = {
@@ -183,9 +174,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("replaces no whole-symptom debt on a file the change touched", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
     const touched: TouchedSet = {
@@ -217,9 +207,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("leaves whole-symptom debt whole and only writes its missing count under this-run", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const whole: StatedDebt = {
       ...UNCOUNTED_DEBT,
       reach: { reaches: "whole-symptom" },
@@ -244,9 +233,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("keeps whole-symptom debt whole on a file the change left alone when no check has findings there", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
     const touched: TouchedSet = {
@@ -278,9 +266,8 @@ describe("createRecountedDebt", () => {
   });
 
   it("replaces a miscounted whole-symptom debt with counted debt instead of writing its count, under no-new-findings", () => {
-    const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, ledger] = paths.value;
+    assert(areRepoPaths(DEBT_PATHS));
+    const { order, ledger } = DEBT_PATHS;
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
     const touched: TouchedSet = {

@@ -29,7 +29,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   createFoundTreeRecordsSource,
@@ -184,8 +183,6 @@ const HONE_NAMES_TEXT = `{
   "recordKinds": {}
 }`;
 
-const RECORDS_PATHS = ["hone-records", "disciplines.json"] as const;
-
 const HONE_CATALOGUES: readonly RuleSetContent<Check>[] = [
   { ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE },
 ];
@@ -268,16 +265,16 @@ describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone-records", "disciplines.json", "hone-records/debt/loop-keyword.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, selectionFile, file] = paths.value;
-    const written: RecordsDocument = { file, document: { version: 2, records: [] } };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
+    const file = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(file.outcome === "ok");
+    const written: RecordsDocument = { file: file.value, document: { version: 2, records: [] } };
     const source = createFoundTreeRecordsSource({
-      recordsFolder,
-      selectionFile,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       source: createRecordsSource([written]),
       exceptions: createFoundTreeExceptions(),
       foundTree: {
@@ -295,12 +292,10 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
-    const paths = everyOk({
-      entries: ["hone-records", "config/disciplines.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, selectionFile] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const underlying = createRecordsSource([]);
@@ -311,8 +306,8 @@ describe("createFoundTreeRecordsSource", () => {
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
     const source = createFoundTreeRecordsSource({
-      recordsFolder,
-      selectionFile,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       source: underlying,
       exceptions,
       foundTree,
@@ -336,12 +331,13 @@ describe("createFoundTreeRecordsSource", () => {
   it("fails at the base with the found tree's read failure", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, selectionFile] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const source = createFoundTreeRecordsSource({
-      recordsFolder,
-      selectionFile,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       source: createRecordsSource([]),
       exceptions: createFoundTreeExceptions(),
       foundTree: {
@@ -363,20 +359,18 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a team's authorised location at the check its catalogue names for its clause", () => {
-    const addresses = everyOk({
-      entries: ["acme/ACME-1#console-calls"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [team] = addresses.value;
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const team = createClauseAddress("acme/ACME-1#console-calls");
+    assert(team.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
-      team,
-      recordsFolder: paths.value[0],
-      selectionFile: paths.value[1],
+      team: team.value,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       repoRoot: repoRoot.value,
       symptom: { name: "direct-console", correctUses: [] },
       check: { name: "console-calls", findingSpecifics: [] },
@@ -425,20 +419,18 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a team's carve-out at the check its catalogue names for its clause", () => {
-    const addresses = everyOk({
-      entries: ["acme/ACME-1#console-calls"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [team] = addresses.value;
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const team = createClauseAddress("acme/ACME-1#console-calls");
+    assert(team.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
-      team,
-      recordsFolder: paths.value[0],
-      selectionFile: paths.value[1],
+      team: team.value,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       repoRoot: repoRoot.value,
       symptom: { name: "direct-console", correctUses: [] },
       check: { name: "console-calls", findingSpecifics: [] },
@@ -485,20 +477,18 @@ describe("createFoundTreeRecordsSource", () => {
       file: "src/ids.ts",
       reason: "wraps uuid",
     };
-    const addresses = everyOk({
-      entries: ["CD-19#import-boundaries"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [team] = addresses.value;
-    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
+    const team = createClauseAddress("CD-19#import-boundaries");
+    assert(team.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
-      team,
-      recordsFolder: paths.value[0],
-      selectionFile: paths.value[1],
+      team: team.value,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
       repoRoot: repoRoot.value,
       symptom: {
         name: "outside-import-past-a-boundary",
@@ -548,17 +538,15 @@ describe("createFoundTreeRecordsSource", () => {
 
 describe("createFoundTreeRecordsSourceFactory", () => {
   it("holds at the base the records the found tree's entries become, under the records folder it is handed", () => {
-    const paths = everyOk({
-      entries: ["config/records", "config/disciplines.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, selectionFile] = paths.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const createSourceFactory = createFoundTreeRecordsSourceFactory({
-      recordsFolder,
-      selectionFile,
+      recordsFolder: recordsFolder.value,
+      selectionFile: selectionFile.value,
     });
     const foundTree: FoundTreeTextPort = {
       readText: vi

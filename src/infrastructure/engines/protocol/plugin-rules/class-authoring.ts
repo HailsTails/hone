@@ -1,3 +1,4 @@
+import { DECLARATION_FILE } from "../check-scope/source-scope.ts";
 import {
   type ClassSite,
   readNode,
@@ -21,7 +22,7 @@ export type ClassAncestor = {
 
 export const classDisposition = (syntax: ClassSyntax): ClassDisposition => {
   if (syntax.kind === "expression") return "report";
-  if (/\.d\.[cm]?ts$/u.test(syntax.filename)) return "allow";
+  if (DECLARATION_FILE.test(syntax.filename)) return "allow";
   if (syntax.declaration === "ambient") return "allow";
   if (syntax.container === "ambient") return "allow";
   return "report";
@@ -96,7 +97,7 @@ const noClassAuthoring = siteRule({
         filename: context.filename,
         kind,
         declaration: declarationMode({ node }),
-        container: containerMode({ node: readNode(node.parent) }),
+        container: containerMode({ node: readNode(node["parent"]) }),
       });
       if (disposition === "allow") return;
       reportAtClassKeyword({ context, node });

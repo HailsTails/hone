@@ -3,9 +3,9 @@ import { assert, describe, expect, it } from "vitest";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -95,12 +95,14 @@ describe("createProjectionPlan", () => {
   it("turns a typed check off in the files the run doesn't check and in generated files", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "src/a.ts", "client/api.ts", "legacy/old.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, judged, generated, unchecked] = paths.value;
+    const paths = {
+      config: ".oxlintrc.json",
+      judged: "src/a.ts",
+      generated: "client/api.ts",
+      unchecked: "legacy/old.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { config, judged, generated, unchecked } = paths;
     const binding = bindCheck({
       ruleSet: TOOL_IDENTITY.ownRuleSet,
       engine: "oxlint",
@@ -116,7 +118,7 @@ describe("createProjectionPlan", () => {
     const planned = createProjectionPlan({
       ...UNCONFIGURED_REQUEST,
       repoRoot: repoRoot.value,
-      trackedPaths: paths.value,
+      trackedPaths: [config, judged, generated, unchecked],
       files: [judged, generated],
       uncheckedPaths: [config, unchecked],
       testFiles: DEFAULT_TEST_FILES,

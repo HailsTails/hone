@@ -6,7 +6,6 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofWrites } from "../proof-writes/proof-writes.ts";
@@ -71,26 +70,25 @@ const FOUND = [
 
 describe("createRepositoryVersionOneProjections", () => {
   it("pairs each unchanged projection prepared for upgrade with the config that imports it", async () => {
-    const files = everyOk({ entries: [CONFIG, PROJECTION] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [config, projection] = files.value;
-    const roots = everyOk({
-      entries: [REPO_ROOT, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, projectionFile] = roots.value;
-    const recorded = createRecorded(projectionFile);
-    const project = projecting({ writes: [{ path: projection, effect: "unchanged" }] });
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const recorded = createRecorded(projectionFile.value);
+    const project = projecting({ writes: [{ path: projection.value, effect: "unchanged" }] });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
     const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
-        repoRoot,
+        repoRoot: repoRoot.value,
         recorded,
         project,
         fileText,
-        trackedPaths: [config, projection],
+        trackedPaths: [config.value, projection.value],
       }),
     )();
 
@@ -103,26 +101,25 @@ describe("createRepositoryVersionOneProjections", () => {
   });
 
   it("pairs a projection version 1's project created with the config that imports it", async () => {
-    const files = everyOk({ entries: [CONFIG, PROJECTION] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [config, projection] = files.value;
-    const roots = everyOk({
-      entries: [REPO_ROOT, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, projectionFile] = roots.value;
-    const recorded = createRecorded(projectionFile);
-    const project = projecting({ writes: [{ path: projection, effect: "written" }] });
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const recorded = createRecorded(projectionFile.value);
+    const project = projecting({ writes: [{ path: projection.value, effect: "written" }] });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
     const reading = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
-        repoRoot,
+        repoRoot: repoRoot.value,
         recorded,
         project,
         fileText,
-        trackedPaths: [config, projection],
+        trackedPaths: [config.value, projection.value],
       }),
     )();
 
@@ -134,34 +131,32 @@ describe("createRepositoryVersionOneProjections", () => {
   });
 
   it("names the slice version 1's project removed, and lists no projection for it", async () => {
-    const files = everyOk({
-      entries: [CONFIG, PROJECTION, "old/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [config, projection, orphan] = files.value;
-    const roots = everyOk({
-      entries: [REPO_ROOT, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, projectionFile] = roots.value;
-    const recorded = createRecorded(projectionFile);
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const orphan = createRepoPath("old/disciplines.eslint.mjs");
+    assert(orphan.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const recorded = createRecorded(projectionFile.value);
     const project = projecting({
       writes: [
-        { path: projection, effect: "unchanged" },
-        { path: orphan, effect: "removed" },
+        { path: projection.value, effect: "unchanged" },
+        { path: orphan.value, effect: "removed" },
       ],
     });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
     const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
-        repoRoot,
+        repoRoot: repoRoot.value,
         recorded,
         project,
         fileText,
-        trackedPaths: [config, projection],
+        trackedPaths: [config.value, projection.value],
       }),
     )();
 
@@ -173,26 +168,25 @@ describe("createRepositoryVersionOneProjections", () => {
   });
 
   it("refuses naming the projection when no tracked file imports it", async () => {
-    const files = everyOk({ entries: [CONFIG, PROJECTION] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [config, projection] = files.value;
-    const roots = everyOk({
-      entries: [REPO_ROOT, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, projectionFile] = roots.value;
-    const recorded = createRecorded(projectionFile);
-    const project = projecting({ writes: [{ path: projection, effect: "unchanged" }] });
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const recorded = createRecorded(projectionFile.value);
+    const project = projecting({ writes: [{ path: projection.value, effect: "unchanged" }] });
     const fileText = fileTextHolding({ configText: "export default [];\n" });
 
     const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
-        repoRoot,
+        repoRoot: repoRoot.value,
         recorded,
         project,
         fileText,
-        trackedPaths: [config, projection],
+        trackedPaths: [config.value, projection.value],
       }),
     )();
 
@@ -210,16 +204,15 @@ describe("createRepositoryVersionOneProjections", () => {
   });
 
   it("refuses with the load failure when version 1's project fails", async () => {
-    const files = everyOk({ entries: [CONFIG, PROJECTION] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [config, projection] = files.value;
-    const roots = everyOk({
-      entries: [REPO_ROOT, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, projectionFile] = roots.value;
-    const recorded = createRecorded(projectionFile);
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const recorded = createRecorded(projectionFile.value);
     const failure: LoadFailure = {
       kind: "git-failed",
       detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
@@ -231,11 +224,11 @@ describe("createRepositoryVersionOneProjections", () => {
 
     const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
-        repoRoot,
+        repoRoot: repoRoot.value,
         recorded,
         project,
         fileText,
-        trackedPaths: [config, projection],
+        trackedPaths: [config.value, projection.value],
       }),
     )();
 

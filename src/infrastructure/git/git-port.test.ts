@@ -105,6 +105,22 @@ describe("the pre-push Git boundary", () => {
     });
   });
 
+  it("refuses incomplete updates before looking up the pushed commit", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>();
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+    const updates = "refs/heads/topic";
+
+    const resolved = git.resolveScope({ repoRoot: repoRoot.value, remote: "origin", updates });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "pushed-refs-unreadable" },
+    });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   it("passes ref deletions without looking up HEAD or the remote default branch", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -407,9 +423,10 @@ describe("createGitPort trackedEntries", () => {
 
     gitOver(spawn).trackedEntries({ repoRoot: repoRoot.value });
 
-    const [[{ environment }]] = spawn.mock.calls;
-
-    expect(environment).toEqual({ PATH: "/usr/bin", HOME: "/home/someone" });
+    expect(spawn).toHaveBeenCalledWith({
+      ...GIT_EXECUTION,
+      arguments: ["-C", "/repo", "ls-files", "-z"],
+    });
   });
 
   it("splits NUL-separated output, with its trailing NUL, into unquoted file entries", () => {
@@ -1089,9 +1106,19 @@ describe("createGitTreePort pathsAt", () => {
       commit: commit.value,
     });
 
-    const [[{ environment }]] = treeSpawn.mock.calls;
-
-    expect(environment).toEqual({ PATH: "/usr/bin", HOME: "/home/someone" });
+    expect(treeSpawn).toHaveBeenCalledWith({
+      ...GIT_EXECUTION,
+      arguments: [
+        "-C",
+        "/repo",
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "--end-of-options",
+        "cccccccccccccccccccccccccccccccccccccccc",
+      ],
+    });
   });
 
   it("returns git-failed carrying stderr when git cannot read the revision", () => {

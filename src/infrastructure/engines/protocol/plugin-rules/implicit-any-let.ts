@@ -1,3 +1,4 @@
+import { DECLARATION_FILE } from "../check-scope/source-scope.ts";
 import { readNode, siteRule, type SyntaxNode } from "./rule-sites.ts";
 
 type DeclaredBinding = {
@@ -6,8 +7,6 @@ type DeclaredBinding = {
 };
 
 type ImplicitAnyDisposition = "implicit-any" | "typed-or-initialised";
-
-const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 
 const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
 
@@ -27,7 +26,7 @@ const governedFile = (request: { readonly filename: string }): "governed" | "not
     : "not-governed";
 
 const loopHeadDisposition = (request: { readonly node: SyntaxNode }): "loop-head" | "statement" => {
-  const parent = readNode(request.node.parent);
+  const parent = readNode(request.node["parent"]);
   return parent !== undefined && LOOP_HEADS.has(parent.type) ? "loop-head" : "statement";
 };
 

@@ -12,7 +12,6 @@ import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   createRepositoryLocated,
@@ -113,12 +112,13 @@ describe("createRepositoryLocated", () => {
 
 describe("mapLocatedToLocations", () => {
   it("gives the located roots with the module extension of the entry's own file", () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
 
     const locations = mapLocatedToLocations({
-      located: { repoRoot, installRoot },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
       moduleUrl: "file:///install/dist/rule-set.js",
     });
 
@@ -157,9 +157,10 @@ const createCommandRequestWithSpies = (): VersionOneCommandRequest => ({
 
 describe("createRepositoryStages", () => {
   it("builds the stages over the command's ports and the located repository", () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const stages: RepositoryStages = {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>(),
       settings: vi.fn<VersionTwoStages["settings"]>(),
@@ -196,7 +197,7 @@ describe("createRepositoryStages", () => {
     const built = createRepositoryStages({
       ports,
       moduleUrl: MODULE_URL,
-      located: { repoRoot, installRoot },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
     });
 
     expect({ built, over: stagesOver.mock.calls }).toEqual({
@@ -213,9 +214,10 @@ describe("createRepositoryStages", () => {
   });
 
   it("resolves the base through the commit port, under the located repository", () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
@@ -233,7 +235,7 @@ describe("createRepositoryStages", () => {
         stagesOver: vi.fn<StagesOver>(),
       },
       moduleUrl: MODULE_URL,
-      located: { repoRoot, installRoot },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
     });
 
     const base = built.base({ request: { kind: "commit", revision: "origin/main" } });

@@ -6,7 +6,6 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createLandingDirectivesPort } from "./landing-directives.ts";
 import type { LandingReaders, ReadTypeLanding } from "./protocol/landing/landing-readers.ts";
 
@@ -25,12 +24,10 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
   assert(commit.outcome === "ok");
-  const files = everyOk({
-    entries: ["src/order.ts", "src/old-order.ts"] as const,
-    resolve: createRepoPath,
-  });
-  assert(files.outcome === "ok");
-  const [order, oldOrder] = files.value;
+  const order = createRepoPath("src/order.ts");
+  assert(order.outcome === "ok");
+  const oldOrder = createRepoPath("src/old-order.ts");
+  assert(oldOrder.outcome === "ok");
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
@@ -42,7 +39,7 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   const directive = {
     kind: "inline-disable",
     check,
-    file: order,
+    file: order.value,
     line: 1,
     text: "// landing text",
     reach: "one-check",
@@ -63,7 +60,7 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   const landing = await port.read({
     repoRoot: repoRoot.value,
     commit: commit.value,
-    pairs: [{ check, file: order, landingFile: oldOrder, ruleSet: "hone" }],
+    pairs: [{ check, file: order.value, landingFile: oldOrder.value, ruleSet: "hone" }],
     bindings: [walkerBinding],
     checks: [],
   });
@@ -86,12 +83,10 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
   assert(commit.outcome === "ok");
-  const files = everyOk({
-    entries: ["src/failed.ts", "src/new.ts"] as const,
-    resolve: createRepoPath,
-  });
-  assert(files.outcome === "ok");
-  const [failed, created] = files.value;
+  const failed = createRepoPath("src/failed.ts");
+  assert(failed.outcome === "ok");
+  const created = createRepoPath("src/new.ts");
+  assert(created.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
@@ -110,14 +105,14 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   const pairs = [
     {
       check,
-      file: failed,
-      landingFile: failed,
+      file: failed.value,
+      landingFile: failed.value,
       ruleSet: "hone",
     },
     {
       check,
-      file: created,
-      landingFile: created,
+      file: created.value,
+      landingFile: created.value,
       ruleSet: "hone",
     },
   ] as const;

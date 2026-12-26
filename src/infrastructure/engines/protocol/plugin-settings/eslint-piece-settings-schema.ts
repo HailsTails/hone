@@ -30,9 +30,9 @@ const pluginNamespaceSchema = z.string().regex(PLUGIN_NAMESPACE_SHAPE);
 const sharedSettings = {
   pluginNamespace: pluginNamespaceSchema,
   rule: z.string(),
-  authoredCheck: z.string().refine(isCheckAddressText).optional(),
-  options: ruleOptionsSchema.optional(),
-  optionsByEdition: optionsByEditionSchema.optional(),
+  authoredCheck: z.string().refine(isCheckAddressText).exactOptional(),
+  options: ruleOptionsSchema.exactOptional(),
+  optionsByEdition: optionsByEditionSchema.exactOptional(),
 };
 
 const reusedRuleSourceSchema = z.enum(REUSED_RULE_SOURCES);
@@ -50,7 +50,7 @@ export const eslintPieceSettingsSchema = z
     z.strictObject({
       ...sharedSettings,
       reuses: reusedRuleSourceSchema,
-      reusesByEdition: createByEditionSchema({ setting: reusedRuleSourceSchema }).optional(),
+      reusesByEdition: createByEditionSchema({ setting: reusedRuleSourceSchema }).exactOptional(),
     }),
   ])
   .readonly();

@@ -10,9 +10,9 @@ import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { StatedDebt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
@@ -255,21 +255,21 @@ const DEBT = {
 
 describe("the lines hone record-debt prints", () => {
   it("names the lint config folder and the nested Hone settings in a debt refusal", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, "pkg/src", "pkg"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, folder, selectionFolder] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const folder = createRepoPath("pkg/src");
+    assert(folder.outcome === "ok");
+    const selectionFolder = createRepoPath("pkg");
+    assert(selectionFolder.outcome === "ok");
 
     const line = debtOutcomeLine({
       outcome: {
         ...SITE,
-        file: orderFile,
+        file: orderFile.value,
         effect: "nested-configuration",
         mechanism: "eslint",
-        folder,
-        selectionFolder,
+        folder: folder.value,
+        selectionFolder: selectionFolder.value,
       },
     });
 
@@ -311,15 +311,18 @@ describe("the lines hone record-debt prints", () => {
   });
 
   it("names the records file that already holds the debt on the symptom and file", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
 
     const outcomeLine = debtOutcomeLine({
-      outcome: { ...SITE, file: orderFile, effect: "already-recorded", heldIn: recordsFile },
+      outcome: {
+        ...SITE,
+        file: orderFile.value,
+        effect: "already-recorded",
+        heldIn: recordsFile.value,
+      },
     });
 
     expect(outcomeLine).toEqual(
@@ -330,15 +333,13 @@ describe("the lines hone record-debt prints", () => {
   });
 
   it("names the --leave folder a debt was left under", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, "src/orders"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, under] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const under = createRepoPath("src/orders");
+    assert(under.outcome === "ok");
 
     const outcomeLine = debtOutcomeLine({
-      outcome: { ...SITE, file: orderFile, effect: "left", under },
+      outcome: { ...SITE, file: orderFile.value, effect: "left", under: under.value },
     });
 
     expect(outcomeLine).toEqual(
@@ -397,15 +398,13 @@ describe("why hone record-debt could not record a debt", () => {
 
 describe("the line hone record-debt prints for a record it repointed", () => {
   it("names the record's place and the path git moved its file to", () => {
-    const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", "src/cart/cart.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFile, movedTo] = paths.value;
+    const recordsFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(recordsFile.outcome === "ok");
+    const movedTo = createRepoPath("src/cart/cart.ts");
+    assert(movedTo.outcome === "ok");
 
     const recordLine = movedRecordLine({
-      moved: { place: { file: recordsFile, index: 1 }, file: movedTo },
+      moved: { place: { file: recordsFile.value, index: 1 }, file: movedTo.value },
     });
 
     expect(recordLine).toEqual(
@@ -431,14 +430,12 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
   ])(
     "names the debt, its file and the count of $findings it now holds",
     ({ findings, expected }) => {
-      const paths = everyOk({
-        entries: [ORDER_FILE, RECORDS_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [orderFile, recordsFile] = paths.value;
-      const debt: StatedDebt = { ...DEBT, file: orderFile };
-      const place = { file: recordsFile, index: 0 };
+      const orderFile = createRepoPath(ORDER_FILE);
+      assert(orderFile.outcome === "ok");
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const debt: StatedDebt = { ...DEBT, file: orderFile.value };
+      const place = { file: recordsFile.value, index: 0 };
 
       const line = mapRecountedToLine({ recounted: { place, debt, findings } });
 
@@ -447,12 +444,9 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
   );
 
   it("names a written count's old count beside its new one", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const paths = { orderFile: ORDER_FILE, recordsFile: RECORDS_FILE };
+    assert(areRepoPaths(paths));
+    const { orderFile, recordsFile } = paths;
     const debt: StatedDebt = { ...DEBT, file: orderFile, findings: 0 };
     const place = { file: recordsFile, index: 0 };
     const recounted = { place, debt, findings: 1 };
@@ -467,14 +461,12 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
   });
 
   it("names the whole-symptom debt, its file and each check whose counted debt replaces it, with its count", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
-    const debt: StatedDebt = { ...DEBT, file: orderFile };
-    const place = { file: recordsFile, index: 0 };
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const debt: StatedDebt = { ...DEBT, file: orderFile.value };
+    const place = { file: recordsFile.value, index: 0 };
     const checks = [
       { check: "date-used-directly#clock-sources", findings: 2 },
       { check: "date-used-directly#date-parsing", findings: 1 },
@@ -532,14 +524,12 @@ describe("the lines hone prune-debt prints", () => {
       line: "date-used-directly removed src/orders/charge-order.ts: forfeited",
     },
   ])("prints a debt it removed as $reason with that reason", ({ reason, line }) => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
-    const debt: StatedDebt = { ...DEBT, file: orderFile };
-    const place = { file: recordsFile, index: 0 };
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const debt: StatedDebt = { ...DEBT, file: orderFile.value };
+    const place = { file: recordsFile.value, index: 0 };
 
     const debtLine = prunedDebtLine({ pruned: { place, debt, reason } });
 
@@ -547,14 +537,12 @@ describe("the lines hone prune-debt prints", () => {
   });
 
   it("says something different for each reason it removed a debt", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
-    const debt: StatedDebt = { ...DEBT, file: orderFile };
-    const place = { file: recordsFile, index: 0 };
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const debt: StatedDebt = { ...DEBT, file: orderFile.value };
+    const place = { file: recordsFile.value, index: 0 };
 
     const paid = prunedDebtLine({ pruned: { place, debt, reason: "paid" } });
     const forfeited = prunedDebtLine({ pruned: { place, debt, reason: "forfeited" } });
@@ -574,14 +562,12 @@ describe("the lines hone prune-debt prints", () => {
   it("names a team's pruned debt after its rule set", () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
-    const debt: StatedDebt = { ...DEBT, file: orderFile };
-    const place = { file: recordsFile, index: 0 };
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const debt: StatedDebt = { ...DEBT, file: orderFile.value };
+    const place = { file: recordsFile.value, index: 0 };
     const teamDebt = {
       ...debt,
       symptom: { ...DEBT.symptom, ruleSet: { name: acmeRuleSet.value } },
@@ -593,15 +579,15 @@ describe("the lines hone prune-debt prints", () => {
   });
 
   it("prints a stale authorised location it removed as an authorised location, with the reason", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, "hone-records/authorised-locations/date-used-directly.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, locationsFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const locationsFile = createRepoPath(
+      "hone-records/authorised-locations/date-used-directly.json",
+    );
+    assert(locationsFile.outcome === "ok");
     const stale: StaleRecord = {
       placed: {
-        place: { file: locationsFile, index: 0 },
+        place: { file: locationsFile.value, index: 0 },
         record: {
           kind: "authorised-location",
           symptom: DATE_USED_DIRECTLY,
@@ -609,7 +595,7 @@ describe("the lines hone prune-debt prints", () => {
             reaches: "one-check",
             check: { name: "clock-sources", symptom: DATE_USED_DIRECTLY },
           },
-          file: orderFile,
+          file: orderFile.value,
           holding: {
             held: "carried",
             entry: {},
@@ -651,20 +637,18 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints one line for a record already held, and where", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
     const outcome: AuthoriseOutcome = {
       intent: "add",
-      authorising: { judged: "already-held", heldIn: recordsFile },
+      authorising: { judged: "already-held", heldIn: recordsFile.value },
     };
 
     const lines = mapAuthoriseOutcomeToLines({
       address: "claimed-type#cast-expressions",
-      file: orderFile,
+      file: orderFile.value,
       outcome,
     });
 
@@ -676,12 +660,10 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints one line for each reason it refused", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, "hone-records/authorised-locations"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, folder] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const folder = createRepoPath("hone-records/authorised-locations");
+    assert(folder.outcome === "ok");
     const outcome: AuthoriseOutcome = {
       intent: "add",
       authorising: {
@@ -690,7 +672,7 @@ describe("the lines hone authorise prints", () => {
           { kind: "unknown-symptom", symptom: "no-such-symptom" },
           {
             kind: "not-a-records-name",
-            folder,
+            folder: folder.value,
             name: "Not A Name",
           },
         ],
@@ -699,7 +681,7 @@ describe("the lines hone authorise prints", () => {
 
     const lines = mapAuthoriseOutcomeToLines({
       address: "claimed-type#cast-expressions",
-      file: orderFile,
+      file: orderFile.value,
       outcome,
     });
 
@@ -710,24 +692,22 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints a --repoint outcome of a record repointed to the file", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
     const outcome: AuthoriseOutcome = {
       intent: "repoint",
       repointing: {
         judged: "repointed",
         edit: { write: [], remove: [] },
-        place: { file: recordsFile, index: 0 },
+        place: { file: recordsFile.value, index: 0 },
       },
     };
 
     const lines = mapAuthoriseOutcomeToLines({
       address: "claimed-type#cast-expressions",
-      file: orderFile,
+      file: orderFile.value,
       outcome,
     });
 
@@ -735,20 +715,18 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints a --repoint outcome of a record already held, and where", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
     const outcome: AuthoriseOutcome = {
       intent: "repoint",
-      repointing: { judged: "already-held", heldIn: recordsFile },
+      repointing: { judged: "already-held", heldIn: recordsFile.value },
     };
 
     const lines = mapAuthoriseOutcomeToLines({
       address: "claimed-type#cast-expressions",
-      file: orderFile,
+      file: orderFile.value,
       outcome,
     });
 

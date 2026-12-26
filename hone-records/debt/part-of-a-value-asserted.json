@@ -13,11 +13,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/branded-schema.test.ts",
       "findings": 2
     },
@@ -53,11 +48,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
       "findings": 1
     },
@@ -73,22 +63,12 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.integration.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.test.ts",
       "findings": 1
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-directives.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.test.ts",
       "findings": 1
     },
     {
@@ -108,16 +88,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-config-file/layers.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
       "findings": 17
     },
@@ -134,11 +104,6 @@
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/node/path-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
     },
     {

@@ -9,8 +9,10 @@ import plugin from "./naming-plugin.ts";
 describe("Oxlint extended naming convention adapter", () => {
   it("carries the naming adapter's meta", () => {
     const reused = plugin.rules["naming-convention"];
+    assert.isDefined(reused);
 
     const rule = extendedPlugin.rules["naming-convention"];
+    assert.isDefined(rule);
 
     expect(rule.meta).toBe(reused.meta);
   });

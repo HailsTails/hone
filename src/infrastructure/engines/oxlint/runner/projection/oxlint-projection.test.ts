@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -188,12 +188,10 @@ describe("createOxlintProjection", () => {
   it("turns a scoped rule off for every file and on in an override for its scope, relative to the package", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["packages/app/.oxlintrc.json", "packages/app/hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const config = createRepoPath("packages/app/.oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("packages/app/hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
     const directory = createRepoPath("packages/app");
     assert(directory.outcome === "ok");
 
@@ -201,7 +199,13 @@ describe("createOxlintProjection", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: directory.value, config, file: projectionFile, files: [], unchecked: [] },
+      scope: {
+        directory: directory.value,
+        config: config.value,
+        file: projectionFile.value,
+        files: [],
+        unchecked: [],
+      },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -247,18 +251,22 @@ describe("createOxlintProjection", () => {
   it("orders scoped overrides by scope and their rules by id, whatever order the rules come in", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: undefined, config, file: projectionFile, files: [], unchecked: [] },
+      scope: {
+        directory: undefined,
+        config: config.value,
+        file: projectionFile.value,
+        files: [],
+        unchecked: [],
+      },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -288,12 +296,9 @@ describe("createOxlintProjection", () => {
   it("writes the unit-tests override after the tests override, so its setting of a rule wins where both reach", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const paths = { config: ".oxlintrc.json", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile } = paths;
 
     const tests = createScopePatterns({
       scope: "tests",
@@ -346,12 +351,10 @@ describe("createOxlintProjection", () => {
   it("writes no override for a scope that reaches nothing in a slice inside a test folder", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/__tests__/.oxlintrc.json", "src/__tests__/hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const config = createRepoPath("src/__tests__/.oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("src/__tests__/hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
     const directory = createRepoPath("src/__tests__");
     assert(directory.outcome === "ok");
 
@@ -359,7 +362,13 @@ describe("createOxlintProjection", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: directory.value, config, file: projectionFile, files: [], unchecked: [] },
+      scope: {
+        directory: directory.value,
+        config: config.value,
+        file: projectionFile.value,
+        files: [],
+        unchecked: [],
+      },
       rules: [
         {
           rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },
@@ -386,12 +395,9 @@ describe("createOxlintProjection", () => {
   it("turns types on in the adopter's own Oxlint when a listed rule reads them", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const paths = { config: ".oxlintrc.json", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile } = paths;
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -424,12 +430,13 @@ describe("createOxlintProjection", () => {
   it("leaves out a rule that needs strictness options, which Oxlint can't check a file for, even in a file whose findings are answered", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "hone.oxlint.json", "src/debt.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile, debt] = paths.value;
+    const paths = {
+      config: ".oxlintrc.json",
+      projectionFile: "hone.oxlint.json",
+      debt: "src/debt.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile, debt } = paths;
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -460,12 +467,9 @@ describe("createOxlintProjection", () => {
   it("turns a rule whose reports Hone filters off in test files alone, where Oxlint can't filter them", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, projectionFile] = paths.value;
+    const paths = { config: ".oxlintrc.json", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile } = paths;
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -517,18 +521,15 @@ describe("createOxlintProjection", () => {
   it("turns a typed rule off where Hone doesn't judge it, and leaves an untyped rule as it was", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        ".oxlintrc.json",
-        "hone.oxlint.json",
-        "src/a.ts",
-        "src/client/api.ts",
-        "legacy/old.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, file, judged, generated, unchecked] = paths.value;
+    const paths = {
+      config: ".oxlintrc.json",
+      file: "hone.oxlint.json",
+      judged: "src/a.ts",
+      generated: "src/client/api.ts",
+      unchecked: "legacy/old.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { config, file, judged, generated, unchecked } = paths;
     const binding = { edition: firstEdition.value, conventions: ["generated"] } as const;
 
     const projection = createOxlintProjection({
@@ -573,19 +574,16 @@ describe("createOxlintProjection", () => {
   });
 
   it("turns each typed rule off where Hone doesn't judge it, by paths inside the package, after the test files", () => {
-    const paths = everyOk({
-      entries: [
-        "packages/app/.oxlintrc.json",
-        "packages/app/hone.oxlint.json",
-        "packages/app/src/a.ts",
-        "packages/app/client/api.ts",
-        "packages/app/legacy/old.ts",
-        "packages/app",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [config, file, judged, generated, unchecked, directory] = paths.value;
+    const paths = {
+      config: "packages/app/.oxlintrc.json",
+      file: "packages/app/hone.oxlint.json",
+      judged: "packages/app/src/a.ts",
+      generated: "packages/app/client/api.ts",
+      unchecked: "packages/app/legacy/old.ts",
+      directory: "packages/app",
+    };
+    assert(areRepoPaths(paths));
+    const { config, file, judged, generated, unchecked, directory } = paths;
     const binding = { ...FLOATING_PROMISES_BINDING, edition: FIRST_EDITION };
     const assigned = { kind: "typed", id: "typescript/no-unsafe-assignment", options: [] } as const;
 

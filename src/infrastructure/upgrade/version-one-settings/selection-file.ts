@@ -101,7 +101,7 @@ const selectionWireSchema = z.strictObject({
       }),
     )
     .default([]),
-  eslintConfigLookup: eslintConfigLookupSchema.optional(),
+  eslintConfigLookup: eslintConfigLookupSchema.exactOptional(),
   eslintConfigRoots: z
     .array(
       brandedRepoPathSchema({

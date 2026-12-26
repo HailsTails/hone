@@ -16,9 +16,9 @@ import type {
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
 import { createDebtSites, inSiteOrder, siteAddressText } from "./debt-sites.ts";
 
@@ -325,12 +325,9 @@ const ESLINT_RUN = { ...WALKER_RUN, mechanism: ESLINT };
 
 describe("inSiteOrder", () => {
   it("orders sites by file in code-unit order, so an upper-case path sorts before a lower-case one", () => {
-    const paths = everyOk({
-      entries: ["src/alpha.ts", "src/Zeta.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, zeta] = paths.value;
+    const paths = { alpha: "src/alpha.ts", zeta: "src/Zeta.ts" };
+    assert(areRepoPaths(paths));
+    const { alpha, zeta } = paths;
     const sites = [
       { address: "loop-keyword#loop-statement", file: alpha },
       { address: "loop-keyword#loop-statement", file: zeta },
@@ -523,16 +520,18 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("marks a finding outside the projection only when its engine names the folder", () => {
-    const paths = everyOk({
-      entries: ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [adaptersFolder, srcFolder, webhookFile, orderFile] = paths.value;
-    const unprojected = { folder: adaptersFolder, selectionFolder: srcFolder };
+    const adaptersFolder = createRepoPath("src/adapters");
+    assert(adaptersFolder.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const unprojected = { folder: adaptersFolder.value, selectionFolder: srcFolder.value };
     const findings: readonly CheckFinding[] = [
-      { ...CAST_FINDING, file: webhookFile },
-      { ...CLOCK_FINDING, file: orderFile },
+      { ...CAST_FINDING, file: webhookFile.value },
+      { ...CLOCK_FINDING, file: orderFile.value },
     ];
 
     const sites = createDebtSites({
@@ -554,7 +553,7 @@ describe("the debt a run's unanswered findings call for", () => {
       {
         ruleSet: TOOL_RULE_SET,
         address: "claimed-type#cast-expressions",
-        file: webhookFile,
+        file: webhookFile.value,
         origin: "finding",
         findings: 1,
         unprojected: { ...unprojected, mechanism: CAST_FINDING.mechanism },
@@ -562,7 +561,7 @@ describe("the debt a run's unanswered findings call for", () => {
       {
         ruleSet: TOOL_RULE_SET,
         address: "date-used-directly#clock-sources",
-        file: orderFile,
+        file: orderFile.value,
         origin: "finding",
         findings: 1,
       },

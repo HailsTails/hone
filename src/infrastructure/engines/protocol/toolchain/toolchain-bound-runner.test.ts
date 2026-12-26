@@ -10,7 +10,6 @@ import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import type { NamedChecksRunReport, NamedChecksRunner } from "../checks/checks-runner-types.ts";
 import { toolchainBoundNamedChecksRunner } from "./toolchain-bound-runner.ts";
 
@@ -76,9 +75,10 @@ const createChecksRunner = (projected: readonly ProjectedFile[]): NamedChecksRun
 
 describe("toolchainBoundNamedChecksRunner", () => {
   it("declares the file scope and projected kinds it is given and delegates every run to the runner built once from the toolchain", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
 
@@ -88,7 +88,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       projectedKinds: ["config-override"],
       runnerOf,
     });
-    const request = { ...CHECKS_RUN, repoRoot, installRoot };
+    const request = { ...CHECKS_RUN, repoRoot: repoRoot.value, installRoot: installRoot.value };
 
     const first = await bound.run(request);
     const second = await bound.run(request);
@@ -113,9 +113,10 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("answers run with the toolchain failure and never builds the runner when the toolchain is unavailable", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>();
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
@@ -124,7 +125,11 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
 
-    const ran = await bound.run({ ...CHECKS_RUN, repoRoot, installRoot });
+    const ran = await bound.run({
+      ...CHECKS_RUN,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+    });
 
     expect({ run: ran, built: runnerOf.mock.calls.length }).toEqual({ run: UNAVAILABLE, built: 0 });
   });
@@ -181,9 +186,10 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("delegates project to the runner built once, and answers it with the toolchain failure, building nothing, when the toolchain is unavailable", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const projectionFile = createRepoPath("hone.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const written = {
@@ -207,7 +213,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       projectedKinds: ["config-override"],
       runnerOf: unbuilt,
     });
-    const request = { ...CHECKS_RUN, repoRoot, installRoot };
+    const request = { ...CHECKS_RUN, repoRoot: repoRoot.value, installRoot: installRoot.value };
 
     const projected = await bound.project(request);
     const refused = await unavailable.project(request);

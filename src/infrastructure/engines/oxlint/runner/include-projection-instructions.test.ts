@@ -1,22 +1,19 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 
 describe("createIncludeProjectionInstructions", () => {
   it("names the rules and files of the override after the projection and the config that loads it, then says where to extend it", () => {
-    const paths = everyOk({
-      entries: ["packages/web/hone.oxlint.json", "packages/web/.oxlintrc.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, config] = paths.value;
+    const file = createRepoPath("packages/web/hone.oxlint.json");
+    assert(file.outcome === "ok");
+    const config = createRepoPath("packages/web/.oxlintrc.json");
+    assert(config.outcome === "ok");
 
     const instructions = createIncludeProjectionInstructions({
-      file,
+      file: file.value,
       overriding: {
-        config,
+        config: config.value,
         override: { files: ["src/wide.ts"], rules: ["max-params", "no-console"] },
       },
     });

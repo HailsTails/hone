@@ -7,7 +7,6 @@ import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts"
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
@@ -739,20 +738,20 @@ describe("createProjectedNamedChecks", () => {
 
 describe("mapProjectedChecksToReusedSources", () => {
   it("names each source the projected checks reuse once, and none for a check that reuses nothing", () => {
-    const reusingCheck: ProjectedCheck = {
+    const ownCheck: ProjectedCheck = {
       ruleSet: TOOL_RULE_SET,
       reported: [],
       symptom: "positional-parameters",
       check: "parameter-count",
       ruleId: "hone/positional-parameters#parameter-count",
       options: [],
-      reuses: "typescript-eslint",
     };
+    const reusingCheck: ProjectedCheck = { ...ownCheck, reuses: "typescript-eslint" };
     const projected: readonly ProjectedCheck[] = [
       reusingCheck,
       { ...reusingCheck, check: "parameter-names" },
       { ...reusingCheck, check: "skipped-tests", reuses: "eslint" },
-      { ...reusingCheck, check: "own-rule", reuses: undefined },
+      { ...ownCheck, check: "own-rule" },
     ];
 
     const sources = mapProjectedChecksToReusedSources({ projected });
@@ -788,17 +787,15 @@ describe("mapProjectionFailureToRunnerFailure", () => {
 
 describe("checksPluginImportOf", () => {
   it("imports the package's plugin export by name from a package install", () => {
-    const roots = everyOk({
-      entries: ["/repo", "/repo/node_modules/@hailstails/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, hone] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const hone = createAbsoluteRoot("/repo/node_modules/@hailstails/hone");
+    assert(hone.outcome === "ok");
 
     const checksPluginImport = checksPluginImportOf({
       path: PATH,
-      importingDirectory: repoRoot,
-      installRoot: hone,
+      importingDirectory: repoRoot.value,
+      installRoot: hone.value,
       install: {
         form: "package",
         root: "/repo/node_modules/@hailstails/hone",
@@ -813,17 +810,15 @@ describe("checksPluginImportOf", () => {
   });
 
   it("imports the plugin's source by a relative path from a source install", () => {
-    const roots = everyOk({
-      entries: ["/repo/packages/web", "/repo"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [web, installRoot] = roots.value;
+    const web = createAbsoluteRoot("/repo/packages/web");
+    assert(web.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/repo");
+    assert(installRoot.outcome === "ok");
 
     const checksPluginImport = checksPluginImportOf({
       path: PATH,
-      importingDirectory: web,
-      installRoot,
+      importingDirectory: web.value,
+      installRoot: installRoot.value,
       install: { form: "source" },
     });
 

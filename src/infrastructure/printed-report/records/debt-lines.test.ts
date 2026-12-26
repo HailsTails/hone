@@ -12,9 +12,9 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapIncreasedToLine,
   mapForfeitedToLine,
@@ -199,23 +199,25 @@ const DEVIATION_RECORD = {
 
 describe("mapPaidToLine", () => {
   it("names the debt, each record answering in its place, then the command that removes it", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, DEBT_FILE, LOCATION_FILE, DEVIATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile, locationFile, deviationFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const locationFile = createRepoPath(LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
+    const deviationFile = createRepoPath(DEVIATION_FILE);
+    assert(deviationFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
     const location: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...LOCATION_RECORD, file: webhookFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile.value },
     };
     const deviation: PlacedRecord = {
-      place: { file: deviationFile, index: 0 },
-      record: { ...DEVIATION_RECORD, file: webhookFile },
+      place: { file: deviationFile.value, index: 0 },
+      record: { ...DEVIATION_RECORD, file: webhookFile.value },
     };
 
     const line = mapPaidToLine({
@@ -250,12 +252,13 @@ describe("mapStaleToLine", () => {
       ),
     },
   ])("ends $name with the command that removes it", ({ record, index, line }) => {
-    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const placed: PlacedRecord = {
-      place: { file: debtFile, index },
-      record: { ...record, file: webhookFile },
+      place: { file: debtFile.value, index },
+      record: { ...record, file: webhookFile.value },
     };
 
     const printed = mapStaleToLine({
@@ -298,12 +301,13 @@ describe("mapStaleToLine", () => {
       ),
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
-    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const placed: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
 
     const printed = mapStaleToLine({
@@ -315,14 +319,15 @@ describe("mapStaleToLine", () => {
   });
 
   it("gives a miscounted debt its recorded and answered counts and the command that writes its count", () => {
-    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: StatedDebt = {
       kind: "debt",
       symptom: CLAIMED_TYPE,
       reach: WHOLE_SYMPTOM,
-      file: webhookFile,
+      file: webhookFile.value,
       findings: 3,
       holding: { held: "stated" },
     };
@@ -331,7 +336,7 @@ describe("mapStaleToLine", () => {
       stale: {
         reason: "miscounted",
         measured: "every-check",
-        place: { file: debtFile, index: 0 },
+        place: { file: debtFile.value, index: 0 },
         debt,
         recorded: 3,
         answered: 1,
@@ -347,9 +352,9 @@ describe("mapStaleToLine", () => {
   });
 
   it("gives a debt undercounted by the checks that could judge its file both counts, and says every check must judge it before the command writes its count", () => {
-    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile] = paths.value;
+    const paths = { webhookFile: WEBHOOK_FILE, debtFile: DEBT_FILE };
+    assert(areRepoPaths(paths));
+    const { webhookFile, debtFile } = paths;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: CLAIMED_TYPE,
@@ -398,15 +403,13 @@ describe("mapStaleToLine", () => {
   ] as const)(
     "ends $name with the same command that removes stale debt",
     ({ record, placeFile, line }) => {
-      const paths = everyOk({
-        entries: [WEBHOOK_FILE, placeFile] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [webhookFile, recordFile] = paths.value;
+      const webhookFile = createRepoPath(WEBHOOK_FILE);
+      assert(webhookFile.outcome === "ok");
+      const recordFile = createRepoPath(placeFile);
+      assert(recordFile.outcome === "ok");
       const placed: PlacedRecord = {
-        place: { file: recordFile, index: 0 },
-        record: { ...record, file: webhookFile },
+        place: { file: recordFile.value, index: 0 },
+        record: { ...record, file: webhookFile.value },
       };
       const stale: StaleRecord = { placed, reason: "credited-nothing" };
 
@@ -417,15 +420,13 @@ describe("mapStaleToLine", () => {
   );
 
   it("says why an authorised location is stale when its file is gone", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, locationFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const locationFile = createRepoPath(LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const location: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...LOCATION_RECORD, file: webhookFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile.value },
     };
     const stale: StaleRecord = { placed: location, reason: "file-gone" };
 
@@ -439,12 +440,13 @@ describe("mapStaleToLine", () => {
   });
 
   it("says something different for each reason a debt is stale", () => {
-    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const placed: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
 
     const unfound = mapStaleToLine({
@@ -481,15 +483,13 @@ describe("mapStaleToLine", () => {
 
 describe("mapLackingBindingToLine", () => {
   it("says what an authorised location lacks when its findings report a specific it does not bind, and how to remove it once authorised", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, locationFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const locationFile = createRepoPath(LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const location: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...LOCATION_RECORD, file: webhookFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile.value },
     };
 
     const line = mapLackingBindingToLine({
@@ -507,17 +507,15 @@ describe("mapLackingBindingToLine", () => {
 
 describe("mapUnreportedBindingToLine", () => {
   it("says which edition reports the target type a location binds, and to set it", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, locationFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const locationFile = createRepoPath(LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const location: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...LOCATION_RECORD, file: webhookFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile.value },
     };
 
     const line = mapUnreportedBindingToLine({
@@ -541,15 +539,13 @@ describe("mapUnreportedBindingToLine", () => {
   });
 
   it("says the location's check does not report its bound target type at its edition when its binding names no edition", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, locationFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const locationFile = createRepoPath(LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const location: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...LOCATION_RECORD, file: webhookFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile.value },
     };
 
     const line = mapUnreportedBindingToLine({
@@ -569,15 +565,13 @@ describe("mapUnreportedBindingToLine", () => {
 
 describe("mapUnreportedBindingToLine with several bindings", () => {
   it("says why each binding goes unreported, in the order given", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, locationFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const locationFile = createRepoPath(LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const location: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...LOCATION_RECORD, file: webhookFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile.value },
     };
 
     const line = mapUnreportedBindingToLine({
@@ -600,12 +594,13 @@ describe("mapUnreportedBindingToLine with several bindings", () => {
 
 describe("mapForfeitedToLine", () => {
   it("ends forfeited debt with what to do: pay what it held in this change, then remove it", () => {
-    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [webhookFile, debtFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
 
     const line = mapForfeitedToLine({ placed: debt, pruneCommand: PRUNE_COMMAND });
@@ -620,15 +615,13 @@ describe("mapForfeitedToLine", () => {
 
 describe("mapIncreasedToLine", () => {
   it("names the check, the changed files holding it, both totals and the amount to remove", () => {
-    const paths = everyOk({
-      entries: ["src/order.ts", "src/receipt.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, receiptFile] = paths.value;
+    const orderFile = createRepoPath("src/order.ts");
+    assert(orderFile.outcome === "ok");
+    const receiptFile = createRepoPath("src/receipt.ts");
+    assert(receiptFile.outcome === "ok");
     const increased = {
       check: "loop-keyword#loop-statement",
-      files: [orderFile, receiptFile],
+      files: [orderFile.value, receiptFile.value],
       ceiling: 2,
       observed: 5,
     } as const;

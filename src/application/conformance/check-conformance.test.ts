@@ -1,9 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
@@ -13,7 +13,7 @@ import type {
 } from "../ports/rule-set/named-check-examples.ts";
 import { runCheckConformance, readCheckUnderTest } from "./check-conformance.ts";
 
-const INSTALL_AND_ACME_ROOTS = ["/install", "/repo/tools/acme"] as const;
+const RULE_SET_ROOTS = { installRoot: "/install", acme: "/repo/tools/acme" };
 
 describe("readCheckUnderTest", () => {
   it("rejects an invalid address before opening a declaration", () => {
@@ -157,9 +157,9 @@ const createEnginePort = (
 
 describe("readCheckUnderTest on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
-    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, acme] = roots.value;
+    const absolutePaths = RULE_SET_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot, acme } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const edition = firstEdition.value;
@@ -178,7 +178,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot,
+      installRoot,
       path: { resolve },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
@@ -283,9 +283,9 @@ describe("readCheckUnderTest on a team's rule set", () => {
 
 describe("readCheckUnderTest binding", () => {
   it("carries a team rule set's identity into the binding", () => {
-    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, acme] = roots.value;
+    const absolutePaths = RULE_SET_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot, acme } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const one = firstEdition.value;
@@ -312,7 +312,7 @@ describe("readCheckUnderTest binding", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot,
+      installRoot,
       path: {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
@@ -349,17 +349,22 @@ describe("runCheckConformance", () => {
   it("passes the coverage for the edition of a skipped-test example", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [first, second] = editions.value;
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
     const firstFile = createRepoPath("src/first.ts");
     assert(firstFile.outcome === "ok");
-    const example = { ...FIRST_EXAMPLE, fileName: firstFile.value, edition: second };
+    const example = { ...FIRST_EXAMPLE, fileName: firstFile.value, edition: second.value };
     const runner = { conform: vi.fn() };
     const enginePort = createEnginePort(runner);
     const examples = createExamplesRepository({
       example,
-      editions: { declared: [first, second], default: first, latest: second },
+      editions: {
+        declared: [first.value, second.value],
+        default: first.value,
+        latest: second.value,
+      },
     });
 
     await runCheckConformance({
@@ -394,9 +399,9 @@ describe("runCheckConformance", () => {
   });
 
   it("runs a team's examples as a binding of the team's rule set", async () => {
-    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, acme] = roots.value;
+    const absolutePaths = RULE_SET_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot, acme } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const edition = firstEdition.value;
@@ -414,7 +419,7 @@ describe("runCheckConformance", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot,
+      installRoot,
       moduleExtension: ".ts",
       modules: { load: vi.fn() },
       path: {

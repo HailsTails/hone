@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
@@ -51,30 +50,6 @@ const inlineConfigCwd = absolutePathSchema.parse(import.meta.dirname);
 
 const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../CD-14`);
 
-const classCase = {
-  name: "class",
-  source: "const a = 1;\nclass A {}\n",
-  expectedLines: [2],
-};
-
-const functionAndClassCase = {
-  name: "function-and-class",
-  source: "function f() {}\nclass A {}\n",
-  expectedLines: [2],
-};
-
-const disabledClassCase = {
-  name: "disabled-class",
-  source: "/* eslint-disable */\nclass A {}\n",
-  expectedLines: [2],
-};
-
-const noClassCase = {
-  name: "no-class",
-  source: "const a = 1;\n",
-  expectedLines: [],
-};
-
 const lintsGovernanceText = (request: {
   readonly code: string;
   readonly toolchain: EslintToolchain;
@@ -97,18 +72,19 @@ const lintsGovernanceText = (request: {
 
 describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslintVersion }) => {
   it("loads the ESLint line its name states", async () => {
-    const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
+    const peers = { location: PEERS.location, modules };
+
+    const toolchain = await loadEslintToolchain({ peers });
+
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
     expect(toolchain.value.eslintVersion).toBe(eslintVersion);
   });
 
   it("returns each case's flagged lines for the requested rule", async () => {
-    const paths = everyOk({
-      entries: ["cases/class.ts", "cases/no-class.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [casesClass, noClass] = paths.value;
+    const casesClass = createRepoPath("cases/class.ts");
+    assert(casesClass.outcome === "ok");
+    const noClass = createRepoPath("cases/no-class.ts");
+    assert(noClass.outcome === "ok");
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
@@ -122,8 +98,18 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       rule: "no-class",
       options: [],
       cases: [
-        { ...classCase, fileName: casesClass },
-        { ...noClassCase, fileName: noClass },
+        {
+          name: "class",
+          source: "const a = 1;\nclass A {}\n",
+          expectedLines: [2],
+          fileName: casesClass.value,
+        },
+        {
+          name: "no-class",
+          source: "const a = 1;\n",
+          expectedLines: [],
+          fileName: noClass.value,
+        },
       ],
     });
 
@@ -151,7 +137,14 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [{ ...functionAndClassCase, fileName: functionAndClass.value }],
+      cases: [
+        {
+          name: "function-and-class",
+          source: "function f() {}\nclass A {}\n",
+          expectedLines: [2],
+          fileName: functionAndClass.value,
+        },
+      ],
     });
 
     expect(verdicts).toEqual({
@@ -175,7 +168,14 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [{ ...disabledClassCase, fileName: disabledClass.value }],
+      cases: [
+        {
+          name: "disabled-class",
+          source: "/* eslint-disable */\nclass A {}\n",
+          expectedLines: [2],
+          fileName: disabledClass.value,
+        },
+      ],
     });
 
     expect(verdicts).toEqual({
@@ -214,9 +214,20 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
 
     const linted = await lintsGovernanceText({ code, toolchain: toolchain.value });
 
-    expect(linted).toMatchObject([
+    expect(linted).toEqual([
       {
-        messages: [{ ruleId: "hone-core/inline-config", messageId: "inline-disable", line }],
+        filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+        messages: [
+          {
+            ruleId: "hone-core/inline-config",
+            column: expect.any(Number),
+            endColumn: expect.any(Number),
+            endLine: expect.any(Number),
+            messageId: "inline-disable",
+            message: expect.any(String),
+            line,
+          },
+        ],
       },
     ]);
   });
@@ -230,9 +241,20 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
       toolchain: toolchain.value,
     });
 
-    expect(linted).toMatchObject([
+    expect(linted).toEqual([
       {
-        messages: [{ ruleId: "hone-core/inline-config", messageId: "inline-rule-config", line: 2 }],
+        filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+        messages: [
+          {
+            ruleId: "hone-core/inline-config",
+            column: expect.any(Number),
+            endColumn: expect.any(Number),
+            endLine: expect.any(Number),
+            messageId: "inline-rule-config",
+            message: expect.any(String),
+            line: 2,
+          },
+        ],
       },
     ]);
   });
@@ -261,8 +283,21 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
 
       const linted = await lintsGovernanceText({ code, toolchain: toolchain.value });
 
-      expect(linted).toMatchObject([
-        { messages: [{ ruleId: "hone-core/inline-config", message: text }] },
+      expect(linted).toEqual([
+        {
+          filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+          messages: [
+            {
+              ruleId: "hone-core/inline-config",
+              column: expect.any(Number),
+              endColumn: expect.any(Number),
+              endLine: expect.any(Number),
+              messageId: expect.any(String),
+              line: expect.any(Number),
+              message: text,
+            },
+          ],
+        },
       ]);
     },
   );
@@ -276,9 +311,20 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
       toolchain: toolchain.value,
     });
 
-    expect(linted).toMatchObject([
+    expect(linted).toEqual([
       {
-        messages: [{ ruleId: "hone-core/inline-config", messageId: "inline-rule-config", line: 1 }],
+        filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+        messages: [
+          {
+            ruleId: "hone-core/inline-config",
+            column: expect.any(Number),
+            endColumn: expect.any(Number),
+            endLine: expect.any(Number),
+            messageId: "inline-rule-config",
+            message: expect.any(String),
+            line: 1,
+          },
+        ],
       },
     ]);
   });
@@ -294,10 +340,19 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
 
       const linted = await lintsGovernanceText({ code: `${text}\n`, toolchain: toolchain.value });
 
-      expect(linted).toMatchObject([
+      expect(linted).toEqual([
         {
+          filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
           messages: [
-            { ruleId: "hone-core/inline-config", messageId: "inline-enable", message: text },
+            {
+              ruleId: "hone-core/inline-config",
+              column: expect.any(Number),
+              endColumn: expect.any(Number),
+              endLine: expect.any(Number),
+              messageId: "inline-enable",
+              line: 1,
+              message: text,
+            },
           ],
         },
       ]);
@@ -320,6 +375,8 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
 
     const linted = await lintsGovernanceText({ code, toolchain: toolchain.value });
 
-    expect(linted).toMatchObject([{ messages: [] }]);
+    expect(linted).toEqual([
+      { filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u), messages: [] },
+    ]);
   });
 });

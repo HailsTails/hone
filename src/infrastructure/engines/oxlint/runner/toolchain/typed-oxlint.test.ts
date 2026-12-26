@@ -1,7 +1,7 @@
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import * as temporaryDirectory from "../../../../node/file-system/temporary-directory-port.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
@@ -108,12 +108,9 @@ describe("createRunTypedOxlint", () => {
   });
 
   it("runs every batch and joins what each one found", () => {
-    const paths = everyOk({
-      entries: ["web/a.ts", "web/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [first, second] = paths.value;
+    const paths = { first: "web/a.ts", second: "web/b.ts" };
+    assert(areRepoPaths(paths));
+    const { first, second } = paths;
     vi.spyOn(batches, "createBatchBudget").mockReturnValue({
       initialCost: 0,
       limit: 1,
@@ -211,12 +208,9 @@ describe("createRunTypedOxlint", () => {
   });
 
   it("leaves unread only the files of the tsconfig the type checker refused, keeping the findings in the others", () => {
-    const paths = everyOk({
-      entries: ["api/a.ts", "web/a.ts", "web/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [api, web, secondWeb] = paths.value;
+    const paths = { api: "api/a.ts", web: "web/a.ts", secondWeb: "web/b.ts" };
+    assert(areRepoPaths(paths));
+    const { api, web, secondWeb } = paths;
     vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
       outcome: "ok",
       value:
@@ -255,9 +249,9 @@ describe("createRunTypedOxlint", () => {
   });
 
   it("drops the findings of a rule in the files whose tsconfig leaves off an option it needs, and no others", () => {
-    const paths = everyOk({ entries: ["web/a.ts", "api/a.ts"] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [loose, strict] = paths.value;
+    const paths = { loose: "web/a.ts", strict: "api/a.ts" };
+    assert(areRepoPaths(paths));
+    const { loose, strict } = paths;
     vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
       outcome: "ok",
       value:
@@ -512,9 +506,9 @@ describe("createRunTypedOxlint", () => {
   });
 
   it("gives a finding to the file it names among several", () => {
-    const paths = everyOk({ entries: ["web/a.ts", "web/b.ts"] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [first, second] = paths.value;
+    const paths = { first: "web/a.ts", second: "web/b.ts" };
+    assert(areRepoPaths(paths));
+    const { first, second } = paths;
     vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
       outcome: "ok",
       value:
@@ -594,12 +588,9 @@ describe("createRunTypedOxlint", () => {
   });
 
   it("keeps the files of one tsconfig together, so batches rebuild as few programs as they can", () => {
-    const paths = everyOk({
-      entries: ["web/a.ts", "api/a.ts", "web/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [web, api, secondWeb] = paths.value;
+    const paths = { web: "web/a.ts", api: "api/a.ts", secondWeb: "web/b.ts" };
+    assert(areRepoPaths(paths));
+    const { web, api, secondWeb } = paths;
     const run = vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
       outcome: "ok",
       value: '{"diagnostics":[],"number_of_files":3,"number_of_rules":1}',

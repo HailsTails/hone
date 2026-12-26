@@ -191,19 +191,49 @@ const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) 
   ]);
 };
 
-export const boundChecksRunReportSchema = reportWithProjection({
+const boundReport = reportWithProjection({
   hits: z.array(boundCheckHitSchema).readonly(),
   measured: z.array(boundCheckMeasurementSchema).readonly(),
   nativeExceptions: z.array(boundCheckExceptionSchema).readonly(),
   withoutTypes: z.array(boundFilesWithoutTypesSchema).readonly().optional(),
 });
 
-export const namedChecksRunReportSchema = reportWithProjection({
+const namedReport = reportWithProjection({
   hits: z.array(checkHitSchema).readonly(),
   nativeExceptions: z.array(checkNativeExceptionSchema).readonly(),
   withoutTypes: z.array(filesWithoutTypesSchema).readonly().optional(),
   inapplicable: z.array(checkMeasurementSchema).readonly(),
 });
+
+const decodeCurrentProjection = <
+  Report extends { readonly projectionFile?: z.output<typeof repoPathSchema> | undefined },
+>({
+  projectionFile,
+  ...current
+}: Report) => ({
+  ...current,
+  ...(projectionFile === undefined ? {} : { projectionFile }),
+});
+
+export const boundChecksRunReportSchema = boundReport
+  .transform((report) =>
+    report.projection === "current" ? decodeCurrentProjection(report) : report,
+  )
+  .transform(({ withoutTypes, ...report }) => ({
+    ...report,
+    ...(withoutTypes === undefined ? {} : { withoutTypes }),
+  }))
+  .readonly();
+
+export const namedChecksRunReportSchema = namedReport
+  .transform((report) =>
+    report.projection === "current" ? decodeCurrentProjection(report) : report,
+  )
+  .transform(({ withoutTypes, ...report }) => ({
+    ...report,
+    ...(withoutTypes === undefined ? {} : { withoutTypes }),
+  }))
+  .readonly();
 
 type ReportObservations<Hit, Exception, Measurement, Unread> = Omit<
   NamedEngineRun,

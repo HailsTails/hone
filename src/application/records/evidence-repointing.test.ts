@@ -14,7 +14,6 @@ import type { WhyChain } from "../../domain/records/why-chain.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -138,13 +137,14 @@ const createEditor = (
 
 describe("hone authorise --repoint over a held location", () => {
   it("replaces the held location in place when only its evidence differs", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()
@@ -153,7 +153,12 @@ describe("hone authorise --repoint over a held location", () => {
           outcome: "ok",
           value: {
             ...heldAndDuplicated,
-            records: [{ place: { file, index: 0 }, record: createRepointed(createHeld(webhook)) }],
+            records: [
+              {
+                place: { file: file.value, index: 0 },
+                record: createRepointed(createHeld(webhook.value)),
+              },
+            ],
             refused: [],
           },
         }),
@@ -178,19 +183,20 @@ describe("hone authorise --repoint over a held location", () => {
           write: [{ file: FILE, document: { version: 2, records: ["replaced"] } }],
           remove: [],
         },
-        place: { file, index: 0 },
+        place: { file: file.value, index: 0 },
       },
     });
   });
 
   it("hands the editor the held place and the entry with the repointed evidence", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()
@@ -199,7 +205,12 @@ describe("hone authorise --repoint over a held location", () => {
           outcome: "ok",
           value: {
             ...heldAndDuplicated,
-            records: [{ place: { file, index: 0 }, record: createRepointed(createHeld(webhook)) }],
+            records: [
+              {
+                place: { file: file.value, index: 0 },
+                record: createRepointed(createHeld(webhook.value)),
+              },
+            ],
             refused: [],
           },
         }),
@@ -219,7 +230,7 @@ describe("hone authorise --repoint over a held location", () => {
     expect(recordsEditor.replaceRecord).toHaveBeenCalledWith({
       documents: [heldDocument],
       replacement: {
-        place: { file, index: 0 },
+        place: { file: file.value, index: 0 },
         entry: {
           answers: "claimed-type",
           file: "src/adapters/webhook.ts",
@@ -238,13 +249,14 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("refuses, naming each field, when a field other than evidence differs", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()
@@ -255,9 +267,9 @@ describe("hone authorise --repoint over a held location", () => {
             ...heldAndDuplicated,
             records: [
               {
-                place: { file, index: 0 },
+                place: { file: file.value, index: 0 },
                 record: {
-                  ...createHeld(webhook),
+                  ...createHeld(webhook.value),
                   holding: {
                     binding: {},
                     held: "stated",
@@ -294,13 +306,14 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("says the location is already held when nothing differs, evidence included", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()
@@ -321,18 +334,19 @@ describe("hone authorise --repoint over a held location", () => {
 
     expect(repointing).toEqual({
       outcome: "ok",
-      value: { judged: "already-held", heldIn: file },
+      value: { judged: "already-held", heldIn: file.value },
     });
   });
 
   it("says the location is not held, replacing nothing, when no held record shares its identity", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()
@@ -355,13 +369,14 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("refuses with the reading's refusals of the given record, replacing nothing", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
         outcome: "ok",
@@ -369,7 +384,7 @@ describe("hone authorise --repoint over a held location", () => {
           ...heldAndDuplicated,
           refused: [
             {
-              place: { file, index: 1 },
+              place: { file: file.value, index: 1 },
               refusals: [{ kind: "unknown-symptom", symptom: "claimed-type" }],
             },
           ],
@@ -399,13 +414,14 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("refuses with the reading's refusals of the replaced record", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()
@@ -417,7 +433,7 @@ describe("hone authorise --repoint over a held location", () => {
             records: [],
             refused: [
               {
-                place: { file, index: 0 },
+                place: { file: file.value, index: 0 },
                 refusals: [
                   { kind: "form-refused", issues: [{ path: ["whyChain"], message: "too short" }] },
                 ],
@@ -450,13 +466,14 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("says the location is not held when the replaced record reads as no location", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
-    const heldAndDuplicated = createHeldAndDuplicated({ file, webhook });
-    const heldDocument = createDocument({ file, records: ["held"] });
-    const request = createRequest(webhook);
-    const recordsEditor = createEditor(file);
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK);
+    assert(webhook.outcome === "ok");
+    const heldAndDuplicated = createHeldAndDuplicated({ file: file.value, webhook: webhook.value });
+    const heldDocument = createDocument({ file: file.value, records: ["held"] });
+    const request = createRequest(webhook.value);
+    const recordsEditor = createEditor(file.value);
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
         .fn<RecordsReader["recordsReadingOf"]>()

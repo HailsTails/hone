@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "../rule-set/create-edition.ts";
-import { everyOk } from "../settings/every-ok.ts";
 import { bindCheck, listReportedSpecifics } from "./check-binding.ts";
 
 describe("bindCheck", () => {
@@ -130,9 +129,10 @@ describe("bindCheck", () => {
   });
 
   it("carries the edition from which a piece's findings report each specific", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [firstEdition, secondEdition] = editions.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
 
     const binding = bindCheck({
       address: "claimed-type#unlisted-cast-site",
@@ -141,9 +141,9 @@ describe("bindCheck", () => {
       anchor: { kind: "file" },
       pieceRoot: "/install/unlisted-cast-site",
       settings: {},
-      findingSpecificsFrom: { "target-type": secondEdition },
+      findingSpecificsFrom: { "target-type": secondEdition.value },
       settingValues: {},
-      edition: firstEdition,
+      edition: firstEdition.value,
     });
 
     expect(binding).toStrictEqual({
@@ -193,12 +193,13 @@ describe("listReportedSpecifics", () => {
   ] as const)(
     "lists a specific whose introducing edition is $name by the binding's edition",
     ({ edition, listed }) => {
-      const editions = everyOk({ entries: [edition, "2"] as const, resolve: createEdition });
-      assert(editions.outcome === "ok");
-      const [boundEdition, introducingEdition] = editions.value;
+      const boundEdition = createEdition(edition);
+      assert(boundEdition.outcome === "ok");
+      const introducingEdition = createEdition("2");
+      assert(introducingEdition.outcome === "ok");
       const binding = {
-        edition: boundEdition,
-        findingSpecificsFrom: { "flagged-name": introducingEdition },
+        edition: boundEdition.value,
+        findingSpecificsFrom: { "flagged-name": introducingEdition.value },
       };
 
       const specifics = listReportedSpecifics({ binding });

@@ -48,18 +48,16 @@ const resolvedRuleSetsRoot = path.resolve({ path: import.meta.dirname });
 
 const REPO_ROOT = "/repo";
 
-const SOURCES: Readonly<Record<string, string>> = {
-  [path.join({ segments: [REPO_ROOT, "src/scratch.tmp.ts"] })]: TEMPORARY_SOURCE,
-  [path.join({ segments: [REPO_ROOT, "src/kept.ts"] })]: UNSIBLINGED_SOURCE,
-  [path.join({ segments: [REPO_ROOT, "src/plain.ts"] })]: PLAIN_SOURCE,
-  [path.join({ segments: [REPO_ROOT, "src/plain.test.ts"] })]: PLAIN_TEST_SOURCE,
-};
-
-const fileText: FileTextPort = {
-  read: ({ path: file }) => ({ outcome: "ok", value: SOURCES[file] }),
-  exists: () => "present",
+const createSourceFiles = (): FileTextPort => ({
+  read: vi
+    .fn<FileTextPort["read"]>()
+    .mockReturnValueOnce({ outcome: "ok", value: TEMPORARY_SOURCE })
+    .mockReturnValueOnce({ outcome: "ok", value: UNSIBLINGED_SOURCE })
+    .mockReturnValueOnce({ outcome: "ok", value: PLAIN_SOURCE })
+    .mockReturnValueOnce({ outcome: "ok", value: PLAIN_TEST_SOURCE }),
+  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
   write: vi.fn<FileTextPort["write"]>(),
-};
+});
 
 const SELECTION_FILE_PATH = path.join({ segments: [import.meta.dirname, "disciplines.json"] });
 
@@ -190,7 +188,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert.isDefined(probeBinding);
     assert.isDefined(exportTestSiblingBinding);
     const runner = createWalkerRunner({
-      fileText,
+      fileText: createSourceFiles(),
       modules: createPieceModules({
         installRoot: resolvedInstallRoot.value,
         ruleSetsRoot: resolvedRuleSetsRoot.value,
@@ -253,7 +251,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     const parse = { ...parsed.value };
     const parseCalls = vi.spyOn(parse, "parse");
     const runner = createWalkerRunner({
-      fileText,
+      fileText: createSourceFiles(),
       modules: createPieceModules({
         installRoot: resolvedInstallRoot.value,
         ruleSetsRoot: resolvedRuleSetsRoot.value,

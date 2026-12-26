@@ -60,10 +60,10 @@ export const debtWireSchema = z.strictObject(
   {
     answers: recordedReachSchema,
     file: repoPathSchema,
-    note: textSchema.optional(),
+    note: textSchema.exactOptional(),
     findings: z.int().nonnegative().optional(),
     held: z.int().positive().optional(),
-    carried: carriedEntrySchema.optional(),
+    carried: carriedEntrySchema.exactOptional(),
   },
   { error: mapIssueToRetiredField },
 );
@@ -72,7 +72,7 @@ export const statedAuthorisedLocationWireSchema = z.strictObject(
   {
     answers: recordedReachSchema,
     file: repoPathSchema,
-    outsideParty: outsidePartySchema.optional(),
+    outsideParty: outsidePartySchema.exactOptional(),
     targetType: textSchema.optional(),
     flaggedNames: z.tuple([textSchema], textSchema).readonly().optional(),
     pattern: textSchema.optional(),
@@ -88,7 +88,7 @@ export const carriedAuthorisedLocationWireSchema = z.strictObject(
   {
     answers: recordedReachSchema,
     file: repoPathSchema,
-    outsideParty: outsidePartySchema.optional(),
+    outsideParty: outsidePartySchema.exactOptional(),
     carried: carriedEntrySchema,
   },
   { error: mapIssueToRetiredField },

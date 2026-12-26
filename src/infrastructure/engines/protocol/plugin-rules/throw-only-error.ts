@@ -26,19 +26,22 @@ const compositeDisposition = (request: {
 }): ThrownDisposition => {
   const expression = request.expression;
   if (expression.type === "LogicalExpression") {
-    return eitherNonError({ first: readNode(expression.left), second: readNode(expression.right) });
+    return eitherNonError({
+      first: readNode(expression["left"]),
+      second: readNode(expression["right"]),
+    });
   }
   if (expression.type === "ConditionalExpression") {
     return eitherNonError({
-      first: readNode(expression.consequent),
-      second: readNode(expression.alternate),
+      first: readNode(expression["consequent"]),
+      second: readNode(expression["alternate"]),
     });
   }
   if (expression.type === "AssignmentExpression") {
-    return thrownDisposition({ expression: readNode(expression.right) });
+    return thrownDisposition({ expression: readNode(expression["right"]) });
   }
   return expression.type === "SequenceExpression"
-    ? thrownDisposition({ expression: readNodes(expression.expressions).at(-1) })
+    ? thrownDisposition({ expression: readNodes(expression["expressions"]).at(-1) })
     : "possibly-error";
 };
 
@@ -52,7 +55,7 @@ const thrownDisposition = (request: {
     return "non-error";
   }
   if (request.expression.type === "Identifier") {
-    return request.expression.name === "undefined" ? "non-error" : "possibly-error";
+    return request.expression["name"] === "undefined" ? "non-error" : "possibly-error";
   }
   return compositeDisposition({ expression: request.expression });
 };

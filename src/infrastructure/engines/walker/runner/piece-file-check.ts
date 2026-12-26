@@ -4,7 +4,7 @@ import { failureDetailOf } from "../../../../domain/failure-detail.ts";
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
+import { pieceHitSchema } from "../../protocol/checks/check-wire.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
@@ -13,7 +13,7 @@ import { createOldNamesFailures, createPieceInvalidFailure } from "./walker-piec
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
-const pieceHitsSchema = z.array(checkHitSchema.unwrap().omit({ file: true }).readonly());
+const pieceHitsSchema = z.array(pieceHitSchema);
 
 export type PieceCall = (argument: unknown) => unknown;
 

@@ -5,7 +5,6 @@ import type { DirectoryRemovalPort } from "../../../application/ports/file-syste
 import type { EntryKindPort } from "../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort, createDirectoryTreePort } from "./directory-tree-port.ts";
@@ -89,12 +88,10 @@ describe("createDirectoryTreePort", () => {
   });
 
   it("removes each entry in listing order, each folder emptied before it is removed", () => {
-    const roots = everyOk({
-      entries: [FOLDER, "/repo/scratch/nested"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [folder, nested] = roots.value;
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
+    const nested = createAbsoluteRoot("/repo/scratch/nested");
+    assert(nested.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK_REMOVAL);
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(OK_REMOVAL);
     const tree = createDirectoryTreePort({
@@ -109,14 +106,14 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    const removed = tree.remove({ path: folder });
+    const removed = tree.remove({ path: folder.value });
 
     expect(removed).toEqual(OK_REMOVAL);
     expect(remove.mock.calls).toEqual([
       [{ path: "/repo/scratch/top.txt" }],
       [{ path: "/repo/scratch/nested/leaf.txt" }],
     ]);
-    expect(removeEmpty.mock.calls).toEqual([[{ path: nested }], [{ path: folder }]]);
+    expect(removeEmpty.mock.calls).toEqual([[{ path: nested.value }], [{ path: folder.value }]]);
   });
 
   it("reports a file it cannot remove as unremovable with its detail, removing no folder", () => {

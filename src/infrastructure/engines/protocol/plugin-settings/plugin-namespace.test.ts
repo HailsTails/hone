@@ -113,17 +113,27 @@ it.each(["hone", "hone-core"])(
   },
 );
 
-it.each(["acme", "acme-rules", "a1-b2"])("takes %j as a plugin namespace", (pluginNamespace) => {
-  const shaped = PLUGIN_NAMESPACE_SHAPE.test(pluginNamespace);
-
-  expect(shaped).toBe(true);
-});
-
-it.each(["Acme", "1acme", "acme-", "acme--rules", "-acme", "acme_rules", "acme/rules"])(
-  "refuses %j as a plugin namespace",
+it.each(["acme", "acme-rules", "a1-b2", "team2-rules"])(
+  "takes %j as a plugin namespace",
   (pluginNamespace) => {
     const shaped = PLUGIN_NAMESPACE_SHAPE.test(pluginNamespace);
 
-    expect(shaped).toBe(false);
+    expect(shaped).toBe(true);
   },
 );
+
+it.each([
+  "Acme",
+  "1acme",
+  "acme-",
+  "acme--rules",
+  "-acme",
+  "acme_rules",
+  "acme/rules",
+  "team--rules",
+  "2team",
+])("refuses %j as a plugin namespace", (pluginNamespace) => {
+  const shaped = PLUGIN_NAMESPACE_SHAPE.test(pluginNamespace);
+
+  expect(shaped).toBe(false);
+});

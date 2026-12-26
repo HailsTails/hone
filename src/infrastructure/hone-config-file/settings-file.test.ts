@@ -6,18 +6,16 @@ import {
 } from "../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import {
   mapDocumentToSettingsFile,
   mapDocumentToSettingsText,
   mapSettingsToDocument,
   SETTINGS_FILE_FORMAT,
 } from "./settings-file.ts";
-
-const RULE_SET_NAMES = ["team", "local"] as const;
 
 const SMALLEST_DOCUMENT = { version: 2, ruleSets: {}, checks: {} };
 
@@ -288,10 +286,11 @@ describe("mapDocumentToSettingsFile", () => {
   ] as const)("reads $name", ({ document, path, fileAt }) => {
     const built = createRepoPath(path);
     assert(built.outcome === "ok");
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-    const expected = fileAt({ path: built.value, team, local });
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const expected = fileAt({ path: built.value, team: team.value, local: local.value });
 
     const read = mapDocumentToSettingsFile({ document });
 
@@ -565,14 +564,6 @@ describe("mapDocumentToSettingsFile", () => {
   });
 });
 
-const FULL_FILE_PATHS = [
-  "vendor",
-  "tools/hone-rules",
-  "web",
-  "src/domain",
-  "src/adapters",
-] as const;
-
 const createFullSettings = (request: {
   readonly team: RuleSetName;
   readonly local: RuleSetName;
@@ -667,13 +658,23 @@ describe("mapSettingsToDocument", () => {
   });
 
   it("writes every field of a full settings file", () => {
-    const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [vendor, teamRules, web, domain, adapters] = built.value;
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-    const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
+    const paths = {
+      vendor: "vendor",
+      teamRules: "tools/hone-rules",
+      web: "web",
+      domain: "src/domain",
+      adapters: "src/adapters",
+    };
+    assert(areRepoPaths(paths));
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const fullFile = createFullSettings({
+      team: team.value,
+      local: local.value,
+      ...paths,
+    });
 
     const wire = mapSettingsToDocument({ settings: fullFile, stated: [] });
 
@@ -719,13 +720,29 @@ describe("mapSettingsToDocument", () => {
   });
 
   it("is read back by mapDocumentToSettingsFile as the same full settings file", () => {
-    const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [vendor, teamRules, web, domain, adapters] = built.value;
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
-    const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const teamRules = createRepoPath("tools/hone-rules");
+    assert(teamRules.outcome === "ok");
+    const web = createRepoPath("web");
+    assert(web.outcome === "ok");
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const adapters = createRepoPath("src/adapters");
+    assert(adapters.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
+    const fullFile = createFullSettings({
+      team: team.value,
+      local: local.value,
+      vendor: vendor.value,
+      teamRules: teamRules.value,
+      web: web.value,
+      domain: domain.value,
+      adapters: adapters.value,
+    });
 
     const read = mapDocumentToSettingsFile({
       document: mapSettingsToDocument({ settings: fullFile, stated: [] }),
@@ -779,14 +796,15 @@ describe("mapSettingsToDocument", () => {
   it("keeps the order the rule sets and checks are given in", () => {
     const teamRules = createRepoPath("tools/hone-rules");
     assert(teamRules.outcome === "ok");
-    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
-    assert(ruleSetNames.outcome === "ok");
-    const [team, local] = ruleSetNames.value;
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const local = createRuleSetName("local");
+    assert(local.outcome === "ok");
     const unsortedFile: VersionTwoSettingsFile = {
       ...SMALLEST_FILE,
       ruleSets: [
-        { name: team, location: { location: "folder", path: teamRules.value } },
-        { name: local, location: { location: "repo-root" } },
+        { name: team.value, location: { location: "folder", path: teamRules.value } },
+        { name: local.value, location: { location: "repo-root" } },
       ],
       checks: [
         {

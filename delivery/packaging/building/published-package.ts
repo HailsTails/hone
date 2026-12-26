@@ -115,7 +115,7 @@ const copiedFilesOf = (request: {
   });
 
 const topLevelNames = (request: { readonly files: readonly OutputFile[] }): readonly string[] =>
-  [...new Set(request.files.map((file) => file.path.split("/")[0]))].sort();
+  [...new Set(request.files.map((file) => file.path.split("/")[0] ?? file.path))].sort();
 
 const contentFilesOf = (request: {
   readonly context: BuildContext;

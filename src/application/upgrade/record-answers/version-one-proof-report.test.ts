@@ -4,7 +4,6 @@ import type { Finding } from "../../../domain/finding/governance.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import { createVersionOneProofReport } from "./version-one-proof-report.ts";
@@ -21,16 +20,14 @@ describe("createVersionOneProofReport", () => {
   it("passes the original records to the proof and reports their effect on the unfiltered findings", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const paths = everyOk({
-      entries: ["lib/legacy.ts", "generated/item.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, excluded] = paths.value;
+    const file = createRepoPath("lib/legacy.ts");
+    assert(file.outcome === "ok");
+    const excluded = createRepoPath("generated/item.ts");
+    assert(excluded.outcome === "ok");
     const finding: Finding = {
       clause: loops.value,
       mechanism: "walker",
-      file,
+      file: file.value,
       anchor: { line: 4, column: 0 },
       snippet: "while (pending) {}",
     };
@@ -38,7 +35,7 @@ describe("createVersionOneProofReport", () => {
       kind: "file-carve-out",
       clause: loops.value,
       mechanism: "walker",
-      file,
+      file: file.value,
     };
     const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
       outcome: "ok",
@@ -46,7 +43,7 @@ describe("createVersionOneProofReport", () => {
     });
 
     const report = await createVersionOneProofReport({
-      selection: { ...SELECTION, excluded: [excluded] },
+      selection: { ...SELECTION, excluded: [excluded.value] },
       exceptions: { records: [debt], invalid: [] },
       touched: { measured: "yes", paths: new Set() },
       assessment: [],

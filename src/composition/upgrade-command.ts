@@ -10,9 +10,7 @@ import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_PROJECTION_FILE_NAME,
@@ -59,7 +57,7 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
+import { createWrittenRepoPaths, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -253,12 +251,8 @@ const UPGRADE_FILES = {
   versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE_NAME,
 } as const;
 
-export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> => {
-  if (!isEveryValue(UPGRADE_FILES, isRepoPath)) {
-    return createWrittenRepoPathsRefused({ texts: UPGRADE_FILES });
-  }
-  return { outcome: "ok", value: UPGRADE_FILES };
-};
+export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> =>
+  createWrittenRepoPaths(UPGRADE_FILES);
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
   parse: parseUpgradeArguments,

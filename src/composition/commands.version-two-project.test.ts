@@ -614,7 +614,9 @@ describe("versionTwoProjectCommandOf", () => {
       stagesOver,
     });
 
-    const [[handed]] = stagesOver.mock.calls;
+    const handedCall = stagesOver.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
 
     expect(handed.locations).toEqual({
       repoRoot: "/repo",

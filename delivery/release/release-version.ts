@@ -34,7 +34,11 @@ const FIRST_PRE_RELEASE_NUMBER = 1;
 
 export const versionOf = (request: { readonly text: string }): Result<Version, string> => {
   const groups = VERSION_SHAPE.exec(request.text)?.groups;
-  if (groups?.major === undefined || groups.minor === undefined || groups.patch === undefined) {
+  if (
+    groups?.["major"] === undefined ||
+    groups["minor"] === undefined ||
+    groups["patch"] === undefined
+  ) {
     return {
       outcome: "failed",
       error: `${request.text} is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>`,
@@ -43,13 +47,13 @@ export const versionOf = (request: { readonly text: string }): Result<Version, s
   return {
     outcome: "ok",
     value: {
-      major: Number(groups.major),
-      minor: Number(groups.minor),
-      patch: Number(groups.patch),
+      major: Number(groups["major"]),
+      minor: Number(groups["minor"]),
+      patch: Number(groups["patch"]),
       preRelease:
-        groups.identifier === undefined
+        groups["identifier"] === undefined
           ? undefined
-          : { identifier: groups.identifier, number: Number(groups.number) },
+          : { identifier: groups["identifier"], number: Number(groups["number"]) },
     },
   };
 };

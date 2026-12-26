@@ -2,19 +2,12 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
 import { replacementsOf } from "./projection-replacements.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 
 const importing = (specifier: string): string =>
   `import disciplines from "${specifier}";\nexport default [...disciplines];\n`;
-
-const PACKAGE_CONFIG_OVER_VERSION_ONE =
-  'import root from "../../disciplines.eslint.mjs";\nimport slice from "./disciplines.eslint.mjs";\nexport default [...root, ...slice];\n';
-
-const PACKAGE_CONFIG_OVER_VERSION_TWO =
-  'import root from "../../hone.eslint.mjs";\nimport slice from "./hone.eslint.mjs";\nexport default [...root, ...slice];\n';
 
 const ROOT_PROJECTION = "disciplines.eslint.mjs";
 
@@ -40,16 +33,18 @@ const createConfigured = (request: {
 
 describe("replacementsOf", () => {
   it("rewrites the config of the root projection to import the version 2 root projection", () => {
-    const paths = everyOk({
-      entries: [ROOT_PROJECTION, ROOT_CONFIG, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, rootConfig, rootProjected] = paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
 
     const replacements = replacementsOf({
-      projections: [createConfigured({ projection: rootProjection, config: rootConfig })],
-      projected: [{ file: rootProjected, text: "root projection" }],
+      projections: [
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+      ],
+      projected: [{ file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({
@@ -59,51 +54,53 @@ describe("replacementsOf", () => {
   });
 
   it("rewrites each slice's config to import the version 2 projection in the folder of that config", () => {
-    const roots = everyOk({
-      entries: [ROOT_PROJECTION, ROOT_CONFIG, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(roots.outcome === "ok");
-    const [rootProjection, rootConfig, rootProjected] = roots.value;
-    const slices = everyOk({
-      entries: [SLICE_PROJECTION, SLICE_CONFIG, SLICE_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(slices.outcome === "ok");
-    const [sliceProjection, sliceConfig, sliceProjected] = slices.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
+    const sliceProjection = createRepoPath(SLICE_PROJECTION);
+    assert(sliceProjection.outcome === "ok");
+    const sliceConfig = createRepoPath(SLICE_CONFIG);
+    assert(sliceConfig.outcome === "ok");
+    const sliceProjected = createRepoPath(SLICE_PROJECTED);
+    assert(sliceProjected.outcome === "ok");
 
     const replacements = replacementsOf({
       projections: [
-        createConfigured({ projection: rootProjection, config: rootConfig }),
-        createConfigured({ projection: sliceProjection, config: sliceConfig }),
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+        createConfigured({ projection: sliceProjection.value, config: sliceConfig.value }),
       ],
       projected: [
-        { file: rootProjected, text: "root projection" },
-        { file: sliceProjected, text: "slice projection" },
+        { file: rootProjected.value, text: "root projection" },
+        { file: sliceProjected.value, text: "slice projection" },
       ],
     });
+
+    const configText = importing("./hone.eslint.mjs");
 
     expect(replacements).toEqual({
       outcome: "ok",
       value: [
-        { file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") },
-        { file: "packages/a/eslint.config.mjs", text: importing("./hone.eslint.mjs") },
+        { file: "eslint.config.mjs", text: configText },
+        { file: "packages/a/eslint.config.mjs", text: configText },
       ],
     });
   });
 
   it("pairs by the folder of the version 1 projection, pointing a config in another folder at it by a relative import", () => {
-    const paths = everyOk({
-      entries: [ROOT_PROJECTION, SLICE_CONFIG, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, sliceConfig, rootProjected] = paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const sliceConfig = createRepoPath(SLICE_CONFIG);
+    assert(sliceConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
     const importedFromAbove: VersionOneProjection = {
-      projection: rootProjection,
+      projection: rootProjection.value,
       teamConfigs: [
         {
-          file: sliceConfig,
+          file: sliceConfig.value,
           text: importing("../../disciplines.eslint.mjs"),
         },
       ],
@@ -111,7 +108,7 @@ describe("replacementsOf", () => {
 
     const replacements = replacementsOf({
       projections: [importedFromAbove],
-      projected: [{ file: rootProjected, text: "root projection" }],
+      projected: [{ file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({
@@ -121,21 +118,18 @@ describe("replacementsOf", () => {
   });
 
   it("rewrites a config that imports the root and a package projection, each to the version 2 projection of its own folder", () => {
-    const paths = everyOk({
-      entries: [
-        ROOT_CONFIG,
-        ROOT_PROJECTION,
-        SLICE_PROJECTION,
-        ROOT_PROJECTED,
-        SLICE_PROJECTED,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootConfig, rootProjection, sliceProjection, rootProjected, sliceProjected] =
-      paths.value;
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const sliceProjection = createRepoPath(SLICE_PROJECTION);
+    assert(sliceProjection.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
+    const sliceProjected = createRepoPath(SLICE_PROJECTED);
+    assert(sliceProjected.outcome === "ok");
     const rootEntry = {
-      file: rootConfig,
+      file: rootConfig.value,
       text: `import root from "./disciplines.eslint.mjs";
 import slice from "./packages/a/disciplines.eslint.mjs";
 export default [...slice, ...root];
@@ -144,12 +138,12 @@ export default [...slice, ...root];
 
     const replacements = replacementsOf({
       projections: [
-        { projection: rootProjection, teamConfigs: [rootEntry] },
-        { projection: sliceProjection, teamConfigs: [rootEntry] },
+        { projection: rootProjection.value, teamConfigs: [rootEntry] },
+        { projection: sliceProjection.value, teamConfigs: [rootEntry] },
       ],
       projected: [
-        { file: rootProjected, text: "root projection" },
-        { file: sliceProjected, text: "slice projection" },
+        { file: rootProjected.value, text: "root projection" },
+        { file: sliceProjected.value, text: "slice projection" },
       ],
     });
 
@@ -168,41 +162,41 @@ export default [...slice, ...root];
   });
 
   it("rewrites every config that imports a projection, a package config importing both its own and the root projection", () => {
-    const roots = everyOk({
-      entries: [ROOT_PROJECTION, ROOT_CONFIG, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(roots.outcome === "ok");
-    const [rootProjection, rootConfig, rootProjected] = roots.value;
-    const slices = everyOk({
-      entries: [SLICE_PROJECTION, SLICE_CONFIG, SLICE_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(slices.outcome === "ok");
-    const [sliceProjection, sliceConfig, sliceProjected] = slices.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
+    const sliceProjection = createRepoPath(SLICE_PROJECTION);
+    assert(sliceProjection.outcome === "ok");
+    const sliceConfig = createRepoPath(SLICE_CONFIG);
+    assert(sliceConfig.outcome === "ok");
+    const sliceProjected = createRepoPath(SLICE_PROJECTED);
+    assert(sliceProjected.outcome === "ok");
     const rootEntry = {
-      file: rootConfig,
+      file: rootConfig.value,
       text: importing("./disciplines.eslint.mjs"),
     };
     const packageConfig = {
-      file: sliceConfig,
-      text: PACKAGE_CONFIG_OVER_VERSION_ONE,
+      file: sliceConfig.value,
+      text: 'import root from "../../disciplines.eslint.mjs";\nimport slice from "./disciplines.eslint.mjs";\nexport default [...root, ...slice];\n',
     };
 
     const replacements = replacementsOf({
       projections: [
         {
-          projection: rootProjection,
+          projection: rootProjection.value,
           teamConfigs: [rootEntry, packageConfig],
         },
         {
-          projection: sliceProjection,
+          projection: sliceProjection.value,
           teamConfigs: [packageConfig],
         },
       ],
       projected: [
-        { file: rootProjected, text: "root projection" },
-        { file: sliceProjected, text: "slice projection" },
+        { file: rootProjected.value, text: "root projection" },
+        { file: sliceProjected.value, text: "slice projection" },
       ],
     });
 
@@ -210,7 +204,10 @@ export default [...slice, ...root];
       outcome: "ok",
       value: [
         { file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") },
-        { file: "packages/a/eslint.config.mjs", text: PACKAGE_CONFIG_OVER_VERSION_TWO },
+        {
+          file: "packages/a/eslint.config.mjs",
+          text: 'import root from "../../hone.eslint.mjs";\nimport slice from "./hone.eslint.mjs";\nexport default [...root, ...slice];\n',
+        },
       ],
     });
   });
@@ -225,28 +222,25 @@ export default [...slice, ...root];
   });
 
   it("replaces an unimported projection by the version 2 projection in its folder, rewriting nothing for it", () => {
-    const paths = everyOk({
-      entries: [
-        ROOT_PROJECTION,
-        SLICE_PROJECTION,
-        SLICE_CONFIG,
-        ROOT_PROJECTED,
-        SLICE_PROJECTED,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, sliceProjection, sliceConfig, rootProjected, sliceProjected] =
-      paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const sliceProjection = createRepoPath(SLICE_PROJECTION);
+    assert(sliceProjection.outcome === "ok");
+    const sliceConfig = createRepoPath(SLICE_CONFIG);
+    assert(sliceConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
+    const sliceProjected = createRepoPath(SLICE_PROJECTED);
+    assert(sliceProjected.outcome === "ok");
 
     const replacements = replacementsOf({
       projections: [
-        { projection: rootProjection, teamConfigs: [] },
-        createConfigured({ projection: sliceProjection, config: sliceConfig }),
+        { projection: rootProjection.value, teamConfigs: [] },
+        createConfigured({ projection: sliceProjection.value, config: sliceConfig.value }),
       ],
       projected: [
-        { file: rootProjected, text: "root projection" },
-        { file: sliceProjected, text: "slice projection" },
+        { file: rootProjected.value, text: "root projection" },
+        { file: sliceProjected.value, text: "slice projection" },
       ],
     });
 
@@ -257,19 +251,21 @@ export default [...slice, ...root];
   });
 
   it("lets an unimported projection go when version 2 projects nothing in its folder", () => {
-    const paths = everyOk({
-      entries: [ROOT_PROJECTION, ROOT_CONFIG, SLICE_PROJECTION, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, rootConfig, sliceProjection, rootProjected] = paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const sliceProjection = createRepoPath(SLICE_PROJECTION);
+    assert(sliceProjection.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
 
     const replacements = replacementsOf({
       projections: [
-        createConfigured({ projection: rootProjection, config: rootConfig }),
-        { projection: sliceProjection, teamConfigs: [] },
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+        { projection: sliceProjection.value, teamConfigs: [] },
       ],
-      projected: [{ file: rootProjected, text: "root projection" }],
+      projected: [{ file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({
@@ -279,25 +275,23 @@ export default [...slice, ...root];
   });
 
   it("refuses a version 1 projection whose config has no version 2 projection in its folder", () => {
-    const paths = everyOk({
-      entries: [
-        ROOT_PROJECTION,
-        ROOT_CONFIG,
-        SLICE_PROJECTION,
-        SLICE_CONFIG,
-        ROOT_PROJECTED,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, rootConfig, sliceProjection, sliceConfig, rootProjected] = paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const sliceProjection = createRepoPath(SLICE_PROJECTION);
+    assert(sliceProjection.outcome === "ok");
+    const sliceConfig = createRepoPath(SLICE_CONFIG);
+    assert(sliceConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
 
     const replacements = replacementsOf({
       projections: [
-        createConfigured({ projection: rootProjection, config: rootConfig }),
-        createConfigured({ projection: sliceProjection, config: sliceConfig }),
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+        createConfigured({ projection: sliceProjection.value, config: sliceConfig.value }),
       ],
-      projected: [{ file: rootProjected, text: "root projection" }],
+      projected: [{ file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({
@@ -315,18 +309,22 @@ export default [...slice, ...root];
   });
 
   it("refuses a version 2 projection that no version 1 projection stands behind", () => {
-    const paths = everyOk({
-      entries: [ROOT_PROJECTION, ROOT_CONFIG, ROOT_PROJECTED, SLICE_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, rootConfig, rootProjected, sliceProjected] = paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
+    const sliceProjected = createRepoPath(SLICE_PROJECTED);
+    assert(sliceProjected.outcome === "ok");
 
     const replacements = replacementsOf({
-      projections: [createConfigured({ projection: rootProjection, config: rootConfig })],
+      projections: [
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+      ],
       projected: [
-        { file: rootProjected, text: "root projection" },
-        { file: sliceProjected, text: "slice projection" },
+        { file: rootProjected.value, text: "root projection" },
+        { file: sliceProjected.value, text: "slice projection" },
       ],
     });
 
@@ -344,20 +342,24 @@ export default [...slice, ...root];
   });
 
   it("pairs a folder's version 1 projection with the version 2 projection by its name, whatever module is listed before it in that folder", () => {
-    const paths = everyOk({
-      entries: [CHECKS_MODULE, ROOT_PROJECTION, ROOT_CONFIG, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [checksPath, rootProjection, rootConfig, rootProjected] = paths.value;
+    const checksPath = createRepoPath(CHECKS_MODULE);
+    assert(checksPath.outcome === "ok");
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
     const checksModule: PlannedRepoFile = {
-      file: checksPath,
+      file: checksPath.value,
       text: "checks module",
     };
 
     const replacements = replacementsOf({
-      projections: [createConfigured({ projection: rootProjection, config: rootConfig })],
-      projected: [checksModule, { file: rootProjected, text: "root projection" }],
+      projections: [
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+      ],
+      projected: [checksModule, { file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({
@@ -367,19 +369,21 @@ export default [...slice, ...root];
   });
 
   it("refuses a version 1 projection whose folder holds only the checks module", () => {
-    const paths = everyOk({
-      entries: [CHECKS_MODULE, ROOT_PROJECTION, ROOT_CONFIG] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [checksPath, rootProjection, rootConfig] = paths.value;
+    const checksPath = createRepoPath(CHECKS_MODULE);
+    assert(checksPath.outcome === "ok");
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
     const checksModule: PlannedRepoFile = {
-      file: checksPath,
+      file: checksPath.value,
       text: "checks module",
     };
 
     const replacements = replacementsOf({
-      projections: [createConfigured({ projection: rootProjection, config: rootConfig })],
+      projections: [
+        createConfigured({ projection: rootProjection.value, config: rootConfig.value }),
+      ],
       projected: [checksModule],
     });
 
@@ -398,16 +402,12 @@ export default [...slice, ...root];
   });
 
   it("refuses a version 2 projection when version 1 wrote none", () => {
-    const paths = everyOk({
-      entries: [ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjected] = paths.value;
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
 
     const replacements = replacementsOf({
       projections: [],
-      projected: [{ file: rootProjected, text: "root projection" }],
+      projected: [{ file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({
@@ -420,17 +420,17 @@ export default [...slice, ...root];
   });
 
   it("refuses a config that names its projection outside the import", () => {
-    const paths = everyOk({
-      entries: [ROOT_PROJECTION, ROOT_CONFIG, ROOT_PROJECTED] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [rootProjection, rootConfig, rootProjected] = paths.value;
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
+    const rootConfig = createRepoPath(ROOT_CONFIG);
+    assert(rootConfig.outcome === "ok");
+    const rootProjected = createRepoPath(ROOT_PROJECTED);
+    assert(rootProjected.outcome === "ok");
     const named: VersionOneProjection = {
-      projection: rootProjection,
+      projection: rootProjection.value,
       teamConfigs: [
         {
-          file: rootConfig,
+          file: rootConfig.value,
           text: `${importing("./disciplines.eslint.mjs")}// disciplines.eslint.mjs\nconst other = "disciplines.eslint.mjs";\n`,
         },
       ],
@@ -438,7 +438,7 @@ export default [...slice, ...root];
 
     const replacements = replacementsOf({
       projections: [named],
-      projected: [{ file: rootProjected, text: "root projection" }],
+      projected: [{ file: rootProjected.value, text: "root projection" }],
     });
 
     expect(replacements).toEqual({

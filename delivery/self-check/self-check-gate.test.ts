@@ -25,7 +25,6 @@ import type { AbsolutePath } from "../../src/domain/repository/absolute-path-typ
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../src/domain/settings/report-output.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { runSelfCheck, versionTwoSelfCheckOutcomeOf } from "./self-check-gate.ts";
@@ -112,8 +111,6 @@ const REPO_ROOT = "/repo";
 
 const INSTALL_ROOT = "/install";
 
-const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
-
 const createCheckRun = (request: {
   readonly report: RunReport;
   readonly output: VersionTwoReportOutput;
@@ -147,13 +144,19 @@ const createCheckRun = (request: {
 
 describe("versionTwoSelfCheckOutcomeOf", () => {
   it("passes a clean run, printing the gate line as its only verdict", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
-      produced: createCheckRun({ report: EMPTY_RUN_REPORT, output: "full", repoRoot, installRoot }),
+      produced: createCheckRun({
+        report: EMPTY_RUN_REPORT,
+        output: "full",
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
     });
 
     expect(outcome).toEqual({
@@ -163,9 +166,10 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("fails a run holding findings and unrecorded native exceptions, naming both after the report's sections", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const ignored = {
@@ -187,8 +191,8 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
           ],
         },
         output: "counts",
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
       }),
     });
 
@@ -199,9 +203,10 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("marks the gate line as a partial assessment when part of the assessment was left to another run, though the output hides the assessment section", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
@@ -211,8 +216,8 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
           assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
         },
         output: "actionable",
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
       }),
     });
 
@@ -223,42 +228,41 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("fails naming each failing section that holds an entry, in the order the report lists them", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/loop-keyword.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [source, record] = files.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const record = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(record.outcome === "ok");
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
       produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
-          findings: [{ ...NAMED_CLASS, file: source }],
+          findings: [{ ...NAMED_CLASS, file: source.value }],
           misnamed: [
             {
               kind: "names-no-check",
               ruleId: "hone/no-such-check",
-              file: source,
+              file: source.value,
               line: 3,
               text: "// eslint-disable-line hone/no-such-check",
             },
           ],
           refused: [
             {
-              place: { file: record, index: 1 },
+              place: { file: record.value, index: 1 },
               refusals: [{ kind: "carried-changed-since-base" }],
             },
           ],
           unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
         },
         output: "counts",
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
       }),
     });
 
@@ -269,9 +273,10 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("marks a failing gate line as a partial assessment too", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
@@ -282,8 +287,8 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
           assessment: [{ concern: "carried-standing", assessedBy: "elsewhere", carried: 1 }],
         },
         output: "verdict-only",
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
       }),
     });
 
@@ -375,16 +380,22 @@ describe("runSelfCheck", () => {
 });
 
 it("names the comparison section when it is the only refusal", () => {
-  const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-  assert(roots.outcome === "ok");
-  const [repoRoot, installRoot] = roots.value;
+  const repoRoot = createAbsoluteRoot(REPO_ROOT);
+  assert(repoRoot.outcome === "ok");
+  const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+  assert(installRoot.outcome === "ok");
   const report: RunReport = {
     ...EMPTY_RUN_REPORT,
     judged: "counted-debt",
     checkTotals: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
-  const produced = createCheckRun({ report, output: "actionable", repoRoot, installRoot });
+  const produced = createCheckRun({
+    report,
+    output: "actionable",
+    repoRoot: repoRoot.value,
+    installRoot: installRoot.value,
+  });
 
   const checked = versionTwoSelfCheckOutcomeOf({ ports: SELF_CHECK_PORTS, produced });
 

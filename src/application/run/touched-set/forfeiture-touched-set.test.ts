@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { createForfeitureTouchedSet } from "./forfeiture-touched-set.ts";
 
@@ -36,26 +35,28 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("leaves out a file only moved since the base, keeping one moved and edited", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
-    const paths = everyOk({
-      entries: [MOVED_BASKET, ORDER_FILE, BASKET, "src/charge-order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [moved, order, basket, base] = paths.value;
+    const moved = createRepoPath(MOVED_BASKET);
+    assert(moved.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const base = createRepoPath("src/charge-order.ts");
+    assert(base.outcome === "ok");
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([moved, order]),
+        paths: new Set([moved.value, order.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "yes",
         renamed: new Map([
-          [moved, { basePath: basket, content: "unchanged" }],
-          [order, { basePath: base, content: "edited" }],
+          [moved.value, { basePath: basket.value, content: "unchanged" }],
+          [order.value, { basePath: base.value, content: "edited" }],
         ]),
       },
     });
@@ -105,24 +106,24 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("pins the landing at the base commit, after dropping an unchanged move", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
-    const paths = everyOk({
-      entries: [MOVED_BASKET, ORDER_FILE, BASKET] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [moved, order, basket] = paths.value;
+    const moved = createRepoPath(MOVED_BASKET);
+    assert(moved.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "no-new-findings" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([moved, order]),
+        paths: new Set([moved.value, order.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "yes",
-        renamed: new Map([[moved, { basePath: basket, content: "unchanged" }]]),
+        renamed: new Map([[moved.value, { basePath: basket.value, content: "unchanged" }]]),
       },
     });
 

@@ -4,7 +4,6 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../src/infrastructure/content-files/absolute-path.ts";
 import type {
   NamedChecksRunner,
@@ -90,10 +89,15 @@ describe("createFlaggedFormsPort", () => {
       ...BRANCH_BINDING,
       address: "rebinding#test-body",
     } satisfies Omit<CheckBinding, "edition">;
-    const editions = everyOk({ entries: ["9", "10", "11", "12"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [ninthEdition, tenthEdition, eleventhEdition, twelfthEdition] = editions.value;
-    const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition };
+    const ninthEdition = createEdition("9");
+    assert(ninthEdition.outcome === "ok");
+    const tenthEdition = createEdition("10");
+    assert(tenthEdition.outcome === "ok");
+    const eleventhEdition = createEdition("11");
+    assert(eleventhEdition.outcome === "ok");
+    const twelfthEdition = createEdition("12");
+    assert(twelfthEdition.outcome === "ok");
+    const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
       error: [{ kind: "tool-failed", detail: "broken" }],
@@ -110,9 +114,9 @@ describe("createFlaggedFormsPort", () => {
       check: "branch-in-a-test#test-body",
       bindings: [
         newest,
-        { ...BRANCH_BINDING, edition: ninthEdition },
-        { ...otherCheckBinding, edition: eleventhEdition },
-        { ...otherEngineBinding, edition: twelfthEdition },
+        { ...BRANCH_BINDING, edition: ninthEdition.value },
+        { ...otherCheckBinding, edition: eleventhEdition.value },
+        { ...otherEngineBinding, edition: twelfthEdition.value },
       ],
     });
 
@@ -211,7 +215,9 @@ describe("createFlaggedFormsPort", () => {
       check: "branch-in-a-test#test-body",
       bindings: [binding],
     });
-    const [[request]] = run.mock.calls;
+    const requestCall = run.mock.calls[0];
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     const changed = request.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
@@ -408,13 +414,14 @@ describe("createConfigFlagsPort", () => {
     const rootConfig = createRepoPath("tsconfig.json");
     assert(blockFile.outcome === "ok");
     assert(rootConfig.outcome === "ok");
-    const editions = everyOk({ entries: ["2", "3"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [secondEdition, thirdEdition] = editions.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     const strict: CheckBinding = {
       ...BRANCH_BINDING,
       address: "strictness-weakened#strict",
-      edition: thirdEdition,
+      edition: thirdEdition.value,
     };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
@@ -435,7 +442,7 @@ describe("createConfigFlagsPort", () => {
           files: [{ file: rootConfig.value, text: '{ "files": [] }' }],
         },
       ],
-      bindings: [{ ...strict, edition: secondEdition }, strict],
+      bindings: [{ ...strict, edition: secondEdition.value }, strict],
     });
 
     expect(run).toHaveBeenCalledExactlyOnceWith({

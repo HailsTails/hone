@@ -28,10 +28,10 @@ import type { RunReport } from "../../domain/report/run-report.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import {
   assessmentScopeOf,
@@ -588,34 +588,26 @@ const renderReport = (request: {
     base: { measured: "no", base: { state: "not-given" } },
   });
 
-const REPORT_PATHS = [
-  ORDER_FILE,
-  WEBHOOK_FILE,
-  AUTHORISED_FILE,
-  DEBT_FILE,
-  PROJECTION_FILE,
-  "packages/web",
-  "dist",
-] as const;
-
 describe("mapRunReportToFailingLines", () => {
   it("gives each failing section's heading and lines, in report order, and nothing of the rest", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [first, second] = editions.value;
-    const paths = everyOk({ entries: REPORT_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, webhook, authorised, debtFile, projection, nested, excluded] = paths.value;
+    const paths = {
+      order: ORDER_FILE,
+      webhook: WEBHOOK_FILE,
+      authorised: AUTHORISED_FILE,
+      debtFile: DEBT_FILE,
+      projection: PROJECTION_FILE,
+      nested: "packages/web",
+      excluded: "dist",
+    };
+    assert(areRepoPaths(paths));
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
     const report = createEverySection({
-      edition: first,
-      latest: second,
-      order,
-      webhook,
-      authorised,
-      debtFile,
-      projection,
-      nested,
-      excluded,
+      edition: first.value,
+      latest: second.value,
+      ...paths,
     });
 
     const lines = mapRunReportToFailingLines({
@@ -648,19 +640,19 @@ describe("mapRunReportToFailingLines", () => {
 
   it("gives no lines for a run that passes", () => {
     const { content, engines } = REPORT_CONTENT;
-    const files = everyOk({
-      entries: [WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [webhook, authorised, debtFile] = files.value;
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhook },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhook.value },
     };
     const notedLocation: PlacedRecord = {
-      place: { file: authorised, index: 0 },
-      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+      place: { file: authorised.value, index: 0 },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook.value },
     };
     const report = { ...EMPTY_REPORT, paid: [{ debt, answeredBy: [notedLocation] }] };
 
@@ -750,22 +742,34 @@ describe("renderRunReportText", () => {
       ),
     },
   ] as const)("prints every section of the report as $output output", ({ output, expected }) => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [first, second] = editions.value;
-    const paths = everyOk({ entries: REPORT_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [order, webhook, authorised, debtFile, projection, nested, excluded] = paths.value;
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const projection = createRepoPath(PROJECTION_FILE);
+    assert(projection.outcome === "ok");
+    const nested = createRepoPath("packages/web");
+    assert(nested.outcome === "ok");
+    const excluded = createRepoPath("dist");
+    assert(excluded.outcome === "ok");
     const report = createEverySection({
-      edition: first,
-      latest: second,
-      order,
-      webhook,
-      authorised,
-      debtFile,
-      projection,
-      nested,
-      excluded,
+      edition: first.value,
+      latest: second.value,
+      order: order.value,
+      webhook: webhook.value,
+      authorised: authorised.value,
+      debtFile: debtFile.value,
+      projection: projection.value,
+      nested: nested.value,
+      excluded: excluded.value,
     });
 
     const text = renderReport({ report, output });
@@ -774,24 +778,22 @@ describe("renderRunReportText", () => {
   });
 
   it("passes a run whose answered finding and held inline disable carry a catalogue note, with its notes, carried records and symptoms", () => {
-    const files = everyOk({
-      entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [webhook, authorised] = files.value;
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
     const notedLocation: PlacedRecord = {
-      place: { file: authorised, index: 0 },
-      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+      place: { file: authorised.value, index: 0 },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook.value },
     };
     const report = {
       ...EMPTY_REPORT,
-      answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [notedLocation] }],
-      held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [notedLocation] }],
+      answered: [{ finding: { ...CAST_FINDING, file: webhook.value }, by: [notedLocation] }],
+      held: [{ exception: { ...HELD_DISABLE, file: webhook.value }, by: [notedLocation] }],
       "settings-notes": TEXT_SECTIONS["settings-notes"],
       carried: [
         {
-          place: { file: authorised, index: 2 },
+          place: { file: authorised.value, index: 2 },
           lacks: ["case"],
           standing: { judgement: "established" },
         },
@@ -808,28 +810,26 @@ describe("renderRunReportText", () => {
   });
 
   it("passes a run that holds debt and carried records as actionable-with-counts, with one line for each", () => {
-    const files = everyOk({
-      entries: [WEBHOOK_FILE, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [webhook, debt] = files.value;
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const debt = createRepoPath(DEBT_FILE);
+    assert(debt.outcome === "ok");
     const heldDebt: PlacedRecord = {
-      place: { file: debt, index: 0 },
-      record: { ...DEBT_RECORD, file: webhook },
+      place: { file: debt.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhook.value },
     };
     const report = {
       ...EMPTY_REPORT,
-      answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [heldDebt] }],
-      held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [heldDebt] }],
+      answered: [{ finding: { ...CAST_FINDING, file: webhook.value }, by: [heldDebt] }],
+      held: [{ exception: { ...HELD_DISABLE, file: webhook.value }, by: [heldDebt] }],
       carried: [
         {
-          place: { file: debt, index: 1 },
+          place: { file: debt.value, index: 1 },
           lacks: ["case"],
           standing: { judgement: "established" },
         },
         {
-          place: { file: debt, index: 2 },
+          place: { file: debt.value, index: 2 },
           lacks: ["case"],
           standing: { judgement: "established" },
         },
@@ -867,19 +867,19 @@ describe("renderRunReportText", () => {
   });
 
   it("passes a run whose only entry is paid debt, and prints it with its next step when it prints failures only", () => {
-    const files = everyOk({
-      entries: [WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [webhook, authorised, debtFile] = files.value;
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhook },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhook.value },
     };
     const notedLocation: PlacedRecord = {
-      place: { file: authorised, index: 0 },
-      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+      place: { file: authorised.value, index: 0 },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook.value },
     };
     const report = { ...EMPTY_REPORT, paid: [{ debt, answeredBy: [notedLocation] }] };
 
@@ -951,20 +951,20 @@ describe("renderRunReportText", () => {
   ] as const)(
     "counts the files the fixture folders hold in a line of their own, after the excluded paths, with a line per folder as $output output",
     ({ output, expected }) => {
-      const paths = everyOk({
-        entries: ["dist", "tests/fixtures", "src/basket/__fixtures__"] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [dist, testsFixtures, basketFixtures] = paths.value;
+      const dist = createRepoPath("dist");
+      assert(dist.outcome === "ok");
+      const testsFixtures = createRepoPath("tests/fixtures");
+      assert(testsFixtures.outcome === "ok");
+      const basketFixtures = createRepoPath("src/basket/__fixtures__");
+      assert(basketFixtures.outcome === "ok");
 
       const text = renderReport({
         report: {
           ...EMPTY_REPORT,
-          excluded: [dist],
+          excluded: [dist.value],
           fixtures: [
-            { folder: testsFixtures, files: 212 },
-            { folder: basketFixtures, files: 3 },
+            { folder: testsFixtures.value, files: 212 },
+            { folder: basketFixtures.value, files: 3 },
           ],
         },
         output,
@@ -989,15 +989,13 @@ describe("renderRunReportText", () => {
   });
 
   it("fails a run whose only entry is an authorised location lacking a specific its findings report, and names that specific and the command that removes it", () => {
-    const files = everyOk({
-      entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [webhook, authorised] = files.value;
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
     const notedLocation: PlacedRecord = {
-      place: { file: authorised, index: 0 },
-      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+      place: { file: authorised.value, index: 0 },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook.value },
     };
     const report = {
       ...EMPTY_REPORT,
@@ -1020,17 +1018,15 @@ describe("renderRunReportText", () => {
   });
 
   it("fails a run whose only entry is an authorised location binding a target its check's edition does not report, and names the edition that does", () => {
-    const files = everyOk({
-      entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [webhook, authorised] = files.value;
+    const webhook = createRepoPath(WEBHOOK_FILE);
+    assert(webhook.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const notedLocation: PlacedRecord = {
-      place: { file: authorised, index: 0 },
-      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+      place: { file: authorised.value, index: 0 },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook.value },
     };
     const report = {
       ...EMPTY_REPORT,
@@ -1086,20 +1082,18 @@ describe("renderRunReportText", () => {
 describe("renderRunSectionsText", () => {
   it("prints every non-empty section in order without a verdict line", () => {
     const { content, engines } = REPORT_CONTENT;
-    const files = everyOk({
-      entries: [ORDER_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [order, authorised] = files.value;
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
+    const authorised = createRepoPath(AUTHORISED_FILE);
+    assert(authorised.outcome === "ok");
 
     const text = renderRunSectionsText({
       report: {
         ...EMPTY_REPORT,
-        findings: [{ ...CLOCK_FINDING, file: order }],
+        findings: [{ ...CLOCK_FINDING, file: order.value }],
         refused: [
           {
-            place: { file: authorised, index: 1 },
+            place: { file: authorised.value, index: 1 },
             refusals: [{ kind: "carried-changed-since-base" }],
           },
         ],
@@ -1171,12 +1165,10 @@ describe("assessmentScopeOf", () => {
 });
 
 it("names the check, the changed files holding its findings, both totals and the amount to remove", () => {
-  const paths = everyOk({
-    entries: ["src/cart.ts", "src/basket.ts"] as const,
-    resolve: createRepoPath,
-  });
-  assert(paths.outcome === "ok");
-  const [cart, basket] = paths.value;
+  const cart = createRepoPath("src/cart.ts");
+  assert(cart.outcome === "ok");
+  const basket = createRepoPath("src/basket.ts");
+  assert(basket.outcome === "ok");
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
@@ -1187,7 +1179,7 @@ it("names the check, the changed files holding its findings, both totals and the
         {
           kind: "increased",
           check: "claimed-type#cast-expressions",
-          files: [cart, basket],
+          files: [cart.value, basket.value],
           ceiling: 2,
           observed: 5,
         },

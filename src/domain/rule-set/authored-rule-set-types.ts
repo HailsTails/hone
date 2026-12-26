@@ -63,23 +63,23 @@ export const CHECK_SCOPES: CheckScopes = ["production", "tests", "unit-tests"];
 export type AuthoredPieceDeclaration =
   | {
       readonly version: 2;
-      readonly exceptions?: ClauseExceptions;
-      readonly checkSettings?: ClauseSettingDeclarations;
+      readonly exceptions?: ClauseExceptions | undefined;
+      readonly checkSettings?: ClauseSettingDeclarations | undefined;
       readonly anchor: AnchorKind;
       readonly settings: PieceSettings;
-      readonly moduleScope?: PieceModuleScope;
-      readonly conventions?: readonly ConventionKey[];
+      readonly moduleScope?: PieceModuleScope | undefined;
+      readonly conventions?: readonly ConventionKey[] | undefined;
       readonly scope?: CheckScope | undefined;
-      readonly forms?: { readonly [form: string]: ImplementingCheck };
+      readonly forms?: { readonly [form: string]: ImplementingCheck } | undefined;
       readonly editions?: readonly string[] | undefined;
       readonly findingSpecificsFrom?: { readonly [Reported in Specific]?: string } | undefined;
     }
   | {
       readonly version: 2;
-      readonly exceptions?: ClauseExceptions;
-      readonly checkSettings?: ClauseSettingDeclarations;
+      readonly exceptions?: ClauseExceptions | undefined;
+      readonly checkSettings?: ClauseSettingDeclarations | undefined;
       readonly anchor?: AnchorKind | undefined;
-      readonly settings?: PieceSettings;
+      readonly settings?: PieceSettings | undefined;
       readonly implementation: ImplementingCheck;
       readonly editions?: readonly string[] | undefined;
       readonly examples?: "with-implementation" | undefined;

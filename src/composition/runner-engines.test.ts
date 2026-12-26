@@ -6,7 +6,6 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
 
@@ -41,9 +40,10 @@ describe("createRunnerEngines", () => {
   });
 
   it("reads the version 1 projection through the runner module it is given", async () => {
-    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const tracked = createRepoPath("src/a.ts");
     assert(tracked.outcome === "ok");
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
@@ -53,7 +53,7 @@ describe("createRunnerEngines", () => {
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
     const projection = createRunnerEngines({ runnerModuleOf }).versionOneProjectionOf({
-      installRoot,
+      installRoot: installRoot.value,
       modules,
       path,
       moduleExtension: ".ts",
@@ -67,8 +67,8 @@ describe("createRunnerEngines", () => {
     });
 
     const inspected = await projection.inspect({
-      installRoot,
-      repoRoot,
+      installRoot: installRoot.value,
+      repoRoot: repoRoot.value,
       trackedPaths: [tracked.value],
       declaredConfigRoots: [],
       clauses: [],
@@ -80,7 +80,7 @@ describe("createRunnerEngines", () => {
       error: [{ kind: "runner-invalid-output", detail: "missing" }],
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
-      installRoot,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       modules,
       path,
@@ -89,9 +89,10 @@ describe("createRunnerEngines", () => {
   });
 
   it("hands the loaded projection steps the planning request of the version 1 projection", async () => {
-    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const tracked = createRepoPath("src/a.ts");
     assert(tracked.outcome === "ok");
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
@@ -108,7 +109,7 @@ describe("createRunnerEngines", () => {
       },
     });
     const projection = createRunnerEngines({ runnerModuleOf }).versionOneProjectionOf({
-      installRoot,
+      installRoot: installRoot.value,
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       moduleExtension: ".ts",
@@ -122,8 +123,8 @@ describe("createRunnerEngines", () => {
     });
 
     const inspected = await projection.inspect({
-      installRoot,
-      repoRoot,
+      installRoot: installRoot.value,
+      repoRoot: repoRoot.value,
       trackedPaths: [tracked.value],
       declaredConfigRoots: [],
       clauses: [],
@@ -135,8 +136,8 @@ describe("createRunnerEngines", () => {
       value: { files: ["disciplines.eslint.mjs"], clauseRuleIds: [] },
     });
     expect(readPlannedFiles).toHaveBeenCalledExactlyOnceWith({
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       declaredConfigRoots: [],
       trackedPaths: ["src/a.ts"],
       settingsFile: "disciplines.json",

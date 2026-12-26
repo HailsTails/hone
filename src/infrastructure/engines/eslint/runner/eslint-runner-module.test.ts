@@ -15,7 +15,6 @@ import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-n
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../../../domain/rule-set/identifier-types.ts";
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
 import { createEslintRunnerModule, type EslintRunnerModule } from "./eslint-runner-module.ts";
@@ -89,9 +88,10 @@ describe("createEslintRunnerModule", () => {
   });
 
   it("runs under named configuration files once the toolchain loads, giving the measurement", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
     const typescriptParser = await eslint9ToolchainModules.typescriptParser();
@@ -115,7 +115,7 @@ describe("createEslintRunnerModule", () => {
     });
 
     const measured = await runnerModule.namedConfigurationRun({
-      run: { ...NOTHING_TO_RUN, repoRoot, installRoot },
+      run: { ...NOTHING_TO_RUN, repoRoot: repoRoot.value, installRoot: installRoot.value },
       names: {
         settingsFile: "disciplines.json",
         configuration: disciplinesEslint.value,
@@ -143,9 +143,10 @@ describe("createEslintRunnerModule", () => {
   });
 
   it("gives the toolchain's load failure from a run under named configuration files", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
     const readPeers = vi
@@ -159,7 +160,7 @@ describe("createEslintRunnerModule", () => {
     });
 
     const measured = await runnerModule.namedConfigurationRun({
-      run: { ...NOTHING_TO_RUN, repoRoot, installRoot },
+      run: { ...NOTHING_TO_RUN, repoRoot: repoRoot.value, installRoot: installRoot.value },
       names: {
         settingsFile: "disciplines.json",
         configuration: disciplinesEslint.value,
@@ -270,12 +271,10 @@ describe("createEslintRunnerModule", () => {
     it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -286,8 +285,8 @@ describe("createEslintRunnerModule", () => {
       });
       const runnerModule = createUnavailableToolchainModule(readPeers);
       const reusingRun = createTeamCheckRun({
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         file: aFile.value,
         ruleSet: acmeRuleSet.value,
         edition: firstEdition.value,
@@ -314,12 +313,10 @@ describe("createEslintRunnerModule", () => {
     it("names the typescript-eslint plugin too when a configuration run's check reuses it", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -332,8 +329,8 @@ describe("createEslintRunnerModule", () => {
       });
       const runnerModule = createUnavailableToolchainModule(readPeers);
       const reusingRun = createTeamCheckRun({
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         file: aFile.value,
         ruleSet: acmeRuleSet.value,
         edition: firstEdition.value,
@@ -368,12 +365,10 @@ describe("createEslintRunnerModule", () => {
     it("names the typescript-eslint plugin too when a projection's check reuses it", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -385,8 +380,8 @@ describe("createEslintRunnerModule", () => {
         }),
       );
       const reusingRun = createTeamCheckRun({
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         file: aFile.value,
         ruleSet: acmeRuleSet.value,
         edition: firstEdition.value,
@@ -410,12 +405,10 @@ describe("createEslintRunnerModule", () => {
     it("asks for no source a check of another engine reuses", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -425,8 +418,8 @@ describe("createEslintRunnerModule", () => {
         .mockResolvedValue({ outcome: "ok", value: null });
       const runnerModule = createUnavailableToolchainModule(readPeers);
       const otherEngineRun = createTeamCheckRun({
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         file: aFile.value,
         ruleSet: acmeRuleSet.value,
         edition: firstEdition.value,
@@ -445,12 +438,10 @@ describe("createEslintRunnerModule", () => {
     it("fails naming a check binding's unparseable settings, and asks for no source", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -458,8 +449,8 @@ describe("createEslintRunnerModule", () => {
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>();
       const runnerModule = createUnavailableToolchainModule(readPeers);
       const unparseableRun = createTeamCheckRun({
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         file: aFile.value,
         ruleSet: acmeRuleSet.value,
         edition: firstEdition.value,
@@ -481,12 +472,10 @@ describe("createEslintRunnerModule", () => {
     it("reports a shadowed toolchain ahead of a check binding's unparseable settings", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -507,8 +496,8 @@ describe("createEslintRunnerModule", () => {
         projectionFiles: createEslintProjectionFiles(),
       });
       const unparseableRun = createTeamCheckRun({
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         file: aFile.value,
         ruleSet: acmeRuleSet.value,
         edition: firstEdition.value,
@@ -525,12 +514,10 @@ describe("createEslintRunnerModule", () => {
     });
 
     it("names only eslint and its parser when no check's piece reuses typescript-eslint", async () => {
-      const roots = everyOk({
-        entries: [REPO_ROOT, INSTALL_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
       assert(aFile.outcome === "ok");
       const readPeers = vi
@@ -545,8 +532,8 @@ describe("createEslintRunnerModule", () => {
 
       const measured = await runnerModule.namedChecksRunner.run({
         ...RUN,
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         files: [aFile.value],
         trackedPaths: [aFile.value],
         uncheckedPaths: [],
@@ -567,9 +554,10 @@ const REFUSED_PROJECTION_FILES = {
 
 describe("createEslintRunnerModule, over the projection files it is handed", () => {
   it("hands the projection steps the platform, planning the root projection file for a plain rule", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const projectionFile = createRepoPath("config/team.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const edition = createEdition("1");
@@ -596,8 +584,8 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     const steps = runnerModule.projectionSteps(projectionPlatform);
 
     const planned = await steps.readPlannedFiles({
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       declaredConfigRoots: [],
       trackedPaths: [],
       settingsFile: "disciplines.json",
@@ -620,9 +608,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
   });
 
   it("gives the refusal of a projection file from a run, ahead of the toolchain's load", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const readPeers = vi
       .fn<ReusedRuleSourcesPort["readPeers"]>()
       .mockResolvedValue({ outcome: "ok", value: null });
@@ -634,8 +623,8 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     });
 
     const measured = await runnerModule.namedChecksRunner.run({
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       files: [],
       trackedPaths: [],
       uncheckedPaths: [],
@@ -658,9 +647,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
   });
 
   it("gives the refusal of a projection file from a projection, ahead of the toolchain's load", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const readPeers = vi
       .fn<ReusedRuleSourcesPort["readPeers"]>()
       .mockResolvedValue({ outcome: "ok", value: null });
@@ -672,8 +662,8 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     });
 
     const projected = await runnerModule.namedChecksRunner.project({
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       files: [],
       trackedPaths: [],
       uncheckedPaths: [],
@@ -696,9 +686,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
   });
 
   it("gives the refusal of a projection file from a run under named configuration files", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const configuration = createRepoPath("hone.eslint.mjs");
     assert(configuration.outcome === "ok");
     const readPeers = vi
@@ -712,7 +703,7 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     });
 
     const measured = await runnerModule.namedConfigurationRun({
-      run: { ...NOTHING_TO_RUN, repoRoot, installRoot },
+      run: { ...NOTHING_TO_RUN, repoRoot: repoRoot.value, installRoot: installRoot.value },
       names: {
         settingsFile: "hone.config.json",
         configuration: configuration.value,

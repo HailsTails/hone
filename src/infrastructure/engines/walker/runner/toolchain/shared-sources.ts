@@ -16,12 +16,8 @@ export const createSharedSources = (request: { readonly syntaxApi: SyntaxApi }):
   const registry = syntaxApi.createDocumentRegistry();
   const mapOptionsToParsingKey = (options: CompilerOptions): string => {
     const { importHelpers, isolatedModules, jsxImportSource, verbatimModuleSyntax } = options;
-    const compilerKey = registry.getKeyForCompilationSettings({
-      ...options,
-      baseUrl: undefined,
-      paths: undefined,
-      pathsBasePath: undefined,
-    });
+    const { baseUrl, paths, pathsBasePath, ...parsingOptions } = options;
+    const compilerKey = registry.getKeyForCompilationSettings(parsingOptions);
     return JSON.stringify([
       compilerKey,
       { importHelpers, isolatedModules, jsxImportSource, verbatimModuleSyntax },

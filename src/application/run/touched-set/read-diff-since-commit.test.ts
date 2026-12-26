@@ -3,7 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { readDiffSinceCommit } from "./read-diff-since-commit.ts";
 
@@ -13,9 +12,10 @@ describe("readDiffSinceCommit", () => {
     assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
-    const paths = everyOk({ entries: ["a.ts", "src/b.md"] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [first, second] = paths.value;
+    const first = createRepoPath("a.ts");
+    assert(first.outcome === "ok");
+    const second = createRepoPath("src/b.md");
+    assert(second.outcome === "ok");
 
     const touched = readDiffSinceCommit({
       repoRoot: repoRoot.value,
@@ -23,7 +23,7 @@ describe("readDiffSinceCommit", () => {
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
           outcome: "ok",
-          value: [first, second, first],
+          value: [first.value, second.value, first.value],
         }),
       },
     });

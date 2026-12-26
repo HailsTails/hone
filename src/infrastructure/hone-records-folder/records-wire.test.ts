@@ -78,6 +78,14 @@ describe("the version 2 records forms", () => {
     ]);
   });
 
+  it("refuses a debt record with an explicitly undefined note", () => {
+    const entry = { answers: "claimed-type", file: "src/a.ts", note: undefined };
+
+    const parsed = debtWireSchema.safeParse(entry);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("refuses a record with a key its kind does not state, such as a kind key the folder already gives", () => {
     const parsed = debtWireSchema.safeParse({
       kind: "debt",

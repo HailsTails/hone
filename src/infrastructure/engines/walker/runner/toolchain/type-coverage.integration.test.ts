@@ -59,11 +59,14 @@ describe("createReadRepositoryCoverage, under real TypeScript", () => {
 
     const { covered, uncovered } = readTypeCoverage({ files: [file] });
 
-    const typeProgram = covered[0].createTypeProgram();
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const typeProgram = coverage.createTypeProgram();
     assert(typeProgram.outcome === "ok");
     const tree = typeProgram.value.readTree({ file });
     assert(tree !== undefined);
     const call = tree.statements[1];
+    assert.isDefined(call);
     assert(SYNTAX_API.isExpressionStatement(call));
     const checker = typeProgram.value.program.getTypeChecker();
     const type = checker.typeToString(checker.getTypeAtLocation(call.expression));
@@ -100,8 +103,11 @@ describe("createReadRepositoryCoverage, under real TypeScript", () => {
       files: [repoPathSchema.parse("web/a.ts"), repoPathSchema.parse("api/a.ts")],
     });
 
-    const web = covered[0].createTypeProgram();
-    const api = covered[1].createTypeProgram();
+    const [webFiles, apiFiles] = covered;
+    assert.isDefined(webFiles);
+    assert.isDefined(apiFiles);
+    const web = webFiles.createTypeProgram();
+    const api = apiFiles.createTypeProgram();
     assert(web.outcome === "ok");
     assert(api.outcome === "ok");
     const shared = repoPathSchema.parse("count.ts");
@@ -132,7 +138,9 @@ describe("createReadRepositoryCoverage, under real TypeScript", () => {
 
     const { covered } = readTypeCoverage({ files: [file] });
 
-    const typeProgram = covered[0].createTypeProgram();
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const typeProgram = coverage.createTypeProgram();
 
     expect(written).toEqual([STEP, STEP]);
     expect(typeProgram).toEqual({

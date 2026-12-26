@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { directoryOf, fileNameOf, filesNamed, repositoryDirectoryOf } from "./checks-paths.ts";
 
 describe("directoryOf", () => {
@@ -57,15 +56,15 @@ describe("fileNameOf", () => {
 
 describe("filesNamed", () => {
   it("gives the tracked paths whose file name is the one asked for, at any depth", () => {
-    const paths = everyOk({
-      entries: ["package.json", "packages/a/package.json", "packages/a/src/a.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [packageManifest, aPackageManifest, srcA] = paths.value;
+    const packageManifest = createRepoPath("package.json");
+    assert(packageManifest.outcome === "ok");
+    const aPackageManifest = createRepoPath("packages/a/package.json");
+    assert(aPackageManifest.outcome === "ok");
+    const srcA = createRepoPath("packages/a/src/a.ts");
+    assert(srcA.outcome === "ok");
 
     const named = filesNamed({
-      trackedPaths: [packageManifest, aPackageManifest, srcA],
+      trackedPaths: [packageManifest.value, aPackageManifest.value, srcA.value],
       name: "package.json",
     });
 

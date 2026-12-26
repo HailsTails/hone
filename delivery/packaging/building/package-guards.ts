@@ -109,7 +109,7 @@ export const mapPinsToLockProblems = (request: {
 
 const resolvedLink = (request: { readonly page: string; readonly link: string }): string => {
   const pathname = decodeURIComponent(
-    new URL(request.link.split("#")[0], `${PACKAGE_BASE}${request.page}`).pathname,
+    new URL(request.link, `${PACKAGE_BASE}${request.page}`).pathname,
   );
   const inside = pathname.startsWith(PACKAGE_PATH) ? pathname.slice(PACKAGE_PATH.length) : pathname;
   return inside.endsWith("/") ? inside.slice(0, -1) : inside;
@@ -144,7 +144,7 @@ export const listDeadLinks = (request: {
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))
     .flatMap((file) =>
       [...mapPageToProse({ text: file.text }).matchAll(RELATIVE_LINK)]
-        .map((match) => match[1])
+        .flatMap(([, link]) => (link === undefined ? [] : [link]))
         .filter((link) => !NOT_RELATIVE.test(link))
         .map((link) => resolvedLink({ page: file.path, link }))
         .filter((target) => linkTargetOf({ target, paths: request.paths }) === "dead")

@@ -84,7 +84,7 @@ const packageRootsOf = (request: { readonly metafile: Metafile }): readonly stri
     ...new Set(
       Object.keys(request.metafile.inputs).flatMap((input) => {
         const match = BUNDLED_PACKAGE_ROOT.exec(input);
-        return match === null ? [] : [match[1]];
+        return match?.[1] === undefined ? [] : [match[1]];
       }),
     ),
   ].sort();

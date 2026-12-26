@@ -13,11 +13,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/speed-baseline/node-adapter.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/planned-assessment.test.ts",
       "findings": 1
     },
@@ -28,52 +23,12 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/mentions/version-one-mentions.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/proof/projection-replacements.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/measurement.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/language-layer/engine-checks.test.ts",
       "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/answering/answered-files.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/discipline-exceptions/governance.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/hone-records/records-following-renames.test.ts",
       "findings": 1
     },
     {
@@ -108,23 +63,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-base-reader.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-records-on-disk.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -133,28 +73,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.integration.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -178,11 +98,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
       "findings": 4
     },
@@ -193,22 +108,12 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
       "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/path-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
     },
     {

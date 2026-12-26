@@ -10,9 +10,10 @@ import type {
 import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
@@ -20,7 +21,6 @@ import { createClauseAddress } from "../../../domain/rule-set/create-clause-addr
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -284,12 +284,21 @@ const createEslintMeasuredBefore = (request: {
   return { before, measureVersionOne };
 };
 
+const ESLINT_LOOP = {
+  anchor: { kind: "file" },
+  pieceRoot: "/install/eslint/loop-keyword/loops",
+  settings: {},
+  clauseSettings: {},
+};
+
+const UPGRADE_ROOTS = { repoRoot: REPO, installRoot: INSTALL };
+
 describe("createUpgradeBefore", () => {
   it("reads the version one selection once, at first use, and shares the refusal across its calls", async () => {
     const ABSENT: LoadFailure = { kind: "selection-absent", repo: REPO };
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
     const projection = createRepoPath("disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
     const read = vi
@@ -330,15 +339,13 @@ describe("createUpgradeBefore", () => {
   });
 
   it("finds a clean eslint run when version 1 is measured under the projection file it is handed", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const rootFile = createRepoPath("disciplines.eslint.mjs");
+    assert(rootFile.outcome === "ok");
+    const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(pkgFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -348,9 +355,13 @@ describe("createUpgradeBefore", () => {
       installRoot,
       inspected: {
         outcome: "ok",
-        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+        value: createInspection({
+          rootFile: rootFile.value,
+          pkgFile: pkgFile.value,
+          loops: loops.value,
+        }),
       },
-      pkgFile,
+      pkgFile: pkgFile.value,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -367,9 +378,9 @@ describe("createUpgradeBefore", () => {
   });
 
   it("refuses with version 1's load failure when its projection cannot be inspected", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
     const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(pkgFile.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -402,15 +413,13 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const rootFile = createRepoPath("disciplines.eslint.mjs");
+    assert(rootFile.outcome === "ok");
+    const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(pkgFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -420,15 +429,21 @@ describe("createUpgradeBefore", () => {
       installRoot,
       inspected: {
         outcome: "ok",
-        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+        value: createInspection({
+          rootFile: rootFile.value,
+          pkgFile: pkgFile.value,
+          loops: loops.value,
+        }),
       },
-      pkgFile,
+      pkgFile: pkgFile.value,
       edition: firstEdition.value,
       loops: loops.value,
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(measureVersionOne).toHaveBeenCalledOnce();
     expect(measured.projection).toEqual({
@@ -440,15 +455,13 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 with a run that binds the loop clause to its ESLint piece", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const rootFile = createRepoPath("disciplines.eslint.mjs");
+    assert(rootFile.outcome === "ok");
+    const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(pkgFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -458,15 +471,21 @@ describe("createUpgradeBefore", () => {
       installRoot,
       inspected: {
         outcome: "ok",
-        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+        value: createInspection({
+          rootFile: rootFile.value,
+          pkgFile: pkgFile.value,
+          loops: loops.value,
+        }),
       },
-      pkgFile,
+      pkgFile: pkgFile.value,
       edition: firstEdition.value,
       loops: loops.value,
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(measured.run.bindings).toEqual([
       {
@@ -485,15 +504,13 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 with a run that holds the loop check, no answered files and no changed-files base", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const rootFile = createRepoPath("disciplines.eslint.mjs");
+    assert(rootFile.outcome === "ok");
+    const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(pkgFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -503,15 +520,21 @@ describe("createUpgradeBefore", () => {
       installRoot,
       inspected: {
         outcome: "ok",
-        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+        value: createInspection({
+          rootFile: rootFile.value,
+          pkgFile: pkgFile.value,
+          loops: loops.value,
+        }),
       },
-      pkgFile,
+      pkgFile: pkgFile.value,
       edition: firstEdition.value,
       loops: loops.value,
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     const changedFiles = measured.run.readChangedFiles();
 
@@ -527,15 +550,13 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 with a run over the repository's own roots, fixtures and test file layout", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const rootFile = createRepoPath("disciplines.eslint.mjs");
+    assert(rootFile.outcome === "ok");
+    const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(pkgFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -545,15 +566,21 @@ describe("createUpgradeBefore", () => {
       installRoot,
       inspected: {
         outcome: "ok",
-        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+        value: createInspection({
+          rootFile: rootFile.value,
+          pkgFile: pkgFile.value,
+          loops: loops.value,
+        }),
       },
-      pkgFile,
+      pkgFile: pkgFile.value,
       edition: firstEdition.value,
       loops: loops.value,
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(measured.run).toEqual({
       answered: [],
@@ -575,9 +602,9 @@ describe("createUpgradeBefore", () => {
 
   it("asks the engine to map a version 1 projection's imports for the version 1 ESLint selection", async () => {
     const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
     const projection = createRepoPath("disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -618,11 +645,8 @@ describe("createUpgradeBefore", () => {
         trackedPaths: [],
         clauses: [
           {
+            ...ESLINT_LOOP,
             address: loops.value,
-            anchor: { kind: "file" },
-            pieceRoot: "/install/eslint/loop-keyword/loops",
-            settings: {},
-            clauseSettings: {},
             edition: firstEdition.value,
           },
         ],
@@ -634,24 +658,27 @@ describe("createUpgradeBefore", () => {
   });
 
   it("asks the engine to map a version 1 projection's imports over the config roots version 1 declares", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a", "packages/a/eslint.config.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, packageRoot, packageConfig] = paths.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const repoPaths = {
+      projection: "disciplines.eslint.mjs",
+      packageRoot: "packages/a",
+      packageConfig: "packages/a/eslint.config.mjs",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { projection, packageRoot, packageConfig } = repoPaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
+    const clause = { ...ESLINT_LOOP, address: loops.value, edition: firstEdition.value };
     const selected = createEslintSelection({ edition: firstEdition.value, loops: loops.value });
     const input = createUpgradeInputs({
-      read: () => ({ outcome: "ok", value: { ...selected, eslintConfigRoots: [packageRoot] } }),
-      repoRoot,
-      installRoot,
+      read: () => ({
+        outcome: "ok",
+        value: { ...selected, eslintConfigRoots: [packageRoot] },
+      }),
+      ...absolutePaths,
       projectionFile: projection,
     });
     const mapImportsToVersionTwo = vi
@@ -672,31 +699,24 @@ describe("createUpgradeBefore", () => {
     });
 
     await before.mapProjectionImports({ records: [], file: projection, text: VERSION_ONE_TEXT });
-    const [[asked]] = mapImportsToVersionTwo.mock.calls;
 
-    expect(asked.projection).toEqual({
-      repoRoot,
-      installRoot,
-      declaredConfigRoots: [packageRoot],
-      trackedPaths: [packageConfig],
-      clauses: [
-        {
-          address: loops.value,
-          anchor: { kind: "file" },
-          pieceRoot: "/install/eslint/loop-keyword/loops",
-          settings: {},
-          clauseSettings: {},
-          edition: firstEdition.value,
-        },
-      ],
-      records: [],
+    expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith({
+      file: projection,
+      text: VERSION_ONE_TEXT,
+      projection: {
+        ...absolutePaths,
+        declaredConfigRoots: [packageRoot],
+        trackedPaths: [packageConfig],
+        clauses: [clause],
+        records: [],
+      },
     });
   });
 
   it("names the ESLint runner when the engine cannot map a version 1 projection's imports", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
     const projection = createRepoPath("disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -741,15 +761,12 @@ describe("createUpgradeBefore", () => {
   });
 
   it("projects version 1's ESLint clauses with its ESLint records, and gives the writes the engine made", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: ["disciplines.eslint.mjs", "src/kept.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [projection, kept] = files.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const repoPaths = { projection: "disciplines.eslint.mjs", kept: "src/kept.ts" };
+    assert(areRepoPaths(repoPaths));
+    const { projection, kept } = repoPaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -758,7 +775,12 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: projection });
+    const input = createUpgradeInputs({
+      read,
+      repoRoot,
+      installRoot,
+      projectionFile: projection,
+    });
     const eslintCarveOut = {
       kind: "file-carve-out",
       clause: loops.value,
@@ -786,11 +808,8 @@ describe("createUpgradeBefore", () => {
       trackedPaths: [],
       clauses: [
         {
+          ...ESLINT_LOOP,
           address: loops.value,
-          anchor: { kind: "file" },
-          pieceRoot: "/install/eslint/loop-keyword/loops",
-          settings: {},
-          clauseSettings: {},
           edition: firstEdition.value,
         },
       ],
@@ -799,9 +818,9 @@ describe("createUpgradeBefore", () => {
   });
 
   it("names the ESLint runner when the engine cannot project version 1", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
     const projection = createRepoPath("disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -839,9 +858,9 @@ describe("createUpgradeBefore", () => {
   });
 
   it("projects nothing, asking the engine nothing, when version 1 runs no clause on ESLint", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
     const projection = createRepoPath("disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -868,15 +887,15 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
+    const absolutePaths = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repoRoot, installRoot } = absolutePaths;
+    const repoPaths = {
+      rootFile: "disciplines.eslint.mjs",
+      pkgFile: "packages/a/disciplines.eslint.mjs",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { rootFile, pkgFile } = repoPaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -914,35 +933,30 @@ describe("createUpgradeBefore", () => {
 
     await before.report();
 
-    const [[parsed]] = parseExceptionEntries.mock.calls;
-    const { changedSince, textInBase, renamedSince } = vi.mocked(input.check.git);
-    const observed = {
-      baseline: parsed.baseline,
-      askedGit: [changedSince.mock.calls, textInBase.mock.calls, renamedSince.mock.calls],
-    };
+    const parsedCall = parseExceptionEntries.mock.calls[0];
+    assert.isDefined(parsedCall);
+    const [parsed] = parsedCall;
 
-    expect(observed).toEqual({
-      baseline: { measured: "no", base: { state: "not-given" } },
-      askedGit: [[], [], []],
-    });
+    expect(parsed.baseline).toEqual({ measured: "no", base: { state: "not-given" } });
+    expect(input.check.git.changedSince).not.toHaveBeenCalled();
+    expect(input.check.git.textInBase).not.toHaveBeenCalled();
+    expect(input.check.git.renamedSince).not.toHaveBeenCalled();
   });
 });
 
 describe("mapClauseRuleIdsToCheckRules", () => {
   it("reads each check's rule id by the check's own clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-14#class-syntax"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, classSyntax] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const checks = [
-      ["loop-keyword#loops", loops],
-      ["authored-class-or-this#class-keyword", classSyntax],
+      ["loop-keyword#loops", loops.value],
+      ["authored-class-or-this#class-keyword", classSyntax.value],
     ] as const;
     const clauseRuleIds = [
-      { clause: classSyntax, ruleId: "hone/no-class-authoring" },
-      { clause: loops, ruleId: "hone/no-loops" },
+      { clause: classSyntax.value, ruleId: "hone/no-class-authoring" },
+      { clause: loops.value, ruleId: "hone/no-loops" },
     ];
 
     const rules = mapClauseRuleIdsToCheckRules({ checks, clauseRuleIds });
@@ -957,14 +971,12 @@ describe("mapClauseRuleIdsToCheckRules", () => {
   });
 
   it("refuses a check whose clause the projection names no rule for", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-14#class-syntax"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, classSyntax] = addresses.value;
-    const checks = [["loop-keyword#loops", loops]] as const;
-    const clauseRuleIds = [{ clause: classSyntax, ruleId: "hone/no-class-authoring" }];
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const checks = [["loop-keyword#loops", loops.value]] as const;
+    const clauseRuleIds = [{ clause: classSyntax.value, ruleId: "hone/no-class-authoring" }];
 
     const rules = mapClauseRuleIdsToCheckRules({ checks, clauseRuleIds });
 

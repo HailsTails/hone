@@ -4,7 +4,6 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ProjectedFile, ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { FileRemovalPort } from "../ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -121,12 +120,10 @@ describe("applyProjectionEntries", () => {
   it("keeps the previous projection when a replacement cannot be written", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone.eslint.ts", FILE_PATH] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [staleFile, projectedFile] = paths.value;
+    const staleFile = createRepoPath("hone.eslint.ts");
+    assert(staleFile.outcome === "ok");
+    const projectedFile = createRepoPath(FILE_PATH);
+    assert(projectedFile.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const fileText = {
       ...fileTextAbsent(),
@@ -142,8 +139,8 @@ describe("applyProjectionEntries", () => {
       path: POSIX_PATH,
       repoRoot: repo.value,
       files: [
-        { kind: "remove", file: staleFile },
-        { ...FILE, file: projectedFile },
+        { kind: "remove", file: staleFile.value },
+        { ...FILE, file: projectedFile.value },
       ],
     });
 

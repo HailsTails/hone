@@ -5,7 +5,6 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createEslintRepository } from "./eslint-repository.ts";
 
@@ -256,12 +255,10 @@ describe("createEslintRepository, projection files", () => {
   it("reads each asked projection under the repository root and gives its state keyed by its path", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: [SLICE, ROOT_PROJECTION] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [slice, rootProjection] = paths.value;
+    const slice = createRepoPath(SLICE);
+    assert(slice.outcome === "ok");
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: "export default [];\n" });
     const repository = createEslintRepository({
       settingsFile: SETTINGS_FILE,
@@ -271,7 +268,9 @@ describe("createEslintRepository, projection files", () => {
       repoRoot: repoRoot.value,
     });
 
-    const current = repository.projectionFiles.currentOf({ files: [rootProjection, slice] });
+    const current = repository.projectionFiles.currentOf({
+      files: [rootProjection.value, slice.value],
+    });
 
     expect(current).toEqual({
       outcome: "ok",
@@ -420,12 +419,10 @@ describe("createEslintRepository, projection files", () => {
   it("reads the projection and a suppressions file at their Windows forms under the repository root", () => {
     const repoRoot = createAbsoluteRoot("C:\\repo");
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/eslint-suppressions.json", ROOT_PROJECTION] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [eslintSuppressions, rootProjection] = paths.value;
+    const eslintSuppressions = createRepoPath("src/eslint-suppressions.json");
+    assert(eslintSuppressions.outcome === "ok");
+    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    assert(rootProjection.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: "{}" });
     const repository = createEslintRepository({
       settingsFile: SETTINGS_FILE,
@@ -435,9 +432,9 @@ describe("createEslintRepository, projection files", () => {
       repoRoot: repoRoot.value,
     });
 
-    repository.projectionFiles.currentOf({ files: [rootProjection] });
+    repository.projectionFiles.currentOf({ files: [rootProjection.value] });
 
-    repository.suppressionsAt({ location: eslintSuppressions });
+    repository.suppressionsAt({ location: eslintSuppressions.value });
 
     expect(fileText.read.mock.calls).toEqual([
       [{ path: "C:\\repo\\disciplines.eslint.mjs" }],

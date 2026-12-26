@@ -14,7 +14,6 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { RunNamedConfiguration } from "../../engines/protocol/checks/load-named-configuration-run.ts";
 import { createVersionOneEslintMeasurement } from "./version-one-eslint-measurement.ts";
 
@@ -38,13 +37,6 @@ const WALKER_BINDING = {
   settings: { module: "named-check.ts" },
   settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
-
-const MEASURED_PATHS = [
-  "src/a.ts",
-  "disciplines.eslint.mjs",
-  "packages/a/disciplines.eslint.mjs",
-  "packages/b",
-] as const;
 
 const REPO_ROOT = "/repo";
 
@@ -105,23 +97,31 @@ const createEslintRun = (paths: {
 
 describe("createVersionOneEslintMeasurement", () => {
   it("runs ESLint's bindings under the version 1 projection's names and gives back the measurement", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
-    const paths = { source, projectionFile, packageProjection, unappliedSlice };
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const unappliedSlice = createRepoPath("packages/b");
+    assert(unappliedSlice.outcome === "ok");
+    const paths = {
+      source: source.value,
+      projectionFile: projectionFile.value,
+      packageProjection: packageProjection.value,
+      unappliedSlice: unappliedSlice.value,
+    };
     const run = createRun({
       edition: firstEdition.value,
       source: paths.source,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
     const eslintRun = createEslintRun(paths);
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -157,23 +157,31 @@ describe("createVersionOneEslintMeasurement", () => {
   });
 
   it("gives back the ESLint runner's load failure", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
-    const paths = { source, projectionFile, packageProjection, unappliedSlice };
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const unappliedSlice = createRepoPath("packages/b");
+    assert(unappliedSlice.outcome === "ok");
+    const paths = {
+      source: source.value,
+      projectionFile: projectionFile.value,
+      packageProjection: packageProjection.value,
+      unappliedSlice: unappliedSlice.value,
+    };
     const run = createRun({
       edition: firstEdition.value,
       source: paths.source,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({
@@ -191,23 +199,31 @@ describe("createVersionOneEslintMeasurement", () => {
   });
 
   it("loads the ESLint runner once for every measurement it makes", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
-    const paths = { source, projectionFile, packageProjection, unappliedSlice };
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const unappliedSlice = createRepoPath("packages/b");
+    assert(unappliedSlice.outcome === "ok");
+    const paths = {
+      source: source.value,
+      projectionFile: projectionFile.value,
+      packageProjection: packageProjection.value,
+      unappliedSlice: unappliedSlice.value,
+    };
     const run = createRun({
       edition: firstEdition.value,
       source: paths.source,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
     const projection = createProjection(paths);
     const eslintRun = createEslintRun(paths);

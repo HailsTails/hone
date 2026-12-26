@@ -118,36 +118,52 @@ export const runOxlintProcess = (
     : createToolFailure({ detail: "Oxlint did not measure the requested files and rules" });
 };
 
-export const mapDiagnosticsToSites = (request: {
+type OxlintSource = { readonly fileName: string; readonly source: string };
+
+type DiagnosticsRequest<Source extends OxlintSource> = {
   readonly diagnostics: readonly Diagnostic[];
   readonly files: readonly string[];
-  readonly sources: readonly { readonly fileName: string; readonly source: string }[];
+  readonly sources: readonly Source[];
   readonly rules: readonly string[];
-}): Result<readonly OxlintSite[], RunnerFailure> => {
+};
+
+export const mapDiagnosticsToSites = (
+  request: DiagnosticsRequest<OxlintSource>,
+): Result<readonly OxlintSite[], RunnerFailure> =>
+  mapDiagnosticSites({ ...request, mapSite: (site) => site });
+
+export const mapDiagnosticSites = <Source extends OxlintSource, Site>(
+  request: DiagnosticsRequest<Source> & {
+    readonly mapSite: (site: OxlintSite, source: Source) => Site;
+  },
+): Result<readonly Site[], RunnerFailure> => {
   const sources = new Map(
     request.sources.map((source, index) => [request.files[index], { source, index }]),
   );
   return gatheredOutcomes({
-    outcomes: request.diagnostics.map(
-      (diagnostic): Result<readonly OxlintSite[], RunnerFailure> => {
-        const indexed = sources.get(createSlashedPath([diagnostic.filename]));
-        const rule = request.rules.find((name) => diagnostic.code === name.replace("/", "(") + ")");
-        const span = diagnostic.labels[0]?.span;
-        if (rule === undefined || indexed === undefined || span === undefined) {
-          return createToolFailure({
-            detail: `${indexed?.source.fileName ?? diagnostic.filename}: ${diagnostic.message}`,
-          });
-        }
-        const { source, index } = indexed;
-        const bytes = Buffer.from(source.source);
-        const prefix = bytes.subarray(0, span.offset).toString();
-        const spanText = bytes.subarray(span.offset, span.offset + span.length).toString();
-        const linePrefix = mapSourceToLines(prefix).at(-1) ?? "";
-        return {
-          outcome: "ok",
-          value: [{ rule, index, line: span.line, column: linePrefix.length + 1, spanText }],
-        };
-      },
-    ),
+    outcomes: request.diagnostics.map((diagnostic): Result<readonly Site[], RunnerFailure> => {
+      const indexed = sources.get(createSlashedPath([diagnostic.filename]));
+      const rule = request.rules.find((name) => diagnostic.code === name.replace("/", "(") + ")");
+      const span = diagnostic.labels[0]?.span;
+      if (rule === undefined || indexed === undefined || span === undefined) {
+        return createToolFailure({
+          detail: `${indexed?.source.fileName ?? diagnostic.filename}: ${diagnostic.message}`,
+        });
+      }
+      const { source, index } = indexed;
+      const bytes = Buffer.from(source.source);
+      const prefix = bytes.subarray(0, span.offset).toString();
+      const spanText = bytes.subarray(span.offset, span.offset + span.length).toString();
+      const linePrefix = mapSourceToLines(prefix).at(-1) ?? "";
+      return {
+        outcome: "ok",
+        value: [
+          request.mapSite(
+            { rule, index, line: span.line, column: linePrefix.length + 1, spanText },
+            source,
+          ),
+        ],
+      };
+    }),
   });
 };

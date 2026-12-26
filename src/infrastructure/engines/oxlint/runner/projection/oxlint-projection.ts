@@ -163,11 +163,12 @@ const createUnjudgedOverrides = (request: {
       return { id: entry.rule.id, patterns };
     })
     .filter(({ patterns }) => patterns.length > 0);
-  return [...Map.groupBy(unjudged, ({ patterns }) => patterns.join("\n")).values()].map(
-    (rules) => ({
-      files: rules[0].patterns,
-      rules: Object.fromEntries(rules.map(({ id }) => [id, "off"] as const)),
-    }),
+  return [...Map.groupBy(unjudged, ({ patterns }) => patterns.join("\n")).values()].flatMap(
+    (rules) =>
+      rules.slice(0, 1).map(({ patterns }) => ({
+        files: patterns,
+        rules: Object.fromEntries(rules.map(({ id }) => [id, "off"] as const)),
+      })),
   );
 };
 

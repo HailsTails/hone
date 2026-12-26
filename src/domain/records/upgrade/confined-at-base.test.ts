@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createMemberClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import { mapBaseSelectionToConfined, mapConfinedToPackages } from "./confined-at-base.ts";
 
 describe("mapBaseSelectionToConfined", () => {
@@ -77,12 +76,10 @@ describe("mapBaseSelectionToConfined", () => {
   });
 
   it("confines no package when the base's selection holds a clause the head removed and no settings", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-99#removed"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, removed] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const removed = createClauseAddress("CD-99#removed");
+    assert(removed.outcome === "ok");
 
     const confined = mapBaseSelectionToConfined({
       selection: {
@@ -92,8 +89,8 @@ describe("mapBaseSelectionToConfined", () => {
           ruleSets: [],
           clauses: createMemberClauseIndex({
             members: [
-              { clause: loops, choice: { state: "run", mechanism: "walker" } },
-              { clause: removed, choice: { state: "run", mechanism: "walker" } },
+              { clause: loops.value, choice: { state: "run", mechanism: "walker" } },
+              { clause: removed.value, choice: { state: "run", mechanism: "walker" } },
             ],
           }),
           exclude: [],

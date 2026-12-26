@@ -16,10 +16,10 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   carriedLine,
   mapRecordNoteToLine,
@@ -783,20 +783,15 @@ describe("refusedLines", () => {
   });
 
   it("prints a misplaced record by the file it belongs in", () => {
-    const paths = everyOk({
-      entries: [
-        AUTHORISED_FILE,
-        "hone-records/authorised-locations/date-used-directly.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [authorisedFile, belongsIn] = paths.value;
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const belongsIn = createRepoPath("hone-records/authorised-locations/date-used-directly.json");
+    assert(belongsIn.outcome === "ok");
 
     const lines = refusedLines({
       refused: {
-        place: { file: authorisedFile, index: 2 },
-        refusals: [{ kind: "misplaced", belongsIn }],
+        place: { file: authorisedFile.value, index: 2 },
+        refusals: [{ kind: "misplaced", belongsIn: belongsIn.value }],
       },
     });
 
@@ -806,17 +801,15 @@ describe("refusedLines", () => {
   });
 
   it("prints a name that names no records file, with the folder it was found in", () => {
-    const paths = everyOk({
-      entries: [AUTHORISED_FILE, "hone-records/authorised-locations"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [authorisedFile, folder] = paths.value;
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const folder = createRepoPath("hone-records/authorised-locations");
+    assert(folder.outcome === "ok");
 
     const lines = refusedLines({
       refused: {
-        place: { file: authorisedFile, index: 2 },
-        refusals: [{ kind: "not-a-records-name", folder, name: "../x" }],
+        place: { file: authorisedFile.value, index: 2 },
+        refusals: [{ kind: "not-a-records-name", folder: folder.value, name: "../x" }],
       },
     });
 
@@ -826,17 +819,15 @@ describe("refusedLines", () => {
   });
 
   it("prints a record held at a path git saw moved, by the path to repoint it to", () => {
-    const paths = everyOk({
-      entries: [AUTHORISED_FILE, "src/cart/cart.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [authorisedFile, movedTo] = paths.value;
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const movedTo = createRepoPath("src/cart/cart.ts");
+    assert(movedTo.outcome === "ok");
 
     const lines = refusedLines({
       refused: {
-        place: { file: authorisedFile, index: 2 },
-        refusals: [{ kind: "held-at-moved-path", movedTo }],
+        place: { file: authorisedFile.value, index: 2 },
+        refusals: [{ kind: "held-at-moved-path", movedTo: movedTo.value }],
       },
     });
 
@@ -944,12 +935,9 @@ describe("mapRecordNoteToLine", () => {
   );
 
   it("names a debt that records no count by its place, its symptom and its file, and the command that writes one", () => {
-    const paths = everyOk({
-      entries: [DEBT_FILE, "src/adapters/stripe-webhook.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtFile, webhookFile] = paths.value;
+    const paths = { debtFile: DEBT_FILE, webhookFile: "src/adapters/stripe-webhook.ts" };
+    assert(areRepoPaths(paths));
+    const { debtFile, webhookFile } = paths;
     const debt: Debt = {
       kind: "debt",
       symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },

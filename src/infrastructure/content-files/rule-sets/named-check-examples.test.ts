@@ -3,7 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createNamedCheckExamplesRepository } from "./named-check-examples.ts";
 
 const INSTALL_ROOT = "/install";
@@ -236,12 +235,10 @@ describe("createNamedCheckExamplesRepository", () => {
   });
 
   it("reads a team's check from the engines folder under its rule set root", () => {
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, "/repo/acme"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, acme] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const acme = createAbsoluteRoot("/repo/acme");
+    assert(acme.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi
@@ -269,8 +266,8 @@ describe("createNamedCheckExamplesRepository", () => {
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
     examples.read({
-      installRoot: installRoot,
-      ruleSetRoot: acme,
+      installRoot: installRoot.value,
+      ruleSetRoot: acme.value,
       check: "scratch-file#scratch-files",
       engine: "walker",
     });

@@ -253,6 +253,21 @@ const mapLooselyTypedToChecks = (request: {
     });
 };
 
+const mapReportedDisables = (
+  sources: readonly ScopeSource[],
+  observed: Extract<ConfiguredOxlintResult, { readonly state: "included" }>,
+) => {
+  const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
+  const disables: { file: RepoPath; line: number; text: string }[] = [];
+  const unrequested: string[] = [];
+  observed.disables.forEach(({ fileName, line, text }) => {
+    const file = byFileName.get(fileName);
+    if (file === undefined) unrequested.push(fileName);
+    else disables.push({ file, line, text });
+  });
+  return { disables, unrequested };
+};
+
 const mapScopeObservations = (
   request: ScopeRequest & {
     readonly sources: readonly ScopeSource[];
@@ -265,14 +280,7 @@ const mapScopeObservations = (
   },
 ): Result<ScopeObservation, RunnerFailure> => {
   const { scope, rules, sources, observed, typed, reachedRules } = request;
-  const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
-  const disables: { file: RepoPath; line: number; text: string }[] = [];
-  const unrequested: string[] = [];
-  observed.disables.forEach(({ fileName, line, text }) => {
-    const file = byFileName.get(fileName);
-    if (file === undefined) unrequested.push(fileName);
-    else disables.push({ file, line, text });
-  });
+  const { disables, unrequested } = mapReportedDisables(sources, observed);
   if (unrequested.length > 0) {
     return {
       outcome: "failed",
@@ -288,10 +296,16 @@ const mapScopeObservations = (
     unread: new Set(typed.unread),
     looselyTyped: typed.looselyTyped,
   });
-  const sites = [
-    ...observed.sites.map((site) => ({ ...site, file: sources[site.index].file })),
-    ...typed.sites,
-  ];
+  const reported = observed.sites.flatMap((site) => {
+    const source = sources[site.index];
+    return source === undefined ? [] : [{ ...site, file: source.file }];
+  });
+  if (reported.length !== observed.sites.length)
+    return {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Oxlint reported a finding in an unrequested file" },
+    };
+  const sites = [...reported, ...typed.sites];
   return {
     outcome: "ok",
     value: {

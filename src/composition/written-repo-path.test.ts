@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { createWrittenRepoPath, createWrittenRepoPathsRefused } from "./written-repo-path.ts";
+import { createWrittenRepoPath, createWrittenRepoPaths } from "./written-repo-path.ts";
 
 it("gives the repository path of the text it is handed", () => {
   const path = createWrittenRepoPath("config/hone.config.json");
@@ -8,10 +8,18 @@ it("gives the repository path of the text it is handed", () => {
   expect(path).toEqual({ outcome: "ok", value: "config/hone.config.json" });
 });
 
-it("refuses as an unexpected error naming the text it is handed that is not a repository path", () => {
+it("preserves each named tool path", () => {
+  const files = { settings: "hone.config.json", records: "hone-records" };
+
+  const paths = createWrittenRepoPaths(files);
+
+  expect(paths).toEqual({ outcome: "ok", value: files });
+});
+
+it("reports the invalid tool path in a group of repository paths", () => {
   const texts = { settings: "hone.config.json", outside: "/repo/records" };
 
-  const refused = createWrittenRepoPathsRefused({ texts });
+  const refused = createWrittenRepoPaths(texts);
 
   expect(refused).toEqual({
     outcome: "failed",

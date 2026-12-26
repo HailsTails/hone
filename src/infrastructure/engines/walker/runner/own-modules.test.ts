@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { createModuleOriginReader } from "./own-modules.ts";
@@ -286,12 +287,12 @@ describe("createModuleOriginReader", () => {
   ])(
     "lists the governing config's files for a bare specifier only in $name",
     async ({ texts, listed }) => {
-      const paths = everyOk({
-        entries: ["tsconfig.json", "tsconfig.base.json", "src/a.test.ts"] as const,
-        resolve: (text) => createRepoPath(text),
-      });
-      assert(paths.outcome === "ok");
-      const [tsconfigPath, basePath, aTest] = paths.value;
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const basePath = createRepoPath("tsconfig.base.json");
+      assert(basePath.outcome === "ok");
+      const aTest = createRepoPath("src/a.test.ts");
+      assert(aTest.outcome === "ok");
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -304,7 +305,7 @@ describe("createModuleOriginReader", () => {
         .mockReturnValue(["/repo/src/a.test.ts"]);
       const readModuleOrigin = createModuleOriginReader({
         repository: {
-          files: [tsconfigPath, basePath],
+          files: [tsconfigPath.value, basePath.value],
           readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
           disk: textsDisk({ root: "/repo", texts }),
           testFiles: DEFAULT_TEST_FILES,
@@ -316,7 +317,7 @@ describe("createModuleOriginReader", () => {
         },
       });
 
-      const origin = readModuleOrigin({ file: aTest, specifier: "vitest" });
+      const origin = readModuleOrigin({ file: aTest.value, specifier: "vitest" });
 
       expect({ origin, listed: readDirectory.mock.calls.length }).toEqual({
         origin: "outside",
@@ -326,12 +327,10 @@ describe("createModuleOriginReader", () => {
   );
 
   it("reads no tsconfig for a test file whose specifiers are all relative", async () => {
-    const paths = everyOk({
-      entries: ["tsconfig.json", "src/a.test.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigPath, aTest] = paths.value;
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -346,7 +345,7 @@ describe("createModuleOriginReader", () => {
       .mockReturnValue({ outcome: "ok", value: tsconfigText });
     const readModuleOrigin = createModuleOriginReader({
       repository: {
-        files: [tsconfigPath],
+        files: [tsconfigPath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: { ...disk, readText },
         testFiles: DEFAULT_TEST_FILES,
@@ -355,18 +354,16 @@ describe("createModuleOriginReader", () => {
       syntaxApi: loaded.value.syntaxApi,
     });
 
-    const origin = readModuleOrigin({ file: aTest, specifier: "./paths.ts" });
+    const origin = readModuleOrigin({ file: aTest.value, specifier: "./paths.ts" });
 
     expect({ origin, read: readText.mock.calls }).toEqual({ origin: "own", read: [] });
   });
 
   it("places an alias whose target is outside the repository as outside", async () => {
-    const paths = everyOk({
-      entries: ["tsconfig.json", "src/a.test.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigPath, aTest] = paths.value;
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -384,7 +381,7 @@ describe("createModuleOriginReader", () => {
     });
     const readModuleOrigin = createModuleOriginReader({
       repository: {
-        files: [tsconfigPath],
+        files: [tsconfigPath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: { ...work, root: "/work/repo" },
         testFiles: DEFAULT_TEST_FILES,
@@ -399,24 +396,21 @@ describe("createModuleOriginReader", () => {
       },
     });
 
-    const read = readModuleOrigin({ file: aTest, specifier: "shared" });
+    const read = readModuleOrigin({ file: aTest.value, specifier: "shared" });
 
     expect(read).toBe("outside");
   });
 
   it("places the same alias by the tsconfig.json that governs each test file", async () => {
-    const paths = everyOk({
-      entries: [
-        "web/tsconfig.json",
-        "web/own.ts",
-        "api/tsconfig.json",
-        "web/a.test.ts",
-        "api/a.test.ts",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [webTsconfig, webOwn, apiTsconfig, webTest, apiTest] = paths.value;
+    const paths = {
+      webTsconfig: "web/tsconfig.json",
+      webOwn: "web/own.ts",
+      apiTsconfig: "api/tsconfig.json",
+      webTest: "web/a.test.ts",
+      apiTest: "api/a.test.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { webTsconfig, webOwn, apiTsconfig, webTest, apiTest } = paths;
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -457,18 +451,16 @@ describe("createModuleOriginReader", () => {
   });
 
   it("reads each tsconfig.json once for every test file it governs", async () => {
-    const paths = everyOk({
-      entries: [
-        "tsconfig.json",
-        "src/paths.ts",
-        "src/a.test.ts",
-        "src/b.test.ts",
-        "src/c.test.ts",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigPath, srcPaths, aTest, bTest, cTest] = paths.value;
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const srcPaths = createRepoPath("src/paths.ts");
+    assert(srcPaths.outcome === "ok");
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
+    const bTest = createRepoPath("src/b.test.ts");
+    assert(bTest.outcome === "ok");
+    const cTest = createRepoPath("src/c.test.ts");
+    assert(cTest.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -492,7 +484,7 @@ describe("createModuleOriginReader", () => {
       .mockReturnValue({ outcome: "failed", error: { detail: "not read in this test" } });
     const readModuleOrigin = createModuleOriginReader({
       repository: {
-        files: [tsconfigPath, srcPaths],
+        files: [tsconfigPath.value, srcPaths.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: { ...disk, readText },
         testFiles: DEFAULT_TEST_FILES,
@@ -507,27 +499,25 @@ describe("createModuleOriginReader", () => {
       },
     });
 
-    const first = readModuleOrigin({ file: aTest, specifier: "@/paths" });
-    const again = readModuleOrigin({ file: bTest, specifier: "@/paths" });
-    const missing = readModuleOrigin({ file: cTest, specifier: "@/other" });
+    const first = readModuleOrigin({ file: aTest.value, specifier: "@/paths" });
+    const again = readModuleOrigin({ file: bTest.value, specifier: "@/paths" });
+    const missing = readModuleOrigin({ file: cTest.value, specifier: "@/other" });
 
     expect({ first, again, missing }).toEqual({ first: "own", again: "own", missing: "outside" });
     expect(readText.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
   });
 
   it("reads an alias from the referenced config that holds the test file, as in a Vite solution", async () => {
-    const paths = everyOk({
-      entries: [
-        "tsconfig.json",
-        "tsconfig.app.json",
-        "src/paths.ts",
-        "src/a.test.ts",
-        "e2e/a.test.ts",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigPath, tsconfigApp, srcPaths, aTest, e2eATest] = paths.value;
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const srcPaths = createRepoPath("src/paths.ts");
+    assert(srcPaths.outcome === "ok");
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
+    const e2eATest = createRepoPath("e2e/a.test.ts");
+    assert(e2eATest.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -541,7 +531,7 @@ describe("createModuleOriginReader", () => {
       .mockReturnValueOnce(["/repo/src/a.test.ts", "/repo/src/paths.ts"]);
     const readModuleOrigin = createModuleOriginReader({
       repository: {
-        files: [tsconfigPath, tsconfigApp, srcPaths],
+        files: [tsconfigPath.value, tsconfigApp.value, srcPaths.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
@@ -558,9 +548,9 @@ describe("createModuleOriginReader", () => {
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
     });
 
-    const inside = readModuleOrigin({ file: aTest, specifier: "@/paths" });
+    const inside = readModuleOrigin({ file: aTest.value, specifier: "@/paths" });
 
-    const outside = readModuleOrigin({ file: e2eATest, specifier: "@/paths" });
+    const outside = readModuleOrigin({ file: e2eATest.value, specifier: "@/paths" });
 
     expect({ inside, outside }).toEqual({ inside: "own", outside: "outside" });
   });

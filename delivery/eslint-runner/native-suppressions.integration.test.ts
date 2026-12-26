@@ -8,10 +8,10 @@ import type { AbsolutePath } from "../../src/domain/repository/absolute-path-typ
 import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-files.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import {
@@ -255,26 +255,24 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-default`);
-    const paths = everyOk({
-      entries: ["supp/a.ts", "eslint-suppressions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [hitFile, suppressionsFile] = paths.value;
+    const hitFile = createRepoPath("supp/a.ts");
+    assert(hitFile.outcome === "ok");
+    const suppressionsFile = createRepoPath("eslint-suppressions.json");
+    assert(suppressionsFile.outcome === "ok");
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
       ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
       files: [
-        writeSuppressions({ repository, location: suppressionsFile, file: hitFile }),
-        fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
+        writeSuppressions({ repository, location: suppressionsFile.value, file: hitFile.value }),
+        fileText.write({ path: `${repository}/${hitFile.value}`, text: ONE_CLASS }),
       ],
     };
 
     const repositoryRun = await setup.runner.run({
       ...MJS_RUN,
       repoRoot: repository,
-      files: [hitFile],
-      trackedPaths: [suppressionsFile, hitFile],
+      files: [hitFile.value],
+      trackedPaths: [suppressionsFile.value, hitFile.value],
       bindings: createBindings(edition.value),
     });
 
@@ -284,9 +282,11 @@ describe.each([
         outcome: "ok",
         value: {
           ...NO_FINDINGS,
-          hits: [createClassHit({ file: hitFile })],
-          measured: [createMeasured({ file: hitFile })],
-          nativeExceptions: [createSuppressionEntry({ file: hitFile, location: suppressionsFile })],
+          hits: [createClassHit({ file: hitFile.value })],
+          measured: [createMeasured({ file: hitFile.value })],
+          nativeExceptions: [
+            createSuppressionEntry({ file: hitFile.value, location: suppressionsFile.value }),
+          ],
         },
       },
     });
@@ -300,18 +300,15 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-scripted`);
-    const paths = everyOk({
-      entries: [
-        "supp/b.ts",
-        "supp/clean.ts",
-        "package.json",
-        "supp/listed.json",
-        "supp/dormant.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [hitFile, cleanFile, packageFile, listedFile, dormantFile] = paths.value;
+    const paths = {
+      hitFile: "supp/b.ts",
+      cleanFile: "supp/clean.ts",
+      packageFile: "package.json",
+      listedFile: "supp/listed.json",
+      dormantFile: "supp/dormant.json",
+    };
+    assert(areRepoPaths(paths));
+    const { hitFile, cleanFile, packageFile, listedFile, dormantFile } = paths;
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
       ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
@@ -360,12 +357,10 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-nested`);
-    const paths = everyOk({
-      entries: ["packages/a/src/n.ts", "packages/a/eslint-suppressions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [hitFile, suppressionsFile] = paths.value;
+    const hitFile = createRepoPath("packages/a/src/n.ts");
+    assert(hitFile.outcome === "ok");
+    const suppressionsFile = createRepoPath("packages/a/eslint-suppressions.json");
+    assert(suppressionsFile.outcome === "ok");
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
       ...writeRepository({
@@ -376,18 +371,18 @@ describe.each([
       files: [
         writeSuppressions({
           repository,
-          location: suppressionsFile,
+          location: suppressionsFile.value,
           file: "src/n.ts",
         }),
-        fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
+        fileText.write({ path: `${repository}/${hitFile.value}`, text: ONE_CLASS }),
       ],
     };
 
     const repositoryRun = await setup.runner.run({
       ...MJS_RUN,
       repoRoot: repository,
-      files: [hitFile],
-      trackedPaths: [suppressionsFile, hitFile],
+      files: [hitFile.value],
+      trackedPaths: [suppressionsFile.value, hitFile.value],
       bindings: createBindings(edition.value),
     });
 
@@ -397,12 +392,12 @@ describe.each([
         outcome: "ok",
         value: {
           ...NO_FINDINGS,
-          hits: [createClassHit({ file: hitFile })],
-          measured: [createMeasured({ file: hitFile })],
+          hits: [createClassHit({ file: hitFile.value })],
+          measured: [createMeasured({ file: hitFile.value })],
           nativeExceptions: [
             createSuppressionEntry({
-              file: hitFile,
-              location: suppressionsFile,
+              file: hitFile.value,
+              location: suppressionsFile.value,
             }),
           ],
         },
@@ -418,12 +413,10 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-command-line-options`);
-    const paths = everyOk({
-      entries: ["src/plain.ts", "package.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [plainFile, packageFile] = paths.value;
+    const plainFile = createRepoPath("src/plain.ts");
+    assert(plainFile.outcome === "ok");
+    const packageFile = createRepoPath("package.json");
+    assert(packageFile.outcome === "ok");
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
       ...writeRepository({ repository, folder: "src", declarationText: setup.declarationText }),
@@ -432,15 +425,15 @@ describe.each([
           path: `${repository}/package.json`,
           text: `{"name":"consumer","scripts":{"lint":"eslint --rule 'hone/authored-class-or-this#class-keyword: off' --ignore-pattern 'dormant/**' -c alt.config.mjs src","lint:suppress":"eslint --suppress-all --suppress-rule hone/authored-class-or-this#class-keyword src","lint:extended":"eslint --rule 'hone/authored-class-or-this#class-keyword-x: off' src","lint:resolved":"eslint -c eslint.config.mjs --ignore-pattern 'gen/**' src","lint:hidden":"eslint --ignore-pattern 'src/**' ."}}`,
         }),
-        fileText.write({ path: `${repository}/${plainFile}`, text: PLAIN }),
+        fileText.write({ path: `${repository}/${plainFile.value}`, text: PLAIN }),
       ],
     };
 
     const repositoryRun = await setup.runner.run({
       ...MJS_RUN,
       repoRoot: repository,
-      files: [plainFile],
-      trackedPaths: [packageFile, plainFile],
+      files: [plainFile.value],
+      trackedPaths: [packageFile.value, plainFile.value],
       bindings: createBindings(edition.value),
     });
 
@@ -451,7 +444,7 @@ describe.each([
         value: {
           ...NO_FINDINGS,
           hits: [],
-          measured: [createMeasured({ file: plainFile })],
+          measured: [createMeasured({ file: plainFile.value })],
           nativeExceptions: [
             createScriptOption({
               script: "lint",

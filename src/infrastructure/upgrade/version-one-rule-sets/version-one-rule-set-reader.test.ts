@@ -10,7 +10,6 @@ import { createDisciplineId } from "../../../domain/rule-set/create-discipline-i
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { ClauseId, DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import {
   readDisciplineFile,
@@ -606,16 +605,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: PIECE_TEXT,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -639,9 +639,10 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const clause = {
       clause: "class-syntax",
       settings: { module: "class-syntax.ts" },
@@ -652,8 +653,8 @@ describe("readPieceFile", () => {
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","2"]}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -699,16 +700,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -722,16 +724,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"edition":{"default":"1"}}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -750,9 +753,10 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [root, installRoot] = roots.value;
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const secondEditionDiscipline: DisciplineFile = {
@@ -784,8 +788,8 @@ describe("readPieceFile", () => {
     const piece = readPieceFile({
       fileText: fileTextReading({ text: PIECE_TEXT }),
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: root,
-      installRoot,
+      ruleSetRoot: root.value,
+      installRoot: installRoot.value,
       mechanism: WALKER,
       discipline: secondEditionDiscipline,
     });
@@ -806,16 +810,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"not-adopted","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -833,17 +838,18 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const clause = { clause: "class-syntax", settings: { anything: [1, "two"] } };
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"anything":[1,"two"]}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -860,9 +866,10 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const clauseSettings = {
       convention: { default: "camelCase", choices: ["camelCase", "snake_case"] },
       confinedPackages: { default: [] },
@@ -877,8 +884,8 @@ describe("readPieceFile", () => {
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase","snake_case"]},"confinedPackages":{"default":[]}}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -943,16 +950,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text,
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -966,16 +974,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -994,16 +1003,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [root, installRoot] = roots.value;
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText = fileTextReading({ text: PIECE_TEXT });
 
     readPieceFile({
       fileText,
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: root,
-      installRoot,
+      ruleSetRoot: root.value,
+      installRoot: installRoot.value,
       mechanism: WALKER,
       discipline: createLoadedDiscipline({ cd14: cd14.value, classSyntax: classSyntax.value }),
     });
@@ -1018,15 +1028,16 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [root, installRoot] = roots.value;
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const pieceRead = readPieceFile({
       fileText: unreadableFileText(),
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: root,
-      installRoot,
+      ruleSetRoot: root.value,
+      installRoot: installRoot.value,
       mechanism: WALKER,
       discipline: createLoadedDiscipline({ cd14: cd14.value, classSyntax: classSyntax.value }),
     });
@@ -1042,16 +1053,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14"}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -1072,16 +1084,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":3,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -1095,16 +1108,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-15","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -1122,16 +1136,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"eslint","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -1149,16 +1164,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"no-such-clause","settings":{}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({
@@ -1176,16 +1192,17 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
+    const ruleSetRoot = createAbsoluteRoot(ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
 
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}},{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-      ruleSetRoot,
-      installRoot,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(piece).toEqual({

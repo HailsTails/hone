@@ -2,6 +2,7 @@ import { assert, expect, it } from "vitest";
 
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import type { ImportForm } from "../../../../domain/runner/written-import-types.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createResolvedModuleReader } from "./import-targets.ts";
@@ -141,12 +142,9 @@ it.each<{
 ])(
   "resolves a $form site in an ES module and a CommonJS package by its own mode",
   ({ form, inModule, inCommonJs }) => {
-    const paths = everyOk({
-      entries: ["src/domain/order.js", "tsconfig.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [order, tsconfig] = paths.value;
+    const paths = { order: "src/domain/order.js", tsconfig: "tsconfig.json" };
+    assert(areRepoPaths(paths));
+    const { order, tsconfig } = paths;
     const repository: Omit<WalkerRepository, "disk"> = {
       files: [order, tsconfig],
       readPresence: () => "present",

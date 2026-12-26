@@ -5,7 +5,6 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readShippedCatalogue } from "./shipped-catalogue.ts";
 
@@ -160,12 +159,10 @@ describe("readShippedCatalogue", () => {
   });
 
   it("fails with the load failure when the install's rule items cannot be listed", () => {
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, "/install/rules"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, rules] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const rules = createAbsoluteRoot("/install/rules");
+    assert(rules.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -179,7 +176,7 @@ describe("readShippedCatalogue", () => {
         outcome: "failed",
         error: {
           kind: "directory-unreadable",
-          path: rules,
+          path: rules.value,
           detail: "EACCES",
         },
       }),
@@ -190,7 +187,7 @@ describe("readShippedCatalogue", () => {
       fileText,
       directory,
       path: PATH,
-      installRoot: installRoot,
+      installRoot: installRoot.value,
     });
 
     expect(shippedCatalogue).toEqual({

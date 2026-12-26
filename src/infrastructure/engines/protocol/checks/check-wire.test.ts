@@ -8,6 +8,22 @@ import { UNREADABLE_SCRIPT_FORMS } from "../../../../domain/runner/runner-result
 import { checkHitSchema, checkNativeExceptionSchema } from "./check-wire.ts";
 
 describe("named runner messages", () => {
+  it.each(["remedy", "specifics", "alsoWrittenIn"])(
+    "omits an explicitly undefined %s from a finding",
+    (field) => {
+      const finding = {
+        check: "rebinding#test-body",
+        file: "src/a.test.ts",
+        anchor: { line: 1, column: 0 },
+        snippet: "let value = 1",
+      };
+
+      const parsed = checkHitSchema.safeParse({ ...finding, [field]: undefined });
+
+      expect(parsed).toStrictEqual({ success: true, data: finding });
+    },
+  );
+
   it("holds a finding by check and file", () => {
     const finding = {
       check: "rebinding#test-body",

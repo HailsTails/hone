@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { CommandOutcome } from "./command-outcome.ts";
 import {
   mapLinesToOutcome,
@@ -12,15 +11,10 @@ import {
 
 describe("splitRecordsCommandOutcome", () => {
   it("prints each file written, then the file removed, and exits 0", () => {
-    const paths = everyOk({
-      entries: [
-        "discipline-exceptions/file-carve-outs/cd-19.json",
-        "discipline-exceptions.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [carveOuts, combined] = paths.value;
+    const carveOuts = createRepoPath("discipline-exceptions/file-carve-outs/cd-19.json");
+    assert(carveOuts.outcome === "ok");
+    const combined = createRepoPath("discipline-exceptions.json");
+    assert(combined.outcome === "ok");
 
     const outcome = splitRecordsCommandOutcome({
       result: {
@@ -28,8 +22,8 @@ describe("splitRecordsCommandOutcome", () => {
         value: {
           effect: "split",
           writes: [
-            { path: carveOuts, effect: "written" },
-            { path: combined, effect: "removed" },
+            { path: carveOuts.value, effect: "written" },
+            { path: combined.value, effect: "removed" },
           ],
         },
       },
@@ -131,25 +125,21 @@ describe("mapRecordCommandToOutcome", () => {
 
   it("prints the command's lines, then each projection file written or removed, leaving out the unchanged ones, and exits 0", () => {
     const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
-    const paths = everyOk({
-      entries: [
-        "hone.eslint.mjs",
-        "hone.eslint.checks.mjs",
-        "packages/shop/hone.eslint.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, checks, slice] = paths.value;
+    const projection = createRepoPath("hone.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const checks = createRepoPath("hone.eslint.checks.mjs");
+    assert(checks.outcome === "ok");
+    const slice = createRepoPath("packages/shop/hone.eslint.mjs");
+    assert(slice.outcome === "ok");
 
     const outcome = mapRecordCommandToOutcome({
       lines,
       projection: {
         step: "projected",
         writes: [
-          { path: projection, effect: "written" },
-          { path: checks, effect: "unchanged" },
-          { path: slice, effect: "removed" },
+          { path: projection.value, effect: "written" },
+          { path: checks.value, effect: "unchanged" },
+          { path: slice.value, effect: "removed" },
         ],
       },
       projectCommand: "hone project --repo .",

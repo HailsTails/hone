@@ -22,40 +22,38 @@ const findProjectedInFolder = (request: PairRequest): PlannedRepoFile | undefine
   return request.projected.find((candidate) => candidate.file === configuration);
 };
 
-const pairOf = (request: PairRequest): Result<Pair, ReplacementRefusal> => {
+const pairOf = (request: PairRequest): Result<readonly Pair[], ReplacementRefusal> => {
   const projected = findProjectedInFolder(request);
-  return projected === undefined
-    ? {
-        outcome: "failed",
-        error: {
-          kind: "projections-unpaired",
-          refusal: {
-            kind: "version-one-projection-unpaired",
-            projection: request.version.projection,
-            config: request.version.teamConfigs[0].file,
-            folder: mapFileToFolder({ file: request.version.projection }),
-          },
-        },
-      }
-    : { outcome: "ok", value: { version: request.version, projected } };
+  if (projected !== undefined)
+    return { outcome: "ok", value: [{ version: request.version, projected }] };
+  const [config] = request.version.teamConfigs;
+  if (config === undefined) return { outcome: "ok", value: [] };
+  return {
+    outcome: "failed",
+    error: {
+      kind: "projections-unpaired",
+      refusal: {
+        kind: "version-one-projection-unpaired",
+        projection: request.version.projection,
+        config: config.file,
+        folder: mapFileToFolder({ file: request.version.projection }),
+      },
+    },
+  };
 };
 
 const pairsOf = (request: {
   readonly projections: readonly VersionOneProjection[];
   readonly projected: readonly PlannedRepoFile[];
 }): Result<readonly Pair[], ReplacementRefusal> => {
-  const pairs = request.projections
-    .filter(
-      (version) =>
-        version.teamConfigs.length > 0 ||
-        findProjectedInFolder({ version, projected: request.projected }) !== undefined,
-    )
-    .map((version) => pairOf({ version, projected: request.projected }));
+  const pairs = request.projections.map((version) =>
+    pairOf({ version, projected: request.projected }),
+  );
   const unpaired = pairs.find((pair) => pair.outcome === "failed");
   return (
     unpaired ?? {
       outcome: "ok",
-      value: pairs.flatMap((pair) => (pair.outcome === "ok" ? [pair.value] : [])),
+      value: pairs.flatMap((pair) => (pair.outcome === "ok" ? pair.value : [])),
     }
   );
 };

@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../../ports/file-system/directory-removal-port.ts";
 import type {
@@ -21,9 +20,10 @@ const ok = { outcome: "ok", value: undefined } as const;
 
 describe("appliedEffects", () => {
   it("applies every effect through its port, in order, and says all were applied", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(ok);
     const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(ok);
     const write = vi.fn<FileTextPort["write"]>().mockReturnValue(ok);
@@ -39,30 +39,30 @@ describe("appliedEffects", () => {
     const applied = appliedEffects({
       ports,
       effects: [
-        { kind: "create-directory", path: folder },
-        { kind: "create-file", path: file, text: "settings" },
-        { kind: "replace-file", path: file, text: "new", original: "old" },
-        { kind: "remove-file", path: file },
+        { kind: "create-directory", path: folder.value },
+        { kind: "create-file", path: file.value, text: "settings" },
+        { kind: "replace-file", path: file.value, text: "new", original: "old" },
+        { kind: "remove-file", path: file.value },
       ],
     });
 
     expect(applied).toEqual({
       outcome: "all-applied",
       settled: [
-        { effect: { kind: "create-directory", path: folder }, outcome: "applied" },
-        { effect: { kind: "create-file", path: file, text: "settings" }, outcome: "applied" },
+        { effect: { kind: "create-directory", path: folder.value }, outcome: "applied" },
+        { effect: { kind: "create-file", path: file.value, text: "settings" }, outcome: "applied" },
         {
-          effect: { kind: "replace-file", path: file, text: "new", original: "old" },
+          effect: { kind: "replace-file", path: file.value, text: "new", original: "old" },
           outcome: "applied",
         },
-        { effect: { kind: "remove-file", path: file }, outcome: "applied" },
+        { effect: { kind: "remove-file", path: file.value }, outcome: "applied" },
       ],
     });
     expect([create.mock.calls, createNew.mock.calls, write.mock.calls, remove.mock.calls]).toEqual([
-      [[{ path: folder }]],
-      [[{ path: file, text: "settings" }]],
-      [[{ path: file, text: "new" }]],
-      [[{ path: file }]],
+      [[{ path: folder.value }]],
+      [[{ path: file.value, text: "settings" }]],
+      [[{ path: file.value, text: "new" }]],
+      [[{ path: file.value }]],
     ]);
   });
 
@@ -155,10 +155,11 @@ describe("appliedEffects", () => {
       stopped: { outcome: "failed", detail: "EACCES" },
     },
   ] as const)("stops at $name, applying nothing after it", ({ over, stopped }) => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
-    const { create, createNew, list, effect } = over({ folder, file });
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
+    const { create, createNew, list, effect } = over({ folder: folder.value, file: file.value });
     const ports = {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       fileCreation: {
@@ -174,7 +175,7 @@ describe("appliedEffects", () => {
 
     const applied = appliedEffects({
       ports,
-      effects: [effect, { kind: "remove-file", path: file }],
+      effects: [effect, { kind: "remove-file", path: file.value }],
     });
 
     expect(applied).toEqual({ outcome: "stopped", settled: [], stopped: { effect, ...stopped } });
@@ -222,13 +223,14 @@ describe("appliedEffects", () => {
 
 describe("undoneWrites", () => {
   it("undoes each write through its port, going on past one that fails or throws, and names those", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(ok);
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unremovable", path: file, detail: "EBUSY" },
+      error: { kind: "unremovable", path: file.value, detail: "EBUSY" },
     });
     const write = vi.fn<FileTextPort["write"]>().mockThrowOnce(new Error("the write threw"));
     const ports = {
@@ -242,20 +244,20 @@ describe("undoneWrites", () => {
     const undone = undoneWrites({
       ports,
       writes: [
-        { kind: "file-replaced", path: file, original: "old" },
-        { kind: "file-created", path: file },
-        { kind: "directory-created", path: folder },
+        { kind: "file-replaced", path: file.value, original: "old" },
+        { kind: "file-created", path: file.value },
+        { kind: "directory-created", path: folder.value },
       ],
     });
 
     expect(undone).toEqual([
-      { written: "file-replaced", path: file, detail: "the write threw" },
-      { written: "file-created", path: file, detail: "EBUSY" },
+      { written: "file-replaced", path: file.value, detail: "the write threw" },
+      { written: "file-created", path: file.value, detail: "EBUSY" },
     ]);
     expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
-      [[{ path: file, text: "old" }]],
-      [[{ path: file }]],
-      [[{ path: folder }]],
+      [[{ path: file.value, text: "old" }]],
+      [[{ path: file.value }]],
+      [[{ path: folder.value }]],
     ]);
   });
 });

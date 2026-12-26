@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import type {
   CatalogueFile,
   SymptomWire,
@@ -42,8 +41,6 @@ const SEEN_ONLY_BY_A_CHECKED_CLAUSE: SymptomWire = {
 };
 
 const UNSEEN: SymptomWire = { ...CHECKED, name: "unseen", title: "Unseen" };
-
-const CHECK_TODAY_ADDRESSES = ["CD-1#checked-clause", "CD-2#review-clause"] as const;
 
 const createFile = (request: {
   readonly checkedClause: ClauseAddress;
@@ -85,10 +82,14 @@ const createFile = (request: {
 
 describe("checkTodayOf", () => {
   it("reuses a check the symptom already has", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
-    const file = createFile({ checkedClause, reviewClause });
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
+    const file = createFile({
+      checkedClause: checkedClause.value,
+      reviewClause: reviewClause.value,
+    });
 
     const checkToday = checkTodayOf({ file, symptom: CHECKED });
 
@@ -96,16 +97,17 @@ describe("checkTodayOf", () => {
   });
 
   it("is partial when every check the symptom has states what it misses", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
     const file: CatalogueFile = {
-      ...createFile({ checkedClause, reviewClause }),
+      ...createFile({ checkedClause: checkedClause.value, reviewClause: reviewClause.value }),
       checks: [
         {
           symptom: "checked",
           name: "a-check",
-          clause: checkedClause,
+          clause: checkedClause.value,
           misses: "the `let` form.",
         },
       ],
@@ -117,22 +119,23 @@ describe("checkTodayOf", () => {
   });
 
   it("reuses the checks when one of them misses nothing, though another states a miss", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
     const file: CatalogueFile = {
-      ...createFile({ checkedClause, reviewClause }),
+      ...createFile({ checkedClause: checkedClause.value, reviewClause: reviewClause.value }),
       checks: [
         {
           symptom: "checked",
           name: "a-check",
-          clause: checkedClause,
+          clause: checkedClause.value,
           misses: "the `let` form.",
         },
         {
           symptom: "checked",
           name: "b-check",
-          clause: checkedClause,
+          clause: checkedClause.value,
         },
       ],
     };
@@ -143,10 +146,14 @@ describe("checkTodayOf", () => {
   });
 
   it("leaves to review alone a symptom a person sees first, even when a clause sees it", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
-    const file = createFile({ checkedClause, reviewClause });
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
+    const file = createFile({
+      checkedClause: checkedClause.value,
+      reviewClause: reviewClause.value,
+    });
 
     const checkToday = checkTodayOf({ file, symptom: PERSON_FIRST });
 
@@ -154,10 +161,14 @@ describe("checkTodayOf", () => {
   });
 
   it("reviews a symptom that a clause with no check sees", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
-    const file = createFile({ checkedClause, reviewClause });
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
+    const file = createFile({
+      checkedClause: checkedClause.value,
+      reviewClause: reviewClause.value,
+    });
 
     const checkToday = checkTodayOf({ file, symptom: REVIEWED });
 
@@ -165,10 +176,14 @@ describe("checkTodayOf", () => {
   });
 
   it("needs a new check for a symptom seen only by a clause that has a check", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
-    const file = createFile({ checkedClause, reviewClause });
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
+    const file = createFile({
+      checkedClause: checkedClause.value,
+      reviewClause: reviewClause.value,
+    });
 
     const checkToday = checkTodayOf({ file, symptom: SEEN_ONLY_BY_A_CHECKED_CLAUSE });
 
@@ -176,10 +191,14 @@ describe("checkTodayOf", () => {
   });
 
   it("needs a new check for a symptom no clause sees", () => {
-    const addresses = everyOk({ entries: CHECK_TODAY_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [checkedClause, reviewClause] = addresses.value;
-    const file = createFile({ checkedClause, reviewClause });
+    const checkedClause = createClauseAddress("CD-1#checked-clause");
+    assert(checkedClause.outcome === "ok");
+    const reviewClause = createClauseAddress("CD-2#review-clause");
+    assert(reviewClause.outcome === "ok");
+    const file = createFile({
+      checkedClause: checkedClause.value,
+      reviewClause: reviewClause.value,
+    });
 
     const checkToday = checkTodayOf({ file, symptom: UNSEEN });
 

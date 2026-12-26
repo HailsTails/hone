@@ -181,7 +181,7 @@ const createSharedSourcePieces = (request: { readonly edition: Edition }) => {
 it("loads TypeScript 6 from the development install", async () => {
   const loaded = await loadParsePort({
     peers: defaultTypeScriptPeers({
-      installRoot: `undefined/../../../../..`,
+      installRoot: `${import.meta.dirname}/../../../../..`,
       installForm: "source",
     }),
   });
@@ -205,9 +205,13 @@ describe("observeWalkerFile", () => {
     const first = preparedPiece({
       modulePath: "first.ts",
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
-      createFileCheck: vi
-        .fn()
-        .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [FIRST_HIT] } }),
+      createFileCheck: vi.fn().mockReturnValue({
+        outcome: "ok",
+        value: {
+          kind: "complete",
+          hits: [{ ...FIRST_HIT, remedy: undefined, specifics: undefined }],
+        },
+      }),
     });
     const skipped = preparedPiece({
       modulePath: "second.ts",
@@ -223,7 +227,7 @@ describe("observeWalkerFile", () => {
       escapes: [],
     });
 
-    expect(observed).toEqual({
+    expect(observed).toStrictEqual({
       outcome: "ok",
       value: {
         hits: [{ ...FIRST_HIT, file: FILE }],
@@ -996,8 +1000,6 @@ describe("observeWalkerFile", () => {
   it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const source = 'const a = "b";';
     const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
     const parse: TypeScriptParsePort = {
@@ -1013,12 +1015,12 @@ describe("observeWalkerFile", () => {
       ({ outcome: "ok", value: { kind: "code-lines", mapCodeLinesToHits } }) as const;
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...FIRST_CLAUSE, edition: FIRST_EDITION }],
       createFileCheck,
     });
     const second = preparedPiece({
       modulePath: "second.ts",
-      bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...SECOND_CLAUSE, edition: FIRST_EDITION }],
       createFileCheck,
     });
     const readText = vi
@@ -1048,8 +1050,10 @@ describe("observeWalkerFile", () => {
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
     ]);
-    const [[firstRequest], [secondRequest]] = mapCodeLinesToHits.mock.calls;
-    expect(secondRequest.codeLines).toBe(firstRequest.codeLines);
+    const [firstCall, secondCall] = mapCodeLinesToHits.mock.calls;
+    assert.isDefined(firstCall);
+    assert.isDefined(secondCall);
+    expect(secondCall[0].codeLines).toBe(firstCall[0].codeLines);
     expect(parse.children).not.toHaveBeenCalled();
   });
 
@@ -1093,7 +1097,7 @@ describe("observeWalkerFile", () => {
       escapes: [],
     });
 
-    expect(observed).toEqual({
+    expect(observed).toStrictEqual({
       outcome: "ok",
       value: {
         hits: [{ ...FIRST_HIT, file: FILE }],

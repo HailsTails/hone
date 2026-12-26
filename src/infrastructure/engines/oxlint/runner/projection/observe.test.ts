@@ -152,12 +152,18 @@ describe("observeProjection", () => {
   });
 
   it("carries the override that comes after the projection, with the scope's config, when the scope is not included", () => {
+    const path = createDefaultPathPort({});
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(PROJECTION_READ)
+      .mockReturnValueOnce({ outcome: "ok", value: "export const value = 1;" });
     const override = { files: ["src/wide.ts"], rules: ["max-params"] };
 
     const observation = observeProjection({
       ...REQUEST,
       scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] },
       rules: [{ binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS }],
+      fileText: { read, exists: () => "present" },
       configured: () => ({
         outcome: "ok",
         value: { state: "not-included", overriding: override },
@@ -173,9 +179,14 @@ describe("observeProjection", () => {
         overriding: { config: "packages/app/.oxlintrc.json", override },
       },
     });
+    expect(read.mock.calls).toEqual([
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_PROJECTION] }) }],
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_VALUE] }) }],
+    ]);
   });
 
   it("withholds measurement and lists a native exception for a check in a package's native suppressions", () => {
+    const path = createDefaultPathPort({});
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce(PROJECTION_READ)
@@ -212,6 +223,17 @@ describe("observeProjection", () => {
         ],
       },
     });
+    expect(read.mock.calls).toEqual([
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_PROJECTION] }) }],
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_VALUE] }) }],
+      [
+        {
+          path: path.join({
+            segments: [REQUEST.repoRoot, "packages/app/oxlint-suppressions.json"],
+          }),
+        },
+      ],
+    ]);
   });
 
   it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
@@ -673,7 +695,9 @@ describe("observeProjection", () => {
       rules: [{ binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS }],
       configured,
     });
-    const [[{ folder }]] = configured.mock.calls;
+    const [invocation] = configured.mock.calls;
+    assert.isDefined(invocation);
+    const [{ folder }] = invocation;
 
     const location = path.relative({ from: REQUEST.repoRoot, to: folder });
 

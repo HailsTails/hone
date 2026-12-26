@@ -7,12 +7,12 @@ import type {
 } from "../../../../../application/ports/engine/projection-steps.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
-import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createProjectionSteps } from "./projection-steps.ts";
 
@@ -135,7 +135,7 @@ const createFileText = () => ({
 
 describe("createProjectionSteps writing the projection", () => {
   it("uses the edition two options in the projection", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -200,7 +200,7 @@ export default [
       text: 'import piece0 from "./node_modules/@hailstails/hone/src/reused-typescript-eslint-extended-rules.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/acme",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "acme": piece0 },\n    rules: { "acme/naming-convention": "error" },\n  },\n];\n',
     },
   ] as const)("imports the reused rules edition $edition reaches, $reuses", async (row) => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -238,10 +238,10 @@ export default [
   });
 
   it("writes the projection generated from the rules and off blocks to the projection file at the repository root", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = { projectionFile: "disciplines.eslint.mjs", factory: "src/factory.ts" } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, factory } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -297,7 +297,7 @@ export default [
   });
 
   it("writes the projection at the file it is handed", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("team.eslint.mjs");
     assert(built.outcome === "ok");
@@ -327,7 +327,7 @@ export default [
   });
 
   it("imports a shipped piece of a packaged core install by the package name the core install gives", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -380,7 +380,7 @@ export default [
   });
 
   it("passes on that the core install cannot be named, writing nothing", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -429,7 +429,7 @@ export default [
 
 describe("createProjectionSteps writing the selected pieces", () => {
   it("is piece-invalid when two selected rules share one rule id, writing nothing", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -471,7 +471,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
   });
 
   it("writes two pieces whose rules share one plugin namespace from different modules", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -506,7 +506,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
   });
 
   it("is piece-invalid naming a rule two pieces select", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -547,7 +547,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
   });
 
   it("is piece-invalid for a piece on another drive from the repository, naming its piece root and writing nothing", async () => {
-    assert(isEveryValue(WINDOWS_ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(WINDOWS_ROOTS));
     const { repoRoot, installRoot } = WINDOWS_ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -591,14 +591,14 @@ describe("createProjectionSteps writing the selected pieces", () => {
 
 describe("createProjectionSteps writing package projection slices", () => {
   it("projects the root projection and each package's slice, the package's off blocks relative to its folder", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "team.eslint.mjs",
       packageFactory: "packages/a/src/factory.ts",
       packageAConfig: "packages/a/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageFactory, packageAConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -639,13 +639,13 @@ describe("createProjectionSteps writing package projection slices", () => {
   });
 
   it("projects only the root slice for a folder with a tracked config when ESLint resolves every file from the root config", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       packageAConfig: "packages/a/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageAConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -696,13 +696,13 @@ export default [
   });
 
   it("still projects the slice of a root disciplines.json declares when ESLint resolves every file from the root config", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       packageWeb: "packages/web",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageWeb } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -737,14 +737,14 @@ export default [
   });
 
   it("leaves a current root projection unchanged and writes the package slice that is out of date", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       packageFactory: "packages/a/src/factory.ts",
       packageAConfig: "packages/a/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageFactory, packageAConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -797,14 +797,14 @@ export default [
   });
 
   it("writes and removes nothing when one slice cannot be read", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       packageAConfig: "packages/a/eslint.config.mjs",
       oldSliceFile: "packages/old/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageAConfig, oldSliceFile } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -858,13 +858,13 @@ export default [
 
 describe("createProjectionSteps reading the planned files", () => {
   it("names the slice files for the projection file and settings file it is handed without reading them or writing", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "team.eslint.mjs",
       packageAConfig: "packages/a/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageAConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -897,7 +897,7 @@ describe("createProjectionSteps reading the planned files", () => {
 
 describe("createProjectionSteps refusing the pieces before planning", () => {
   it("is piece-invalid for a piece on another drive from the repository when planning the files", async () => {
-    assert(isEveryValue(WINDOWS_ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(WINDOWS_ROOTS));
     const { repoRoot, installRoot } = WINDOWS_ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -933,7 +933,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
   });
 
   it("leaves a piece that reuses another plugin's rules out of the another-drive refusal", async () => {
-    assert(isEveryValue(WINDOWS_ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(WINDOWS_ROOTS));
     const { repoRoot, installRoot } = WINDOWS_ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -960,7 +960,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
   });
 
   it("plans the slices of the folders outside a nested repository named by the settings file it is handed", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
@@ -968,7 +968,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
       nestedConfig: "fixtures/consumer/packages/a/eslint.config.mjs",
       packageAConfig: "packages/a/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, nestedSettings, nestedConfig, packageAConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -999,14 +999,14 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
   });
 
   it("leaves a slice inside a nested repository named by the settings file it is handed out of the orphan sweep", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       nestedSettings: "fixtures/consumer/hone.config.json",
       nestedSlice: "fixtures/consumer/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, nestedSettings, nestedSlice } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1041,13 +1041,13 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
 
 describe("createProjectionSteps reading namespace plugins", () => {
   it("gives a one-source namespace as an import statement relative to the file's folder, the plugin being the import name", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       packageASliceFile: "packages/a/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageASliceFile } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1089,13 +1089,13 @@ describe("createProjectionSteps reading namespace plugins", () => {
   });
 
   it("gives a namespace drawing on two modules as the namespace plugin created from both, imported relative to the file's folder", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = {
       projectionFile: "disciplines.eslint.mjs",
       packageASliceFile: "packages/a/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { projectionFile, packageASliceFile } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1145,7 +1145,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
   });
 
   it("gives a requested namespace that no rule holds as an empty namespace plugin holding no rule", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -1189,7 +1189,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
   });
 
   it("gives the import name it is requested under", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
@@ -1233,7 +1233,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
   });
 
   it("fails when the folder of the file is not an absolute path", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");

@@ -23,7 +23,7 @@ import { createBatchBudget, createOxlintBatches } from "./oxlint-batches.ts";
 import { runTypedOxlintCommand, SCOPE_ARGUMENTS } from "./oxlint-command.ts";
 import {
   type Diagnostic,
-  mapDiagnosticsToSites,
+  mapDiagnosticSites,
   type OxlintSite,
   readOxlintDiagnostics,
 } from "./oxlint-diagnostics.ts";
@@ -155,10 +155,11 @@ const createFoundObservation = (request: {
   readonly found: readonly Diagnostic[];
 }): Result<TypedObservation, RunnerFailure> => {
   const { sources, ruleIds } = request.batch;
-  const sites = mapDiagnosticsToSites({
+  const sites = mapDiagnosticSites({
     diagnostics: request.found,
     files: sources.map(({ fileName }) => fileName),
     sources: sources.map(createMarkFreeSource),
+    mapSite: ({ index, ...site }, { file }): TypedSite => ({ ...site, file }),
     rules: ruleIds,
   });
   return sites.outcome === "failed"
@@ -166,7 +167,7 @@ const createFoundObservation = (request: {
     : {
         outcome: "ok",
         value: {
-          sites: sites.value.map(({ index, ...site }) => ({ ...site, file: sources[index].file })),
+          sites: sites.value,
           unread: [],
           withoutTypes: [],
           looselyTyped: [],

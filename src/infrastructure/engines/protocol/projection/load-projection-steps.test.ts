@@ -12,14 +12,12 @@ import type { AbsolutePath } from "../../../../domain/repository/absolute-path-t
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { mapRunnerModuleToProjectionSteps } from "./load-projection-steps.ts";
 
 const INSTALL_ROOT = "/install";
 const REPOSITORY = "/repo";
 
-const ROOTS = [INSTALL_ROOT, REPOSITORY] as const;
 const PROJECTION = "disciplines.eslint.mjs";
 
 const createOptions = (request: {
@@ -64,13 +62,18 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("loads the ESLint runner module once and builds the steps over the platform for every call", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
-    const options = createOptions({ installRoot });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
+    const options = createOptions({ installRoot: installRoot.value });
     const step = vi.fn().mockResolvedValue({ outcome: "ok", value: [] });
     const projectionSteps = vi
       .fn()
@@ -86,7 +89,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     await steps.write({ ...request, offBlocks: [] });
 
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
-      installRoot,
+      installRoot: installRoot.value,
       moduleExtension: ".js",
       modules: options.modules,
       path: options.path,
@@ -101,12 +104,17 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("hands each step its request and returns what it gives back", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const writeRequest = { ...request, offBlocks: [] };
     const pluginsRequest = {
       ...request,
@@ -138,7 +146,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const planned = await steps.readPlannedFiles(request);
     const written = await steps.write(writeRequest);
@@ -155,12 +163,17 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("gives an unavailable ESLint as the step's failure, as the runner loader names it", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -182,7 +195,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const planned = steps.readPlannedFiles(request);
 
@@ -205,18 +218,23 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("gives an unloadable runner module as invalid runner output", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
       error: { kind: "module-unloadable", path: "/install/runner.js", detail: "cannot be read" },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const planned = await steps.readPlannedFiles(request);
 
@@ -227,17 +245,22 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("rejects a runner module without projection steps at the engine boundary", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: {} } });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const planned = await steps.readPlannedFiles(request);
 
@@ -250,12 +273,17 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("rejects a step result that is not the step's result at the engine boundary", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const readPlannedFiles = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -266,7 +294,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const planned = await steps.readPlannedFiles(request);
 
@@ -277,12 +305,17 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("rejects a write that is not the step's result at the engine boundary", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const write = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -295,7 +328,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const returned = await steps.write({ ...request, offBlocks: [] });
 
@@ -306,12 +339,17 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("rejects a namespace plugin read that is not the step's result at the engine boundary", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const readNamespacePlugins = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -324,7 +362,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const returned = await steps.readNamespacePlugins({
       ...request,
@@ -339,12 +377,17 @@ describe("mapRunnerModuleToProjectionSteps", () => {
   });
 
   it("gives a step that throws as a rejected call", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPOSITORY);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const request = createRequest({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      projectionFile: projectionPath.value,
+    });
     const readPlannedFiles = vi.fn().mockRejectedValue(new Error("the plan fell over"));
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -355,7 +398,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       },
     });
     const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
-    const steps = stepsOver(createOptions({ installRoot }));
+    const steps = stepsOver(createOptions({ installRoot: installRoot.value }));
 
     const planned = await steps.readPlannedFiles(request);
 

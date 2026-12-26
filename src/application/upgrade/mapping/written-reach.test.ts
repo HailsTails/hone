@@ -10,10 +10,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createClauseIndex, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapWrittenToReachBeyondEntries } from "./written-reach.ts";
-
-const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
 
 const LOOPS_CHECK: CheckAddress = {
   name: "loops",
@@ -33,15 +30,16 @@ const DEBT: WrittenRecord = {
 
 describe("mapWrittenToReachBeyondEntries", () => {
   it("finds no record beyond the entries when each sits at a check of one entry's clause and file", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
       entries: [
-        [loops, [LOOPS_CHECK]],
-        [testBody, [TEST_BODY_CHECK]],
+        [loops.value, [LOOPS_CHECK]],
+        [testBody.value, [TEST_BODY_CHECK]],
       ],
     });
     const inputs: readonly RecordInput[] = [
@@ -49,7 +47,7 @@ describe("mapWrittenToReachBeyondEntries", () => {
         kind: "file-carve-out",
         record: {
           kind: "file-carve-out",
-          clause: loops,
+          clause: loops.value,
           mechanism: "walker",
           file: file.value,
           reason: "legacy loop",
@@ -59,7 +57,7 @@ describe("mapWrittenToReachBeyondEntries", () => {
       },
       {
         kind: "authorised-location",
-        record: { clause: testBody, file: file.value },
+        record: { clause: testBody.value, file: file.value },
         entry: { kind: "authorised-location" },
         answer: { reach: "whole-clause" },
       },
@@ -82,18 +80,17 @@ describe("mapWrittenToReachBeyondEntries", () => {
   });
 
   it("names a whole-symptom record, which reaches every check of the symptom", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
-      entries: [[loops, [LOOPS_CHECK]]],
+      entries: [[loops.value, [LOOPS_CHECK]]],
     });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
-        record: { clause: loops, file: file.value },
+        record: { clause: loops.value, file: file.value },
         entry: { kind: "authorised-location" },
         answer: { reach: "whole-clause" },
       },
@@ -109,18 +106,17 @@ describe("mapWrittenToReachBeyondEntries", () => {
   });
 
   it("names a record at a file no entry holds", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
-      entries: [[loops, [LOOPS_CHECK]]],
+      entries: [[loops.value, [LOOPS_CHECK]]],
     });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
-        record: { clause: loops, file: file.value },
+        record: { clause: loops.value, file: file.value },
         entry: { kind: "authorised-location" },
         answer: { reach: "whole-clause" },
       },
@@ -136,21 +132,22 @@ describe("mapWrittenToReachBeyondEntries", () => {
   });
 
   it("names a record at a check of a clause no entry holds at that file", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
       entries: [
-        [loops, [LOOPS_CHECK]],
-        [testBody, [TEST_BODY_CHECK]],
+        [loops.value, [LOOPS_CHECK]],
+        [testBody.value, [TEST_BODY_CHECK]],
       ],
     });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
-        record: { clause: loops, file: file.value },
+        record: { clause: loops.value, file: file.value },
         entry: { kind: "authorised-location" },
         answer: { reach: "whole-clause" },
       },
@@ -166,18 +163,17 @@ describe("mapWrittenToReachBeyondEntries", () => {
   });
 
   it("names a record at a check the catalogue does not hold", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
-      entries: [[loops, [LOOPS_CHECK]]],
+      entries: [[loops.value, [LOOPS_CHECK]]],
     });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
-        record: { clause: loops, file: file.value },
+        record: { clause: loops.value, file: file.value },
         entry: { kind: "authorised-location" },
         answer: { reach: "whole-clause" },
       },
@@ -193,22 +189,21 @@ describe("mapWrittenToReachBeyondEntries", () => {
   });
 
   it("holds a record within a team's entry when Hone holds a check of the same address on another clause", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
-    const acmeLoopsClause = { ...loops, ruleSet: acme };
+    const acmeLoopsClause = { ...loops.value, ruleSet: acme };
     const acmeLoopsCheck: CheckAddress = {
       name: "loops",
       symptom: { ruleSet: acme, name: "loop-keyword" },
     };
     const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
       entries: [
-        [loops, [LOOPS_CHECK]],
+        [loops.value, [LOOPS_CHECK]],
         [acmeLoopsClause, [acmeLoopsCheck]],
       ],
     });

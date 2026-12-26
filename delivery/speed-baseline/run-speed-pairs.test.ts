@@ -1,34 +1,35 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import { areAbsolutePaths } from "../../src/domain/repository/absolute-paths.ts";
 import { type RunSampleStage, runSpeedPairs } from "./run-speed-pairs.ts";
 import type { Leftover } from "./speed-baseline-outcome.ts";
 
+const SIDE_PATHS = {
+  baseline: "/work/baseline",
+  baselineEntry: "/work/baseline/hone.js",
+  head: "/work/head",
+  headEntry: "/work/head/hone.js",
+};
+
 describe("runSpeedPairs", () => {
   it("runs one sample per side per pair, in ABBA order, each with its side's install and its side's tree", () => {
-    const roots = everyOk({
-      entries: [
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/head",
-        "/work/head/hone.js",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baseline, baselineEntry, head, headEntry] = roots.value;
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
     const times = {
       cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
       warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
     };
     const installs = {
       baseline: {
-        directory: baseline,
-        command: baselineEntry,
+        directory: paths.baseline,
+        command: paths.baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
+      head: {
+        directory: paths.head,
+        command: paths.headEntry,
+        resolvedHone: "/work/head/node_modules/hone",
+      },
     };
     const runSample = vi
       .fn<RunSampleStage>()
@@ -45,23 +46,23 @@ describe("runSpeedPairs", () => {
   });
 
   it("pairs each side's times by side, whichever side ran first, and gathers set-up times and leftovers in run order", () => {
-    const roots = everyOk({
-      entries: ["/b", "/b/hone.js", "/h", "/h/hone.js", "/h/s1"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baseline, baselineEntry, head, headEntry, secondSample] = roots.value;
+    const paths = { ...SIDE_PATHS, secondSample: "/work/head/s1" };
+    assert(areAbsolutePaths(paths));
     const times = {
       cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
       warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
     };
     const installs = {
       baseline: {
-        directory: baseline,
-        command: baselineEntry,
-        resolvedHone: "/b/node_modules/hone",
+        directory: paths.baseline,
+        command: paths.baselineEntry,
+        resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: { directory: head, command: headEntry, resolvedHone: "/h/node_modules/hone" },
+      head: {
+        directory: paths.head,
+        command: paths.headEntry,
+        resolvedHone: "/work/head/node_modules/hone",
+      },
     };
     const slower = {
       cold: { cpuMicroseconds: 200, wallMilliseconds: 20 },
@@ -69,7 +70,7 @@ describe("runSpeedPairs", () => {
     };
     const leftover: Leftover = {
       kind: "directory-unremoved",
-      directory: secondSample,
+      directory: paths.secondSample,
       detail: "E",
     };
     const runSample = vi
@@ -105,28 +106,23 @@ describe("runSpeedPairs", () => {
   });
 
   it("stops after the pair in which a check failed, keeping both sides' results", () => {
-    const roots = everyOk({
-      entries: [
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/head",
-        "/work/head/hone.js",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baseline, baselineEntry, head, headEntry] = roots.value;
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
     const times = {
       cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
       warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
     };
     const installs = {
       baseline: {
-        directory: baseline,
-        command: baselineEntry,
+        directory: paths.baseline,
+        command: paths.baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
+      head: {
+        directory: paths.head,
+        command: paths.headEntry,
+        resolvedHone: "/work/head/node_modules/hone",
+      },
     };
     const runSample = vi
       .fn<RunSampleStage>()
@@ -164,24 +160,19 @@ describe("runSpeedPairs", () => {
   });
 
   it("stops before the second side when the first side's sample cannot be set up", () => {
-    const roots = everyOk({
-      entries: [
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/head",
-        "/work/head/hone.js",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baseline, baselineEntry, head, headEntry] = roots.value;
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
     const installs = {
       baseline: {
-        directory: baseline,
-        command: baselineEntry,
+        directory: paths.baseline,
+        command: paths.baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
+      head: {
+        directory: paths.head,
+        command: paths.headEntry,
+        resolvedHone: "/work/head/node_modules/hone",
+      },
     };
     const runSample = vi.fn<RunSampleStage>().mockReturnValue({
       kind: "unprepared",

@@ -717,7 +717,7 @@ const installedConsumer = (
           context,
           fixture: consumerFixture(request),
           repo: request.repo,
-          replace: request.proofCase.setup?.replace,
+          replace: request.proofCase.setup?.replace ?? [],
           files: [
             ...consumerFiles({
               devDependencies: devDependencies.value,

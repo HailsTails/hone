@@ -74,7 +74,7 @@ const unknownArgumentProblem = (request: {
   }
   const joined = optionNamed({
     subcommand: request.subcommand,
-    given: request.given.split(JOINED_VALUE_MARKER)[0],
+    given: request.given.split(JOINED_VALUE_MARKER)[0] ?? request.given,
   });
   return joined?.takes === "value"
     ? { kind: "option-joined", option: joined, given: request.given }

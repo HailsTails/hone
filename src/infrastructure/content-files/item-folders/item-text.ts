@@ -3,6 +3,8 @@ import { LINE_BREAK } from "../../../domain/line-break.ts";
 import type { Result } from "../../../domain/result.ts";
 import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
 
+export { LINE_BREAK };
+
 export type ItemTexts = { readonly page: string; readonly facts: string };
 
 export type ItemPage = { readonly title: string; readonly prose: string };
@@ -47,7 +49,7 @@ const mapLineToScan = (scan: Scan, { line, at }: NumberedLine): Scan => {
     return scan;
   }
   return scan.open === undefined
-    ? { open: { language: fence.groups?.language ?? "", opening: at }, blocks: scan.blocks }
+    ? { open: { language: fence.groups?.["language"] ?? "", opening: at }, blocks: scan.blocks }
     : { open: undefined, blocks: [...scan.blocks, { ...scan.open, closing: at }] };
 };
 
@@ -73,7 +75,7 @@ export const mapTextToItemPage = (request: {
 }): Result<ItemPage, PageRefusal> => {
   const lines = request.text.split(LINE_BREAK);
   const titleAt = lines.findIndex((line) => line.trim().length > 0);
-  const title = TITLE_LINE.exec(lines[titleAt] ?? "")?.groups?.title;
+  const title = TITLE_LINE.exec(lines[titleAt] ?? "")?.groups?.["title"];
   if (title === undefined) {
     return {
       outcome: "failed",

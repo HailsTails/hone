@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
 import type { EnvironmentVariablePort } from "./environment-variable-port.ts";
@@ -139,19 +138,17 @@ describe("createHonePackagePort write", () => {
 
 describe("createPnpmTargetInstallPort write", () => {
   it("installs the frozen lockfile, then adds the tarball as a development dependency, preferring the local store", () => {
-    const roots = everyOk({
-      entries: ["/work/copy", "/work/hone/hone-2.0.0.tgz"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [copy, tarball] = roots.value;
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const tarball = createAbsoluteRoot("/work/hone/hone-2.0.0.tgz");
+    assert(tarball.outcome === "ok");
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
     const read = vi.fn<EnvironmentVariablePort["read"]>().mockReturnValue("/tools/pnpm.cjs");
     const installers = createPnpmTargetInstallPort({ node: { run }, environment: { read } });
 
-    const written = installers.write({ directory: copy, tarball: tarball });
+    const written = installers.write({ directory: copy.value, tarball: tarball.value });
 
     expect({ written, node: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },

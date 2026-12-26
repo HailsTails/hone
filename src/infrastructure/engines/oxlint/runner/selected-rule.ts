@@ -52,8 +52,8 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
 export const mapToShortRuleId = (id: string): string => id.replace(/^eslint\//u, "");
 
 const optionFields = {
-  options: ruleOptionsSchema.optional(),
-  optionsByEdition: optionsByEditionSchema.optional(),
+  options: ruleOptionsSchema.exactOptional(),
+  optionsByEdition: optionsByEditionSchema.exactOptional(),
 };
 
 const moduleSchema = z

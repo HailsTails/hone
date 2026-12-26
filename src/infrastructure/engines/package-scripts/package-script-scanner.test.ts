@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
-import { isEveryValue } from "../../../domain/settings/every-value.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   packageScriptsReaderOf,
@@ -89,7 +89,7 @@ describe("trackedPackagePaths", () => {
       lock: "package-lock.json",
       folder: "package.json/index.ts",
     } as const;
-    assert(isEveryValue(tracked, isRepoPath));
+    assert(areRepoPaths(tracked));
 
     const packagePaths = trackedPackagePaths([
       tracked.root,

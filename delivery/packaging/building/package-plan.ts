@@ -198,25 +198,38 @@ const modulesNamedIn = (request: { readonly settings: PieceModuleSettings }): re
 const pieceFolderOf = (request: { readonly path: string }): string =>
   request.path.slice(0, request.path.lastIndexOf("/"));
 
+const createPieceModuleFolder = (request: {
+  readonly path: string;
+  readonly file: z.infer<typeof namedPieceFileSchema>;
+}): string => {
+  const { implementation, moduleScope } = request.file;
+  if (moduleScope === "shared") {
+    return createSharedPluginFolderSegments({ installRoot: "" }).slice(1).join("/");
+  }
+  if (moduleScope === "runner") {
+    const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.path)?.[1]);
+    if (engine.success) {
+      return createRunnerFolderSegments({ installRoot: "", mechanism: engine.data })
+        .slice(1)
+        .join("/");
+    }
+  }
+  const folder = pieceFolderOf({ path: request.path });
+  if (implementation === undefined) return folder;
+  const mechanismFolder = pieceFolderOf({ path: pieceFolderOf({ path: folder }) });
+  return `${mechanismFolder}/${implementation.symptom}/${implementation.check}`;
+};
+
 const pieceModuleEntries = (request: ParsedPiece): readonly string[] => {
-  const folder = pieceFolderOf({ path: request.piece.path });
   const { kind, file } = request.file;
   if (kind === "legacy") {
+    const folder = pieceFolderOf({ path: request.piece.path });
     return file.clauses.flatMap(({ settings }) =>
       modulesNamedIn({ settings }).map((module) => `${folder}/${module}`),
     );
   }
-  const { implementation, moduleScope, settings } = file;
-  const mechanismFolder = pieceFolderOf({ path: pieceFolderOf({ path: folder }) });
-  const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.piece.path)?.[1]);
-  const moduleFolder =
-    moduleScope === "shared"
-      ? createSharedPluginFolderSegments({ installRoot: "" }).slice(1).join("/")
-      : moduleScope === "runner" && engine.success
-        ? createRunnerFolderSegments({ installRoot: "", mechanism: engine.data }).slice(1).join("/")
-        : implementation === undefined
-          ? folder
-          : `${mechanismFolder}/${implementation.symptom}/${implementation.check}`;
+  const { settings } = file;
+  const moduleFolder = createPieceModuleFolder({ path: request.piece.path, file });
   return settings === undefined
     ? []
     : modulesNamedIn({ settings }).map((module) => `${moduleFolder}/${module}`);
@@ -283,19 +296,20 @@ const builtClauseOf = (request: { readonly clause: unknown }): unknown =>
       )
     : request.clause;
 
-const builtPieceOf = ({ document }: { readonly document: unknown }): unknown =>
-  isRecord(document)
-    ? Object.fromEntries(
-        Object.entries(document).map(([key, field]) => [
-          key,
-          key === "clauses" && Array.isArray(field)
-            ? field.map((clause: unknown) => builtClauseOf({ clause }))
-            : key === "settings" && document.version === 2
-              ? builtSettingsOf({ settings: field })
-              : field,
-        ]),
-      )
-    : document;
+const builtPieceOf = ({ document }: { readonly document: unknown }): unknown => {
+  if (!isRecord(document)) return document;
+  return Object.fromEntries(
+    Object.entries(document).map(([key, field]) => {
+      if (key === "clauses" && Array.isArray(field)) {
+        return [key, field.map((clause: unknown) => builtClauseOf({ clause }))];
+      }
+      if (key === "settings" && document["version"] === 2) {
+        return [key, builtSettingsOf({ settings: field })];
+      }
+      return [key, field];
+    }),
+  );
+};
 
 const builtPieceText = (request: { readonly document: unknown }): string =>
   `${JSON.stringify(builtPieceOf({ document: request.document }), null, 2)}\n`;

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import {
   createProjectionScopes,
   createScopeFileName,
@@ -23,12 +23,13 @@ describe("createProjectionScopes", () => {
     assert(shared.outcome === "ok");
     const app = createRepoPath("packages/app/index.ts");
     assert(app.outcome === "ok");
-    const unchecked = everyOk({
-      entries: ["legacy/old.ts", "legacy/notes.md", "packages/app/vendored/old.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(unchecked.outcome === "ok");
-    const [legacy, notes, old] = unchecked.value;
+    const unchecked = {
+      legacy: "legacy/old.ts",
+      notes: "legacy/notes.md",
+      old: "packages/app/vendored/old.ts",
+    };
+    assert(areRepoPaths(unchecked));
+    const { legacy, notes, old } = unchecked;
 
     const scopes = createProjectionScopes({
       trackedPaths: [nested.value, root.value, parent.value, main.value, shared.value, app.value],
@@ -132,12 +133,9 @@ describe("findUntrackedConfig", () => {
 
 describe("createScopeFileName", () => {
   it("names a file from its scope's folder, or from the root where the scope has none", () => {
-    const paths = everyOk({
-      entries: ["packages/app", "packages/app/src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [directory, file] = paths.value;
+    const paths = { directory: "packages/app", file: "packages/app/src/a.ts" };
+    assert(areRepoPaths(paths));
+    const { directory, file } = paths;
 
     const names = [
       createScopeFileName({ directory, file }),

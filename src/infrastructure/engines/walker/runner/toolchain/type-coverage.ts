@@ -68,7 +68,9 @@ const createTsconfigProgram = (request: ProgramRequest): Result<TypeProgram, Fil
       return syntaxApi.createProgram({
         rootNames: parsed.fileNames,
         options,
-        projectReferences: parsed.projectReferences,
+        ...(parsed.projectReferences === undefined
+          ? {}
+          : { projectReferences: parsed.projectReferences }),
         host,
       });
     },

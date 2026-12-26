@@ -78,7 +78,8 @@ export const runOxlintCommand = (request: OxlintCommand): Result<string, RunnerF
     : { outcome: "ok", value: stdout };
 };
 
-const readFirstLine = (output: string): string => output.trim().split(LINE_BREAK)[0].trim();
+const readFirstLine = (output: string): string =>
+  output.trim().split(LINE_BREAK, 1).join("").trim();
 
 export type TypedOxlintStop = { readonly kind: "stopped"; readonly detail: string };
 

@@ -2,10 +2,17 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Layer } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 describe("layersWireSchema", () => {
+  it("refuses an explicitly undefined reach list", () => {
+    const wire = [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: undefined }];
+
+    const parsed = layersWireSchema.safeParse(wire);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("gives a layer with no reaches every earlier layer, and keeps a declared reaches as written", () => {
     const wire = [
       { name: "domain", role: "domain", folders: ["src/domain"] },
@@ -159,7 +166,12 @@ describe("layersWireSchema refusals", () => {
   ])("refuses $name", ({ wire, issue }) => {
     const parsed = layersWireSchema.safeParse(wire);
 
-    expect(parsed).toMatchObject({ success: false, error: { issues: [issue] } });
+    assert(!parsed.success);
+    const [refusal] = parsed.error.issues;
+    assert.isDefined(refusal);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect({ message: refusal.message, path: refusal.path }).toEqual(issue);
   });
 
   it("refuses repeated folders in the order each was first listed", () => {
@@ -169,36 +181,40 @@ describe("layersWireSchema refusals", () => {
 
     const parsed = layersWireSchema.safeParse(wire);
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [
-          {
-            message: "src/a is listed more than once; a folder belongs to one layer, once",
-            path: [],
-          },
-          {
-            message: "src/b is listed more than once; a folder belongs to one layer, once",
-            path: [],
-          },
-        ],
-      },
-    });
+    assert(!parsed.success);
+    const [first, second] = parsed.error.issues;
+    assert.isDefined(first);
+    assert.isDefined(second);
+
+    expect(parsed.error.issues).toHaveLength(2);
+    expect(first.path).toEqual([]);
+    expect(first.message).toBe(
+      "src/a is listed more than once; a folder belongs to one layer, once",
+    );
+    expect(second.path).toEqual([]);
+    expect(second.message).toBe(
+      "src/b is listed more than once; a folder belongs to one layer, once",
+    );
   });
 });
 
 describe("mapLayersToWire", () => {
   it("writes reaches only where a layer leaves an earlier layer out", () => {
-    const folders = everyOk({
-      entries: ["src/domain", "src/application", "src/adapters"] as const,
-      resolve: createRepoPath,
-    });
-    assert(folders.outcome === "ok");
-    const [domain, application, adapters] = folders.value;
+    const domain = createRepoPath("src/domain");
+    assert(domain.outcome === "ok");
+    const application = createRepoPath("src/application");
+    assert(application.outcome === "ok");
+    const adapters = createRepoPath("src/adapters");
+    assert(adapters.outcome === "ok");
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domain], reaches: [] },
-      { name: "application", role: "application", folders: [application], reaches: ["domain"] },
-      { name: "adapters", role: "adapters", folders: [adapters], reaches: ["domain"] },
+      { name: "domain", role: "domain", folders: [domain.value], reaches: [] },
+      {
+        name: "application",
+        role: "application",
+        folders: [application.value],
+        reaches: ["domain"],
+      },
+      { name: "adapters", role: "adapters", folders: [adapters.value], reaches: ["domain"] },
     ];
 
     const wire = mapLayersToWire(layers);

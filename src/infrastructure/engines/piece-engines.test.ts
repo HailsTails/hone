@@ -3,7 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { CheckContent, Symptom } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createPathPort } from "../node/path-port.ts";
 import { createEngineBindingsRepository } from "./piece-engines.ts";
 
@@ -49,9 +48,10 @@ const PIECE_READ: ReturnType<FileTextPort["read"]> = { outcome: "ok", value: PIE
 
 describe("createEngineBindingsRepository", () => {
   it("gives each named check the engines with pieces in registry order, passing over missing pieces", () => {
-    const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [install, team] = roots.value;
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const team = createAbsoluteRoot(TEAM);
+    assert(team.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -66,8 +66,8 @@ describe("createEngineBindingsRepository", () => {
     const repository = createEngineBindingsRepository({
       fileText,
       path: PATH,
-      ruleSetRoot: team,
-      installRoot: install,
+      ruleSetRoot: team.value,
+      installRoot: install.value,
     });
 
     const bindings = repository.read({ checks: TEAM_CHECKS });
@@ -87,9 +87,10 @@ describe("createEngineBindingsRepository", () => {
   });
 
   it("locates a team's pieces under the team's own rule-set root", () => {
-    const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [install, team] = roots.value;
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const team = createAbsoluteRoot(TEAM);
+    assert(team.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -104,8 +105,8 @@ describe("createEngineBindingsRepository", () => {
     const repository = createEngineBindingsRepository({
       fileText,
       path: PATH,
-      ruleSetRoot: team,
-      installRoot: install,
+      ruleSetRoot: team.value,
+      installRoot: install.value,
     });
 
     const bindings = repository.read({ checks: TEAM_CHECKS });
@@ -119,9 +120,10 @@ describe("createEngineBindingsRepository", () => {
   });
 
   it("gives no bindings and reads no pieces when no named declarations exist", () => {
-    const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [install, team] = roots.value;
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const team = createAbsoluteRoot(TEAM);
+    assert(team.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       read: vi.fn<FileTextPort["read"]>(),
@@ -131,8 +133,8 @@ describe("createEngineBindingsRepository", () => {
     const repository = createEngineBindingsRepository({
       fileText,
       path: PATH,
-      ruleSetRoot: team,
-      installRoot: install,
+      ruleSetRoot: team.value,
+      installRoot: install.value,
     });
 
     const bindings = repository.read({ checks: TEAM_CHECKS });
@@ -142,9 +144,10 @@ describe("createEngineBindingsRepository", () => {
   });
 
   it("fails file-malformed naming a piece whose file is not a named declaration", () => {
-    const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [install, team] = roots.value;
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const team = createAbsoluteRoot(TEAM);
+    assert(team.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -159,8 +162,8 @@ describe("createEngineBindingsRepository", () => {
     const repository = createEngineBindingsRepository({
       fileText,
       path: PATH,
-      ruleSetRoot: team,
-      installRoot: install,
+      ruleSetRoot: team.value,
+      installRoot: install.value,
     });
 
     const bindings = repository.read({ checks: TEAM_CHECKS });
@@ -176,9 +179,10 @@ describe("createEngineBindingsRepository", () => {
   });
 
   it("fails file-unreadable with the named declaration path and the read failure", () => {
-    const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [install, team] = roots.value;
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const team = createAbsoluteRoot(TEAM);
+    assert(team.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -194,8 +198,8 @@ describe("createEngineBindingsRepository", () => {
     const repository = createEngineBindingsRepository({
       fileText,
       path: PATH,
-      ruleSetRoot: team,
-      installRoot: install,
+      ruleSetRoot: team.value,
+      installRoot: install.value,
     });
 
     const bindings = repository.read({ checks: TEAM_CHECKS });

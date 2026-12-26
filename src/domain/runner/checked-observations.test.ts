@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../repository/repo-path.ts";
 import { createEdition } from "../rule-set/create-edition.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
-import { everyOk } from "../settings/every-ok.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { CheckHit, CheckMeasurement, CheckNativeException } from "./check-observations.ts";
 import { checkedObservations } from "./checked-observations.ts";
@@ -125,16 +124,14 @@ describe("checkedObservations", () => {
   });
 
   it("refuses a measurement on an unrequested file", () => {
-    const paths = everyOk({
-      entries: ["src/sample.ts", "other.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, other] = paths.value;
+    const file = createRepoPath("src/sample.ts");
+    assert(file.outcome === "ok");
+    const other = createRepoPath("other.ts");
+    assert(other.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
-    const measured: CheckMeasurement[] = [{ check: BINDING.address, file: other }];
+    const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+    const measured: CheckMeasurement[] = [{ check: BINDING.address, file: other.value }];
 
     const checked = checkedObservations({
       requested,
@@ -178,20 +175,18 @@ describe("checkedObservations", () => {
 });
 
 it("refuses an applicability claim outside the requested files", () => {
-  const paths = everyOk({
-    entries: ["src/sample.ts", "outside.ts"] as const,
-    resolve: createRepoPath,
-  });
-  assert(paths.outcome === "ok");
-  const [file, outside] = paths.value;
+  const file = createRepoPath("src/sample.ts");
+  assert(file.outcome === "ok");
+  const outside = createRepoPath("outside.ts");
+  assert(outside.outcome === "ok");
   const edition = createEdition("1");
   assert(edition.outcome === "ok");
-  const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
+  const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
   const report = {
     hits: [],
     nativeExceptions: [],
     measured: [],
-    inapplicable: [{ check: BINDING.address, file: outside }],
+    inapplicable: [{ check: BINDING.address, file: outside.value }],
   };
 
   const checked = checkedObservations({ requested, report });

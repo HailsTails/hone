@@ -20,14 +20,13 @@ import {
 } from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { ListedEntry } from "../../src/domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
-import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import {
   TOOL_RULE_SET,
   createMemberClauseIndex,
 } from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
@@ -160,16 +159,6 @@ const PROJECTED = {
   value: [{ effect: "written", path: "disciplines.eslint.mjs" }],
 };
 
-const CLASS_ADDRESSES = ["CD-14#class-syntax", "CD-14#static-only-class"] as const;
-
-const CARVED_TRACKED_TEXT = [
-  "disciplines.json",
-  "disciplines.eslint.mjs",
-  "src/kept.ts",
-  "eslint.config.mjs",
-  "discipline-exceptions.json",
-] as const;
-
 const createCatalogueFixtures = (request: {
   readonly classSyntax: ClauseAddress;
   readonly staticOnlyClass: ClauseAddress;
@@ -224,11 +213,12 @@ const createCatalogueFixtures = (request: {
 };
 
 const createPassFixtures = (request: {
-  readonly addresses: readonly ClauseAddress[];
+  readonly classSyntax: ClauseAddress;
+  readonly staticOnlyClass: ClauseAddress;
   readonly file: RepoPath;
   readonly projectionFile: RepoPath;
 }) => {
-  const [classSyntax, staticOnlyClass] = request.addresses;
+  const { classSyntax, staticOnlyClass } = request;
   const catalogueFixtures = createCatalogueFixtures({ classSyntax, staticOnlyClass });
 
   const upgradeInput = {
@@ -336,15 +326,25 @@ describe("the toolchain the version 1 engine pass runs on", () => {
   });
 });
 
+const REPOSITORY_FILES = {
+  selectionFile: "disciplines.json",
+  projectionFile: "disciplines.eslint.mjs",
+  file: "src/kept.ts",
+  eslintConfig: "eslint.config.mjs",
+  exceptionsFile: "discipline-exceptions.json",
+};
+
 describe("the version 1 engine pass over a real ESLint run of a repository that carves out src/kept.ts", () => {
   it("returns the class finding raw, though the projection it ran under carries the carve-out as a config override", async () => {
-    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [selectionFile, projectionFile, file, eslintConfig, exceptionsFile] = paths.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
+    assert(staticOnlyClass.outcome === "ok");
+    assert(areRepoPaths(REPOSITORY_FILES));
+    const { selectionFile, projectionFile, file, eslintConfig, exceptionsFile } = REPOSITORY_FILES;
     const fixtures = createPassFixtures({
-      addresses: addresses.value,
+      classSyntax: classSyntax.value,
+      staticOnlyClass: staticOnlyClass.value,
       file,
       projectionFile,
     });
@@ -388,13 +388,15 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
   });
 
   it("lets the oracle credit the carve-out with the findings it holds", async () => {
-    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [selectionFile, projectionFile, file, eslintConfig, exceptionsFile] = paths.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
+    assert(staticOnlyClass.outcome === "ok");
+    assert(areRepoPaths(REPOSITORY_FILES));
+    const { selectionFile, projectionFile, file, eslintConfig, exceptionsFile } = REPOSITORY_FILES;
     const fixtures = createPassFixtures({
-      addresses: addresses.value,
+      classSyntax: classSyntax.value,
+      staticOnlyClass: staticOnlyClass.value,
       file,
       projectionFile,
     });
@@ -440,31 +442,23 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
 describe("the version 1 engine pass over a real ESLint run of a repository whose config does not include the projection", () => {
   it("fails the pass, since the run was not made", async () => {
-    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    const paths = everyOk<(typeof CARVED_TRACKED_TEXT)[number], RepoPath, RepoPathRefused>({
-      entries: [
-        "disciplines.json",
-        "src/kept.ts",
-        "eslint.config.mjs",
-        "discipline-exceptions.json",
-      ],
-      resolve: createRepoPath,
-    });
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(addresses.outcome === "ok");
-    assert(paths.outcome === "ok");
-    assert(projectionFile.outcome === "ok");
-    const [selectionFile, file, eslintConfig, exceptionsFile] = paths.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
+    assert(staticOnlyClass.outcome === "ok");
+    assert(areRepoPaths(REPOSITORY_FILES));
+    const { selectionFile, projectionFile, file, eslintConfig, exceptionsFile } = REPOSITORY_FILES;
     const unprojectingConfig = 'export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];\n';
     const { upgradeInput, carveOut } = createPassFixtures({
-      addresses: addresses.value,
+      classSyntax: classSyntax.value,
+      staticOnlyClass: staticOnlyClass.value,
       file,
-      projectionFile: projectionFile.value,
+      projectionFile,
     });
     const before = createBeforeReading({
       repoRoot: UNPROJECTED_REPO,
       upgradeInput,
-      projectionFile: projectionFile.value,
+      projectionFile,
       selectionFile,
       trackedEntries: [
         { kind: "file", path: selectionFile },

@@ -5,7 +5,6 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { createClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
 import type { CarriedEntry } from "./records-mapping.ts";
@@ -89,27 +88,23 @@ const createDebt = (request: {
 
 describe("createCarriedDebtAtBase writing the debt the base's file carve-outs would have been carried as", () => {
   it("writes the debt at the one check of the clause, in that symptom's debt file, carrying the entry word for word", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const paths = everyOk({
-      entries: ["hone-records", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, fileA] = paths.value;
-    const carveOuts = [{ ...LOOPS_READ, clause: loops, file: fileA }];
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const fileA = createRepoPath("src/a.ts");
+    assert(fileA.outcome === "ok");
+    const carveOuts = [{ ...LOOPS_READ, clause: loops.value, file: fileA.value }];
     const clauseChecks: ClauseChecks = createClauseIndex({
       entries: [
-        [loops, LOOPS_CHECKS],
-        [testBody, TEST_BODY_CHECKS],
+        [loops.value, LOOPS_CHECKS],
+        [testBody.value, TEST_BODY_CHECKS],
       ],
     });
 
-    const atBase = createDebt({ recordsFolder, carveOuts, clauseChecks });
+    const atBase = createDebt({ recordsFolder: recordsFolder.value, carveOuts, clauseChecks });
 
     expect(atBase).toEqual({
       documents: [
@@ -126,27 +121,21 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   });
 
   it("writes the debt at each check of a two-check clause, in the debt file of each check's symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBody] = addresses.value;
-    const paths = everyOk({
-      entries: ["hone-records", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, fileA] = paths.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const fileA = createRepoPath("src/a.ts");
+    assert(fileA.outcome === "ok");
     const testBodyCarveOut: CarriedEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
     const carveOuts: readonly CarriedCarveOut[] = [
-      { ...LOOPS_READ, file: fileA, clause: testBody, entry: testBodyCarveOut },
+      { ...LOOPS_READ, file: fileA.value, clause: testBody.value, entry: testBodyCarveOut },
     ];
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[testBody, TEST_BODY_CHECKS]],
+      entries: [[testBody.value, TEST_BODY_CHECKS]],
     });
 
-    const atBase = createDebt({ recordsFolder, carveOuts, clauseChecks });
+    const atBase = createDebt({ recordsFolder: recordsFolder.value, carveOuts, clauseChecks });
 
     expect(atBase).toEqual({
       documents: [
@@ -174,32 +163,30 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   });
 
   it("writes one document for the debts of the same symptom, in the order the entries were read", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
 
-    const paths = everyOk({
-      entries: ["hone-records", "src/a.ts", "src/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, fileA, fileB] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const fileA = createRepoPath("src/a.ts");
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath("src/b.ts");
+    assert(fileB.outcome === "ok");
     const other: CarriedEntry = { ...CARVE_OUT, file: "src/b.ts" };
     const carveOuts: readonly CarriedCarveOut[] = [
-      { ...LOOPS_READ, clause: loops, file: fileA },
-      { ...LOOPS_READ, clause: loops, file: fileB, entry: other },
+      { ...LOOPS_READ, clause: loops.value, file: fileA.value },
+      { ...LOOPS_READ, clause: loops.value, file: fileB.value, entry: other },
     ];
     const clauseChecks: ClauseChecks = createClauseIndex({
       entries: [
-        [loops, LOOPS_CHECKS],
-        [testBody, TEST_BODY_CHECKS],
+        [loops.value, LOOPS_CHECKS],
+        [testBody.value, TEST_BODY_CHECKS],
       ],
     });
 
-    const atBase = createDebt({ recordsFolder, carveOuts, clauseChecks });
+    const atBase = createDebt({ recordsFolder: recordsFolder.value, carveOuts, clauseChecks });
 
     expect(atBase).toEqual({
       documents: [
@@ -219,29 +206,25 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   });
 
   it("writes the debt in the records folder it is handed", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
 
-    const paths = everyOk({
-      entries: ["config/records", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, fileA] = paths.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const fileA = createRepoPath("src/a.ts");
+    assert(fileA.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
       entries: [
-        [loops, LOOPS_CHECKS],
-        [testBody, TEST_BODY_CHECKS],
+        [loops.value, LOOPS_CHECKS],
+        [testBody.value, TEST_BODY_CHECKS],
       ],
     });
 
     const atBase = createCarriedDebtAtBase({
-      recordsFolder,
-      carveOuts: [{ ...LOOPS_READ, clause: loops, file: fileA }],
+      recordsFolder: recordsFolder.value,
+      carveOuts: [{ ...LOOPS_READ, clause: loops.value, file: fileA.value }],
       versionOne: { clauseChecks },
     });
 
@@ -262,12 +245,10 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   it("writes a team check's debt in its rule set's records folder", () => {
     const clause = createClauseAddress("acme/CD-15#loops");
     assert(clause.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone-records", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, fileA] = paths.value;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const fileA = createRepoPath("src/a.ts");
+    assert(fileA.outcome === "ok");
     const symptom: Symptom = { ...LOOP_KEYWORD, ruleSet: clause.value.ruleSet };
     const check: Check = { ...LOOP_KEYWORD_LOOPS, symptom };
     const entry: CarriedEntry = { ...CARVE_OUT, clause: "acme/CD-15#loops" };
@@ -276,8 +257,8 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     });
 
     const atBase = createCarriedDebtAtBase({
-      recordsFolder,
-      carveOuts: [{ ...LOOPS_READ, file: fileA, clause: clause.value, entry }],
+      recordsFolder: recordsFolder.value,
+      carveOuts: [{ ...LOOPS_READ, file: fileA.value, clause: clause.value, entry }],
       versionOne: { clauseChecks },
     });
 
@@ -296,36 +277,34 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   });
 
   it("keeps a carve-out whose clause has no check in the run's catalogues as unmapped, beside the debt of those that map", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-99#unknown"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, unknownAddress] = addresses.value;
-    const paths = everyOk({
-      entries: ["hone-records", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, fileA] = paths.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const unknownAddress = createClauseAddress("CD-99#unknown");
+    assert(unknownAddress.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const fileA = createRepoPath("src/a.ts");
+    assert(fileA.outcome === "ok");
     const unknown: CarriedEntry = { ...CARVE_OUT, clause: "CD-99#unknown" };
     const carveOuts: readonly CarriedCarveOut[] = [
       {
         ...LOOPS_READ,
-        file: fileA,
-        clause: unknownAddress,
+        file: fileA.value,
+        clause: unknownAddress.value,
         entry: unknown,
       },
-      { ...LOOPS_READ, clause: loops, file: fileA },
+      { ...LOOPS_READ, clause: loops.value, file: fileA.value },
     ];
     const clauseChecks: ClauseChecks = createClauseIndex({
       entries: [
-        [loops, LOOPS_CHECKS],
-        [testBody, TEST_BODY_CHECKS],
+        [loops.value, LOOPS_CHECKS],
+        [testBody.value, TEST_BODY_CHECKS],
       ],
     });
 
-    const atBase = createDebt({ recordsFolder, carveOuts, clauseChecks });
+    const atBase = createDebt({ recordsFolder: recordsFolder.value, carveOuts, clauseChecks });
 
     expect(atBase).toEqual({
       documents: [

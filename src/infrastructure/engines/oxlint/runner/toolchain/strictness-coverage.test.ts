@@ -1,26 +1,22 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { CoveringTsconfig } from "../../../protocol/toolchain/tsconfig-coverage.ts";
 import { listLooselyTyped } from "./strictness-coverage.ts";
 
 describe("listLooselyTyped", () => {
   it("lists the files of each tsconfig that leaves a needed option off, for the rule that needs it", () => {
-    const paths = everyOk({
-      entries: [
-        "api/a.ts",
-        "web/a.ts",
-        "web/b.ts",
-        "old/a.ts",
-        "api/tsconfig.json",
-        "web/tsconfig.json",
-        "old/tsconfig.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [api, web, secondWeb, old, apiConfig, webConfig, oldConfig] = paths.value;
+    const paths = {
+      api: "api/a.ts",
+      web: "web/a.ts",
+      secondWeb: "web/b.ts",
+      old: "old/a.ts",
+      apiConfig: "api/tsconfig.json",
+      webConfig: "web/tsconfig.json",
+      oldConfig: "old/tsconfig.json",
+    };
+    assert(areRepoPaths(paths));
+    const { api, web, secondWeb, old, apiConfig, webConfig, oldConfig } = paths;
     const webTsconfig: CoveringTsconfig = {
       file: webConfig,
       optionsOff: ["noUncheckedIndexedAccess"],

@@ -95,12 +95,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("returns every prepared piece in first-module encounter order", async () => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
@@ -134,7 +132,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: SECOND_MODULE, binding: secondClause },
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -164,12 +162,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("loads each distinct module once", async () => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -200,7 +196,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: SECOND_MODULE, binding: { ...SECOND_CLAUSE, edition: firstEdition.value } },
         { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -213,12 +209,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("prepares each distinct module once with its ordered bindings", async () => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
@@ -248,7 +242,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: SECOND_MODULE, binding: secondClause },
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -354,12 +348,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("skips a file outside a binding's scope without asking its piece", async () => {
-    const paths = everyOk({
-      entries: ["src/alpha.ts", "src/alpha.test.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [production, test] = paths.value;
+    const production = createRepoPath("src/alpha.ts");
+    assert(production.outcome === "ok");
+    const test = createRepoPath("src/alpha.test.ts");
+    assert(test.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
@@ -380,7 +372,7 @@ describe("prepareWalkerPieces", () => {
     });
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding }],
-      repository: { ...REPOSITORY, files: paths.value },
+      repository: { ...REPOSITORY, files: [production.value, test.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -389,10 +381,13 @@ describe("prepareWalkerPieces", () => {
     const [piece] = preparation.value;
     assert(piece !== undefined);
     const productionFile: WalkerFile = {
-      file: production,
+      file: production.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
-    const testFile: WalkerFile = { file: test, readText: () => ({ outcome: "ok", value: "" }) };
+    const testFile: WalkerFile = {
+      file: test.value,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
 
     const outsideScope = piece.check.createFileCheck(productionFile);
     const insideScope = piece.check.createFileCheck(testFile);
@@ -403,12 +398,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("scopes a binding by the test files the repository declares, not by the default suffixes", async () => {
-    const paths = everyOk({
-      entries: ["src/alpha.test.ts", "src/__tests__/alpha.ts", "src/alpha.check.ts"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [defaultSuffixed, inTestsFolder, declaredSuffixed] = paths.value;
+    const defaultSuffixed = createRepoPath("src/alpha.test.ts");
+    assert(defaultSuffixed.outcome === "ok");
+    const inTestsFolder = createRepoPath("src/__tests__/alpha.ts");
+    assert(inTestsFolder.outcome === "ok");
+    const declaredSuffixed = createRepoPath("src/alpha.check.ts");
+    assert(declaredSuffixed.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
@@ -416,9 +411,7 @@ describe("prepareWalkerPieces", () => {
     const createFileCheck = vi
       .fn<PreparedWalkerCheck["createFileCheck"]>()
       .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [] } });
-    const readHits = vi
-      .fn<PreparedWalkerCheck["readHits"]>()
-      .mockReturnValue({ outcome: "ok", value: [] });
+    const readHits: PreparedWalkerCheck["readHits"] = () => ({ outcome: "ok", value: [] });
     const prepared = { createFileCheck, readHits };
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -428,7 +421,7 @@ describe("prepareWalkerPieces", () => {
       selected: [{ modulePath: FIRST_MODULE, binding }],
       repository: {
         ...REPOSITORY,
-        files: paths.value,
+        files: [defaultSuffixed.value, inTestsFolder.value, declaredSuffixed.value],
         testFiles: { suffixes: ["check"], folders: ["__tests__"], integrationSuffixes: [] },
       },
       mapBindingsToConventions: () => ({}),
@@ -439,15 +432,15 @@ describe("prepareWalkerPieces", () => {
     const [piece] = preparation.value;
     assert(piece !== undefined);
     const productionFile: WalkerFile = {
-      file: defaultSuffixed,
+      file: defaultSuffixed.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
     const folderTest: WalkerFile = {
-      file: inTestsFolder,
+      file: inTestsFolder.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
     const suffixTest: WalkerFile = {
-      file: declaredSuffixed,
+      file: declaredSuffixed.value,
       readText: () => ({ outcome: "ok", value: "" }),
     };
 
@@ -464,12 +457,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("reports an unloadable module as piece-invalid with its piece root and loader detail", async () => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -486,7 +477,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -509,12 +500,10 @@ describe("prepareWalkerPieces", () => {
       namespace: { check: { createPreparedCheck: "createPreparedCheck" } },
     },
   ])("reports a module with $name as piece-invalid", async ({ namespace }) => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -527,7 +516,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -544,12 +533,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("propagates a failed preparation Result without replacing its affected-input failure", async () => {
-    const paths = everyOk({
-      entries: [BETA, ALPHA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [beta, alpha] = paths.value;
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -557,7 +544,7 @@ describe("prepareWalkerPieces", () => {
       outcome: "failed",
       error: {
         kind: "file-unreadable",
-        file: alpha,
+        file: alpha.value,
         detail: "EACCES",
       },
     };
@@ -573,7 +560,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -590,12 +577,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("refuses a malformed prepared check returned by an otherwise callable piece", async () => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -615,7 +600,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -849,12 +834,10 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("attributes a thrown piece preparation to that piece", async () => {
-    const paths = everyOk({
-      entries: [ALPHA, BETA] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [alpha, beta] = paths.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const beta = createRepoPath(BETA);
+    assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -867,7 +850,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: { ...REPOSITORY, files: [alpha, beta] },
+      repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -920,20 +903,18 @@ describe("prepareWalkerPieces", () => {
 
 describe("createConventionsByReaders", () => {
   it("gives the declared layers and the excluded files for bindings that read layers, and nothing they do not read", () => {
-    const paths = everyOk({
-      entries: ["src/domain", "delivery/proof.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [domainFolder, proof] = paths.value;
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const proof = createRepoPath("delivery/proof.ts");
+    assert(proof.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
+      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
     const mapBindingsToConventions = createConventionsByReaders({
       layers,
-      uncheckedFiles: [proof],
+      uncheckedFiles: [proof.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: ["fixtures"],
     });
@@ -942,7 +923,7 @@ describe("createConventionsByReaders", () => {
       bindings: [{ ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value }],
     });
 
-    expect(pieceConventions).toEqual({ layers, uncheckedFiles: [proof] });
+    expect(pieceConventions).toEqual({ layers, uncheckedFiles: [proof.value] });
   });
 
   it("gives the declared generated files for bindings that read them", () => {

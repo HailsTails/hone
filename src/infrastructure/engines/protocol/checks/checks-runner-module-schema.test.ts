@@ -261,6 +261,14 @@ describe("checksProjectResultSchema", () => {
 });
 
 describe("namedChecksRunResultSchema", () => {
+  it("omits undefined optional fields from a current report", () => {
+    const report = { ...REPORT, projectionFile: undefined, withoutTypes: undefined };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed).toStrictEqual({ success: true, data: { outcome: "ok", value: REPORT } });
+  });
+
   it("accepts a report naming checks and misnamed rule ids, keeping every field", () => {
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: REPORT });
 

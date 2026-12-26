@@ -7,7 +7,6 @@ import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
@@ -516,9 +515,10 @@ describe("CD-17 clock observations on code text", () => {
   it("reads each binding's line with the patterns of its own edition", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [firstEdition, secondEdition] = editions.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const teamAddress: CheckAddressText = "acme-clock#clock-sources";
     const codeLines: readonly CodeLine[] = [
       { source: "const parsed = new Date(text);", code: "const parsed = new Date(text);" },
@@ -526,8 +526,8 @@ describe("CD-17 clock observations on code text", () => {
     ];
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: firstEdition },
-        { ...CLAUSE, address: teamAddress, edition: secondEdition },
+        { ...CLAUSE, edition: firstEdition.value },
+        { ...CLAUSE, address: teamAddress, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],

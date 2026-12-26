@@ -10,7 +10,6 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createWalkerRunner } from "../../runner/create-walker-runner.ts";
 import { walkerPieceSettingsSchema } from "../../runner/pieces/walker-check-schema.ts";
@@ -133,18 +132,14 @@ describe("CD-2 audit piece.json", () => {
   ])(
     "reports $directive in a cast-free test file as an inline disable of cast-expressions, and none in a generated folder",
     async ({ source, nativeExceptions }) => {
-      const roots = everyOk({
-        entries: ["/repo", "/install"] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const paths = everyOk({
-        entries: [TEST_FILE, GENERATED_FILE] as const,
-        resolve: (text) => createRepoPath(text),
-      });
-      assert(paths.outcome === "ok");
-      const [testFile, generatedFile] = paths.value;
+      const repoRoot = createAbsoluteRoot("/repo");
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const testFile = createRepoPath(TEST_FILE);
+      assert(testFile.outcome === "ok");
+      const generatedFile = createRepoPath(GENERATED_FILE);
+      assert(generatedFile.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       assert(
@@ -156,10 +151,10 @@ describe("CD-2 audit piece.json", () => {
         source: source,
         parse: loadedParsePort.value,
         binding: { ...CLAUSE, edition: firstEdition.value },
-        testFile,
-        generatedFile,
-        repoRoot,
-        installRoot,
+        testFile: testFile.value,
+        generatedFile: generatedFile.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
       });
 
       expect(report).toEqual({
@@ -179,15 +174,14 @@ describe("CD-2 audit piece.json", () => {
   );
 
   it("reports all three directives in one file, each at its own line, in the order they appear", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: [TEST_FILE, GENERATED_FILE] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [testFile, generatedFile] = paths.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+    const generatedFile = createRepoPath(GENERATED_FILE);
+    assert(generatedFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(
@@ -199,10 +193,10 @@ describe("CD-2 audit piece.json", () => {
       source: `// ${NOCHECK}\nexport const total = (lines: readonly number[]): number => {\n  // ${EXPECTATION} until lines is typed (#42)\n  return lines.sum();\n};\n// ${IGNORE}\nexport const first: string = 1;\n`,
       parse: loadedParsePort.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
-      testFile,
-      generatedFile,
-      repoRoot,
-      installRoot,
+      testFile: testFile.value,
+      generatedFile: generatedFile.value,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
 
     expect(report).toEqual({

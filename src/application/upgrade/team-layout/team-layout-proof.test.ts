@@ -5,7 +5,6 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -86,30 +85,34 @@ const createQueries = (request: {
 
 describe("provenWithTeamLayout", () => {
   it("writes the team layout, reads the teams after writing it, proves over them, and names the layout first among the files written", async () => {
-    const roots = everyOk({
-      entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, written, principlesFolder] = roots.value;
-    const paths = everyOk({
-      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER, CONFIG_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, removed, folder, config] = paths.value;
-    const carried = { ...CARRIED, written: [config] };
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written));
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const written = createAbsoluteRoot(WRITTEN);
+    assert(written.outcome === "ok");
+    const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
+    assert(principlesFolder.outcome === "ok");
+    const file = createRepoPath(LAYOUT_FILE);
+    assert(file.outcome === "ok");
+    const removed = createRepoPath(REMOVED_FILE);
+    assert(removed.outcome === "ok");
+    const folder = createRepoPath(LAYOUT_FOLDER);
+    assert(folder.outcome === "ok");
+    const config = createRepoPath(CONFIG_FILE);
+    assert(config.outcome === "ok");
+    const carried = { ...CARRIED, written: [config.value] };
+    const apply = vi
+      .fn<ProofEffects["apply"]>()
+      .mockReturnValueOnce(createLayoutCreated(written.value));
     const undo = vi.fn<ProofEffects["undo"]>();
     const proofOf = vi
       .fn<TeamLayoutProofRequest["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: carried });
 
     const proven = await provenWithTeamLayout({
-      queries: createQueries({ written, principlesFolder }),
+      queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: { apply, undo },
-      repoRoot: repo,
-      plan: createPlan({ file, removed, folder }),
+      repoRoot: repo.value,
+      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
       readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf,
     });
@@ -121,70 +124,78 @@ describe("provenWithTeamLayout", () => {
   });
 
   it("writes the layout files in one apply and proves over the teams read after writing them, undoing nothing", async () => {
-    const roots = everyOk({
-      entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, written, principlesFolder] = roots.value;
-    const paths = everyOk({
-      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER, CONFIG_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, removed, folder, config] = paths.value;
-    const carried = { ...CARRIED, written: [config] };
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written));
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const written = createAbsoluteRoot(WRITTEN);
+    assert(written.outcome === "ok");
+    const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
+    assert(principlesFolder.outcome === "ok");
+    const file = createRepoPath(LAYOUT_FILE);
+    assert(file.outcome === "ok");
+    const removed = createRepoPath(REMOVED_FILE);
+    assert(removed.outcome === "ok");
+    const folder = createRepoPath(LAYOUT_FOLDER);
+    assert(folder.outcome === "ok");
+    const config = createRepoPath(CONFIG_FILE);
+    assert(config.outcome === "ok");
+    const carried = { ...CARRIED, written: [config.value] };
+    const apply = vi
+      .fn<ProofEffects["apply"]>()
+      .mockReturnValueOnce(createLayoutCreated(written.value));
     const undo = vi.fn<ProofEffects["undo"]>();
     const proofOf = vi
       .fn<TeamLayoutProofRequest["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: carried });
 
     await provenWithTeamLayout({
-      queries: createQueries({ written, principlesFolder }),
+      queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: { apply, undo },
-      repoRoot: repo,
-      plan: createPlan({ file, removed, folder }),
+      repoRoot: repo.value,
+      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
       readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf,
     });
 
-    const [[proved]] = proofOf.mock.calls;
+    const [proofCall] = proofOf.mock.calls;
+    assert.isDefined(proofCall);
+    const [proved] = proofCall;
 
     expect(apply.mock.calls).toEqual([
-      [{ effects: [{ kind: "create-file", path: written, text: "# acme\n" }] }],
+      [{ effects: [{ kind: "create-file", path: written.value, text: "# acme\n" }] }],
     ]);
     expect(proved).toBe(TEAMS);
     expect(undo).not.toHaveBeenCalled();
   });
 
   it("undoes what it wrote and refuses with the load failure, naming what it could not restore, when the teams cannot be read after writing", async () => {
-    const roots = everyOk({
-      entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, written, principlesFolder] = roots.value;
-    const paths = everyOk({
-      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, removed, folder] = paths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const written = createAbsoluteRoot(WRITTEN);
+    assert(written.outcome === "ok");
+    const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
+    assert(principlesFolder.outcome === "ok");
+    const file = createRepoPath(LAYOUT_FILE);
+    assert(file.outcome === "ok");
+    const removed = createRepoPath(REMOVED_FILE);
+    assert(removed.outcome === "ok");
+    const folder = createRepoPath(LAYOUT_FOLDER);
+    assert(folder.outcome === "ok");
     const undo = vi
       .fn<ProofEffects["undo"]>()
-      .mockReturnValueOnce([{ written: "file-created", path: written, detail: "EBUSY" }]);
+      .mockReturnValueOnce([{ written: "file-created", path: written.value, detail: "EBUSY" }]);
     const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
     const loadFailure = { kind: "rule-set-not-upgraded", path: "/repo/acme" } as const;
 
     const proven = await provenWithTeamLayout({
-      queries: createQueries({ written, principlesFolder }),
+      queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: {
-        apply: vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written)),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(createLayoutCreated(written.value)),
         undo,
       },
-      repoRoot: repo,
-      plan: createPlan({ file, removed, folder }),
+      repoRoot: repo.value,
+      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
       readTeamsAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
       proofOf,
     });
@@ -196,46 +207,50 @@ describe("provenWithTeamLayout", () => {
         failure: {
           kind: "team-layout-unreadable",
           failure: loadFailure,
-          unrestored: [{ written: "file-created", path: written, detail: "EBUSY" }],
+          unrestored: [{ written: "file-created", path: written.value, detail: "EBUSY" }],
           removedByVersionOne: [],
         },
       },
     });
     expect([undo.mock.calls, proofOf.mock.calls]).toEqual([
-      [[{ writes: [{ kind: "file-created", path: written }] }]],
+      [[{ writes: [{ kind: "file-created", path: written.value }] }]],
       [],
     ]);
   });
 
   it("undoes what it wrote and refuses with the proof's refusal when the proof refuses", async () => {
-    const roots = everyOk({
-      entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, written, principlesFolder] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const written = createAbsoluteRoot(WRITTEN);
+    assert(written.outcome === "ok");
+    const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
+    assert(principlesFolder.outcome === "ok");
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
-    const paths = everyOk({
-      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER, CONFIG_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, removed, folder, config] = paths.value;
+    const file = createRepoPath(LAYOUT_FILE);
+    assert(file.outcome === "ok");
+    const removed = createRepoPath(REMOVED_FILE);
+    assert(removed.outcome === "ok");
+    const folder = createRepoPath(LAYOUT_FOLDER);
+    assert(folder.outcome === "ok");
+    const config = createRepoPath(CONFIG_FILE);
+    assert(config.outcome === "ok");
 
     const proven = await provenWithTeamLayout({
-      queries: createQueries({ written, principlesFolder }),
+      queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: {
-        apply: vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written)),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(createLayoutCreated(written.value)),
         undo,
       },
-      repoRoot: repo,
-      plan: createPlan({ file, removed, folder }),
+      repoRoot: repo.value,
+      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
       readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf: vi.fn<TeamLayoutProofRequest["proofOf"]>().mockResolvedValue({
         outcome: "failed",
         error: {
           kind: "unplaceable-path",
-          file: config,
+          file: config.value,
           unrestored: [],
           removedByVersionOne: [],
         },
@@ -254,19 +269,22 @@ describe("provenWithTeamLayout", () => {
         },
       },
     });
-    expect(undo.mock.calls).toEqual([[{ writes: [{ kind: "file-created", path: written }] }]]);
+    expect(undo.mock.calls).toEqual([
+      [{ writes: [{ kind: "file-created", path: written.value }] }],
+    ]);
   });
 
   it("refuses before writing or proving when a file of the layout already exists", async () => {
-    const roots = everyOk({ entries: [REPO, WRITTEN] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, written] = roots.value;
-    const paths = everyOk({
-      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, removed, folder] = paths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const written = createAbsoluteRoot(WRITTEN);
+    assert(written.outcome === "ok");
+    const file = createRepoPath(LAYOUT_FILE);
+    assert(file.outcome === "ok");
+    const removed = createRepoPath(REMOVED_FILE);
+    assert(removed.outcome === "ok");
+    const folder = createRepoPath(LAYOUT_FOLDER);
+    assert(folder.outcome === "ok");
     const apply = vi.fn<ProofEffects["apply"]>();
     const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
 
@@ -278,14 +296,14 @@ describe("provenWithTeamLayout", () => {
         },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValueOnce("file") },
         path: {
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written),
+          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written.value),
           relative: vi.fn<PathPort["relative"]>(),
           directoryOf: vi.fn<PathPort["directoryOf"]>(),
         },
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      repoRoot: repo,
-      plan: createPlan({ file, removed, folder }),
+      repoRoot: repo.value,
+      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
       readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf,
     });
@@ -296,7 +314,7 @@ describe("provenWithTeamLayout", () => {
         stopped: "refused",
         failure: {
           kind: "write-refused",
-          failure: { kind: "path-already-exists", path: written },
+          failure: { kind: "path-already-exists", path: written.value },
           unrestored: [],
           removedByVersionOne: [],
         },

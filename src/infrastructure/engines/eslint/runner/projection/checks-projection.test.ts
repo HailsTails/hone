@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import {
   createChecksModuleText,
@@ -62,25 +61,22 @@ const NON_NULL_ASSERTIONS: ProjectedCheck = {
 
 describe("mapChecksProjectionOutputsToTypedFiles", () => {
   it("gives both declarations as the typed files of the mjs kind", () => {
-    const paths = everyOk({
-      entries: [
-        "hone.eslint.mjs",
-        "hone.eslint.d.mts",
-        "hone.eslint.checks.mjs",
-        "hone.eslint.checks.d.mts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration] = paths.value;
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("hone.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("hone.eslint.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("hone.eslint.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
 
     const typedFiles = mapChecksProjectionOutputsToTypedFiles({
       outputs: {
         kind: "mjs",
-        configuration,
-        declaration,
-        checks,
-        checksDeclaration,
+        configuration: configuration.value,
+        declaration: declaration.value,
+        checks: checks.value,
+        checksDeclaration: checksDeclaration.value,
         checksImport: "hone.eslint.checks.mjs",
       },
     });
@@ -92,15 +88,18 @@ describe("mapChecksProjectionOutputsToTypedFiles", () => {
   });
 
   it("gives the configuration and the checks file as the typed files of the ts kind", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.ts", "hone.eslint.checks.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, checks] = paths.value;
+    const configuration = createRepoPath("hone.eslint.ts");
+    assert(configuration.outcome === "ok");
+    const checks = createRepoPath("hone.eslint.checks.ts");
+    assert(checks.outcome === "ok");
 
     const typedFiles = mapChecksProjectionOutputsToTypedFiles({
-      outputs: { kind: "ts", configuration, checks, checksImport: "hone.eslint.checks.js" },
+      outputs: {
+        kind: "ts",
+        configuration: configuration.value,
+        checks: checks.value,
+        checksImport: "hone.eslint.checks.js",
+      },
     });
 
     expect(typedFiles).toEqual({
@@ -458,12 +457,10 @@ describe("createChecksProjectionText", () => {
   it("switches off a team`s named check only on the team`s answered files", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/a.ts", "src/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [srcA, srcB] = paths.value;
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
 
     const text = createChecksProjectionText({
       kind: "mjs",
@@ -478,9 +475,9 @@ describe("createChecksProjectionText", () => {
           ruleSet: { name: team.value },
           symptom: "test-switched-off",
           check: "skipped-tests",
-          file: srcA,
+          file: srcA.value,
         },
-        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: srcB },
+        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: srcB.value },
       ],
     });
 
@@ -506,12 +503,14 @@ describe("createChecksProjectionText", () => {
   });
 
   it("switches off, on each answered file, every rule of the symptoms its records answer, one block per set of symptoms", () => {
-    const paths = everyOk({
-      entries: ["src/b.test.ts", "src/c.ts", "src/a.test.ts", "src/d.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [bTest, srcC, aTest, srcD] = paths.value;
+    const bTest = createRepoPath("src/b.test.ts");
+    assert(bTest.outcome === "ok");
+    const srcC = createRepoPath("src/c.ts");
+    assert(srcC.outcome === "ok");
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
+    const srcD = createRepoPath("src/d.ts");
+    assert(srcD.outcome === "ok");
 
     const text = createChecksProjectionText({
       kind: "mjs",
@@ -525,11 +524,11 @@ describe("createChecksProjectionText", () => {
         { ...SKIPPED_TESTS, symptom: "Zeta", ruleId: "hone/Zeta#skipped-tests" },
       ],
       answered: [
-        { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
-        { ruleSet: "hone", symptom: "claimed-type", file: srcC },
-        { ruleSet: "hone", symptom: "test-switched-off", file: srcC },
-        { ruleSet: "hone", symptom: "test-switched-off", file: aTest },
-        { ruleSet: "hone", symptom: "Zeta", file: srcD },
+        { ruleSet: "hone", symptom: "test-switched-off", file: bTest.value },
+        { ruleSet: "hone", symptom: "claimed-type", file: srcC.value },
+        { ruleSet: "hone", symptom: "test-switched-off", file: srcC.value },
+        { ruleSet: "hone", symptom: "test-switched-off", file: aTest.value },
+        { ruleSet: "hone", symptom: "Zeta", file: srcD.value },
       ],
     });
 
@@ -574,12 +573,10 @@ export default [...checks,
   });
 
   it("switches off, on a file whose record names one check of its symptom, only that check`s rule", () => {
-    const paths = everyOk({
-      entries: ["src/a.test.ts", "src/b.test.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [aTest, bTest] = paths.value;
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
+    const bTest = createRepoPath("src/b.test.ts");
+    assert(bTest.outcome === "ok");
 
     const text = createChecksProjectionText({
       kind: "mjs",
@@ -587,8 +584,13 @@ export default [...checks,
       ...ROOT_SLICE,
       checks: [SKIPPED_TESTS, FOCUSED_TESTS],
       answered: [
-        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: aTest },
-        { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
+        {
+          ruleSet: "hone",
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          file: aTest.value,
+        },
+        { ruleSet: "hone", symptom: "test-switched-off", file: bTest.value },
       ],
     });
 
@@ -619,15 +621,15 @@ export default [...checks,
   });
 
   it("writes each answered file on its own line, so answering one more file adds one line", () => {
-    const paths = everyOk({
-      entries: ["src/a.ts", "src/b.ts", "src/c.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [srcA, srcB, srcC] = paths.value;
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const srcC = createRepoPath("src/c.ts");
+    assert(srcC.outcome === "ok");
     const answered = [
-      { ruleSet: "hone" as const, symptom: "claimed-type", file: srcA },
-      { ruleSet: "hone" as const, symptom: "claimed-type", file: srcC },
+      { ruleSet: "hone" as const, symptom: "claimed-type", file: srcA.value },
+      { ruleSet: "hone" as const, symptom: "claimed-type", file: srcC.value },
     ];
 
     const texts = [
@@ -643,7 +645,7 @@ export default [...checks,
         checksImport: CHECKS_IMPORT,
         ...ROOT_SLICE,
         checks: [NON_NULL_ASSERTIONS],
-        answered: [...answered, { ruleSet: "hone", symptom: "claimed-type", file: srcB }],
+        answered: [...answered, { ruleSet: "hone", symptom: "claimed-type", file: srcB.value }],
       }),
     ];
 

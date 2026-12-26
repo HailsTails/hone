@@ -150,7 +150,9 @@ it("gives a use that throws as a temporary directory failure and still removes t
     .mockThrowOnce(new RangeError("the use stopped"));
 
   const temporary = withTemporaryDirectory({ outside: root.value, use });
-  const [[folder]] = use.mock.calls;
+  const [call] = use.mock.calls;
+  assert.isDefined(call);
+  const [folder] = call;
   const existence = text.exists({ path: folder });
 
   expect(temporary).toEqual({
@@ -175,7 +177,9 @@ it("uses a fresh directory under the parent it is given and removes it after use
     .mockReturnValueOnce({ outcome: "ok", value: "used" });
 
   const fresh = withFreshDirectory({ parent: parent.value, prefix: ".scratch-", use });
-  const [[folder]] = use.mock.calls;
+  const [call] = use.mock.calls;
+  assert.isDefined(call);
+  const [folder] = call;
   const place = path.relative({ from: parent.value, to: folder });
   const listed = directories.list({ path: parent.value });
 

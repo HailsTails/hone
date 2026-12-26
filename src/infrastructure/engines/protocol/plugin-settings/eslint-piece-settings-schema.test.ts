@@ -10,6 +10,14 @@ const settings = {
 };
 
 describe("eslintPieceSettingsSchema", () => {
+  it("rejects explicitly undefined plugin options", () => {
+    const declaration = { ...settings, options: undefined };
+
+    const parsed = eslintPieceSettingsSchema.safeParse(declaration);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("accepts a namespace, a plugin module inside the piece folder ending in .ts, and a rule", () => {
     const parsed = eslintPieceSettingsSchema.safeParse(settings);
 

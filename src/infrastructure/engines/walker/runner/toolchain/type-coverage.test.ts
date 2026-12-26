@@ -18,17 +18,24 @@ describe("createReadCaseCoverage", () => {
 
     const { covered, uncovered } = readTypeCoverage({ files: [file] });
 
-    const [{ files, createTypeProgram }] = covered;
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const { files, createTypeProgram } = coverage;
     const typeProgram = createTypeProgram();
     assert(typeProgram.outcome === "ok");
     const tree = typeProgram.value.readTree({ file });
     assert(tree !== undefined);
     const [statement] = tree.statements;
+    assert.isDefined(statement);
     assert(SYNTAX_API.isVariableStatement(statement));
-    const [{ name }] = statement.declarationList.declarations;
+    const [declaration] = statement.declarationList.declarations;
+    assert.isDefined(declaration);
+    const { name } = declaration;
     assert(SYNTAX_API.isArrayBindingPattern(name));
     const checker = typeProgram.value.program.getTypeChecker();
-    const type = checker.typeToString(checker.getTypeAtLocation(name.elements[0]));
+    const [element] = name.elements;
+    assert.isDefined(element);
+    const type = checker.typeToString(checker.getTypeAtLocation(element));
 
     expect({ files, uncovered, type }).toEqual({
       files: [file],
@@ -50,7 +57,9 @@ describe("createReadCaseCoverage", () => {
       ],
     });
     const { covered } = readTypeCoverage({ files: [file] });
-    const typeProgram = covered[0].createTypeProgram();
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const typeProgram = coverage.createTypeProgram();
     assert(typeProgram.outcome === "ok");
     const { program } = typeProgram.value;
 
@@ -74,14 +83,19 @@ describe("createReadCaseCoverage", () => {
       ],
     });
     const { covered } = readTypeCoverage({ files: [file, alongside] });
-    const typeProgram = covered[0].createTypeProgram();
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const typeProgram = coverage.createTypeProgram();
     assert(typeProgram.outcome === "ok");
     const { program, readTree } = typeProgram.value;
     const tree = readTree({ file });
     assert(tree !== undefined);
     const [, statement] = tree.statements;
+    assert.isDefined(statement);
     assert(SYNTAX_API.isVariableStatement(statement));
-    const [{ name }] = statement.declarationList.declarations;
+    const [declaration] = statement.declarationList.declarations;
+    assert.isDefined(declaration);
+    const { name } = declaration;
     const alongsideTree = readTree({ file: alongside });
     assert(alongsideTree !== undefined);
     const checker = program.getTypeChecker();
@@ -159,7 +173,9 @@ describe("createReadRepositoryCoverage", () => {
 
     const { covered } = readTypeCoverage({ files: [file] });
 
-    const typeProgram = covered[0].createTypeProgram();
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const typeProgram = coverage.createTypeProgram();
 
     expect(typeProgram).toEqual({
       outcome: "failed",

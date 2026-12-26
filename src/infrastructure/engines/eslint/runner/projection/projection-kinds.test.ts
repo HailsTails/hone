@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
   createEslintProjectionFiles,
   listChecksProjectionFileNames,
@@ -38,30 +37,29 @@ describe("createEslintProjectionFiles", () => {
 });
 
 describe("mapKindToChecksProjectionOutputs", () => {
-  const handedNames = [
-    "config/team.eslint.mjs",
-    "config/team.eslint.d.mts",
-    "config/team.checks.mjs",
-    "config/team.checks.d.mts",
-    "config/team.eslint.ts",
-  ] as const;
-
   it("gives the mjs outputs of the files it is handed", () => {
-    const paths = everyOk({ entries: handedNames, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration, tsConfiguration] = paths.value;
+    const configuration = createRepoPath("config/team.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("config/team.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("config/team.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("config/team.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
+    const tsConfiguration = createRepoPath("config/team.eslint.ts");
+    assert(tsConfiguration.outcome === "ok");
     const mjs = {
       kind: "mjs",
-      configuration,
-      declaration,
-      checks,
-      checksDeclaration,
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
       checksImport: "team.checks.mjs",
     } as const;
     const ts = {
       kind: "ts",
-      configuration: tsConfiguration,
-      checks: tsConfiguration,
+      configuration: tsConfiguration.value,
+      checks: tsConfiguration.value,
       checksImport: "team.checks.js",
     } as const;
     const files = { checks: { mjs, ts } };
@@ -79,21 +77,28 @@ describe("mapKindToChecksProjectionOutputs", () => {
   });
 
   it("gives the ts outputs of the files it is handed", () => {
-    const paths = everyOk({ entries: handedNames, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration, tsConfiguration] = paths.value;
+    const configuration = createRepoPath("config/team.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("config/team.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("config/team.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("config/team.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
+    const tsConfiguration = createRepoPath("config/team.eslint.ts");
+    assert(tsConfiguration.outcome === "ok");
     const mjs = {
       kind: "mjs",
-      configuration,
-      declaration,
-      checks,
-      checksDeclaration,
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
       checksImport: "team.checks.mjs",
     } as const;
     const ts = {
       kind: "ts",
-      configuration: tsConfiguration,
-      checks: tsConfiguration,
+      configuration: tsConfiguration.value,
+      checks: tsConfiguration.value,
       checksImport: "team.checks.js",
     } as const;
     const files = { checks: { mjs, ts } };
@@ -111,18 +116,20 @@ describe("mapKindToChecksProjectionOutputs", () => {
 
 describe("listChecksProjectionOutputs", () => {
   it("lists every file of the mjs outputs it is handed", () => {
-    const paths = everyOk({
-      entries: ["custom.mjs", "custom.d.mts", "custom.checks.mjs", "custom.checks.d.mts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration] = paths.value;
+    const configuration = createRepoPath("custom.mjs");
+    assert(configuration.outcome === "ok");
+    const declaration = createRepoPath("custom.d.mts");
+    assert(declaration.outcome === "ok");
+    const checks = createRepoPath("custom.checks.mjs");
+    assert(checks.outcome === "ok");
+    const checksDeclaration = createRepoPath("custom.checks.d.mts");
+    assert(checksDeclaration.outcome === "ok");
     const outputs = {
       kind: "mjs",
-      configuration,
-      declaration,
-      checks,
-      checksDeclaration,
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
       checksImport: "custom.checks.mjs",
     } as const;
 
@@ -137,16 +144,14 @@ describe("listChecksProjectionOutputs", () => {
   });
 
   it("lists every file of the ts outputs it is handed", () => {
-    const paths = everyOk({
-      entries: ["custom.eslint.ts", "custom.checks.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, checks] = paths.value;
+    const configuration = createRepoPath("custom.eslint.ts");
+    assert(configuration.outcome === "ok");
+    const checks = createRepoPath("custom.checks.ts");
+    assert(checks.outcome === "ok");
     const outputs = {
       kind: "ts",
-      configuration,
-      checks,
+      configuration: configuration.value,
+      checks: checks.value,
       checksImport: "custom.checks.js",
     } as const;
 

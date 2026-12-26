@@ -12,7 +12,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import { readVersionOne, type VersionOneReadRequest } from "./version-one-reading.ts";
 
@@ -186,24 +185,22 @@ describe("readVersionOne", () => {
     assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "discipline-exceptions/file-carve-outs",
-        "discipline-exceptions/file-carve-outs/cd-15.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [folder, carveOutsFolder, carveOuts] = built.value;
+    const folder = createRepoPath(RECORDS_FOLDER);
+    assert(folder.outcome === "ok");
+    const carveOutsFolder = createRepoPath("discipline-exceptions/file-carve-outs");
+    assert(carveOutsFolder.outcome === "ok");
+    const carveOuts = createRepoPath("discipline-exceptions/file-carve-outs/cd-15.json");
+    assert(carveOuts.outcome === "ok");
     const request = createRequest({
       loops: loops.value,
       versionOneSettingsFile: versionOneSettingsFile.value,
-      entries: [{ place: { layout: "split", file: carveOuts, index: 0 }, entry: CARVE_OUT_ENTRY }],
+      entries: [
+        { place: { layout: "split", file: carveOuts.value, index: 0 }, entry: CARVE_OUT_ENTRY },
+      ],
       recordsOnDisk: {
-        files: [carveOuts],
-        folders: [folder, carveOutsFolder],
-        root: { kind: "folder", folder },
+        files: [carveOuts.value],
+        folders: [folder.value, carveOutsFolder.value],
+        root: { kind: "folder", folder: folder.value },
       },
       repoRoot: repoRoot.value,
     });
@@ -254,21 +251,19 @@ describe("readVersionOne", () => {
     assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const built = everyOk({
-      entries: [RECORDS_FILE, RECORDS_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [singleFile, folder] = built.value;
+    const singleFile = createRepoPath(RECORDS_FILE);
+    assert(singleFile.outcome === "ok");
+    const folder = createRepoPath(RECORDS_FOLDER);
+    assert(folder.outcome === "ok");
     const invalid: PlacedEntry = {
-      place: { layout: "single-file", file: singleFile, index: 0 },
+      place: { layout: "single-file", file: singleFile.value, index: 0 },
       entry: { kind: "file-carve-out", clause: "CD-15#unknown", file: "src/a.ts" },
     };
     const request = createRequest({
       loops: loops.value,
       versionOneSettingsFile: versionOneSettingsFile.value,
       entries: [invalid],
-      recordsOnDisk: createNoRecordsOnDisk(folder),
+      recordsOnDisk: createNoRecordsOnDisk(folder.value),
       repoRoot: repoRoot.value,
     });
 

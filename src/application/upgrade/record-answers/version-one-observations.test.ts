@@ -15,7 +15,6 @@ import {
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapRecordsToVersionOneAnsweredFiles,
   createVersionOneNames,
@@ -24,7 +23,6 @@ import {
 
 const CHECK: CheckAddressText = "rebinding#test-body";
 const WALKER: EngineId = "walker";
-const NAMES_ADDRESSES = ["CD-27#test-body-logic", "CD-15#loops"] as const;
 
 const createNames = (request: { readonly testBody: ClauseAddress }) =>
   new Map([[WALKER, new Map([[CHECK, request.testBody]])]]);
@@ -210,11 +208,12 @@ describe("createVersionOneNames", () => {
   });
 
   it("refuses a selected clause that maps to no check", () => {
-    const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBody, loops] = addresses.value;
-    const selected = [{ address: loops, mechanism: WALKER, exceptions: "allowed" as const }];
-    const upgradeCatalogue = createNamingCatalogue({ testBody });
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const selected = [{ address: loops.value, mechanism: WALKER, exceptions: "allowed" as const }];
+    const upgradeCatalogue = createNamingCatalogue({ testBody: testBody.value });
 
     const names = createVersionOneNames({
       selected,
@@ -225,32 +224,36 @@ describe("createVersionOneNames", () => {
       outcome: "failed",
       error: {
         kind: "version-one-names-refused",
-        refusals: [{ kind: "clause-without-check", clause: loops }],
+        refusals: [{ kind: "clause-without-check", clause: loops.value }],
       },
     });
   });
 
   it("keeps every refusal in selection order when a repeat comes before a clause with no check", () => {
-    const addresses = everyOk({
-      entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBody, loops, clockSources] = addresses.value;
-    const namingCatalogue = createNamingCatalogue({ testBody });
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const namingCatalogue = createNamingCatalogue({ testBody: testBody.value });
     const catalogue: UpgradeCatalogue = {
       ...namingCatalogue,
       versionOneClauses: createMemberClauseIndex({
         members: [
           ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
-          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
+          {
+            clause: loops.value,
+            sight: { kind: "sees-no-symptom" },
+            checks: [REBINDING_TEST_BODY],
+          },
         ],
       }),
     };
     const clauses = [
-      { address: testBody, mechanism: WALKER, exceptions: "allowed" as const },
-      { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
-      { address: clockSources, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: testBody.value, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: loops.value, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: clockSources.value, mechanism: WALKER, exceptions: "allowed" as const },
     ];
 
     const names = createVersionOneNames({
@@ -264,7 +267,7 @@ describe("createVersionOneNames", () => {
         kind: "version-one-names-refused",
         refusals: [
           { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
-          { kind: "clause-without-check", clause: clockSources },
+          { kind: "clause-without-check", clause: clockSources.value },
         ],
       },
     });
@@ -284,27 +287,31 @@ describe("createVersionOneNames", () => {
   ] as const)(
     "keeps every refusal in selection order when a clause with no check comes $name",
     ({ first, second }) => {
-      const addresses = everyOk({
-        entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
-        resolve: createClauseAddress,
-      });
-      assert(addresses.outcome === "ok");
-      const [testBody, loops, clockSources] = addresses.value;
-      const clauseOf = { testBody, clockSources };
-      const namingCatalogue = createNamingCatalogue({ testBody });
+      const testBody = createClauseAddress("CD-27#test-body-logic");
+      assert(testBody.outcome === "ok");
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const clockSources = createClauseAddress("CD-17#clock-sources");
+      assert(clockSources.outcome === "ok");
+      const clauseOf = { testBody: testBody.value, clockSources: clockSources.value };
+      const namingCatalogue = createNamingCatalogue({ testBody: testBody.value });
       const catalogue: UpgradeCatalogue = {
         ...namingCatalogue,
         versionOneClauses: createMemberClauseIndex({
           members: [
             ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
-            { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
+            {
+              clause: loops.value,
+              sight: { kind: "sees-no-symptom" },
+              checks: [REBINDING_TEST_BODY],
+            },
           ],
         }),
       };
       const clauses = [
         { address: clauseOf[first], mechanism: WALKER, exceptions: "allowed" as const },
         { address: clauseOf[second], mechanism: WALKER, exceptions: "allowed" as const },
-        { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
+        { address: loops.value, mechanism: WALKER, exceptions: "allowed" as const },
       ];
 
       const names = createVersionOneNames({
@@ -317,7 +324,7 @@ describe("createVersionOneNames", () => {
         error: {
           kind: "version-one-names-refused",
           refusals: [
-            { kind: "clause-without-check", clause: clockSources },
+            { kind: "clause-without-check", clause: clockSources.value },
             { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
           ],
         },
@@ -326,20 +333,25 @@ describe("createVersionOneNames", () => {
   );
 
   it("refuses a check name two selected clauses give on one engine", () => {
-    const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBody, loops] = addresses.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const selected = [
-      { address: testBody, mechanism: WALKER, exceptions: "allowed" as const },
-      { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: testBody.value, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: loops.value, mechanism: WALKER, exceptions: "allowed" as const },
     ];
-    const namingCatalogue = createNamingCatalogue({ testBody });
+    const namingCatalogue = createNamingCatalogue({ testBody: testBody.value });
     const catalogue: UpgradeCatalogue = {
       ...namingCatalogue,
       versionOneClauses: createMemberClauseIndex({
         members: [
           ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
-          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
+          {
+            clause: loops.value,
+            sight: { kind: "sees-no-symptom" },
+            checks: [REBINDING_TEST_BODY],
+          },
         ],
       }),
     };

@@ -6,7 +6,6 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import type { NativeException } from "../../runner/runner-result-types.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { ExceptionRecord } from "./exception-record.ts";
 import { applyGovernance, type GovernanceRequest } from "./governance.ts";
 import type { VersionOneWhyChain } from "./version-one-why-chain.ts";
@@ -181,7 +180,6 @@ const inlineRun = (request: {
 });
 
 const nothingTouched: TouchedSet = { measured: "yes", paths: new Set() };
-const unmeasured: TouchedSet = { measured: "no", base: { state: "not-given" } };
 
 const quietWalker = { mechanism: audit, nativeExceptions: [], coverableKinds: [] };
 
@@ -397,14 +395,12 @@ describe("applyGovernance rule 3, exempt", () => {
   });
 
   it("does not exempt a finding of a clause the record does not name", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
-    const { noClassInA } = createNoClassFixtures({ noClass: noClassAddress });
-    const { locatedNoForOfInA } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
+    const { noClassInA } = createNoClassFixtures({ noClass: noClassAddress.value });
+    const { locatedNoForOfInA } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -419,14 +415,14 @@ describe("applyGovernance rule 3, exempt", () => {
   });
 
   it("does not exempt a shared clause's finding by a named rule set's record of the same discipline and clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "probe/CD-14#no-class-syntax"] as const,
-      resolve: createClauseAddress,
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const probeNoClassAddress = createClauseAddress("probe/CD-14#no-class-syntax");
+    assert(probeNoClassAddress.outcome === "ok");
+    const { noClassInA } = createNoClassFixtures({ noClass: noClassAddress.value });
+    const { carvedProbeNoClassInA } = createProbeFixtures({
+      probeNoClass: probeNoClassAddress.value,
     });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, probeNoClassAddress] = addresses.value;
-    const { noClassInA } = createNoClassFixtures({ noClass: noClassAddress });
-    const { carvedProbeNoClassInA } = createProbeFixtures({ probeNoClass: probeNoClassAddress });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -526,7 +522,7 @@ describe("applyGovernance rule 1, forfeit", () => {
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
-      touched: unmeasured,
+      touched: { measured: "no", base: { state: "not-given" } },
       runs: [quietWalker],
     });
 
@@ -1158,14 +1154,14 @@ describe("applyGovernance rule 5, inline disables a file record holds", () => {
   });
 
   it("records an inline disable naming no rule once a file record holds it for each clause it escapes", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
+    const { carvedNoClassInA, bareDisableInA } = createNoClassFixtures({
+      noClass: noClassAddress.value,
     });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
-    const { carvedNoClassInA, bareDisableInA } = createNoClassFixtures({ noClass: noClassAddress });
-    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -1190,14 +1186,14 @@ describe("applyGovernance rule 5, inline disables a file record holds", () => {
   });
 
   it("lists an inline disable naming no rule for each clause it escapes that no file record holds", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
+    const { carvedNoClassInA, bareDisableInA } = createNoClassFixtures({
+      noClass: noClassAddress.value,
     });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
-    const { carvedNoClassInA, bareDisableInA } = createNoClassFixtures({ noClass: noClassAddress });
-    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -1271,14 +1267,14 @@ describe("applyGovernance rule 5, inline disables no file record holds", () => {
   });
 
   it("lists an inline disable whose file record names another clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
+    const { carvedNoClassInA, expectationInA } = createNoClassFixtures({
+      noClass: noClassAddress.value,
     });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
-    const { carvedNoClassInA, expectationInA } = createNoClassFixtures({ noClass: noClassAddress });
-    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -1414,16 +1410,14 @@ describe("applyGovernance rule 5, mechanism", () => {
 
 describe("applyGovernance order", () => {
   it("keeps stale records in the records' order", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
     const { locatedNoClassInA, carvedNoClassEverywhere } = createNoClassFixtures({
-      noClass: noClassAddress,
+      noClass: noClassAddress.value,
     });
-    const { locatedNoForOfInA } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const { locatedNoForOfInA } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -1446,14 +1440,14 @@ describe("applyGovernance order", () => {
   });
 
   it("keeps forfeited records in the records' order", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "probe/CD-14#no-class-syntax"] as const,
-      resolve: createClauseAddress,
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const probeNoClassAddress = createClauseAddress("probe/CD-14#no-class-syntax");
+    assert(probeNoClassAddress.outcome === "ok");
+    const { carvedNoClassInA } = createNoClassFixtures({ noClass: noClassAddress.value });
+    const { carvedProbeNoClassInA } = createProbeFixtures({
+      probeNoClass: probeNoClassAddress.value,
     });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, probeNoClassAddress] = addresses.value;
-    const { carvedNoClassInA } = createNoClassFixtures({ noClass: noClassAddress });
-    const { carvedProbeNoClassInA } = createProbeFixtures({ probeNoClass: probeNoClassAddress });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -1474,16 +1468,14 @@ describe("applyGovernance order", () => {
   });
 
   it("keeps doubly-held pairs in the records' order", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
     const { noClass, locatedNoClassInA, carvedNoClassInA } = createNoClassFixtures({
-      noClass: noClassAddress,
+      noClass: noClassAddress.value,
     });
-    const { noForOf, locatedNoForOfInA } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const { noForOf, locatedNoForOfInA } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -1506,14 +1498,12 @@ describe("applyGovernance order", () => {
   });
 
   it("keeps unrecorded native exceptions in the runs' order, then each run's own order", () => {
-    const addresses = everyOk({
-      entries: ["CD-14#no-class-syntax", "CD-15#no-for-of"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [noClassAddress, noForOfAddress] = addresses.value;
-    const { noClass } = createNoClassFixtures({ noClass: noClassAddress });
-    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress });
+    const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
+    assert(noClassAddress.outcome === "ok");
+    const noForOfAddress = createClauseAddress("CD-15#no-for-of");
+    assert(noForOfAddress.outcome === "ok");
+    const { noClass } = createNoClassFixtures({ noClass: noClassAddress.value });
+    const { noForOf } = createNoForOfFixtures({ noForOf: noForOfAddress.value });
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 

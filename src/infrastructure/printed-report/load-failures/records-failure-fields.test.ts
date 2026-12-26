@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import type { HoneRecordsFailure } from "../../../domain/records/hone-records-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 
 describe("mapHoneRecordsFailureToFields, a records folder that could not be read", () => {
@@ -105,27 +104,22 @@ describe("mapHoneRecordsFailureToFields, a records folder that could not be read
 
 describe("mapHoneRecordsFailureToFields, records documents refused", () => {
   it("words a refused document and a misplaced file", () => {
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/claimed-type.json",
-        "hone-records/debt/claimed type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [refusedFile, misplacedFile] = paths.value;
+    const refusedFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(refusedFile.outcome === "ok");
+    const misplacedFile = createRepoPath("hone-records/debt/claimed type.json");
+    assert(misplacedFile.outcome === "ok");
     const failure: HoneRecordsFailure = {
       kind: "records-documents",
       refusals: [
         {
           kind: "document-refused",
-          file: refusedFile,
+          file: refusedFile.value,
           issues: [
             { path: ["records", 0, "file"], message: "expected a repository path" },
             { path: [], message: "expected version 2" },
           ],
         },
-        { kind: "not-a-records-file", file: misplacedFile },
+        { kind: "not-a-records-file", file: misplacedFile.value },
       ],
     };
 

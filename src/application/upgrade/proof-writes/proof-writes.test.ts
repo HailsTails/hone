@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -46,17 +46,19 @@ const createWritten = (paths: {
 
 describe("proofWriteEffectsOf", () => {
   it("creates the missing folders shallowest first, then the new files, then replaces each config with its original kept", () => {
-    const built = everyOk({
-      entries: [REPO, RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, recordsFolder, debtFolder, debtFilePath, config] = built.value;
-    const packageConfig = createAbsoluteRoot("/repo/packages/a/eslint.config.mjs");
-    assert(packageConfig.outcome === "ok");
+    const absolutePaths = {
+      repo: REPO,
+      recordsFolder: RECORDS_FOLDER,
+      debtFolder: DEBT_FOLDER,
+      debtFilePath: DEBT_FILE,
+      config: CONFIG,
+      packageConfig: "/repo/packages/a/eslint.config.mjs",
+    };
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, recordsFolder, debtFolder, debtFilePath, config, packageConfig } = absolutePaths;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const rewrittenConfig = { path: config, text: "rewritten config" };
-    const rewrittenPackageConfig = { path: packageConfig.value, text: "rewritten package config" };
+    const rewrittenPackageConfig = { path: packageConfig, text: "rewritten package config" };
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -84,18 +86,8 @@ describe("proofWriteEffectsOf", () => {
         { kind: "create-directory", path: recordsFolder },
         { kind: "create-directory", path: debtFolder },
         { kind: "create-file", path: debtFile.path, text: "debt text" },
-        {
-          kind: "replace-file",
-          path: config,
-          text: "rewritten config",
-          original: ORIGINAL_CONFIG,
-        },
-        {
-          kind: "replace-file",
-          path: packageConfig.value,
-          text: "rewritten package config",
-          original: ORIGINAL_CONFIG,
-        },
+        { kind: "replace-file", ...rewrittenConfig, original: ORIGINAL_CONFIG },
+        { kind: "replace-file", ...rewrittenPackageConfig, original: ORIGINAL_CONFIG },
       ],
     });
     expect(kindOf.mock.calls).toEqual([
@@ -104,16 +96,14 @@ describe("proofWriteEffectsOf", () => {
       [{ path: recordsFolder }],
       [{ path: repo }],
     ]);
-    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig.value }]]);
+    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig }]]);
   });
 
   it("creates no folder that already exists", () => {
-    const built = everyOk({
-      entries: [REPO, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, projectionFile] = built.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -123,25 +113,26 @@ describe("proofWriteEffectsOf", () => {
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>() },
         entryKind: { kindOf },
-        path: { directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(repo) },
+        path: { directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(repo.value) },
       },
-      files: [{ path: projectionFile, text: "projection" }],
+      files: [{ path: projectionFile.value, text: "projection" }],
       replacements: [],
     });
 
     expect(effects).toEqual({
       outcome: "ok",
-      value: [{ kind: "create-file", path: projectionFile, text: "projection" }],
+      value: [{ kind: "create-file", path: projectionFile.value, text: "projection" }],
     });
-    expect(kindOf.mock.calls).toEqual([[{ path: projectionFile }], [{ path: repo }]]);
+    expect(kindOf.mock.calls).toEqual([[{ path: projectionFile.value }], [{ path: repo.value }]]);
   });
 
   it("refuses a planned file that already exists, reading nothing", () => {
-    const built = everyOk({ entries: [DEBT_FILE, CONFIG] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [debtFilePath, config] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
-    const rewrittenConfig = { path: config, text: "rewritten config" };
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const config = createAbsoluteRoot(CONFIG);
+    assert(config.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
+    const rewrittenConfig = { path: config.value, text: "rewritten config" };
     const read = vi.fn<FileTextPort["read"]>();
 
     const effects = proofWriteEffectsOf({
@@ -162,18 +153,19 @@ describe("proofWriteEffectsOf", () => {
   });
 
   it("refuses a file it would replace that cannot be read", () => {
-    const built = everyOk({ entries: [DEBT_FILE, CONFIG] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [debtFilePath, config] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
-    const rewrittenConfig = { path: config, text: "rewritten config" };
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const config = createAbsoluteRoot(CONFIG);
+    assert(config.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
+    const rewrittenConfig = { path: config.value, text: "rewritten config" };
 
     const effects = proofWriteEffectsOf({
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue({
             outcome: "failed",
-            error: { kind: "unreadable", path: config, detail: "ENOENT" },
+            error: { kind: "unreadable", path: config.value, detail: "ENOENT" },
           }),
         },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValueOnce("absent") },
@@ -185,27 +177,29 @@ describe("proofWriteEffectsOf", () => {
 
     expect(effects).toEqual({
       outcome: "failed",
-      error: { kind: "replaced-file-unreadable", path: config, detail: "ENOENT" },
+      error: { kind: "replaced-file-unreadable", path: config.value, detail: "ENOENT" },
     });
   });
 });
 
 describe("proofWritesAppliedOf", () => {
   it("records each applied effect as the write it made", () => {
-    const built = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath, config] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
+    const recordsFolder = createAbsoluteRoot(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFolder = createAbsoluteRoot(DEBT_FOLDER);
+    assert(debtFolder.outcome === "ok");
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const config = createAbsoluteRoot(CONFIG);
+    assert(config.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
 
     const applied = proofWritesAppliedOf({
       applied: {
         outcome: "all-applied",
         settled: [
-          { effect: { kind: "create-directory", path: recordsFolder }, outcome: "applied" },
-          { effect: { kind: "create-directory", path: debtFolder }, outcome: "applied" },
+          { effect: { kind: "create-directory", path: recordsFolder.value }, outcome: "applied" },
+          { effect: { kind: "create-directory", path: debtFolder.value }, outcome: "applied" },
           {
             effect: { kind: "create-file", path: debtFile.path, text: "debt text" },
             outcome: "applied",
@@ -213,7 +207,7 @@ describe("proofWritesAppliedOf", () => {
           {
             effect: {
               kind: "replace-file",
-              path: config,
+              path: config.value,
               text: "rewritten config",
               original: ORIGINAL_CONFIG,
             },
@@ -225,7 +219,12 @@ describe("proofWritesAppliedOf", () => {
 
     expect(applied).toEqual({
       outcome: "written",
-      writes: createWritten({ recordsFolder, debtFolder, debtFile, config }),
+      writes: createWritten({
+        recordsFolder: recordsFolder.value,
+        debtFolder: debtFolder.value,
+        debtFile,
+        config: config.value,
+      }),
     });
   });
 
@@ -313,19 +312,28 @@ describe("proofWritesAppliedOf", () => {
       attempted: [],
     },
   ] as const)("stops at $name", ({ createStopped, failure, attempted }) => {
-    const built = everyOk({
-      entries: [REPO, RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const recordsFolder = createAbsoluteRoot(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFolder = createAbsoluteRoot(DEBT_FOLDER);
+    assert(debtFolder.outcome === "ok");
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const config = createAbsoluteRoot(CONFIG);
+    assert(config.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
+    const stopped = createStopped({
+      recordsFolder: recordsFolder.value,
+      debtFile,
+      config: config.value,
+      debtFolder: debtFolder.value,
     });
-    assert(built.outcome === "ok");
-    const [repo, recordsFolder, debtFolder, debtFilePath, config] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
-    const stopped = createStopped({ recordsFolder, debtFile, config, debtFolder });
 
     const applied = proofWritesAppliedOf({
       applied: {
         outcome: "stopped",
-        settled: [{ effect: { kind: "create-directory", path: repo }, outcome: "applied" }],
+        settled: [{ effect: { kind: "create-directory", path: repo.value }, outcome: "applied" }],
         stopped,
       },
     });
@@ -333,16 +341,17 @@ describe("proofWritesAppliedOf", () => {
     expect(applied).toEqual({
       outcome: "stopped",
       failure,
-      attempted: [{ kind: "directory-created", path: repo }, ...attempted],
+      attempted: [{ kind: "directory-created", path: repo.value }, ...attempted],
     });
   });
 });
 
 describe("proofWritesAppliedOf on a removal", () => {
   it("records a removed file with its original, so undoing it puts the file back", () => {
-    const built = everyOk({ entries: [DEBT_FOLDER, CONFIG] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [debtFolder, config] = built.value;
+    const debtFolder = createAbsoluteRoot(DEBT_FOLDER);
+    assert(debtFolder.outcome === "ok");
+    const config = createAbsoluteRoot(CONFIG);
+    assert(config.outcome === "ok");
 
     const applied = proofWritesAppliedOf({
       applied: {
@@ -351,13 +360,13 @@ describe("proofWritesAppliedOf on a removal", () => {
           {
             effect: {
               kind: "remove-restorable-file",
-              path: config,
+              path: config.value,
               original: ORIGINAL_CONFIG,
             },
             outcome: "applied",
           },
           {
-            effect: { kind: "remove-directory-if-empty", path: debtFolder },
+            effect: { kind: "remove-directory-if-empty", path: debtFolder.value },
             outcome: "applied",
           },
         ],
@@ -366,7 +375,7 @@ describe("proofWritesAppliedOf on a removal", () => {
 
     expect(applied).toEqual({
       outcome: "written",
-      writes: [{ kind: "file-removed", path: config, original: ORIGINAL_CONFIG }],
+      writes: [{ kind: "file-removed", path: config.value, original: ORIGINAL_CONFIG }],
     });
   });
 
@@ -387,20 +396,27 @@ describe("proofWritesAppliedOf on a removal", () => {
 
 describe("rolledBackWrites", () => {
   it("undoes the writes in reverse: the config's original bytes, the created file, then the created folders deepest first", () => {
-    const built = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath, config] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
+    const recordsFolder = createAbsoluteRoot(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFolder = createAbsoluteRoot(DEBT_FOLDER);
+    assert(debtFolder.outcome === "ok");
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const config = createAbsoluteRoot(CONFIG);
+    assert(config.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
     const undo = vi
       .fn<ProofEffects["undo"]>()
       .mockReturnValueOnce([{ written: "file-created", path: debtFile.path, detail: "EBUSY" }]);
 
     const rolledBack = rolledBackWrites({
       effects: { undo },
-      writes: createWritten({ recordsFolder, debtFolder, debtFile, config }),
+      writes: createWritten({
+        recordsFolder: recordsFolder.value,
+        debtFolder: debtFolder.value,
+        debtFile,
+        config: config.value,
+      }),
     });
 
     expect(rolledBack).toEqual([{ written: "file-created", path: debtFile.path, detail: "EBUSY" }]);
@@ -408,10 +424,10 @@ describe("rolledBackWrites", () => {
       [
         {
           writes: [
-            { kind: "file-replaced", path: config, original: ORIGINAL_CONFIG },
+            { kind: "file-replaced", path: config.value, original: ORIGINAL_CONFIG },
             { kind: "file-created", path: debtFile.path },
-            { kind: "directory-created", path: debtFolder },
-            { kind: "directory-created", path: recordsFolder },
+            { kind: "directory-created", path: debtFolder.value },
+            { kind: "directory-created", path: recordsFolder.value },
           ],
         },
       ],
@@ -452,16 +468,14 @@ describe("restoredAfterRefusal", () => {
   });
 
   it("keeps earlier failed restorations when another undo fails", () => {
-    const built = everyOk({
-      entries: [DEBT_FILE, RESTORE_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [debtFilePath, restoreFile] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const restoreFile = createAbsoluteRoot(RESTORE_FILE);
+    assert(restoreFile.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
     const undo = vi
       .fn<ProofEffects["undo"]>()
-      .mockReturnValueOnce([{ written: "file-created", path: restoreFile, detail: "EBUSY" }]);
+      .mockReturnValueOnce([{ written: "file-created", path: restoreFile.value, detail: "EBUSY" }]);
     const earlier = {
       written: "file-replaced",
       path: debtFile.path,
@@ -480,13 +494,13 @@ describe("restoredAfterRefusal", () => {
 
     const restored = restoredAfterRefusal({
       effects: { undo },
-      writes: [{ kind: "file-created", path: restoreFile }],
+      writes: [{ kind: "file-created", path: restoreFile.value }],
       refusal,
     });
 
     expect(restored).toEqual({
       ...refusal,
-      unrestored: [earlier, { written: "file-created", path: restoreFile, detail: "EBUSY" }],
+      unrestored: [earlier, { written: "file-created", path: restoreFile.value, detail: "EBUSY" }],
     });
   });
 
@@ -531,15 +545,15 @@ describe("restoredAfterRefusal", () => {
 
 describe("writtenProofFiles", () => {
   it("applies projection removals after writes and records both for rollback", () => {
-    const built = everyOk({
-      entries: [REPO, PROJECTION_FILE, "/repo/hone.eslint.ts"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, projectionFile, previousProjection] = built.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const previousProjection = createAbsoluteRoot("/repo/hone.eslint.ts");
+    assert(previousProjection.outcome === "ok");
     const removal = {
       kind: "remove-restorable-file",
-      path: previousProjection,
+      path: previousProjection.value,
       original: "export default [];",
     } as const;
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
@@ -547,7 +561,7 @@ describe("writtenProofFiles", () => {
       settled: [
         { effect: removal, outcome: "applied" },
         {
-          effect: { kind: "create-file", path: projectionFile, text: "projection" },
+          effect: { kind: "create-file", path: projectionFile.value, text: "projection" },
           outcome: "applied",
         },
       ],
@@ -561,10 +575,10 @@ describe("writtenProofFiles", () => {
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>() },
         entryKind: { kindOf },
-        path: { directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(repo) },
+        path: { directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(repo.value) },
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      files: [{ path: projectionFile, text: "projection" }],
+      files: [{ path: projectionFile.value, text: "projection" }],
       replacements: [],
       following: [removal],
     });
@@ -572,30 +586,35 @@ describe("writtenProofFiles", () => {
     expect(written).toEqual({
       outcome: "ok",
       value: [
-        { kind: "file-removed", path: previousProjection, original: "export default [];" },
-        { kind: "file-created", path: projectionFile },
+        { kind: "file-removed", path: previousProjection.value, original: "export default [];" },
+        { kind: "file-created", path: projectionFile.value },
       ],
     });
     expect(apply.mock.calls).toEqual([
       [
         {
-          effects: [{ kind: "create-file", path: projectionFile, text: "projection" }, removal],
+          effects: [
+            { kind: "create-file", path: projectionFile.value, text: "projection" },
+            removal,
+          ],
         },
       ],
     ]);
   });
 
   it("undoes what it wrote when an effect stops it, naming what it could not restore", () => {
-    const built = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
+    const recordsFolder = createAbsoluteRoot(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFolder = createAbsoluteRoot(DEBT_FOLDER);
+    assert(debtFolder.outcome === "ok");
+    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
+    assert(debtFilePath.outcome === "ok");
+    const debtFile = { path: debtFilePath.value, text: "debt text" };
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
       outcome: "stopped",
-      settled: [{ effect: { kind: "create-directory", path: debtFolder }, outcome: "applied" }],
+      settled: [
+        { effect: { kind: "create-directory", path: debtFolder.value }, outcome: "applied" },
+      ],
       stopped: {
         effect: { kind: "create-file", path: debtFile.path, text: "debt text" },
         outcome: "failed",
@@ -604,7 +623,9 @@ describe("writtenProofFiles", () => {
     });
     const undo = vi
       .fn<ProofEffects["undo"]>()
-      .mockReturnValueOnce([{ written: "directory-created", path: debtFolder, detail: "EBUSY" }]);
+      .mockReturnValueOnce([
+        { written: "directory-created", path: debtFolder.value, detail: "EBUSY" },
+      ]);
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -612,8 +633,8 @@ describe("writtenProofFiles", () => {
       .mockReturnValueOnce("directory");
     const directoryOf = vi
       .fn<PathPort["directoryOf"]>()
-      .mockReturnValueOnce(debtFolder)
-      .mockReturnValueOnce(recordsFolder);
+      .mockReturnValueOnce(debtFolder.value)
+      .mockReturnValueOnce(recordsFolder.value);
 
     const written = writtenProofFiles({
       queries: {
@@ -630,11 +651,11 @@ describe("writtenProofFiles", () => {
       outcome: "failed",
       error: {
         failure: { kind: "unwritable", path: debtFile.path, detail: "ENOSPC" },
-        unrestored: [{ written: "directory-created", path: debtFolder, detail: "EBUSY" }],
+        unrestored: [{ written: "directory-created", path: debtFolder.value, detail: "EBUSY" }],
       },
     });
     expect(undo.mock.calls).toEqual([
-      [{ writes: [{ kind: "directory-created", path: debtFolder }] }],
+      [{ writes: [{ kind: "directory-created", path: debtFolder.value }] }],
     ]);
   });
 

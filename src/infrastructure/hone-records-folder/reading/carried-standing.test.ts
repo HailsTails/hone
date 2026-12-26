@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RecordsAtBase } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   createCarriedBase,
   createCarriedDebtStanding,
@@ -32,15 +31,16 @@ describe("createCarriedBase", () => {
   });
 
   it("reads each file's entries at the base revision once, across every document in it, keeping what the base could not map", () => {
-    const files = everyOk({ entries: [FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, debtFile] = files.value;
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const base: RecordsAtBase = {
       measured: "yes",
       documents: [
-        { file, document: { version: 2, records: [ENTRY] } },
-        { file: debtFile, document: { version: 2, records: [] } },
-        { file, document: { version: 2, records: [{ ...ENTRY, file: "src/b.ts" }] } },
+        { file: file.value, document: { version: 2, records: [ENTRY] } },
+        { file: debtFile.value, document: { version: 2, records: [] } },
+        { file: file.value, document: { version: 2, records: [{ ...ENTRY, file: "src/b.ts" }] } },
       ],
       unmapped: [CARRIED],
     };
@@ -125,14 +125,15 @@ describe("createCarriedStanding", () => {
   });
 
   it("refuses a carried record that only another file at the base revision holds", () => {
-    const files = everyOk({ entries: [FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, debtFile] = files.value;
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const recordsAtBase: RecordsAtBase = {
       measured: "yes",
       documents: [
         {
-          file: debtFile,
+          file: debtFile.value,
           document: { version: 2, records: [ENTRY] },
         },
       ],
@@ -140,7 +141,12 @@ describe("createCarriedStanding", () => {
     };
     const base = createCarriedBase({ base: recordsAtBase });
 
-    const standing = createCarriedStanding({ base, file, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({
       outcome: "failed",
@@ -172,14 +178,15 @@ describe("createCarriedStanding", () => {
   });
 
   it("leaves a carried record unjudged for its base when its whole entry is one the base could not map and base holds nothing in its file", () => {
-    const files = everyOk({ entries: [FILE, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, debtFile] = files.value;
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const recordsAtBase: RecordsAtBase = {
       measured: "yes",
       documents: [
         {
-          file: debtFile,
+          file: debtFile.value,
           document: { version: 2, records: [] },
         },
       ],
@@ -187,7 +194,12 @@ describe("createCarriedStanding", () => {
     };
     const base = createCarriedBase({ base: recordsAtBase });
 
-    const standing = createCarriedStanding({ base, file, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({
       outcome: "ok",
@@ -248,17 +260,15 @@ describe("createCarriedStanding", () => {
       file: "src/a.test.ts",
       reason: "legacy",
     };
-    const debtFiles = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "hone-records/debt/rebinding.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(debtFiles.outcome === "ok");
-    const [loopDebt, rebindingDebt] = debtFiles.value;
+    const loopDebt = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(loopDebt.outcome === "ok");
+    const rebindingDebt = createRepoPath("hone-records/debt/rebinding.json");
+    assert(rebindingDebt.outcome === "ok");
     const recordsAtBase: RecordsAtBase = {
       measured: "yes",
       documents: [
         {
-          file: loopDebt,
+          file: loopDebt.value,
           document: {
             version: 2,
             records: [
@@ -267,7 +277,7 @@ describe("createCarriedStanding", () => {
           },
         },
         {
-          file: rebindingDebt,
+          file: rebindingDebt.value,
           document: {
             version: 2,
             records: [{ answers: "rebinding#test-body", file: "src/a.test.ts", carried: carveOut }],
@@ -280,7 +290,7 @@ describe("createCarriedStanding", () => {
 
     const standing = createCarriedStanding({
       base,
-      file: loopDebt,
+      file: loopDebt.value,
       entry: { answers: "loop-keyword#test-body", file: "src/a.test.ts", carried: carveOut },
       carried: carveOut,
     });

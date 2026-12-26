@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import { readTrackedNamedExceptions } from "./checks-tracked-exceptions.ts";
 import type { PackageScriptsReader } from "./package-script-scanner.ts";
@@ -87,7 +87,7 @@ describe("readTrackedNamedExceptions", () => {
 
   it("lists the suppression entries before the package.json script options", async () => {
     const tracked = { manifest: "package.json", suppressions: "eslint-suppressions.json" } as const;
-    assert(isEveryValue(tracked, isRepoPath));
+    assert(areRepoPaths(tracked));
 
     const outcome = await readTrackedNamedExceptions({
       packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({

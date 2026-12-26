@@ -60,28 +60,27 @@ describe("mapPathToFixturePlace", () => {
 
 describe("mapFixtureFilesToFolders", () => {
   it("counts each fixture folder's files under the outermost folder a fixture name matches", () => {
-    const paths = everyOk({
-      entries: [
-        "tests/fixtures/order.ts",
-        "tests/fixtures/__fixtures__/refund.ts",
-        "src/basket/test-fixtures/large.ts",
-        "tests/fixtures/orders/small.ts",
-        "tests/fixtures",
-        "src/basket/test-fixtures",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [order, refund, large, small, testsFixtures, basketFixtures] = paths.value;
+    const order = createRepoPath("tests/fixtures/order.ts");
+    assert(order.outcome === "ok");
+    const refund = createRepoPath("tests/fixtures/__fixtures__/refund.ts");
+    assert(refund.outcome === "ok");
+    const large = createRepoPath("src/basket/test-fixtures/large.ts");
+    assert(large.outcome === "ok");
+    const small = createRepoPath("tests/fixtures/orders/small.ts");
+    assert(small.outcome === "ok");
+    const testsFixtures = createRepoPath("tests/fixtures");
+    assert(testsFixtures.outcome === "ok");
+    const basketFixtures = createRepoPath("src/basket/test-fixtures");
+    assert(basketFixtures.outcome === "ok");
 
     const folders = mapFixtureFilesToFolders({
-      files: [order, refund, large, small],
+      files: [order.value, refund.value, large.value, small.value],
       fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
     });
 
     expect(folders).toEqual([
-      { folder: testsFixtures, files: 3 },
-      { folder: basketFixtures, files: 1 },
+      { folder: testsFixtures.value, files: 3 },
+      { folder: basketFixtures.value, files: 1 },
     ]);
   });
 });

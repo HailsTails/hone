@@ -7,7 +7,6 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
@@ -40,38 +39,32 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("mapCarriedToUpgradeOutcome", () => {
   it("lists what was written, rewritten and removed, relative to the repository", () => {
-    const roots = everyOk({
-      entries: [
-        REPO,
-        "/repo/discipline-exceptions/cd-15.json",
-        "/repo/disciplines.json",
-        "/repo/discipline-exceptions",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, recordsFile, disciplinesJson, exceptions] = roots.value;
-    const configPaths = everyOk({
-      entries: [
-        "hone.config.json",
-        "hone-records/debt/loop-keyword.json",
-        "eslint.config.mjs",
-        "packages/a/eslint.config.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(configPaths.outcome === "ok");
-    const [honeConfig, debtRecords, rootEslintConfig, packageEslintConfig] = configPaths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const recordsFile = createAbsoluteRoot("/repo/discipline-exceptions/cd-15.json");
+    assert(recordsFile.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const exceptions = createAbsoluteRoot("/repo/discipline-exceptions");
+    assert(exceptions.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const rootEslintConfig = createRepoPath("eslint.config.mjs");
+    assert(rootEslintConfig.outcome === "ok");
+    const packageEslintConfig = createRepoPath("packages/a/eslint.config.mjs");
+    assert(packageEslintConfig.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig, debtRecords],
-        replaced: [rootEslintConfig, packageEslintConfig],
+        written: [honeConfig.value, debtRecords.value],
+        replaced: [rootEslintConfig.value, packageEslintConfig.value],
         removed: {
-          files: [recordsFile, disciplinesJson],
-          folders: [exceptions],
+          files: [recordsFile.value, disciplinesJson.value],
+          folders: [exceptions.value],
         },
         records: [],
         drops: [],
@@ -102,12 +95,10 @@ describe("mapCarriedToUpgradeOutcome", () => {
     assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const sourcePaths = everyOk({
-      entries: ["src/a.ts", "src/b.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(sourcePaths.outcome === "ok");
-    const [srcA, srcB] = sourcePaths.value;
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -120,7 +111,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA,
+            file: srcA.value,
             newKind: "debt",
             check: LOOP_KEYWORD_LOOPS,
             holding: "stated",
@@ -128,7 +119,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           {
             recordKind: "authorised-location",
             clause: loops.value,
-            file: srcB,
+            file: srcB.value,
             newKind: "authorised-location",
             check: LOOP_KEYWORD_LOOPS,
             holding: "carried",
@@ -162,31 +153,29 @@ describe("mapCarriedToUpgradeOutcome", () => {
     assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone.config.json",
-        "src/a.ts",
-        ".github/workflows/ci.yml",
-        "package.json",
-        "vendor/lib",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, srcA, ciWorkflow, packageJson, vendorLib] = paths.value;
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const ciWorkflow = createRepoPath(".github/workflows/ci.yml");
+    assert(ciWorkflow.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
+    const vendorLib = createRepoPath("vendor/lib");
+    assert(vendorLib.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig],
+        written: [honeConfig.value],
         replaced: [],
         removed: { files: [], folders: [] },
         records: [
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA,
+            file: srcA.value,
             newKind: "debt",
             check: LOOP_KEYWORD_LOOPS,
             holding: "stated",
@@ -203,10 +192,10 @@ describe("mapCarriedToUpgradeOutcome", () => {
           projected: [],
         },
         mentions: [
-          { file: ciWorkflow, line: 12 },
-          { file: packageJson, line: 4 },
+          { file: ciWorkflow.value, line: 12 },
+          { file: packageJson.value, line: 4 },
         ],
-        unread: [{ file: vendorLib, detail: "EISDIR: illegal operation on a directory" }],
+        unread: [{ file: vendorLib.value, detail: "EISDIR: illegal operation on a directory" }],
       },
     });
 
@@ -221,16 +210,12 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("lists each carried record the record commands removed, after the mentions, and counts it", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/authorised-locations/loop-keyword.json",
-        "src/b.ts",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [locationRecords, srcB, packageJson] = paths.value;
+    const locationRecords = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(locationRecords.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -246,14 +231,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
           removedCarried: [
             {
               place: {
-                file: locationRecords,
+                file: locationRecords.value,
                 index: 0,
               },
               record: {
                 kind: "authorised-location",
                 symptom: LOOP_KEYWORD_LOOPS.symptom,
                 reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-                file: srcB,
+                file: srcB.value,
                 holding: {
                   held: "carried",
                   entry: {},
@@ -265,7 +250,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
             },
           ],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
@@ -281,17 +266,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("lists the debt the record commands recorded, after the mentions, and counts none that was already recorded", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "src/c.ts",
-        "src/a.ts",
-        "hone-records/debt/loop-keyword.json",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [srcC, srcA, debtRecords, packageJson] = paths.value;
+    const srcC = createRepoPath("src/c.ts");
+    assert(srcC.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -307,17 +289,17 @@ describe("mapCarriedToUpgradeOutcome", () => {
           recordedDebt: [
             {
               address: "loop-keyword#loops",
-              file: srcC,
+              file: srcC.value,
               ruleSet: TOOL_RULE_SET,
               effect: "recorded",
               findings: 1,
             },
             {
               address: "loop-keyword#loops",
-              file: srcA,
+              file: srcA.value,
               ruleSet: TOOL_RULE_SET,
               effect: "already-recorded",
-              heldIn: debtRecords,
+              heldIn: debtRecords.value,
             },
           ],
           prunedDebt: [],
@@ -326,7 +308,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedExcludes: [],
           projected: [],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
@@ -348,18 +330,16 @@ describe("mapCarriedToUpgradeOutcome", () => {
     } satisfies Omit<StatedDebt, "file">;
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/loop-keyword.json",
-        "src/gone.ts",
-        "src/a.ts",
-        "hone.eslint.mjs",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtRecords, srcGone, srcA, honeProjection, packageJson] = paths.value;
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const srcGone = createRepoPath("src/gone.ts");
+    assert(srcGone.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const honeProjection = createRepoPath("hone.eslint.mjs");
+    assert(honeProjection.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -374,21 +354,21 @@ describe("mapCarriedToUpgradeOutcome", () => {
           ...NO_COMMANDS_DONE,
           prunedDebt: [
             {
-              place: { file: debtRecords, index: 1 },
-              debt: { ...loopsDebt, file: srcGone },
+              place: { file: debtRecords.value, index: 1 },
+              debt: { ...loopsDebt, file: srcGone.value },
               reason: "file-gone",
             },
           ],
           recountedDebt: [
             {
-              place: { file: debtRecords, index: 0 },
-              debt: { ...loopsDebt, file: srcA, findings: 3 },
+              place: { file: debtRecords.value, index: 0 },
+              debt: { ...loopsDebt, file: srcA.value, findings: 3 },
               findings: 2,
             },
           ],
-          projected: [honeProjection],
+          projected: [honeProjection.value],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
@@ -404,20 +384,18 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("counts a lowered count as recounted, not as pruned", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtRecords, srcA] = paths.value;
+    const debtRecords = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtRecords.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
     const debt = {
       kind: "debt",
       symptom: LOOP_KEYWORD_LOOPS.symptom,
       reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
       holding: { held: "stated" },
-      file: srcA,
+      file: srcA.value,
     } satisfies StatedDebt;
-    const recounted = { place: { file: debtRecords, index: 0 }, debt, findings: 1 };
+    const recounted = { place: { file: debtRecords.value, index: 0 }, debt, findings: 1 };
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -444,16 +422,12 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("lists each stale record the record commands pruned that is not debt", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/authorised-locations/loop-keyword.json",
-        "src/gone.ts",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [locationRecords, srcGone, packageJson] = paths.value;
+    const locationRecords = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(locationRecords.outcome === "ok");
+    const srcGone = createRepoPath("src/gone.ts");
+    assert(srcGone.outcome === "ok");
+    const packageJson = createRepoPath("package.json");
+    assert(packageJson.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -469,12 +443,12 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedRecords: [
             {
               placed: {
-                place: { file: locationRecords, index: 0 },
+                place: { file: locationRecords.value, index: 0 },
                 record: {
                   kind: "authorised-location",
                   symptom: LOOP_KEYWORD_LOOPS.symptom,
                   reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-                  file: srcGone,
+                  file: srcGone.value,
                   holding: {
                     held: "carried",
                     entry: {},
@@ -488,7 +462,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
             },
           ],
         },
-        mentions: [{ file: packageJson, line: 4 }],
+        mentions: [{ file: packageJson.value, line: 4 }],
         unread: [],
       },
     });
@@ -536,31 +510,27 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("names the outside party a carried authorised location binds", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
-    const paths = everyOk({
-      entries: ["hone.config.json", "src/adapters/ids.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, idsAdapter] = paths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const idsAdapter = createRepoPath("src/adapters/ids.ts");
+    assert(idsAdapter.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig],
+        written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [
           {
             recordKind: "authorised-location",
             clause: loops.value,
-            file: idsAdapter,
+            file: idsAdapter.value,
             newKind: "authorised-location",
             check: LOOP_KEYWORD_LOOPS,
             holding: "carried",
@@ -593,18 +563,16 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("names each rule set's version 1 names file it wrote on a line of its own", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: ["acme/rules/version-one-names.json", "hone.config.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [versionOneNames, honeConfig] = paths.value;
+    const versionOneNames = createRepoPath("acme/rules/version-one-names.json");
+    assert(versionOneNames.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [versionOneNames, honeConfig],
+        written: [versionOneNames.value, honeConfig.value],
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
@@ -632,22 +600,20 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("names no rewrite when the repository had no team config", () => {
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
     const honeConfig = createRepoPath("hone.config.json");
     assert(honeConfig.outcome === "ok");
 
     const upgradeSuccessOutcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [],
         drops: [],
         commandsDone: {
@@ -675,22 +641,20 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("prints a clause-wide carve-out on one line, with its owner and its reason", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
     const honeConfig = createRepoPath("hone.config.json");
     assert(honeConfig.outcome === "ok");
 
     const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [
           {
             recordKind: "clause-wide-carve-out",
@@ -726,31 +690,27 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("names a file carve-out that answers nothing as not carried, counting no record written for it", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO, "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, disciplinesJson] = roots.value;
-    const paths = everyOk({
-      entries: ["hone.config.json", "src/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeConfig, srcA] = paths.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const honeConfig = createRepoPath("hone.config.json");
+    assert(honeConfig.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
 
     const upgradeSuccessOutcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
-        written: [honeConfig],
+        written: [honeConfig.value],
         replaced: [],
-        removed: { files: [disciplinesJson], folders: [] },
+        removed: { files: [disciplinesJson.value], folders: [] },
         records: [
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA,
+            file: srcA.value,
             newKind: "not-carried",
           },
         ],
@@ -816,21 +776,17 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
   });
 
   it("lists each moved file relative to the repository", () => {
-    const roots = everyOk({
-      entries: [
-        REPO,
-        "/repo/rules/typescript/symptoms/a.md",
-        "/repo/rules/typescript/symptoms/a.json",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, page, facts] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const page = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.md");
+    assert(page.outcome === "ok");
+    const facts = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.json");
+    assert(facts.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
       layers: "unchanged",
-      moved: [page, facts],
-      repoRoot: repo,
+      moved: [page.value, facts.value],
+      repoRoot: repo.value,
       path: PATH,
     });
 
@@ -843,21 +799,17 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
   });
 
   it("prints the layers line before the moved files when both changed", () => {
-    const roots = everyOk({
-      entries: [
-        REPO,
-        "/repo/rules/typescript/symptoms/a.md",
-        "/repo/rules/typescript/symptoms/a.json",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, page, facts] = roots.value;
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const page = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.md");
+    assert(page.outcome === "ok");
+    const facts = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.json");
+    assert(facts.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
       layers: "rewritten",
-      moved: [page, facts],
-      repoRoot: repo,
+      moved: [page.value, facts.value],
+      repoRoot: repo.value,
       path: PATH,
     });
 
@@ -870,20 +822,18 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
   });
 
   it("says something different for nothing to upgrade, rewritten layers and moved items", () => {
-    const roots = everyOk({
-      entries: [REPO, "/repo/rules/typescript/symptoms/a.md"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repo, page] = roots.value;
-    const unmoved = { moved: [], repoRoot: repo, path: PATH };
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const page = createAbsoluteRoot("/repo/rules/typescript/symptoms/a.md");
+    assert(page.outcome === "ok");
+    const unmoved = { moved: [], repoRoot: repo.value, path: PATH };
 
     const nothing = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "unchanged" });
     const layers = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "rewritten" });
     const moved = mapVersionTwoUpgradeToOutcome({
       layers: "unchanged",
-      moved: [page],
-      repoRoot: repo,
+      moved: [page.value],
+      repoRoot: repo.value,
       path: PATH,
     });
 
