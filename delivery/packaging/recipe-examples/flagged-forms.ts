@@ -1,4 +1,3 @@
-import type { EntryKindPort } from "../../../src/application/ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../src/domain/gathered-outcomes.ts";
@@ -16,11 +15,10 @@ import { createWalkerRunner } from "../../../src/infrastructure/engines/walker/r
 import type { TypeScriptParsePort } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
 import { createDefaultEntryKindPort } from "../../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../src/infrastructure/node/modules/module-loader-port.ts";
+import { createBlockEntryKind, createBlockFileText, type DiskText } from "./block-disk.ts";
 import { createBlockText } from "./block-text.ts";
 import type { BlockFlag, ConfigFlagsPort, FlaggedFormsPort } from "./block-verdicts-port.ts";
 import type { ConfigBlock, ConfigFile, PageBlock } from "./example-block.ts";
-
-type DiskText = { readonly path: string; readonly text: string };
 
 export type CreateBlockRunner = (request: {
   readonly texts: readonly DiskText[];
@@ -31,30 +29,6 @@ type FlaggedFormsSource = {
   readonly blockFile: RepoPath;
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
-};
-
-const createBlockFileText = (request: {
-  readonly fileText: FileTextPort;
-  readonly texts: readonly DiskText[];
-}): FileTextPort => {
-  const texts = new Map(request.texts.map(({ path, text }) => [path, text]));
-  return {
-    ...request.fileText,
-    read: (reading) => {
-      const text = texts.get(reading.path);
-      return text === undefined ? request.fileText.read(reading) : { outcome: "ok", value: text };
-    },
-  };
-};
-
-const createBlockEntryKind = (request: {
-  readonly entryKind: EntryKindPort;
-  readonly texts: readonly DiskText[];
-}): EntryKindPort => {
-  const files = new Set(request.texts.map(({ path }) => path));
-  return {
-    kindOf: ({ path }) => (files.has(path) ? "file" : request.entryKind.kindOf({ path })),
-  };
 };
 
 const listNewestBindings = (request: {
