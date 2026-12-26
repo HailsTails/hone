@@ -11,48 +11,59 @@ const sourceEligibility = (request: { readonly file: string }): "eligible" | "ex
   return "eligible";
 };
 
-const FOR_OF = /\bfor\s*(?:await\s*)?\(\s*(?:const|let|var)?[^;()]*\bof\b/;
-const COUNTED_FOR = /\bfor\s*\([^)]*;[^)]*;[^)]*\)/;
-const WHILE_LOOP = /\bwhile\s*\(/;
-const FOR_IN = /\bfor\s*\(\s*(?:const|let|var)?[^;()]*\bin\b/;
+const FIRST_EDITION_HEADERS: readonly RegExp[] = [
+  /\bfor\s*(?:await\s*)?\(\s*(?:const|let|var)?[^;()]*\bof\b/,
+  /\bfor\s*\([^)]*;[^)]*;[^)]*\)/,
+  /\bwhile\s*\(/,
+];
+
+const KEY_LOOP_HEADER =
+  /\bfor\s*\(\s*(?:(?:const|let|var)\s+)?(?:[\w$.]+|\[[^[\]]*\]|\{[^{}]*\})\s+in\b/;
 
 const KEY_LOOP_EDITION: WrittenEdition = "2";
 
-const mapBindingToLoopHeaders = (request: { readonly binding: CheckBinding }): readonly RegExp[] =>
-  mapEditionToReach({ edition: request.binding.edition, introducedIn: KEY_LOOP_EDITION }) ===
-  "reached"
-    ? [FOR_OF, COUNTED_FOR, WHILE_LOOP, FOR_IN]
-    : [FOR_OF, COUNTED_FOR, WHILE_LOOP];
+type LoopReader = { readonly check: CheckBinding["address"]; readonly headers: readonly RegExp[] };
+
+const createLoopReader = (binding: CheckBinding): LoopReader => ({
+  check: binding.address,
+  headers:
+    mapEditionToReach({ edition: binding.edition, introducedIn: KEY_LOOP_EDITION }) === "reached"
+      ? [...FIRST_EDITION_HEADERS, KEY_LOOP_HEADER]
+      : FIRST_EDITION_HEADERS,
+});
 
 export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
-    outcome: "ok",
-    value: {
-      createFileCheck: ({ file }) => {
-        if (sourceEligibility({ file }) === "excluded") {
-          return { outcome: "ok", value: { kind: "skipped" } };
-        }
-        return {
-          outcome: "ok",
-          value: {
-            kind: "code-lines",
-            mapCodeLinesToHits: ({ codeLines }) =>
-              codeLines.flatMap((line, index) => {
-                const snippet = compactSourceSnippetOf(line.source.trim());
-                return bindings.flatMap((binding) =>
-                  mapBindingToLoopHeaders({ binding })
-                    .filter((header) => header.test(line.code))
-                    .map(() => ({
-                      check: binding.address,
-                      anchor: { line: index + 1, column: 0 },
-                      snippet,
-                    })),
-                );
-              }),
-          },
-        };
+  createPreparedCheck: ({ bindings }) => {
+    const readers = bindings.map(createLoopReader);
+    return {
+      outcome: "ok",
+      value: {
+        createFileCheck: ({ file }) => {
+          if (sourceEligibility({ file }) === "excluded") {
+            return { outcome: "ok", value: { kind: "skipped" } };
+          }
+          return {
+            outcome: "ok",
+            value: {
+              kind: "code-lines",
+              mapCodeLinesToHits: ({ codeLines }) =>
+                codeLines.flatMap((line, index) => {
+                  const snippet = compactSourceSnippetOf(line.source.trim());
+                  return readers.flatMap((reader) =>
+                    reader.headers
+                      .filter((header) => header.test(line.code))
+                      .map(() => ({
+                        check: reader.check,
+                        anchor: { line: index + 1, column: 0 },
+                        snippet,
+                      })),
+                  );
+                }),
+            },
+          };
+        },
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
-    },
-  }),
+    };
+  },
 };
