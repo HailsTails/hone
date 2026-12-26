@@ -1,14 +1,12 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
+import { GLOB_WILDCARD } from "../../../../../domain/settings/generated.ts";
 import {
   createTsconfigReader,
   type Tsconfig,
   type TsconfigReader,
 } from "../../runner/toolchain/typescript-config.ts";
-import type {
-  CompilerOptions,
-  Diagnostic,
-  SyntaxApi,
-} from "../../runner/toolchain/typescript-parse.ts";
+import type { Diagnostic, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import type {
   BaseConfig,
   CompilerOptionsResolutionOf,
@@ -21,11 +19,7 @@ import type {
 
 const FILE_LIST_DIAGNOSTICS: readonly number[] = [18002, 18003];
 
-const STRICT_FAMILY: readonly StrictOption[] = ["strict", "useUnknownInCatchVariables"];
-
 type Paths = { readonly root: string };
-
-const WILDCARD = /[*?]/;
 
 const shownPath = (request: Paths & { readonly path: string }): string =>
   request.path.startsWith(`${request.root}/`)
@@ -82,50 +76,19 @@ const settingsOf = (request: { readonly config: unknown }): OptionSettings => {
   };
 };
 
-const strictFamilyStateOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly options: CompilerOptions;
-  readonly option: StrictOption;
-}): OptionState => {
-  const api: object = request.syntaxApi;
-  if ("getStrictOptionValue" in api && typeof api.getStrictOptionValue === "function") {
-    return stateOf({ turnedOn: api.getStrictOptionValue(request.options, request.option) });
-  }
-  return stateOf({ turnedOn: request.options[request.option] ?? request.options.strict });
-};
-
-const effectiveValueOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly options: CompilerOptions;
-  readonly option: StrictOption;
-}): OptionState =>
-  STRICT_FAMILY.includes(request.option)
-    ? strictFamilyStateOf(request)
-    : stateOf({ turnedOn: request.options[request.option] });
-
-const effectiveOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly options: CompilerOptions;
-}): Readonly<Record<StrictOption, OptionState>> => ({
-  strict: effectiveValueOf({ ...request, option: "strict" }),
-  noUncheckedIndexedAccess: effectiveValueOf({ ...request, option: "noUncheckedIndexedAccess" }),
-  exactOptionalPropertyTypes: effectiveValueOf({
-    ...request,
-    option: "exactOptionalPropertyTypes",
+const effectiveOf = ({
+  options,
+  strictFamily,
+}: Tsconfig): Readonly<Record<StrictOption, OptionState>> => ({
+  strict: strictFamily.strict,
+  noUncheckedIndexedAccess: stateOf({ turnedOn: options.noUncheckedIndexedAccess }),
+  exactOptionalPropertyTypes: stateOf({ turnedOn: options.exactOptionalPropertyTypes }),
+  noImplicitOverride: stateOf({ turnedOn: options.noImplicitOverride }),
+  noFallthroughCasesInSwitch: stateOf({ turnedOn: options.noFallthroughCasesInSwitch }),
+  noPropertyAccessFromIndexSignature: stateOf({
+    turnedOn: options.noPropertyAccessFromIndexSignature,
   }),
-  noImplicitOverride: effectiveValueOf({ ...request, option: "noImplicitOverride" }),
-  noFallthroughCasesInSwitch: effectiveValueOf({
-    ...request,
-    option: "noFallthroughCasesInSwitch",
-  }),
-  noPropertyAccessFromIndexSignature: effectiveValueOf({
-    ...request,
-    option: "noPropertyAccessFromIndexSignature",
-  }),
-  useUnknownInCatchVariables: effectiveValueOf({
-    ...request,
-    option: "useUnknownInCatchVariables",
-  }),
+  useUnknownInCatchVariables: strictFamily.useUnknownInCatchVariables,
 });
 
 const createBaseConfig = (
@@ -135,24 +98,25 @@ const createBaseConfig = (
   settings: settingsOf({ config: request.reader.readTsconfigJson({ path: request.path }) }),
 });
 
-const unresolvedDetail = (
-  request: Paths & {
-    readonly syntaxApi: SyntaxApi;
-    readonly diagnostics: readonly Diagnostic[];
+const mapDiagnosticToConfigDiagnostic = (
+  request: Paths & { readonly syntaxApi: SyntaxApi; readonly diagnostic: Diagnostic },
+): ConfigDiagnostic => ({
+  code: request.diagnostic.code,
+  message: {
+    kind: "parser-text",
+    parser: "typescript",
+    text: shownText({
+      ...request,
+      text: request.syntaxApi.flattenDiagnosticMessageText(request.diagnostic.messageText, " "),
+    }),
   },
-): string =>
-  request.diagnostics
-    .map(
-      (diagnostic) =>
-        `TS${diagnostic.code} ${shownText({ ...request, text: request.syntaxApi.flattenDiagnosticMessageText(diagnostic.messageText, " ") })}`,
-    )
-    .join("; ");
+});
 
 const mapTsconfigToCompiledFiles = (request: { readonly tsconfig: Tsconfig }): "some" | "none" => {
   const { fileNames, wildcardFolders, listedIncludes } = request.tsconfig;
   if (fileNames.length > 0) return "some";
   if (wildcardFolders.length > 0) return "some";
-  return listedIncludes.some((include) => !WILDCARD.test(include)) ? "some" : "none";
+  return listedIncludes.some((include) => !GLOB_WILDCARD.test(include)) ? "some" : "none";
 };
 
 const mapTsconfigToResolvedConfig = (
@@ -166,12 +130,19 @@ const mapTsconfigToResolvedConfig = (
   const diagnostics = tsconfig.errors.filter(
     (diagnostic) => !FILE_LIST_DIAGNOSTICS.includes(diagnostic.code),
   );
-  if (diagnostics.length > 0)
-    return { kind: "unresolved", detail: unresolvedDetail({ ...request, diagnostics }) };
+  const [first, ...rest] = diagnostics;
+  if (first !== undefined)
+    return {
+      kind: "unresolved",
+      diagnostics: [
+        mapDiagnosticToConfigDiagnostic({ ...request, diagnostic: first }),
+        ...rest.map((diagnostic) => mapDiagnosticToConfigDiagnostic({ ...request, diagnostic })),
+      ],
+    };
   if (mapTsconfigToCompiledFiles({ tsconfig }) === "none") return { kind: "compiles-nothing" };
   return {
     kind: "resolved",
-    effective: effectiveOf({ syntaxApi: request.syntaxApi, options: tsconfig.options }),
+    effective: effectiveOf(tsconfig),
     bases: tsconfig.bases.map((path) => createBaseConfig({ ...request, path })),
   };
 };

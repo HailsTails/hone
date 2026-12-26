@@ -43,6 +43,7 @@ import {
   createSharedPluginFolderSegments,
   INSTALL_INFRASTRUCTURE_SEGMENTS,
 } from "../node/modules/install-layout.ts";
+import { mapPieceToTypeNeed } from "./piece-type-need.ts";
 import type { DeepReadonly, Equal } from "./protocol/runner-module/type-equality.ts";
 
 const catalogueNameSchema = z.string().refine(isCatalogueName);
@@ -294,6 +295,22 @@ const createModuleOutsidePieceFailure = (request: {
   },
 });
 
+const createModuleFolderSegments = (
+  request: NamedPieceRequest & {
+    readonly implementation: CheckNames;
+    readonly moduleScope: PieceImplementation["moduleScope"];
+  },
+): readonly string[] => {
+  switch (request.moduleScope) {
+    case "shared":
+      return createSharedPluginFolderSegments(request);
+    case "runner":
+      return createRunnerFolderSegments(request);
+    case "piece":
+      return createNamedPieceFolderSegments({ ...request, ...request.implementation });
+  }
+};
+
 export const readNamedPiece = (
   request: NamedPieceRequest,
 ): Result<NamedPiece, NamedPieceFailure> => {
@@ -321,12 +338,11 @@ export const readNamedPiece = (
   }
   const exampleOwner =
     "examples" in piece && piece.examples === "with-implementation" ? implementation : localCheck;
-  const moduleFolder =
-    owner.moduleScope === "shared"
-      ? createSharedPluginFolderSegments(request)
-      : owner.moduleScope === "runner"
-        ? createRunnerFolderSegments(request)
-        : createNamedPieceFolderSegments({ ...request, ...implementation });
+  const moduleFolder = createModuleFolderSegments({
+    ...request,
+    implementation,
+    moduleScope: owner.moduleScope,
+  });
   return {
     outcome: "ok",
     value: {
@@ -348,17 +364,25 @@ export const readNamedPiece = (
   };
 };
 
-export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
-  anchor: piece.anchor,
-  exceptions: piece.exceptions,
-  pieceRoot: piece.pieceRoot,
-  settings: piece.settings,
-  declarations: piece.declarations,
-  editions: piece.editions,
-  conventions: piece.conventions,
-  scope: piece.scope,
-  findingSpecificsFrom: piece.findingSpecificsFrom,
-  forms: Object.fromEntries(
-    Object.entries(piece.forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
-  ),
-});
+export const mapNamedPieceToCheckPiece = (request: {
+  readonly mechanism: EngineId;
+  readonly piece: NamedPiece;
+}): CheckPiece => {
+  const { mechanism, piece } = request;
+  const typeNeed = mapPieceToTypeNeed({ mechanism, settings: piece.settings });
+  return {
+    anchor: piece.anchor,
+    exceptions: piece.exceptions,
+    pieceRoot: piece.pieceRoot,
+    settings: piece.settings,
+    declarations: piece.declarations,
+    editions: piece.editions,
+    conventions: piece.conventions,
+    scope: piece.scope,
+    findingSpecificsFrom: piece.findingSpecificsFrom,
+    forms: Object.fromEntries(
+      Object.entries(piece.forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
+    ),
+    ...(typeNeed === "needs-types" ? { typeNeed } : {}),
+  };
+};

@@ -3,7 +3,25 @@ import { assert, describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
-import { readRule } from "./selected-rule.ts";
+import {
+  listTypedRules,
+  listUntypedRules,
+  mapRulesToTypeNeed,
+  readRule,
+  type SelectedOxlintRule,
+} from "./selected-rule.ts";
+
+const NATIVE: SelectedOxlintRule = {
+  kind: "native",
+  id: "typescript/no-explicit-any",
+  options: [],
+};
+
+const TYPED: SelectedOxlintRule = {
+  kind: "typed",
+  id: "typescript/no-floating-promises",
+  options: [],
+};
 
 describe("readRule", () => {
   it("uses the native binding without resolving an ESLint piece", () => {
@@ -124,5 +142,233 @@ describe("readRule", () => {
         detail: expect.any(String),
       },
     });
+  });
+
+  it("refuses Hone's naming binding when its options filter by type, naming the piece", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "identifier" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "hone-name-off-its-casing-naming-convention",
+          module: "naming-plugin.ts",
+          peer: "typescript-eslint",
+          options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+        },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/naming-convention",
+        detail: expect.any(String),
+      },
+    });
+  });
+
+  it.each([
+    { edition: "2", module: /naming-convention[/\\]naming-plugin\.ts$/u },
+    { edition: "3", module: /naming-convention[/\\]extended-naming-plugin\.ts$/u },
+    { edition: "4", module: /naming-convention[/\\]extended-naming-plugin\.ts$/u },
+  ] as const)("names the module edition $edition reaches", ({ edition, module }) => {
+    const bound = createEdition(edition);
+    assert(bound.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "name" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "hone-name-off-its-casing-naming-convention",
+          module: "naming-plugin.ts",
+          moduleByEdition: { "3": "extended-naming-plugin.ts" },
+        },
+        settingValues: {},
+        edition: bound.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "plugin",
+        id: "hone-name-off-its-casing-naming-convention/naming-convention",
+        namespace: "hone-name-off-its-casing-naming-convention",
+        module: expect.stringMatching(module),
+        options: [],
+      },
+    });
+  });
+
+  it("refuses a per-edition module that is not a module file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "name" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "hone-name-off-its-casing-naming-convention",
+          module: "naming-plugin.ts",
+          moduleByEdition: { "3": "../extended-naming-plugin.md" },
+        },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/naming-convention",
+        detail: expect.any(String),
+      },
+    });
+  });
+
+  it("refuses Hone's binding whose plugin namespace is off the namespace shape, naming the piece", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "name" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "Acme",
+          module: "naming-plugin.ts",
+        },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/naming-convention",
+        detail: expect.any(String),
+      },
+    });
+  });
+
+  it("selects a rule that needs types, with its options, for a team's piece that reuses it", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "acme/unhandled-promise#floating-promise",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: { name: acme.value },
+        anchor: { kind: "keyword", keyword: "await" },
+        pieceRoot: "/repo/acme/floating-promise",
+        settings: { rule: "typescript/no-floating-promises", options: [{ ignoreVoid: false }] },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "typed",
+        id: "typescript/no-floating-promises",
+        options: [{ ignoreVoid: false }],
+      },
+    });
+  });
+});
+
+describe("readRule, for a piece that leaves reports out", () => {
+  it.each([
+    { kind: "typed", id: "typescript/no-unsafe-assignment" },
+    { kind: "native", id: "typescript/no-explicit-any" },
+  ] as const)("carries what a $kind rule leaves out", ({ kind, id }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "untyped-value#assigned-any",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "any" },
+        pieceRoot: "/hone/assigned-any",
+        settings: { rule: id, leavesOut: "asymmetric-matchers" },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: { kind, id, options: [], leavesOut: "asymmetric-matchers" },
+    });
+  });
+});
+
+describe("listTypedRules", () => {
+  it("keeps only the rules that need types", () => {
+    const rules = listTypedRules([NATIVE, TYPED]);
+
+    expect(rules).toEqual([TYPED]);
+  });
+});
+
+describe("listUntypedRules", () => {
+  it("keeps only the rules that need no types", () => {
+    const rules = listUntypedRules([NATIVE, TYPED]);
+
+    expect(rules).toEqual([NATIVE]);
+  });
+});
+
+describe("mapRulesToTypeNeed", () => {
+  it.each<{
+    readonly name: string;
+    readonly rules: readonly SelectedOxlintRule[];
+    readonly typeNeed: string;
+  }>([
+    { name: "one of them reads types", rules: [NATIVE, TYPED], typeNeed: "needs-types" },
+    { name: "none of them reads types", rules: [NATIVE], typeNeed: "needs-no-types" },
+  ])("gives $typeNeed when $name", ({ rules, typeNeed }) => {
+    const need = mapRulesToTypeNeed(rules);
+
+    expect(need).toBe(typeNeed);
   });
 });

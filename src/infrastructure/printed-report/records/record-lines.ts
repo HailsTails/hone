@@ -13,6 +13,7 @@ import type {
   HeldAs,
   PlacedRecord,
   RecordIssue,
+  CountNote,
   RecordNote,
   RecordPlace,
   RecordRefusal,
@@ -21,6 +22,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
+import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import { onOneLine, quoted } from "../printed-text.ts";
 
 const WHOLE_RECORD = "record";
@@ -33,7 +35,7 @@ export const recordsFileText = (request: { readonly file: RepoPath }): string =>
 export const recordPlaceText = (request: { readonly place: RecordPlace }): string =>
   `${recordsFileText(request.place)} records[${request.place.index}]`;
 
-export const outsidePartyText = (request: { readonly party: OutsideParty }): string => {
+export const mapOutsidePartyToText = (request: { readonly party: OutsideParty }): string => {
   switch (request.party.kind) {
     case "package":
       return request.party.dependency;
@@ -51,10 +53,11 @@ type BoundTexts = {
 };
 
 const BOUND_TEXTS: BoundTexts = {
-  "outside-party": ({ bound }) => outsidePartyText({ party: bound }),
+  "outside-party": ({ bound }) => mapOutsidePartyToText({ party: bound }),
   "target-type": ({ bound }) => `target type ${bound}`,
   "flagged-name": ({ bound }) => `flagged names ${bound.join(", ")}`,
   pattern: ({ bound }) => `pattern ${bound}`,
+  "referenced-from": ({ bound }) => `configs referenced from ${bound}`,
 };
 
 const mapSpecificToBoundText = <Bound extends Specific>(request: {
@@ -170,8 +173,17 @@ export const referencesText = (request: {
     .map((placed) => ` ${request.lead} ${recordReferenceText({ record: placed.record })}`)
     .join("");
 
-export const recordNoteLine = (request: { readonly recordNote: RecordNote }): string =>
-  `${recordPlaceText(request.recordNote)} ${request.recordNote.note.kind}: ${catalogueNoteWords(request.recordNote)}`;
+const mapNoteToText = (request: Pick<RecordNote | CountNote, "note">): string => {
+  const { note } = request;
+  return note.kind === "count-missing"
+    ? `${recordSubjectText({ record: note.debt })} records no findings count; run ${TOOL_IDENTITY.command} record-debt to write it`
+    : catalogueNoteWords({ note });
+};
+
+export const mapRecordNoteToLine = (request: {
+  readonly recordNote: RecordNote | CountNote;
+}): string =>
+  `${recordPlaceText(request.recordNote)} ${request.recordNote.note.kind}: ${mapNoteToText(request.recordNote)}`;
 
 const issueText = (request: { readonly issue: RecordIssue }): string => {
   const path = request.issue.path.length === 0 ? WHOLE_RECORD : request.issue.path.join(".");

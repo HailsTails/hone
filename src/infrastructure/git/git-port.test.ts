@@ -402,13 +402,13 @@ describe("createGitCommitPort", () => {
   });
 });
 
-describe("createGitPort trackedPaths", () => {
+describe("createGitPort trackedEntries", () => {
   it("runs git ls-files -z under the request's root", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
 
-    gitOver(spawn).trackedPaths({ repoRoot: repoRoot.value });
+    gitOver(spawn).trackedEntries({ repoRoot: repoRoot.value });
 
     expect(spawn).toHaveBeenCalledWith({
       ...GIT_EXECUTION,
@@ -421,7 +421,7 @@ describe("createGitPort trackedPaths", () => {
     assert(repoRoot.outcome === "ok");
     const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
 
-    gitOver(spawn).trackedPaths({ repoRoot: repoRoot.value });
+    gitOver(spawn).trackedEntries({ repoRoot: repoRoot.value });
 
     expect(spawn).toHaveBeenCalledWith({
       ...GIT_EXECUTION,
@@ -429,35 +429,42 @@ describe("createGitPort trackedPaths", () => {
     });
   });
 
-  it("splits NUL-separated output, with its trailing NUL, into unquoted paths", () => {
+  it("splits NUL-separated output, with its trailing NUL, into unquoted file entries", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
     const trackedListing = gitOver(
       vi.fn<GitSpawn>().mockReturnValue(EXITED_WITH_LISTING),
-    ).trackedPaths({ repoRoot: repoRoot.value });
+    ).trackedEntries({ repoRoot: repoRoot.value });
 
-    expect(trackedListing).toEqual({ outcome: "ok", value: ["c.ts", "src/a.ts"] });
+    expect(trackedListing).toEqual({
+      outcome: "ok",
+      value: [
+        { kind: "file", path: "c.ts" },
+        { kind: "file", path: "src/a.ts" },
+      ],
+    });
   });
 
-  it("names the first path that is not a repo path when several are refused", () => {
+  it("lists each name Hone can't hold as unheld, beside the files it can", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
     const trackedListing = gitOver(
       vi.fn<GitSpawn>().mockReturnValue({
         ...EXITED_WITH_LISTING,
-        stdout: "a.ts\0../first.ts\0b.ts\0../second.ts\0",
+        stdout: "a.ts\0../first.ts\0src/z\uDCFF.ts\0src/\uFFFD.ts\0",
       }),
-    ).trackedPaths({ repoRoot: repoRoot.value });
+    ).trackedEntries({ repoRoot: repoRoot.value });
 
     expect(trackedListing).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: "git -C /repo ls-files -z",
-        detail: "git listed a path that is not a repo path: ../first.ts",
-      },
+      outcome: "ok",
+      value: [
+        { kind: "file", path: "a.ts" },
+        { kind: "unheld", name: "../first.ts" },
+        { kind: "unheld", name: "src/z\uDCFF.ts" },
+        { kind: "file", path: "src/\uFFFD.ts" },
+      ],
     });
   });
 
@@ -465,7 +472,7 @@ describe("createGitPort trackedPaths", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const trackedListing = gitOver(vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY)).trackedPaths({
+    const trackedListing = gitOver(vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY)).trackedEntries({
       repoRoot: repoRoot.value,
     });
 
@@ -478,7 +485,7 @@ describe("createGitPort trackedPaths", () => {
 
     const trackedListing = gitOver(
       vi.fn<GitSpawn>().mockReturnValue(EXITED_NOT_A_REPOSITORY),
-    ).trackedPaths({ repoRoot: repoRoot.value });
+    ).trackedEntries({ repoRoot: repoRoot.value });
 
     expect(trackedListing).toEqual({
       outcome: "failed",
@@ -496,7 +503,7 @@ describe("createGitPort trackedPaths", () => {
 
     const trackedListing = gitOver(
       vi.fn<GitSpawn>().mockReturnValue(ERRORED_ON_BUFFER),
-    ).trackedPaths({ repoRoot: repoRoot.value });
+    ).trackedEntries({ repoRoot: repoRoot.value });
 
     expect(trackedListing).toEqual({
       outcome: "failed",
@@ -530,6 +537,7 @@ describe("createGitPort entriesNotInGit", () => {
     { entry: "a folder holding its own repository", name: "vendor/clone/" },
     { entry: "the macOS folder icon file", name: "Icon\r" },
     { entry: "a file name with a backslash", name: "src/a\\b.ts" },
+    { entry: "a name that was not UTF-8", name: "src/z\uDCFF.ts" },
     { entry: "a name outside the repository", name: "../outside.ts" },
   ])("keeps $entry as a raw name Hone can't hold as a path", ({ name }) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -731,6 +739,7 @@ describe("createGitPort changedSince", () => {
     { entry: "a folder holding its own repository", name: "vendor/clone/" },
     { entry: "the macOS folder icon file", name: "Icon\r" },
     { entry: "a file name with a backslash", name: "src/a\\b.ts" },
+    { entry: "a name that was not UTF-8", name: "src/z\uDCFF.ts" },
     { entry: "a name outside the repository", name: "../outside.ts" },
   ])("leaves out $entry when git does not track it, making no path from it", ({ name }) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -754,18 +763,15 @@ describe("createGitPort changedSince", () => {
   it.each([
     {
       change: "committed since the base",
-      committed: "c.ts\0../outside.ts\0",
+      committed: "c.ts\0../outside.ts\0src/z\uDCFF.ts\0",
       uncommitted: "",
-      command:
-        "git -C /repo diff --name-only --relative -z --end-of-options cccccccccccccccccccccccccccccccccccccccc..HEAD",
     },
     {
       change: "not yet committed",
       committed: "c.ts\0",
-      uncommitted: "../outside.ts\0",
-      command: "git -C /repo diff --name-only --relative -z HEAD",
+      uncommitted: "../outside.ts\0src/z\uDCFF.ts\0",
     },
-  ])("refuses a tracked change $change whose name Hone can't hold", (row) => {
+  ])("leaves out a change $change whose name Hone can't hold", (row) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
@@ -781,14 +787,7 @@ describe("createGitPort changedSince", () => {
       since: sinceCommit.value,
     });
 
-    expect(changedListing).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: row.command,
-        detail: "git listed a path that is not a repo path: ../outside.ts",
-      },
-    });
+    expect(changedListing).toEqual({ outcome: "ok", value: ["c.ts"] });
   });
 });
 
@@ -969,28 +968,25 @@ describe("createGitPort renamedSince", () => {
     });
   });
 
-  it("refuses a rename naming a path that is not a repo path", () => {
+  it.each([
+    { side: "old", stdout: "R100\0src/z\uDCFF.ts\0src/good.ts\0R100\0src/a.ts\0src/b.ts\0" },
+    { side: "new", stdout: "R100\0src/good.ts\0../outside.ts\0R100\0src/a.ts\0src/b.ts\0" },
+  ])("leaves out a rename whose $side name Hone can't hold", ({ stdout }) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
     assert(sinceCommit.outcome === "ok");
 
     const renames = gitOver(
-      vi
-        .fn<GitSpawn>()
-        .mockReturnValue({ ...EXITED_EMPTY, stdout: "R100\0src/old.ts\0../outside.ts\0" }),
+      vi.fn<GitSpawn>().mockReturnValue({ ...EXITED_EMPTY, stdout }),
     ).renamedSince({
       repoRoot: repoRoot.value,
       since: sinceCommit.value,
     });
 
     expect(renames).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: `git -C /repo diff --name-status --relative -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
-        detail: "git listed a path that is not a repo path: ../outside.ts",
-      },
+      outcome: "ok",
+      value: new Map([["src/b.ts", { basePath: "src/a.ts", content: "unchanged" }]]),
     });
   });
 
@@ -1078,6 +1074,23 @@ describe("createGitTreePort pathsAt", () => {
         ],
       ],
     });
+  });
+
+  it("leaves out a name at the commit that Hone can't hold", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValue({ ...EXITED_EMPTY, stdout: "c.ts\0src/z\uDCFF.ts\0src/a.ts\0" });
+
+    const listing = createGitTreePort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT }).pathsAt({
+      repoRoot: repoRoot.value,
+      commit: commit.value,
+    });
+
+    expect(listing).toEqual({ outcome: "ok", value: ["c.ts", "src/a.ts"] });
   });
 
   it("hands git the ambient environment without the repository location", () => {

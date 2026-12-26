@@ -273,6 +273,52 @@ describe("createProjectedNamedChecks", () => {
     },
   );
 
+  it.each([
+    { edition: "2", reuses: "typescript-eslint", sourceEdition: {} },
+    { edition: "3", reuses: "typescript-eslint-extended", sourceEdition: { sourceEdition: "3" } },
+    { edition: "4", reuses: "typescript-eslint-extended", sourceEdition: { sourceEdition: "3" } },
+  ] as const)(
+    "projects the edition whose source a built-in check takes at edition $edition",
+    ({ edition, reuses, sourceEdition }) => {
+      const selectedEdition = createEdition(edition);
+      assert(selectedEdition.outcome === "ok");
+      const binding: CheckBinding = {
+        ...SKIPPED_TESTS_BINDING,
+        edition: selectedEdition.value,
+        settings: {
+          pluginNamespace: "hone-cd27",
+          reuses: "typescript-eslint",
+          reusesByEdition: { "3": "typescript-eslint-extended" },
+          rule: "skipped-tests",
+        },
+      };
+
+      const eslintBindings = createEslintBindings({ bindings: [binding] });
+      assert(eslintBindings.outcome === "ok");
+
+      const projectedNamedChecks = createProjectedNamedChecks({
+        checks: PLUGIN_CHECKS,
+        eslintBindings: eslintBindings.value,
+      });
+
+      expect(projectedNamedChecks).toStrictEqual({
+        outcome: "ok",
+        value: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            reported: [],
+            symptom: "test-switched-off",
+            check: "skipped-tests",
+            ruleId: "hone/test-switched-off#skipped-tests",
+            options: [],
+            reuses,
+            ...sourceEdition,
+          },
+        ],
+      });
+    },
+  );
+
   it("refuses an ESLint binding for a check only Walker runs", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -588,7 +634,12 @@ describe("createProjectedNamedChecks", () => {
           ruleId: "team/no-param-reassign",
           options: [],
           reuses: "eslint",
-          plugin: { namespace: "team", rule: "no-param-reassign", reuses: "eslint" },
+          plugin: {
+            namespace: "team",
+            rule: "no-param-reassign",
+            reuses: "eslint",
+            pieceRoot: "/repo/team",
+          },
         },
       ],
     });

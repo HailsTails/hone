@@ -60,11 +60,20 @@ const ESLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
   "throw-or-catch-in-a-test#throw-statement",
 ];
 
+const OXLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
+  "condition-already-decided#always-one-way",
+  "default-on-a-closed-union#missing-member",
+  "failure-shaped-as-success#awaited-non-promise",
+  "failure-shaped-as-success#misplaced-promise",
+  "failure-shaped-as-success#unhandled-promise",
+  "untyped-value#assigned-any",
+];
+
 describe.each([
   { engine: "eslint", checks: [...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS] },
-  { engine: "oxlint", checks: ESLINT_CHECKS },
+  { engine: "oxlint", checks: [...ESLINT_CHECKS, ...OXLINT_ONLY_CHECKS] },
 ] as const)(
-  "the $engine runner conforms to every ESLint check’s flag and allow cases",
+  "the $engine runner conforms to every check’s flag and allow cases",
   ({ engine, checks }) => {
     it.each(checks)(
       "%s has no conformance failure over its flag and allow cases",

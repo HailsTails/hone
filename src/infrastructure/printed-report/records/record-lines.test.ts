@@ -16,12 +16,13 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
 import {
   carriedLine,
-  recordNoteLine,
+  mapRecordNoteToLine,
   recordPlaceText,
   recordReferenceText,
   recordSubjectText,
@@ -382,6 +383,20 @@ describe("recordSubjectText", () => {
       file: WEBHOOK_FILE,
       text: expect.stringMatching(
         /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*\bpattern \/\^\\d\+\$\/u carried$/u,
+      ),
+    },
+    {
+      name: "an authorised location bound to the config a finding was referenced from",
+      record: {
+        ...CARRIED_LOCATION,
+        holding: {
+          ...CARRIED_LOCATION.holding,
+          binding: { "referenced-from": "packages/web/tsconfig.json" },
+        },
+      },
+      file: WEBHOOK_FILE,
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*\bpackages\/web\/tsconfig\.json carried$/u,
       ),
     },
     {
@@ -878,7 +893,7 @@ describe("refusedLines", () => {
   });
 });
 
-describe("recordNoteLine", () => {
+describe("mapRecordNoteToLine", () => {
   it.each<{ readonly name: string; readonly note: CatalogueNote; readonly line: string }>([
     {
       name: "a check its symptom does not have",
@@ -911,13 +926,36 @@ describe("recordNoteLine", () => {
       const authorisedFile = createRepoPath(AUTHORISED_FILE);
       assert(authorisedFile.outcome === "ok");
 
-      const noteLine = recordNoteLine({
+      const noteLine = mapRecordNoteToLine({
         recordNote: { place: { file: authorisedFile.value, index: 2 }, note },
       });
 
       expect(noteLine).toEqual(line);
     },
   );
+
+  it("names a debt that records no count by its place, its symptom and its file, and the command that writes one", () => {
+    const paths = { debtFile: DEBT_FILE, webhookFile: "src/adapters/stripe-webhook.ts" };
+    assert(areRepoPaths(paths));
+    const { debtFile, webhookFile } = paths;
+    const debt: Debt = {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      file: webhookFile,
+      holding: { held: "stated" },
+    };
+
+    const noteLine = mapRecordNoteToLine({
+      recordNote: { place: { file: debtFile, index: 2 }, note: { kind: "count-missing", debt } },
+    });
+
+    expect(noteLine).toEqual(
+      expect.stringMatching(
+        /^hone-records\/debt\/claimed-type\.json records\[2\] count-missing: .*\bclaimed-type\b.*\bsrc\/adapters\/stripe-webhook\.ts\b.*\bhone record-debt\b/u,
+      ),
+    );
+  });
 });
 
 describe("carriedLine", () => {

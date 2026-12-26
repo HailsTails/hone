@@ -1,10 +1,13 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
+import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
 import { createOxlintProjection } from "./oxlint-projection.ts";
 
 const EXPLICIT_ANY_BINDING = {
@@ -37,6 +40,17 @@ const PARAMETER_REASSIGNMENT_BINDING = {
   pieceRoot: "/install/parameter-reassignment",
   anchor: { kind: "keyword", keyword: "function" },
   settings: { rule: "eslint/no-param-reassign" },
+  settingValues: {},
+} as const;
+
+const FLOATING_PROMISES_BINDING = {
+  ruleSet: TOOL_RULE_SET,
+  engine: "oxlint",
+  checkOptions: { kind: "piece" },
+  address: "unhandled-promise#floating",
+  pieceRoot: "/install/floating",
+  anchor: { kind: "keyword", keyword: "async" },
+  settings: { rule: "typescript/no-floating-promises" },
   settingValues: {},
 } as const;
 
@@ -131,6 +145,7 @@ describe("createOxlintProjection", () => {
         config: config.value,
         file: projectionFile.value,
         files: [answered.value],
+        unchecked: [],
       },
       rules: [
         {
@@ -158,6 +173,7 @@ describe("createOxlintProjection", () => {
         { ruleSet: TOOL_RULE_SET, symptom: "untyped-value", file: rootFile.value },
       ],
       testFiles: DEFAULT_TEST_FILES,
+      generated: [],
     });
 
     expect(projection.config).toEqual({
@@ -188,6 +204,7 @@ describe("createOxlintProjection", () => {
         config: config.value,
         file: projectionFile.value,
         files: [],
+        unchecked: [],
       },
       rules: [
         {
@@ -201,6 +218,7 @@ describe("createOxlintProjection", () => {
       ],
       answers: [],
       testFiles: DEFAULT_TEST_FILES,
+      generated: [],
     });
 
     expect(projection.config).toEqual({
@@ -242,7 +260,13 @@ describe("createOxlintProjection", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { directory: undefined, config: config.value, file: projectionFile.value, files: [] },
+      scope: {
+        directory: undefined,
+        config: config.value,
+        file: projectionFile.value,
+        files: [],
+        unchecked: [],
+      },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -263,9 +287,65 @@ describe("createOxlintProjection", () => {
       ],
       answers: [],
       testFiles: DEFAULT_TEST_FILES,
+      generated: [],
     });
 
     expect(projection.file.text).toBe(orderedProjectionText);
+  });
+
+  it("writes the unit-tests override after the tests override, so its setting of a rule wins where both reach", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = { config: ".oxlintrc.json", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile } = paths;
+
+    const tests = createScopePatterns({
+      scope: "tests",
+      testFiles: DEFAULT_TEST_FILES,
+      sliceDirectory: undefined,
+    });
+    const unitTests = createScopePatterns({
+      scope: "unit-tests",
+      testFiles: DEFAULT_TEST_FILES,
+      sliceDirectory: undefined,
+    });
+    assert(tests.reach === "patterns");
+    assert(unitTests.reach === "patterns");
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file: projectionFile, files: [], unchecked: [] },
+      rules: [
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [{ max: 3 }] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "unit-tests" },
+        },
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [{ max: 5 }] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "tests" },
+        },
+      ],
+      answers: [],
+      generated: [],
+      testFiles: DEFAULT_TEST_FILES,
+    });
+
+    expect(projection.config.overrides).toEqual([
+      { files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/max-params": "off" } },
+      {
+        files: tests.files,
+        excludeFiles: tests.ignores,
+        rules: { "eslint/max-params": ["error", { max: 5 }] },
+      },
+      {
+        files: unitTests.files,
+        excludeFiles: unitTests.ignores,
+        rules: { "eslint/max-params": ["error", { max: 3 }] },
+      },
+    ]);
   });
 
   it("writes no override for a scope that reaches nothing in a slice inside a test folder", () => {
@@ -287,6 +367,7 @@ describe("createOxlintProjection", () => {
         config: config.value,
         file: projectionFile.value,
         files: [],
+        unchecked: [],
       },
       rules: [
         {
@@ -300,6 +381,7 @@ describe("createOxlintProjection", () => {
       ],
       answers: [],
       testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
+      generated: [],
     });
 
     expect(projection.config).toEqual({
@@ -308,5 +390,237 @@ describe("createOxlintProjection", () => {
         { files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/no-param-reassign": "off" } },
       ],
     });
+  });
+
+  it("turns types on in the adopter's own Oxlint when a listed rule reads them", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = { config: ".oxlintrc.json", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile } = paths;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file: projectionFile, files: [], unchecked: [] },
+      rules: [
+        {
+          rule: { kind: "typed", id: "typescript/no-floating-promises", options: [] },
+          binding: { ...FLOATING_PROMISES_BINDING, edition: firstEdition.value },
+        },
+      ],
+      answers: [],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [],
+    });
+
+    expect(projection.config).toEqual({
+      options: { typeAware: true },
+      jsPlugins: [],
+      overrides: [
+        {
+          files: ["**/*.{ts,tsx,mts,cts}"],
+          rules: { "typescript/no-floating-promises": ["error"] },
+        },
+      ],
+    });
+  });
+
+  it("leaves out a rule that needs strictness options, which Oxlint can't check a file for, even in a file whose findings are answered", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = {
+      config: ".oxlintrc.json",
+      projectionFile: "hone.oxlint.json",
+      debt: "src/debt.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile, debt } = paths;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file: projectionFile, files: [debt], unchecked: [] },
+      rules: [
+        {
+          rule: { kind: "typed", id: "typescript/no-unnecessary-condition", options: [] },
+          binding: { ...FLOATING_PROMISES_BINDING, edition: firstEdition.value },
+        },
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+        },
+      ],
+      answers: [{ ruleSet: TOOL_RULE_SET, symptom: "unhandled-promise", file: debt }],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [],
+    });
+
+    expect(projection.config).toEqual({
+      jsPlugins: [],
+      overrides: [{ files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/max-params": ["error"] } }],
+    });
+  });
+
+  it("turns a rule whose reports Hone filters off in test files alone, where Oxlint can't filter them", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = { config: ".oxlintrc.json", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(paths));
+    const { config, projectionFile } = paths;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file: projectionFile, files: [], unchecked: [] },
+      rules: [
+        {
+          rule: {
+            kind: "typed",
+            id: "typescript/no-unsafe-assignment",
+            leavesOut: "asymmetric-matchers",
+            options: [],
+          },
+          binding: {
+            ruleSet: TOOL_RULE_SET,
+            engine: "oxlint",
+            checkOptions: { kind: "piece" },
+            address: "untyped-value#assigned-any",
+            pieceRoot: "/install/assigned-any",
+            anchor: { kind: "keyword", keyword: "any" },
+            settings: { rule: "typescript/no-unsafe-assignment", leavesOut: "asymmetric-matchers" },
+            settingValues: {},
+            edition: firstEdition.value,
+          },
+        },
+      ],
+      answers: [],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [],
+    });
+
+    expect(projection.config).toEqual({
+      options: { typeAware: true },
+      jsPlugins: [],
+      overrides: [
+        {
+          files: ["**/*.{ts,tsx,mts,cts}"],
+          rules: { "typescript/no-unsafe-assignment": ["error"] },
+        },
+        {
+          files: ["**/*.test.{ts,tsx,mts,cts}", "**/*.spec.{ts,tsx,mts,cts}"],
+          rules: { "typescript/no-unsafe-assignment": "off" },
+        },
+      ],
+    });
+  });
+
+  it("turns a typed rule off where Hone doesn't judge it, and leaves an untyped rule as it was", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = {
+      config: ".oxlintrc.json",
+      file: "hone.oxlint.json",
+      judged: "src/a.ts",
+      generated: "src/client/api.ts",
+      unchecked: "legacy/old.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { config, file, judged, generated, unchecked } = paths;
+    const binding = { edition: firstEdition.value, conventions: ["generated"] } as const;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: {
+        directory: undefined,
+        config,
+        file,
+        files: [judged, generated],
+        unchecked: [unchecked],
+      },
+      rules: [
+        {
+          rule: { kind: "typed", id: "typescript/no-floating-promises", options: [] },
+          binding: { ...FLOATING_PROMISES_BINDING, ...binding },
+        },
+        {
+          rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
+          binding: { ...EXPLICIT_ANY_BINDING, ...binding },
+        },
+      ],
+      answers: [],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [{ files: ["src/client"], outsideParty: "the API's owner" }],
+    });
+
+    expect(projection.config.overrides).toEqual([
+      {
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        rules: {
+          "typescript/no-explicit-any": ["error"],
+          "typescript/no-floating-promises": ["error"],
+        },
+      },
+      {
+        files: ["./legacy/**", "./src/client/**"],
+        rules: { "typescript/no-floating-promises": "off" },
+      },
+    ]);
+  });
+
+  it("turns each typed rule off where Hone doesn't judge it, by paths inside the package, after the test files", () => {
+    const paths = {
+      config: "packages/app/.oxlintrc.json",
+      file: "packages/app/hone.oxlint.json",
+      judged: "packages/app/src/a.ts",
+      generated: "packages/app/client/api.ts",
+      unchecked: "packages/app/legacy/old.ts",
+      directory: "packages/app",
+    };
+    assert(areRepoPaths(paths));
+    const { config, file, judged, generated, unchecked, directory } = paths;
+    const binding = { ...FLOATING_PROMISES_BINDING, edition: FIRST_EDITION };
+    const assigned = { kind: "typed", id: "typescript/no-unsafe-assignment", options: [] } as const;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory, config, file, files: [judged, generated], unchecked: [unchecked] },
+      rules: [
+        { rule: { ...assigned, leavesOut: "asymmetric-matchers" }, binding },
+        {
+          rule: { kind: "typed", id: "typescript/await-thenable", options: [] },
+          binding: { ...binding, address: "unhandled-promise#awaited", conventions: ["generated"] },
+        },
+      ],
+      answers: [],
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
+      generated: [{ files: ["packages/app/client"], outsideParty: "the API's owner" }],
+    });
+
+    expect(projection.config.overrides).toEqual([
+      {
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        rules: {
+          "typescript/await-thenable": ["error"],
+          "typescript/no-unsafe-assignment": ["error"],
+        },
+      },
+      {
+        files: ["**/*.test.{ts,tsx,mts,cts}"],
+        rules: { "typescript/no-unsafe-assignment": "off" },
+      },
+      {
+        files: ["./client/**", "./legacy/**"],
+        rules: { "typescript/await-thenable": "off" },
+      },
+      { files: ["./legacy/**"], rules: { "typescript/no-unsafe-assignment": "off" } },
+    ]);
   });
 });

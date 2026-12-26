@@ -18,15 +18,15 @@ import {
   createVersionOneContent,
   type ToolUpgradeCatalogue,
 } from "../../src/domain/records/upgrade/version-one-clauses.ts";
+import type { ListedEntry } from "../../src/domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import {
   TOOL_RULE_SET,
   createMemberClauseIndex,
 } from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
@@ -274,7 +274,7 @@ const createBeforeReading = (request: {
   >;
   readonly projectionFile: RepoPath;
   readonly selectionFile: RepoPath;
-  readonly trackedPaths: readonly RepoPath[];
+  readonly trackedEntries: readonly ListedEntry[];
 }) =>
   createUpgradeBefore({
     ...request.upgradeInput,
@@ -290,9 +290,9 @@ const createBeforeReading = (request: {
       }),
       git: {
         ...UNUSED_GIT_OPERATIONS,
-        trackedPaths: vi
-          .fn<GitPort["trackedPaths"]>()
-          .mockReturnValue({ outcome: "ok", value: request.trackedPaths }),
+        trackedEntries: vi
+          .fn<GitPort["trackedEntries"]>()
+          .mockReturnValue({ outcome: "ok", value: request.trackedEntries }),
       },
     },
   });
@@ -326,36 +326,41 @@ describe("the toolchain the version 1 engine pass runs on", () => {
   });
 });
 
+const REPOSITORY_FILES = {
+  selectionFile: "disciplines.json",
+  projectionFile: "disciplines.eslint.mjs",
+  file: "src/kept.ts",
+  eslintConfig: "eslint.config.mjs",
+  exceptionsFile: "discipline-exceptions.json",
+};
+
 describe("the version 1 engine pass over a real ESLint run of a repository that carves out src/kept.ts", () => {
   it("returns the class finding raw, though the projection it ran under carries the carve-out as a config override", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
     assert(staticOnlyClass.outcome === "ok");
-    const selectionFile = createRepoPath("disciplines.json");
-    assert(selectionFile.outcome === "ok");
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const file = createRepoPath("src/kept.ts");
-    assert(file.outcome === "ok");
-    const tracked = everyOk({
-      entries: ["eslint.config.mjs", "discipline-exceptions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(tracked.outcome === "ok");
+    assert(areRepoPaths(REPOSITORY_FILES));
+    const { selectionFile, projectionFile, file, eslintConfig, exceptionsFile } = REPOSITORY_FILES;
     const fixtures = createPassFixtures({
       classSyntax: classSyntax.value,
       staticOnlyClass: staticOnlyClass.value,
-      file: file.value,
-      projectionFile: projectionFile.value,
+      file,
+      projectionFile,
     });
     const repoRoot = RAW_FINDING_REPO;
     const before = createBeforeReading({
       repoRoot,
       upgradeInput: fixtures.upgradeInput,
-      projectionFile: projectionFile.value,
-      selectionFile: selectionFile.value,
-      trackedPaths: [selectionFile.value, projectionFile.value, file.value, ...tracked.value],
+      projectionFile,
+      selectionFile,
+      trackedEntries: [
+        { kind: "file", path: selectionFile },
+        { kind: "file", path: projectionFile },
+        { kind: "file", path: file },
+        { kind: "file", path: eslintConfig },
+        { kind: "file", path: exceptionsFile },
+      ],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot, eslintConfig: TEAM_CONFIG }),
@@ -387,29 +392,26 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     assert(classSyntax.outcome === "ok");
     const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
     assert(staticOnlyClass.outcome === "ok");
-    const selectionFile = createRepoPath("disciplines.json");
-    assert(selectionFile.outcome === "ok");
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const file = createRepoPath("src/kept.ts");
-    assert(file.outcome === "ok");
-    const tracked = everyOk({
-      entries: ["eslint.config.mjs", "discipline-exceptions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(tracked.outcome === "ok");
+    assert(areRepoPaths(REPOSITORY_FILES));
+    const { selectionFile, projectionFile, file, eslintConfig, exceptionsFile } = REPOSITORY_FILES;
     const fixtures = createPassFixtures({
       classSyntax: classSyntax.value,
       staticOnlyClass: staticOnlyClass.value,
-      file: file.value,
-      projectionFile: projectionFile.value,
+      file,
+      projectionFile,
     });
     const before = createBeforeReading({
       repoRoot: ORACLE_REPO,
       upgradeInput: fixtures.upgradeInput,
-      projectionFile: projectionFile.value,
-      selectionFile: selectionFile.value,
-      trackedPaths: [selectionFile.value, projectionFile.value, file.value, ...tracked.value],
+      projectionFile,
+      selectionFile,
+      trackedEntries: [
+        { kind: "file", path: selectionFile },
+        { kind: "file", path: projectionFile },
+        { kind: "file", path: file },
+        { kind: "file", path: eslintConfig },
+        { kind: "file", path: exceptionsFile },
+      ],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot: ORACLE_REPO, eslintConfig: TEAM_CONFIG }),
@@ -444,30 +446,26 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
     assert(classSyntax.outcome === "ok");
     const staticOnlyClass = createClauseAddress("CD-14#static-only-class");
     assert(staticOnlyClass.outcome === "ok");
-    const selectionFile = createRepoPath("disciplines.json");
-    assert(selectionFile.outcome === "ok");
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const file = createRepoPath("src/kept.ts");
-    assert(file.outcome === "ok");
-    const tracked = everyOk({
-      entries: ["eslint.config.mjs", "discipline-exceptions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(tracked.outcome === "ok");
+    assert(areRepoPaths(REPOSITORY_FILES));
+    const { selectionFile, projectionFile, file, eslintConfig, exceptionsFile } = REPOSITORY_FILES;
     const unprojectingConfig = 'export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];\n';
     const { upgradeInput, carveOut } = createPassFixtures({
       classSyntax: classSyntax.value,
       staticOnlyClass: staticOnlyClass.value,
-      file: file.value,
-      projectionFile: projectionFile.value,
+      file,
+      projectionFile,
     });
     const before = createBeforeReading({
       repoRoot: UNPROJECTED_REPO,
       upgradeInput,
-      projectionFile: projectionFile.value,
-      selectionFile: selectionFile.value,
-      trackedPaths: [selectionFile.value, file.value, ...tracked.value],
+      projectionFile,
+      selectionFile,
+      trackedEntries: [
+        { kind: "file", path: selectionFile },
+        { kind: "file", path: file },
+        { kind: "file", path: eslintConfig },
+        { kind: "file", path: exceptionsFile },
+      ],
     });
     const madeFiles = [
       ...writeRepository({ repoRoot: UNPROJECTED_REPO, eslintConfig: unprojectingConfig }),

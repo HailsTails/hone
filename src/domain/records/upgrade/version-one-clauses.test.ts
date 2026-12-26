@@ -48,6 +48,17 @@ describe("mapFindingToSymptomReading", () => {
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
     {
+      name: "names the symptom of the unresolved-reference form for a finding that carries an unresolved reference",
+      address: "CD-27#test-body-logic",
+      remedy: {
+        unresolved: { kind: "reference-missing", reference: "./tsconfig.app.json" },
+      } as const,
+      reading: {
+        reading: "named",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "strictness-weakened" },
+      },
+    },
+    {
       name: "is not in the catalogue for a by-form clause's form the clause does not list",
       address: "CD-27#test-body-logic",
       remedy: { form: "a-new-form" },
@@ -101,6 +112,10 @@ describe("mapFindingToSymptomReading", () => {
               symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
             },
             { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+            {
+              form: "unresolved-reference",
+              symptom: { ruleSet: TOOL_RULE_SET, name: "strictness-weakened" },
+            },
           ],
         },
         checks: [],

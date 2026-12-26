@@ -141,6 +141,45 @@ describe("runOxlint", () => {
     });
   });
 
+  it("gives a rule that needs types the types of the source it lints", async () => {
+    const sites = await runOxlint({
+      cli,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
+      rules: [{ kind: "typed", id: "typescript/no-unsafe-assignment", options: [] }],
+      sources: [
+        { fileName: "src/value.ts", source: 'const value = JSON.parse("1");' },
+        { fileName: "src/safe.ts", source: 'const value: unknown = JSON.parse("1");' },
+      ],
+    });
+
+    expect(sites).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          rule: "typescript/no-unsafe-assignment",
+          index: 0,
+          line: 1,
+          column: 7,
+          spanText: 'value = JSON.parse("1")',
+        },
+      ],
+    });
+  });
+
+  it("lints a source with the entries of a list typed as maybe missing", async () => {
+    const source =
+      'export const first = (names: readonly string[]) => { const name = names[0]; return name ?? "Guest"; };';
+
+    const sites = await runOxlint({
+      cli,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
+      rules: [{ kind: "typed", id: "typescript/no-unnecessary-condition", options: [] }],
+      sources: [{ fileName: "src/first.ts", source }],
+    });
+
+    expect(sites).toEqual({ outcome: "ok", value: [] });
+  });
+
   it("refuses parser diagnostics", async () => {
     const sites = await runOxlint({
       cli,

@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import {
@@ -160,6 +161,60 @@ describe("createChecksModuleText", () => {
 
     expect(text).toBe(
       'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_create from "@hailstails/hone/namespace-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { hone, "team": plugin0_create({ namespace: \"team\", rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } }) }, rules: { "team/no-skips": "error" } }];\n',
+    );
+  });
+
+  it("composes Hone's namespace with a built-in check's rule from the plugin's rules at the edition its source changes", () => {
+    const third = createEdition("3");
+    assert(third.outcome === "ok");
+
+    const text = createChecksModuleText({
+      kind: "mjs",
+      typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
+      pluginImport: PACKAGE_IMPORT,
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checks: [
+        SKIPPED_TESTS,
+        {
+          ruleSet: "hone",
+          reported: [],
+          symptom: "name-off-its-casing",
+          check: "naming-convention",
+          ruleId: "hone/name-off-its-casing#naming-convention",
+          options: [],
+          reuses: "typescript-eslint-extended",
+          sourceEdition: third.value,
+        },
+      ],
+    });
+
+    expect(text).toBe(
+      'import hone, { editions as hone_editions } from "@hailstails/hone/eslint-plugin";\nimport hone_create from "@hailstails/hone/namespace-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { "hone": hone_create({ namespace: "hone", rules: { ...hone.rules, "name-off-its-casing#naming-convention": hone_editions["3"].rules["name-off-its-casing#naming-convention"] } }) }, rules: { "hone/name-off-its-casing#naming-convention": "error", "hone/test-switched-off#skipped-tests": "error" } }];\n',
+    );
+  });
+
+  it("imports Hone's plugin as itself when no built-in check takes its rule from another edition", () => {
+    const text = createChecksModuleText({
+      kind: "mjs",
+      typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
+      pluginImport: PACKAGE_IMPORT,
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checks: [
+        SKIPPED_TESTS,
+        {
+          ruleSet: "hone",
+          reported: [],
+          symptom: "name-off-its-casing",
+          check: "naming-convention",
+          ruleId: "hone/name-off-its-casing#naming-convention",
+          options: [],
+          reuses: "typescript-eslint",
+        },
+      ],
+    });
+
+    expect(text).toBe(
+      'import hone from "@hailstails/hone/eslint-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { hone }, rules: { "hone/name-off-its-casing#naming-convention": "error", "hone/test-switched-off#skipped-tests": "error" } }];\n',
     );
   });
 

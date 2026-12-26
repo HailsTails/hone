@@ -21,7 +21,7 @@ import {
   unreadableScriptExceptions,
 } from "../../package-scripts/package-script-scanner.ts";
 import type { ProjectionRule } from "./projection/oxlint-projection.ts";
-import type { ProjectionScope } from "./projection/scopes.ts";
+import type { ConfiguredScope } from "./projection/scopes.ts";
 import { readOxlintIgnorePattern } from "./toolchain/configured-oxlint.ts";
 import type { OxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
@@ -55,7 +55,7 @@ const OXLINT_SCRIPTS: ScriptVocabulary = {
 
 type ScriptScope = {
   readonly repoRoot: AbsolutePath;
-  readonly scopes: readonly ProjectionScope[];
+  readonly scopes: readonly ConfiguredScope[];
   readonly resolveCli: () => OxlintToolchain;
   readonly disableConfiguration: string;
 };

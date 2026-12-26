@@ -81,6 +81,7 @@ export type BoundValues<Party extends OutsideParty> = {
   readonly "target-type": string;
   readonly "flagged-name": FlaggedNames;
   readonly pattern: string;
+  readonly "referenced-from": string;
 };
 
 export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Partial<
@@ -180,6 +181,11 @@ export type BaseMeasurement =
   | { readonly measured: "no"; readonly base: BaseRevisionAvailability };
 
 export type RecordNote = { readonly place: RecordPlace; readonly note: CatalogueNote };
+
+export type CountNote = {
+  readonly place: RecordPlace;
+  readonly note: { readonly kind: "count-missing"; readonly debt: Debt };
+};
 
 export type RecordsReading = {
   readonly records: readonly PlacedRecord[];

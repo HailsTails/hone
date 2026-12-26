@@ -13,7 +13,10 @@ import type {
   CheckMeasurement,
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
-import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
+import type {
+  FilesWithoutTypes,
+  ProjectionEntry,
+} from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import type { SettingsFileName } from "../../../../domain/settings/settings-file.ts";
@@ -27,6 +30,7 @@ export type NamedChecksRunReport = ChecksRunProjection & {
   readonly hits: readonly CheckHit[];
   readonly measured: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
+  readonly withoutTypes?: readonly FilesWithoutTypes[];
 } & Omit<
     NamedEngineRun,
     | "mechanism"
@@ -36,6 +40,7 @@ export type NamedChecksRunReport = ChecksRunProjection & {
     | "hits"
     | "measured"
     | "nativeExceptions"
+    | "withoutTypes"
     | keyof ChecksRunProjection
   >;
 

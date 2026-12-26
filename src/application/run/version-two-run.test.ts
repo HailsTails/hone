@@ -416,6 +416,7 @@ const createClaimedTypeDebt = (request: {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
         file: request.sourceFile,
+        findings: 1,
         holding: { held: "stated" },
       },
     },
@@ -539,12 +540,14 @@ const CONFIGURED_PLAN: VersionTwoPlan = {
   assessment: { forfeiture: "this-run" },
   reportOutput: "actionable",
   measuring: "when-debt-held",
+  typedChecks: undefined,
 };
 
 const PLAN_COMPARING_COUNTS: VersionTwoPlan = {
   assessment: { forfeiture: "no-new-findings" },
   reportOutput: "actionable",
   measuring: "when-debt-held",
+  typedChecks: undefined,
 };
 
 const createCastDebtBaselined = (request: {
@@ -713,6 +716,7 @@ describe("runVersionTwo", () => {
         assessment: { forfeiture: "elsewhere" },
         reportOutput: "counts",
         measuring: "when-debt-held",
+        typedChecks: undefined,
       },
     });
 
@@ -755,6 +759,7 @@ describe("runVersionTwo", () => {
         assessment: { forfeiture: "this-run" },
         reportOutput: "actionable",
         measuring: "always",
+        typedChecks: undefined,
       },
     });
 
@@ -866,14 +871,18 @@ describe("runVersionTwo", () => {
       const run = await runVersionTwo({
         stages,
         inputs: inputs.value,
-        plan: { assessment, reportOutput: "actionable", measuring: "when-debt-held" },
+        plan: {
+          assessment,
+          reportOutput: "actionable",
+          measuring: "when-debt-held",
+          typedChecks: undefined,
+        },
       });
 
       assert(run.outcome === "ok");
       expect(run.value.report).toEqual({
         ...EMPTY_REPORT,
         judged: "counted-debt",
-        baselined: [],
         checkTotals: [],
         debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
         ...expected,
@@ -897,6 +906,7 @@ describe("runVersionTwo", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
         file: source.value,
+        findings: 1,
         holding: { held: "stated" },
       },
     } as const;
@@ -1006,6 +1016,7 @@ describe("runVersionTwo", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
         file: basket.value,
+        findings: 1,
         holding: { held: "stated" },
       },
     } as const;
@@ -1064,6 +1075,7 @@ describe("runVersionTwo", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
         file: basket.value,
+        findings: 1,
         holding: { held: "stated" },
       },
     } as const;
@@ -1118,6 +1130,7 @@ describe("runVersionTwo", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
         file: basketFile.value,
+        findings: 1,
         holding: { held: "stated" },
       },
     } as const;
@@ -1463,6 +1476,7 @@ describe("runVersionTwo", () => {
         assessment: { forfeiture: "no-new-findings" },
         reportOutput: "actionable",
         measuring: "when-debt-held",
+        typedChecks: undefined,
       },
     });
 
@@ -1680,6 +1694,25 @@ describe("measureEngines", () => {
     const touchedCalls = vi.mocked(stages.touched).mock.calls;
 
     expect(touchedCalls).toEqual([]);
+  });
+
+  it("hands the engines the run the plan leaves the typed checks to", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value, plan: { typedChecks: "elsewhere" } });
+    const [engineCall] = vi.mocked(stages.engines).mock.calls;
+
+    assert(engineCall !== undefined, "the engines were run");
+    expect(engineCall[0].typedChecks).toBe("elsewhere");
   });
 
   it("hands the engines the base's read of the changed files, unread", async () => {
@@ -1948,7 +1981,6 @@ it("compares a change to hone.config.json under the head settings, refusing only
   expect(run.value.report).toEqual({
     ...EMPTY_REPORT,
     judged: "counted-debt",
-    baselined: [],
     checkTotals: [],
     debtComparison: {
       revision: landingRevisionCommit.value,
@@ -2001,13 +2033,12 @@ it("compares a selected check from a team rule set like one shipped with Hone", 
   expect(run.value.report).toEqual({
     ...EMPTY_REPORT,
     judged: "counted-debt",
-    baselined: [],
     checkTotals: [],
     debtComparison: { revision: landingRevisionCommit.value, issues: [] },
   });
 });
 
-it("reads the landing directives of each debt pair on a touched file under no-new-findings, and baselines the pair they make file-wide", async () => {
+it("reads the landing directives of each debt pair on a touched file under no-new-findings, and leaves the pair they make file-wide out of the totals", async () => {
   const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
@@ -2044,7 +2075,7 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   assert(run.outcome === "ok", "the run completes");
   assert(run.value.report.judged === "counted-debt", "the run compares counts");
 
-  expect({ asked: landing.mock.calls, baselined: run.value.report.baselined }).toEqual({
+  expect({ asked: landing.mock.calls, totals: run.value.report.checkTotals }).toEqual({
     asked: [
       [
         {
@@ -2061,7 +2092,7 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
         },
       ],
     ],
-    baselined: [{ check: HIT.check, file: source.value }],
+    totals: [],
   });
 });
 

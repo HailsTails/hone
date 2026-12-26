@@ -2,6 +2,8 @@ import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createEslintBindings } from "./eslint-binding.ts";
 import { createEslintPieceSettings } from "./eslint-piece-settings.ts";
 
@@ -52,7 +54,7 @@ describe("createEslintBindings", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = { module: "skipped-tests.ts" };
-    const refused = createEslintPieceSettings({ settings });
+    const refused = createEslintPieceSettings({ settings, edition: firstEdition.value });
     assert(refused.outcome === "failed");
 
     const created = createEslintBindings({
@@ -79,5 +81,114 @@ describe("createEslintBindings", () => {
         detail: refused.error,
       },
     });
+  });
+
+  const createNamingBinding = (request: {
+    readonly edition: Edition;
+    readonly settings: LintCheckBinding["settings"];
+  }): LintCheckBinding => ({
+    address: "team-only#names",
+    ruleSet: TOOL_RULE_SET,
+    engine: "eslint",
+    anchor: { kind: "file" },
+    pieceRoot: "/repo/rules/names",
+    checkOptions: { kind: "piece" },
+    settingValues: {},
+    ...request,
+  });
+
+  it("refuses a binding whose reused naming rule filters by type only from its own edition, naming its piece and the rule", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const binding = createNamingBinding({
+      edition: secondEdition.value,
+      settings: {
+        pluginNamespace: "team",
+        reuses: "typescript-eslint",
+        rule: "naming-convention",
+        options: [{ selector: "variable", format: ["PascalCase"] }],
+        optionsByEdition: {
+          "2": [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+        },
+      },
+    });
+
+    const created = createEslintBindings({ bindings: [binding] });
+
+    expect(created).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/repo/rules/names",
+        detail: expect.stringMatching(/\bnaming-convention\b/u),
+      },
+    });
+  });
+
+  it("refuses a binding whose reused naming rule filters by type, naming its piece and the rule", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding = createNamingBinding({
+      edition: firstEdition.value,
+      settings: {
+        pluginNamespace: "team",
+        reuses: "typescript-eslint",
+        rule: "naming-convention",
+        options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+      },
+    });
+
+    const created = createEslintBindings({ bindings: [binding] });
+
+    expect(created).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/repo/rules/names",
+        detail: expect.stringMatching(/\bnaming-convention\b/u),
+      },
+    });
+  });
+
+  it("refuses a binding whose naming rule filters by type at the edition that reuses the extended rule, naming its piece and the rule", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const binding = createNamingBinding({
+      edition: thirdEdition.value,
+      settings: {
+        pluginNamespace: "team",
+        reuses: "typescript-eslint",
+        reusesByEdition: { "3": "typescript-eslint-extended" },
+        rule: "naming-convention",
+        options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+      },
+    });
+
+    const created = createEslintBindings({ bindings: [binding] });
+
+    expect(created).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/repo/rules/names",
+        detail: expect.stringMatching(/\bnaming-convention\b/u),
+      },
+    });
+  });
+
+  it("gives a binding whose own plugin's rule shares the naming rule's name and option", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = {
+      pluginNamespace: "team",
+      pluginModule: "plugin.ts",
+      rule: "naming-convention",
+      options: [{ types: ["boolean"] }],
+    };
+    const binding = createNamingBinding({ edition: firstEdition.value, settings });
+
+    const created = createEslintBindings({ bindings: [binding] });
+
+    expect(created).toStrictEqual({ outcome: "ok", value: [{ binding, settings }] });
   });
 });

@@ -28,7 +28,7 @@ export const mapTitleToAnchor = (request: { readonly title: string }): string =>
 
 const TITLE_LINE = /^# (?<title>\S.*)$/;
 
-const FENCE_LINE = /^```(?<language>[A-Za-z0-9_-]*)\s*$/;
+const FENCE_LINE = /^```(?<language>[A-Za-z0-9_-]*)(?: +\S+)?\s*$/;
 
 const FACTS_LANGUAGE = "json";
 

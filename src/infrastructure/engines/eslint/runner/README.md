@@ -41,7 +41,7 @@ An ESLint piece lives at `mechanisms/eslint/<DisciplineId>/` beside its `piece.j
 
 A clause's settings may also carry `options`, a JSON array passed to the rule after its severity. The governance run, the conformance run and the projection all enable the rule as `["error", ...options]`; without `options` the rule gets only the severity.
 
-A piece reuses an ESLint core or typescript-eslint rule with `{ "pluginNamespace", "reuses", "rule" }` in place of `pluginModule`, where `reuses` is `eslint` or `typescript-eslint`. The run takes the rule from the toolchain it loaded.
+A piece reuses an ESLint core or typescript-eslint rule with `{ "pluginNamespace", "reuses", "rule" }` in place of `pluginModule`, where `reuses` is `eslint`, `typescript-eslint` or `typescript-eslint-extended`. The run takes the rule from the toolchain it loaded. A rule that needs type information is refused, naming the piece and the rule: the run gives ESLint no types. Many of those rules run on the `oxlint` engine instead ([ADOPTING.md](../../../../../ADOPTING.md), step 4b). `reusesByEdition` maps an edition to the source the check reuses from that edition on.
 
 The namespace `reservedNamespace` names (currently `hone-core`) is reserved. Two selected clauses may not share a rule id. A namespace may draw its rules from several modules and reused sources. A bad setting, a module that fails to load or does not match its schema, or a missing rule makes the run fail as `piece-invalid`.
 

@@ -78,7 +78,61 @@ describe("createNamedCheckExamplesRepository", () => {
     expect(fileText.exists).toHaveBeenNthCalledWith(2, { path: OWNER_PATH });
   });
 
-  it.each([
+  it("reads a sharing check's own examples untagged, though its implementation homes a form on itself", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const piecePath =
+      "/install/src/infrastructure/engines/walker/strictness-weakened/no-implicit-override/piece.json";
+    const ownerPath =
+      "/install/src/infrastructure/engines/walker/strictness-weakened/strict/piece.json";
+    const examplesPath =
+      "/install/src/infrastructure/engines/walker/strictness-weakened/no-implicit-override/no-implicit-override.examples.json";
+    const pieceRoot = "/install/src/infrastructure/engines/walker/strictness-weakened/strict";
+    const sharingPiece =
+      '{"version":2,"implementation":{"symptom":"strictness-weakened","check":"strict"}}';
+    const ownerPiece =
+      '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"compiler-overrides.ts"},"forms":{"unresolved-reference":{"symptom":"strictness-weakened","check":"strict"}}}';
+    const ownExamples =
+      '{"flag":[{"name":"set","fileName":"tsconfig.json","source":"{ \\"compilerOptions\\": { \\"noImplicitOverride\\": false } }","expectedLines":[1]}],"allow":[{"name":"unset","fileName":"tsconfig.json","source":"{}","expectedLines":[]}]}';
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: sharingPiece })
+        .mockReturnValueOnce({ outcome: "ok", value: ownerPiece })
+        .mockReturnValueOnce({ outcome: "ok", value: ownExamples }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(piecePath)
+        .mockReturnValueOnce(ownerPath)
+        .mockReturnValueOnce(examplesPath)
+        .mockReturnValueOnce(pieceRoot),
+    };
+    const examples = createNamedCheckExamplesRepository({ fileText, path });
+
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "strictness-weakened#no-implicit-override",
+      engine: "walker",
+    });
+
+    assert(read.outcome === "ok");
+    expect(read.value.examples).toEqual([
+      {
+        name: "set",
+        fileName: "tsconfig.json",
+        source: '{ "compilerOptions": { "noImplicitOverride": false } }',
+        expectedLines: [1],
+      },
+      { name: "unset", fileName: "tsconfig.json", source: "{}", expectedLines: [] },
+    ]);
+  });
+
+  it.each<{ readonly name: string; readonly document: string; readonly detail: unknown }>([
     {
       name: "a shared example without a tag",
       document:
@@ -221,6 +275,39 @@ describe("createNamedCheckExamplesRepository", () => {
     expect(path.join).toHaveBeenNthCalledWith(1, {
       segments: ["/repo/acme", "engines", "walker", "scratch-file", "scratch-files", "piece.json"],
     });
+  });
+
+  it("gives a check's piece its need for types", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const examples = createNamedCheckExamplesRepository({
+      fileText: {
+        exists: () => "present",
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value:
+              '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"unread.ts","types":"read"}}',
+          })
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value:
+              '{"flag":[{"name":"unread","fileName":"src/a.ts","source":"save();","expectedLines":[1]}],"allow":[{"name":"read","fileName":"src/a.ts","source":"","expectedLines":[]}]}',
+          }),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/install/unread") },
+    });
+
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "unread#outcome",
+      engine: "walker",
+    });
+
+    expect(read).toHaveProperty("value.piece.typeNeed", "needs-types");
   });
 
   it("refuses an invalid check address before accessing disk", () => {

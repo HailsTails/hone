@@ -1,5 +1,6 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
 import {
   type AddressedCheck,
   mapCheckToAddressText,
@@ -14,8 +15,11 @@ import {
   VERSION_ONE_NAMES_SEGMENTS,
 } from "../../disciplines-file/version-one-names.ts";
 
-const byAddress = (left: AddressedCheck, right: AddressedCheck): number =>
-  mapCheckToAddressText({ check: left }).localeCompare(mapCheckToAddressText({ check: right }));
+const compareAddresses = (left: AddressedCheck, right: AddressedCheck): number =>
+  compareCodeUnits({
+    left: mapCheckToAddressText({ check: left }),
+    right: mapCheckToAddressText({ check: right }),
+  });
 
 export const readInstallChecks = (request: {
   readonly fileText: FileTextPort;
@@ -34,6 +38,6 @@ export const readInstallChecks = (request: {
   const named = readClauseEntry({ index: names.value.namedClauses, clause: request.clause });
   return {
     outcome: "ok",
-    value: named?.kind === "mechanical" ? named.checks.toSorted(byAddress) : [],
+    value: named?.kind === "mechanical" ? named.checks.toSorted(compareAddresses) : [],
   };
 };

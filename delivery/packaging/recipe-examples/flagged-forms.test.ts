@@ -9,7 +9,11 @@ import type {
   NamedChecksRunner,
   NamedChecksRunReport,
 } from "../../../src/infrastructure/engines/protocol/checks/checks-runner-types.ts";
-import { type CreateBlockRunner, createFlaggedFormsPort } from "./flagged-forms.ts";
+import {
+  type CreateBlockRunner,
+  createConfigFlagsPort,
+  createFlaggedFormsPort,
+} from "./flagged-forms.ts";
 
 const REPO = absolutePathSchema.parse("/repo");
 
@@ -64,7 +68,7 @@ describe("createFlaggedFormsPort", () => {
       repoRoot: REPO,
       blockFile: block.value,
     }).read({
-      source: "if (a) {}\n",
+      block: { kind: "typescript", source: "if (a) {}\n" },
       check: "branch-in-a-test#test-body",
       bindings: [{ ...BRANCH_BINDING, edition: tenthEdition.value }],
     });
@@ -106,7 +110,7 @@ describe("createFlaggedFormsPort", () => {
       repoRoot: REPO,
       blockFile: blockFile.value,
     }).read({
-      source: "if (a) {}\n",
+      block: { kind: "typescript", source: "if (a) {}\n" },
       check: "branch-in-a-test#test-body",
       bindings: [
         newest,
@@ -155,7 +159,7 @@ describe("createFlaggedFormsPort", () => {
       repoRoot: REPO,
       blockFile: blockFile.value,
     }).read({
-      source: "if (a) {}\n",
+      block: { kind: "typescript", source: "if (a) {}\n" },
       check: "branch-in-a-test#test-body",
       bindings: [binding],
     });
@@ -164,8 +168,12 @@ describe("createFlaggedFormsPort", () => {
       segments: ["/repo", "examples/block.test.ts"],
     });
     expect(createRunner).toHaveBeenCalledExactlyOnceWith({
-      blockPath: "/repo/recipe-example.test.ts",
-      text: 'import { assert, expect, it, vi } from "vitest";\nif (a) {}\n',
+      texts: [
+        {
+          path: "/repo/recipe-example.test.ts",
+          text: 'import { assert, expect, it, vi } from "vitest";\nif (a) {}\n',
+        },
+      ],
     });
     expect(run).toHaveBeenCalledExactlyOnceWith({
       repoRoot: "/repo",
@@ -203,7 +211,7 @@ describe("createFlaggedFormsPort", () => {
       repoRoot: REPO,
       blockFile: blockFile.value,
     }).read({
-      source: "if (a) {}\n",
+      block: { kind: "typescript", source: "if (a) {}\n" },
       check: "branch-in-a-test#test-body",
       bindings: [binding],
     });
@@ -238,7 +246,7 @@ describe("createFlaggedFormsPort", () => {
       repoRoot: REPO,
       blockFile: blockFile.value,
     }).read({
-      source: "if (a) {}\n",
+      block: { kind: "typescript", source: "if (a) {}\n" },
       check: "branch-in-a-test#test-body",
       bindings: [{ ...BRANCH_BINDING, edition: tenthEdition.value }],
     });
@@ -246,6 +254,212 @@ describe("createFlaggedFormsPort", () => {
     expect(named).toEqual({
       outcome: "failed",
       error: "the walker run failed: tool-failed\nthe walker run failed: plugin-conflict",
+    });
+  });
+
+  it("writes every file of a config block beside the repository root", async () => {
+    const blockFile = createRepoPath("recipe-example.test.ts");
+    const rootConfig = createRepoPath("tsconfig.json");
+    const appConfig = createRepoPath("tsconfig.app.json");
+    assert(blockFile.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    assert(appConfig.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce("/repo/tsconfig.json")
+      .mockReturnValueOnce("/repo/tsconfig.app.json");
+    const createRunner = vi.fn<CreateBlockRunner>().mockReturnValue({
+      run: vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
+        outcome: "failed",
+        error: [{ kind: "tool-failed", detail: "broken" }],
+      }),
+    });
+
+    await createFlaggedFormsPort({
+      createRunner,
+      path: { join },
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
+      block: {
+        kind: "configs",
+        files: [
+          { file: rootConfig.value, text: "{ }" },
+          { file: appConfig.value, text: "{}" },
+        ],
+      },
+      check: "strictness-weakened#strict",
+      bindings: [{ ...BRANCH_BINDING, edition: thirdEdition.value }],
+    });
+
+    expect(join.mock.calls).toEqual([
+      [{ segments: ["/repo", "tsconfig.json"] }],
+      [{ segments: ["/repo", "tsconfig.app.json"] }],
+    ]);
+    expect(createRunner).toHaveBeenCalledExactlyOnceWith({
+      texts: [
+        { path: "/repo/tsconfig.json", text: "{ }" },
+        { path: "/repo/tsconfig.app.json", text: "{}" },
+      ],
+    });
+  });
+
+  it("runs the walker over every file of a config block, each tracked", async () => {
+    const blockFile = createRepoPath("recipe-example.test.ts");
+    const rootConfig = createRepoPath("tsconfig.json");
+    const appConfig = createRepoPath("tsconfig.app.json");
+    assert(blockFile.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    assert(appConfig.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BRANCH_BINDING, edition: thirdEdition.value };
+    const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: "broken" }],
+    });
+
+    await createFlaggedFormsPort({
+      createRunner: () => ({ run }),
+      path: { join: () => "/repo/tsconfig.json" },
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
+      block: {
+        kind: "configs",
+        files: [
+          { file: rootConfig.value, text: "{ }" },
+          { file: appConfig.value, text: "{}" },
+        ],
+      },
+      check: "branch-in-a-test#test-body",
+      bindings: [binding],
+    });
+
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: "/repo",
+      installRoot: "/repo",
+      files: ["tsconfig.json", "tsconfig.app.json"],
+      trackedPaths: ["tsconfig.json", "tsconfig.app.json"],
+      uncheckedPaths: [],
+      bindings: [binding],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
+      generated: [],
+      fixtures: [],
+      readChangedFiles: expect.any(Function),
+    });
+  });
+});
+
+describe("createConfigFlagsPort", () => {
+  it("names each check that flags a config block, with the lines of its hits", async () => {
+    const blockFile = createRepoPath("recipe-example.test.ts");
+    const rootConfig = createRepoPath("tsconfig.json");
+    assert(blockFile.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const branch: CheckBinding = { ...BRANCH_BINDING, edition: thirdEdition.value };
+    const strict: CheckBinding = { ...branch, address: "strictness-weakened#strict" };
+    const file = rootConfig.value;
+    const blockRun = {
+      projection: "none",
+      slices: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      hits: [
+        { check: "strictness-weakened#strict", file, anchor: { line: 1, column: 0 }, snippet: "a" },
+        { check: "strictness-weakened#strict", file, anchor: { line: 2, column: 0 }, snippet: "b" },
+        { check: "branch-in-a-test#test-body", file, anchor: { line: 1, column: 0 }, snippet: "c" },
+      ],
+      nativeExceptions: [],
+      measured: [],
+      inapplicable: [],
+    } satisfies NamedChecksRunReport;
+    const block = {
+      recipe: "shared-strict-base-config",
+      example: "a-missing-reference",
+      position: 1,
+      files: [{ file: rootConfig.value, text: '{ "files": [] }' }],
+    } as const;
+
+    const flagged = await createConfigFlagsPort({
+      createRunner: () => ({
+        run: vi
+          .fn<NamedChecksRunner["run"]>()
+          .mockResolvedValue({ outcome: "ok", value: blockRun }),
+      }),
+      path: { join: () => "/repo/tsconfig.json" },
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({ blocks: [block], bindings: [strict, branch] });
+
+    expect(flagged).toEqual({
+      outcome: "ok",
+      value: [
+        { block, check: "strictness-weakened#strict", lines: [1, 2] },
+        { block, check: "branch-in-a-test#test-body", lines: [1] },
+      ],
+    });
+  });
+
+  it("runs each check's newest walker edition once over a config block", async () => {
+    const blockFile = createRepoPath("recipe-example.test.ts");
+    const rootConfig = createRepoPath("tsconfig.json");
+    assert(blockFile.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const strict: CheckBinding = {
+      ...BRANCH_BINDING,
+      address: "strictness-weakened#strict",
+      edition: thirdEdition.value,
+    };
+    const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: "broken" }],
+    });
+
+    await createConfigFlagsPort({
+      createRunner: () => ({ run }),
+      path: { join: () => "/repo/tsconfig.json" },
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
+      blocks: [
+        {
+          recipe: "shared-strict-base-config",
+          example: "a-missing-reference",
+          position: 1,
+          files: [{ file: rootConfig.value, text: '{ "files": [] }' }],
+        },
+      ],
+      bindings: [{ ...strict, edition: secondEdition.value }, strict],
+    });
+
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: "/repo",
+      installRoot: "/repo",
+      files: ["tsconfig.json"],
+      trackedPaths: ["tsconfig.json"],
+      uncheckedPaths: [],
+      bindings: [strict],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
+      generated: [],
+      fixtures: [],
+      readChangedFiles: expect.any(Function),
     });
   });
 });

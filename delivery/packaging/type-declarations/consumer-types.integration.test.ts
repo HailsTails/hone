@@ -31,6 +31,34 @@ describe("createDefaultConsumerTypesPort, over the real TypeScript", () => {
     expect(diagnostics).toEqual({ outcome: "ok", value: [] });
   });
 
+  it("reads an unchecked index access as possibly undefined, as a team with noUncheckedIndexedAccess does", async () => {
+    const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
+
+    const diagnostics = await port.read({
+      entries: ["entry.ts"],
+      resolution: "bundler",
+      form: "typescript",
+      texts: [
+        {
+          path: "entry.ts",
+          text: 'const counts: Record<string, number> = {};\n\nexport const first: number = counts["a"];\n',
+        },
+      ],
+      packages: [],
+    });
+
+    expect(diagnostics).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          path: "entry.ts",
+          code: 2322,
+          message: "Type 'number | undefined' is not assignable to type 'number'.",
+        },
+      ],
+    });
+  });
+
   it("reads every entry it is given, not only the first", async () => {
     const port = createDefaultConsumerTypesPort({ installRoot: `${import.meta.dirname}/../../..` });
 

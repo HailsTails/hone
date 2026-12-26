@@ -395,18 +395,21 @@ describe("createSelectionFile refusing a malformed selection", () => {
       },
       detail: "✖ Invalid input: expected object, received array\n  → at assessment",
     },
-  ])("is file-malformed, naming why, for $name", ({ document, detail }) => {
-    const file = createSelectionFile({ document, path: "/repo/disciplines.json" });
+  ])(
+    "is file-malformed, naming why, for $name",
+    ({ document, detail }: { readonly document: unknown; readonly detail: unknown }) => {
+      const file = createSelectionFile({ document, path: "/repo/disciplines.json" });
 
-    expect(file).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: "/repo/disciplines.json",
-        detail: { kind: "unconverted", text: detail },
-      },
-    });
-  });
+      expect(file).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path: "/repo/disciplines.json",
+          detail: { kind: "unconverted", text: detail },
+        },
+      });
+    },
+  );
 
   it("names the removed waivedClauses with the clause states that replace it, then each unbuilt key", () => {
     const document = {

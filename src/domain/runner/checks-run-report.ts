@@ -1,6 +1,8 @@
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { StaleProjectionState } from "./runner-result-types.ts";
+import type { StrictnessOptions } from "./strictness.ts";
 
 export type ProjectionEntry =
   | { readonly kind: "write"; readonly file: RepoPath; readonly text: string }
@@ -66,3 +68,26 @@ export type ChecksSliceProblem =
       readonly state: "unconfigured";
       readonly recovery: ConfigurationInstructions;
     };
+
+export type FilesWithoutTypes =
+  | { readonly reason: "no-tsconfig"; readonly file: RepoPath }
+  | {
+      readonly reason: "options-off";
+      readonly check: CheckAddressText;
+      readonly tsconfig: RepoPath;
+      readonly options: StrictnessOptions;
+      readonly files: number;
+    }
+  | {
+      readonly reason: "tsconfig-invalid";
+      readonly tsconfig: RepoPath;
+      readonly detail: string;
+      readonly files: number;
+    }
+  | { readonly reason: "program-failed"; readonly detail: string; readonly files: number };
+
+type OptionsOff = Extract<FilesWithoutTypes, { readonly reason: "options-off" }>;
+
+export type BoundFilesWithoutTypes =
+  | Exclude<FilesWithoutTypes, OptionsOff>
+  | (OptionsOff & { readonly ruleSet: RuleSetIdentity });

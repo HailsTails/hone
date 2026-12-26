@@ -18,13 +18,18 @@
     "computed-value-in-a-test#test-body": "walker",
     "date-used-directly#clock-sources": "walker",
     "default-on-a-closed-union#default-arm": "walker",
+    "default-on-a-closed-union#missing-member": "oxlint",
     "duplicate-decision#closed-list-restated": "walker",
     "duplicate-decision#regular-expression-restated": "walker",
     "double-with-a-body#logic-in-a-passed-function": "walker",
     "double-with-a-body#stub-implementation": "walker",
     "drawer-path#drawer-names": "walker",
     "export-from-a-test#test-file-export": "walker",
+    "failure-shaped-as-success#awaited-non-promise": "oxlint",
     "failure-shaped-as-success#empty-catch": "walker",
+    "failure-shaped-as-success#misplaced-promise": "oxlint",
+    "failure-shaped-as-success#unhandled-promise": "oxlint",
+    "failure-shaped-as-success#unread-outcome": "walker",
     "fixture-outside-a-test#fixture-imports": "walker",
     "floating-version#version-selector": "walker",
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
@@ -69,6 +74,7 @@
     "type-derived-from-code#factory-return-types": "walker",
     "unit-without-a-running-test#companion-test-file": "walker",
     "untracked-escape#directive-pointers": "walker",
+    "untyped-value#assigned-any": "oxlint",
     "untyped-value#explicit-any": "eslint",
     "untyped-value#implicit-any-let": "eslint",
     "value-built-twice#test-body": "walker",
@@ -91,6 +97,9 @@
       "edition": "3"
     },
     "date-used-directly#clock-sources": {
+      "edition": "2"
+    },
+    "default-on-a-closed-union#default-arm": {
       "edition": "2"
     },
     "double-with-a-body#logic-in-a-passed-function": {

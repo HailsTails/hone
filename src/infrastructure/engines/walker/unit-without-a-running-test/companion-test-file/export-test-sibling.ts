@@ -1,5 +1,6 @@
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
+import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type TestFilesRequest = { readonly file: string; readonly testFiles: TestFiles };
@@ -17,11 +18,9 @@ const productionFileEligibility = (request: TestFilesRequest): "eligible" | "ski
   return "eligible";
 };
 
-const EXTENSION = /\.tsx?$/;
-
 const testSiblingsOf = (request: TestFilesRequest): readonly string[] =>
   request.testFiles.suffixes.map((suffix) =>
-    request.file.replace(EXTENSION, (extension) => `.${suffix}${extension}`),
+    request.file.replace(TS_OR_TSX_EXTENSION, (extension) => `.${suffix}${extension}`),
   );
 
 const missingSiblingSnippet = (request: { readonly testFiles: TestFiles }): string =>

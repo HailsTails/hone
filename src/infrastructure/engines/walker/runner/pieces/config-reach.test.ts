@@ -104,8 +104,14 @@ describe("createConfigReach", () => {
         [
           "tsconfig.app.json",
           [
-            "reference tsconfig.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.json",
-            "reference tsconfig.app.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.app.json",
+            {
+              kind: "reference-cycle",
+              chain: ["tsconfig.json", "tsconfig.app.json", "tsconfig.json"],
+            },
+            {
+              kind: "reference-cycle",
+              chain: ["tsconfig.json", "tsconfig.app.json", "tsconfig.app.json"],
+            },
           ],
         ],
       ]),
@@ -131,7 +137,10 @@ describe("createConfigReach", () => {
     expect(reach).toEqual({
       rootsReaching: new Map(),
       unresolvedReferences: new Map([
-        ["packages/ui/tsconfig.json", ["reference packages/ui/tsconfig.lib.json is missing"]],
+        [
+          "packages/ui/tsconfig.json",
+          [{ kind: "reference-missing", reference: "packages/ui/tsconfig.lib.json" }],
+        ],
       ]),
     });
     expect(readReferences.mock.calls).toEqual([
@@ -214,7 +223,13 @@ describe("createConfigReach", () => {
       unresolvedReferences: new Map([
         [
           "tsconfig.json",
-          ["reference TSConfig.App.json matches tsconfig.app.json, TSCONFIG.APP.JSON by case"],
+          [
+            {
+              kind: "reference-ambiguous",
+              reference: "TSConfig.App.json",
+              matches: ["tsconfig.app.json", "TSCONFIG.APP.JSON"],
+            },
+          ],
         ],
       ]),
     });

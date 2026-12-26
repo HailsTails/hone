@@ -29,4 +29,16 @@ describe("mapReusedRuleFailureToText", () => {
       "the reused rule max-params needs typescript-eslint, which this run did not read",
     );
   });
+
+  it("names the reused rule that needs type information", () => {
+    const failure: ReusedRuleFailure = {
+      kind: "rule-needs-types",
+      reuses: "typescript-eslint",
+      rule: "no-floating-promises",
+    };
+
+    const text = mapReusedRuleFailureToText({ failure });
+
+    expect(text).toMatch(/\bno-floating-promises\b/u);
+  });
 });

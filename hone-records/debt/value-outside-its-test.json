@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/published-manifest/peer-manifest.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/published-manifest/pnpm-lock.test.ts",
       "findings": 4
     },
@@ -34,16 +29,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/debt/prunable-debt.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/measurement/measured-at.test.ts",
       "findings": 1
     },
     {
@@ -110,16 +95,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/throw-only-error.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",

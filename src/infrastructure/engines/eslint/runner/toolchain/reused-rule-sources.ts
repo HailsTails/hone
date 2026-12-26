@@ -4,6 +4,7 @@ import {
   type RunnerFailure,
   type RunnerFailures,
 } from "../../../../../domain/runner/runner-failure.ts";
+import { createExtendedNamingRules } from "../../../protocol/naming-extension/naming-extension.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
 import type { ToolchainLoad } from "../../../protocol/toolchain/toolchain-load.ts";
@@ -37,6 +38,7 @@ const REUSED_SOURCE_REQUIREMENTS: Readonly<
 > & { readonly "typescript-eslint": readonly [ToolchainRequirement] } = {
   eslint: [],
   "typescript-eslint": [TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT],
+  "typescript-eslint-extended": [TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT],
 };
 
 const UNREAD: ReusedRuleSourceState = { state: "unread" };
@@ -45,6 +47,24 @@ const createReadState = (request: {
   readonly rules: ReusedRulesPlugin["rules"];
 }): ReusedRuleSourceState => ({ state: "read", rules: request.rules });
 
+const readTypescriptEslintRules = (request: {
+  readonly peers: PeerToolchain<ReusedRuleModules>;
+  readonly mapRules: (rules: ReusedRulesPlugin["rules"]) => ReusedRulesPlugin["rules"];
+}): SourceRead =>
+  loadedPeer({
+    requirement: REUSED_SOURCE_REQUIREMENTS["typescript-eslint"][0],
+    location: request.peers.location,
+    load: request.peers.modules.typescriptEslintPlugin,
+    versionOf: (plugin) => plugin.default.meta.version,
+  }).then((loaded) =>
+    loaded.outcome === "ok"
+      ? {
+          outcome: "ok",
+          value: createReadState({ rules: request.mapRules(loaded.value.default.rules) }),
+        }
+      : loaded,
+  );
+
 const SOURCE_READERS: Readonly<
   Record<ReusedRuleSource, (peers: PeerToolchain<ReusedRuleModules>) => SourceRead>
 > = {
@@ -52,17 +72,12 @@ const SOURCE_READERS: Readonly<
     peers.modules
       .eslintRules()
       .then((plugin) => ({ outcome: "ok", value: createReadState({ rules: plugin.rules }) })),
-  "typescript-eslint": (peers) =>
-    loadedPeer({
-      requirement: REUSED_SOURCE_REQUIREMENTS["typescript-eslint"][0],
-      location: peers.location,
-      load: peers.modules.typescriptEslintPlugin,
-      versionOf: (plugin) => plugin.default.meta.version,
-    }).then((loaded) =>
-      loaded.outcome === "ok"
-        ? { outcome: "ok", value: createReadState({ rules: loaded.value.default.rules }) }
-        : loaded,
-    ),
+  "typescript-eslint": (peers) => readTypescriptEslintRules({ peers, mapRules: (rules) => rules }),
+  "typescript-eslint-extended": (peers) =>
+    readTypescriptEslintRules({
+      peers,
+      mapRules: (rules) => createExtendedNamingRules({ rules }),
+    }),
 };
 
 const readSource = (request: {
@@ -78,10 +93,13 @@ const readInstalledPeers = async (request: {
   readonly peers: PeerToolchain<ReusedRuleModules>;
   readonly sources: readonly ReusedRuleSource[];
 }): Promise<Result<null, RunnerFailures>> => {
+  const requirements = new Set(
+    request.sources.flatMap((source) => REUSED_SOURCE_REQUIREMENTS[source]),
+  );
   const installed = await Promise.all(
-    request.sources
-      .flatMap((source) => REUSED_SOURCE_REQUIREMENTS[source])
-      .map((requirement) => installedPeer({ requirement, location: request.peers.location })),
+    [...requirements].map((requirement) =>
+      installedPeer({ requirement, location: request.peers.location }),
+    ),
   );
   const [first, ...rest] = installed.flatMap((located) =>
     located.outcome === "failed" ? [located.error] : [],
@@ -97,17 +115,20 @@ export const createReusedRuleSourcesPort = (
   readPeers: ({ sources }) => readInstalledPeers({ peers, sources }),
   read: async ({ sources }) => {
     const requested = new Set(sources);
-    const [eslint, typescriptEslint] = await Promise.all([
+    const [eslint, typescriptEslint, extended] = await Promise.all([
       readSource({ peers, requested, source: "eslint" }),
       readSource({ peers, requested, source: "typescript-eslint" }),
+      readSource({ peers, requested, source: "typescript-eslint-extended" }),
     ]);
     if (eslint.outcome === "failed") return mapFailureToFailures(eslint);
     if (typescriptEslint.outcome === "failed") return mapFailureToFailures(typescriptEslint);
+    if (extended.outcome === "failed") return mapFailureToFailures(extended);
     return {
       outcome: "ok",
       value: createReusedRulePort({
         eslint: eslint.value,
         "typescript-eslint": typescriptEslint.value,
+        "typescript-eslint-extended": extended.value,
       }),
     };
   },

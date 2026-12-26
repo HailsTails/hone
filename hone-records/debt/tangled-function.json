@@ -13,11 +13,6 @@
     },
     {
       "answers": "tangled-function#nested-ternary",
-      "file": "src/infrastructure/engines/named-piece.ts",
-      "findings": 1
-    },
-    {
-      "answers": "tangled-function#nested-ternary",
       "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
       "findings": 1
     },

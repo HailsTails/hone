@@ -5,6 +5,7 @@ import type { Specific } from "../../../../../domain/language-layer/specifics.ts
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
+import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
@@ -31,6 +32,7 @@ export type ProjectedCheck = {
   readonly options: RuleOptions;
   readonly scope?: CheckScope;
   readonly reuses?: ReusedRuleSource;
+  readonly sourceEdition?: Edition;
   readonly plugin?: ProjectedCheckPlugin;
 };
 
@@ -41,7 +43,12 @@ export type ProjectedCheckPlugin =
       readonly module: string;
       readonly pieceRoot: string;
     }
-  | { readonly namespace: string; readonly rule: string; readonly reuses: ReusedRuleSource };
+  | {
+      readonly namespace: string;
+      readonly rule: string;
+      readonly reuses: ReusedRuleSource;
+      readonly pieceRoot: string;
+    };
 
 export type ProjectedPlugin = {
   readonly namespace: string;
@@ -110,16 +117,53 @@ const createModuleRules = (request: {
     ),
   });
 
+const CHECKS_PLUGIN_CREATE = `${CHECKS_PLUGIN_NAMESPACE}_create`;
+
+const CHECKS_PLUGIN_EDITIONS = `${CHECKS_PLUGIN_NAMESPACE}_editions`;
+
+type EditionedRule = { readonly address: string; readonly edition: Edition };
+
+const listEditionedRules = (request: {
+  readonly checks: readonly ProjectedCheck[];
+}): readonly EditionedRule[] =>
+  request.checks
+    .flatMap(({ plugin, sourceEdition, symptom, check }) =>
+      plugin === undefined && sourceEdition !== undefined
+        ? [{ address: `${symptom}${CHECK_ADDRESS_SEPARATOR}${check}`, edition: sourceEdition }]
+        : [],
+    )
+    .toSorted((left, right) => compareCodeUnits({ left: left.address, right: right.address }));
+
+const createEditionedRuleText = (request: { readonly rule: EditionedRule }): string => {
+  const address = quoted({ text: request.rule.address });
+  return `${address}: ${CHECKS_PLUGIN_EDITIONS}[${quoted({ text: request.rule.edition })}].rules[${address}]`;
+};
+
+const createChecksPluginText = (request: {
+  readonly editioned: readonly EditionedRule[];
+}): string => {
+  if (request.editioned.length === 0) return CHECKS_PLUGIN_NAMESPACE;
+  const rules = [
+    `...${CHECKS_PLUGIN_NAMESPACE}.rules`,
+    ...request.editioned.map((rule) => createEditionedRuleText({ rule })),
+  ].join(LIST_SEPARATOR);
+  return `${quoted({ text: CHECKS_PLUGIN_NAMESPACE })}: ${CHECKS_PLUGIN_CREATE}({ namespace: ${quoted({ text: CHECKS_PLUGIN_NAMESPACE })}, rules: { ${rules} } })`;
+};
+
 const createChecksBlock = (request: {
   readonly typedFiles: readonly string[];
   readonly checks: readonly ProjectedCheck[];
+  readonly editioned: readonly EditionedRule[];
   readonly plugins: readonly PluginText[];
 }): string => {
-  const entries = request.plugins.map(
-    ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
-  );
+  const entries = [
+    createChecksPluginText(request),
+    ...request.plugins.map(
+      ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
+    ),
+  ];
   const typedFiles = request.typedFiles.map((file) => quoted({ text: file })).join(LIST_SEPARATOR);
-  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: createModuleRules(request) })} }`;
+  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${entries.join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: createModuleRules(request) })} }`;
 };
 
 const reachOfAnswer = (request: { readonly answer: AnsweredFile }): string =>
@@ -256,13 +300,25 @@ export const createChecksModuleText = (request: {
       rules,
     }),
   }));
-  const imports = plugins.flatMap(({ text }) => text.imports.map((line) => `${line}\n`));
+  const editioned = listEditionedRules(request);
+  const createImport =
+    editioned.length === 0
+      ? []
+      : [`import ${CHECKS_PLUGIN_CREATE} from ${quoted({ text: request.namespacePluginImport })};`];
+  const imports = [...createImport, ...plugins.flatMap(({ text }) => text.imports)].map(
+    (line) => `${line}\n`,
+  );
   const block = createChecksBlock({
     typedFiles: request.typedFiles,
     checks: request.checks,
+    editioned,
     plugins,
   });
-  return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
+  const pluginBinding =
+    editioned.length === 0
+      ? CHECKS_PLUGIN_NAMESPACE
+      : `${CHECKS_PLUGIN_NAMESPACE}, { editions as ${CHECKS_PLUGIN_EDITIONS} }`;
+  return `import ${pluginBinding} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
 };
 
 const createScopedBlocks = (request: {

@@ -13,6 +13,7 @@ import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts
 import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createFindingCounts } from "../domain/records/answering/finding-counts.ts";
+import type { ListedEntry } from "../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
@@ -101,8 +102,8 @@ const createFixtureSettings =
     }).settingsFile,
   });
 
-const createGit = (tracked: readonly RepoPath[]): GitPort => ({
-  trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+const createGit = (tracked: readonly ListedEntry[]): GitPort => ({
+  trackedEntries: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
     outcome: "ok",
     value: tracked,
   }),
@@ -222,7 +223,10 @@ const createFixturePorts = (
     path,
     fileText: disk,
     modules: createDefaultModuleLoaderPort({}),
-    git: createGit([settingsFile, greeting]),
+    git: createGit([
+      { kind: "file", path: settingsFile },
+      { kind: "file", path: greeting },
+    ]),
     gitTree: {
       pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
     },
@@ -278,7 +282,7 @@ const runCheck = (request: {
       }),
     },
     requested: { kind: "given", base: { kind: "none" } },
-    arguments: { reportOutput: undefined, forfeiture: undefined },
+    arguments: { reportOutput: undefined, forfeiture: undefined, typedChecks: undefined },
   });
 };
 

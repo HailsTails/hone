@@ -3,11 +3,13 @@ import { expect, it } from "vitest";
 import { NAME_PART } from "./name-part.ts";
 
 it.each([
-  { name: "api_v2-client", accepted: true },
-  { name: "src/api", accepted: false },
-  { name: "", accepted: false },
-])("checks whether $name is one name part", ({ name, accepted }) => {
-  const matches = NAME_PART.test(name);
+  { text: "domain", fits: true },
+  { text: "spec_2-b", fits: true },
+  { text: "src/domain", fits: false },
+  { text: "test.unit", fits: false },
+  { text: "", fits: false },
+])("reads $text as one name part: $fits", ({ text, fits }) => {
+  const matched = NAME_PART.test(text);
 
-  expect(matches).toBe(accepted);
+  expect(matched).toBe(fits);
 });

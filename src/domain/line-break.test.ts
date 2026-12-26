@@ -1,17 +1,18 @@
 import { expect, it } from "vitest";
 
-import { LINE_BREAK, SCRIPT_LINE_BREAK } from "./line-break.ts";
+import { LINE_BREAK } from "./line-break.ts";
 
 it.each([
-  { character: "\n", text: true, script: true },
-  { character: "\r", text: false, script: true },
-  { character: "\u2028", text: false, script: true },
-  { character: "\u2029", text: false, script: true },
-  { character: " ", text: false, script: false },
-])("distinguishes text and script breaks for $character", ({ character, text, script }) => {
-  const textBreak = LINE_BREAK.test(character);
-  const scriptBreak = SCRIPT_LINE_BREAK.test(character);
+  { text: "first\nsecond", lineBreak: "\n" },
+  { text: "first\r\nsecond", lineBreak: "\r\n" },
+])("matches the whole line break in $text", ({ text, lineBreak }) => {
+  const match = LINE_BREAK.exec(text);
 
-  expect(textBreak).toBe(text);
-  expect(scriptBreak).toBe(script);
+  expect(match).toEqual(expect.arrayContaining([lineBreak]));
+});
+
+it.each(["one line", "first\rsecond"])("finds no line break in %j", (text) => {
+  const found = LINE_BREAK.test(text);
+
+  expect(found).toBe(false);
 });

@@ -12,7 +12,7 @@ import type {
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
+import { ASSESSING_RUNS, FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { type ArgumentProblem, argumentsInvalid } from "./argument-problem.ts";
 import {
@@ -38,6 +38,7 @@ import {
   type ValueOption,
   type ValueOptionName,
   VERSION_FLAG,
+  TYPED_CHECKS_OPTION,
 } from "./command-line.ts";
 import { CURRENT_FOLDER } from "./repo-argument.ts";
 
@@ -247,15 +248,20 @@ export type ParsedCheckArguments<Output extends string> =
       readonly baseRevision: undefined;
     });
 
-const mapWordsToCheckArguments = <Output extends string>(request: {
+type CheckChoices<Output extends string> = Pick<
+  CheckArguments<Output>,
+  "reportOutput" | "forfeiture" | "typedChecks"
+>;
+
+const mapValuesToCheckChoices = <Output extends string>(request: {
   readonly values: OptionValues;
   readonly reportOutputs: readonly Output[];
-}): Result<ParsedCheckArguments<Output>, LoadFailure> => {
-  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
+}): Result<CheckChoices<Output>, LoadFailure> => {
+  const { values } = request;
   const reportOutput = chosenValue({
     option: REPORT_OUTPUT_OPTION,
     choices: request.reportOutputs,
-    values: request.values,
+    values,
   });
   if (reportOutput.outcome === "failed") {
     return reportOutput;
@@ -263,10 +269,36 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   const forfeiture = chosenValue({
     option: FORFEITURE_OPTION,
     choices: FORFEITURE_ASSESSMENTS,
-    values: request.values,
+    values,
   });
   if (forfeiture.outcome === "failed") {
     return forfeiture;
+  }
+  const typedChecks = chosenValue({
+    option: TYPED_CHECKS_OPTION,
+    choices: ASSESSING_RUNS,
+    values,
+  });
+  return typedChecks.outcome === "failed"
+    ? typedChecks
+    : {
+        outcome: "ok",
+        value: {
+          reportOutput: reportOutput.value,
+          forfeiture: forfeiture.value,
+          typedChecks: typedChecks.value,
+        },
+      };
+};
+
+const mapWordsToCheckArguments = <Output extends string>(request: {
+  readonly values: OptionValues;
+  readonly reportOutputs: readonly Output[];
+}): Result<ParsedCheckArguments<Output>, LoadFailure> => {
+  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
+  const choices = mapValuesToCheckChoices(request);
+  if (choices.outcome === "failed") {
+    return choices;
   }
   const base = mapOptionValuesToBaseOptions(request);
   if (base.outcome === "failed") {
@@ -282,8 +314,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
             baseRevision: undefined,
             target: base.value.target,
             prePushRemote,
-            reportOutput: reportOutput.value,
-            forfeiture: forfeiture.value,
+            ...choices.value,
           },
         }
       : {
@@ -294,15 +325,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
           },
         };
   }
-  return {
-    outcome: "ok",
-    value: {
-      repo,
-      ...base.value,
-      reportOutput: reportOutput.value,
-      forfeiture: forfeiture.value,
-    },
-  };
+  return { outcome: "ok", value: { repo, ...base.value, ...choices.value } };
 };
 
 export const parseCheckArguments = <Output extends string>(request: {

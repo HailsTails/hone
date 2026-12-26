@@ -376,7 +376,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
     expect(outcome).toEqual({
       code: 0,
       text: expect.stringMatching(
-        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops removed src\/gone\.ts: [^\n]+\nloop-keyword#loops counted src\/a\.ts: 2 findings\nprojected hone\.eslint\.mjs\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b1\b[^\n]*\n$/u,
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops removed src\/gone\.ts: [^\n]+\nloop-keyword#loops recounted src\/a\.ts: from 3 to 2 findings\nprojected hone\.eslint\.mjs\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b1\b[^\n]*\n$/u,
       ),
     });
   });

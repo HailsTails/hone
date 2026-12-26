@@ -5,6 +5,7 @@ import { TOOL_IDENTITY } from "../../../../domain/rule-set/tool-identity.ts";
 import {
   createNamespaceOwnershipRefusal,
   createNamespaceRegistrationRefusal,
+  PLUGIN_NAMESPACE_SHAPE,
 } from "./plugin-namespace.ts";
 
 it.each(["hone", "hone-core", "hone-cd1", "acme"])(
@@ -111,3 +112,28 @@ it.each(["hone", "hone-core"])(
     expect(refusal).toBeUndefined();
   },
 );
+
+it.each(["acme", "acme-rules", "a1-b2", "team2-rules"])(
+  "takes %j as a plugin namespace",
+  (pluginNamespace) => {
+    const shaped = PLUGIN_NAMESPACE_SHAPE.test(pluginNamespace);
+
+    expect(shaped).toBe(true);
+  },
+);
+
+it.each([
+  "Acme",
+  "1acme",
+  "acme-",
+  "acme--rules",
+  "-acme",
+  "acme_rules",
+  "acme/rules",
+  "team--rules",
+  "2team",
+])("refuses %j as a plugin namespace", (pluginNamespace) => {
+  const shaped = PLUGIN_NAMESPACE_SHAPE.test(pluginNamespace);
+
+  expect(shaped).toBe(false);
+});

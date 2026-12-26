@@ -616,7 +616,7 @@ const createVersionOneRepository = (request: {
       outcome: "ok",
       value: {
         changes: NOTHING_CHANGED,
-        done: { outcomes: [], recounted: [], unraised: [], increased: [] },
+        done: { outcomes: [], recounted: [], increased: [] },
       },
     }),
     pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
@@ -624,7 +624,7 @@ const createVersionOneRepository = (request: {
       value: {
         changes: NOTHING_CHANGED,
         done: {
-          debts: { removed: [], recounted: [], unraised: [] },
+          debts: { removed: [], recounted: [] },
           records: [],
           excludes: [],
           fixtures: [],
@@ -1052,7 +1052,7 @@ const createPrunedDebtUpgrade = (request: {
     layering,
     files,
   });
-  const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
+  const prunedDebts = { removed: [prunedDebt], recounted: [] };
   const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
     value: {

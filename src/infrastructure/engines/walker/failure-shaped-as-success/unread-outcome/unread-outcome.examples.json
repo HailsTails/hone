@@ -1,0 +1,102 @@
+{
+  "flag": [
+    {
+      "name": "a returned outcome nothing reads",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: (order: string) => Saved;\nexport const run = () => {\n  save(\"a\");\n};",
+      "expectedLines": [4]
+    },
+    {
+      "name": "an awaited outcome nothing reads",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: (order: string) => Promise<Saved>;\nexport const run = async () => {\n  await save(\"a\");\n};",
+      "expectedLines": [4]
+    },
+    {
+      "name": "a promise of an outcome nothing awaits",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: (order: string) => Promise<Saved>;\nexport const run = () => {\n  save(\"a\").then((saved) => saved);\n};",
+      "expectedLines": [4]
+    },
+    {
+      "name": "an outcome dropped with void",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: (order: string) => Promise<Saved>;\nexport const run = () => {\n  void save(\"a\");\n};",
+      "expectedLines": [4]
+    },
+    {
+      "name": "an outcome dropped after a condition",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: (order: string) => Saved;\ndeclare const isDue: boolean;\nexport const run = () => {\n  isDue && save(\"a\");\n  isDue ? save(\"b\") : save(\"c\");\n  (save(\"d\"), save(\"e\"));\n};",
+      "expectedLines": [5, 6, 7]
+    },
+    {
+      "name": "an outcome told apart by a boolean, a number or an enum",
+      "fileName": "src/orders.ts",
+      "source": "enum Kind { Ok, Failed }\ndeclare const parse: () => { success: true; data: string } | { success: false; error: Error };\ndeclare const send: () => { status: 200; body: string } | { status: 500 };\ndeclare const read: () => { kind: Kind.Ok } | { kind: Kind.Failed; error: Error };\nparse();\nsend();\nread();\nexport {};",
+      "expectedLines": [5, 6, 7]
+    },
+    {
+      "name": "a team's own collection, and an outcome made from another",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const waiting: { pop: () => Saved };\ndeclare const retry: (saved: Saved) => Saved;\ndeclare const first: Saved;\nwaiting.pop();\nretry(first);",
+      "expectedLines": [5, 6]
+    },
+    {
+      "name": "an outcome that may also be undefined",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: () => Saved | undefined;\nsave();",
+      "expectedLines": [3]
+    },
+    {
+      "name": "an iterator closed early",
+      "fileName": "src/orders.ts",
+      "source": "declare const lines: Iterator<string>;\nlines.return?.();\nexport {};",
+      "expectedLines": [2]
+    },
+    {
+      "name": "an async iterator closed early",
+      "fileName": "src/orders.ts",
+      "source": "declare const lines: AsyncIterator<string>;\nexport const run = async () => {\n  await lines.return?.();\n};",
+      "expectedLines": [3]
+    }
+  ],
+  "allow": [
+    {
+      "name": "an outcome that is read, returned or passed on",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const save: (order: string) => Promise<Saved>;\ndeclare const report: (saved: Saved) => void;\nexport const run = async () => {\n  const saved = await save(\"a\");\n  report(await save(\"b\"));\n  if ((await save(\"c\")).outcome === \"failed\") return saved;\n  return save(\"d\");\n};",
+      "expectedLines": []
+    },
+    {
+      "name": "a call that returns nothing or a plain value",
+      "fileName": "src/orders.ts",
+      "source": "declare const log: (text: string) => void;\ndeclare const count: () => number;\ndeclare const find: () => { readonly id: string } | undefined;\nlog(\"a\");\ncount();\nfind();\nexport {};",
+      "expectedLines": []
+    },
+    {
+      "name": "a union no literal field tells apart",
+      "fileName": "src/orders.ts",
+      "source": "declare const load: () => { readonly data: string } | { readonly error: Error };\nload();\nexport {};",
+      "expectedLines": []
+    },
+    {
+      "name": "a member taken from an array or map",
+      "fileName": "src/orders.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\ndeclare const waiting: Saved[];\ndeclare const byId: Map<string, Saved>;\nwaiting.pop();\nwaiting.shift();\nbyId.get(\"a\");",
+      "expectedLines": []
+    },
+    {
+      "name": "a value the caller handed in and gets back",
+      "fileName": "src/orders.ts",
+      "source": "type Action = { readonly type: \"add\" } | { readonly type: \"remove\" };\ndeclare const dispatch: <Sent extends Action>(action: Sent) => Sent;\nexport const run = (action: Action) => {\n  dispatch(action);\n};",
+      "expectedLines": []
+    },
+    {
+      "name": "a declaration file",
+      "fileName": "src/orders.d.ts",
+      "source": "type Saved = { readonly outcome: \"ok\"; readonly id: string } | { readonly outcome: \"failed\"; readonly error: string };\n",
+      "expectedLines": []
+    }
+  ]
+}

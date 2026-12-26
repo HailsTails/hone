@@ -622,6 +622,50 @@ describe("readNamedSettings and the settings document", () => {
     ]);
   });
 
+  it("binds a selected check with the need for types its piece declares", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, typeNeed: "needs-types" },
+      }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const { selected } = settingsRead.value.selection;
+
+    expect(selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/CD-15",
+          settings: { keywords: ["for", "while"] },
+          forms: {},
+          settingValues: {},
+          edition: secondEdition.value,
+          typeNeed: "needs-types",
+        },
+      },
+    ]);
+  });
+
   it("binds a selected check with the specific editions its piece declares", () => {
     const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);

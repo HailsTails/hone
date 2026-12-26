@@ -15,18 +15,20 @@ import type { EditionedUnreportedBinding } from "../records/answering/unreported
 import type {
   CarriedListing,
   PlacedRecord,
+  CountNote,
   RecordNote,
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
-import type { EntryNotInGit } from "../repository/entry-not-in-git.ts";
 import type { FixtureFolder } from "../repository/fixture-files.ts";
 import type { GitFailure } from "../repository/git-failure.ts";
+import type { ListedEntry } from "../repository/listed-entry.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type {
   ChecksSliceProblem,
+  BoundFilesWithoutTypes,
   MisnamedRuleId,
   EngineInstructions,
 } from "../runner/checks-run-report.ts";
@@ -72,7 +74,12 @@ export type EngineNotRun =
 
 export type MissingProjection = Extract<EngineNotRun, { readonly projection: "missing" }>;
 
-export type RunUnmeasured = RecordsUnmeasured | EngineNotRun;
+export type TypesNotRead = BoundFilesWithoutTypes & {
+  readonly kind: "types-not-read";
+  readonly engine: Engine;
+};
+
+export type RunUnmeasured = RecordsUnmeasured | EngineNotRun | TypesNotRead;
 
 export type RunProjectionProblem =
   | {
@@ -101,7 +108,16 @@ export type CarriedStandingElsewhere = {
   readonly carried: number;
 };
 
-export type AssessmentLeftElsewhere = ForfeitureElsewhere | CarriedStandingElsewhere;
+export type TypedChecksElsewhere = {
+  readonly concern: "typed-checks";
+  readonly assessedBy: "elsewhere";
+  readonly checks: readonly CheckAddress[];
+};
+
+export type AssessmentLeftElsewhere =
+  | ForfeitureElsewhere
+  | CarriedStandingElsewhere
+  | TypedChecksElsewhere;
 
 export type ForfeitureAtLaterChange = {
   readonly concern: "forfeiture";
@@ -118,7 +134,7 @@ export type StaleEntry =
   | { readonly kind: "unreported-binding"; readonly unreported: EditionedUnreportedBinding };
 
 export type FileNotInGit =
-  | EntryNotInGit
+  | ListedEntry
   | { readonly kind: "unlisted"; readonly failure: GitFailure };
 
 export type RunReportSections = {
@@ -145,7 +161,7 @@ export type RunReportSections = {
   readonly "projection-problems": readonly RunProjectionProblem[];
   readonly assessment: readonly RunAssessment[];
   readonly "settings-notes": readonly SettingsNote[];
-  readonly "record-notes": readonly RecordNote[];
+  readonly "record-notes": readonly (RecordNote | CountNote)[];
   readonly carried: readonly CarriedListing[];
   readonly symptoms: readonly SymptomAddress[];
 };

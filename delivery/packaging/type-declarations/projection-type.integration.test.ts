@@ -5,6 +5,7 @@ import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../src/domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import { DEFAULT_TEST_FILES } from "../../../src/domain/settings/test-files.ts";
+import { editionSchema } from "../../../src/infrastructure/content-files/edition.ts";
 import {
   createChecksModuleText,
   createChecksProjectionText,
@@ -306,7 +307,7 @@ export const count: string = hone.length;
               path: "misuse.ts",
               code: 2322,
               message:
-                'Type \'{ name: string; files: string[]; ignores?: string[] | undefined; plugins?: Record<string, object> | undefined; rules: Record<string, "error" | "off" | ["error", ...unknown[]]>; }\' is not assignable to type \'string\'.',
+                'Type \'{ name: string; files: string[]; ignores?: string[] | undefined; plugins?: Record<string, object> | undefined; rules: Record<string, "error" | "off" | ["error", ...unknown[]]>; } | undefined\' is not assignable to type \'string\'.',
             },
             {
               path: "misuse.ts",
@@ -386,4 +387,60 @@ describe("a ts kind projection imported as ./hone.eslint.js on the TypeScript fl
 
     expect(diagnostics).toEqual({ outcome: "ok", value: [] });
   });
+});
+
+describe("a ts kind projection holding a check bound at edition 3", () => {
+  it.each(["bundler", "nodenext"] as const)(
+    "compiles under strict and noUncheckedIndexedAccess with skipLibCheck off, reading the plugin's editions export, under %s resolution",
+    async (resolution) => {
+      const emitted = await createDefaultTypeScriptDeclarationPort().emit({
+        sourceRoot: INSTALL_ROOT,
+        entryPoints: ["src/eslint-plugin.ts", "src/namespace-plugin.ts"],
+      });
+      assert(emitted.outcome === "ok", "the plugin's declarations are emitted");
+      const checksText = createChecksModuleText({
+        kind: "ts",
+        typedFiles: TS_TYPED_FILES,
+        pluginImport: PLUGIN_SPECIFIER,
+        namespacePluginImport: "@hailstails/hone/namespace-plugin",
+        checks: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            reported: [],
+            options: [{ maximum: 3 }],
+            symptom: "name-off-its-casing",
+            check: "naming-convention",
+            ruleId: "hone/name-off-its-casing#naming-convention",
+            sourceEdition: editionSchema.parse("3"),
+          },
+        ],
+      });
+      const honePackage =
+        '{ "name": "@hailstails/hone", "type": "module", "exports": { "./eslint-plugin": { "types": "./src/eslint-plugin.d.ts" }, "./namespace-plugin": { "types": "./src/namespace-plugin.d.ts" } } }';
+
+      const diagnostics = await createDefaultConsumerTypesPort({ installRoot: INSTALL_ROOT }).read({
+        entries: ["hone.eslint.checks.ts"],
+        resolution,
+        form: "typescript",
+        texts: [
+          { path: "package.json", text: CONSUMER_PACKAGE },
+          { path: "hone.eslint.checks.ts", text: checksText },
+        ],
+        packages: [
+          {
+            kind: "written",
+            name: "@hailstails/hone",
+            texts: [{ path: "package.json", text: honePackage }, ...emitted.value.declarations],
+          },
+        ],
+      });
+
+      expect({ checksText, diagnostics }).toEqual({
+        checksText: expect.stringContaining(
+          'hone_editions["3"].rules["name-off-its-casing#naming-convention"]',
+        ),
+        diagnostics: { outcome: "ok", value: [] },
+      });
+    },
+  );
 });

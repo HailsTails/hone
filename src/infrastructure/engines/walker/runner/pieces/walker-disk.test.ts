@@ -46,6 +46,48 @@ describe("textsDisk", () => {
   it("names its root", () => {
     expect(TEXTS_DISK.root).toBe("/repository");
   });
+
+  it.each([
+    { path: "/repository/app/node_modules/core/src/a.ts", real: "/repository/core/src/a.ts" },
+    { path: "/repository/app/node_modules/core", real: "/repository/core" },
+    {
+      path: "/repository/app/node_modules/core-extra",
+      real: "/repository/app/node_modules/core-extra",
+    },
+    { path: "/repository/core/src/a.ts", real: "/repository/core/src/a.ts" },
+  ])("reads $path through its links as $real", ({ path, real }) => {
+    const disk = textsDisk({
+      root: "/repository",
+      texts: { "core/src/a.ts": "export const a = 1;\n" },
+      links: { "app/node_modules/core": "core" },
+    });
+
+    const realPath = disk.readRealPath({ path });
+
+    expect(realPath).toBe(real);
+  });
+
+  it("reads a file and its folder through a link, and holds the folders above the link", () => {
+    const disk = textsDisk({
+      root: "/repository",
+      texts: { "core/src/a.ts": "export const a = 1;\n" },
+      links: { "app/node_modules/core": "core" },
+    });
+
+    const read = [
+      disk.readKind({ path: "/repository/app/node_modules/core/src/a.ts" }),
+      disk.readKind({ path: "/repository/app/node_modules/core" }),
+      disk.readKind({ path: "/repository/app/node_modules" }),
+      disk.readText({ path: "/repository/app/node_modules/core/src/a.ts" }),
+    ];
+
+    expect(read).toEqual([
+      "file",
+      "directory",
+      "directory",
+      { outcome: "ok", value: "export const a = 1;\n" },
+    ]);
+  });
 });
 
 describe("portsDisk", () => {
@@ -53,7 +95,12 @@ describe("portsDisk", () => {
     const entryKind: EntryKindPort = { kindOf: vi.fn() };
     const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
 
-    const disk = portsDisk({ root: "H:\\Development\\repo", entryKind, fileText });
+    const disk = portsDisk({
+      root: "H:\\Development\\repo",
+      entryKind,
+      fileText,
+      readRealPath: ({ path }) => path,
+    });
 
     expect(disk.root).toBe("H:/Development/repo");
   });
@@ -64,7 +111,12 @@ describe("portsDisk", () => {
     };
     const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
 
-    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+    const disk = portsDisk({
+      root: "/repo",
+      entryKind,
+      fileText,
+      readRealPath: ({ path }) => path,
+    });
 
     const kind = disk.readKind({ path: "/repo/node_modules/@tsconfig/strictest" });
 
@@ -82,7 +134,12 @@ describe("portsDisk", () => {
       write: vi.fn(),
     };
 
-    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+    const disk = portsDisk({
+      root: "/repo",
+      entryKind,
+      fileText,
+      readRealPath: ({ path }) => path,
+    });
 
     const text = disk.readText({ path: "/repo/tsconfig.base.json" });
 
@@ -101,7 +158,12 @@ describe("portsDisk", () => {
       write: vi.fn(),
     };
 
-    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+    const disk = portsDisk({
+      root: "/repo",
+      entryKind,
+      fileText,
+      readRealPath: ({ path }) => path,
+    });
 
     const text = disk.readText({ path: "/repo/x.json" });
 
@@ -112,8 +174,28 @@ describe("portsDisk", () => {
     const entryKind: EntryKindPort = { kindOf: vi.fn() };
     const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
 
-    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+    const disk = portsDisk({
+      root: "/repo",
+      entryKind,
+      fileText,
+      readRealPath: ({ path }) => path,
+    });
 
     expect(disk.root).toBe("/repo");
+  });
+
+  it("reads a real path through the reader it is given", () => {
+    const entryKind: EntryKindPort = { kindOf: vi.fn() };
+    const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
+    const readRealPath = vi
+      .fn<(request: { readonly path: string }) => string>()
+      .mockReturnValue("/repo/core");
+
+    const disk = portsDisk({ root: "/repo", entryKind, fileText, readRealPath });
+
+    const realPath = disk.readRealPath({ path: "/repo/app/node_modules/core" });
+
+    expect(realPath).toBe("/repo/core");
+    expect(readRealPath).toHaveBeenCalledExactlyOnceWith({ path: "/repo/app/node_modules/core" });
   });
 });

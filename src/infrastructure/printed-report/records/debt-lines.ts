@@ -5,7 +5,7 @@ import type {
   StaleRecord,
 } from "../../../domain/records/answering/answering.ts";
 import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
-import type { OverCountedDebt } from "../../../domain/records/answering/debt-counts.ts";
+import type { MiscountedDebt } from "../../../domain/records/answering/debt-counts.ts";
 import type {
   EditionedSpecific,
   EditionedUnreportedBinding,
@@ -30,16 +30,22 @@ const STALE_REASON_TEXT: Readonly<Record<StaleReason, string>> = {
     "its file is in a folder with its own hone.config.json, whose own check judges it",
 };
 
-const mapOverCountedToLine = (
-  request: PruneCommand & { readonly stale: OverCountedDebt },
+const mapMiscountedToLine = (
+  request: PruneCommand & { readonly stale: MiscountedDebt },
 ): string => {
-  const { debt, recorded, answered } = request.stale;
-  return `${recordSubjectText({ record: debt })}; it records ${counted({ count: recorded, noun: "finding" })} but answers ${answered}: run ${request.pruneCommand} to lower its count`;
+  const { debt, recorded, answered, measured } = request.stale;
+  const records = `${recordSubjectText({ record: debt })}; it records ${counted({ count: recorded, noun: "finding" })}`;
+  switch (measured) {
+    case "every-check":
+      return `${records} but answers ${answered}: run ${request.pruneCommand} to write its count`;
+    case "some-checks":
+      return `${records} but answers at least ${answered}, and a check it reaches could not judge its file: once every check can, run ${request.pruneCommand} to write its count`;
+  }
 };
 
 export const mapStaleToLine = (request: PruneCommand & { readonly stale: StaleRecord }): string => {
   const { stale } = request;
-  if (stale.reason === "over-counted") return mapOverCountedToLine({ ...request, stale });
+  if (stale.reason === "miscounted") return mapMiscountedToLine({ ...request, stale });
   return `${recordSubjectText(stale.placed)}; ${STALE_REASON_TEXT[stale.reason]}: run ${request.pruneCommand} to remove it`;
 };
 

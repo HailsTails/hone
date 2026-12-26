@@ -386,6 +386,28 @@ describe("mapNameToChains", () => {
     },
   );
 
+  it("orders closest names of one distance by code unit, not by locale", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const catalogue: SymptomCatalogue = {
+      ...team.catalogue,
+      symptoms: [...team.catalogue.symptoms, { ...TANGLED_FUNCTION, name: "tangled-function-x" }],
+    };
+    const name = "tangled-func";
+
+    const chains = mapNameToChains({ catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "chain-unheld",
+        name: "tangled-func",
+        closest: ["tangled-function", "tangled-function#branch-count", "tangled-function-x"],
+      },
+    });
+  });
+
   it("names every held name that contains the given text first", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");

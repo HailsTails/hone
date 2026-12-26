@@ -1,4 +1,4 @@
-import { escapePatternText } from "../../../domain/regular-expression.ts";
+import { mapTextToPattern } from "../../../domain/pattern-text.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
@@ -32,7 +32,7 @@ export type ProjectionPatchRequest = {
 };
 
 const createNamespaceNamingPattern = (request: { readonly namespace: string }): RegExp => {
-  const namespace = escapePatternText(request.namespace);
+  const namespace = mapTextToPattern(request.namespace);
   return new RegExp(`["'\`]${namespace}(?:/|["'\`]\\s*:)|(?<![\\w$\\-"'\`])${namespace}\\s*:`);
 };
 

@@ -1,10 +1,10 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
+import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
   DEPENDENCY_SECTIONS,
   dependencySourceOf,
-  LINE_BREAK,
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
   PNPM_WORKSPACE,

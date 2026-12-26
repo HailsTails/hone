@@ -8,7 +8,7 @@ import {
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
 import type { Result } from "../../domain/result.ts";
-import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import { LOWERCASE_NAME, NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import {
@@ -16,7 +16,7 @@ import {
   OVERRIDE_FORFEITURES,
   type OverrideForfeiture,
 } from "../../domain/settings/assessment.ts";
-import type { CheckEditions } from "../../domain/settings/clause-settings/check-editions.ts";
+import type { CheckEditions } from "../../domain/settings/clause-settings/clause-edition.ts";
 import type { ConventionsReading } from "../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../domain/settings/eslint-config-lookup.ts";
 import { listedAddressText } from "../../domain/settings/listed-address.ts";
@@ -49,8 +49,6 @@ import { listedAddressSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
 
 const LEADING_CURRENT_DIRECTORY = "./";
-
-const ENGINE_NAME_TEXT = /^[a-z][a-z0-9-]*$/;
 
 const SETTINGS_FILE_VERSION = 2;
 
@@ -89,7 +87,7 @@ const checkStateSchema = z.union(
     z.literal(NOT_ADOPTED).transform((): CheckState => ({ state: "not-adopted" })),
     z
       .string()
-      .regex(ENGINE_NAME_TEXT)
+      .regex(LOWERCASE_NAME)
       .transform((engine): CheckState => ({ state: "run", engine })),
   ],
   { error: `a check takes an engine, "${NOT_RUN}" or "${NOT_ADOPTED}"` },

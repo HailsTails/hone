@@ -1,0 +1,87 @@
+{
+  "flag": [
+    {
+      "name": "missing kind with no default",
+      "fileName": "src/event.ts",
+      "source": "type Event = { readonly kind: \"opened\" } | { readonly kind: \"closed\" } | { readonly kind: \"moved\" };\nexport const label = (event: Event): string => {\n  switch (event.kind) {\n    case \"opened\":\n      return \"Opened\";\n    case \"closed\":\n      return \"Closed\";\n  }\n  return \"\";\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "missing literal",
+      "fileName": "src/level.ts",
+      "source": "export const write = (level: \"low\" | \"high\", show: (text: string) => void): void => {\n  switch (level) {\n    case \"low\":\n      show(\"Low\");\n      break;\n  }\n};\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "missing enum member",
+      "fileName": "src/state.ts",
+      "source": "enum State {\n  On,\n  Off,\n}\nexport const label = (state: State): string => {\n  switch (state) {\n    case State.On:\n      return \"On\";\n  }\n  return \"\";\n};\n",
+      "expectedLines": [6]
+    },
+    {
+      "name": "missing kind in a test",
+      "fileName": "src/event.test.ts",
+      "source": "type Event = { readonly kind: \"opened\" } | { readonly kind: \"closed\" } | { readonly kind: \"moved\" };\nexport const label = (event: Event): string => {\n  switch (event.kind) {\n    case \"opened\":\n      return \"Opened\";\n  }\n  return \"\";\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "missing literal behind a no default comment",
+      "fileName": "src/remarked.ts",
+      "source": "export const label = (level: \"low\" | \"high\"): string => {\n  switch (level) {\n    case \"low\":\n      return \"Low\";\n    // no default\n  }\n  return \"\";\n};\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "missing half of a boolean",
+      "fileName": "src/switched.ts",
+      "source": "export const label = (on: boolean): string => {\n  switch (on) {\n    case true:\n      return \"On\";\n  }\n  return \"Off\";\n};\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "missing undefined beside an open set of strings",
+      "fileName": "src/nickname.ts",
+      "source": "export const label = (name: string | undefined): string => {\n  switch (name) {\n    case \"root\":\n      return \"Root\";\n  }\n  return \"Guest\";\n};\n",
+      "expectedLines": [2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "every kind named",
+      "fileName": "src/event.ts",
+      "source": "type Event = { readonly kind: \"opened\" } | { readonly kind: \"closed\" } | { readonly kind: \"moved\" };\nexport const label = (event: Event): string => {\n  switch (event.kind) {\n    case \"opened\":\n      return \"Opened\";\n    case \"closed\":\n    case \"moved\":\n      return \"Changed\";\n  }\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "open set of strings",
+      "fileName": "src/name.ts",
+      "source": "export const label = (name: string): string => {\n  switch (name) {\n    case \"root\":\n      return \"Root\";\n  }\n  return name;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "missing kind behind a default arm",
+      "fileName": "src/fallback.ts",
+      "source": "type Event = { readonly kind: \"opened\" } | { readonly kind: \"closed\" } | { readonly kind: \"moved\" };\nexport const label = (event: Event): string => {\n  switch (event.kind) {\n    case \"opened\":\n      return \"Opened\";\n    default:\n      return \"Changed\";\n  }\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "missing kind in a generated file",
+      "fileName": "src/client.ts",
+      "source": "type Event = { readonly kind: \"opened\" } | { readonly kind: \"closed\" } | { readonly kind: \"moved\" };\nexport const label = (event: Event): string => {\n  switch (event.kind) {\n    case \"opened\":\n      return \"Opened\";\n  }\n  return \"\";\n};\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    },
+    {
+      "name": "open set of numbers",
+      "fileName": "src/count.ts",
+      "source": "export const label = (count: number): string => {\n  switch (count) {\n    case 0:\n      return \"None\";\n  }\n  return \"Some\";\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "missing kind behind a default arm after a case in braces",
+      "fileName": "src/braced.ts",
+      "source": "export const label = (level: \"low\" | \"middle\" | \"high\"): string => {\n  switch (level) {\n    case \"low\": {\n      return \"Low\";\n    }\n    default:\n      return \"Higher\";\n  }\n};\n",
+      "expectedLines": []
+    }
+  ]
+}

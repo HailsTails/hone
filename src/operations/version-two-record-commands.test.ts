@@ -559,7 +559,6 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
           outcomes: [],
           moved: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED_BASKET }],
           increased: [],
-          unraised: [],
           recounted: [
             {
               place: { file: DEBT_FILE, index: 0 },
@@ -589,7 +588,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
 });
 
 describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", () => {
-  it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
+  it("lowers the miscounted debt with no new finding to record, recording nothing", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -639,7 +638,6 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
           outcomes: [],
           moved: [],
           recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
-          unraised: [],
           increased: [],
         },
       },
@@ -697,7 +695,6 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
         debts: {
           removed: [],
           recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
-          unraised: [],
         },
         records: [],
         excludes: [],
@@ -1161,7 +1158,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
-        debts: { removed: [], recounted: [], unraised: [] },
+        debts: { removed: [], recounted: [] },
         records: [],
         excludes: ["dist"],
         fixtures: [],
@@ -1265,7 +1262,6 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         debts: {
           removed: [{ place: counted.place, debt: counted.record, reason: "credited-nothing" }],
           recounted: [],
-          unraised: [],
         },
         records: [],
         excludes: [],
@@ -1492,7 +1488,7 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
 });
 
 describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-new-findings", () => {
-  it("writes the count the run answers, which the comparison baselined", async () => {
+  it("writes the count the run answers", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -1551,8 +1547,51 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
   });
 });
 
+describe("runVersionTwoRecordDebt, a debt a check would forfeit", () => {
+  it("leaves forfeiture to the check under this-run, so it writes the count the run answers on a touched file too", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
+    const { basket, movedBasket, debtFile } = RENAME_PATHS;
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+      paths: RENAME_PATHS,
+    });
+    const counted = createCountedDebt({ debtFile, site: movedBasket, findings: 0 });
+    const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
+
+    const recorded = await runVersionTwoRecordDebt({
+      ...input,
+      stages: {
+        ...input.stages,
+        records: () => ({
+          outcome: "ok",
+          value: { ...createRenameRecords({ basket, debtFile }), records: [counted] },
+        }),
+        touched,
+      },
+      requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+    assert(recorded.outcome === "ok", "record-debt completes");
+
+    const [call] = touched.mock.calls;
+    assert.isDefined(call);
+    const [asked] = call;
+
+    expect({ scope: asked.scope, recounted: recorded.value.recounted }).toEqual({
+      scope: { forfeiture: "elsewhere" },
+      recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+    });
+  });
+});
+
 describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new-findings", () => {
-  it("raises the count to what the run answers, which the comparison baselined", async () => {
+  it("writes the count the run answers", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -1765,7 +1804,7 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
-        debts: { removed: [], recounted: [], unraised: [] },
+        debts: { removed: [], recounted: [] },
         records: [],
         excludes: [],
         fixtures: ["test-data"],

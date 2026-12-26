@@ -274,6 +274,29 @@ describe("mapEnginesRequestToRunRequest", () => {
     });
   });
 
+  it("passes on the run that runs the typed checks", () => {
+    const roots = ENGINE_ROOTS;
+    assert(areAbsolutePaths(roots));
+    const { repo, install } = roots;
+
+    const mapped = mapEnginesRequestToRunRequest({
+      repoRoot: repo,
+      installRoot: install,
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      settings: {
+        selection: { selected: [] },
+        eslintConfigLookup: { lookup: "detected" },
+        conventions: DETECTED_MJS_SETTINGS.conventions,
+      },
+      checks: [],
+      answered: [],
+      typedChecks: "elsewhere",
+      readChangedFiles: READ_CHANGED_FILES,
+    });
+
+    expect(mapped.typedChecks).toBe("elsewhere");
+  });
+
   it("passes on the declared layers and generated files", () => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));

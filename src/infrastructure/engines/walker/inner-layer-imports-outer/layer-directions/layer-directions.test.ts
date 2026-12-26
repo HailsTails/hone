@@ -6,7 +6,8 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { Layer } from "../../../../../domain/settings/conventions.ts";
+import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
@@ -354,6 +355,306 @@ describe("layer-directions", () => {
       { check: "team#layer-directions", anchor, snippet },
     ]);
   });
+
+  it.each<{
+    readonly name: string;
+    readonly source: string;
+    readonly declaredFiles: readonly (
+      | "tsconfig.json"
+      | "src/infrastructure/orders-file.ts"
+      | "src/infrastructure/package.json"
+    )[];
+    readonly texts: Readonly<Record<string, string>>;
+    readonly snippet: string;
+  }>([
+    {
+      name: "an alias the governing tsconfig declares",
+      source: 'import { readOrders } from "#infrastructure/orders-file.ts";\n',
+      declaredFiles: ["tsconfig.json", "src/infrastructure/orders-file.ts"],
+      texts: {
+        "src/domain/order.ts": 'import { readOrders } from "#infrastructure/orders-file.ts";\n',
+        "tsconfig.json":
+          '{ "compilerOptions": { "module": "nodenext", "allowImportingTsExtensions": true, "paths": { "#infrastructure/*": ["./src/infrastructure/*"] } } }',
+        "src/infrastructure/orders-file.ts": "export const readOrders = 1;\n",
+      },
+      snippet:
+        "domain imports infrastructure, which it does not reach: #infrastructure/orders-file.ts",
+    },
+    {
+      name: "a workspace package whose manifest sits in an outer layer",
+      source: 'import { readOrders } from "@acme/orders-file";\n',
+      declaredFiles: ["src/infrastructure/package.json"],
+      texts: {
+        "src/domain/order.ts": 'import { readOrders } from "@acme/orders-file";\n',
+        "src/infrastructure/package.json": '{ "name": "@acme/orders-file" }',
+      },
+      snippet: "domain imports infrastructure, which it does not reach: @acme/orders-file",
+    },
+  ])(
+    "finds $name from its second edition, and passes it on its first",
+    ({ source, declaredFiles, texts, snippet }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const paths = {
+        domainFolder: "src/domain",
+        infrastructureFolder: "src/infrastructure",
+        order: "src/domain/order.ts",
+      };
+      assert(areRepoPaths(paths));
+      const { domainFolder, infrastructureFolder, order } = paths;
+      const declared = everyOk({ entries: declaredFiles, resolve: createRepoPath });
+      assert(declared.outcome === "ok");
+      const prepared = check.createPreparedCheck({
+        bindings: [
+          { ...BINDING, address: "team#layer-directions", edition: firstEdition.value },
+          { ...BINDING, edition: secondEdition.value },
+        ],
+        repository: {
+          files: [order, ...declared.value],
+          readPresence: () => "present",
+          disk: textsDisk({ root: "/repo", texts }),
+          testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+        layers: [
+          { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
+          {
+            name: "infrastructure",
+            role: "adapters",
+            folders: [infrastructureFolder],
+            reaches: [],
+          },
+        ],
+      });
+      assert(prepared.outcome === "ok");
+      const fileCheck = prepared.value.createFileCheck({
+        file: order,
+        readText: () => ({ outcome: "ok", value: source }),
+      });
+      assert(fileCheck.outcome === "ok");
+      assert(fileCheck.value.kind === "syntax");
+      const sourceFile = parseSource({ file: "src/domain/order.ts", source });
+      const anchor: Anchor = { line: 1, column: 27 };
+      const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
+      const [statement] = sourceFile.statements;
+      assert(statement !== undefined);
+      const { readNode } = observers;
+      assert(readNode !== undefined);
+
+      readNode({ node: statement });
+      const hits = observers.readHits();
+
+      expect(hits).toEqual([{ check: BINDING.address, anchor, snippet }]);
+    },
+  );
+
+  it.each<{
+    readonly name: string;
+    readonly source: string;
+    readonly tracked: readonly (
+      | "packages/core/package.json"
+      | "packages/core/src/domain/a.ts"
+      | "packages/core/src/infra/b.ts"
+      | "test/fixtures/app/package.json"
+      | "package.json"
+      | "packages/app/package.json"
+      | "packages/app/tsconfig.json"
+    )[];
+    readonly unchecked: readonly "pkg/package.json"[];
+    readonly texts: Readonly<Record<string, string>>;
+    readonly links: Readonly<Record<string, string>>;
+    readonly generated: readonly GeneratedFiles[];
+    readonly hits: readonly {
+      readonly check: string;
+      readonly anchor: Anchor;
+      readonly snippet: string;
+    }[];
+  }>([
+    {
+      name: "passes an import of a linked workspace package's file in a layer the importer reaches",
+      source: 'import { a } from "@acme/core/domain/a";\n',
+      tracked: [
+        "packages/core/package.json",
+        "packages/core/src/domain/a.ts",
+        "packages/core/src/infra/b.ts",
+      ],
+      unchecked: [],
+      texts: {
+        "packages/core/package.json":
+          '{ "name": "@acme/core", "exports": { "./*": "./src/*.ts" } }',
+        "packages/core/src/domain/a.ts": "export const a = 1;\n",
+        "packages/core/src/infra/b.ts": "export const b = 1;\n",
+      },
+      links: { "packages/app/node_modules/@acme/core": "packages/core" },
+      generated: [],
+      hits: [],
+    },
+    {
+      name: "finds an import of a linked workspace package's file in a layer the importer does not reach",
+      source: 'import { b } from "@acme/core/infra/b";\n',
+      tracked: [
+        "packages/core/package.json",
+        "packages/core/src/domain/a.ts",
+        "packages/core/src/infra/b.ts",
+      ],
+      unchecked: [],
+      texts: {
+        "packages/core/package.json":
+          '{ "name": "@acme/core", "exports": { "./*": "./src/*.ts" } }',
+        "packages/core/src/domain/a.ts": "export const a = 1;\n",
+        "packages/core/src/infra/b.ts": "export const b = 1;\n",
+      },
+      links: { "packages/app/node_modules/@acme/core": "packages/core" },
+      generated: [],
+      hits: [
+        {
+          check: "inner-layer-imports-outer#layer-directions",
+          anchor: { line: 1, column: 18 },
+          snippet: "domain imports infra, which it does not reach: @acme/core/infra/b",
+        },
+      ],
+    },
+    {
+      name: "passes an installed package that a tracked fixture's manifest also names, below the repository's own manifest",
+      source: 'import { z } from "zod";\n',
+      tracked: ["package.json", "test/fixtures/app/package.json"],
+      unchecked: [],
+      texts: {
+        "package.json": '{ "name": "app" }',
+        "test/fixtures/app/package.json": '{ "name": "zod" }',
+        "node_modules/zod/package.json": '{ "name": "zod", "types": "./index.d.ts" }',
+        "node_modules/zod/index.d.ts": "export declare const z: number;\n",
+      },
+      links: {},
+      generated: [],
+      hits: [],
+    },
+    {
+      name: "passes an alias to an untracked file a layer the importer reaches holds, below a named manifest",
+      source: 'import { c } from "@/domain/gen-out/client";\n',
+      tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
+      unchecked: [],
+      texts: {
+        "packages/app/package.json": '{ "name": "app" }',
+        "packages/app/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "packages/app/src/domain/gen-out/client.ts": "export const c = 1;\n",
+      },
+      links: {},
+      generated: [],
+      hits: [],
+    },
+    {
+      name: "finds an alias to an untracked file a layer the importer does not reach holds, below a named manifest",
+      source: 'import { c } from "@/infra/gen-out/client";\n',
+      tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
+      unchecked: [],
+      texts: {
+        "packages/app/package.json": '{ "name": "app" }',
+        "packages/app/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "packages/app/src/infra/gen-out/client.ts": "export const c = 1;\n",
+      },
+      links: {},
+      generated: [],
+      hits: [
+        {
+          check: "inner-layer-imports-outer#layer-directions",
+          anchor: { line: 1, column: 18 },
+          snippet: "domain imports infra, which it does not reach: @/infra/gen-out/client",
+        },
+      ],
+    },
+    {
+      name: "passes an alias to an untracked file a generated entry holds in no layer, below a named manifest",
+      source: 'import { c } from "@/gen-out/client";\n',
+      tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
+      unchecked: [],
+      texts: {
+        "packages/app/package.json": '{ "name": "app" }',
+        "packages/app/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "packages/app/src/gen-out/client.ts": "export const c = 1;\n",
+      },
+      links: {},
+      generated: [{ files: ["packages/app/src/gen-out/**"], outsideParty: "openapi" }],
+      hits: [],
+    },
+    {
+      name: "finds an import of an excluded package by its name",
+      source: 'import { i } from "@acme/pkg";\n',
+      tracked: [],
+      unchecked: ["pkg/package.json"],
+      texts: { "pkg/package.json": '{ "name": "@acme/pkg" }' },
+      links: {},
+      generated: [],
+      hits: [
+        {
+          check: "inner-layer-imports-outer#layer-directions",
+          anchor: { line: 1, column: 18 },
+          snippet: "domain imports a file in no layer: @acme/pkg",
+        },
+      ],
+    },
+  ])(
+    "on its second edition, $name",
+    ({ source, tracked, unchecked, texts, links, generated, hits: expected }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const folders = {
+        appDomain: "packages/app/src/domain",
+        coreDomain: "packages/core/src/domain",
+        appInfra: "packages/app/src/infra",
+        coreInfra: "packages/core/src/infra",
+        order: "packages/app/src/domain/order.ts",
+      };
+      assert(areRepoPaths(folders));
+      const { appDomain, coreDomain, appInfra, coreInfra, order } = folders;
+      const trackedPaths = everyOk({ entries: tracked, resolve: createRepoPath });
+      const uncheckedPaths = everyOk({ entries: unchecked, resolve: createRepoPath });
+      assert(trackedPaths.outcome === "ok");
+      assert(uncheckedPaths.outcome === "ok");
+      const prepared = check.createPreparedCheck({
+        bindings: [{ ...BINDING, edition: secondEdition.value }],
+        repository: {
+          files: [order, ...trackedPaths.value],
+          readPresence: () => "present",
+          disk: textsDisk({
+            root: "/repo",
+            texts: { ...texts, "packages/app/src/domain/order.ts": source },
+            links,
+          }),
+          testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+        layers: [
+          { name: "domain", role: "domain", folders: [appDomain, coreDomain], reaches: [] },
+          { name: "infra", role: "adapters", folders: [appInfra, coreInfra], reaches: [] },
+        ],
+        uncheckedFiles: uncheckedPaths.value,
+        generated,
+      });
+      assert(prepared.outcome === "ok");
+      const fileCheck = prepared.value.createFileCheck({
+        file: order,
+        readText: () => ({ outcome: "ok", value: source }),
+      });
+      assert(fileCheck.outcome === "ok");
+      assert(fileCheck.value.kind === "syntax");
+      const sourceFile = parseSource({ file: "packages/app/src/domain/order.ts", source });
+      const anchor: Anchor = { line: 1, column: 18 };
+      const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
+      const [statement] = sourceFile.statements;
+      assert(statement !== undefined);
+      assert(observers.readNode !== undefined);
+
+      observers.readNode({ node: statement });
+      const hits = observers.readHits();
+
+      expect(hits).toEqual(expected);
+    },
+  );
 
   it("passes an import of a generated file in no layer, and skips a generated file in a layer", () => {
     const firstEdition = createEdition("1");

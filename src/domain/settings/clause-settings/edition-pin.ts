@@ -1,6 +1,7 @@
 import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
-import { RESERVED_EDITION_SETTING } from "./reserved-edition-setting.ts";
+
+export const RESERVED_EDITION_SETTING = "edition";
 
 export type EditionPin = {
   readonly pin: ReadonlyJsonValue | undefined;

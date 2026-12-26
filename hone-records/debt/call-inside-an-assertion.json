@@ -18,11 +18,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/gathered-outcomes.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
     },
@@ -108,11 +103,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-10/eslint-10-boundary.test.ts",
       "findings": 2
     },
@@ -168,11 +158,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
       "findings": 2
     },
@@ -210,11 +195,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/node/modules/package-location-port.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/printed-text.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

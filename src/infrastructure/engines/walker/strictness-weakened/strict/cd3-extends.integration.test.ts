@@ -37,55 +37,89 @@ const CATCH: CheckAddressText = "strictness-weakened#use-unknown-in-catch-variab
 
 const AT_FILE = { line: 1, column: 0 } as const;
 
-const MISSING_BASE = "unknown: TS5083 Cannot read file 'configs/missing.json'.";
+const MISSING_BASE = {
+  unresolved: {
+    kind: "config-diagnostic",
+    diagnostics: [
+      {
+        code: 5083,
+        message: {
+          kind: "parser-text",
+          parser: "typescript",
+          text: "Cannot read file 'configs/missing.json'.",
+        },
+      },
+    ],
+  },
+} as const;
 
 const SHARED_HITS = [
   {
     check: STRICT,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.strict ${MISSING_BASE}`,
+    snippet: "compilerOptions.strict",
+    remedy: MISSING_BASE,
   },
   {
     check: UNCHECKED,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.noUncheckedIndexedAccess ${MISSING_BASE}`,
+    snippet: "compilerOptions.noUncheckedIndexedAccess",
+    remedy: MISSING_BASE,
   },
   {
     check: EXACT,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.exactOptionalPropertyTypes ${MISSING_BASE}`,
+    snippet: "compilerOptions.exactOptionalPropertyTypes",
+    remedy: MISSING_BASE,
   },
   {
     check: OVERRIDE,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.noImplicitOverride ${MISSING_BASE}`,
+    snippet: "compilerOptions.noImplicitOverride",
+    remedy: MISSING_BASE,
   },
   {
     check: FALLTHROUGH,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.noFallthroughCasesInSwitch ${MISSING_BASE}`,
+    snippet: "compilerOptions.noFallthroughCasesInSwitch",
+    remedy: MISSING_BASE,
   },
   {
     check: PROPERTY,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.noPropertyAccessFromIndexSignature ${MISSING_BASE}`,
+    snippet: "compilerOptions.noPropertyAccessFromIndexSignature",
+    remedy: MISSING_BASE,
   },
   {
     check: CATCH,
     file: BROKEN,
     anchor: AT_FILE,
-    snippet: `compilerOptions.useUnknownInCatchVariables ${MISSING_BASE}`,
+    snippet: "compilerOptions.useUnknownInCatchVariables",
+    remedy: MISSING_BASE,
   },
 ] as const;
 
-const SINGLE_BASE_ONLY =
-  "unknown: TS5024 Compiler option 'extends' requires a value of type string.";
+const SINGLE_BASE_ONLY = {
+  unresolved: {
+    kind: "config-diagnostic",
+    diagnostics: [
+      {
+        code: 5024,
+        message: {
+          kind: "parser-text",
+          parser: "typescript",
+          text: "Compiler option 'extends' requires a value of type string.",
+        },
+      },
+    ],
+  },
+} as const;
 
 describe("CD-3 edition 2 over a real extends chain on disk, through the shipped audit runner (CD-47: the fixture repository is the assertion's subject; nothing is spawned or written)", () => {
   const path = createDefaultPathPort({});
@@ -190,43 +224,50 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
           check: STRICT,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.strict ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.strict",
+          remedy: SINGLE_BASE_ONLY,
         },
         {
           check: UNCHECKED,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.noUncheckedIndexedAccess ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.noUncheckedIndexedAccess",
+          remedy: SINGLE_BASE_ONLY,
         },
         {
           check: EXACT,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.exactOptionalPropertyTypes ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.exactOptionalPropertyTypes",
+          remedy: SINGLE_BASE_ONLY,
         },
         {
           check: OVERRIDE,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.noImplicitOverride ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.noImplicitOverride",
+          remedy: SINGLE_BASE_ONLY,
         },
         {
           check: FALLTHROUGH,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.noFallthroughCasesInSwitch ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.noFallthroughCasesInSwitch",
+          remedy: SINGLE_BASE_ONLY,
         },
         {
           check: PROPERTY,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.noPropertyAccessFromIndexSignature ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.noPropertyAccessFromIndexSignature",
+          remedy: SINGLE_BASE_ONLY,
         },
         {
           check: CATCH,
           file: LAYERED,
           anchor: AT_FILE,
-          snippet: `compilerOptions.useUnknownInCatchVariables ${SINGLE_BASE_ONLY}`,
+          snippet: "compilerOptions.useUnknownInCatchVariables",
+          remedy: SINGLE_BASE_ONLY,
         },
       ],
     },

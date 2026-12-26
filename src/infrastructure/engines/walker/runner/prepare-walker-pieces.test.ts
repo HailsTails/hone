@@ -269,6 +269,39 @@ describe("prepareWalkerPieces", () => {
     ]);
   });
 
+  it("carries a binding's need for types to its prepared piece, apart from the same module read without types", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const binding: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
+    const typed: CheckBinding = { ...binding, typeNeed: "needs-types" };
+    const createPreparedCheck = () => ({ outcome: "ok", value: preparedCheck() });
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValue({ outcome: "ok", value: { check: { createPreparedCheck } } });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: typed },
+        { modulePath: FIRST_MODULE, binding },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    const check = { createFileCheck: expect.any(Function), readHits: expect.any(Function) };
+
+    expect(preparation).toEqual({
+      outcome: "ok",
+      value: [
+        { modulePath: FIRST_MODULE, bindings: [typed], check, typeNeed: "needs-types" },
+        { modulePath: FIRST_MODULE, bindings: [binding], check },
+      ],
+    });
+  });
+
   it("prepares a module once for each scope its bindings declare", async () => {
     const paths = everyOk({ entries: [ALPHA] as const, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");

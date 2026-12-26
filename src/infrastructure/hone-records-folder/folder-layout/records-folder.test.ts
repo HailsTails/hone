@@ -7,6 +7,7 @@ import type { RecordsFolderPorts } from "../../../application/ports/records/reco
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
@@ -500,6 +501,49 @@ describe("createRecordsFolder, readAt", () => {
             file: "hone-records/debt/claimed-type.json",
             document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
           },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+
+  it("reads the base records files in code-unit order, so an upper-case file comes before a lower-case one", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = {
+      recordsFolder: RECORDS_FOLDER,
+      alphaJson: "hone-records/debt/alpha.json",
+      zetaJson: "hone-records/debt/Zeta.json",
+    };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, alphaJson, zetaJson } = paths;
+    const folder = createRecordsFolder({
+      ...createRecordsFolderPorts({
+        exists: vi.fn<FileTextPort["exists"]>(),
+        read: vi.fn<FileTextPort["read"]>(),
+        list: vi.fn<DirectoryPort["list"]>(),
+        pathsAt: vi
+          .fn<GitTreePort["pathsAt"]>()
+          .mockReturnValue({ outcome: "ok", value: [alphaJson, zetaJson] }),
+        textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
+          outcome: "ok",
+          value: { presence: "present-in-base", text: '{ "version": 2, "records": [] }' },
+        }),
+      }),
+      repoRoot: repo.value,
+      recordsFolder,
+    });
+
+    const documents = folder.readAt({ commit: commit.value });
+
+    expect(documents).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          { file: "hone-records/debt/Zeta.json", document: { version: 2, records: [] } },
+          { file: "hone-records/debt/alpha.json", document: { version: 2, records: [] } },
         ],
         unmapped: [],
       },

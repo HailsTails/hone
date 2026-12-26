@@ -82,25 +82,20 @@ export const mapReportToEngineRun = (request: {
   readonly report: NamedChecksRunReport;
 }): NamedOutcome<NamedEngineRun> => {
   const { engine, requested, report } = request;
-  const { inapplicable: reportedInapplicable, ...reportWithoutScope } = report;
   const files = filesInScope(engine.fileScope, requested);
-  const observations = decodeUnscopedChecksReport(reportWithoutScope);
   const checked = checkedObservations({
     requested: { ...requested, files },
-    report: {
-      ...observations,
-      inapplicable: reportedInapplicable,
-    },
+    report,
   });
   if (checked.outcome === "failed") {
     return createRunnerFailed({ mechanism: engine.mechanism, failures: [checked.error] });
   }
+  const { withoutTypes: _withoutTypes, inapplicable: _inapplicable, ...found } = report;
   const { inapplicable, ...bound } = checked.value;
   return {
     outcome: "ok",
     value: {
-      ...observations,
-      ...bound,
+      ...decodeUnscopedChecksReport({ ...found, ...bound }),
       mechanism: engine.mechanism,
       coverableKinds: engine.projectedKinds,
       coverage: { kind: "scoped", candidateFiles: files, inapplicable },

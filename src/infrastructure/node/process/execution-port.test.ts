@@ -7,6 +7,8 @@ import {
   type ExecutionPolicy,
   type ExecutionSpawn,
   type ExecutionSpawnProvider,
+  mapSpawnedBytesToText,
+  mapTextOptionsToByteOptions,
 } from "./execution-port.ts";
 
 const WORKING_DIRECTORY = "D:\\work\\project files";
@@ -759,6 +761,85 @@ describe("createExecutionSpawn", () => {
         code: "EHOST",
         signal: "SIGTERM",
       },
+    });
+  });
+});
+
+describe("mapTextOptionsToByteOptions", () => {
+  it("asks for bytes and hands the input over as its UTF-8 bytes", () => {
+    const byteOptions = mapTextOptionsToByteOptions({
+      options: {
+        encoding: "utf8",
+        input: "é",
+        cwd: "/repo",
+        maxBuffer: 10,
+      },
+    });
+
+    expect(byteOptions).toStrictEqual({
+      encoding: "buffer",
+      input: Uint8Array.from([0xc3, 0xa9]),
+      cwd: "/repo",
+      maxBuffer: 10,
+    });
+  });
+
+  it("gives no input when the request has none", () => {
+    const byteOptions = mapTextOptionsToByteOptions({
+      options: { encoding: "utf8", cwd: "/repo" },
+    });
+
+    expect(byteOptions).toStrictEqual({ encoding: "buffer", cwd: "/repo" });
+  });
+});
+
+describe("mapSpawnedBytesToText", () => {
+  it("decodes every captured channel, keeping a byte that is not UTF-8 as an escaped byte", () => {
+    const stdout = Uint8Array.from([0x7a, 0xff]);
+    const stderr = Uint8Array.from([0xc3, 0xa9]);
+    const spawned = {
+      pid: 7,
+      status: 0,
+      signal: null,
+      stdout,
+      stderr,
+      output: [null, stdout, stderr],
+    };
+
+    const decoded = mapSpawnedBytesToText({ spawned });
+
+    expect(decoded).toStrictEqual({
+      pid: 7,
+      status: 0,
+      signal: null,
+      stdout: "z\uDCFF",
+      stderr: "é",
+      output: [null, "z\uDCFF", "é"],
+    });
+  });
+
+  it("gives empty channels when a process that never launched has none", () => {
+    const error = new Error("spawn nonexistent ENOENT");
+    const spawned = {
+      pid: 0,
+      status: null,
+      signal: null,
+      stdout: undefined,
+      stderr: undefined,
+      output: null,
+      error,
+    };
+
+    const decoded = mapSpawnedBytesToText({ spawned });
+
+    expect(decoded).toStrictEqual({
+      pid: 0,
+      status: null,
+      signal: null,
+      stdout: "",
+      stderr: "",
+      output: [],
+      error,
     });
   });
 });

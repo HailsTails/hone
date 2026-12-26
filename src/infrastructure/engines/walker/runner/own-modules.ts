@@ -9,8 +9,8 @@ import {
   mapFilesToTsconfigs,
   type ReadTsconfigSettings,
 } from "./governing-tsconfig.ts";
+import { readOwnPackages } from "./own-packages.ts";
 import { createConfigReach } from "./pieces/config-reach.ts";
-import { locatedPackageManifestOf } from "./pieces/dependency-files.ts";
 import type { WalkerRepository } from "./pieces/walker-piece.ts";
 import { readModuleFile } from "./toolchain/typescript-config.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
@@ -21,28 +21,6 @@ export type ReadModuleOriginInRepository = (request: {
   readonly file: RepoPath;
   readonly specifier: string;
 }) => ModuleOrigin;
-
-const readOwnPackageNames = (request: {
-  readonly repository: WalkerRepository;
-}): readonly string[] => {
-  const { disk, files } = request.repository;
-  return files.flatMap((file) => {
-    const manifest = locatedPackageManifestOf({
-      file,
-      readText: () => {
-        const text = disk.readText({ path: `${disk.root}/${file}` });
-        return text.outcome === "ok"
-          ? text
-          : {
-              outcome: "failed",
-              error: { kind: "file-unreadable", file, detail: text.error.detail },
-            };
-      },
-    });
-    const name = manifest.outcome === "ok" ? manifest.value?.get("name")?.value : undefined;
-    return typeof name === "string" ? [name] : [];
-  });
-};
 
 type AliasDeclaration = "declared" | "none";
 
@@ -70,7 +48,9 @@ export const createModuleOriginReader = (request: {
 }): ReadModuleOriginInRepository => {
   const { repository, syntaxApi } = request;
   const { disk } = repository;
-  const ownPackageNames = readOwnPackageNames({ repository });
+  const ownPackageNames = readOwnPackages({ disk: repository.disk, files: repository.files }).map(
+    ({ name }) => name,
+  );
   const { readParsedTsconfig, readTsconfigSettings } = createTsconfigReaders({ syntaxApi, disk });
   const readGoverningTsconfig = createGoverningTsconfigReader({
     files: repository.files,

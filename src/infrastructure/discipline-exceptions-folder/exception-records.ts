@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ExceptionEntryParser } from "../../application/ports/records/exception-entries.ts";
+import { mapTextToPattern } from "../../domain/pattern-text.ts";
 import {
   type ExceptionBaseline,
   type MeasuredBaseline,
@@ -20,7 +21,6 @@ import type {
   RecordPlace,
 } from "../../domain/records/discipline-exceptions/exception-record.ts";
 import type { RecordedWhyChain } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { escapePatternText } from "../../domain/regular-expression.ts";
 import { basePathOf } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -331,7 +331,7 @@ const NOT_INSIDE_A_LONGER_PATH_AFTER = `(?!${PATH_CHARACTER_BESIDES_DOT}|\\.${PA
 
 const AS_RECORDED: Repointing = ({ text }) => text;
 
-const repointingOf = (request: { readonly baseline: MeasuredBaseline }): Repointing => {
+const createRepointing = (request: { readonly baseline: MeasuredBaseline }): Repointing => {
   const headPathOf = new Map<string, RepoPath>(
     [...request.baseline.basePathOfRenamed].map(([headPath, renamed]) => [
       renamed.basePath,
@@ -343,7 +343,7 @@ const repointingOf = (request: { readonly baseline: MeasuredBaseline }): Repoint
   }
   const longestFirst = [...headPathOf.keys()].sort((left, right) => right.length - left.length);
   const basePaths = new RegExp(
-    `${NOT_INSIDE_A_LONGER_PATH_BEFORE}(?:${longestFirst.map(escapePatternText).join("|")})${NOT_INSIDE_A_LONGER_PATH_AFTER}`,
+    `${NOT_INSIDE_A_LONGER_PATH_BEFORE}(?:${longestFirst.map(mapTextToPattern).join("|")})${NOT_INSIDE_A_LONGER_PATH_AFTER}`,
     "gu",
   );
   return ({ text }) => text.replace(basePaths, (basePath) => headPathOf.get(basePath) ?? basePath);
@@ -351,7 +351,7 @@ const repointingOf = (request: { readonly baseline: MeasuredBaseline }): Repoint
 
 const baseFormsOf = (request: { readonly baseline: MeasuredBaseline }): readonly Repointing[] => [
   AS_RECORDED,
-  repointingOf(request),
+  createRepointing(request),
 ];
 
 const heldAtBase = (request: {

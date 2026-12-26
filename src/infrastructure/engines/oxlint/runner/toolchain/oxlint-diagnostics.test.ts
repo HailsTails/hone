@@ -140,6 +140,24 @@ describe("readOxlintDiagnostics", () => {
     expect(directives.value.diagnostics).toEqual([finding, unknown]);
   });
 
+  it("keeps the help a diagnostic carries", () => {
+    const text =
+      '{"diagnostics":[{"filename":"tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","help":"Option baseUrl is removed","labels":[]}],"number_of_files":1,"number_of_rules":1}';
+
+    const read = readOxlintDiagnostics({ text, purpose: "raw-measurement" });
+
+    assert(read.outcome === "ok");
+    expect(read.value.diagnostics).toEqual([
+      {
+        filename: "tsconfig.json",
+        code: "typescript(tsconfig-error)",
+        message: "Invalid tsconfig",
+        help: "Option baseUrl is removed",
+        labels: [],
+      },
+    ]);
+  });
+
   it("reports Oxlint's file-open reason when the diagnostic has no filename field", () => {
     const output = `{
       "diagnostics": [{
@@ -179,18 +197,20 @@ describe("readOxlintDiagnostics", () => {
 });
 
 describe("mapDiagnosticsToSites", () => {
-  it("maps a byte span to its source column and its text", () => {
+  it("maps a byte span on a later line to its column on that line and its text", () => {
     const sites = mapDiagnosticsToSites({
       diagnostics: [
         {
           filename: "sources/0/value.ts",
           message: "Unexpected any",
           code: "typescript(no-explicit-any)",
-          labels: [{ span: { offset: 18, line: 1, length: 10 } }],
+          labels: [{ span: { offset: 35, line: 2, length: 10 } }],
         },
       ],
       files: ["sources/0/value.ts"],
-      sources: [{ fileName: "src/value.ts", source: "const é = 1; let item_count = 0;" }],
+      sources: [
+        { fileName: "src/value.ts", source: "const first = 1;\nconst é = 1; let item_count = 0;" },
+      ],
       rules: ["typescript/no-explicit-any"],
     });
 
@@ -200,7 +220,7 @@ describe("mapDiagnosticsToSites", () => {
         {
           rule: "typescript/no-explicit-any",
           index: 0,
-          line: 1,
+          line: 2,
           column: 18,
           spanText: "item_count",
         },

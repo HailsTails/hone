@@ -24,6 +24,24 @@ describe("sortInTextOrder", () => {
       "discipline-exceptions/file-carve-outs/cd-6.json",
     ]);
   });
+
+  it("orders paths in code-unit order, so an upper-case name sorts before a lower-case one", () => {
+    const paths = everyOk({
+      entries: [
+        "discipline-exceptions/file-carve-outs/alpha.json",
+        "discipline-exceptions/file-carve-outs/Zeta.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+
+    const ordered = sortInTextOrder({ paths: paths.value });
+
+    expect(ordered).toEqual([
+      "discipline-exceptions/file-carve-outs/Zeta.json",
+      "discipline-exceptions/file-carve-outs/alpha.json",
+    ]);
+  });
 });
 
 describe("mapPathToRecordsFileStanding", () => {

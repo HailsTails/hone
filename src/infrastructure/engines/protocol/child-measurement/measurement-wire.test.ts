@@ -371,6 +371,26 @@ describe("decodeMeasuredRuns", () => {
     });
   });
 
+  it("reads a tsconfig that leaves options off with the rule set of the check it stops", () => {
+    const runs = decodeMeasuredRuns({
+      status: 0,
+      stderr: "",
+      reply:
+        '{"outcome":"measured","runs":[{"mechanism":"oxlint","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[],"withoutTypes":[{"reason":"options-off","check":"condition#one-way","ruleSet":{"name":"acme"},"tsconfig":"web/tsconfig.json","options":["strictNullChecks"],"files":3}]},"comparedOutputs":[]}]}',
+    });
+
+    expect(runs).toHaveProperty("value.0.withoutTypes", [
+      {
+        reason: "options-off",
+        check: "condition#one-way",
+        ruleSet: { name: "acme" },
+        tsconfig: "web/tsconfig.json",
+        options: ["strictNullChecks"],
+        files: 3,
+      },
+    ]);
+  });
+
   it("keeps the kind of a load failure that decodes, whatever the exit status", () => {
     const runs = decodeMeasuredRuns({
       status: 2,

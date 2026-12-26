@@ -4,12 +4,13 @@ import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts
 import type { RunMeasurement } from "../../../domain/records/measurement/measured-at.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
   engineProblemsOf,
-  engineUnmeasuredOf,
+  listUnmeasuredEngines,
   refreshableProjectionOf,
   createRunMeasurements,
 } from "./engine-states.ts";
@@ -61,14 +62,14 @@ const createNotIncludedProjection = (projectionFile: RepoPath): NamedEngineRun =
 
 const TRACKED = "src/a.ts";
 
-describe("engineUnmeasuredOf", () => {
+describe("listUnmeasuredEngines", () => {
   it("names the engine a run left out of effect because its projection is not written", () => {
     const source = createRepoPath(TRACKED);
     assert(source.outcome === "ok");
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [createMissingProjection(projectionFile.value)],
       tracked: [source.value],
       selected: [],
@@ -90,7 +91,7 @@ describe("engineUnmeasuredOf", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [createNotIncludedProjection(projectionFile.value)],
       tracked: [source.value],
       selected: [],
@@ -115,7 +116,7 @@ describe("engineUnmeasuredOf", () => {
       const projectionFile = createRepoPath(PROJECTION_FILE);
       assert(projectionFile.outcome === "ok");
 
-      const engineUnmeasured = engineUnmeasuredOf({
+      const engineUnmeasured = listUnmeasuredEngines({
         runs: [
           {
             ...ESLINT_RUN,
@@ -140,7 +141,7 @@ describe("engineUnmeasuredOf", () => {
     const projectionFile = createRepoPath("hone.oxlint.json");
     assert(projectionFile.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [{ ...createMissingProjection(projectionFile.value), mechanism: "oxlint" }],
       tracked: [source.value],
       selected: [],
@@ -162,7 +163,7 @@ describe("engineUnmeasuredOf", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile.value), WALKER_RUN],
       tracked: [source.value],
       selected: [],
@@ -172,7 +173,7 @@ describe("engineUnmeasuredOf", () => {
   });
 });
 
-describe("engineUnmeasuredOf, an engine that measured nothing", () => {
+describe("listUnmeasuredEngines, an engine that measured nothing", () => {
   const SELECTED: readonly Pick<CheckBinding, "address" | "engine">[] = [
     { address: CAST, engine: ESLINT },
   ];
@@ -189,7 +190,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile.value)],
       tracked: [source.value],
       selected: SELECTED,
@@ -202,7 +203,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     const readme = createRepoPath("README.md");
     assert(readme.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [ESLINT_RUN],
       tracked: [readme.value],
       selected: SELECTED,
@@ -217,7 +218,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     const nested = createRepoPath("packages/a/hone.eslint.d.mts");
     assert(nested.outcome === "ok");
 
-    const unmeasured = engineUnmeasuredOf({
+    const unmeasured = listUnmeasuredEngines({
       runs: [{ ...ESLINT_RUN, comparedOutputs: [root.value, nested.value] }],
       tracked: [root.value, nested.value],
       selected: SELECTED,
@@ -232,7 +233,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     const nested = createRepoPath("packages/a/hone.eslint.ts");
     assert(nested.outcome === "ok");
 
-    const unmeasured = engineUnmeasuredOf({
+    const unmeasured = listUnmeasuredEngines({
       runs: [{ ...ESLINT_RUN, comparedOutputs: [root.value, nested.value] }],
       tracked: [root.value, nested.value],
       selected: SELECTED,
@@ -249,7 +250,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
       const file = createRepoPath(text);
       assert(file.outcome === "ok");
 
-      const unmeasured = engineUnmeasuredOf({
+      const unmeasured = listUnmeasuredEngines({
         runs: [{ ...ESLINT_RUN, comparedOutputs: [output.value] }],
         tracked: [output.value, file.value],
         selected: SELECTED,
@@ -265,7 +266,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [createMissingProjection(projectionFile.value)],
       tracked: [source.value],
       selected: SELECTED,
@@ -285,7 +286,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     const source = createRepoPath(TRACKED);
     assert(source.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [
         {
           ...ESLINT_RUN,
@@ -300,11 +301,59 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     expect(engineUnmeasured).toEqual([]);
   });
 
+  it("names the files whose types were not read in place of the engine measuring nothing", () => {
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+
+    const engineUnmeasured = listUnmeasuredEngines({
+      runs: [{ ...ESLINT_RUN, withoutTypes: [{ reason: "no-tsconfig", file: source.value }] }],
+      tracked: [source.value],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([
+      { kind: "types-not-read", engine: ESLINT_ENGINE, reason: "no-tsconfig", file: source.value },
+    ]);
+  });
+
+  it("names a missing projection beside the files whose types were not read", () => {
+    const paths = { source: TRACKED, projectionFile: PROJECTION_FILE };
+    assert(areRepoPaths(paths));
+    const { source, projectionFile } = paths;
+
+    const engineUnmeasured = listUnmeasuredEngines({
+      runs: [
+        {
+          ...createMissingProjection(projectionFile),
+          withoutTypes: [{ reason: "program-failed", detail: "out of memory", files: 2 }],
+        },
+      ],
+      tracked: [source],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([
+      {
+        kind: "engine-not-run",
+        engine: ESLINT_ENGINE,
+        projection: "missing",
+        file: projectionFile,
+      },
+      {
+        kind: "types-not-read",
+        engine: ESLINT_ENGINE,
+        reason: "program-failed",
+        detail: "out of memory",
+        files: 2,
+      },
+    ]);
+  });
+
   it("names nothing for an engine with no selected check", () => {
     const source = createRepoPath(TRACKED);
     assert(source.outcome === "ok");
 
-    const engineUnmeasured = engineUnmeasuredOf({
+    const engineUnmeasured = listUnmeasuredEngines({
       runs: [ESLINT_RUN],
       tracked: [source.value],
       selected: [],
@@ -323,6 +372,7 @@ const createEslintRun = (
 ): RunMeasurement => ({
   mechanism: ESLINT,
   generatedReaders: [],
+  inapplicable: [],
   ...request,
 });
 
@@ -675,6 +725,37 @@ describe("createRunMeasurements", () => {
     });
   });
 
+  it("carries the pairs the run says its checks do not apply to", () => {
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const inapplicable = [{ check: CAST, file: source.value, ruleSet: "hone" } as const];
+
+    const measurements = createRunMeasurements({
+      runs: [
+        {
+          ...WALKER_RUN,
+          coverage: { kind: "scoped", candidateFiles: [source.value], inapplicable },
+        },
+      ],
+      selected: [{ address: CAST, engine: AUDIT }],
+      tracked: [source.value],
+      excluded: [],
+      fixtures: [],
+      generated: [],
+      nestedRepositories: [],
+    });
+
+    expect(measurements.runs).toEqual([
+      {
+        mechanism: AUDIT,
+        selected: [CAST],
+        generatedReaders: [],
+        measured: [],
+        inapplicable,
+      },
+    ]);
+  });
+
   it("names the run's selected checks that read generated", () => {
     const naming = "name-off-its-casing#naming-convention";
 
@@ -693,8 +774,20 @@ describe("createRunMeasurements", () => {
     });
 
     expect(measurements.runs).toEqual([
-      { mechanism: ESLINT, selected: [naming, CAST], generatedReaders: [naming], measured: [] },
-      { mechanism: AUDIT, selected: [CAST], generatedReaders: [CAST], measured: [] },
+      {
+        mechanism: ESLINT,
+        selected: [naming, CAST],
+        generatedReaders: [naming],
+        inapplicable: [],
+        measured: [],
+      },
+      {
+        mechanism: AUDIT,
+        selected: [CAST],
+        generatedReaders: [CAST],
+        inapplicable: [],
+        measured: [],
+      },
     ]);
   });
 });

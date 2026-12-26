@@ -1,0 +1,75 @@
+{
+  "options": {
+    "typeAware": true
+  },
+  "jsPlugins": [],
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "typescript/await-thenable": ["error"],
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              {
+                "from": "package",
+                "package": "node:test",
+                "name": ["describe", "expectFailure", "it", "only", "skip", "suite", "test", "todo"]
+              }
+            ]
+          }
+        ],
+        "typescript/no-misused-promises": ["error"],
+        "typescript/no-unsafe-assignment": ["error"],
+        "typescript/switch-exhaustiveness-check": [
+          "error",
+          {
+            "considerDefaultExhaustiveForUnions": true,
+            "defaultCaseCommentPattern": "(?!)"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx,mts,cts}", "**/*.spec.{ts,tsx,mts,cts}"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./delivery/install-proof/consumer-proof/**"],
+      "rules": {
+        "typescript/await-thenable": "off",
+        "typescript/no-floating-promises": "off",
+        "typescript/no-misused-promises": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/switch-exhaustiveness-check": "off"
+      }
+    },
+    {
+      "files": ["./delivery/packaging/published-manifest/published-manifest.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./delivery/release/release-version.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./delivery/speed-baseline/git-adapter.integration.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    }
+  ]
+}

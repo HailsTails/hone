@@ -341,7 +341,7 @@ describe("runSelfCheck", () => {
       fileText: { read, exists: vi.fn(), write: vi.fn() },
       modules: { load: vi.fn() },
       git: {
-        trackedPaths: vi.fn(),
+        trackedEntries: vi.fn(),
         entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
         changedSince: vi.fn(),
         textInBase: vi.fn(),
@@ -388,7 +388,6 @@ it("names the comparison section when it is the only refusal", () => {
     ...EMPTY_RUN_REPORT,
     judged: "counted-debt",
     checkTotals: [],
-    baselined: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
   const produced = createCheckRun({

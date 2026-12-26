@@ -33,7 +33,7 @@ const createFakeRecordCommands = (overrides: Partial<RecordCommands>): RecordCom
     outcome: "ok",
     value: {
       changes: EMPTY_CHANGES,
-      done: { outcomes: [], recounted: [], unraised: [], increased: [] },
+      done: { outcomes: [], recounted: [], increased: [] },
     },
   }),
   pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
@@ -41,7 +41,7 @@ const createFakeRecordCommands = (overrides: Partial<RecordCommands>): RecordCom
     value: {
       changes: EMPTY_CHANGES,
       done: {
-        debts: { removed: [], recounted: [], unraised: [] },
+        debts: { removed: [], recounted: [] },
         records: [],
         excludes: [],
         fixtures: [],
@@ -59,7 +59,7 @@ const createDebtRecording = (recording: {
     outcome: "ok",
     value: {
       changes: recording.changes,
-      done: { outcomes: [], recounted: [], unraised: [], increased: [], ...recording.done },
+      done: { outcomes: [], recounted: [], increased: [], ...recording.done },
     },
   });
 
@@ -69,7 +69,7 @@ const createDebtPruning = (done: Partial<PruneOutcome>): RecordCommands["pruneDe
     value: {
       changes: EMPTY_CHANGES,
       done: {
-        debts: { removed: [], recounted: [], unraised: [] },
+        debts: { removed: [], recounted: [] },
         records: [],
         excludes: [],
         fixtures: [],
@@ -439,7 +439,7 @@ describe("runRecordCommands", () => {
         done: { recounted: [loweredByRecording] },
       }),
       pruneDebt: createDebtPruning({
-        debts: { removed: [], recounted: [loweredByPruning], unraised: [] },
+        debts: { removed: [], recounted: [loweredByPruning] },
       }),
     });
 

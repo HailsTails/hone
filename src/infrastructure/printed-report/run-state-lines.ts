@@ -1,3 +1,4 @@
+import { qualifiedAddressOf } from "../../domain/language-layer/check-address.ts";
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
 import { RECORDS_FOLDER } from "../../domain/records/hone-records/records-layout.ts";
 import type { RecordsUnmeasured } from "../../domain/records/measurement/records-unmeasured.ts";
@@ -7,10 +8,12 @@ import type {
   RunAssessment,
   RunProjectionProblem,
   RunUnmeasured,
+  TypesNotRead,
 } from "../../domain/report/run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
-import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
+import { TARGET_OPTION, TYPED_CHECKS_OPTION } from "../command-line/arguments/command-line.ts";
+import { mapCheckToLine } from "./findings/finding-lines.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
@@ -95,7 +98,25 @@ const mapEngineNotRunToLine = (
   }
 };
 
-export const unmeasuredLine = (
+const mapTypesNotReadToLine = (request: { readonly unmeasured: TypesNotRead }): string => {
+  const { unmeasured } = request;
+  const { kind, engine, reason } = unmeasured;
+  switch (unmeasured.reason) {
+    case "no-tsconfig":
+      return `${kind} ${engine.name} ${reason} ${unmeasured.file}: no tsconfig.json covers this file, so the checks that need types did not run on it; include it in a tsconfig.json, or exclude it in ${SETTINGS_FILE_NAME}`;
+    case "options-off": {
+      const { tsconfig, options } = unmeasured;
+      const check = qualifiedAddressOf({ ruleSet: unmeasured.ruleSet, address: unmeasured.check });
+      return `${kind} ${engine.name} ${reason} ${tsconfig}: ${check} needs ${options.join(" and ")} on in this file, so it did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers; turn ${options.length === 1 ? "it" : "them"} on, or take the check out of ${SETTINGS_FILE_NAME}`;
+    }
+    case "tsconfig-invalid":
+      return `${kind} ${engine.name} ${reason} ${unmeasured.tsconfig}: the type checker refused this file and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers`;
+    case "program-failed":
+      return `${kind} ${engine.name} ${reason}: the type checker stopped and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on ${counted({ count: unmeasured.files, noun: "file" })}`;
+  }
+};
+
+export const createUnmeasuredLine = (
   request: EngineRequest & { readonly unmeasured: RunUnmeasured },
 ): string => {
   const { unmeasured } = request;
@@ -105,6 +126,8 @@ export const unmeasuredLine = (
       return createRecordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
       return mapEngineNotRunToLine({ ...request, unmeasured });
+    case "types-not-read":
+      return mapTypesNotReadToLine({ unmeasured });
   }
 };
 
@@ -161,6 +184,8 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
       return createForfeitureAssessmentLine({ partial });
     case "carried-standing":
       return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run; a run given a base revision checks them`;
+    case "typed-checks":
+      return `typed-checks ${partial.assessedBy}: ${counted({ count: partial.checks.length, noun: "check" })} that read types not run in this run: ${partial.checks.map((check) => mapCheckToLine({ check })).join(", ")}; a run without ${TYPED_CHECKS_OPTION.name} ${partial.assessedBy} runs them`;
   }
 };
 

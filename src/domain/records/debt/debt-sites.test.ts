@@ -16,10 +16,11 @@ import type {
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
-import { createDebtSites, siteAddressText } from "./debt-sites.ts";
+import { createDebtSites, inSiteOrder, siteAddressText } from "./debt-sites.ts";
 
 const AUDIT = "walker" as const;
 
@@ -321,6 +322,25 @@ const WALKER_RUN = {
 };
 
 const ESLINT_RUN = { ...WALKER_RUN, mechanism: ESLINT };
+
+describe("inSiteOrder", () => {
+  it("orders sites by file in code-unit order, so an upper-case path sorts before a lower-case one", () => {
+    const paths = { alpha: "src/alpha.ts", zeta: "src/Zeta.ts" };
+    assert(areRepoPaths(paths));
+    const { alpha, zeta } = paths;
+    const sites = [
+      { address: "loop-keyword#loop-statement", file: alpha },
+      { address: "loop-keyword#loop-statement", file: zeta },
+    ];
+
+    const ordered = inSiteOrder({ sites });
+
+    expect(ordered).toEqual([
+      { address: "loop-keyword#loop-statement", file: zeta },
+      { address: "loop-keyword#loop-statement", file: alpha },
+    ]);
+  });
+});
 
 describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {

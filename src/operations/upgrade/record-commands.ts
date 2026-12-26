@@ -162,6 +162,7 @@ export const runOverFoundTree = async (request: {
       assessment: planned.value,
       reportOutput: runSettings.reportOutput,
       measuring: request.measuring,
+      typedChecks: undefined,
     },
   });
 };
@@ -221,7 +222,6 @@ const runRecordDebt = async (
           done: {
             outcomes: recorded.value.outcomes,
             recounted: recorded.value.recounted,
-            unraised: recorded.value.unraised,
             increased: recorded.value.increased,
           },
         },

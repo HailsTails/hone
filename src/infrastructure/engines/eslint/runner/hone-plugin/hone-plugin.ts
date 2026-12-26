@@ -6,7 +6,11 @@ import {
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckSettingDeclarationRefusal } from "../../../../../domain/settings/clause-settings/check-setting-refusal.ts";
+import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import {
@@ -28,12 +32,15 @@ import {
   type ChecksPlugin,
   type ChecksPluginFailure,
   checksPluginOf,
+  type EditionedChecksPlugin,
+  type EditionRules,
   type PieceSource,
 } from "./checks-plugin.ts";
 
 export type HonePluginSources = Omit<PiecePluginSources, "reusedRules"> & {
   readonly checks: readonly PluginCheck[];
   readonly reusedRulesFor: (check: PluginCheck) => ReusedRulePort;
+  readonly editionFor: (check: PluginCheck) => Edition;
   readonly installRoot: AbsolutePath;
   readonly fileText: FileTextPort;
   readonly boundary: EslintMajorBoundary;
@@ -46,9 +53,14 @@ export type HonePluginFailure =
 
 type Built<Value> = Result<Value, HonePluginFailure>;
 
+type ReadPieceSource = {
+  readonly source: PieceSource;
+  readonly sourceEditions: readonly Edition[];
+};
+
 const pieceSourceOf = async (
   request: HonePluginSources & { readonly check: PluginCheck },
-): Promise<Built<PieceSource>> => {
+): Promise<Built<ReadPieceSource>> => {
   const { check, installRoot } = request;
   const names = mapTextToCheckNames({ text: mapCheckToAddressText({ check }) });
   if (names === undefined) {
@@ -83,7 +95,10 @@ const pieceSourceOf = async (
         };
     }
   }
-  const settings = createEslintPieceSettings({ settings: piece.value.settings });
+  const settings = createEslintPieceSettings({
+    settings: piece.value.settings,
+    edition: request.editionFor(check),
+  });
   if (settings.outcome === "failed") {
     return {
       outcome: "failed",
@@ -100,7 +115,10 @@ const pieceSourceOf = async (
     ? { outcome: "failed", error: { ...plugin.error, pieceFile } }
     : {
         outcome: "ok",
-        value: { check, pieceFile, ruleName: settings.value.rule, plugin: plugin.value },
+        value: {
+          source: { check, pieceFile, ruleName: settings.value.rule, plugin: plugin.value },
+          sourceEditions: [...(settings.value.reusesByEdition?.keys() ?? [])],
+        },
       };
 };
 
@@ -113,18 +131,94 @@ export const mapSelectionToReusedRules = (request: {
     request.selectedRuleIds.has(checkRuleIdOf({ check })) ? request.reusedRules : unselectedRules;
 };
 
-export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
-  const eslint = request.checks.filter((check) => mapCheckToEslintRun({ check }) === "eslint");
-  const sources = gatheredOutcomes({
+export const mapBindingsToEditionFor = (request: {
+  readonly bindings: readonly Pick<CheckBinding, "address" | "ruleSet" | "engine" | "edition">[];
+}): HonePluginSources["editionFor"] => {
+  const editions = new Map(
+    request.bindings
+      .filter(
+        (binding) =>
+          binding.engine === ESLINT_MECHANISM && createRuleSetFacts(binding).checks === "built-in",
+      )
+      .map((binding) => [binding.address, binding.edition]),
+  );
+  return (check) => editions.get(mapCheckToAddressText({ check })) ?? FIRST_EDITION;
+};
+
+const readPieceSources = async (
+  request: HonePluginSources,
+): Promise<Built<readonly ReadPieceSource[]>> =>
+  gatheredOutcomes({
     outcomes: await Promise.all(
-      eslint.map(async (check) =>
+      request.checks.map(async (check) =>
         listedOutcome({ outcome: await pieceSourceOf({ ...request, check }) }),
       ),
     ),
   });
+
+const listEslintChecks = (request: {
+  readonly checks: readonly PluginCheck[];
+}): readonly PluginCheck[] =>
+  request.checks.filter((check) => mapCheckToEslintRun({ check }) === "eslint");
+
+export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
+  const sources = await readPieceSources({ ...request, checks: listEslintChecks(request) });
   return sources.outcome === "failed"
     ? sources
-    : checksPluginOf({ sources: sources.value, boundary: request.boundary });
+    : checksPluginOf({
+        sources: sources.value.map(({ source }) => source),
+        boundary: request.boundary,
+      });
+};
+
+const createEditionRules = async (
+  request: Omit<HonePluginSources, "editionFor"> & {
+    readonly edition: Edition;
+    readonly sources: readonly ReadPieceSource[];
+  },
+): Promise<Built<readonly (readonly [Edition, EditionRules])[]>> => {
+  const { edition } = request;
+  const changed = request.sources.filter(({ sourceEditions }) => sourceEditions.includes(edition));
+  const sources = await readPieceSources({
+    ...request,
+    checks: changed.map(({ source }) => source.check),
+    editionFor: () => edition,
+  });
+  if (sources.outcome === "failed") return sources;
+  const plugin = checksPluginOf({
+    sources: sources.value.map(({ source }) => source),
+    boundary: request.boundary,
+  });
+  return plugin.outcome === "failed"
+    ? plugin
+    : { outcome: "ok", value: [[edition, { rules: plugin.value.rules }]] };
+};
+
+export const honePluginWithEditionsAt = async (
+  request: Omit<HonePluginSources, "editionFor">,
+): Promise<Built<EditionedChecksPlugin>> => {
+  const sources = await readPieceSources({
+    ...request,
+    checks: listEslintChecks(request),
+    editionFor: () => FIRST_EDITION,
+  });
+  if (sources.outcome === "failed") return sources;
+  const plugin = checksPluginOf({
+    sources: sources.value.map(({ source }) => source),
+    boundary: request.boundary,
+  });
+  if (plugin.outcome === "failed") return plugin;
+  const editions = [...new Set(sources.value.flatMap(({ sourceEditions }) => sourceEditions))];
+  const built = gatheredOutcomes({
+    outcomes: await Promise.all(
+      editions.map((edition) =>
+        createEditionRules({ ...request, edition, sources: sources.value }),
+      ),
+    ),
+  });
+  return built.outcome === "failed"
+    ? built
+    : { outcome: "ok", value: { ...plugin.value, editions: Object.fromEntries(built.value) } };
 };
 
 const mapDeclarationRefusalToSetting = (request: {
@@ -149,6 +243,7 @@ export const honePluginFailureText = (request: { readonly failure: HonePluginFai
       return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
     case "rule-missing":
     case "source-unread":
+    case "rule-needs-types":
       return `the piece ${failure.pieceFile} cannot be built: ${mapReusedRuleFailureToText({ failure })}`;
     case "piece-rule-missing":
       return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;

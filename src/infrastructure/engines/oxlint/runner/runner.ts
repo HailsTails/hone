@@ -12,6 +12,8 @@ import {
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
 import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
+import type { AssessingRun } from "../../../../domain/settings/assessment.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
@@ -24,16 +26,49 @@ import { refuseAlongsideCases } from "../../protocol/checks/single-file-cases.ts
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import type { ProjectionRule } from "./projection/oxlint-projection.ts";
-import { createProjectionPlan, readProjectedRule } from "./projection/project.ts";
+import {
+  createProjectionPlan,
+  type ProjectionPlan,
+  readProjectedRule,
+} from "./projection/project.ts";
 import { findUntrackedConfig, OXLINT_PROJECTION } from "./projection/scopes.ts";
+import { listKeptReports } from "./report-filter.ts";
+import { UNTYPED_RULES } from "./rule-type-need.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
-import { listPeerFolders } from "./selected-rule.ts";
+import { createPieceFailure, listPeerFolders, mapRulesToTypeNeed } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import { createDisableInspectionSegments } from "./toolchain/disable-inspection.ts";
+import { type LoadTypedOxlint, loadTypedOxlint } from "./toolchain/load-typed-oxlint.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
 import { readOxlintToolchain, type OxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
+import { readTypeAwareRules, type ReadTypeAwareRules } from "./toolchain/type-aware-rules.ts";
 
 const path = createDefaultPathPort({});
+
+type TypedToolchainPorts = Pick<OxlintRunnerPorts, "readToolchain" | "readTypeAwareRules">;
+
+const readRunnerToolchain = (request: {
+  readonly ports: TypedToolchainPorts;
+  readonly folder: AbsolutePath;
+  readonly rules: readonly ProjectionRule[];
+  readonly typeNeed: TypeNeed;
+}): OxlintToolchain => {
+  const { ports, folder, typeNeed } = request;
+  const peerFolders = listPeerFolders(request.rules.map(({ rule }) => rule));
+  const toolchain = ports.readToolchain({ folder, peerFolders, typeNeed });
+  if (toolchain.outcome === "failed" || typeNeed === "needs-no-types") return toolchain;
+  const typeAware = ports.readTypeAwareRules({ cli: toolchain.value, folder });
+  if (typeAware.outcome === "failed") return typeAware;
+  const refused = request.rules.find(
+    ({ rule }) => rule.kind === "typed" && !typeAware.value.has(rule.id),
+  );
+  return refused === undefined
+    ? toolchain
+    : createPieceFailure({
+        pieceRoot: refused.binding.pieceRoot,
+        detail: `The installed Oxlint lists no type-aware rule ${refused.rule.id}; name one it lists, or one of ${UNTYPED_RULES.join(", ")}`,
+      });
+};
 
 const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): string => {
   const separator = file.lastIndexOf("/");
@@ -58,6 +93,7 @@ const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProj
 const createReport = (request: {
   readonly observations: readonly ScopeObservation[];
   readonly scriptExceptions: readonly CheckNativeException[];
+  readonly typeNeed: TypeNeed;
 }): NamedChecksRunReport => {
   const root = request.observations.find(({ file }) => file === OXLINT_PROJECTION);
   return {
@@ -96,13 +132,64 @@ const createReport = (request: {
     misnamedRuleIds: [],
     hits: request.observations.flatMap(({ hits }) => hits),
     measured: request.observations.flatMap(({ measured }) => measured),
-    inapplicable: [],
+    inapplicable: request.observations.flatMap(({ inapplicable }) => inapplicable),
+    ...(request.typeNeed === "needs-types"
+      ? { withoutTypes: request.observations.flatMap(({ withoutTypes }) => withoutTypes) }
+      : {}),
     nativeExceptions: [
       ...request.observations.flatMap(({ nativeExceptions }) => nativeExceptions),
       ...request.scriptExceptions,
     ],
   };
 };
+
+const createUntrackedConfigFailure = (config: string): Result<never, RunnerFailure> => ({
+  outcome: "failed",
+  error: {
+    kind: "tool-failed",
+    detail: `Track the Oxlint configuration at ${config} before running Hone`,
+  },
+});
+
+const observeScopes = async (request: {
+  readonly run: NamedEngineRunRequest;
+  readonly ports: OxlintRunnerPorts;
+  readonly plan: ProjectionPlan;
+  readonly typeNeed: TypeNeed;
+}): Promise<Result<NamedChecksRunReport, RunnerFailure>> => {
+  const { run, ports, plan, typeNeed } = request;
+  const { repoRoot, installRoot, testFiles, trackedPaths, generated } = run;
+  const { scopes, rules } = plan;
+  const disableConfiguration = path.join({
+    segments: createDisableInspectionSegments({ installRoot }),
+  });
+  let toolchain: OxlintToolchain | undefined;
+  const resolveCli = () =>
+    (toolchain ??= readRunnerToolchain({ ports, folder: repoRoot, rules, typeNeed }));
+  const typed = await ports.loadTyped({ installRoot, typeNeed, typedChecks: run.typedChecks });
+  if (typed.outcome === "failed") return typed;
+  const scan = { ...ports, repoRoot, rules, resolveCli, disableConfiguration };
+  const observed = gatheredOutcomes({
+    outcomes: scopes.map((scope) =>
+      listedOutcome({
+        outcome: observeProjection({ ...scan, scope, testFiles, generated, runTyped: typed.value }),
+      }),
+    ),
+  });
+  if (observed.outcome === "failed") return observed;
+  const scripts = readOxlintScriptExceptions({ ...scan, trackedPaths, scopes });
+  if (scripts.outcome === "failed") return scripts;
+  const report = { observations: observed.value, scriptExceptions: scripts.value, typeNeed };
+  return { outcome: "ok", value: createReport(report) };
+};
+
+const mapRequestToTypeNeed = (request: {
+  readonly typedChecks?: AssessingRun | undefined;
+  readonly rules: readonly ProjectionRule[];
+}): TypeNeed =>
+  request.typedChecks === "elsewhere"
+    ? "needs-no-types"
+    : mapRulesToTypeNeed(request.rules.map(({ rule }) => rule));
 
 const createRun =
   (ports: OxlintRunnerPorts) =>
@@ -112,54 +199,16 @@ const createRun =
       exists: (file) =>
         ports.fileText.exists({ path: path.join({ segments: [request.repoRoot, file] }) }),
     });
-    if (untracked !== undefined)
-      return {
-        outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail: `Track the Oxlint configuration at ${untracked} before running Hone`,
-        },
-      };
+    if (untracked !== undefined) return createUntrackedConfigFailure(untracked);
     const planned = createProjectionPlan(request);
-    if (planned.outcome === "failed") return planned;
-    const { scopes, rules } = planned.value;
-    const peerFolders = listPeerFolders(rules.map(({ rule }) => rule));
-    const disableConfiguration = path.join({
-      segments: createDisableInspectionSegments({ installRoot: request.installRoot }),
-    });
-    let toolchain: OxlintToolchain | undefined;
-    const resolveCli = () =>
-      (toolchain ??= ports.readToolchain({ folder: request.repoRoot, peerFolders }));
-    const observed = gatheredOutcomes({
-      outcomes: scopes.map((scope) =>
-        listedOutcome({
-          outcome: observeProjection({
-            ...ports,
-            scope,
-            rules,
-            resolveCli,
-            disableConfiguration,
-            repoRoot: request.repoRoot,
-            testFiles: request.testFiles,
-          }),
-        }),
-      ),
-    });
-    if (observed.outcome === "failed") return observed;
-    const scripts = readOxlintScriptExceptions({
-      repoRoot: request.repoRoot,
-      trackedPaths: request.trackedPaths,
-      fileText: ports.fileText,
-      rules,
-      scopes,
-      resolveCli,
-      disableConfiguration,
-    });
-    if (scripts.outcome === "failed") return scripts;
-    return {
-      outcome: "ok",
-      value: createReport({ observations: observed.value, scriptExceptions: scripts.value }),
-    };
+    return planned.outcome === "failed"
+      ? planned
+      : observeScopes({
+          run: request,
+          ports,
+          plan: planned.value,
+          typeNeed: mapRequestToTypeNeed({ ...request, rules: planned.value.rules }),
+        });
   };
 
 const project = (
@@ -171,16 +220,20 @@ const project = (
   );
 };
 
+type ConformPorts = TypedToolchainPorts & Pick<OxlintRunnerPorts, "lint">;
+
 const lintRuleGroup = async (request: {
-  readonly ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">;
+  readonly ports: ConformPorts;
   readonly workingDirectory: AbsolutePath;
   readonly group: readonly ProjectionRule[];
   readonly cases: readonly SourceCase[];
 }): Promise<Result<readonly CheckCaseVerdict[], RunnerFailure>> => {
   const rules = request.group.map(({ rule }) => rule);
-  const toolchain = request.ports.readToolchain({
+  const toolchain = readRunnerToolchain({
+    ports: request.ports,
     folder: request.workingDirectory,
-    peerFolders: listPeerFolders(rules),
+    rules: request.group,
+    typeNeed: mapRulesToTypeNeed(rules),
   });
   if (toolchain.outcome === "failed") return toolchain;
   const linted = await request.ports.lint({
@@ -197,7 +250,7 @@ const lintRuleGroup = async (request: {
           request.cases.map(({ name }, index) => ({
             check: binding.address,
             caseName: name,
-            flaggedLines: linted.value
+            flaggedLines: listKeptReports({ leavesOut: rule.leavesOut, reports: linted.value })
               .filter((site) => site.index === index && site.rule === rule.id)
               .map(({ line }) => line),
           })),
@@ -206,7 +259,7 @@ const lintRuleGroup = async (request: {
 };
 
 const createConform =
-  (ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">) =>
+  (ports: ConformPorts) =>
   async ({
     bindings,
     cases,
@@ -240,6 +293,8 @@ type OxlintRunnerPorts = {
   readonly lint: RunOxlint;
   readonly configured: typeof runConfiguredOxlint;
   readonly readToolchain: typeof readOxlintToolchain;
+  readonly readTypeAwareRules: ReadTypeAwareRules;
+  readonly loadTyped: LoadTypedOxlint;
   readonly fileText: Pick<FileTextPort, "read" | "exists">;
 };
 
@@ -264,5 +319,7 @@ export const namedChecksRunner = createOxlintRunner({
   lint: runOxlint,
   configured: runConfiguredOxlint,
   readToolchain: readOxlintToolchain,
+  readTypeAwareRules,
+  loadTyped: loadTypedOxlint,
   fileText: createDefaultFileTextPort({}),
 });

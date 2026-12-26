@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { textsDisk } from "../pieces/walker-disk.ts";
 import type { WalkerDisk } from "../pieces/walker-piece.ts";
-import { createTsconfigReader, readModuleFile } from "./typescript-config.ts";
+import { createTsconfigReader, readModuleFile, readResolvedModule } from "./typescript-config.ts";
 import type { SyntaxApi } from "./typescript-parse.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./typescript-toolchain.ts";
 
@@ -20,7 +20,7 @@ describe("createTsconfigReader", () => {
     const config = createRepoPath("tsconfig.json");
     assert(config.outcome === "ok");
     const extending =
-      '{ "extends": "./tsconfig.base.json", "compilerOptions": { "noImplicitOverride": true }, "files": ["src/a.ts"], "references": [{ "path": "./packages/a" }, { "path": "./packages/gone" }] }';
+      '{ "extends": "./tsconfig.base.json", "compilerOptions": { "noImplicitOverride": true, "useUnknownInCatchVariables": false }, "files": ["src/a.ts"], "references": [{ "path": "./packages/a" }, { "path": "./packages/gone" }] }';
     const reader = createTsconfigReader({
       syntaxApi: loaded.value.syntaxApi,
       disk: textsDisk({
@@ -41,7 +41,9 @@ describe("createTsconfigReader", () => {
         configFilePath: "/repository/tsconfig.json",
         noImplicitOverride: true,
         strict: true,
+        useUnknownInCatchVariables: false,
       },
+      strictFamily: { strict: "on", useUnknownInCatchVariables: "off" },
       fileNames: ["/repository/src/a.ts"],
       wildcardFolders: [],
       listedIncludes: [],
@@ -70,6 +72,7 @@ describe("createTsconfigReader", () => {
 
     expect(tsconfig).toEqual({
       options: { configFilePath: "/repository/tsconfig.json" },
+      strictFamily: { strict: "on", useUnknownInCatchVariables: "on" },
       fileNames: [],
       wildcardFolders: ["/repository/src"],
       listedIncludes: ["src"],
@@ -89,6 +92,23 @@ describe("createTsconfigReader", () => {
       bases: [],
       references: [],
     });
+  });
+
+  it("reads strict as off where a tsconfig turns it off", () => {
+    assert(loaded.outcome === "ok");
+    const config = createRepoPath("tsconfig.json");
+    assert(config.outcome === "ok");
+    const reader = createTsconfigReader({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: textsDisk({
+        root: "/repository",
+        texts: { "tsconfig.json": '{ "compilerOptions": { "strict": false } }' },
+      }),
+    });
+
+    const { strictFamily } = reader.readTsconfig({ config: config.value, listing: "none" });
+
+    expect(strictFamily).toEqual({ strict: "off", useUnknownInCatchVariables: "off" });
   });
 
   it("lists an include's folder from the disk only for the disk listing", () => {
@@ -241,5 +261,134 @@ describe("readModuleFile", () => {
     });
 
     expect(file).toBe("src/b.ts");
+  });
+});
+
+describe("readResolvedModule", () => {
+  it.each([
+    {
+      name: "a static import in an ES module",
+      usage: "file",
+      type: "module",
+      file: "node_modules/lib/esm.d.ts",
+    },
+    {
+      name: "a static import in a CommonJS module",
+      usage: "file",
+      type: "commonjs",
+      file: "node_modules/lib/cjs.d.ts",
+    },
+    {
+      name: "a require in an ES module",
+      usage: "require",
+      type: "module",
+      file: "node_modules/lib/cjs.d.ts",
+    },
+    {
+      name: "a dynamic import in a CommonJS module",
+      usage: "import",
+      type: "commonjs",
+      file: "node_modules/lib/esm.d.ts",
+    },
+  ] as const)("resolves $name in its own mode", ({ usage, type, file: expected }) => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+    const disk = textsDisk({
+      root: "/repository",
+      texts: {
+        "package.json": `{ "type": "${type}" }`,
+        "src/a.ts": "",
+        "node_modules/lib/package.json":
+          '{ "name": "lib", "exports": { ".": { "import": "./esm.d.ts", "require": "./cjs.d.ts" } } }',
+        "node_modules/lib/esm.d.ts": "",
+        "node_modules/lib/cjs.d.ts": "",
+      },
+    });
+
+    const resolved = readResolvedModule({
+      syntaxApi: loaded.value.syntaxApi,
+      disk,
+      specifier: "lib",
+      from: from.value,
+      options: { module: loaded.value.syntaxApi.ModuleKind.NodeNext },
+      usage,
+    });
+
+    expect(resolved).toEqual({ resolved: "file", file: expected });
+  });
+
+  it("gives an alias to a file outside the repository root as outside", () => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+    const holding = textsDisk({
+      root: "/workspace",
+      texts: { "repository/src/a.ts": "", "shared-libraries/b.ts": "" },
+    });
+
+    const resolved = readResolvedModule({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: { ...holding, root: "/workspace/repository" },
+      specifier: "@shared/b",
+      from: from.value,
+      options: {
+        baseUrl: "/workspace/repository",
+        paths: { "@shared/*": ["../shared-libraries/*"] },
+      },
+      usage: "file",
+    });
+
+    expect(resolved).toEqual({ resolved: "outside" });
+  });
+
+  it("follows a linked package to its real file, where the module files of own-modules keep the link", () => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+    const disk = textsDisk({
+      root: "/repository",
+      texts: {
+        "src/a.ts": "",
+        "packages/core/package.json": '{ "name": "core", "types": "index.d.ts" }',
+        "packages/core/index.d.ts": "",
+      },
+      links: { "node_modules/core": "packages/core" },
+    });
+    const request = {
+      syntaxApi: loaded.value.syntaxApi,
+      disk,
+      specifier: "core",
+      from: from.value,
+      options: {},
+    };
+
+    const resolved = readResolvedModule({ ...request, usage: "file" });
+    const moduleFile = readModuleFile(request);
+
+    expect(resolved).toEqual({ resolved: "file", file: "packages/core/index.d.ts" });
+    expect(moduleFile).toBe("node_modules/core/index.d.ts");
+  });
+
+  it("places a file in a repository reached through a linked root", () => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+    const work = textsDisk({
+      root: "/work",
+      texts: { "real/src/a.ts": "", "real/src/b.ts": "" },
+      links: { link: "real" },
+    });
+
+    const resolved = readResolvedModule({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: { ...work, root: "/work/link" },
+      specifier: "@app/b",
+      from: from.value,
+      options: { baseUrl: "/work/link", paths: { "@app/*": ["src/*"] } },
+      usage: "file",
+    });
+
+    expect(resolved).toEqual({ resolved: "file", file: "src/b.ts" });
   });
 });

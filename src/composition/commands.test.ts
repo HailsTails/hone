@@ -141,7 +141,7 @@ const createCommandRequest = (request: {
   fileText: request.fileText,
   modules: { load: vi.fn() },
   git: {
-    trackedPaths: vi.fn(),
+    trackedEntries: vi.fn(),
     entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn(),
     textInBase: vi.fn(),
@@ -808,7 +808,7 @@ const ONE_FINDING_DEBT_DOCUMENT =
 const DEBT_PATHS = { fileA: FILE_A, recordsFolder: RECORDS_FOLDER, debtFile: DEBT_RECORD_FILE };
 
 describe("versionTwoRecordDebtCommandOf", () => {
-  it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
+  it("builds the stages over the repository, the install and the base revision given, and leaves forfeiture to the check", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
@@ -843,7 +843,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       moduleExtension: ".ts",
     });
     expect(ran.readCommit.mock.calls).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
-    expect(measured.scope).toEqual({ forfeiture: "this-run", measuring: "always" });
+    expect(measured.scope).toEqual({ forfeiture: "elsewhere" });
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
@@ -1193,7 +1193,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     expect(touched).toHaveBeenCalledWith({
-      scope: { forfeiture: "this-run", measuring: "always" },
+      scope: { forfeiture: "elsewhere" },
       records: NO_RECORDS,
       renamed: { measured: "yes", renamed: new Map() },
       changes: BASE_READS.changes,
@@ -1717,7 +1717,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type counted src/a.ts: 1 finding\n" }]],
+      writes: [[{ text: "claimed-type recounted src/a.ts: from 3 to 1 finding\n" }]],
       exits: [[{ code: 0 }]],
       written: [
         [
@@ -1730,7 +1730,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file, writing nothing", async () => {
+  it("names a check whose total across the changed files grew past landing under no-new-findings, beside the count it writes on the touched file", async () => {
     assert(areRepoPaths(DEBT_PATHS));
     const { fileA, recordsFolder, debtFile } = DEBT_PATHS;
     const cast = createCast({ fileA });
@@ -1740,7 +1740,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
     const printed =
-      "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n";
+      "claimed-type#cast-expressions recounted src/a.ts: from 1 to 2 findings\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n";
     const debt: PlacedRecord = {
       place: { file: debtFile, index: 0 },
       record: {
@@ -1784,10 +1784,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       held: debtHeld({ text: ONE_FINDING_DEBT_DOCUMENT }),
     });
 
-    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [[{ text: printed }]],
       exits: [[{ code: 0 }]],
-      written: [],
     });
   });
 
@@ -2041,7 +2040,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type counted src/a.ts: 1 finding\n" }]],
+      writes: [[{ text: "claimed-type recounted src/a.ts: from 3 to 1 finding\n" }]],
       exits: [[{ code: 0 }]],
       written: [
         [
@@ -2054,7 +2053,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
-  it("raises a count written as 0 on an untouched file to what the run answers, printing it raised", async () => {
+  it("raises a count written as 0 to what the run answers, printing both counts", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
@@ -2109,7 +2108,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type raised src/a.ts: from 0 to 1 finding on a file this change does not touch\n",
+            text: "claimed-type recounted src/a.ts: from 0 to 1 finding\n",
           },
         ],
       ],

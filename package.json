@@ -51,6 +51,7 @@
     "jiti": "2.7.0",
     "oxfmt": "0.79.0",
     "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.1.2000",
     "typescript": "6.0.3",
     "typescript-eslint-parser-floor": "npm:@typescript-eslint/parser@8.58.0",
     "typescript-eslint-plugin-floor": "npm:@typescript-eslint/eslint-plugin@8.58.0",
@@ -62,6 +63,7 @@
     "@typescript-eslint/parser": "^8.58.0",
     "eslint": "^9.39.5 || ^10.15.0",
     "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2008",
     "typescript": ">=4.8.4 <7.0.0"
   },
   "peerDependenciesMeta": {
@@ -72,6 +74,9 @@
       "optional": true
     },
     "oxlint": {
+      "optional": true
+    },
+    "oxlint-tsgolint": {
       "optional": true
     },
     "eslint": {

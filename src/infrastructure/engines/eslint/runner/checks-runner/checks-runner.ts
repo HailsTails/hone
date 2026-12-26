@@ -5,6 +5,7 @@ import type {
   NamedEngineRunRequest,
   NamedEslintRunRequest,
 } from "../../../../../application/ports/engine/engine-run.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
   type CheckAddressText,
@@ -66,7 +67,7 @@ import {
   createNestedConfigurationFolders,
   createUnprojectedFolders,
 } from "../config-roots/projection-slices.ts";
-import { runConformOnChecks, parsedPluginOf } from "../conformance/eslint-conform.ts";
+import { parsedPluginOf, pieceInvalid, runConformOnChecks } from "../conformance/eslint-conform.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
@@ -75,6 +76,7 @@ import {
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
 import {
   honePluginAt,
+  mapBindingsToEditionFor,
   honePluginFailureText,
   mapSelectionToReusedRules,
 } from "../hone-plugin/hone-plugin.ts";
@@ -323,6 +325,7 @@ const builtPlugin = async (request: {
       selectedRuleIds: new Set(request.projected.map(({ ruleId }) => ruleId)),
       reusedRules: request.reusedRules,
     }),
+    editionFor: mapBindingsToEditionFor({ bindings: request.run.bindings }),
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -335,9 +338,9 @@ type ModuleSource = Extract<PluginSource, { readonly module: string }>;
 
 type ReusedSource = Extract<PluginSource, { readonly reuses: unknown }>;
 
-const pluginSourcesOf = (request: {
+const createPluginSources = (request: {
   readonly projected: readonly ProjectedCheck[];
-  readonly ports: Pick<ChecksRunnerPorts, "path">;
+  readonly mapSourceToKey: (plugin: PluginSource) => string;
 }): Result<readonly NamespaceSources<PluginSource>[], RunnerFailure> => {
   const rules = request.projected.flatMap(({ plugin }) =>
     plugin === undefined
@@ -354,8 +357,10 @@ const pluginSourcesOf = (request: {
     outcome: "ok",
     value: mapRulesToNamespaceSources({
       rules,
-      mapSourceToKey: (plugin) => pluginOriginOf({ ...request, plugin }),
-    }).toSorted((left, right) => left.namespace.localeCompare(right.namespace, "en")),
+      mapSourceToKey: request.mapSourceToKey,
+    }).toSorted((left, right) =>
+      compareCodeUnits({ left: left.namespace, right: right.namespace }),
+    ),
   };
 };
 
@@ -384,8 +389,9 @@ const createReusedPlugin = (request: {
     resolve: (rule): Result<readonly [string, PieceRule], RunnerFailure> => {
       const reused = request.reusedRules.read({ reuses: plugin.reuses, rule });
       return reused.outcome === "failed"
-        ? toolFailed({
-            detail: `the ${plugin.namespace} plugin cannot be built: ${mapReusedRuleFailureToText({ failure: reused.error })}`,
+        ? pieceInvalid({
+            pieceRoot: plugin.pieceRoot,
+            detail: mapReusedRuleFailureToText({ failure: reused.error }),
           })
         : { outcome: "ok", value: [rule, reused.value] };
     },
@@ -415,13 +421,17 @@ const loadPluginSource = async (request: {
     : { outcome: "ok", value: [parsed.value] };
 };
 
-const externalPluginsOf = async (request: {
+const readExternalPlugins = async (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
   readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
-  const sources = pluginSourcesOf(request);
+  const sources = createPluginSources({
+    ...request,
+    mapSourceToKey: (plugin) =>
+      "reuses" in plugin ? plugin.pieceRoot : modulePathOf({ ...request, plugin }),
+  });
   if (sources.outcome === "failed") return sources;
   return gatheredOutcomes({
     outcomes: await Promise.all(
@@ -548,7 +558,10 @@ const createProjectedPlugin = (
 const createProjectedPlugins = (
   request: SliceImporting & { readonly projected: readonly ProjectedCheck[] },
 ): Result<readonly ProjectedPlugin[], RunnerFailure> => {
-  const sources = pluginSourcesOf(request);
+  const sources = createPluginSources({
+    ...request,
+    mapSourceToKey: (plugin) => pluginOriginOf({ ...request, plugin }),
+  });
   if (sources.outcome === "failed") return sources;
   return gatheredOutcomes({
     outcomes: sources.value.map((plugin) => createProjectedPlugin({ ...request, plugin })),
@@ -798,7 +811,7 @@ type LintRequest = {
 
 type LintFindings = Pick<
   NamedChecksRunReport,
-  "hits" | "nativeExceptions" | "measured" | "misnamedRuleIds"
+  "hits" | "nativeExceptions" | "measured" | "inapplicable" | "misnamedRuleIds"
 >;
 
 const lintSelected = async (request: LintRequest): Promise<Outcome<readonly LintFindings[]>> => {
@@ -879,7 +892,7 @@ const createLintedReport = async (
             ...tracked.value,
           ],
           measured: findings.value.flatMap((found) => found.measured),
-          inapplicable: [],
+          inapplicable: findings.value.flatMap((found) => found.inapplicable),
           unprojectedFolders: [],
           ...reportProjection({ ...request.status, judged: undefined }),
           slices: request.status.slices,
@@ -1132,7 +1145,7 @@ const loadPlugins = async (
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
   if (plugin.outcome === "failed") return mapFailureToFailures(plugin);
-  const external = await externalPluginsOf({ ...request, reusedRules: reusedRules.value });
+  const external = await readExternalPlugins({ ...request, reusedRules: reusedRules.value });
   return external.outcome === "failed"
     ? mapFailureToFailures(external)
     : {

@@ -56,7 +56,7 @@ const createNodePorts = (toolPaths: ToolPaths): NodePorts & ToolPaths => {
     },
     modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
     git: {
-      trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+      trackedEntries: vi.fn<GitPort["trackedEntries"]>(),
       entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
       changedSince: vi.fn<GitPort["changedSince"]>(),
       textInBase: vi.fn<GitPort["textInBase"]>(),

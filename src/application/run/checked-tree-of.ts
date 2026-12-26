@@ -1,12 +1,21 @@
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
-import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
+import {
+  createUnmatchedExcludes,
+  exclusionOf,
+  mapNameToExclusion,
+} from "../../domain/repository/exclusion.ts";
 import {
   createUnmatchedFixtures,
+  mapNameToFixturePlace,
   mapPathToFixturePlace,
 } from "../../domain/repository/fixture-files.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import {
+  mapListedEntriesToPaths,
+  mapListedEntriesToUnheldNames,
+} from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
@@ -21,7 +30,7 @@ export type TreeFailure = Extract<
 >;
 
 type TreeRequest = {
-  readonly git: Pick<GitPort, "trackedPaths">;
+  readonly git: Pick<GitPort, "trackedEntries">;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
@@ -68,18 +77,15 @@ const createUnlistedTree = (request: {
   },
 });
 
-export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
-  const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
-  if (listed.outcome === "failed") {
-    return createUnlistedTree({ failure: listed.error });
-  }
-  const included = listed.value.filter(
-    (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
-  );
-  const nestedRepositories = createNestedRepositories({
-    tracked: included,
-    settingsFile: SETTINGS_FILE_NAME,
-  });
+const readHeldTree = (
+  request: TreeRequest & {
+    readonly listed: readonly RepoPath[];
+    readonly trackedNames: readonly string[];
+    readonly included: readonly RepoPath[];
+    readonly nestedRepositories: readonly RepoPath[];
+  },
+): Result<CheckedTreeReading, TreeFailure> => {
+  const { listed, included, nestedRepositories } = request;
   const present = included
     .filter(
       (trackedPath) =>
@@ -104,7 +110,7 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
           tree: {
             tracked,
             unchecked: createUncheckedPaths({
-              listed: listed.value,
+              listed,
               excluded: request.excluded,
               nestedRepositories,
               fixtures: request.fixtures,
@@ -113,15 +119,48 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
           },
           unmatchedExcludes: createUnmatchedExcludes({
             excluded: request.excluded,
-            tracked: listed.value,
+            trackedNames: request.trackedNames,
           }),
           unmatchedFixtures: createUnmatchedFixtures({
             fixtures: request.fixtures,
-            files: listed.value,
+            trackedNames: request.trackedNames,
           }),
           nestedRepositories,
           fixtureFiles,
         },
       }
     : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };
+};
+
+export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
+  const entries = request.git.trackedEntries({ repoRoot: request.repoRoot });
+  if (entries.outcome === "failed") {
+    return createUnlistedTree({ failure: entries.error });
+  }
+  const listed = mapListedEntriesToPaths({ entries: entries.value });
+  const unheldNames = mapListedEntriesToUnheldNames({ entries: entries.value });
+  const included = listed.filter(
+    (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
+  );
+  const nestedRepositories = createNestedRepositories({
+    tracked: included,
+    settingsFile: SETTINGS_FILE_NAME,
+  });
+  const unheld = unheldNames.find(
+    (name) =>
+      mapNameToExclusion({ name, excluded: [...request.excluded, ...nestedRepositories] }) ===
+        "checked" && mapNameToFixturePlace({ name, fixtures: request.fixtures }) === "checked",
+  );
+  return unheld === undefined
+    ? readHeldTree({
+        ...request,
+        listed,
+        trackedNames: [...listed, ...unheldNames],
+        included,
+        nestedRepositories,
+      })
+    : {
+        outcome: "failed",
+        error: { kind: "git-failed", detail: { kind: "tracked-name-unheld", name: unheld } },
+      };
 };

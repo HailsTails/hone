@@ -1,4 +1,8 @@
-export const UNPINNED_FORFEITURE_ASSESSMENTS = ["this-run", "elsewhere"] as const;
+export const ASSESSING_RUNS = ["this-run", "elsewhere"] as const;
+
+export type AssessingRun = (typeof ASSESSING_RUNS)[number];
+
+export const UNPINNED_FORFEITURE_ASSESSMENTS = ASSESSING_RUNS;
 
 export const FORFEITURE_ASSESSMENTS = [
   ...UNPINNED_FORFEITURE_ASSESSMENTS,

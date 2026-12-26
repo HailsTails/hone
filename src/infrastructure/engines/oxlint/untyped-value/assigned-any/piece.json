@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "keyword",
+    "keyword": "any"
+  },
+  "conventions": ["generated"],
+  "settings": {
+    "rule": "typescript/no-unsafe-assignment",
+    "leavesOut": "asymmetric-matchers"
+  }
+}

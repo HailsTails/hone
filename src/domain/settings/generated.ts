@@ -1,24 +1,23 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import { mapTextToPattern } from "../pattern-text.ts";
 import type { CheckBinding } from "../runner/check-binding.ts";
 import type { GeneratedFiles } from "./conventions.ts";
 
 const GLOB_TOKEN = /\*\*\/|\*\*|\*|\?|[^*?]+/g;
-
-const REGEX_SPECIAL = /[.+^${}()|[\]\\]/g;
 
 const mapTokenToPattern = (token: string): string => {
   if (token === "**/") return "(?:[^/]+/)*";
   if (token === "**") return ".*";
   if (token === "*") return "[^/]*";
   if (token === "?") return "[^/]";
-  return token.replaceAll(REGEX_SPECIAL, "\\$&");
+  return mapTextToPattern(token);
 };
 
-const WILDCARD = /[*?]/;
+export const GLOB_WILDCARD = /[*?]/;
 
 const mapGlobToExpression = (glob: string): RegExp => {
   const pattern = (glob.match(GLOB_TOKEN) ?? []).map(mapTokenToPattern).join("");
-  return new RegExp(WILDCARD.test(glob) ? `^${pattern}$` : `^${pattern}(?:/.*)?$`);
+  return new RegExp(GLOB_WILDCARD.test(glob) ? `^${pattern}$` : `^${pattern}(?:/.*)?$`);
 };
 
 export const mapFileToGeneratedFiles = (request: {

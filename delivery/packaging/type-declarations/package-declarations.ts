@@ -1,3 +1,4 @@
+import { RELATIVE_SPECIFIER } from "../../../src/domain/repository/relative-specifier.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { TypedExport } from "../published-manifest/published-manifest.ts";
 
@@ -31,6 +32,10 @@ export const PUBLIC_TYPE_ENTRIES: readonly PublicTypeEntry[] = [
   { subpath: "namespace-plugin", source: "src/namespace-plugin.ts" },
   { subpath: "reused-rules/eslint", source: "src/reused-eslint-rules.ts" },
   { subpath: "reused-rules/typescript-eslint", source: "src/reused-typescript-eslint-rules.ts" },
+  {
+    subpath: "reused-rules/typescript-eslint-extended",
+    source: "src/reused-typescript-eslint-extended-rules.ts",
+  },
   { subpath: "rule-set", source: "src/rule-set.ts" },
   { subpath: "testing", source: "src/testing.ts" },
   { subpath: "walker", source: "src/walker.ts" },
@@ -44,9 +49,7 @@ const DECLARATION_EXTENSION = ".d.ts";
 
 const BUILT_ENTRY_EXTENSION = ".js";
 
-const RELATIVE_SPECIFIER = /^\.\.?\//;
-
-const declarationPathOf = (request: { readonly source: string }): string =>
+export const mapSourceToDeclarationPath = (request: { readonly source: string }): string =>
   request.source.replace(SOURCE_EXTENSION, DECLARATION_EXTENSION);
 
 const modulePathOf = (request: { readonly source: string }): string =>
@@ -54,7 +57,7 @@ const modulePathOf = (request: { readonly source: string }): string =>
 
 export const typedExportOf = (request: { readonly entry: PublicTypeEntry }): TypedExport => ({
   subpath: request.entry.subpath,
-  declaration: declarationPathOf(request.entry),
+  declaration: mapSourceToDeclarationPath(request.entry),
   module: modulePathOf(request.entry),
 });
 
@@ -156,7 +159,7 @@ export const publishedDeclarationsOf = (request: {
   const declarations = declarationsByPath({ declarations: request.emit.declarations });
   const reached = reachableDeclarations({
     declarations: request.emit.declarations,
-    roots: request.entries.map((entry) => declarationPathOf(entry)),
+    roots: request.entries.map((entry) => mapSourceToDeclarationPath(entry)),
   });
   const problems = publicationProblems({
     emit: request.emit,

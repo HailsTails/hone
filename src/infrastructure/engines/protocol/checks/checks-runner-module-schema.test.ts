@@ -7,6 +7,7 @@ import {
   namedChecksRunnerModuleSchema,
   namedChecksRunResultSchema,
   isChecksSliceProblemSchemaEqual,
+  isFilesWithoutTypesSchemaEqual,
   isMisnamedRuleIdSchemaEqual,
   isProjectedFileSchemaEqual,
   misnamedRuleIdSchema,
@@ -56,12 +57,13 @@ describe("the checks runner's ties to its module schema", () => {
     });
   });
 
-  it("holds the same slice problem, misnamed rule id and projected file as the types", () => {
+  it("holds the same slice problem, files without types, misnamed rule id and projected file as the types", () => {
     expect([
       isChecksSliceProblemSchemaEqual,
+      isFilesWithoutTypesSchemaEqual,
       isMisnamedRuleIdSchemaEqual,
       isProjectedFileSchemaEqual,
-    ]).toEqual([true, true, true]);
+    ]).toEqual([true, true, true, true]);
   });
 });
 
@@ -259,8 +261,8 @@ describe("checksProjectResultSchema", () => {
 });
 
 describe("namedChecksRunResultSchema", () => {
-  it("omits an undefined file from a current projection", () => {
-    const report = { ...REPORT, projectionFile: undefined };
+  it("omits undefined optional fields from a current report", () => {
+    const report = { ...REPORT, projectionFile: undefined, withoutTypes: undefined };
 
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
@@ -307,6 +309,64 @@ describe("namedChecksRunResultSchema", () => {
     };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("accepts a report naming the files whose types were not read, for each reason", () => {
+    const report = {
+      ...REPORT,
+      withoutTypes: [
+        { reason: "no-tsconfig", file: "tools/build.ts" },
+        {
+          reason: "options-off",
+          check: "condition-already-decided#always-one-way",
+          tsconfig: "tsconfig.json",
+          options: ["strictNullChecks", "noUncheckedIndexedAccess"],
+          files: 3,
+        },
+        { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 3 },
+        { reason: "program-failed", detail: "out of memory", files: 2 },
+      ],
+    };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
+  });
+
+  it("rejects a tsconfig said to leave options off that names none", () => {
+    const report = {
+      ...REPORT,
+      withoutTypes: [
+        {
+          reason: "options-off",
+          check: "condition-already-decided#always-one-way",
+          tsconfig: "tsconfig.json",
+          options: [],
+          files: 3,
+        },
+      ],
+    };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 0 },
+    {
+      reason: "options-off",
+      check: "condition-already-decided#always-one-way",
+      tsconfig: "tsconfig.json",
+      options: ["strictNullChecks"],
+      files: 0,
+    },
+  ])("rejects a tsconfig that left no file without types as $reason", (withoutTypes) => {
+    const report = { ...REPORT, withoutTypes: [withoutTypes] };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     expect(parsed.success).toBe(false);
   });

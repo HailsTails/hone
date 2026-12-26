@@ -273,6 +273,7 @@ const findRelativeRefusals = (request: {
     [request.installRoot, INSTALL_SOURCE_FOLDER, "domain"],
     [request.installRoot, INSTALL_SOURCE_FOLDER, "application", "ports"],
     [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "content-files"],
+    [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "kernel"],
     [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "discipline-exceptions-folder"],
   ].map((segments) => `${request.path.joinRepository({ segments })}/`);
   return reach.some((folder) => target.startsWith(folder))

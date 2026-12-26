@@ -10,6 +10,7 @@ import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { StatedDebt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import {
@@ -21,7 +22,6 @@ import {
   prunedRecordLine,
   mapIncreasedToRecordDebtLine,
   mapRecountedToLine,
-  mapUnraisedToLine,
 } from "./record-command-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -443,20 +443,19 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
     },
   );
 
-  it("names a count raised by the inline exceptions the debt holds, from its old count", () => {
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-    const recordsFile = createRepoPath(RECORDS_FILE);
-    assert(recordsFile.outcome === "ok");
-    const debt: StatedDebt = { ...DEBT, file: orderFile.value };
-    const place = { file: recordsFile.value, index: 0 };
-    const recounted = { place, debt, findings: 1, raisedFrom: 0 };
+  it("names a written count's old count beside its new one", () => {
+    const paths = { orderFile: ORDER_FILE, recordsFile: RECORDS_FILE };
+    assert(areRepoPaths(paths));
+    const { orderFile, recordsFile } = paths;
+    const debt: StatedDebt = { ...DEBT, file: orderFile, findings: 0 };
+    const place = { file: recordsFile, index: 0 };
+    const recounted = { place, debt, findings: 1 };
 
     const line = mapRecountedToLine({ recounted });
 
     expect(line).toEqual(
       expect.stringMatching(
-        /^date-used-directly raised src\/orders\/charge-order\.ts: \D*\b0\b\D*\b1 finding\b.+/u,
+        /^date-used-directly recounted src\/orders\/charge-order\.ts: \D*\b0\b\D*\b1 finding$/u,
       ),
     );
   });
@@ -791,29 +790,6 @@ describe("the line hone record-debt prints for a check that grew past landing", 
     expect(line).toEqual(
       expect.stringMatching(
         /^date-used-directly#clock-sources .*src\/orders\/charge-order\.ts\b\D*\b4\b\D*\b5\b\D*\b1\b.*; .*\bno-new-findings\b.+/u,
-      ),
-    );
-  });
-});
-
-describe("the line both debt commands print for a count they leave", () => {
-  it("names the count, what the run answers and that the change touches its file", () => {
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-    const recordsFile = createRepoPath(RECORDS_FILE);
-    assert(recordsFile.outcome === "ok");
-    const unraised = {
-      place: { file: recordsFile.value, index: 0 },
-      debt: { ...DEBT, file: orderFile.value },
-      answered: 1,
-      recorded: 0,
-    };
-
-    const line = mapUnraisedToLine({ unraised });
-
-    expect(line).toEqual(
-      expect.stringMatching(
-        /^date-used-directly left src\/orders\/charge-order\.ts: \D*\b0\b\D*\b1\b.+/u,
       ),
     );
   });

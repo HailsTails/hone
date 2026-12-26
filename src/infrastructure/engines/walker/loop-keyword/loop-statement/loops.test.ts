@@ -7,6 +7,7 @@ import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -29,22 +30,6 @@ const CLAUSE = {
   settings: { module: "loops.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-const prepareCheck = (request: {
-  readonly file: WalkerFile["file"];
-  readonly binding: CheckBinding;
-}) =>
-  check.createPreparedCheck({
-    bindings: [request.binding],
-    repository: {
-      files: [request.file],
-      readPresence: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
-    syntaxApi: SYNTAX_API,
-  });
-
 type EligibilityRow = {
   readonly name: string;
   readonly fileName: string;
@@ -64,9 +49,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -106,9 +98,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       { source: "while (ready) consume();", code: "while (ready) consume();" },
       { source: "do consume(); while (ready);", code: "do consume(); while (ready);" },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
@@ -163,9 +162,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "for (x of xs); for (y of ys);",
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -233,9 +239,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "switch (value) { default: otherRule; }",
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -262,9 +275,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "const other = '                                        ';",
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -291,9 +311,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: `const around = \`    \${label}                                             \`;`,
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -322,9 +349,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "  while\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  ",
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -359,9 +393,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "const doubled = items.map(item => item * 2);",
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -378,9 +419,16 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
@@ -454,7 +502,17 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = prepareCheck({ file, binding: { ...CLAUSE, edition: firstEdition.value } });
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 

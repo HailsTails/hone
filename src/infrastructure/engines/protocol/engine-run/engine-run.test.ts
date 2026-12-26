@@ -843,4 +843,47 @@ describe("mapReportToEngineRun", () => {
       },
     });
   });
+
+  it("carries the files whose types were not read into the run, with the rule set of the check they name", () => {
+    const roots = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
+    const tsconfig = createRepoPath("web/tsconfig.json");
+    assert(tsconfig.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loose = {
+      reason: "options-off",
+      check: BINDING.address,
+      tsconfig: tsconfig.value,
+      options: ["strictNullChecks"],
+      files: 3,
+    } as const;
+
+    const run = mapReportToEngineRun({
+      engine: { mechanism: "walker", fileScope: "typescript", projectedKinds: [] },
+      requested: {
+        repoRoot,
+        installRoot,
+        ...REQUEST,
+        files: [],
+        trackedPaths: [],
+        uncheckedPaths: [],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
+      },
+      report: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        inapplicable: [],
+        projection: "none",
+        slices: [],
+        unprojectedFolders: [],
+        misnamedRuleIds: [],
+        withoutTypes: [loose],
+      },
+    });
+
+    expect(run).toHaveProperty("value.withoutTypes", [{ ...loose, ruleSet: "hone" }]);
+  });
 });

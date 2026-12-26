@@ -5,18 +5,25 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
 import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
+import { FIRST_EDITION } from "../../../content-files/edition.ts";
+import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { createProjectionPlan } from "./projection/project.ts";
 import { createOxlintRunner } from "./runner.ts";
 import type { ConfiguredOxlintResult, runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
+import type { LoadTypedOxlint } from "./toolchain/load-typed-oxlint.ts";
 import type { RunOxlint } from "./toolchain/oxlint-port.ts";
 import type { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
+import type { ReadTypeAwareRules } from "./toolchain/type-aware-rules.ts";
+import { NOTHING_TYPED } from "./toolchain/typed-oxlint.ts";
 
 const REPO_ROOT = "/repo";
 
@@ -85,6 +92,33 @@ const INCLUDED_WITH_ONE_SITE = {
   disables: [],
 } satisfies ConfiguredOxlintResult;
 
+const REPORTED_NOTHING = {
+  projection: "current",
+  projectionFile: "hone.oxlint.json",
+  slices: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
+  hits: [],
+  measured: [],
+  inapplicable: [],
+  nativeExceptions: [],
+};
+
+const LOADS_NOTHING_TYPED: LoadTypedOxlint = () =>
+  Promise.resolve({ outcome: "ok", value: () => NOTHING_TYPED });
+
+const FLOATING_PROMISE_BINDING = {
+  ...EXPLICIT_ANY_BINDING,
+  address: "unhandled-promise#floating-promise",
+  settings: { rule: "typescript/no-floating-promises" },
+  edition: FIRST_EDITION,
+} satisfies LintCheckBinding;
+
+const LISTS_TYPE_AWARE_RULES: ReadTypeAwareRules = () => ({
+  outcome: "ok",
+  value: new Set(["typescript/no-floating-promises"]),
+});
+
 describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
@@ -97,6 +131,8 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured: vi.fn<typeof runConfiguredOxlint>(),
       readToolchain: vi.fn<typeof readOxlintToolchain>(),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi.fn<FileTextPort["read"]>(),
@@ -212,6 +248,8 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured: vi.fn<typeof runConfiguredOxlint>(),
       readToolchain: vi.fn<typeof readOxlintToolchain>(),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -287,6 +325,8 @@ describe("createOxlintRunner", () => {
         outcome: "ok",
         value: "/oxlint",
       }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -342,6 +382,8 @@ describe("createOxlintRunner", () => {
       lint,
       configured: vi.fn<typeof runConfiguredOxlint>(),
       readToolchain,
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -397,6 +439,8 @@ describe("createOxlintRunner", () => {
         outcome: "ok",
         value: "/oxlint",
       }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -458,6 +502,8 @@ describe("createOxlintRunner", () => {
         outcome: "ok",
         value: "/oxlint",
       }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -485,6 +531,8 @@ describe("createOxlintRunner", () => {
         outcome: "ok",
         value: "/oxlint",
       }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -559,6 +607,8 @@ describe("createOxlintRunner", () => {
         .fn<typeof runConfiguredOxlint>()
         .mockReturnValue({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
       readToolchain,
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi
@@ -570,7 +620,69 @@ describe("createOxlintRunner", () => {
 
     await runner.run(request);
 
-    expect(readToolchain).toHaveBeenCalledExactlyOnceWith({ folder: "/repo", peerFolders: [] });
+    expect(readToolchain).toHaveBeenCalledExactlyOnceWith({
+      folder: "/repo",
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
+  });
+
+  it("reads the toolchain without the type checker when the typed checks run elsewhere", async () => {
+    const file = repoPathSchema.parse("src/value.ts");
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      repoRoot: absolutePathSchema.parse("C:/repo"),
+      files: [file],
+      trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
+      typedChecks: "elsewhere" as const,
+      bindings: [
+        {
+          ...EXPLICIT_ANY_BINDING,
+          settings: { rule: "typescript/no-floating-promises" },
+          edition: FIRST_EDITION,
+        },
+      ],
+    };
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+    const readToolchain = vi
+      .fn<typeof readOxlintToolchain>()
+      .mockReturnValue({ outcome: "ok", value: "/oxlint" });
+    const loadTyped = vi.fn<LoadTypedOxlint>().mockResolvedValue({
+      outcome: "ok",
+      value: () => ({
+        outcome: "ok",
+        value: { sites: [], unread: [file], withoutTypes: [], looselyTyped: [] },
+      }),
+    });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+      .mockReturnValueOnce({ outcome: "ok", value: "save();" });
+
+    const report = await createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: () => ({ outcome: "ok", value: { ...INCLUDED_WITH_ONE_SITE, sites: [] } }),
+      readToolchain,
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped,
+      fileText: { exists: () => "absent", read },
+    }).run(request);
+
+    expect(report).toEqual({ outcome: "ok", value: REPORTED_NOTHING });
+    expect(readToolchain).toHaveBeenCalledExactlyOnceWith({
+      folder: "C:/repo",
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
+    expect(loadTyped).toHaveBeenCalledExactlyOnceWith({
+      installRoot: INSTALL_ROOT,
+      typeNeed: "needs-no-types",
+      typedChecks: "elsewhere",
+    });
   });
 
   it("reports the run's findings when a run selects no check that reuses its rules", async () => {
@@ -602,6 +714,8 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured: () => ({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
       readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi
@@ -613,11 +727,7 @@ describe("createOxlintRunner", () => {
 
     assert(report.outcome === "ok");
     expect(report.value).toEqual({
-      projection: "current",
-      projectionFile: "hone.oxlint.json",
-      slices: [],
-      unprojectedFolders: [],
-      misnamedRuleIds: [],
+      ...REPORTED_NOTHING,
       hits: [
         {
           check: "untyped-value#explicit-any",
@@ -632,6 +742,68 @@ describe("createOxlintRunner", () => {
       ],
       inapplicable: [],
       nativeExceptions: [],
+    });
+  });
+
+  it("runs a team's check that needs types beside one that needs none, and names the files without types", async () => {
+    const file = repoPathSchema.parse("src/value.ts");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      repoRoot: absolutePathSchema.parse("C:/repo"),
+      files: [file],
+      trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION },
+        {
+          ...EXPLICIT_ANY_BINDING,
+          address: "acme/unhandled-promise#floating-promise" as const,
+          ruleSet: { name: acme.value },
+          settings: { rule: "typescript/no-floating-promises" },
+          edition: FIRST_EDITION,
+        },
+      ],
+    };
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+    const withoutTypes = [{ reason: "no-tsconfig", file }] as const;
+    const typed = { sites: [], unread: [file], withoutTypes, looselyTyped: [] };
+    const loadTyped = vi.fn<LoadTypedOxlint>().mockResolvedValue({
+      outcome: "ok",
+      value: () => ({ outcome: "ok", value: typed }),
+    });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+      .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" });
+
+    const report = await createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: () => ({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped,
+      fileText: { exists: () => "absent", read },
+    }).run(request);
+
+    const found = { check: "untyped-value#explicit-any", file };
+    const anchor = { line: 1, column: 11 };
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        ...REPORTED_NOTHING,
+        hits: [{ ...found, anchor, snippet: "let value: any;" }],
+        measured: [found],
+        withoutTypes,
+      },
+    });
+    expect(loadTyped).toHaveBeenCalledExactlyOnceWith({
+      installRoot: INSTALL_ROOT,
+      typeNeed: "needs-types",
     });
   });
 
@@ -676,6 +848,8 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured,
       readToolchain,
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi
@@ -691,20 +865,13 @@ describe("createOxlintRunner", () => {
   });
 
   it("reads the toolchain with the naming-convention peer folder and configures nothing when it is unavailable", async () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const file = createRepoPath("src/value.ts");
-    assert(file.outcome === "ok");
-    const config = createRepoPath(".oxlintrc.json");
-    assert(config.outcome === "ok");
+    const file = repoPathSchema.parse("src/value.ts");
     const request = {
       ...PLAIN_RUN_REQUEST,
-      repoRoot: repoRoot.value,
-      files: [file.value],
-      trackedPaths: [config.value, file.value],
-      bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
+      repoRoot: absolutePathSchema.parse(REPO_ROOT),
+      files: [file],
+      trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
+      bindings: [{ ...NAMING_BINDING, edition: FIRST_EDITION }],
     };
     const plan = createProjectionPlan(request);
     assert(plan.outcome === "ok");
@@ -730,6 +897,8 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured,
       readToolchain,
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi
@@ -742,7 +911,9 @@ describe("createOxlintRunner", () => {
     await runner.run(request);
 
     expect({ toolchain: readToolchain.mock.calls, configured: configured.mock.calls }).toEqual({
-      toolchain: [[{ folder: "/repo", peerFolders: ["/hone/naming-convention"] }]],
+      toolchain: [
+        [{ folder: "/repo", peerFolders: ["/hone/naming-convention"], typeNeed: "needs-no-types" }],
+      ],
       configured: [],
     });
   });
@@ -761,6 +932,8 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured,
       readToolchain: vi.fn<typeof readOxlintToolchain>(),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -803,12 +976,9 @@ describe("createOxlintRunner", () => {
   });
 
   it("names the override after the projection in the root's not-included instructions", async () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const file = createRepoPath("src/value.ts");
-    assert(file.outcome === "ok");
-    const config = createRepoPath(".oxlintrc.json");
-    assert(config.outcome === "ok");
+    const paths = { file: "src/value.ts", config: ".oxlintrc.json" };
+    assert(areRepoPaths(paths));
+    const { file, config } = paths;
     const root = createAbsoluteRoot("C:/repo");
     assert(root.outcome === "ok");
     const runner = createOxlintRunner({
@@ -824,6 +994,8 @@ describe("createOxlintRunner", () => {
         outcome: "ok",
         value: "/oxlint",
       }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi
@@ -836,9 +1008,9 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: root.value,
-      files: [file.value],
-      trackedPaths: [config.value, file.value],
-      bindings: [{ ...PARAMETER_COUNT_BINDING, edition: firstEdition.value }],
+      files: [file],
+      trackedPaths: [config, file],
+      bindings: [{ ...PARAMETER_COUNT_BINDING, edition: FIRST_EDITION }],
     });
 
     expect(report).toEqual({
@@ -909,6 +1081,8 @@ describe("createOxlintRunner", () => {
           },
         }),
         readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+        readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+        loadTyped: LOADS_NOTHING_TYPED,
         fileText: {
           exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
           read: vi
@@ -960,7 +1134,7 @@ describe("createOxlintRunner", () => {
           },
         ],
         measured: [{ check: "untyped-value#explicit-any", file: "src/__tests__/value.ts" }],
-        inapplicable: [],
+        inapplicable: [{ check: "untyped-value#explicit-any", file: "src/value.ts" }],
         nativeExceptions: [],
       },
     },
@@ -997,6 +1171,8 @@ describe("createOxlintRunner", () => {
         lint: vi.fn<RunOxlint>(),
         configured: () => ({ outcome: "ok", value: configuredResult }),
         readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+        readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+        loadTyped: LOADS_NOTHING_TYPED,
         fileText: {
           exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
           read: vi
@@ -1010,4 +1186,174 @@ describe("createOxlintRunner", () => {
       expect(report).toEqual({ outcome: "ok", value: expected });
     },
   );
+
+  it("passes on the failure to load the type checker when typed checks are left to this run", async () => {
+    const file = repoPathSchema.parse("src/value.ts");
+    const unloadable: RunnerFailure = {
+      kind: "tool-failed",
+      detail: "TypeScript cannot be loaded",
+    };
+
+    const loadTyped = vi
+      .fn<LoadTypedOxlint>()
+      .mockResolvedValue({ outcome: "failed", error: unloadable });
+
+    const report = await createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped,
+      fileText: { exists: () => "absent", read: vi.fn<FileTextPort["read"]>() },
+    }).run({
+      ...PLAIN_RUN_REQUEST,
+      typedChecks: "this-run",
+      repoRoot: absolutePathSchema.parse("C:/repo"),
+      files: [file],
+      trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
+      bindings: [FLOATING_PROMISE_BINDING],
+    });
+
+    expect(report).toEqual({ outcome: "failed", error: [unloadable] });
+    expect(loadTyped).toHaveBeenCalledExactlyOnceWith({
+      installRoot: PLAIN_RUN_REQUEST.installRoot,
+      typeNeed: "needs-types",
+      typedChecks: "this-run",
+    });
+  });
+
+  it("passes on the failure to list Oxlint's type-aware rules, and lints nothing", async () => {
+    const unlisted: RunnerFailure = { kind: "tool-failed", detail: "Oxlint listed no rules" };
+    const lint = vi.fn<RunOxlint>();
+
+    const report = await createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules: () => ({ outcome: "failed", error: unlisted }),
+      loadTyped: LOADS_NOTHING_TYPED,
+      fileText: { exists: () => "absent", read: vi.fn<FileTextPort["read"]>() },
+    }).conform({ bindings: [FLOATING_PROMISE_BINDING], cases: [] });
+
+    expect(report).toEqual({ outcome: "failed", error: [unlisted] });
+    expect(lint).not.toHaveBeenCalled();
+  });
+
+  it("refuses a rule the installed Oxlint does not list as type-aware, naming the piece and the rule", async () => {
+    const lint = vi.fn<RunOxlint>();
+
+    const report = await createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
+      fileText: { exists: () => "absent", read: vi.fn<FileTextPort["read"]>() },
+    }).conform({
+      bindings: [{ ...FLOATING_PROMISE_BINDING, settings: { rule: "eslint/no-console" } }],
+      cases: [],
+    });
+
+    expect(report).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "/hone",
+          detail: expect.stringMatching(/\beslint\/no-console\b/u),
+        },
+      ],
+    });
+    expect(lint).not.toHaveBeenCalled();
+  });
+
+  it("names the missing type checker when a check that needs types is run on its examples", async () => {
+    const unavailable: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "oxlint-tsgolint",
+          peer: "optional",
+          supported: ">=7.0.2008 <8.0.0",
+          found: { state: "not-installed" },
+        },
+      ],
+    };
+    const readToolchain = vi
+      .fn<typeof readOxlintToolchain>()
+      .mockReturnValue({ outcome: "failed", error: unavailable });
+
+    const report = await createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain,
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
+      fileText: { exists: () => "absent", read: vi.fn<FileTextPort["read"]>() },
+    }).conform({ bindings: [FLOATING_PROMISE_BINDING], cases: [] });
+
+    expect(report).toEqual({ outcome: "failed", error: [unavailable] });
+    expect(readToolchain).toHaveBeenCalledExactlyOnceWith({
+      folder: expect.any(String),
+      peerFolders: [],
+      typeNeed: "needs-types",
+    });
+  });
+
+  it("asks Oxlint for its type-aware rules only when a check needs types", async () => {
+    const readTypeAwareRules = vi.fn<ReadTypeAwareRules>();
+
+    const report = await createOxlintRunner({
+      lint: () => Promise.resolve({ outcome: "ok", value: [] }),
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules,
+      loadTyped: LOADS_NOTHING_TYPED,
+      fileText: { exists: () => "absent", read: vi.fn<FileTextPort["read"]>() },
+    }).conform({ bindings: [{ ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION }], cases: [] });
+
+    expect(report).toEqual({ outcome: "ok", value: [] });
+    expect(readTypeAwareRules).not.toHaveBeenCalled();
+  });
+
+  it("flags no line for a report the check's rule leaves out", async () => {
+    const settings = {
+      rule: "typescript/no-floating-promises",
+      leavesOut: "asymmetric-matchers",
+    } as const;
+    const report = { rule: settings.rule, index: 0, column: 1 };
+
+    const verdicts = await createOxlintRunner({
+      lint: () =>
+        Promise.resolve({
+          outcome: "ok",
+          value: [
+            { ...report, line: 1, spanText: "id: expect.any(String)" },
+            { ...report, line: 2, spanText: "id: read()" },
+          ],
+        }),
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
+      fileText: { exists: () => "absent", read: vi.fn<FileTextPort["read"]>() },
+    }).conform({
+      bindings: [{ ...FLOATING_PROMISE_BINDING, settings }],
+      cases: [
+        {
+          name: "a matcher",
+          fileName: repoPathSchema.parse("src/a.test.ts"),
+          source: "",
+          expectedLines: [2],
+        },
+      ],
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "ok",
+      value: [
+        { check: FLOATING_PROMISE_BINDING.address, caseName: "a matcher", flaggedLines: [2] },
+      ],
+    });
+  });
 });

@@ -100,4 +100,46 @@ describe("mapDisabledChecks", () => {
       },
     ]);
   });
+
+  it("reads a typed rule's short name as disabling its check", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("index.ts");
+    assert(file.outcome === "ok");
+    const text = "// oxlint-disable-next-line no-unsafe-assignment";
+
+    const observed = mapDisabledChecks({
+      text,
+      file: file.value,
+      line: 1,
+      rules: [
+        {
+          rule: { kind: "typed", id: "typescript/no-unsafe-assignment", options: [] },
+          binding: {
+            ruleSet: TOOL_RULE_SET,
+            engine: "oxlint",
+            checkOptions: { kind: "piece" },
+            address: "untyped-value#assigned-any",
+            pieceRoot: "/install/assigned-any",
+            anchor: { kind: "keyword", keyword: "=" },
+            settings: { rule: "typescript/no-unsafe-assignment" },
+            settingValues: {},
+            edition: firstEdition.value,
+          },
+        },
+      ],
+    });
+
+    expect(observed).toEqual([
+      {
+        kind: "inline-disable",
+        file: file.value,
+        line: 1,
+        text,
+        check: "untyped-value#assigned-any",
+        reach: "one-check",
+        extent: "lines",
+      },
+    ]);
+  });
 });

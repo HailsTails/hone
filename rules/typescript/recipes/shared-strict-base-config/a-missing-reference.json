@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "strictness-weakened#strict",
+      "form": "unresolved-reference"
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { UNRESOLVED_REFERENCE_FORM } from "../../../../domain/runner/remedy-form.ts";
 import {
   type CheckCaseVerdict,
   PROJECTION_WRITE_EFFECTS,
   type ProjectionWrite,
+  type Remedy,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { checkAddressSchema } from "./check-address-schema.ts";
@@ -21,11 +23,58 @@ export const nativeExceptionKindSchema = z.enum([
 
 const FORM_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export const remedySchema = z
-  .object({
-    form: z.string().regex(FORM_NAME),
+const repoPathsSchema = z.tuple([repoPathSchema], repoPathSchema).readonly();
+
+const configDiagnosticSchema = z
+  .strictObject({
+    code: z.int(),
+    message: z
+      .strictObject({
+        kind: z.literal("parser-text"),
+        parser: z.literal("typescript"),
+        text: z.string(),
+      })
+      .readonly(),
   })
   .readonly();
+
+const unresolvedReferenceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("reference-missing"), reference: z.string().min(1) }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal("reference-ambiguous"),
+      reference: repoPathSchema,
+      matches: repoPathsSchema,
+    })
+    .readonly(),
+  z.strictObject({ kind: z.literal("reference-cycle"), chain: repoPathsSchema }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal("config-diagnostic"),
+      diagnostics: z.tuple([configDiagnosticSchema], configDiagnosticSchema).readonly(),
+    })
+    .readonly(),
+]);
+
+export const remedySchema = z
+  .object({
+    form: z
+      .string()
+      .regex(FORM_NAME)
+      .refine((form) => form !== UNRESOLVED_REFERENCE_FORM)
+      .optional(),
+    unresolved: unresolvedReferenceSchema.optional(),
+  })
+  .transform((wire, context): Remedy => {
+    if (wire.unresolved === undefined && wire.form !== undefined) {
+      return { form: wire.form };
+    }
+    if (wire.unresolved !== undefined && wire.form === undefined) {
+      return { unresolved: wire.unresolved };
+    }
+    context.addIssue({ code: "custom", path: ["form"], input: wire.form });
+    return z.NEVER;
+  });
 
 export const checkCaseVerdictSchema = z
   .object({

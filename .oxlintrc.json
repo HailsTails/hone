@@ -1,0 +1,3 @@
+{
+  "extends": ["./hone.oxlint.json"]
+}

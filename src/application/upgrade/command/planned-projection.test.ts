@@ -5,7 +5,9 @@ import type {
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -67,7 +69,7 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
   },
   modules: { load: vi.fn() },
   git: {
-    trackedPaths: vi.fn(),
+    trackedEntries: vi.fn(),
     entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
     changedSince: vi.fn(),
     textInBase: vi.fn(),
@@ -226,17 +228,13 @@ describe("createPlannedProjection", () => {
   });
 
   it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file", async () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const testdataFolder = createRepoPath("src/testdata");
-    assert(testdataFolder.outcome === "ok");
-    const orderFixture = createRepoPath("src/testdata/order.ts");
-    assert(orderFixture.outcome === "ok");
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    const paths = { testdataFolder: "src/testdata", orderFixture: "src/testdata/order.ts" };
+    assert(areRepoPaths(paths));
     const settings: VersionTwoSettingsFile = {
       ...SETTINGS,
-      eslintConfigRoots: [testdataFolder.value],
+      eslintConfigRoots: [paths.testdataFolder],
       conventions: {
         conventions: { ...SETTINGS.conventions.conventions, fixtures: ["testdata"] },
         declared: ["fixtures"],
@@ -248,11 +246,13 @@ describe("createPlannedProjection", () => {
         fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
         git: {
           ...EMPTY_REPOSITORY_COMMAND.git,
-          trackedPaths: () => ({ outcome: "ok", value: [orderFixture.value] }),
+          trackedEntries: () => ({
+            outcome: "ok",
+            value: [{ kind: "file", path: paths.orderFixture }],
+          }),
         },
       },
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
+      ...located,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: {
         recordsReadingOf: () => ({
@@ -262,10 +262,7 @@ describe("createPlannedProjection", () => {
       },
       boundCatalogueOf: () => ({
         outcome: "ok",
-        value: {
-          held: "catalogue",
-          catalogue: NOTHING_CATALOGUED,
-        },
+        value: { held: "catalogue", catalogue: NOTHING_CATALOGUED },
       }),
       settingsFormat: UNUSED_SETTINGS_FORMAT,
       settingsSourcesOf: vi.fn().mockReturnValue({
@@ -285,7 +282,7 @@ describe("createPlannedProjection", () => {
         kind: "projection-failed",
         failure: {
           context: "shared",
-          failure: { kind: "config-root-untracked", root: testdataFolder.value },
+          failure: { kind: "config-root-untracked", root: paths.testdataFolder },
         },
       },
     });

@@ -19,7 +19,7 @@ const LOOP_DEBT = {
 const LOOP_KEYWORD = { ruleSet: "hone", address: "loop-keyword" } as const;
 
 const NOTHING_PRUNED = {
-  debts: { removed: [], recounted: [], unraised: [] },
+  debts: { removed: [], recounted: [] },
   records: [],
   excludes: [],
   fixtures: [],

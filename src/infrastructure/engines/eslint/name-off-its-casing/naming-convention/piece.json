@@ -8,8 +8,13 @@
   "settings": {
     "pluginNamespace": "hone-cd6",
     "reuses": "typescript-eslint",
-    "rule": "naming-convention"
+    "rule": "naming-convention",
+    "reusesByEdition": {
+      "3": "typescript-eslint-extended"
+    }
   },
-  "editions": ["1", "2"],
-  "findingSpecificsFrom": { "flagged-name": "2" }
+  "editions": ["1", "2", "3"],
+  "findingSpecificsFrom": {
+    "flagged-name": "2"
+  }
 }

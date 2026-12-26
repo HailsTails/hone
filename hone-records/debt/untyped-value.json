@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "untyped-value#assigned-any",
+      "file": "delivery/packaging/published-manifest/published-manifest.ts",
+      "findings": 1
+    },
+    {
+      "answers": "untyped-value#assigned-any",
+      "file": "delivery/release/release-version.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "untyped-value#assigned-any",
+      "file": "delivery/speed-baseline/git-adapter.integration.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "untyped-value#assigned-any",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts",
+      "findings": 2
+    }
+  ]
+}

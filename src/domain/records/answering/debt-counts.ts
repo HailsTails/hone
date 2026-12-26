@@ -2,9 +2,14 @@ import {
   type CheckAddressText,
   mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
-import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
+import type { CheckMeasurement } from "../../runner/check-observations.ts";
+import type { CountNote, Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordsToDebts, type PlacedDebt } from "../hone-records/placed-debt.ts";
-import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/measured-at.ts";
+import {
+  type Measurement,
+  type MeasurementIndex,
+  mapPlaceToMeasurement,
+} from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import { listReachedPlaces, type RecipeChecks } from "./record-reach.ts";
 
@@ -20,8 +25,9 @@ export type DebtCount = {
   readonly checks: readonly CheckCount[];
 };
 
-export type OverCountedDebt = Omit<DebtCount, "checks"> & {
-  readonly reason: "over-counted";
+export type MiscountedDebt = Omit<DebtCount, "checks"> & {
+  readonly reason: "miscounted";
+  readonly measured: "every-check" | "some-checks";
   readonly recorded: number;
 };
 
@@ -30,19 +36,35 @@ type CountedChecks = RecipeChecks & {
   readonly counts: FindingCounts;
 };
 
-const createDebtCount = (
-  request: CountedChecks & { readonly credited: PlacedDebt },
-): readonly DebtCount[] => {
-  const { credited, measurements } = request;
-  const reached = listReachedPlaces({ checks: request.checks, record: credited.debt });
-  const measured = reached.every(
-    (place) => mapPlaceToMeasurement({ measurements, reached: place }) === "measured",
-  );
-  if (reached.length === 0 || !measured) return [];
-  const places = reached.map(({ check, file }) => ({
-    check: mapCheckToAddressText({ check }),
-    file,
-  }));
+const UNCHECKED: ReadonlySet<Measurement> = new Set(["not-run", "inapplicable", "generated"]);
+
+type CreditedChecks = CountedChecks & { readonly credited: PlacedDebt };
+
+type JudgedPlaces = {
+  readonly places: readonly CheckMeasurement[];
+  readonly measured: MiscountedDebt["measured"];
+};
+
+const createJudgedPlaces = (request: CreditedChecks): JudgedPlaces => {
+  const { measurements } = request;
+  const judged = listReachedPlaces({ checks: request.checks, record: request.credited.debt })
+    .map((reached) => ({ reached, measurement: mapPlaceToMeasurement({ measurements, reached }) }))
+    .filter(({ measurement }) => !UNCHECKED.has(measurement));
+  return {
+    places: judged.map(({ reached: { check, file } }) => ({
+      check: mapCheckToAddressText({ check }),
+      file,
+    })),
+    measured: judged.every(({ measurement }) => measurement === "measured")
+      ? "every-check"
+      : "some-checks",
+  };
+};
+
+const createDebtCount = (request: CreditedChecks): readonly DebtCount[] => {
+  const { credited } = request;
+  const { places, measured } = createJudgedPlaces(request);
+  if (places.length === 0 || measured === "some-checks") return [];
   const answered = mapPlacesToFindingCount({ counts: request.counts, places });
   const checks = [...Map.groupBy(places, ({ check }) => check)].map(
     ([check, reachedByCheck]): CheckCount => ({
@@ -60,13 +82,37 @@ export const createDebtCounts = (
     createDebtCount({ ...request, credited }),
   );
 
-export const mapDebtCountsToOverCounted = (request: {
+const createUndercountedDebt = (request: CreditedChecks): readonly MiscountedDebt[] => {
+  const { place, debt } = request.credited;
+  const { places, measured } = createJudgedPlaces(request);
+  const answered = mapPlacesToFindingCount({ counts: request.counts, places });
+  const recorded = debt.findings;
+  return measured === "some-checks" && recorded !== undefined && answered > recorded
+    ? [{ place, debt, answered, reason: "miscounted", measured, recorded }]
+    : [];
+};
+
+export const createUndercountedDebts = (
+  request: CountedChecks & { readonly credited: readonly PlacedRecord[] },
+): readonly MiscountedDebt[] =>
+  mapPlacedRecordsToDebts(request.credited).flatMap((credited) =>
+    createUndercountedDebt({ ...request, credited }),
+  );
+
+export const mapDebtCountsToMiscounted = (request: {
   readonly counts: readonly DebtCount[];
-}): readonly OverCountedDebt[] =>
+}): readonly MiscountedDebt[] =>
   request.counts.flatMap((count) => {
     const recorded = count.debt.findings;
     const { place, debt, answered } = count;
-    return recorded !== undefined && answered < recorded
-      ? [{ place, debt, answered, reason: "over-counted", recorded }]
+    return recorded !== undefined && answered !== recorded
+      ? [{ place, debt, answered, reason: "miscounted", measured: "every-check", recorded }]
       : [];
   });
+
+export const mapDebtCountsToNotes = (request: {
+  readonly counts: readonly DebtCount[];
+}): readonly CountNote[] =>
+  request.counts.flatMap(({ place, debt }) =>
+    debt.findings === undefined ? [{ place, note: { kind: "count-missing", debt } }] : [],
+  );

@@ -5,6 +5,7 @@ import {
   measurePosixOxlintArgument,
   measureWindowsOxlintArgument,
   runOxlintCommand,
+  runTypedOxlintCommand,
 } from "./oxlint-command.ts";
 
 describe("measureWindowsOxlintArgument", () => {
@@ -63,6 +64,63 @@ describe("runOxlintCommand", () => {
     expect(ran).toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+    });
+  });
+});
+
+describe("runTypedOxlintCommand", () => {
+  it("gives the JSON of a process that exits with findings", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+
+    const ran = runTypedOxlintCommand({
+      cli: "--eval",
+      folder,
+      arguments: ['process.stdout.write("{}"); process.exitCode = 1;'],
+    });
+
+    expect(ran).toEqual({ outcome: "ok", value: "{}" });
+  });
+
+  it("stops with the first line of each stream of a process that writes no JSON", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+
+    const ran = runTypedOxlintCommand({
+      cli: "--eval",
+      folder,
+      arguments: [
+        'process.stderr.write("out of memory\\ngoroutine 1"); process.stdout.write("tsgolint failed\\n"); process.exitCode = 1;',
+      ],
+    });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: { kind: "stopped", detail: "out of memory; tsgolint failed" },
+    });
+  });
+
+  it("stops with the exit status of a process that writes nothing", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+
+    const ran = runTypedOxlintCommand({
+      cli: "--eval",
+      folder,
+      arguments: ["process.exitCode = 3;"],
+    });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: { kind: "stopped", detail: expect.stringMatching(/\b3$/u) },
+    });
+  });
+
+  it("stops with the launch error when the process cannot start", () => {
+    const folder = absolutePathSchema.parse("/absent-folder-for-an-oxlint-launch");
+
+    const ran = runTypedOxlintCommand({ cli: "--eval", folder, arguments: ["1"] });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: { kind: "stopped", detail: expect.stringMatching(/ENOENT$/) },
     });
   });
 });

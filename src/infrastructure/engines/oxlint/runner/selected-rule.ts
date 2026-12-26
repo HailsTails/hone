@@ -10,10 +10,14 @@ import {
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import { pluginNamespaceSchema } from "../../protocol/plugin-settings/plugin-namespace-schema.ts";
+import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
+import { PLUGIN_NAMESPACE_SHAPE } from "../../protocol/plugin-settings/plugin-namespace.ts";
 import {
+  createByEditionSchema,
+  mapEditionToSetting,
   optionsByEditionSchema,
   ruleOptionsOf,
   ruleOptionsSchema,
@@ -22,6 +26,8 @@ import {
   typescriptEslintClassOptions,
   typescriptEslintNamingOptions,
 } from "../../protocol/plugin-settings/typescript-eslint-options.ts";
+import { REPORT_FILTERS, type ReportFilter } from "./report-filter.ts";
+import { mapRuleToTypeNeed } from "./rule-type-need.ts";
 
 const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[] => {
   switch (options.kind) {
@@ -43,15 +49,6 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
   }
 };
 
-const OXLINT_RULES = [
-  "typescript/no-explicit-any",
-  "eslint/max-params",
-  "eslint/no-param-reassign",
-  "eslint/no-nested-ternary",
-] as const;
-
-type OxlintRule = (typeof OXLINT_RULES)[number];
-
 export const mapToShortRuleId = (id: string): string => id.replace(/^eslint\//u, "");
 
 const optionFields = {
@@ -59,22 +56,29 @@ const optionFields = {
   optionsByEdition: optionsByEditionSchema.exactOptional(),
 };
 
+const moduleSchema = z
+  .string()
+  .refine((module) => isRepoPath(module) && moduleFileForm({ text: module }) === "module-file");
+
 const settingsSchema = z.union([
-  z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields }),
   z.strictObject({
-    pluginNamespace: pluginNamespaceSchema,
+    rule: z.string().regex(/^[a-z][a-z0-9-]*\/[a-z0-9-]+$/u),
+    leavesOut: z.enum(REPORT_FILTERS).optional(),
+    ...optionFields,
+  }),
+  z.strictObject({
+    pluginNamespace: z.string().regex(PLUGIN_NAMESPACE_SHAPE),
     rule: z.string().min(1),
-    module: z
-      .string()
-      .refine((module) => isRepoPath(module) && moduleFileForm({ text: module }) === "module-file"),
-    peer: z.literal("typescript-eslint").exactOptional(),
+    module: moduleSchema,
+    moduleByEdition: createByEditionSchema({ setting: moduleSchema }).optional(),
+    peer: z.literal("typescript-eslint").optional(),
     ...optionFields,
   }),
 ]);
 
 const path = createDefaultPathPort({});
 
-const createPieceFailure = (request: {
+export const createPieceFailure = (request: {
   readonly pieceRoot: string;
   readonly detail: string;
 }): Result<never, RunnerFailure> => ({
@@ -85,17 +89,37 @@ const createPieceFailure = (request: {
 export type SelectedOxlintRule =
   | {
       readonly kind: "native";
-      readonly id: OxlintRule;
+      readonly id: string;
+      readonly leavesOut?: ReportFilter;
+      readonly options: readonly ReadonlyJsonValue[];
+    }
+  | {
+      readonly kind: "typed";
+      readonly id: string;
+      readonly leavesOut?: ReportFilter;
       readonly options: readonly ReadonlyJsonValue[];
     }
   | {
       readonly kind: "plugin";
+      readonly leavesOut?: undefined;
       readonly namespace: string;
       readonly peerFolder?: string;
       readonly id: string;
       readonly module: string;
       readonly options: readonly ReadonlyJsonValue[];
     };
+
+export type TypedOxlintRule = Extract<SelectedOxlintRule, { readonly kind: "typed" }>;
+
+export const listTypedRules = (rules: readonly SelectedOxlintRule[]): readonly TypedOxlintRule[] =>
+  rules.filter((rule) => rule.kind === "typed");
+
+export const listUntypedRules = (
+  rules: readonly SelectedOxlintRule[],
+): readonly SelectedOxlintRule[] => rules.filter((rule) => rule.kind !== "typed");
+
+export const mapRulesToTypeNeed = (rules: readonly SelectedOxlintRule[]): TypeNeed =>
+  listTypedRules(rules).length === 0 ? "needs-no-types" : "needs-types";
 
 export const listPeerFolders = (rules: readonly SelectedOxlintRule[]): readonly string[] =>
   rules.flatMap((rule) =>
@@ -123,7 +147,15 @@ export const readRule = (request: {
       ? ruleOptionsOf({ settings, edition: binding.edition })
       : createArguments(checkOptions);
   if (!("pluginNamespace" in settings)) {
-    return { outcome: "ok", value: { kind: "native", id: settings.rule, options } };
+    const { rule: id, leavesOut } = settings;
+    const native = { id, options, ...(leavesOut === undefined ? {} : { leavesOut }) };
+    return {
+      outcome: "ok",
+      value:
+        mapRuleToTypeNeed(id) === "needs-types"
+          ? { kind: "typed", ...native }
+          : { kind: "native", ...native },
+    };
   }
   if (createRuleSetFacts(binding).checks === "pieces") {
     return createPieceFailure({
@@ -131,10 +163,7 @@ export const readRule = (request: {
       detail: "Expected a built-in Hone check",
     });
   }
-  if (
-    settings.rule === "naming-convention" &&
-    options.some((option) => typeof option === "object" && option !== null && "types" in option)
-  ) {
+  if (mapRuleOptionsToTypeNeed({ rule: settings.rule, options }) === "needs-types") {
     return createPieceFailure({
       pieceRoot: binding.pieceRoot,
       detail: "Oxlint naming rules require options without type filters",
@@ -147,7 +176,13 @@ export const readRule = (request: {
       kind: "plugin",
       namespace,
       id: `${namespace}/${settings.rule}`,
-      module: path.join({ segments: [binding.pieceRoot, settings.module] }),
+      module: path.join({
+        segments: [
+          binding.pieceRoot,
+          mapEditionToSetting({ byEdition: settings.moduleByEdition, edition: binding.edition }) ??
+            settings.module,
+        ],
+      }),
       ...(settings.peer === undefined ? {} : { peerFolder: binding.pieceRoot }),
       options,
     },

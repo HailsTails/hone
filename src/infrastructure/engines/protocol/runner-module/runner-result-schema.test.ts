@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { PROJECTION_WRITE_EFFECTS } from "../../../../domain/runner/runner-result-types.ts";
 import {
@@ -16,6 +16,78 @@ describe("remedySchema", () => {
     const parsed = remedySchema.safeParse(remedy);
 
     expect(parsed).toEqual({ success: true, data: { form: "a-ternary" } });
+  });
+
+  it.each([
+    { kind: "reference-missing", reference: "./tsconfig.node.json" },
+    {
+      kind: "reference-ambiguous",
+      reference: "TSConfig.App.json",
+      matches: ["tsconfig.app.json", "TSCONFIG.APP.JSON"],
+    },
+    { kind: "reference-cycle", chain: ["tsconfig.json", "tsconfig.app.json", "tsconfig.json"] },
+    {
+      kind: "config-diagnostic",
+      diagnostics: [
+        {
+          code: 5083,
+          message: {
+            kind: "parser-text",
+            parser: "typescript",
+            text: "Cannot read file 'missing.json'.",
+          },
+        },
+      ],
+    },
+  ])("reads an unresolved reference with its $kind reason", (reason) => {
+    const remedy = { unresolved: reason };
+
+    const parsed = remedySchema.safeParse(remedy);
+
+    expect(parsed).toEqual({ success: true, data: remedy });
+  });
+
+  it.each([
+    {
+      name: "an ambiguous reference with no match",
+      reason: { kind: "reference-ambiguous", reference: "a.json", matches: [] },
+    },
+    { name: "a cycle with no config", reason: { kind: "reference-cycle", chain: [] } },
+    { name: "a diagnostic with no entry", reason: { kind: "config-diagnostic", diagnostics: [] } },
+    {
+      name: "a diagnostic whose text another parser wrote",
+      reason: {
+        kind: "config-diagnostic",
+        diagnostics: [{ code: 1, message: { kind: "parser-text", parser: "json", text: "bad" } }],
+      },
+    },
+  ])("refuses $name", ({ reason }) => {
+    const remedy = { unresolved: reason };
+
+    const parsed = remedySchema.safeParse(remedy);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("remedySchema, the unresolved-reference form", () => {
+  it.each([
+    { name: "named as a plain form, with no reason", remedy: { form: "unresolved-reference" } },
+    { name: "neither a form nor a reason", remedy: {} },
+    {
+      name: "a reason beside another form",
+      remedy: {
+        form: "a-ternary",
+        unresolved: { kind: "reference-missing", reference: "./tsconfig.node.json" },
+      },
+    },
+  ])("refuses $name, naming the form", ({ remedy }) => {
+    const parsed = remedySchema.safeParse(remedy);
+
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      { code: "custom", path: ["form"], message: expect.any(String) },
+    ]);
   });
 });
 

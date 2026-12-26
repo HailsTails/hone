@@ -104,7 +104,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
         ports: {
           ...ports,
           stagesOver: ports.childMeasuredStagesOver,
-          git: { ...ports.git, trackedPaths: found.git.trackedPaths },
+          git: { ...ports.git, trackedEntries: found.git.trackedEntries },
         },
         moduleUrl: command.moduleUrl,
         located,

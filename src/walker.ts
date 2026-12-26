@@ -25,6 +25,7 @@ export type { TestFiles } from "./domain/settings/test-files.ts";
 export type { Result } from "./domain/result.ts";
 export type {
   CommentRange,
+  Program,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -35,6 +36,7 @@ export type {
   PreparedFileCheck,
   PreparedWalkerCheck,
   SourceObservers,
+  TypedFile,
   WalkerDisk,
   WalkerFile,
   WalkerPiece,

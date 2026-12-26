@@ -35,6 +35,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { UnresolvedReference } from "../../../domain/runner/runner-result-types.ts";
 import {
   mapAnsweredToLine,
   mapCheckToLine,
@@ -1366,5 +1367,206 @@ describe("mapExceptionToUnrecordedLine", () => {
     });
 
     expect(line).toBe("claimed-type#cast-walker eslint ignore src/adapters/stripe-webhook.ts");
+  });
+});
+
+const STRICTNESS_WEAKENED: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "strictness-weakened",
+  sourceFile: "rules/typescript/symptoms/strictness-weakened.md",
+  title: "Strictness weakened",
+  seen: "A strict flag turned off.",
+  mayIndicate: [
+    { case: GIVES_A_VALUE_ITS_TYPE, points: [{ kind: "rule", rule: DECLARED_NOT_ASSERTED }] },
+  ],
+  breachUsuallySits: "in a tsconfig.json",
+  recipes: [],
+  correctUses: [],
+};
+
+const STRICT_CHECK: Check = {
+  name: "strict",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "strictness-weakened" },
+  page: "strictness-weakened/strict.md",
+  engines: [WALKER],
+  forms: [{ name: "unresolved-reference", fix: "point each reference at a config that exists" }],
+  findingSpecifics: ["referenced-from"],
+};
+
+const UNCHECKED_CHECK: Check = {
+  name: "no-unchecked-indexed-access",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "strictness-weakened" },
+  page: "strictness-weakened/no-unchecked-indexed-access.md",
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: ["referenced-from"],
+};
+
+const STRICTNESS_CATALOGUE: SymptomCatalogue = {
+  ...REPORT_CATALOGUE,
+  symptoms: [STRICTNESS_WEAKENED],
+  checks: [STRICT_CHECK, UNCHECKED_CHECK],
+};
+
+describe("mapFindingToLine, a finding in a form another check declares", () => {
+  it("prints the specific the finding reports, and the form's page, fix and reason from the check that declares it", () => {
+    const appConfig = createRepoPath("packages/web/tsconfig.app.json");
+    const rootConfig = createRepoPath("packages/web/tsconfig.json");
+    const libConfig = createRepoPath("packages/web/tsconfig.lib.json");
+    assert(appConfig.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    assert(libConfig.outcome === "ok");
+    const finding: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "strictness-weakened#no-unchecked-indexed-access",
+      mechanism: AUDIT,
+      file: appConfig.value,
+      anchor: { line: 1, column: 0 },
+      snippet: "compilerOptions.noUncheckedIndexedAccess",
+      specifics: { "referenced-from": rootConfig.value },
+      remedy: {
+        unresolved: { kind: "reference-missing", reference: libConfig.value },
+      },
+    };
+
+    const line = mapFindingToLine({
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: STRICTNESS_CATALOGUE }],
+      }),
+      engines: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...STRICT_CHECK, heldSymptom: STRICTNESS_WEAKENED },
+              { ...UNCHECKED_CHECK, heldSymptom: STRICTNESS_WEAKENED },
+            ],
+          },
+        ],
+      }),
+      finding,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "strictness-weakened#no-unchecked-indexed-access walker packages/web/tsconfig.app.json:1:0 compilerOptions.noUncheckedIndexedAccess referenced-from: packages/web/tsconfig.json symptom: strictness-weakened (rules/typescript/symptoms/strictness-weakened.md) may indicate: declared-not-asserted form: unresolved-reference (strictness-weakened/strict.md#unresolved-reference) fix: point each reference at a config that exists reason: reference packages/web/tsconfig.lib.json is missing",
+    );
+  });
+
+  it.each<{
+    readonly name: string;
+    readonly reason: UnresolvedReference;
+    readonly printed: RegExp;
+  }>([
+    {
+      name: "a missing reference",
+      reason: { kind: "reference-missing", reference: "./tsconfig.node.json" },
+      printed: /\.\/tsconfig\.node\.json\b/u,
+    },
+    {
+      name: "TypeScript's diagnostics, passed through unchanged",
+      reason: {
+        kind: "config-diagnostic",
+        diagnostics: [
+          {
+            code: 5083,
+            message: {
+              kind: "parser-text",
+              parser: "typescript",
+              text: "Cannot read file 'missing.json'.",
+            },
+          },
+          {
+            code: 6053,
+            message: {
+              kind: "parser-text",
+              parser: "typescript",
+              text: "File '@tsconfig/absent/tsconfig.json' not found.",
+            },
+          },
+        ],
+      },
+      printed:
+        /TS5083 Cannot read file 'missing\.json'\.; TS6053 File '@tsconfig\/absent\/tsconfig\.json' not found\.$/u,
+    },
+  ])("prints the data of $name on the line", ({ reason, printed }) => {
+    const appConfig = createRepoPath("tsconfig.app.json");
+    assert(appConfig.outcome === "ok");
+    const finding: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "strictness-weakened#strict",
+      mechanism: AUDIT,
+      file: appConfig.value,
+      anchor: { line: 1, column: 0 },
+      snippet: "compilerOptions.strict",
+      remedy: { unresolved: reason },
+    };
+
+    const line = mapFindingToLine({
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: STRICTNESS_CATALOGUE }],
+      }),
+      engines: createCheckEngines({
+        catalogues: [{ checks: [{ ...STRICT_CHECK, heldSymptom: STRICTNESS_WEAKENED }] }],
+      }),
+      finding,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toMatch(printed);
+  });
+
+  it("prints every file a reference matches by case, and every config of a cycle", () => {
+    const paths = {
+      rootConfig: "tsconfig.json",
+      spelt: "TSConfig.App.json",
+      lower: "tsconfig.app.json",
+      upper: "TSCONFIG.APP.JSON",
+    };
+    assert(areRepoPaths(paths));
+    const { rootConfig, spelt, lower, upper } = paths;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: STRICTNESS_CATALOGUE }],
+    });
+    const engines = createCheckEngines({
+      catalogues: [{ checks: [{ ...STRICT_CHECK, heldSymptom: STRICTNESS_WEAKENED }] }],
+    });
+    const finding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "strictness-weakened#strict",
+      mechanism: AUDIT,
+      file: rootConfig,
+      anchor: { line: 1, column: 0 },
+      snippet: "compilerOptions.strict",
+    } satisfies Omit<CheckFinding, "remedy">;
+
+    const ambiguous = mapFindingToLine({
+      content,
+      engines,
+      finding: {
+        ...finding,
+        remedy: {
+          unresolved: { kind: "reference-ambiguous", reference: spelt, matches: [lower, upper] },
+        },
+      },
+      showPage: ({ target }) => target,
+    });
+    const cycle = mapFindingToLine({
+      content,
+      engines,
+      finding: {
+        ...finding,
+        remedy: {
+          unresolved: { kind: "reference-cycle", chain: [rootConfig, lower, rootConfig] },
+        },
+      },
+      showPage: ({ target }) => target,
+    });
+
+    expect({ ambiguous, cycle }).toEqual({
+      ambiguous: expect.stringMatching(
+        /TSConfig\.App\.json\b.*\btsconfig\.app\.json, TSCONFIG\.APP\.JSON\b/u,
+      ),
+      cycle: expect.stringMatching(/\btsconfig\.json, tsconfig\.app\.json, tsconfig\.json$/u),
+    });
   });
 });

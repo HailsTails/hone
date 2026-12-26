@@ -63,7 +63,7 @@ describe("runVersionTwoCheck", () => {
     const check = await runVersionTwoCheck({
       stages,
       requested: { kind: "given", base: { kind: "none" } },
-      arguments: { forfeiture: undefined, reportOutput: undefined },
+      arguments: { forfeiture: undefined, reportOutput: undefined, typedChecks: undefined },
     });
 
     expect(check).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
@@ -152,7 +152,7 @@ it("measures change for an explicitly requested comparison even when no debt is 
       kind: "given",
       base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
     },
-    arguments: { forfeiture: "no-new-findings", reportOutput: "counts" },
+    arguments: { forfeiture: "no-new-findings", reportOutput: "counts", typedChecks: undefined },
   });
 
   assert(run.outcome === "ok");
@@ -206,7 +206,7 @@ it.each([
     const run = await runVersionTwoCheck({
       stages,
       requested,
-      arguments: { forfeiture, reportOutput: undefined },
+      arguments: { forfeiture, reportOutput: undefined, typedChecks: undefined },
     });
 
     expect(run).toEqual({
@@ -235,7 +235,7 @@ it("runs no-new-findings from the config file against a full landing SHA", async
       kind: "given",
       base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
     },
-    arguments: { forfeiture: undefined, reportOutput: undefined },
+    arguments: { forfeiture: undefined, reportOutput: undefined, typedChecks: undefined },
   });
 
   assert(run.outcome === "ok");
@@ -251,6 +251,33 @@ it("runs no-new-findings from the config file against a full landing SHA", async
       provenance: "in-history",
     },
   });
+});
+
+it("hands the engines the run that runs the typed checks", async () => {
+  const landingCommit = createCommit("1234567890123456789012345678901234567890");
+  assert(landingCommit.outcome === "ok");
+  const engines = vi
+    .fn<VersionTwoStages["engines"]>()
+    .mockResolvedValue({ outcome: "failed", error: SETTINGS_ABSENT });
+  const stages: VersionTwoStages = {
+    ...createEmptyLedgerStages({
+      touched: vi.fn<VersionTwoStages["touched"]>(),
+      configured: "elsewhere",
+      landingCommit: landingCommit.value,
+    }),
+    engines,
+  };
+
+  await runVersionTwoCheck({
+    stages,
+    requested: { kind: "given", base: { kind: "none" } },
+    arguments: { forfeiture: undefined, reportOutput: undefined, typedChecks: "elsewhere" },
+  });
+  const [measuredCall] = engines.mock.calls;
+  assert.isDefined(measuredCall);
+  const [measuring] = measuredCall;
+
+  expect(measuring.typedChecks).toBe("elsewhere");
 });
 
 it("plans no-new-findings against the target key's branch point when no option names a base", async () => {
@@ -280,7 +307,7 @@ it("plans no-new-findings against the target key's branch point when no option n
   const run = await runVersionTwoCheck({
     stages,
     requested: { kind: "configured", fallback: { kind: "none" } },
-    arguments: { forfeiture: undefined, reportOutput: undefined },
+    arguments: { forfeiture: undefined, reportOutput: undefined, typedChecks: undefined },
   });
 
   assert(run.outcome === "ok");
@@ -388,7 +415,7 @@ describe("the run's forfeiture against the override each check carries", () => {
         kind: "given",
         base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
       },
-      arguments: { forfeiture, reportOutput: undefined },
+      arguments: { forfeiture, reportOutput: undefined, typedChecks: undefined },
     });
 
     assert(run.outcome === "ok");

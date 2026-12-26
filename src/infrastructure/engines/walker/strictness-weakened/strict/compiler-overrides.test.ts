@@ -5,19 +5,14 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
-import type { JsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
-import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { JsoncParsePort } from "../../../../kernel/jsonc-parse.ts";
+import { createDefaultJsoncParsePort } from "../../../../kernel/jsonc-parse.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type {
-  WalkerFile,
-  WalkerPiece,
-  WalkerRepository,
-} from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
+import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -110,39 +105,6 @@ const CATCH_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const createClauses = (edition: Edition): readonly CheckBinding[] => [
-  { ...STRICT_CLAUSE, edition },
-  { ...UNCHECKED_CLAUSE, edition },
-  { ...EXACT_CLAUSE, edition },
-  { ...OVERRIDE_CLAUSE, edition },
-  { ...FALLTHROUGH_CLAUSE, edition },
-  { ...PROPERTY_CLAUSE, edition },
-  { ...CATCH_CLAUSE, edition },
-];
-
-const prepareCheck = (request: {
-  readonly jsonc: JsoncParsePort<unknown>;
-  readonly bindings: readonly CheckBinding[];
-  readonly file: WalkerFile["file"];
-  readonly resolutionOf: CompilerOptionsResolutionOf;
-  readonly syntaxApi: SyntaxApi;
-}): ReturnType<WalkerPiece["createPreparedCheck"]> => {
-  const repository: WalkerRepository = {
-    files: [request.file],
-    readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-    disk: EMPTY_DISK,
-    testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-  };
-  return createCompilerOverridesCheck({
-    jsonc: request.jsonc,
-    resolutionOf: request.resolutionOf,
-  }).createPreparedCheck({
-    bindings: request.bindings,
-    repository,
-    syntaxApi: request.syntaxApi,
-  });
-};
 
 describe("the syntax API these cases run over", () => {
   it("is the current TypeScript line from the development install", () => {
@@ -174,18 +136,25 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
+    }).createPreparedCheck({
       bindings: [
         { ...CATCH_CLAUSE, edition: firstEdition.value },
         { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
         { ...STRICT_CLAUSE, edition: firstEdition.value },
       ],
-      file: filePath.value,
-      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
-        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
-      }),
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -226,14 +195,29 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file: filePath.value,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -264,17 +248,24 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-      ],
-      file: filePath.value,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -292,72 +283,87 @@ describe("CD3 existing explicit compiler overrides", () => {
     expect(parse).toHaveBeenCalledExactlyOnceWith({ source: SOURCE });
   });
 
-  it("retains presence-only observations for arbitrary JSON option values", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        compilerOptions: {
-          strict: null,
-          noUncheckedIndexedAccess: ["inherited"],
-          exactOptionalPropertyTypes: { mode: "same" },
-          noImplicitOverride: "inherited",
-          noFallthroughCasesInSwitch: 0,
-        },
-      },
-    });
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: SOURCE });
-    assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
-      jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file: filePath.value,
-      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
-        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
-      }),
-      syntaxApi: loadedParsePort.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const preparedFile = prepared.value.createFileCheck({ file: filePath.value, readText });
-
-    expect(preparedFile).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = null" },
-          {
-            check: UNCHECKED,
-            anchor: FILE_ANCHOR,
-            snippet: 'compilerOptions.noUncheckedIndexedAccess = ["inherited"]',
-          },
-          {
-            check: EXACT,
-            anchor: FILE_ANCHOR,
-            snippet: 'compilerOptions.exactOptionalPropertyTypes = {"mode":"same"}',
-          },
-          {
-            check: OVERRIDE,
-            anchor: FILE_ANCHOR,
-            snippet: 'compilerOptions.noImplicitOverride = "inherited"',
-          },
-          {
-            check: FALLTHROUGH,
-            anchor: FILE_ANCHOR,
-            snippet: "compilerOptions.noFallthroughCasesInSwitch = 0",
-          },
+  it.each([
+    {
+      option: "strict",
+      compilerOptions: { strict: null },
+      check: STRICT,
+      snippet: "compilerOptions.strict = null",
+    },
+    {
+      option: "noUncheckedIndexedAccess",
+      compilerOptions: { noUncheckedIndexedAccess: ["inherited"] },
+      check: UNCHECKED,
+      snippet: 'compilerOptions.noUncheckedIndexedAccess = ["inherited"]',
+    },
+    {
+      option: "exactOptionalPropertyTypes",
+      compilerOptions: { exactOptionalPropertyTypes: { mode: "same" } },
+      check: EXACT,
+      snippet: 'compilerOptions.exactOptionalPropertyTypes = {"mode":"same"}',
+    },
+    {
+      option: "noImplicitOverride",
+      compilerOptions: { noImplicitOverride: "inherited" },
+      check: OVERRIDE,
+      snippet: 'compilerOptions.noImplicitOverride = "inherited"',
+    },
+    {
+      option: "noFallthroughCasesInSwitch",
+      compilerOptions: { noFallthroughCasesInSwitch: 0 },
+      check: FALLTHROUGH,
+      snippet: "compilerOptions.noFallthroughCasesInSwitch = 0",
+    },
+  ])(
+    "retains a presence-only observation for $option set to a value that isn't a boolean",
+    ({ compilerOptions, check, snippet }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const parse = vi
+        .fn<JsoncParsePort<unknown>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: { compilerOptions } });
+      const readText = vi
+        .fn<WalkerFile["readText"]>()
+        .mockReturnValue({ outcome: "ok", value: SOURCE });
+      assert(loadedParsePort.outcome === "ok");
+      const prepared = createCompilerOverridesCheck({
+        jsonc: { parse },
+        resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+          resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+          readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+        }),
+      }).createPreparedCheck({
+        bindings: [
+          { ...STRICT_CLAUSE, edition: firstEdition.value },
+          { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+          { ...EXACT_CLAUSE, edition: firstEdition.value },
+          { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+          { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+          { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+          { ...CATCH_CLAUSE, edition: firstEdition.value },
         ],
-      },
-    });
-    expect(parse).toHaveBeenCalledExactlyOnceWith({ source: SOURCE });
-  });
+        repository: {
+          files: [filePath.value],
+          readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: DEFAULT_TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: loadedParsePort.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const preparedFile = prepared.value.createFileCheck({ file: filePath.value, readText });
+
+      expect(preparedFile).toEqual({
+        outcome: "ok",
+        value: { kind: "complete", hits: [{ check, anchor: FILE_ANCHOR, snippet }] },
+      });
+      expect(parse).toHaveBeenCalledExactlyOnceWith({ source: SOURCE });
+    },
+  );
 
   it.each([
     { name: "missing compilerOptions", config: { extends: "../tsconfig.base.json" } },
@@ -378,14 +384,29 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file: filePath.value,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -415,14 +436,29 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>();
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file: filePath.value,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -447,14 +483,29 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file: filePath.value,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -491,14 +542,29 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file: filePath.value,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -532,14 +598,29 @@ describe("CD3 existing explicit compiler overrides", () => {
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [file],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -567,14 +648,29 @@ describe("CD3 existing explicit compiler overrides", () => {
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>();
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: { parse },
-      bindings: createClauses(firstEdition.value),
-      file,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       }),
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [file],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -634,9 +730,82 @@ const EXTENDING_SOURCE =
   '{ "extends": "./tsconfig.base.json", "compilerOptions": { "outDir": "dist" } }';
 
 describe("CD3 in either edition", () => {
-  it.each([{ edition: "1" }, { edition: "2" }] as const)(
-    "flags each selected option a tsconfig.json sets itself under edition $edition",
-    ({ edition }) => {
+  it.each([
+    {
+      edition: "1",
+      hits: [
+        { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
+        {
+          check: UNCHECKED,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noUncheckedIndexedAccess = false",
+        },
+        {
+          check: EXACT,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.exactOptionalPropertyTypes = true",
+        },
+        {
+          check: OVERRIDE,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noImplicitOverride = true",
+        },
+        {
+          check: FALLTHROUGH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
+        },
+        {
+          check: PROPERTY,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
+        },
+        {
+          check: CATCH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.useUnknownInCatchVariables = true",
+        },
+      ],
+    },
+    {
+      edition: "2",
+      hits: [
+        { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
+        {
+          check: UNCHECKED,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noUncheckedIndexedAccess = false",
+        },
+        {
+          check: EXACT,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.exactOptionalPropertyTypes = true",
+        },
+        {
+          check: OVERRIDE,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noImplicitOverride = true",
+        },
+        {
+          check: FALLTHROUGH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
+        },
+        {
+          check: PROPERTY,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
+        },
+        {
+          check: CATCH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.useUnknownInCatchVariables = true",
+        },
+      ],
+    },
+  ] as const)(
+    "flags each selected option a tsconfig.json sets itself, in order, and resolves nothing under edition $edition",
+    ({ edition, hits }) => {
       const filePath = createRepoPath(FILE);
       assert(filePath.outcome === "ok");
       const rowEdition = createEdition(edition);
@@ -651,11 +820,26 @@ describe("CD3 in either edition", () => {
         readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       });
       assert(loadedParsePort.outcome === "ok");
-      const prepared = prepareCheck({
+      const prepared = createCompilerOverridesCheck({
         jsonc: JSONC,
-        bindings: createClauses(rowEdition.value),
         resolutionOf,
-        file: filePath.value,
+      }).createPreparedCheck({
+        bindings: [
+          { ...STRICT_CLAUSE, edition: rowEdition.value },
+          { ...UNCHECKED_CLAUSE, edition: rowEdition.value },
+          { ...EXACT_CLAUSE, edition: rowEdition.value },
+          { ...OVERRIDE_CLAUSE, edition: rowEdition.value },
+          { ...FALLTHROUGH_CLAUSE, edition: rowEdition.value },
+          { ...PROPERTY_CLAUSE, edition: rowEdition.value },
+          { ...CATCH_CLAUSE, edition: rowEdition.value },
+        ],
+        repository: {
+          files: [filePath.value],
+          readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: DEFAULT_TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
         syntaxApi: loadedParsePort.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
@@ -664,45 +848,7 @@ describe("CD3 in either edition", () => {
         createWalkerFile({ file: filePath.value, source: everyOptionSource }),
       );
 
-      expect(preparedFile).toEqual({
-        outcome: "ok",
-        value: {
-          kind: "complete",
-          hits: [
-            { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
-            {
-              check: UNCHECKED,
-              anchor: FILE_ANCHOR,
-              snippet: "compilerOptions.noUncheckedIndexedAccess = false",
-            },
-            {
-              check: EXACT,
-              anchor: FILE_ANCHOR,
-              snippet: "compilerOptions.exactOptionalPropertyTypes = true",
-            },
-            {
-              check: OVERRIDE,
-              anchor: FILE_ANCHOR,
-              snippet: "compilerOptions.noImplicitOverride = true",
-            },
-            {
-              check: FALLTHROUGH,
-              anchor: FILE_ANCHOR,
-              snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
-            },
-            {
-              check: PROPERTY,
-              anchor: FILE_ANCHOR,
-              snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
-            },
-            {
-              check: CATCH,
-              anchor: FILE_ANCHOR,
-              snippet: "compilerOptions.useUnknownInCatchVariables = true",
-            },
-          ],
-        },
-      });
+      expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "complete", hits } });
       expect(resolve).not.toHaveBeenCalled();
     },
   );
@@ -722,11 +868,26 @@ describe("CD3 in either edition", () => {
       const file = createRepoPath("tsconfig.base.json");
       assert(file.outcome === "ok");
       assert(loadedParsePort.outcome === "ok");
-      const prepared = prepareCheck({
+      const prepared = createCompilerOverridesCheck({
         jsonc: JSONC,
-        bindings: createClauses(rowEdition.value),
-        file: file.value,
         resolutionOf,
+      }).createPreparedCheck({
+        bindings: [
+          { ...STRICT_CLAUSE, edition: rowEdition.value },
+          { ...UNCHECKED_CLAUSE, edition: rowEdition.value },
+          { ...EXACT_CLAUSE, edition: rowEdition.value },
+          { ...OVERRIDE_CLAUSE, edition: rowEdition.value },
+          { ...FALLTHROUGH_CLAUSE, edition: rowEdition.value },
+          { ...PROPERTY_CLAUSE, edition: rowEdition.value },
+          { ...CATCH_CLAUSE, edition: rowEdition.value },
+        ],
+        repository: {
+          files: [file.value],
+          readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: DEFAULT_TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
         syntaxApi: loadedParsePort.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
@@ -758,11 +919,26 @@ describe("CD3 edition 1", () => {
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: createClauses(firstEdition.value),
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...EXACT_CLAUSE, edition: firstEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
+        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -795,11 +971,26 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: createClauses(secondEdition.value),
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: secondEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
+        { ...EXACT_CLAUSE, edition: secondEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
+        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
+        { ...CATCH_CLAUSE, edition: secondEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -827,11 +1018,26 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: createClauses(secondEdition.value),
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: secondEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
+        { ...EXACT_CLAUSE, edition: secondEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
+        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
+        { ...CATCH_CLAUSE, edition: secondEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -865,11 +1071,18 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -912,11 +1125,18 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: [{ ...EXACT_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [{ ...EXACT_CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -958,11 +1178,18 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: [{ ...OVERRIDE_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [{ ...OVERRIDE_CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1004,11 +1231,18 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: [{ ...CATCH_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [{ ...CATCH_CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1048,14 +1282,21 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
+      resolutionOf,
+    }).createPreparedCheck({
       bindings: [
         { ...STRICT_CLAUSE, edition: secondEdition.value },
         { ...CATCH_CLAUSE, edition: secondEdition.value },
       ],
-      resolutionOf,
-      file: filePath.value,
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1084,27 +1325,34 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
   });
 
-  it("reports each option a tsconfig.json leaves out as unknown when its configuration cannot be resolved", () => {
+  it("reports an option a tsconfig.json leaves out as an unresolved reference, with TypeScript's diagnostic as its reason, when its configuration cannot be resolved", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const resolve = vi
-      .fn<CompilerOptionsResolution["resolve"]>()
-      .mockReturnValue({ kind: "unresolved", detail: "TS5083 Cannot read file 'missing.json'." });
+    const diagnostic: ConfigDiagnostic = {
+      code: 5083,
+      message: { kind: "parser-text", parser: "typescript", text: "Cannot read file 'a.json'." },
+    };
     const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-      resolve,
+      resolve: vi
+        .fn<CompilerOptionsResolution["resolve"]>()
+        .mockReturnValue({ kind: "unresolved", diagnostics: [diagnostic] }),
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
-      ],
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1112,7 +1360,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     const preparedFile = prepared.value.createFileCheck(
       createWalkerFile({
         file: filePath.value,
-        source: '{ "extends": "./missing.json", "compilerOptions": { "strict": true } }',
+        source: '{ "extends": "./a.json" }',
       }),
     );
 
@@ -1121,12 +1369,13 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       value: {
         kind: "complete",
         hits: [
-          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
           {
             check: UNCHECKED,
             anchor: FILE_ANCHOR,
-            snippet:
-              "compilerOptions.noUncheckedIndexedAccess unknown: TS5083 Cannot read file 'missing.json'.",
+            snippet: "compilerOptions.noUncheckedIndexedAccess",
+            remedy: {
+              unresolved: { kind: "config-diagnostic", diagnostics: [diagnostic] },
+            },
           },
         ],
       },
@@ -1148,14 +1397,21 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
+      resolutionOf,
+    }).createPreparedCheck({
       bindings: [
         { ...STRICT_CLAUSE, edition: firstEdition.value },
         { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
       ],
-      resolutionOf,
-      file: filePath.value,
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1195,11 +1451,26 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: createClauses(secondEdition.value),
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: secondEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
+        { ...EXACT_CLAUSE, edition: secondEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
+        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
+        { ...CATCH_CLAUSE, edition: secondEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1230,11 +1501,26 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
-    const prepared = prepareCheck({
+    const prepared = createCompilerOverridesCheck({
       jsonc: JSONC,
-      bindings: createClauses(secondEdition.value),
       resolutionOf,
-      file: filePath.value,
+    }).createPreparedCheck({
+      bindings: [
+        { ...STRICT_CLAUSE, edition: secondEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
+        { ...EXACT_CLAUSE, edition: secondEdition.value },
+        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
+        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
+        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
+        { ...CATCH_CLAUSE, edition: secondEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -1282,11 +1568,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1306,7 +1588,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           {
             check: STRICT,
             anchor: FILE_ANCHOR,
-            snippet: "compilerOptions.strict = false, referenced from tsconfig.json",
+            snippet: "compilerOptions.strict = false",
+            specifics: { "referenced-from": "tsconfig.json" },
           },
         ],
       },
@@ -1343,11 +1626,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1362,15 +1641,14 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     expect(judged).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
   });
 
-  it("flags each selected option as unknown on a config whose reference is missing", () => {
+  it("flags each selected option as an unresolved reference on a config whose reference is missing, naming the reference", () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
     assert(tsconfigPath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
-      jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
+      jsonc: JSONC,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi
           .fn<CompilerOptionsResolution["resolve"]>()
@@ -1388,16 +1666,15 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
-      syntaxApi,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+    const remedy = {
+      unresolved: { kind: "reference-missing", reference: "tsconfig.node.json" },
+    } as const;
 
     const root = prepared.value.createFileCheck({
       file: tsconfigPath.value,
@@ -1409,23 +1686,19 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       value: {
         kind: "complete",
         hits: [
-          {
-            check: STRICT,
-            anchor: FILE_ANCHOR,
-            snippet: "compilerOptions.strict unknown: reference tsconfig.node.json is missing",
-          },
+          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict", remedy },
           {
             check: UNCHECKED,
             anchor: FILE_ANCHOR,
-            snippet:
-              "compilerOptions.noUncheckedIndexedAccess unknown: reference tsconfig.node.json is missing",
+            snippet: "compilerOptions.noUncheckedIndexedAccess",
+            remedy,
           },
         ],
       },
     });
   });
 
-  it("flags a selected option as unknown on the config whose reference closes a cycle", () => {
+  it("flags a selected option as an unresolved reference on the config whose reference closes a cycle, naming the chain", () => {
     const tsconfigApp = createRepoPath("tsconfig.app.json");
     assert(tsconfigApp.outcome === "ok");
     const tsconfigPath = createRepoPath("tsconfig.json");
@@ -1433,9 +1706,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
-      jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
+      jsonc: JSONC,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi
           .fn<CompilerOptionsResolution["resolve"]>()
@@ -1454,9 +1726,20 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
-      syntaxApi,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+    const cycleHit = {
+      check: STRICT,
+      anchor: FILE_ANCHOR,
+      snippet: "compilerOptions.strict",
+      remedy: {
+        unresolved: {
+          kind: "reference-cycle",
+          chain: [tsconfigPath.value, tsconfigApp.value, tsconfigPath.value],
+        },
+      },
+    };
 
     const root = prepared.value.createFileCheck({
       file: tsconfigPath.value,
@@ -1469,20 +1752,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
 
     expect({ root, referenced }).toEqual({
       root: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      referenced: {
-        outcome: "ok",
-        value: {
-          kind: "complete",
-          hits: [
-            {
-              check: STRICT,
-              anchor: FILE_ANCHOR,
-              snippet:
-                "compilerOptions.strict unknown: reference tsconfig.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.json",
-            },
-          ],
-        },
-      },
+      referenced: { outcome: "ok", value: { kind: "complete", hits: [cycleHit] } },
     });
   });
 
@@ -1512,11 +1782,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1562,11 +1828,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,

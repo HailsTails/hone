@@ -9,6 +9,7 @@ import type { Result } from "../../../../domain/result.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { mapFileToCheckScopes } from "../../protocol/check-scope/source-scope.ts";
@@ -32,6 +33,7 @@ export type LoadedPreparedWalkerCheck = {
 };
 
 export type PreparedWalkerPiece = {
+  readonly typeNeed?: TypeNeed;
   readonly modulePath: string;
   readonly bindings: readonly CheckBinding[];
   readonly check: LoadedPreparedWalkerCheck;
@@ -92,7 +94,9 @@ type ImplementationGroup = {
 };
 
 const isSameImplementation = (left: SelectedWalkerBinding, right: SelectedWalkerBinding) =>
-  left.modulePath === right.modulePath && left.binding.scope === right.binding.scope;
+  left.modulePath === right.modulePath &&
+  left.binding.typeNeed === right.binding.typeNeed &&
+  left.binding.scope === right.binding.scope;
 
 const createImplementationGroups = (request: {
   readonly selected: readonly SelectedWalkerBinding[];
@@ -153,7 +157,7 @@ const mapReturnedToPreparedPiece = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly testFiles: TestFiles;
 }): PreparedWalkerPieceResult => {
-  const pieceRoot = request.selected.binding.pieceRoot;
+  const { pieceRoot, scope, typeNeed } = request.selected.binding;
   const returned = preparedMembersSchema.safeParse(request.returned);
   const [onOldNames] = createOldNamesFailures({
     pieceRoot,
@@ -171,11 +175,12 @@ const mapReturnedToPreparedPiece = (request: {
   return {
     outcome: "ok",
     value: {
+      ...(typeNeed === undefined ? {} : { typeNeed }),
       modulePath: request.selected.modulePath,
       bindings: request.bindings,
       check: createScopedCheck({
         check: parsed.data.value,
-        scope: request.selected.binding.scope,
+        scope,
         testFiles: request.testFiles,
       }),
     },

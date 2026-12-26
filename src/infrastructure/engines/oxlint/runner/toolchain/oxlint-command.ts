@@ -1,3 +1,4 @@
+import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -19,6 +20,8 @@ const execution = createDefaultExecutionPort({
 });
 
 export const readOxlintLaunchPlatform = (): NodeJS.Platform => process.platform;
+
+export const SCOPE_ARGUMENTS = ["--disable-nested-config", "--no-error-on-unmatched-pattern"];
 
 export const createOxlintProcessPrefix = (request: {
   readonly config: string;
@@ -55,15 +58,17 @@ const POSIX_ARGUMENT_OVERHEAD = 9;
 export const measurePosixOxlintArgument = (argument: string): number =>
   Buffer.byteLength(argument) + POSIX_ARGUMENT_OVERHEAD;
 
-export const runOxlintCommand = (request: {
+type OxlintCommand = {
   readonly cli: string;
   readonly folder: AbsolutePath;
   readonly arguments: readonly string[];
-}): Result<string, RunnerFailure> => {
-  const executed = execution.run({
-    arguments: [request.cli, ...request.arguments],
-    cwd: request.folder,
-  });
+};
+
+const executeOxlint = (request: OxlintCommand) =>
+  execution.run({ arguments: [request.cli, ...request.arguments], cwd: request.folder });
+
+export const runOxlintCommand = (request: OxlintCommand): Result<string, RunnerFailure> => {
+  const executed = executeOxlint(request);
   if (executed.outcome === "failed") return createToolFailure({ detail: executed.error.detail });
   const { status, stdout, stderr } = executed.value;
   return status !== 0 && (status !== 1 || stdout.trim() === "")
@@ -71,4 +76,25 @@ export const runOxlintCommand = (request: {
         detail: stderr.trim() || stdout.trim() || `Oxlint exited with status ${status}`,
       })
     : { outcome: "ok", value: stdout };
+};
+
+const readFirstLine = (output: string): string =>
+  output.trim().split(LINE_BREAK, 1).join("").trim();
+
+export type TypedOxlintStop = { readonly kind: "stopped"; readonly detail: string };
+
+export const runTypedOxlintCommand = (request: OxlintCommand): Result<string, TypedOxlintStop> => {
+  const executed = executeOxlint(request);
+  if (executed.outcome === "failed")
+    return { outcome: "failed", error: { kind: "stopped", detail: executed.error.detail } };
+  const { status, stdout, stderr } = executed.value;
+  if (stdout.trimStart().startsWith("{")) return { outcome: "ok", value: stdout };
+  const said = [stderr, stdout].map(readFirstLine).filter((line) => line !== "");
+  return {
+    outcome: "failed",
+    error: {
+      kind: "stopped",
+      detail: said.length === 0 ? `Oxlint exited with status ${status}` : said.join("; "),
+    },
+  };
 };

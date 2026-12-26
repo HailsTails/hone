@@ -5,10 +5,14 @@ import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.
 import type { Edition, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type {
+  ReferenceFault,
+  UnresolvedReference,
+} from "../../../../../domain/runner/runner-result-types.ts";
 import {
   createDefaultJsoncParsePort,
   type JsoncParsePort,
-} from "../../../../content-files/jsonc-parse.ts";
+} from "../../../../kernel/jsonc-parse.ts";
 import { type ConfigReach, createConfigReach } from "../../runner/pieces/config-reach.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -173,22 +177,37 @@ const resolvedSnippet = (request: {
   return `compilerOptions.${option} unset here and in ${resolved.bases.map((base) => base.file).join(", ")}`;
 };
 
-const judgedSnippet = (request: {
+type JudgedHit = Pick<PieceHit, "snippet" | "remedy">;
+
+const createUnresolvedHit = (request: {
+  readonly option: StrictOption;
+  readonly reason: UnresolvedReference;
+}): JudgedHit => ({
+  snippet: `compilerOptions.${request.option}`,
+  remedy: { unresolved: request.reason },
+});
+
+const createJudgedHit = (request: {
   readonly config: ConfigFile;
   readonly resolved: ResolvedConfig;
   readonly option: StrictOption;
-}): string | undefined => {
+}): JudgedHit | undefined => {
   switch (request.resolved.kind) {
     case "unresolved":
-      return `compilerOptions.${request.option} unknown: ${request.resolved.detail}`;
+      return createUnresolvedHit({
+        option: request.option,
+        reason: { kind: "config-diagnostic", diagnostics: request.resolved.diagnostics },
+      });
     case "compiles-nothing":
       return undefined;
-    case "resolved":
-      return resolvedSnippet({
+    case "resolved": {
+      const snippet = resolvedSnippet({
         config: request.config,
         resolved: request.resolved,
         option: request.option,
       });
+      return snippet === undefined ? undefined : { snippet };
+    }
   }
 };
 
@@ -226,8 +245,8 @@ const mapConfigToHits = (request: {
     const own = mapOptionsToOwnEntry({ options: request.config.options, option: flag.option });
     if (own !== undefined) return [presenceHit({ flag, value: own[1] })];
     if (flag.judges === "own-options" || resolved === undefined) return [];
-    const snippet = judgedSnippet({ config: request.config, resolved, option: flag.option });
-    return snippet === undefined ? [] : [{ check: flag.address, anchor: FILE_ANCHOR, snippet }];
+    const judged = createJudgedHit({ config: request.config, resolved, option: flag.option });
+    return judged === undefined ? [] : [{ check: flag.address, anchor: FILE_ANCHOR, ...judged }];
   });
 };
 
@@ -237,17 +256,17 @@ const mapHitToReachedHit = (request: {
 }): PieceHit =>
   request.root === undefined
     ? request.hit
-    : { ...request.hit, snippet: `${request.hit.snippet}, referenced from ${request.root}` };
+    : { ...request.hit, specifics: { ...request.hit.specifics, "referenced-from": request.root } };
 
 const createUnresolvedReferenceHits = (request: {
-  readonly details: readonly string[];
+  readonly faults: readonly ReferenceFault[];
   readonly flags: readonly SelectedFlag[];
 }): readonly PieceHit[] =>
   request.flags.flatMap((flag) =>
-    request.details.map((detail) => ({
+    request.faults.map((reason) => ({
       check: flag.address,
       anchor: FILE_ANCHOR,
-      snippet: `compilerOptions.${flag.option} unknown: ${detail}`,
+      ...createUnresolvedHit({ option: flag.option, reason }),
     })),
   );
 
@@ -256,7 +275,7 @@ const createConfigHits = (request: {
   readonly root: RepoPath | undefined;
   readonly flags: readonly SelectedFlag[];
   readonly resolution: CompilerOptionsResolution;
-  readonly unresolvedDetails: readonly string[];
+  readonly unresolvedFaults: readonly ReferenceFault[];
 }): readonly PieceHit[] => {
   const { config, root, resolution } = request;
   const referencingFlags = request.flags.filter((flag) => flag.judges === "referenced-configs");
@@ -268,7 +287,7 @@ const createConfigHits = (request: {
   return [
     ...judged.map((hit) => mapHitToReachedHit({ hit, root })),
     ...createUnresolvedReferenceHits({
-      details: request.unresolvedDetails,
+      faults: request.unresolvedFaults,
       flags: referencingFlags,
     }),
   ];
@@ -315,7 +334,7 @@ export const createCompilerOverridesCheck = (options: {
             root,
             flags,
             resolution,
-            unresolvedDetails: reach.unresolvedReferences.get(file) ?? [],
+            unresolvedFaults: reach.unresolvedReferences.get(file) ?? [],
           });
           return { outcome: "ok", value: { kind: "complete", hits } };
         },

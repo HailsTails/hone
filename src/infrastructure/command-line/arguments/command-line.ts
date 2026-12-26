@@ -1,6 +1,6 @@
 import type { ExitCode } from "../../../application/ports/host/process-port.ts";
 import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
-import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
+import { ASSESSING_RUNS, FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { PRUNE_DEBT_SUBCOMMAND, RECORD_DEBT_SUBCOMMAND } from "./subcommand-names.ts";
@@ -37,6 +37,7 @@ export type ValueOptionName =
   | "--pre-push"
   | "--report-output"
   | "--forfeiture"
+  | "--typed-checks"
   | "--leave"
   | "--answers"
   | "--file"
@@ -156,13 +157,23 @@ export const FORFEITURE_OPTION: ValueOption = {
   summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in ${SETTINGS_FILE_NAME}, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
+export const TYPED_CHECKS_OPTION: ValueOption = {
+  takes: "value",
+  name: "--typed-checks",
+  value: choiceValue({ choices: ASSESSING_RUNS }),
+  need: "optional",
+  occurrence: "once",
+  summary:
+    "run the listed checks that read types in this run, or leave them to another; this-run when not given",
+};
+
 export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   takes: "value",
   name: "--base-revision",
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary: `an explicit commit to measure from, overriding target in ${SETTINGS_FILE_NAME}; for a branch, give ${TARGET_OPTION.name} origin/main or set target in ${SETTINGS_FILE_NAME} instead; given one, it writes a missing findings count on a file the change did not touch`,
+  summary: `an explicit commit to measure from, overriding target in ${SETTINGS_FILE_NAME}; for a branch, give ${TARGET_OPTION.name} origin/main or set target in ${SETTINGS_FILE_NAME} instead`,
 };
 
 export const LEAVE_OPTION: ValueOption = {
@@ -315,6 +326,7 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
       PRE_PUSH_OPTION,
       REPORT_OUTPUT_OPTION,
       FORFEITURE_OPTION,
+      TYPED_CHECKS_OPTION,
     ],
   },
   project: { options: [REPO_OPTION] },

@@ -73,6 +73,23 @@ describe("applyProjectionEntries", () => {
     expect(fileText.write).not.toHaveBeenCalled();
   });
 
+  it("leaves a JSON projection a formatter has laid out differently as it is", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const file = createRepoPath("hone.oxlint.json");
+    assert(file.outcome === "ok");
+    const fileText = fileTextHolding({ current: '{ "jsPlugins": [] }' });
+
+    const written = applyEntries({
+      repoRoot: repo.value,
+      fileText,
+      files: [{ kind: "write", file: file.value, text: '{\n  "jsPlugins": []\n}\n' }],
+    });
+
+    expect(written).toEqual({ outcome: "ok", value: [{ path: file.value, effect: "unchanged" }] });
+    expect(fileText.write).not.toHaveBeenCalled();
+  });
+
   it("reports the remove failure against the projected file", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");

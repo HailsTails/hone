@@ -338,6 +338,45 @@ describe("the version 2 records forms", () => {
     });
   });
 
+  it("reads the config a stated authorised location names its finding referenced from", () => {
+    const location = {
+      answers: "strictness-weakened#strict",
+      file: "packages/web/tsconfig.app.json",
+      case: "names-something",
+      owes: "our-code-reads-in-the-common-language",
+      whyChain: CAUSAL_WHY_CHAIN,
+      referencedFrom: "packages/web/tsconfig.json",
+    };
+
+    const parsed = statedAuthorisedLocationWireSchema.safeParse(location);
+
+    expect(parsed).toEqual({
+      success: true,
+      data: {
+        ...location,
+        answers: { reaches: "one-check", symptom: "strictness-weakened", check: "strict" },
+      },
+    });
+  });
+
+  it("refuses a referencedFrom that is not a repository path", () => {
+    const location = {
+      answers: "strictness-weakened#strict",
+      file: "packages/web/tsconfig.app.json",
+      case: "names-something",
+      owes: "our-code-reads-in-the-common-language",
+      whyChain: CAUSAL_WHY_CHAIN,
+      referencedFrom: "../tsconfig.json",
+    };
+
+    const parsed = statedAuthorisedLocationWireSchema.safeParse(location);
+
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      { code: "custom", path: ["referencedFrom"], message: expect.any(String) },
+    ]);
+  });
+
   it.each([
     { outsideParty: "c:/Users/x" },
     { outsideParty: String.raw`c:\Users` },

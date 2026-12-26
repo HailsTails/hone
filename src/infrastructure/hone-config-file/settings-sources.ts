@@ -112,5 +112,8 @@ export const createCheckPieceSource =
       mechanism: request.mechanism,
     });
     if (piece.outcome === "failed") return piece;
-    return { outcome: "ok", value: mapNamedPieceToCheckPiece(piece.value) };
+    return {
+      outcome: "ok",
+      value: mapNamedPieceToCheckPiece({ mechanism: request.mechanism, piece: piece.value }),
+    };
   };

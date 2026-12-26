@@ -24,6 +24,7 @@ export const createCheckBinding = (request: {
     forms: piece.forms,
     conventions: piece.conventions,
     scope: piece.scope,
+    ...(piece.typeNeed === undefined ? {} : { typeNeed: piece.typeNeed }),
     findingSpecificsFrom: piece.findingSpecificsFrom,
     settingValues: createDefaultCheckSettings({ declarations: piece.declarations }),
     edition: request.edition,

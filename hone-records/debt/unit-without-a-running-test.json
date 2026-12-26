@@ -23,22 +23,7 @@
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/clause-settings/check-editions.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/clause-settings/reserved-edition-setting.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
       "file": "src/domain/settings/selection/file-exception-why-chains.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/composition/shown-command-paths.ts",
       "findings": 1
     }
   ]

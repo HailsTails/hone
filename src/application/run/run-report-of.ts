@@ -10,6 +10,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
+import { mapDebtCountsToNotes } from "../../domain/records/answering/debt-counts.ts";
 import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
@@ -40,13 +41,14 @@ import {
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
+import type { AssessingRun } from "../../domain/settings/assessment.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
 import { mapListedAddressToCheckAddress } from "../../domain/settings/listed-address.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
   engineProblemsOf,
-  engineUnmeasuredOf,
+  listUnmeasuredEngines,
   createRunMeasurements,
   type SelectedEngineCheck,
 } from "./engines/engine-states.ts";
@@ -70,6 +72,7 @@ type ReportInputs = {
   readonly unmatchedFixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly CheckAddress[];
+  readonly leftElsewhere: readonly CheckAddress[];
 };
 
 const mapFindingsToSymptoms = (request: {
@@ -108,9 +111,15 @@ const createCarriedStandingAssessment = (
     : [];
 };
 
+const createTypedChecksAssessment = (request: ReportInputs): readonly AssessmentLeftElsewhere[] =>
+  request.leftElsewhere.length === 0
+    ? []
+    : [{ concern: "typed-checks", assessedBy: "elsewhere", checks: request.leftElsewhere }];
+
 const createRunAssessments = (request: ReportInputs): readonly RunAssessment[] => [
   ...createForfeitureAssessment(request),
   ...createCarriedStandingAssessment(request),
+  ...createTypedChecksAssessment(request),
 ];
 
 type ReportStatus = Pick<
@@ -175,7 +184,6 @@ const createRunReport = (
           judged: answering.judged,
           debtComparison: answering.debtComparison,
           checkTotals: answering.checkTotals,
-          baselined: answering.baselined,
         }
       : { judged: answering.judged }),
     assessment: createRunAssessments(request),
@@ -187,7 +195,7 @@ const createRunReport = (
         name,
       })),
     ],
-    "record-notes": records.notes,
+    "record-notes": [...records.notes, ...mapDebtCountsToNotes({ counts: answering.debtCounts })],
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),
   };
@@ -215,7 +223,8 @@ const createCheckForfeitures = (request: {
   });
 };
 
-export type RunReportRequest = ReportInputs & {
+export type RunReportRequest = Omit<ReportInputs, "leftElsewhere"> & {
+  readonly typedChecks: AssessingRun | undefined;
   readonly selection: NamedSettingsReading["selection"];
   readonly answer: FindingAssessment;
   readonly runs: readonly NamedEngineRun[];
@@ -237,6 +246,16 @@ export const mapSettingsToReportSettings = (request: {
   notes: request.settings.notes,
   available: request.settings.available,
 });
+
+type SelectedChecks = RunReportRequest["selection"]["selected"];
+
+const listChecksLeftElsewhere = (request: {
+  readonly selected: SelectedChecks;
+  readonly typedChecks: AssessingRun | undefined;
+}): SelectedChecks =>
+  request.typedChecks === "elsewhere"
+    ? request.selected.filter(({ binding }) => binding.typeNeed === "needs-types")
+    : [];
 
 type ComparedCheck = SelectedEngineCheck & Pick<CheckBinding, "ruleSet">;
 
@@ -273,12 +292,14 @@ const createComparisonEvidence = (
     readonly status: ReportStatus;
     readonly unmeasured: RunReport["unmeasured"];
     readonly selected: readonly ComparedCheck[];
+    readonly leftElsewhere: NonNullable<DebtComparisonEvidence["leftElsewhere"]>;
   },
 ): DebtComparisonEvidence => {
   return {
     base: request.records.base,
     checks: request.selected.map(({ address }) => address),
     coverage: createComparisonCoverage({ runs: request.runs, selected: request.selected }),
+    leftElsewhere: request.leftElsewhere,
     measured: request.runs.flatMap(({ measured }) => measured),
     exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
     landing: request.landing,
@@ -294,6 +315,11 @@ const createComparisonEvidence = (
 export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
+  const left = listChecksLeftElsewhere({ ...request, selected: selection.selected });
+  const leftElsewhere = left.map(mapListedAddressToCheckAddress);
+  const runHere = selection.selected
+    .filter((check) => !left.includes(check))
+    .map(({ binding }) => binding);
   const status = {
     "not-adopted": selection.notAdopted.map(mapListedAddressToCheckAddress),
     "not-run": selection.notRun.map(mapListedAddressToCheckAddress),
@@ -318,7 +344,7 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
       base: records.base,
       touched: request.touched,
     }),
-    ...engineUnmeasuredOf({ runs, selected, tracked: request.tracked }),
+    ...listUnmeasuredEngines({ runs, selected: runHere, tracked: request.tracked }),
   ];
   const answering = request.answer({
     ...request,
@@ -331,6 +357,7 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
         status,
         unmeasured,
         selected,
+        leftElsewhere: left.map(({ binding }) => binding.address),
       }),
   });
   return createRunReport({
@@ -338,6 +365,7 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
     answering,
     status,
     unmeasured,
+    leftElsewhere,
     bindings: selected,
   });
 };

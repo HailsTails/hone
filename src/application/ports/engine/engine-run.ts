@@ -12,11 +12,13 @@ import type {
 import type {
   AnsweredFile,
   ChecksProjectionProblem,
+  BoundFilesWithoutTypes,
   MisnamedRuleId,
   EngineInstructions,
 } from "../../../domain/runner/checks-run-report.ts";
 import type { UnprojectedFolderReport } from "../../../domain/runner/mechanism-run.ts";
 import type { StaleProjectionState } from "../../../domain/runner/runner-result-types.ts";
+import type { AssessingRun } from "../../../domain/settings/assessment.ts";
 import type { GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../../domain/settings/eslint-config-lookup.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
@@ -43,6 +45,7 @@ export type NamedEngineRunRequest = {
   readonly fixtures: readonly string[];
   readonly readChangedFiles: () => ChangedFiles;
   readonly bindings: readonly CheckBinding[];
+  readonly typedChecks?: AssessingRun | undefined;
   readonly checks?: readonly EngineCheck[];
 };
 
@@ -80,6 +83,7 @@ export type NamedEngineRun = NamedEngineProjection & {
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
   readonly slices: readonly ChecksProjectionProblem[];
   readonly unprojectedFolders: readonly UnprojectedFolderReport[];
+  readonly withoutTypes?: readonly BoundFilesWithoutTypes[];
   readonly hits: readonly BoundCheckHit[];
   readonly nativeExceptions: readonly BoundCheckException[];
   readonly measured: readonly BoundCheckMeasurement[];
