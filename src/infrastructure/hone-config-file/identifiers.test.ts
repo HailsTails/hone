@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "../content-files/document-fields.ts";
 import {
   clauseIdSchema,
   declaredRuleSetNamesSchema,
@@ -25,6 +26,21 @@ describe("ruleSetNameSchema", () => {
       expect(parsed.success).toBe(false);
     },
   );
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: ruleSetNameSchema, document: "My Rules" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [],
+          refusal: { kind: "text-misformed", form: "rule-set-name" },
+        },
+      ],
+    });
+  });
 });
 
 describe("ruleSetIdentitySchema", () => {
@@ -64,6 +80,21 @@ describe("teamRuleSetSchema", () => {
       expect(parsed.success).toBe(false);
     },
   );
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: teamRuleSetSchema, document: { name: "Acme" } });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["name"],
+          refusal: { kind: "text-misformed", form: "rule-set-name" },
+        },
+      ],
+    });
+  });
 });
 
 describe("declaredRuleSetNamesSchema", () => {
@@ -108,6 +139,21 @@ describe("disciplineIdSchema", () => {
 
     expect(parsed.success).toBe(false);
   });
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: disciplineIdSchema, document: "cd-14" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [],
+          refusal: { kind: "text-misformed", form: "discipline-id" },
+        },
+      ],
+    });
+  });
 });
 
 describe("clauseIdSchema", () => {
@@ -125,6 +171,17 @@ describe("clauseIdSchema", () => {
       expect(parsed.success).toBe(false);
     },
   );
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: clauseIdSchema, document: "No-class" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: [], refusal: { kind: "text-misformed", form: "clause-id" } },
+      ],
+    });
+  });
 });
 
 describe("engineIdSchema", () => {

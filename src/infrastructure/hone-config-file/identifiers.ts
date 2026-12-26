@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import {
@@ -11,22 +12,27 @@ import {
 } from "../../domain/rule-set/identifier-types.ts";
 import { isClauseId, isDisciplineId, isRuleSetName } from "../../domain/rule-set/identifiers.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
-import { brandedTextSchema } from "../content-files/branded-schema.ts";
+import { createBrandedTextSchema } from "../content-files/branded-schema.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 
-const NOT_AN_IDENTIFIER = "not an identifier of its kind";
+const RULE_SET_NAME_FORM: TextForm = "rule-set-name";
 
-export const ruleSetNameSchema = brandedTextSchema({
+export const ruleSetNameSchema = createBrandedTextSchema({
   text: z.string(),
   isBranded: isRuleSetName,
-  refusal: NOT_AN_IDENTIFIER,
+  form: RULE_SET_NAME_FORM,
 });
 export const teamRuleSetSchema = z
   .strictObject({ name: z.string() })
   .transform((declared, context) => {
     const team = createTeamRuleSet(declared);
     if (team === undefined) {
-      context.addIssue({ code: "custom", message: NOT_AN_IDENTIFIER });
+      context.addIssue({
+        code: "invalid_format",
+        format: RULE_SET_NAME_FORM,
+        input: declared.name,
+        path: ["name"],
+      });
       return z.NEVER;
     }
     return team;
@@ -36,15 +42,15 @@ export const declaredRuleSetNamesSchema = z
   .object({ ruleSets: z.record(z.string(), z.unknown()) })
   .transform(({ ruleSets }): readonly string[] => Object.keys(ruleSets))
   .catch([]);
-export const disciplineIdSchema = brandedTextSchema({
+export const disciplineIdSchema = createBrandedTextSchema({
   text: z.string(),
   isBranded: isDisciplineId,
-  refusal: NOT_AN_IDENTIFIER,
+  form: "discipline-id",
 });
-export const clauseIdSchema = brandedTextSchema({
+export const clauseIdSchema = createBrandedTextSchema({
   text: z.string(),
   isBranded: isClauseId,
-  refusal: NOT_AN_IDENTIFIER,
+  form: "clause-id",
 });
 export const engineIdSchema = z.enum(ENGINE_IDS);
 
