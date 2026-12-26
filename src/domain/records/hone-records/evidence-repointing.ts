@@ -1,7 +1,6 @@
+import type { FieldPath } from "../../report/field-refused.ts";
 import type { Why, WhyChain } from "../why-chain.ts";
-import type { AuthorisedHolding, AuthorisedLocation, Owing, RecordIssue } from "./hone-record.ts";
-
-export type FieldPath = RecordIssue["path"];
+import type { AuthorisedHolding, AuthorisedLocation, Owing } from "./hone-record.ts";
 
 export type ChangedField = {
   readonly path: FieldPath;

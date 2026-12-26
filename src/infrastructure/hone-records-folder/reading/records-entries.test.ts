@@ -46,7 +46,7 @@ describe("readEntries", () => {
       error: {
         kind: "document-refused",
         file: file.value,
-        issues: [{ path: ["version"], message: expect.any(String) }],
+        fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
       },
     });
   });
