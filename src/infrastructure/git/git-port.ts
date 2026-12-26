@@ -15,6 +15,7 @@ import type {
   GitPrePushResult,
   GitTreePort,
 } from "../../application/ports/git-port.ts";
+import { LINE_BREAK } from "../../domain/line-break.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { EntryNotInGit } from "../../domain/repository/entry-not-in-git.ts";
@@ -349,7 +350,7 @@ const pushUpdatesSchema = z.array(
 );
 
 const resolvePushScope = (request: PushRequest): GitPrePushResult => {
-  const rows = request.updates.split(/\r?\n/).filter((line) => line.length > 0);
+  const rows = request.updates.split(LINE_BREAK).filter((line) => line.length > 0);
   if (rows.length === 0) return { outcome: "ok", value: { kind: "no-updates" } };
   const updates = pushUpdatesSchema.safeParse(rows.map((line) => line.split(" ")));
   if (!updates.success) {
@@ -402,8 +403,6 @@ const readFileTextInBase = (
 const NAME_STATUS_ENTRY =
   /(?<pairedStatus>[RC]\d*)\0(?<from>[^\0]+)\0(?<to>[^\0]+)\0|(?![RC])[A-Z]\d*\0[^\0]+\0/gy;
 
-const RENAME_STATUS = /^R/;
-
 const UNCHANGED_RENAME_STATUS = "R100";
 
 type ListedRename = {
@@ -424,7 +423,7 @@ const listedRenamesOf = (request: {
     outcome: "ok",
     value: entries.flatMap(({ groups }): readonly ListedRename[] =>
       groups?.["pairedStatus"] !== undefined &&
-      RENAME_STATUS.test(groups["pairedStatus"]) &&
+      groups["pairedStatus"].startsWith("R") &&
       groups["from"] !== undefined &&
       groups["to"] !== undefined
         ? [
@@ -587,13 +586,13 @@ const gitListing = (
 
 const PARENT_SEPARATOR = " ";
 
-const LINE_BREAK = "\n";
+const LINE_FEED = "\n";
 
 const commitRecordOf = (request: { readonly entry: string }): CommitRecord => {
-  const [parents = "", ...messageLines] = request.entry.split(LINE_BREAK);
+  const [parents = "", ...messageLines] = request.entry.split(LINE_FEED);
   return {
     parentCount: parents.split(PARENT_SEPARATOR).filter((parent) => parent.length > 0).length,
-    message: messageLines.join(LINE_BREAK),
+    message: messageLines.join(LINE_FEED),
   };
 };
 

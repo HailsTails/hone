@@ -52,7 +52,7 @@ type ScriptScan = {
 };
 
 const isolatedYamlLines = (source: string): readonly YamlLine[] =>
-  source.split(/\r?\n/).flatMap((line, index) => {
+  source.split("\n").flatMap((line, index) => {
     const snippet = line.trim();
     if (snippet.length === 0 || snippet.startsWith("#")) return [];
     return [
@@ -132,7 +132,7 @@ const sourceCommandsOf = (request: {
   readonly source: string;
   readonly kind: Exclude<CommandFile, "gitlab">;
 }): readonly Command[] =>
-  request.source.split(/\r?\n/).flatMap((line, index) => {
+  request.source.split("\n").flatMap((line, index) => {
     const snippet = line.trim();
     if (snippet.startsWith("#") || snippet.startsWith("::")) return [];
     const text =

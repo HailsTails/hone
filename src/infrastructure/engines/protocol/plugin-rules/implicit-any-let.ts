@@ -1,3 +1,4 @@
+import { DECLARATION_FILE } from "../check-scope/source-scope.ts";
 import { readNode, siteRule, type SyntaxNode } from "./rule-sites.ts";
 
 type DeclaredBinding = {
@@ -6,8 +7,6 @@ type DeclaredBinding = {
 };
 
 type ImplicitAnyDisposition = "implicit-any" | "typed-or-initialised";
-
-const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 
 const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
 

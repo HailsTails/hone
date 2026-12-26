@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
+import { SCRIPT_LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -139,7 +140,7 @@ export const mapDiagnosticsToSites = (request: {
         const bytes = Buffer.from(source.source);
         const prefix = bytes.subarray(0, span.offset).toString();
         const spanText = bytes.subarray(span.offset, span.offset + span.length).toString();
-        const linePrefix = prefix.split(/\r\n|[\n\r\u2028\u2029]/u).at(-1) ?? "";
+        const linePrefix = prefix.split(SCRIPT_LINE_BREAK).at(-1) ?? "";
         return {
           outcome: "ok",
           value: [{ rule, index, line: span.line, column: linePrefix.length + 1, spanText }],

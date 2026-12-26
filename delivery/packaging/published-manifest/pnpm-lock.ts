@@ -1,3 +1,4 @@
+import { LINE_BREAK } from "../../../src/domain/line-break.ts";
 import type { Result } from "../../../src/domain/result.ts";
 
 export type LockedPackage = { readonly name: string; readonly version: string };
@@ -20,8 +21,6 @@ const QUOTED_LINE = /^'((?:[^']|'')*)'(?::\s*(.*))?$/;
 const PLAIN_LINE = /^(.*?):(?:\s+(.*))?$/;
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-
-const LINE_BREAK = /\r?\n/;
 
 const QUOTE = "'";
 

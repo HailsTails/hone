@@ -94,7 +94,7 @@ const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
     : {
         outcome: "ok",
         value: source.value
-          ?.split(/\r?\n/)
+          ?.split("\n")
           .flatMap((line, index) =>
             mapWorkflowLineToFloating(line) === "floating"
               ? [{ anchor: { line: index + 1, column: 0 }, snippet: line.trim() }]
@@ -103,16 +103,18 @@ const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
       };
 };
 
+const readFloatingVersions = (file: WalkerFile): Versions => {
+  if (PACKAGE_MANIFEST.test(file.file)) return mapManifestToFloatingVersions(file);
+  if (PNPM_WORKSPACE.test(file.file)) return mapCatalogToFloatingVersions(file);
+  return mapWorkflowToFloatingVersions(file);
+};
+
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {
-        const versions = PACKAGE_MANIFEST.test(file.file)
-          ? mapManifestToFloatingVersions(file)
-          : PNPM_WORKSPACE.test(file.file)
-            ? mapCatalogToFloatingVersions(file)
-            : mapWorkflowToFloatingVersions(file);
+        const versions = readFloatingVersions(file);
         if (versions.outcome === "failed") return versions;
         if (versions.value === undefined) return { outcome: "ok", value: { kind: "skipped" } };
         const hits = versions.value.flatMap(({ anchor, snippet }) =>

@@ -14,7 +14,9 @@ export type CheckedTreeReading = {
   readonly fixtureFiles: readonly RepoPath[];
 };
 
-const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;
+export const TYPESCRIPT_EXTENSIONS: readonly string[] = ["ts", "tsx", "mts", "cts"];
+
+export const TYPESCRIPT_FILE = new RegExp(`\\.(?:${TYPESCRIPT_EXTENSIONS.join("|")})$`, "u");
 
 export const typescriptFilesOf = (request: {
   readonly tracked: readonly RepoPath[];

@@ -7,7 +7,6 @@ export default [...checks,
     "src/application/upgrade/record-answers/record-answers.ts",
     "src/infrastructure/engines/named-piece.ts",
     "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
-    "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
   ],
   rules: {
     "hone/tangled-function#nested-ternary": "off",

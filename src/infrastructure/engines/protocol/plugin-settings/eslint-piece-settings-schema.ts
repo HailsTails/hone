@@ -5,6 +5,7 @@ import { isCheckAddressText } from "../../../../domain/language-layer/check-addr
 import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
 import type { Equal } from "../runner-module/type-equality.ts";
 import { type EslintPieceSettings, REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
+import { pluginNamespaceSchema } from "./plugin-namespace-schema.ts";
 import { optionsByEditionSchema, ruleOptionsSchema } from "./rule-options.ts";
 
 export type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
@@ -21,7 +22,6 @@ const pieceModulePathSchema = z.string().superRefine((text, context) => {
   }
 });
 
-const pluginNamespaceSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
 const sharedSettings = {
   pluginNamespace: pluginNamespaceSchema,
   rule: z.string(),

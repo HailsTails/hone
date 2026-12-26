@@ -1,6 +1,7 @@
 import type { NamedEngineRunRequest } from "../../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
+import { SCRIPT_LINE_BREAK } from "../../../../../domain/line-break.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -202,7 +203,7 @@ const mapScopeObservations = (
       state: "current",
       file: scope.file,
       hits: sites.flatMap(({ rule, file, source, line, column, spanText }) => {
-        const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
+        const snippet = source.split(SCRIPT_LINE_BREAK)[line - 1]?.trim() ?? "";
         const reached = new Set(reachedRules(file));
         return (byRule.get(rule) ?? [])
           .filter((entry) => reached.has(entry))

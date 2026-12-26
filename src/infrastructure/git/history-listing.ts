@@ -6,8 +6,6 @@ import { commitSchema } from "./commit.ts";
 const HISTORY_ENTRY =
   /\n?commit (?<commit>[^\0]*)\0|\n?(?<pairedStatus>[RC]\d*)\0(?<from>[^\0]+)\0(?<to>[^\0]+)\0|\n?(?![RC])[A-Z]\d*\0(?<path>[^\0]+)\0/gy;
 
-const RENAME_STATUS = /^R/;
-
 type ListedEntry =
   | { readonly kind: "commit"; readonly text: string }
   | { readonly kind: "change"; readonly change: Result<HistoryPathChange, string> };
@@ -24,7 +22,7 @@ const mapPairToChange = (request: {
   readonly from: string;
   readonly to: string;
 }): Result<HistoryPathChange, string> => {
-  if (!RENAME_STATUS.test(request.status)) {
+  if (!request.status.startsWith("R")) {
     return mapPathToChange(request.to);
   }
   const from = repoPathSchema.safeParse(request.from);

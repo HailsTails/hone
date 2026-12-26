@@ -1,6 +1,9 @@
 import type { ItemFileText } from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import { LINE_BREAK } from "../../../domain/line-break.ts";
 import type { Result } from "../../../domain/result.ts";
 import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
+
+export { LINE_BREAK };
 
 export type ItemTexts = { readonly page: string; readonly facts: string };
 
@@ -28,8 +31,6 @@ const TITLE_LINE = /^# (?<title>\S.*)$/;
 const FENCE_LINE = /^```(?<language>[A-Za-z0-9_-]*)\s*$/;
 
 const FACTS_LANGUAGE = "json";
-
-export const LINE_BREAK = /\r?\n/;
 
 export const mapLinesToBody = (request: { readonly lines: readonly string[] }): string => {
   const { lines } = request;

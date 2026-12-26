@@ -1407,7 +1407,9 @@ describe("createWalkerRunner conform", () => {
         },
       ],
     });
-    const [[{ repository }]] = createPreparedCheck.mock.calls;
+    const [preparation] = createPreparedCheck.mock.calls;
+    assert.isDefined(preparation);
+    const [{ repository }] = preparation;
 
     const presence = repository.readPresence({ file: beta });
     const text = repository.disk.readText({ path: `${CASE_ROOT}/${BETA}` });

@@ -210,7 +210,7 @@ const readWordPart = (match: RegExpMatchArray): WordPart => {
   }
   if (groups["escaped"] !== undefined) {
     const text = groups["escaped"].slice(1);
-    return { text: /\r?\n/.test(text) ? "" : text, expansion: "literal", substitutions: [] };
+    return { text: text.includes("\n") ? "" : text, expansion: "literal", substitutions: [] };
   }
   const text = groups["bare"] ?? "";
   return {
@@ -269,7 +269,8 @@ const appendPiece = (commands: ScriptCommands, piece: ScriptPiece): ScriptComman
 const wordsIn = (pieces: readonly ScriptPiece[]): readonly ShellToken[] =>
   pieces.flatMap((piece) => (piece.kind === "word" ? [piece.token] : []));
 
-const basename = (word: string): string => word.split(/[\\/]/).at(-1) ?? "";
+const basename = (word: string): string =>
+  word.slice(Math.max(word.lastIndexOf("/"), word.lastIndexOf("\\")) + 1);
 
 const shellArgument = (command: ShellCommand): ShellToken | undefined => {
   const [program, option, argument] = command;
