@@ -51,7 +51,7 @@ const EXITED_NOT_A_REPOSITORY = {
 
 const ERRORED_ON_BUFFER = {
   outcome: "errored",
-  fault: { kind: "unconverted", text: "spawnSync git ENOBUFS" },
+  fault: { kind: "run-failed", failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" } },
 } satisfies GitRun;
 
 const gitOver = (spawn: GitSpawn) =>
@@ -229,7 +229,10 @@ describe("the pre-push Git boundary", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo rev-parse --verify --end-of-options HEAD^{commit}",
-        fault: { kind: "unconverted", text: "spawnSync git ENOBUFS" },
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
   });
@@ -500,7 +503,10 @@ describe("createGitPort trackedEntries", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo ls-files -z",
-        fault: { kind: "unconverted", text: "spawnSync git ENOBUFS" },
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
   });
@@ -719,7 +725,10 @@ describe("createGitPort changedSince", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo ls-files --others --exclude-standard -z",
-        fault: { kind: "unconverted", text: "spawnSync git ENOBUFS" },
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
     expect(spawn).toHaveBeenCalledTimes(3);
@@ -1259,7 +1268,10 @@ describe("createGitHistoryPort commitsAfter", () => {
         kind: "git-failed",
         command:
           "git -C /repo log --reverse -z --format=%P%n%B --end-of-options v0.1.0-pre.3..HEAD",
-        fault: { kind: "unconverted", text: "spawnSync git ENOBUFS" },
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
   });

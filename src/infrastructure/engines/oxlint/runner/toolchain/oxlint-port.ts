@@ -9,8 +9,9 @@ import {
   createDefaultDirectoryPort,
   createDefaultFileTextPort,
 } from "../../../../node/file-system/file-system-port.ts";
-import { withFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
+import { runInFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { mapRulesToTypeNeed, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { runOxlintProcess, mapDiagnosticsToSites, type OxlintSite } from "./oxlint-diagnostics.ts";
@@ -152,10 +153,10 @@ const runInWorkspace = (
     : mapDiagnosticsToSites({ ...request, diagnostics: diagnostics.value, files, rules: selected });
 };
 
-const conformInWorkspace = (
+const runInFreshWorkspace = (
   request: OxlintRequest,
 ): Result<readonly OxlintSite[], RunnerFailure> => {
-  const ran = withFreshDirectory({
+  const ran = runInFreshDirectory({
     parent: request.resolveFrom,
     prefix: ".hone-oxlint-",
     use: (folder) => runInWorkspace({ ...request, folder }),
@@ -163,11 +164,11 @@ const conformInWorkspace = (
   if (ran.outcome === "ok") return ran;
   const { error } = ran;
   return error.kind === "temporary-directory-failed"
-    ? createToolFailure({ detail: error.detail })
+    ? createToolFailure({ detail: mapTemporaryDirectoryFailureToText({ failure: error.failure }) })
     : { outcome: "failed", error };
 };
 
 export const runOxlint: RunOxlint = async (request) =>
   request.sources.length === 0 || request.rules.length === 0
     ? { outcome: "ok", value: [] }
-    : conformInWorkspace(request);
+    : runInFreshWorkspace(request);

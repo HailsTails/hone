@@ -1,4 +1,5 @@
 import type { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../src/infrastructure/printed-report/temporary-directory-failure-text.ts";
 import type {
   TemporaryFolderFailure,
   TemporaryFolderPlace,
@@ -18,7 +19,10 @@ export const createTemporaryFolderPort = (options: {
     return folder.outcome === "failed"
       ? {
           outcome: "failed",
-          error: { kind: FAILURE_KINDS[request.place], detail: folder.error.detail },
+          error: {
+            kind: FAILURE_KINDS[request.place],
+            detail: mapTemporaryDirectoryFailureToText({ failure: folder.error.failure }),
+          },
         }
       : folder;
   },
