@@ -58,7 +58,11 @@ describe("readRenamedSinceBase", () => {
       git: {
         renamedSince: vi.fn<GitPort["renamedSince"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git diff", detail: "fatal: bad object" },
+          error: {
+            kind: "git-failed",
+            command: "git diff",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+          },
         }),
       },
     });
@@ -68,7 +72,11 @@ describe("readRenamedSinceBase", () => {
       base: {
         state: "git-failed",
         revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        gitMessage: "fatal: bad object",
+        failure: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+        },
       },
     });
   });

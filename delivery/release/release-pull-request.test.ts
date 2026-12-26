@@ -849,7 +849,11 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
           .mockReturnValue({ outcome: "ok", value: TAGS }),
         commitsAfter: vi.fn<GitHistoryPort["commitsAfter"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git log", detail: "fatal: bad revision" },
+          error: {
+            kind: "git-failed",
+            command: "git log",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
         }),
       },
     });
