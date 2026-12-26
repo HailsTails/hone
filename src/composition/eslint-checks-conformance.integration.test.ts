@@ -61,6 +61,7 @@ const ESLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
 ];
 
 const OXLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
+  "default-on-a-closed-union#missing-member",
   "failure-shaped-as-success#awaited-non-promise",
   "failure-shaped-as-success#misplaced-promise",
   "failure-shaped-as-success#unhandled-promise",
