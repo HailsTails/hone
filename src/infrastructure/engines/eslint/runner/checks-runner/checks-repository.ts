@@ -2,7 +2,7 @@ import type { FileRemovalPort } from "../../../../../application/ports/file-syst
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { type LinesReader, linesReaderOf } from "../lint-findings/source-lines.ts";
+import { type LinesReader, createLinesReader } from "../lint-findings/source-lines.ts";
 import {
   type PackageScriptsReader,
   packageScriptsReaderOf,
@@ -29,5 +29,5 @@ export const checksRepositoryOver = (request: {
   projectionFiles: projectionFilesOver(request),
   packageScriptsAt: packageScriptsReaderOf(request),
   suppressionsAt: suppressionsReaderOf(request),
-  sourceLines: linesReaderOf(request),
+  sourceLines: createLinesReader(request),
 });
