@@ -165,15 +165,28 @@ describe("createRunTypedOxlint", () => {
         kind: "temporary-directory-failed",
         failure: { kind: "parser-text", parser: "node", text: "no space left on device" },
       },
+      detail: {
+        kind: "temporary-directory-failed",
+        failure: { kind: "parser-text", parser: "node", text: "no space left on device" },
+      },
     },
     {
       name: "its configuration can't be written there",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "no space left on device" },
+        detail: {
+          kind: "oxlint-workspace-file-unwritten",
+          path: "/tmp/hone-1/.oxlintrc.json",
+          detail: "no space left on device",
+        },
+      },
+      detail: {
+        kind: "oxlint-workspace-file-unwritten",
+        path: "/tmp/hone-1/.oxlintrc.json",
+        detail: "no space left on device",
       },
     },
-  ] as const)("fails as the tool when $name", ({ error }) => {
+  ] as const)("fails as the tool when $name", ({ error, detail }) => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
     vi.spyOn(temporaryDirectory, "runInTemporaryDirectory").mockReturnValue({
@@ -192,10 +205,7 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: { kind: "unconverted", text: "no space left on device" },
-      },
+      error: { kind: "tool-failed", detail },
     });
   });
 
@@ -502,10 +512,7 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringMatching(/^Oxlint\b/u) },
-      },
+      error: { kind: "tool-failed", detail: { kind: "oxlint-typed-rules-unmeasured" } },
     });
   });
 
@@ -525,7 +532,10 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "unreadable config" } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "oxlint-tsconfigs-unread", detail: "unreadable config" },
+      },
     });
   });
 
@@ -577,7 +587,10 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: '{"diagnostics":[' } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "oxlint", text: '{"diagnostics":[' },
+      },
     });
   });
 

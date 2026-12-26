@@ -3,17 +3,26 @@ import { z } from "zod";
 import type { ToolFault } from "../../../../domain/runner/tool-fault.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
+import { installRootCauseSchema } from "../child-measurement/install-root-cause-schema.ts";
 import {
-  eslintTextSchema,
   jsonTextSchema,
+  linterTextSchema,
   unconvertedTextSchema,
 } from "../child-measurement/passed-on-text-schema.ts";
+import { oxlintFaultSchema } from "./oxlint-fault-schema.ts";
 import { pieceFaultSchema } from "./piece-fault-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
 export const toolFaultSchema = z.discriminatedUnion("kind", [
   unconvertedTextSchema,
-  eslintTextSchema,
+  linterTextSchema,
+  oxlintFaultSchema,
+  z.strictObject({ kind: z.literal("working-directory-unusable"), path: z.string() }),
+  z.strictObject({
+    kind: z.literal("install-root-unresolvable"),
+    url: z.string(),
+    cause: installRootCauseSchema,
+  }),
   z.strictObject({
     kind: z.literal("piece-unreadable"),
     pieceFile: z.string(),

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   eslintTextSchema,
   jsonTextSchema,
+  linterTextSchema,
+  nodeTextSchema,
   unconvertedTextSchema,
 } from "./passed-on-text-schema.ts";
 
@@ -37,6 +39,42 @@ describe("eslintTextSchema", () => {
     const jsonText = { kind: "parser-text", parser: "json", text: "Unexpected token }" };
 
     const parsed = eslintTextSchema.safeParse(jsonText);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("nodeTextSchema", () => {
+  it("reads Node's own words back as Node's", () => {
+    const nodeText = { kind: "parser-text", parser: "node", text: "ENOENT" };
+
+    const parsed = nodeTextSchema.safeParse(nodeText);
+
+    expect(parsed).toEqual({ success: true, data: nodeText });
+  });
+
+  it("refuses another parser's words", () => {
+    const jsonText = { kind: "parser-text", parser: "json", text: "Unexpected token }" };
+
+    const parsed = nodeTextSchema.safeParse(jsonText);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("linterTextSchema", () => {
+  it.each(["eslint", "oxlint"])("reads the words of %s back with the linter's name", (parser) => {
+    const linterText = { kind: "parser-text", parser, text: "a rule threw" };
+
+    const parsed = linterTextSchema.safeParse(linterText);
+
+    expect(parsed).toEqual({ success: true, data: linterText });
+  });
+
+  it("refuses the words of a parser that is no linter", () => {
+    const jsonText = { kind: "parser-text", parser: "json", text: "Unexpected token }" };
+
+    const parsed = linterTextSchema.safeParse(jsonText);
 
     expect(parsed.success).toBe(false);
   });

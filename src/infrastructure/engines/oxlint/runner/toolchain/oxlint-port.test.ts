@@ -192,7 +192,11 @@ describe("runOxlint", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "src/value.ts: Unexpected token" },
+        detail: {
+          kind: "oxlint-message-unplaced",
+          file: "src/value.ts",
+          message: { kind: "parser-text", parser: "oxlint", text: expect.stringMatching(/\S/u) },
+        },
       },
     });
   });
@@ -211,7 +215,38 @@ describe("runOxlint", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringContaining("absent-folder") },
+        detail: {
+          kind: "temporary-directory-failed",
+          failure: {
+            kind: "parser-text",
+            parser: "node",
+            text: expect.stringContaining("absent-folder"),
+          },
+        },
+      },
+    });
+  });
+
+  it("stops at a source it cannot write into its workspace, before Oxlint runs", async () => {
+    const sites = await runOxlint({
+      cli,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [
+        { fileName: "src/..", source: "const first: any = 1;" },
+        { fileName: "src/value.ts", source: "const second: any = 2;" },
+      ],
+    });
+
+    expect(sites).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "oxlint-workspace-file-unwritten",
+          path: expect.stringMatching(/[/\\]sources$/u),
+          detail: expect.stringMatching(/\bEISDIR\b/u),
+        },
       },
     });
   });

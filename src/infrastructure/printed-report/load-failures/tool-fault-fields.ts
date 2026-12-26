@@ -1,11 +1,21 @@
 import type { ToolFault } from "../../../domain/runner/tool-fault.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
+import { OXLINT_FAULT_FIELDS } from "./oxlint-fault-fields.ts";
 import { PIECE_FAULT_FIELDS } from "./piece-fault-fields.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 
 export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
   unconverted: ({ failure }) => [failure.text],
   "parser-text": ({ failure }) => [failure.text],
+  ...OXLINT_FAULT_FIELDS,
+  "working-directory-unusable": ({ failure }) => [
+    `Hone cannot resolve the working directory ${failure.path}`,
+  ],
+  "install-root-unresolvable": ({ failure }) => [
+    `Hone could not resolve its install root from ${failure.url}:`,
+    mapInstallRootCauseToText(failure),
+  ],
   "piece-unreadable": ({ failure }) => [
     `the piece ${failure.pieceFile} cannot be read:`,
     failure.detail,
