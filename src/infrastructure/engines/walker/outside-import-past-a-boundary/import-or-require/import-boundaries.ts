@@ -9,6 +9,7 @@ import type { WrittenImport } from "../../../../../domain/runner/written-import-
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
+import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -26,8 +27,6 @@ type ConfinedCheck = {
 const EVERY_FORM_EDITION: WrittenEdition = "2";
 
 const EVERY_SCRIPT_EDITION: WrittenEdition = "3";
-
-const TS_OR_TSX_FILE = /\.tsx?$/;
 
 const NODE_SCHEME = "node:";
 
@@ -58,7 +57,7 @@ const mapFileToJudgingChecks = (request: {
   readonly confined: readonly ConfinedCheck[];
 }): readonly ConfinedCheck[] => {
   if (mapFileToScriptEligibility({ file: request.file }) === "skipped") return [];
-  return TS_OR_TSX_FILE.test(request.file)
+  return TS_OR_TSX_EXTENSION.test(request.file)
     ? request.confined
     : request.confined.filter(({ files }) => files === "every-script");
 };

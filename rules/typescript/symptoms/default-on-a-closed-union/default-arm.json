@@ -1,4 +1,5 @@
 {
+  "misses": "Edition 1 misses a `default:` arm that follows a closing brace inside the switch, such as a case with its body in braces or one that returns an object.",
   "flagsBeyondTheSymptom": "a `switch` over an open set.",
   "settingsTracedTo": "none."
 }

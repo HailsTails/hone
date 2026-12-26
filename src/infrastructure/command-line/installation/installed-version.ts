@@ -7,7 +7,7 @@ import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
 import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";
 import { UNLINKED } from "./package-link.ts";
-import { shownFailureOf } from "./shown-path.ts";
+import { mapFailureToShown } from "./shown-path.ts";
 
 const PACKAGE_MANIFEST = "package.json";
 
@@ -72,7 +72,7 @@ export const installedVersionOf = (request: {
   return version.outcome === "failed"
     ? {
         outcome: "failed",
-        error: shownFailureOf({
+        error: mapFailureToShown({
           failure: version.error,
           path: request.path,
           repoRoot: undefined,
