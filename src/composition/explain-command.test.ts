@@ -146,7 +146,7 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
         [
           {
             text: expect.stringMatching(
-              /^load failure: catalogue-not-read \/install\/rules\b[^\n]*\n$/u,
+              /^load failure: catalogue-not-read \.\.\/\.\.\/install\/rules: the symptom catalogue is missing from this install; reinstall @hailstails\/hone\n$/u,
             ),
           },
         ],

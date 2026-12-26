@@ -1085,6 +1085,40 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
   });
 
+  it("prints the projection's failure with its path from the repository", async () => {
+    const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
+    const reportParts = createReport();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+      },
+    });
+
+    const ran = await runCommandHandler({
+      paths: { recordsFolder, settingsFile },
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect(ran.writes).toEqual([
+      [
+        {
+          text: expect.stringMatching(
+            /\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n$/u,
+          ),
+        },
+      ],
+    ]);
+  });
+
   it("repoints a record held at a path git moved, prints the repoint, and records nothing", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
@@ -2518,7 +2552,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         [
           {
             text: expect.stringMatching(
-              /^load failure: file-unwritable \/repo\/hone\.config\.json\b.*\bEACCES\b/su,
+              /^load failure: file-unwritable hone\.config\.json EACCES\n$/su,
             ),
           },
         ],

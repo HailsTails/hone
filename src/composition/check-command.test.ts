@@ -1179,7 +1179,11 @@ verdict: fail
     const reportCatalogue = createReportCatalogue();
     const upgrade: RunLoadFailure = {
       context: "settings",
-      failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      failure: {
+        kind: "upgrade-needed",
+        path: "/repo/disciplines.json",
+        outdated: "version-one-file",
+      },
     };
     const stages = createStubStages({
       reportCatalogue,

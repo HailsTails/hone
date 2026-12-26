@@ -17,7 +17,10 @@ describe("VERSION_TWO_NEEDED", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       },
@@ -53,7 +56,10 @@ describe("VERSION_TWO_NEEDED", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       },
@@ -87,7 +93,10 @@ describe("VERSION_TWO_NEEDED", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       },

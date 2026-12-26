@@ -4,10 +4,12 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
 import { createUpgradeRemedy } from "../infrastructure/command-line/arguments/tool-invocations.ts";
+import type { ShownRequest } from "../infrastructure/command-line/installation/shown-path.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { commandRunPathOf } from "../infrastructure/command-line/run-path/command-run-path.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import type { CommandHandler } from "./composed-command.ts";
+import { createShownRequest, createUnplacedShownRequest } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 
 type RunPathPorts = Pick<ToolPorts, "path" | "fileText">;
@@ -22,6 +24,7 @@ const printRunLoadFailure = (request: {
   readonly command: ToolInvocation;
   readonly upgradeCommand: string | undefined;
   readonly failure: RunLoadFailure;
+  readonly shown: ShownRequest;
 }): Promise<void> => {
   printOutcome({
     process: request.command.process,
@@ -59,6 +62,11 @@ const chosenCommandOf =
         command,
         failure: located.chosen.error,
         upgradeCommand: undefined,
+        shown: createShownRequest({
+          ...request.ports,
+          repo: located.repoRoot,
+          moduleUrl: command.moduleUrl,
+        }),
       });
     }
     switch (located.chosen.value) {
@@ -80,9 +88,14 @@ export const createNamedSettingsCommand = (request: {
     unlocated: request.run,
     versionTwo: request.run,
     noSettings: ({ command }) => request.run(command),
-    versionOne: ({ command }) =>
+    versionOne: ({ command, repoRoot }) =>
       printRunLoadFailure({
         command,
+        shown: createShownRequest({
+          ...request.ports,
+          repo: repoRoot,
+          moduleUrl: command.moduleUrl,
+        }),
         upgradeCommand: createUpgradeRemedy({
           path: request.ports.path,
           invocation: command.remedyInvocation,
@@ -108,17 +121,27 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
     noSettings: ({ command, repoRoot }) =>
       printRunLoadFailure({
         command,
+        shown: createShownRequest({
+          ...request.ports,
+          repo: repoRoot,
+          moduleUrl: command.moduleUrl,
+        }),
         failure: { context: "settings", failure: { kind: "config-absent", repo: repoRoot } },
         upgradeCommand: undefined,
       }),
   });
 
 export const createNotReadyCommand =
-  (request: { readonly command: Subcommand; readonly settingsFile: RepoPath }): CommandHandler =>
+  (request: {
+    readonly command: Subcommand;
+    readonly settingsFile: RepoPath;
+    readonly ports: Pick<ToolPorts, "path">;
+  }): CommandHandler =>
   (command) =>
     printRunLoadFailure({
       command,
       upgradeCommand: undefined,
+      shown: createUnplacedShownRequest(request.ports),
       failure: {
         context: "command-line",
         failure: {

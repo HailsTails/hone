@@ -44,7 +44,10 @@ describe("SPLIT_RECORDS", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -149,7 +152,10 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -187,7 +193,10 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
