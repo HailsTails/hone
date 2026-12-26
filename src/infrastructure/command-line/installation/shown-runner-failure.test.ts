@@ -106,6 +106,80 @@ describe("mapRunnerFailuresToShown", () => {
     {
       failure: {
         kind: "tool-failed",
+        detail: { kind: "hone-plugin-unimportable", importingDirectory: "/repo/team" },
+      },
+      shown: {
+        kind: "tool-failed",
+        detail: { kind: "hone-plugin-unimportable", importingDirectory: "team" },
+      },
+    },
+    {
+      failure: {
+        kind: "tool-failed",
+        detail: { kind: "namespace-plugin-unimportable", importingDirectory: "/repo/team" },
+      },
+      shown: {
+        kind: "tool-failed",
+        detail: { kind: "namespace-plugin-unimportable", importingDirectory: "team" },
+      },
+    },
+    {
+      failure: {
+        kind: "tool-failed",
+        detail: {
+          kind: "reused-rules-unimportable",
+          reuses: "eslint-plugin-unicorn",
+          importingDirectory: "/repo/team",
+        },
+      },
+      shown: {
+        kind: "tool-failed",
+        detail: {
+          kind: "reused-rules-unimportable",
+          reuses: "eslint-plugin-unicorn",
+          importingDirectory: "team",
+        },
+      },
+    },
+    {
+      failure: {
+        kind: "tool-failed",
+        detail: {
+          kind: "install-manifest-unreadable",
+          manifest: "/repo/node_modules/x/package.json",
+          detail: "no such file",
+        },
+      },
+      shown: {
+        kind: "tool-failed",
+        detail: {
+          kind: "install-manifest-unreadable",
+          manifest: "node_modules/x/package.json",
+          detail: "no such file",
+        },
+      },
+    },
+    {
+      failure: {
+        kind: "tool-failed",
+        detail: {
+          kind: "install-manifest-unparseable",
+          manifest: "/repo/node_modules/x/package.json",
+          detail: { kind: "parser-text", parser: "json", text: "unexpected end" },
+        },
+      },
+      shown: {
+        kind: "tool-failed",
+        detail: {
+          kind: "install-manifest-unparseable",
+          manifest: "node_modules/x/package.json",
+          detail: { kind: "parser-text", parser: "json", text: "unexpected end" },
+        },
+      },
+    },
+    {
+      failure: {
+        kind: "tool-failed",
         detail: { kind: "install-manifest-unnamed", manifest: "/repo/node_modules/x/package.json" },
       },
       shown: {

@@ -291,7 +291,52 @@ describe("commandOf", () => {
     });
   });
 
-  it("prints an upgrade failure's load failure path from the repository", async () => {
+  it.each([
+    {
+      name: "a load failure path from the repository",
+      installRoot: "/install",
+      failure: {
+        kind: "plan-refused",
+        refusal: {
+          kind: "projection-failed",
+          failure: {
+            context: "shared",
+            failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      shows: "\nload failure: file-unwritable hone.eslint.mjs EACCES\n",
+    },
+    {
+      name: "paths inside a store install through the repository's link to it",
+      installRoot: "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone",
+      failure: {
+        kind: "version-one-run-failed",
+        failure: {
+          kind: "load-failed",
+          failure: {
+            kind: "runner-failed",
+            mechanism: "eslint",
+            failures: [
+              {
+                kind: "toolchain-shadowed",
+                packageName: "eslint",
+                location:
+                  "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone/node_modules/eslint/lib/api.js",
+                installRoot: "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone",
+              },
+            ],
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      shows:
+        "resolved from node_modules/@hailstails/hone/node_modules/eslint/lib/api.js inside the core install node_modules/@hailstails/hone:",
+    },
+  ] as const)("prints an upgrade failure's $name", async ({ installRoot, failure, shows }) => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const process: ProcessPort = {
@@ -300,49 +345,36 @@ describe("commandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
-    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
+    const ports = {
+      ...PORTS,
+      fileText: {
+        ...PORTS.fileText,
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "ok",
+          value: '{ "name": "@hailstails/hone", "version": "3.1.0" }',
+        }),
+      },
+    };
+    const tool: ToolCommand<typeof PARSED, string, typeof ports> = {
       parse: vi
-        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .fn<ToolCommand<typeof PARSED, string, typeof ports>["parse"]>()
         .mockReturnValue({ outcome: "ok", value: PARSED }),
-      run: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>().mockResolvedValue({
+      run: vi.fn<ToolCommand<typeof PARSED, string, typeof ports>["run"]>().mockResolvedValue({
         outcome: "failed",
-        error: {
-          failed: "upgrade",
-          repoRoot: repoRoot.value,
-          failure: {
-            kind: "plan-refused",
-            refusal: {
-              kind: "projection-failed",
-              failure: {
-                context: "shared",
-                failure: {
-                  kind: "file-unwritable",
-                  path: "/repo/hone.eslint.mjs",
-                  detail: "EACCES",
-                },
-              },
-            },
-            unrestored: [],
-            removedByVersionOne: [],
-          },
-        },
+        error: { failed: "upgrade", repoRoot: repoRoot.value, failure },
       }),
-      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof ports>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = commandOf({ tool, ports });
 
-    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
+    await handler({
+      process,
+      remedyInvocation: "installed-hone",
+      moduleUrl: `file://${installRoot}/src/hone.ts`,
+    });
     const writes = vi.mocked(process.writeOut).mock.calls;
 
-    expect(writes).toEqual([
-      [
-        {
-          text: expect.stringMatching(
-            /\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n/u,
-          ),
-        },
-      ],
-    ]);
+    expect(writes).toEqual([[{ text: expect.stringContaining(shows) }]]);
   });
 });

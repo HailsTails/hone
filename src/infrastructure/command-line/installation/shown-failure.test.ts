@@ -23,6 +23,37 @@ describe("mapFailureToShown", () => {
   it.each([
     {
       failure: {
+        kind: "why-chains-required",
+        path: "C:\\work\\my repo\\hone-records\\exceptions.json",
+      },
+      shown: { kind: "why-chains-required", path: "hone-records/exceptions.json" },
+    },
+    {
+      failure: {
+        kind: "records-unsplittable",
+        path: "C:\\work\\my repo\\hone-records\\exceptions.json",
+        fault: { kind: "keys-without-place", keys: ["loops"] },
+      },
+      shown: {
+        kind: "records-unsplittable",
+        path: "hone-records/exceptions.json",
+        fault: { kind: "keys-without-place", keys: ["loops"] },
+      },
+    },
+    {
+      failure: {
+        kind: "records-in-both-layouts",
+        path: "C:\\work\\my repo\\hone-records\\exceptions.json",
+        folder: "C:\\work\\my repo\\hone-records\\debt",
+      },
+      shown: {
+        kind: "records-in-both-layouts",
+        path: "hone-records/exceptions.json",
+        folder: "hone-records/debt",
+      },
+    },
+    {
+      failure: {
         kind: "runner-invalid",
         mechanism: "eslint",
         fault: {
