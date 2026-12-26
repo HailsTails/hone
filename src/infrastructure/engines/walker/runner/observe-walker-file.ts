@@ -34,6 +34,7 @@ import {
   createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  mapPieceFailureToRunnerFailure,
 } from "./walker-piece-failure.ts";
 
 type WalkerDirectiveException = Extract<CheckNativeException, { readonly kind: "inline-disable" }>;
@@ -150,7 +151,7 @@ const mapOnOldNamesToObserved = (request: {
     : createPiecesOnOldNamesFailure({ pieces: request.onOldNames });
 };
 
-const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
+const createFileTextCache = (request: { readonly file: WalkerFile }): FileTextCache => {
   let text: Result<string, PieceFailure> | undefined;
   return {
     file: {
@@ -160,16 +161,18 @@ const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
         return text;
       },
     },
-    failure: () => (text?.outcome === "failed" ? text.error : undefined),
+    failure: () =>
+      text?.outcome === "failed" ? mapPieceFailureToRunnerFailure(text.error) : undefined,
   };
 };
 
-const parsedSource = (request: {
+const parseSource = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
 }): Outcome<SyntaxTree> => {
   const source = request.file.readText();
-  if (source.outcome === "failed") return source;
+  if (source.outcome === "failed")
+    return { outcome: "failed", error: mapPieceFailureToRunnerFailure(source.error) };
   try {
     return {
       outcome: "ok",
@@ -461,7 +464,7 @@ const observeParsedFile = (request: {
 };
 
 export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWalkerFileResult => {
-  const cache = cachedFile(request);
+  const cache = createFileTextCache(request);
   const file = cache.file;
   const prepared = mapOutcomesToGathered({
     outcomes: request.pieces.map((piece) => createPieceFileCheck({ piece, file })),
@@ -488,7 +491,7 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
       }),
     });
   }
-  const parsed = parsedSource({ file, parse: request.parse });
+  const parsed = parseSource({ file, parse: request.parse });
   if (parsed.outcome === "failed") {
     return createOnOldNamesFailure({
       onOldNames: prepared.value.onOldNames,

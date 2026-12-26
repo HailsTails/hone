@@ -158,7 +158,7 @@ export const currentProjection = (
   };
 };
 
-const writtenProjection = (
+const writeProjectionText = (
   request: ProjectionFile & { readonly text: string },
 ): Result<ProjectionWrite, RunnerFailure> => {
   const written = request.fileText.write({
@@ -166,7 +166,10 @@ const writtenProjection = (
     text: request.text,
   });
   if (written.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "tool-failed", detail: written.error.detail } };
+    return {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: written.error.detail } },
+    };
   }
   return { outcome: "ok", value: { path: request.file, effect: "written" } };
 };
@@ -181,7 +184,7 @@ export const writeProjection = (
   if (projectionState({ current: current.value, generated: request.text }) === "current") {
     return { outcome: "ok", value: { path: request.file, effect: "unchanged" } };
   }
-  return writtenProjection(request);
+  return writeProjectionText(request);
 };
 
 const fileState = (
@@ -215,7 +218,7 @@ export type ProjectionFiles = {
   readonly removeAt: (request: { readonly file: RepoPath }) => Result<void, RunnerFailure>;
 };
 
-export const projectionFilesOver = (request: {
+export const createProjectionFiles = (request: {
   readonly fileText: FileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
@@ -228,7 +231,13 @@ export const projectionFilesOver = (request: {
       path: request.path.join({ segments: [request.repoRoot, file] }),
     });
     return removed.outcome === "failed"
-      ? { outcome: "failed", error: { kind: "tool-failed", detail: removed.error.detail } }
+      ? {
+          outcome: "failed",
+          error: {
+            kind: "tool-failed",
+            detail: { kind: "unconverted", text: removed.error.detail },
+          },
+        }
       : { outcome: "ok", value: undefined };
   },
 });

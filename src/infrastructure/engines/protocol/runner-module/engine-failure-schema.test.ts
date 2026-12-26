@@ -9,7 +9,7 @@ describe("engineFailureSchema", () => {
     {
       kind: "engine-failed",
       engine: "eslint",
-      failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
+      failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint exited 2" } }],
     },
   ])("reads $kind back as it was written", (failure) => {
     const parsed = engineFailureSchema.safeParse(failure);

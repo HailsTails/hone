@@ -1198,7 +1198,7 @@ describe("createOxlintRunner", () => {
     const file = repoPathSchema.parse("src/value.ts");
     const unloadable: RunnerFailure = {
       kind: "tool-failed",
-      detail: "TypeScript cannot be loaded",
+      detail: { kind: "unconverted", text: "TypeScript cannot be loaded" },
     };
 
     const loadTyped = vi
@@ -1230,7 +1230,10 @@ describe("createOxlintRunner", () => {
   });
 
   it("passes on the failure to list Oxlint's type-aware rules, and lints nothing", async () => {
-    const unlisted: RunnerFailure = { kind: "tool-failed", detail: "Oxlint listed no rules" };
+    const unlisted: RunnerFailure = {
+      kind: "tool-failed",
+      detail: { kind: "unconverted", text: "Oxlint listed no rules" },
+    };
     const lint = vi.fn<RunOxlint>();
 
     const report = await createOxlintRunner({
@@ -1267,7 +1270,7 @@ describe("createOxlintRunner", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/hone",
-          detail: expect.stringMatching(/\beslint\/no-console\b/u),
+          detail: { kind: "unconverted", text: expect.stringMatching(/\beslint\/no-console\b/u) },
         },
       ],
     });

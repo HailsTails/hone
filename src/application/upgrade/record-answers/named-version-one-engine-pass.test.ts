@@ -717,7 +717,7 @@ describe("createNamedVersionOneEnginePass", () => {
       kind: "runner-failed",
       mechanism: "walker",
       failures: [
-        { kind: "tool-failed", detail: "the parser crashed" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
         { kind: "plugin-conflict", detail: "two plugins named acme" },
       ],
     };

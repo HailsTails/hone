@@ -172,7 +172,10 @@ const mapMessageToInlineRules = <Identity>(request: {
   if (kind === "not-inline") {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.file}: ${message.message}` },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: `${request.file}: ${message.message}` },
+      },
     };
   }
   const reading = mapCommentToInlineReading({ text: message.message, selected: request.selected });

@@ -77,28 +77,29 @@ it.each([
   expect(refused).toBe(refusal);
 });
 
-it.each([
-  {
-    pluginNamespace: "hone",
-    refusal: "the plugin namespace hone is reserved for Hone's own rules",
-  },
-  {
-    pluginNamespace: "hone-core",
-    refusal: "the plugin namespace hone-core is reserved for Hone's own rules",
-  },
-  { pluginNamespace: "hone-x", refusal: undefined },
-  { pluginNamespace: "honest", refusal: undefined },
-  { pluginNamespace: "acme", refusal: undefined },
-])(
-  "gives a team's piece on the namespace $pluginNamespace the registration refusal $refusal",
-  ({ pluginNamespace, refusal }) => {
+it.each(["hone", "hone-core"])(
+  "refuses a team's piece the namespace %s, which Hone registers",
+  (pluginNamespace) => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const ruleSet = { name: acme.value };
 
-    const refused = createNamespaceRegistrationRefusal({ ruleSet, pluginNamespace });
+    const refusal = createNamespaceRegistrationRefusal({ ruleSet, pluginNamespace });
 
-    expect(refused).toBe(refusal);
+    expect(refusal).toEqual({ kind: "namespace-reserved", namespace: pluginNamespace });
+  },
+);
+
+it.each(["hone-x", "honest", "acme"])(
+  "leaves a team's piece the namespace %s, which Hone doesn't register",
+  (pluginNamespace) => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
+
+    const refusal = createNamespaceRegistrationRefusal({ ruleSet, pluginNamespace });
+
+    expect(refusal).toBeUndefined();
   },
 );
 

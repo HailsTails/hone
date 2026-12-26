@@ -2,7 +2,9 @@ import { z } from "zod";
 
 import { moduleFileForm } from "../../../../application/ports/host/module-extension.ts";
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
+import type { TextForm } from "../../../../domain/report/field-refused.ts";
 import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
+import { createBrandedTextSchema } from "../../../content-files/branded-schema.ts";
 import type { Equal } from "../runner-module/type-equality.ts";
 import { type EslintPieceSettings, REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 import { PLUGIN_NAMESPACE_SHAPE } from "./plugin-namespace.ts";
@@ -14,23 +16,21 @@ import {
 
 export type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
 
-const pieceModulePathSchema = z.string().superRefine((text, context) => {
-  if (
-    isRepoPathText({ text }) === "not-repo-path" ||
-    moduleFileForm({ text }) === "not-module-file"
-  ) {
-    context.addIssue({
-      code: "custom",
-      message: "not a path inside the piece folder ending in .ts, or .js in a built install",
-    });
-  }
-});
+const pieceModulePathSchema = z.stringFormat<TextForm>(
+  "piece-module",
+  (text) =>
+    isRepoPathText({ text }) === "repo-path" && moduleFileForm({ text }) !== "not-module-file",
+);
 
-const pluginNamespaceSchema = z.string().regex(PLUGIN_NAMESPACE_SHAPE);
+const checkAddressTextSchema = createBrandedTextSchema({
+  text: z.string(),
+  isBranded: isCheckAddressText,
+  form: "check-address",
+});
 const sharedSettings = {
-  pluginNamespace: pluginNamespaceSchema,
+  pluginNamespace: z.stringFormat<TextForm>("catalogue-name", PLUGIN_NAMESPACE_SHAPE),
   rule: z.string(),
-  authoredCheck: z.string().refine(isCheckAddressText).optional(),
+  authoredCheck: checkAddressTextSchema.optional(),
   options: ruleOptionsSchema.optional(),
   optionsByEdition: optionsByEditionSchema.optional(),
 };

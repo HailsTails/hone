@@ -1,10 +1,8 @@
 import type {
-  CheckSettingRefused,
-  SettingDeclarationRefused,
-} from "../../../domain/report/malformed-detail.ts";
-import type {
   CheckSettingDeclarationRefusal,
+  CheckSettingRefused,
   CheckSettingValueRefusal,
+  SettingDeclarationRefused,
 } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 

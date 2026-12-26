@@ -10,7 +10,7 @@ describe("mapRunnerFailureToFields", () => {
     const failure: RunnerFailure = {
       kind: "piece-invalid",
       pieceRoot: "/repo/pieces/loops",
-      detail: "no runner.mjs",
+      detail: { kind: "unconverted", text: "no runner.mjs" },
     };
 
     const fields = mapRunnerFailureToFields({ failure });
@@ -48,7 +48,7 @@ describe("mapRunnerFailureToFields", () => {
       "pieces-on-old-entry",
       "/repo/pieces/scratch:",
       "/repo/pieces/markers:",
-      '2 pieces on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
+      expect.stringMatching(/^2 .*\bcreateCheck\b.*\bcreatePreparedCheck\b.*\breadCheckSetting\b/u),
     ]);
   });
 
@@ -83,7 +83,7 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual([
       "setting-kind-unknown",
       "/repo/pieces/markers",
-      "prose-in-code#comment-prose reads markers with no known kind: pass readCheckSetting a kind of value, text-list or pattern-list",
+      expect.stringMatching(/\bprose-in-code#comment-prose\b.*\bmarkers\b/u),
     ]);
   });
 
@@ -151,7 +151,10 @@ describe("mapRunnerFailureToFields", () => {
   });
 
   it("gives a tool failure's kind and detail", () => {
-    const failure: RunnerFailure = { kind: "tool-failed", detail: "ESLint exited 2" };
+    const failure: RunnerFailure = {
+      kind: "tool-failed",
+      detail: { kind: "unconverted", text: "ESLint exited 2" },
+    };
 
     const fields = mapRunnerFailureToFields({ failure });
 

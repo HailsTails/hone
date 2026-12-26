@@ -43,7 +43,10 @@ describe("runOxlintProcess", () => {
 
     expect(diagnostics).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: expect.stringMatching(/ENOENT$/) },
+      },
     });
   });
 });
@@ -64,7 +67,10 @@ describe("readOxlintJson", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Failed to parse oxlint configuration file." },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Failed to parse oxlint configuration file." },
+      },
     });
   });
 
@@ -77,7 +83,7 @@ describe("readOxlintJson", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: kept },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: kept } },
     });
   });
 
@@ -88,7 +94,7 @@ describe("readOxlintJson", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Oxlint wrote nothing" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "Oxlint wrote nothing" } },
     });
   });
 });
@@ -175,8 +181,10 @@ describe("readOxlintDiagnostics", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail:
-          'Failed to open file src/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+        detail: {
+          kind: "unconverted",
+          text: 'Failed to open file src/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+        },
       },
     });
   });
@@ -190,7 +198,10 @@ describe("readOxlintDiagnostics", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "Failed to setup JS plugin options:\nRule does not accept options",
+        detail: {
+          kind: "unconverted",
+          text: "Failed to setup JS plugin options:\nRule does not accept options",
+        },
       },
     });
   });
