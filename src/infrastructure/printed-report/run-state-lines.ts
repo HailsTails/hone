@@ -18,6 +18,7 @@ import { mapGitFaultToReasonText } from "./git-fault-text.ts";
 import { counted, quoted } from "./printed-text.ts";
 import { mapNotIncludedCauseToText } from "./projection-cause-text.ts";
 import { type ProjectCommand, projectionMissingLine } from "./projection-lines.ts";
+import { mapProgramStopToText, mapTsconfigRefusalToText } from "./types-not-read-text.ts";
 
 const PASS_A_BASE = `pass ${TARGET_OPTION.name} with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
 
@@ -103,9 +104,9 @@ const mapTypesNotReadToLine = (request: { readonly unmeasured: TypesNotRead }): 
       return `${kind} ${engine.name} ${reason} ${tsconfig}: ${check} needs ${options.join(" and ")} on in this file, so it did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers; turn ${options.length === 1 ? "it" : "them"} on, or take the check out of ${SETTINGS_FILE_NAME}`;
     }
     case "tsconfig-invalid":
-      return `${kind} ${engine.name} ${reason} ${unmeasured.tsconfig}: the type checker refused this file and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers`;
+      return `${kind} ${engine.name} ${reason} ${unmeasured.tsconfig}: the type checker refused this file and said ${quoted({ text: mapTsconfigRefusalToText(unmeasured) })}, so the checks that need types did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers`;
     case "program-failed":
-      return `${kind} ${engine.name} ${reason}: the type checker stopped and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on ${counted({ count: unmeasured.files, noun: "file" })}`;
+      return `${kind} ${engine.name} ${reason}: the type checker stopped and said ${quoted({ text: mapProgramStopToText(unmeasured) })}, so the checks that need types did not run on ${counted({ count: unmeasured.files, noun: "file" })}`;
   }
 };
 

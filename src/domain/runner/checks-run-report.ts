@@ -1,9 +1,11 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { ProgramStop } from "./program-stop.ts";
 import type { NotIncludedCause, UnconfiguredCause } from "./projection-cause.ts";
 import type { StaleProjectionState } from "./runner-result-types.ts";
 import type { StrictnessOptions } from "./strictness.ts";
+import type { TsconfigRefusal } from "./tsconfig-refusal.ts";
 
 export type ProjectionEntry =
   | { readonly kind: "write"; readonly file: RepoPath; readonly text: string }
@@ -68,10 +70,10 @@ export type FilesWithoutTypes =
   | {
       readonly reason: "tsconfig-invalid";
       readonly tsconfig: RepoPath;
-      readonly detail: string;
+      readonly refusal: TsconfigRefusal;
       readonly files: number;
     }
-  | { readonly reason: "program-failed"; readonly detail: string; readonly files: number };
+  | { readonly reason: "program-failed"; readonly stop: ProgramStop; readonly files: number };
 
 type OptionsOff = Extract<FilesWithoutTypes, { readonly reason: "options-off" }>;
 
