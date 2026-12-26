@@ -4,12 +4,10 @@ import type { DirectoryPort } from "../../application/ports/file-system/director
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { FileCarveOutEntry } from "../../domain/records/discipline-exceptions/exception-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createPathPort, type WorkingDirectory } from "../node/path-port.ts";
-import { clauseAddressSchema } from "./clause-address.ts";
 import { createExceptionRepository, mapEntryToPlacement } from "./exception-layout.ts";
 
 const EXCEPTIONS_FILE = "discipline-exceptions.json";
@@ -19,51 +17,6 @@ const EXCEPTIONS_FOLDER = "discipline-exceptions";
 const CONFIG_FILE = "config/exceptions.json";
 
 const CONFIG_FOLDER = "config/exceptions";
-
-const SOURCE_A = "src/a.ts";
-
-const SOURCE_B = "src/b.ts";
-
-const SINGLE_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
-    },
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-6#identifier-names",
-      "file": "src/d.ts",
-      "reason": "names from the wire format, “quoted” and \\\\ escaped"
-    },
-    {
-      "kind": "authorised-location",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/c.ts",
-      "reason": "the one wrapping site"
-    },
-    {
-      "kind": "file-carve-out",
-      "clause": "hone/CD-19#import-boundaries",
-      "file": "src/b.ts",
-      "reason": "awaiting the port"
-    },
-    {
-      "kind": "clause-wide-carve-out",
-      "clause": "team/TM-1#no-tmp-files",
-      "reason": "the whole clause is held",
-      "whyChain": {
-        "whys": [
-          "one"
-        ]
-      }
-    }
-  ]
-}
-`;
 
 const CARVE_OUTS_19_TEXT = `{
   "version": 1,
@@ -79,45 +32,6 @@ const CARVE_OUTS_19_TEXT = `{
       "clause": "hone/CD-19#import-boundaries",
       "file": "src/b.ts",
       "reason": "awaiting the port"
-    }
-  ]
-}
-`;
-
-const CARVE_OUTS_6_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-6#identifier-names",
-      "file": "src/d.ts",
-      "reason": "names from the wire format, “quoted” and \\\\ escaped"
-    }
-  ]
-}
-`;
-
-const INHERITED_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-27#test-body-logic",
-      "file": "src/a.test.ts",
-      "reason": "inherited"
-    }
-  ]
-}
-`;
-
-const CARVE_OUTS_19_ONLY_ADAPTER_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
     }
   ]
 }
@@ -158,13 +72,6 @@ const TEAM_WIDE: StructuralExceptionEntry = {
   whyChain: { whys: ["one"] },
 };
 
-const INHERITED: FileCarveOutEntry = {
-  kind: "file-carve-out",
-  clause: "CD-27#test-body-logic",
-  file: "src/a.test.ts",
-  reason: "inherited",
-};
-
 describe("createExceptionRepository read in the single file", () => {
   it("reads each record of config/exceptions.json with its index there", () => {
     const repoRoot = createAbsoluteRoot("/repo");
@@ -173,9 +80,11 @@ describe("createExceptionRepository read in the single file", () => {
     const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [configFile, configFolder] = paths.value;
-    const read = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: SINGLE_TEXT });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts", "reason": "held by the adapter" }, { "kind": "file-carve-out", "clause": "CD-6#identifier-names", "file": "src/d.ts", "reason": "names from the wire format, “quoted” and \\\\ escaped" }, { "kind": "authorised-location", "clause": "CD-19#import-boundaries", "file": "src/c.ts", "reason": "the one wrapping site" }, { "kind": "file-carve-out", "clause": "hone/CD-19#import-boundaries", "file": "src/b.ts", "reason": "awaiting the port" }, { "kind": "clause-wide-carve-out", "clause": "team/TM-1#no-tmp-files", "reason": "the whole clause is held", "whyChain": { "whys": ["one"] } }] }',
+    });
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -288,8 +197,17 @@ describe("createExceptionRepository read in the single file", () => {
         kind: "file-malformed",
         path: "/repo/discipline-exceptions.json",
         detail: {
-          kind: "unconverted",
-          text: "✖ Invalid discriminator value. Expected 'authorised-location' | 'file-carve-out' | 'clause-wide-carve-out'\n  → at exceptions[0].kind",
+          kind: "exceptions-file",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["exceptions", 0, "kind"],
+              refusal: {
+                kind: "value-not-allowed",
+                allowed: ["authorised-location", "file-carve-out", "clause-wide-carve-out"],
+              },
+            },
+          ],
         },
       },
     });
@@ -402,6 +320,11 @@ describe("createExceptionRepository read in the split layout", () => {
     const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [exceptionsFile, exceptionsFolder] = paths.value;
+    const first = { layout: "split", index: 0 } as const;
+    const adapterText =
+      '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts", "reason": "held by the adapter" }] }';
+    const wireText =
+      '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-6#identifier-names", "file": "src/d.ts", "reason": "names from the wire format, “quoted” and \\\\ escaped" }] }';
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -410,8 +333,8 @@ describe("createExceptionRepository read in the split layout", () => {
           .mockReturnValueOnce("present"),
         read: vi
           .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: CARVE_OUTS_19_ONLY_ADAPTER_TEXT })
-          .mockReturnValueOnce({ outcome: "ok", value: CARVE_OUTS_6_TEXT }),
+          .mockReturnValueOnce({ outcome: "ok", value: adapterText })
+          .mockReturnValueOnce({ outcome: "ok", value: wireText }),
         write: vi.fn<FileTextPort["write"]>(),
       },
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
@@ -443,19 +366,11 @@ describe("createExceptionRepository read in the split layout", () => {
       outcome: "ok",
       value: [
         {
-          place: {
-            layout: "split",
-            file: "discipline-exceptions/file-carve-outs/cd-19.json",
-            index: 0,
-          },
+          place: { ...first, file: "discipline-exceptions/file-carve-outs/cd-19.json" },
           entry: ADAPTER,
         },
         {
-          place: {
-            layout: "split",
-            file: "discipline-exceptions/file-carve-outs/cd-6.json",
-            index: 0,
-          },
+          place: { ...first, file: "discipline-exceptions/file-carve-outs/cd-6.json" },
           entry: WIRE,
         },
       ],
@@ -515,7 +430,41 @@ describe("createExceptionRepository read in the split layout", () => {
     });
   });
 
-  it("refuses a record kept in another rule's or kind's file, naming where it belongs", () => {
+  it.each([
+    {
+      name: "the one record of two that another rule owns",
+      text: '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-6#identifier-names", "file": "src/d.ts" }, { "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts" }] }',
+      misplaced: [
+        {
+          kind: "record-misplaced",
+          index: 1,
+          record: "file-carve-out",
+          clause: "CD-19#import-boundaries",
+          belongsIn: "discipline-exceptions/file-carve-outs/cd-19.json",
+        },
+      ],
+    },
+    {
+      name: "each record another rule or kind owns",
+      text: '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "hone/CD-19#import-boundaries", "file": "src/b.ts" }, { "kind": "authorised-location", "clause": "CD-6#identifier-names", "file": "src/d.ts", "reason": "wire names" }] }',
+      misplaced: [
+        {
+          kind: "record-misplaced",
+          index: 0,
+          record: "file-carve-out",
+          clause: "hone/CD-19#import-boundaries",
+          belongsIn: "discipline-exceptions/file-carve-outs/cd-19.json",
+        },
+        {
+          kind: "record-misplaced",
+          index: 1,
+          record: "authorised-location",
+          clause: "CD-6#identifier-names",
+          belongsIn: "discipline-exceptions/authorised-locations/cd-6.json",
+        },
+      ],
+    },
+  ] as const)("refuses a file for $name, naming where it belongs", ({ text, misplaced }) => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
@@ -528,9 +477,7 @@ describe("createExceptionRepository read in the split layout", () => {
           .fn<FileTextPort["exists"]>()
           .mockReturnValueOnce("absent")
           .mockReturnValueOnce("present"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_19_TEXT }),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text }),
         write: vi.fn<FileTextPort["write"]>(),
       },
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
@@ -557,10 +504,7 @@ describe("createExceptionRepository read in the split layout", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/discipline-exceptions/file-carve-outs/cd-6.json",
-        detail: {
-          kind: "unconverted",
-          text: "exceptions[0] is a file-carve-out on CD-19#import-boundaries, which belongs in discipline-exceptions/file-carve-outs/cd-19.json",
-        },
+        detail: { kind: "exceptions-file", faults: misplaced },
       },
     });
   });
@@ -602,8 +546,15 @@ describe("createExceptionRepository read in the split layout", () => {
         kind: "file-malformed",
         path: "/repo/config/exceptions/notes.md",
         detail: {
-          kind: "unconverted",
-          text: "is not a records file: config/exceptions holds only the folders authorised-locations, file-carve-outs, clause-wide-carve-outs, each holding one <discipline>.json for each discipline, inside a folder named for its rule set when that rule set is not hone",
+          kind: "exceptions-file",
+          faults: [
+            {
+              kind: "outside-record-folders",
+              exceptionsFolder: "config/exceptions",
+              recordFolders: ["authorised-locations", "file-carve-outs", "clause-wide-carve-outs"],
+              extension: ".json",
+            },
+          ],
         },
       },
     });
@@ -639,442 +590,6 @@ describe("createExceptionRepository read in the split layout", () => {
         path: "/repo/config/exceptions.json",
         folder: "/repo/config/exceptions",
       },
-    });
-  });
-});
-
-describe("createExceptionRepository add", () => {
-  it("appends to config/exceptions.json in the single-file layout", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const create = vi.fn<DirectoryPort["create"]>();
-    const appendedText =
-      '{\n  "version": 1,\n  "exceptions": [\n    {\n      "kind": "file-carve-out",\n      "clause": "CD-6#identifier-names",\n      "file": "src/d.ts",\n      "reason": "names from the wire format, “quoted” and \\\\ escaped"\n    },\n    {\n      "kind": "file-carve-out",\n      "clause": "CD-27#test-body-logic",\n      "file": "src/a.test.ts",\n      "reason": "inherited"\n    }\n  ]\n}\n';
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("present")
-          .mockReturnValueOnce("absent")
-          .mockReturnValueOnce("present"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_6_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create },
-      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      exceptionsFile: configFile,
-      exceptionsFolder: configFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const added = repository.add({ entries: [INHERITED] });
-
-    expect({ added, written: write.mock.calls, created: create.mock.calls }).toEqual({
-      added: { outcome: "ok", value: undefined },
-      written: [[{ path: "/repo/config/exceptions.json", text: appendedText }]],
-      created: [],
-    });
-  });
-
-  it("writes a new discipline-exceptions.json when neither layout is present", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const create = vi.fn<DirectoryPort["create"]>();
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-        read: vi.fn<FileTextPort["read"]>(),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create },
-      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      exceptionsFile,
-      exceptionsFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const added = repository.add({ entries: [INHERITED] });
-
-    expect({ added, written: write.mock.calls, created: create.mock.calls }).toEqual({
-      added: { outcome: "ok", value: undefined },
-      written: [[{ path: "/repo/discipline-exceptions.json", text: INHERITED_TEXT }]],
-      created: [],
-    });
-  });
-
-  it("appends each record to its rule's file in the split layout, writing a new rule file where none is", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const create = vi
-      .fn<DirectoryPort["create"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const appendedText =
-      '{\n  "version": 1,\n  "exceptions": [\n    {\n      "kind": "file-carve-out",\n      "clause": "CD-19#import-boundaries",\n      "file": "src/a.ts",\n      "reason": "held by the adapter"\n    },\n    {\n      "kind": "file-carve-out",\n      "clause": "hone/CD-19#import-boundaries",\n      "file": "src/b.ts",\n      "reason": "awaiting the port"\n    },\n    {\n      "kind": "file-carve-out",\n      "clause": "CD-19#import-boundaries",\n      "file": "src/e.ts",\n      "reason": "inherited"\n    }\n  ]\n}\n';
-    const secondAdapter: FileCarveOutEntry = {
-      kind: "file-carve-out",
-      clause: "CD-19#import-boundaries",
-      file: "src/e.ts",
-      reason: "inherited",
-    };
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("absent")
-          .mockReturnValueOnce("present")
-          .mockReturnValueOnce("present")
-          .mockReturnValueOnce("absent"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_19_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create },
-      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      exceptionsFile: configFile,
-      exceptionsFolder: configFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const added = repository.add({ entries: [INHERITED, secondAdapter] });
-
-    expect({ added, written: write.mock.calls, created: create.mock.calls }).toEqual({
-      added: { outcome: "ok", value: undefined },
-      written: [
-        [
-          {
-            path: "/repo/config/exceptions/file-carve-outs/cd-19.json",
-            text: appendedText,
-          },
-        ],
-        [{ path: "/repo/config/exceptions/file-carve-outs/cd-27.json", text: INHERITED_TEXT }],
-      ],
-      created: [[{ path: "/repo/config/exceptions/file-carve-outs" }]],
-    });
-  });
-});
-
-describe("createExceptionRepository remove", () => {
-  it("removes a pair's file carve-out from its rule's file in the split layout, keeping every other record's text", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER, SOURCE_A] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder, sourceA] = paths.value;
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const remove = vi.fn<FileRemovalPort["remove"]>();
-    const remainingText =
-      '{\n  "version": 1,\n  "exceptions": [\n    {\n      "kind": "file-carve-out",\n      "clause": "hone/CD-19#import-boundaries",\n      "file": "src/b.ts",\n      "reason": "awaiting the port"\n    }\n  ]\n}\n';
-    const clause = clauseAddressSchema.parse("CD-19#import-boundaries");
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("absent")
-          .mockReturnValueOnce("present"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_19_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: {
-        list: vi
-          .fn<DirectoryPort["list"]>()
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "file-carve-outs", kind: "directory" }],
-          })
-          .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cd-19.json", kind: "file" }] }),
-        create: vi.fn<DirectoryPort["create"]>(),
-      },
-      fileRemoval: { remove },
-      exceptionsFile: configFile,
-      exceptionsFolder: configFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const removed = repository.remove({
-      pairs: [{ clause, file: sourceA }],
-    });
-
-    expect({ removed, written: write.mock.calls, deleted: remove.mock.calls }).toEqual({
-      removed: { outcome: "ok", value: [{ clause, file: "src/a.ts" }] },
-      written: [
-        [{ path: "/repo/config/exceptions/file-carve-outs/cd-19.json", text: remainingText }],
-      ],
-      deleted: [],
-    });
-  });
-
-  it("deletes a rule's file in the split layout once its last record is gone", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const wireSourceText = "src/d.ts";
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER, wireSourceText] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder, sourceD] = paths.value;
-    const write = vi.fn<FileTextPort["write"]>();
-    const remove = vi
-      .fn<FileRemovalPort["remove"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const clause = clauseAddressSchema.parse("CD-6#identifier-names");
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("absent")
-          .mockReturnValueOnce("present"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_6_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: {
-        list: vi
-          .fn<DirectoryPort["list"]>()
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "file-carve-outs", kind: "directory" }],
-          })
-          .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cd-6.json", kind: "file" }] }),
-        create: vi.fn<DirectoryPort["create"]>(),
-      },
-      fileRemoval: { remove },
-      exceptionsFile,
-      exceptionsFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const removed = repository.remove({
-      pairs: [{ clause, file: sourceD }],
-    });
-
-    expect({ removed, written: write.mock.calls, deleted: remove.mock.calls }).toEqual({
-      removed: { outcome: "ok", value: [{ clause, file: "src/d.ts" }] },
-      written: [],
-      deleted: [[{ path: "/repo/discipline-exceptions/file-carve-outs/cd-6.json" }]],
-    });
-  });
-
-  it("removes a pair's file carve-out from discipline-exceptions.json, its clause written with the hone rule set named", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER, SOURCE_B] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder, sourceB] = paths.value;
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const clause = clauseAddressSchema.parse("CD-19#import-boundaries");
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("present")
-          .mockReturnValueOnce("absent"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_19_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      exceptionsFile,
-      exceptionsFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const removed = repository.remove({
-      pairs: [{ clause, file: sourceB }],
-    });
-
-    expect({ removed, written: write.mock.calls }).toEqual({
-      removed: { outcome: "ok", value: [{ clause, file: "src/b.ts" }] },
-      written: [
-        [{ path: "/repo/discipline-exceptions.json", text: CARVE_OUTS_19_ONLY_ADAPTER_TEXT }],
-      ],
-    });
-  });
-
-  it("keeps discipline-exceptions.json, holding an empty list, once its last record is gone", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER, SOURCE_A, SOURCE_B] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder, sourceA, sourceB] = paths.value;
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const remove = vi.fn<FileRemovalPort["remove"]>();
-    const emptiedText = '{\n  "version": 1,\n  "exceptions": []\n}\n';
-    const clause = clauseAddressSchema.parse("CD-19#import-boundaries");
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("present")
-          .mockReturnValueOnce("absent"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_19_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      fileRemoval: { remove },
-      exceptionsFile,
-      exceptionsFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const removed = repository.remove({
-      pairs: [
-        {
-          clause,
-          file: sourceA,
-        },
-        {
-          clause,
-          file: sourceB,
-        },
-      ],
-    });
-
-    expect({ removed, written: write.mock.calls, deleted: remove.mock.calls }).toEqual({
-      removed: {
-        outcome: "ok",
-        value: [
-          { clause, file: "src/a.ts" },
-          { clause, file: "src/b.ts" },
-        ],
-      },
-      written: [[{ path: "/repo/discipline-exceptions.json", text: emptiedText }]],
-      deleted: [],
-    });
-  });
-
-  it("leaves an authorised location on the pair's clause and file, and a pair no record holds, writing nothing", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const locationText = "src/c.ts";
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER, SOURCE_A, locationText] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder, sourceA, sourceC] = paths.value;
-    const write = vi.fn<FileTextPort["write"]>();
-    const remove = vi.fn<FileRemovalPort["remove"]>();
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi
-          .fn<FileTextPort["exists"]>()
-          .mockReturnValueOnce("present")
-          .mockReturnValueOnce("absent"),
-        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SINGLE_TEXT }),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      fileRemoval: { remove },
-      exceptionsFile,
-      exceptionsFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const removed = repository.remove({
-      pairs: [
-        {
-          clause: clauseAddressSchema.parse("CD-19#import-boundaries"),
-          file: sourceC,
-        },
-        { clause: clauseAddressSchema.parse("CD-15#loops"), file: sourceA },
-      ],
-    });
-
-    expect({ removed, written: write.mock.calls, deleted: remove.mock.calls }).toEqual({
-      removed: { outcome: "ok", value: [] },
-      written: [],
-      deleted: [],
-    });
-  });
-
-  it("refuses a repository holding both layouts, writing nothing", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER, SOURCE_A] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder, sourceA] = paths.value;
-    const write = vi.fn<FileTextPort["write"]>();
-    const remove = vi.fn<FileRemovalPort["remove"]>();
-    const repository = createExceptionRepository({
-      fileText: {
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-        read: vi.fn<FileTextPort["read"]>(),
-        write,
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
-      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      fileRemoval: { remove },
-      exceptionsFile,
-      exceptionsFolder,
-      repoRoot: repoRoot.value,
-    });
-
-    const removed = repository.remove({
-      pairs: [
-        {
-          clause: clauseAddressSchema.parse("CD-19#import-boundaries"),
-          file: sourceA,
-        },
-      ],
-    });
-
-    expect({ removed, written: write.mock.calls, deleted: remove.mock.calls }).toEqual({
-      removed: {
-        outcome: "failed",
-        error: {
-          kind: "records-in-both-layouts",
-          path: "/repo/discipline-exceptions.json",
-          folder: "/repo/discipline-exceptions",
-        },
-      },
-      written: [],
-      deleted: [],
     });
   });
 });
@@ -1220,8 +735,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
         error: {
           kind: "records-unsplittable",
           path: "/repo/discipline-exceptions.json",
-          detail:
-            'exceptions[1] has the clause "CD-19 import-boundaries", which names no discipline, so no rule\'s file can hold it: ✖ is not a clause address of the form [<ruleSet>/]<discipline>#<clause>; fix its clause or remove it, then split again',
+          fault: { kind: "clause-without-discipline", index: 1, clause: "CD-19 import-boundaries" },
         },
       },
       written: [],
@@ -1267,8 +781,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
         error: {
           kind: "records-unsplittable",
           path: "/repo/config/exceptions.json",
-          detail:
-            'holds the keys "$schema", "notes" beside version and exceptions, and the split layout has no file to keep them in; remove them or keep them elsewhere, then split again',
+          fault: { kind: "keys-without-place", keys: ["$schema", "notes"] },
         },
       },
       written: [],

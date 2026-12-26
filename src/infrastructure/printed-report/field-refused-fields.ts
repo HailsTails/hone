@@ -1,5 +1,6 @@
 import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import type { FieldRefusal, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
+import { CLAUSE_ADDRESS_FORM } from "../../domain/rule-set/clause-address.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
@@ -12,6 +13,8 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "recorded-reach": `is not a symptom's name, or a symptom's name and one of its checks written ${CHECK_ADDRESS_FORM}`,
   "package-name": "is not the name of one direct outside dependency",
   "outside-party": "is not a package's name, a module such as node:fs, or a scheme such as node:",
+  "clause-address": `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
+  "recorded-text": "is blank",
 };
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
