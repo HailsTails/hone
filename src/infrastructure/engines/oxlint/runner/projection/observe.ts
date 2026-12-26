@@ -12,6 +12,7 @@ import type {
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { FilesWithoutTypes } from "../../../../../domain/runner/checks-run-report.ts";
+import { mapCommittedToCurrency } from "../../../../../domain/runner/projection-currency.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
@@ -398,8 +399,11 @@ export const observeProjection = (
     path: path.join({ segments: [request.repoRoot, scope.file] }),
   });
   if (projection.outcome === "failed") return createEmptyObservation(request, "missing");
-  if (projection.value !== scope.generated.text)
-    return createEmptyObservation(request, "out-of-date");
+  const currency = mapCommittedToCurrency({
+    projected: scope.generated,
+    committed: projection.value,
+  });
+  if (currency === "out-of-date") return createEmptyObservation(request, currency);
   if (scope.files.length === 0) return createEmptyObservation(request, "current");
   return observeIncluded({ ...request, config: scope.config });
 };

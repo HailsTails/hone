@@ -8,10 +8,10 @@ import type {
   RunnerFailure,
   UnavailablePeer,
 } from "../../../../../domain/runner/runner-failure.ts";
+import type { TypeNeed } from "../../../../../domain/runner/type-need.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultPackageManifestPort } from "../../../../node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import type { TypeNeed } from "../../../protocol/plugin-settings/naming-type-filter.ts";
 import {
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,

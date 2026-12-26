@@ -80,6 +80,14 @@ describe("COMMANDS", () => {
         occurrence: "once",
         value: "<this-run|elsewhere|no-new-findings>",
       },
+      {
+        name: "--typed-checks",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<this-run|elsewhere>",
+      },
     ]);
   });
 

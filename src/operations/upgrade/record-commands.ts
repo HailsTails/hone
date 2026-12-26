@@ -162,6 +162,7 @@ export const runOverFoundTree = async (request: {
       assessment: planned.value,
       reportOutput: runSettings.reportOutput,
       measuring: request.measuring,
+      typedChecks: undefined,
     },
   });
 };

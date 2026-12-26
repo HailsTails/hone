@@ -475,6 +475,84 @@ it("fails a head count lowered below what the run answers", () => {
   ]);
 });
 
+it("holds debt of a check left to another run without comparing the findings this run lacks", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+
+  const compared = compareWithoutAllowances({
+    ...measuredInput,
+    leftElsewhere: [LOOP_STATEMENT],
+    coverage: { kind: "scoped", pairs: [], inapplicable: [] },
+    findings: [],
+    measured: [],
+    totals: [],
+  });
+
+  expect(compared.issues).toEqual([]);
+});
+
+it("doesn't compare a changed count of a check left to another run on an untouched file", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const lowered: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 1 };
+
+  const compared = compareWithoutAllowances({
+    ...measuredInput,
+    leftElsewhere: [LOOP_STATEMENT],
+    records: [{ place: { file: ledger, index: 0 }, record: lowered }],
+    changed: new Set([ledger]),
+    coverage: { kind: "scoped", pairs: [], inapplicable: [] },
+    findings: [],
+    measured: [],
+    totals: [],
+  });
+
+  expect(compared.issues).toEqual([]);
+});
+
+it("still compares the debt of a check this run judged when another check is left to another run", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const lowered: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 1 };
+
+  const compared = compareWithoutAllowances({
+    ...measuredInput,
+    leftElsewhere: ["untyped-value#assigned-any"],
+    records: [{ place: { file: ledger, index: 0 }, record: lowered }],
+    changed: new Set([order]),
+    measured: [],
+  });
+
+  expect(compared.issues).toEqual([{ check: LOOP_STATEMENT, file: order, kind: "unmeasured" }]);
+});
+
 it("refuses a missing landing count on a changed file even when the head fills it", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");

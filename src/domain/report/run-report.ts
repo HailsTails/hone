@@ -108,7 +108,16 @@ export type CarriedStandingElsewhere = {
   readonly carried: number;
 };
 
-export type AssessmentLeftElsewhere = ForfeitureElsewhere | CarriedStandingElsewhere;
+export type TypedChecksElsewhere = {
+  readonly concern: "typed-checks";
+  readonly assessedBy: "elsewhere";
+  readonly checks: readonly CheckAddress[];
+};
+
+export type AssessmentLeftElsewhere =
+  | ForfeitureElsewhere
+  | CarriedStandingElsewhere
+  | TypedChecksElsewhere;
 
 export type ForfeitureAtLaterChange = {
   readonly concern: "forfeiture";

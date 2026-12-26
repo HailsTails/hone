@@ -289,7 +289,7 @@ const runCheck = (request: {
       }),
     },
     requested: { kind: "given", base: { kind: "none" } },
-    arguments: { reportOutput: undefined, forfeiture: undefined },
+    arguments: { reportOutput: undefined, forfeiture: undefined, typedChecks: undefined },
   });
 };
 
