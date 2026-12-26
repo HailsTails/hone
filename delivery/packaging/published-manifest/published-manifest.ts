@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Result } from "../../../src/domain/result.ts";
 import type { ToolIdentity } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { PeerKind } from "../../../src/domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 
 export type ManifestFailure = { readonly kind: "manifest-invalid"; readonly detail: string };
 
@@ -78,13 +78,13 @@ const repositoryLinksOf = (request: { readonly repository: string }): Repository
 const manifestText = (request: { readonly manifest: object }): string =>
   `${JSON.stringify(request.manifest, null, 2)}\n`;
 
-const sectionsOf = <Sections>(request: {
+const readSections = <Sections>(request: {
   readonly developmentManifest: string;
   readonly schema: z.ZodType<Sections>;
 }): Result<Sections, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.developmentManifest });
+  const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "manifest-invalid", detail: parsed.error } };
+    return { outcome: "failed", error: { kind: "manifest-invalid", detail: parsed.error.text } };
   }
   const sections = request.schema.safeParse(parsed.value);
   return sections.success
@@ -95,7 +95,7 @@ const sectionsOf = <Sections>(request: {
 export const peerNamesOf = (request: {
   readonly developmentManifest: string;
 }): Result<readonly string[], ManifestFailure> => {
-  const peers = sectionsOf({
+  const peers = readSections({
     developmentManifest: request.developmentManifest,
     schema: peerSectionsSchema,
   });
@@ -107,7 +107,7 @@ export const peerNamesOf = (request: {
 export const peerKindsOf = (request: {
   readonly developmentManifest: string;
 }): Result<Readonly<Record<string, PeerKind>>, ManifestFailure> => {
-  const peers = sectionsOf({
+  const peers = readSections({
     developmentManifest: request.developmentManifest,
     schema: peerKindSectionsSchema,
   });
@@ -131,7 +131,7 @@ export type DependencyRanges = Readonly<Record<string, string>>;
 export const mapManifestToDependencyPins = (request: {
   readonly developmentManifest: string;
 }): Result<DependencyPins, ManifestFailure> => {
-  const sections = sectionsOf({
+  const sections = readSections({
     developmentManifest: request.developmentManifest,
     schema: dependencySectionsSchema,
   });
@@ -148,7 +148,7 @@ export const mapPinsToPublishedRanges = (request: {
 export const packageVersionOf = (request: {
   readonly developmentManifest: string;
 }): Result<string, ManifestFailure> => {
-  const sections = sectionsOf({
+  const sections = readSections({
     developmentManifest: request.developmentManifest,
     schema: versionSectionSchema,
   });
@@ -166,7 +166,7 @@ export const publishManifestOf = (request: {
   readonly typed: readonly TypedExport[];
   readonly nodeRange: string;
 }): Result<string, ManifestFailure> => {
-  const published = sectionsOf({
+  const published = readSections({
     developmentManifest: request.developmentManifest,
     schema: publishedSectionsSchema,
   });
@@ -187,7 +187,7 @@ export const publishManifestOf = (request: {
         publishConfig: PUBLIC_ACCESS,
         type: "module",
         bin: { [request.identity.command]: request.command },
-        exports: Object.fromEntries([
+        exports: Object.fromEntries<string | TypedExportConditions>([
           bareExportEntry({ path: MANIFEST_EXPORT }),
           ...request.typed.map((typed) => typedExportEntry({ typed })),
           ...request.exported.map(moduleExportEntry),

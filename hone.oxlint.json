@@ -48,12 +48,6 @@
       }
     },
     {
-      "files": ["./delivery/packaging/published-manifest/published-manifest.ts"],
-      "rules": {
-        "typescript/no-unsafe-assignment": "off"
-      }
-    },
-    {
       "files": ["./delivery/release/release-version.test.ts"],
       "rules": {
         "typescript/no-unsafe-assignment": "off"
