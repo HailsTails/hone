@@ -795,6 +795,8 @@ const CONFIG_ABSENT: RunLoadFailure = {
 
 const CONFIG_ABSENT_LINE = expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u);
 
+const RECOUNTED_LINE = /^claimed-type recounted src\/a\.ts\b[^\n]*\b3\b[^\n]*\b1\b[^\n]*\n$/u;
+
 const ARGUMENTS_INVALID_LINE = expect.stringMatching(
   /^load failure: arguments-invalid --repo\b[^\n]*\n$/u,
 );
@@ -1678,7 +1680,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type recounted src/a.ts: from 3 to 1 finding\n" }]],
+      writes: [[{ text: expect.stringMatching(RECOUNTED_LINE) }]],
       exits: [[{ code: 0 }]],
       written: [
         [
@@ -1701,7 +1703,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
-    const printed = expect.stringMatching(/^\S+ recounted src\/a\.ts\b.*\b2\b.*\n\S+ in src\/a\.ts\b/u);
+    const printed = expect.stringMatching(
+      /^\S+ recounted src\/a\.ts\b.*\b2\b.*\n\S+ in src\/a\.ts\b/u,
+    );
     const debt: PlacedRecord = {
       place: { file: debtFile, index: 0 },
       record: {
@@ -1974,7 +1978,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type recounted src/a.ts: from 3 to 1 finding\n" }]],
+      writes: [[{ text: expect.stringMatching(RECOUNTED_LINE) }]],
       exits: [[{ code: 0 }]],
       written: [
         [
