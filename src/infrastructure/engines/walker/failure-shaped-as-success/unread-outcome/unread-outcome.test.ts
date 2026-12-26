@@ -268,6 +268,18 @@ describe("an outcome nobody reads", () => {
       hits: [],
     },
     {
+      name: "an array handed back and an array of new outcomes",
+      edition: OUTCOME_LIST_EDITION,
+      source: `${SAVED}declare const held: Saved[];\nheld.reverse();\nheld.map(() => save());`,
+      hits: [
+        {
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "held.map(() => save())",
+        },
+      ],
+    },
+    {
       name: "a tuple whose individual slots have no outcome union",
       edition: OUTCOME_LIST_EDITION,
       source: 'declare const read: () => [{ state: "ok" }, { state: "failed" }];\nread();',

@@ -138,17 +138,26 @@ const listConstraints = (
   );
 };
 
-const mapSignatureToMember = (request: SignatureRequest): "member" | "other" => {
-  const { syntaxApi, checker, signature } = request;
+const mapSignatureToCollectionValue = (
+  request: SignatureRequest & { readonly outcome: Exclude<ReturnedOutcome, "other"> },
+): "held" | "other" => {
+  const { syntaxApi, checker, signature, outcome } = request;
   const { TypeParameter, Undefined } = syntaxApi.TypeFlags;
   const own: readonly Type[] = signature.typeParameters ?? [];
   const returned = checker.getReturnTypeOfSignature(signature);
-  return (returned.isUnion() ? returned.types : [returned]).every((part) =>
+  const parts = returned.isUnion() ? returned.types : [returned];
+  const members =
+    outcome === "outcome-list"
+      ? parts.flatMap((part) =>
+          isArrayOrTuple(checker, part) ? checker.getTypeArguments(part) : [part],
+        )
+      : parts;
+  return members.every((part) =>
     (own.includes(part) ? listConstraints({ syntaxApi, checker, parameter: part }) : [part]).some(
       ({ flags }) => (flags & (TypeParameter | Undefined)) !== 0,
     ),
   )
-    ? "member"
+    ? "held"
     : "other";
 };
 
@@ -171,11 +180,11 @@ const mapCallToOutcome = (request: {
   const declaredBy = program.isSourceFileDefaultLibrary(declaration.getSourceFile())
     ? "typescript"
     : "repository";
-  const isTakenFromCollection =
+  const isHeldCollectionValue =
     type === returned &&
     declaredBy === "typescript" &&
-    mapSignatureToMember({ syntaxApi, checker, signature }) === "member";
-  return isTakenFromCollection ||
+    mapSignatureToCollectionValue({ syntaxApi, checker, signature, outcome }) === "held";
+  return isHeldCollectionValue ||
     mapSignatureToHandedBack({ syntaxApi, checker, signature, declaration, declaredBy }) ===
       "handed-back"
     ? "other"
