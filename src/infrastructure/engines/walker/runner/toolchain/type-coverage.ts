@@ -47,10 +47,14 @@ const createTsconfigProgram = (request: ProgramRequest): Result<TypeProgram, Fil
       error: {
         reason: "tsconfig-invalid",
         tsconfig,
-        detail:
+        refusal:
           refusal === undefined
-            ? "TypeScript could not read it"
-            : syntaxApi.flattenDiagnosticMessageText(refusal.messageText, " "),
+            ? { kind: "tsconfig-unparsed" }
+            : {
+                kind: "parser-text",
+                parser: "typescript",
+                text: syntaxApi.flattenDiagnosticMessageText(refusal.messageText, " "),
+              },
         files: files.length,
       },
     };
@@ -89,7 +93,11 @@ const createRepositoryProgram = (
       outcome: "failed",
       error: {
         reason: "program-failed",
-        detail: `${request.tsconfig}: ${failureDetailOf({ thrown })}`,
+        stop: {
+          kind: "typescript-threw",
+          tsconfig: request.tsconfig,
+          thrown: { kind: "parser-text", parser: "typescript", text: failureDetailOf({ thrown }) },
+        },
         files: request.files.length,
       },
     };

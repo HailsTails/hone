@@ -80,7 +80,10 @@ describe("createBoundObservations", () => {
     const requested = { files: [], bindings: [{ ...BINDING, ruleSet, edition: edition.value }] };
     const stopped: FilesWithoutTypes = {
       reason: "program-failed",
-      detail: "out of memory",
+      stop: {
+        kind: "oxlint-said",
+        said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+      },
       files: 2,
     };
     const loose: FilesWithoutTypes = {

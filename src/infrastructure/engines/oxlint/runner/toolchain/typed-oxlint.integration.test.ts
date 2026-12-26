@@ -131,7 +131,11 @@ describe("loadTypedOxlint, under real Oxlint and tsgolint", () => {
           {
             reason: "tsconfig-invalid",
             tsconfig: "app/tsconfig.json",
-            detail: expect.stringContaining("baseUrl"),
+            refusal: {
+              kind: "parser-text",
+              parser: "oxlint",
+              text: expect.stringContaining("baseUrl"),
+            },
             files: 1,
           },
         ],

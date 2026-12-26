@@ -262,7 +262,7 @@ describe("createUnmeasuredLine, for files whose types were not read", () => {
         engine: { name: "oxlint" },
         reason: "tsconfig-invalid",
         tsconfig: tsconfig.value,
-        detail: "Option baseUrl is removed",
+        refusal: { kind: "parser-text", parser: "oxlint", text: "Option baseUrl is removed" },
         files: 3,
       },
     });
@@ -306,7 +306,10 @@ describe("createUnmeasuredLine, for files whose types were not read", () => {
         kind: "types-not-read",
         engine: { name: "oxlint" },
         reason: "program-failed",
-        detail: "out of memory",
+        stop: {
+          kind: "oxlint-said",
+          said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+        },
         files: 1,
       },
     });
