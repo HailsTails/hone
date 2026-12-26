@@ -1,9 +1,13 @@
 import type {
   DirectoryEntry,
+  DirectoryFailure,
   DirectoryPort,
 } from "../../src/application/ports/file-system/directory-port.ts";
-import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
-import type { PathPort } from "../../src/application/ports/host/path-port.ts";
+import type {
+  DirectoryTreeListFailure,
+  DirectoryTreePort,
+} from "../../src/application/ports/file-system/directory-tree-port.ts";
+import type { PathPort, UnresolvablePath } from "../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
@@ -16,6 +20,11 @@ export type SourceTree = {
   readonly directoryTree: Pick<DirectoryTreePort, "list">;
   readonly path: Pick<PathPort, "join" | "resolve">;
 };
+
+export type SourceFilesFailure =
+  | { readonly kind: "root-unlisted"; readonly failure: DirectoryFailure }
+  | { readonly kind: "folder-unresolved"; readonly failure: UnresolvablePath }
+  | { readonly kind: "folder-unlisted"; readonly failure: DirectoryTreeListFailure };
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx)$/;
 
@@ -30,16 +39,16 @@ const PROJECTED_FILES: readonly string[] = [
 
 const listFolderFiles = (
   request: SourceTree & { readonly folder: string },
-): Result<readonly string[], string> => {
+): Result<readonly string[], SourceFilesFailure> => {
   const folder = request.path.resolve({
     path: request.path.join({ segments: [request.repoRoot, request.folder] }),
   });
   if (folder.outcome === "failed") {
-    return { outcome: "failed", error: `${folder.error.path}: ${folder.error.kind}` };
+    return { outcome: "failed", error: { kind: "folder-unresolved", failure: folder.error } };
   }
   const entries = request.directoryTree.list({ path: folder.value });
   return entries.outcome === "failed"
-    ? { outcome: "failed", error: `${entries.error.path}: ${entries.error.detail}` }
+    ? { outcome: "failed", error: { kind: "folder-unlisted", failure: entries.error } }
     : {
         outcome: "ok",
         value: entries.value.flatMap(({ kind, path }) =>
@@ -50,15 +59,17 @@ const listFolderFiles = (
 
 const listEntryFiles = (
   request: SourceTree & { readonly entry: DirectoryEntry },
-): Result<readonly string[], string> =>
+): Result<readonly string[], SourceFilesFailure> =>
   request.entry.kind === "file"
     ? { outcome: "ok", value: [request.entry.name] }
     : listFolderFiles({ ...request, folder: request.entry.name });
 
-export const listSourceFiles = (request: SourceTree): Result<readonly string[], string> => {
+export const listSourceFiles = (
+  request: SourceTree,
+): Result<readonly string[], SourceFilesFailure> => {
   const root = request.directory.list({ path: request.repoRoot });
   if (root.outcome === "failed") {
-    return { outcome: "failed", error: `${root.error.path}: ${root.error.detail}` };
+    return { outcome: "failed", error: { kind: "root-unlisted", failure: root.error } };
   }
   const files = gatheredOutcomes({
     outcomes: root.value
