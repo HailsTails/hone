@@ -53,7 +53,7 @@ describe("createCachedRuleSetFiles", () => {
         error: {
           kind: "rule-set-invalid",
           path: "/repo/team-rules",
-          fault: { kind: "unconverted", text: "unreadable" },
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
         },
       });
     const files = createCachedRuleSetFiles({
@@ -80,7 +80,7 @@ describe("createCachedRuleSetFiles", () => {
         error: {
           kind: "rule-set-invalid",
           path: "/repo/team-rules",
-          fault: { kind: "unconverted", text: "unreadable" },
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
         },
       },
     ]);
@@ -102,7 +102,7 @@ describe("createCachedRuleSetFiles", () => {
         error: {
           kind: "rule-set-invalid",
           path: "/install/eslint",
-          fault: { kind: "unconverted", text: "unreadable" },
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
         },
       });
     const files = createCachedRuleSetFiles({
@@ -143,7 +143,7 @@ describe("createCachedRuleSetFiles", () => {
         error: {
           kind: "rule-set-invalid",
           path: "/install/eslint",
-          fault: { kind: "unconverted", text: "unreadable" },
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
         },
       },
     ]);

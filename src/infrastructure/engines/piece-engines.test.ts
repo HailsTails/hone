@@ -170,7 +170,14 @@ describe("createEngineBindingsRepository", () => {
       error: {
         kind: "file-malformed",
         path: CLOCK_WALKER,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: {
+          kind: "piece-declaration-refused",
+          check: "date-used-directly#clock-sources",
+          fields: [
+            { kind: "field-refused", path: ["anchor"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["settings"], refusal: { kind: "missing" } },
+          ],
+        },
       },
     });
   });

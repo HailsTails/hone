@@ -35,6 +35,20 @@ describe("mapMalformedDetailToText", () => {
     },
     {
       detail: {
+        kind: "piece-declaration-refused",
+        check: "ambient-randomness#direct-call",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["checkSettings", "edition"],
+            refusal: { kind: "setting-reserved-for-editions" },
+          },
+        ],
+      },
+      carried: /\bambient-randomness#direct-call\b[^\n]*✖ checkSettings\.edition\b/u,
+    },
+    {
+      detail: {
         kind: "examples-shared-without-form",
         check: "rebinding#test-body",
         owner: "branch-in-a-test#test-body",

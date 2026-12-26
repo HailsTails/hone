@@ -6,6 +6,7 @@ import {
   type FieldRefused,
   TEXT_FORMS,
 } from "../../../../domain/report/field-refused.ts";
+import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 
 describe("fieldRefusedSchema", () => {
@@ -19,6 +20,14 @@ describe("fieldRefusedSchema", () => {
     { kind: "fits-no-form" },
     { kind: "key-not-allowed" },
     { kind: "key-renamed", to: "answers" },
+    { kind: "entry-out-of-order", previous: "10" },
+    { kind: "default-not-a-choice" },
+    { kind: "setting-reserved-for-editions" },
+    { kind: "setting-held-by-implementation" },
+    { kind: "value-repeated", first: 4 },
+    { kind: "differs-from-folder", folder: "naming" },
+    { kind: "clause-undeclared", discipline: "naming" },
+    { kind: "case-edition-undeclared", edition: "3", sourceCase: "flags-a-cast" },
   ])("reads a field refused as $kind back with its data", (refusal) => {
     const field: FieldRefused = { kind: "field-refused", path: ["clauses", 0], refusal };
 
@@ -32,6 +41,18 @@ describe("fieldRefusedSchema", () => {
       kind: "field-refused",
       path: ["clauses", 0],
       refusal: { kind: "wrong-type", type },
+    };
+
+    const parsed = fieldRefusedSchema.safeParse(field);
+
+    expect(parsed).toEqual({ success: true, data: field });
+  });
+
+  it.each(JSON_KINDS)("reads back a choice that must be of the default's kind, %s", (expected) => {
+    const field: FieldRefused = {
+      kind: "field-refused",
+      path: ["checkSettings", "mode", "choices", 1],
+      refusal: { kind: "kind-unlike-default", expected },
     };
 
     const parsed = fieldRefusedSchema.safeParse(field);

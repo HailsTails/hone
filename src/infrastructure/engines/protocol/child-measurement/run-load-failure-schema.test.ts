@@ -69,6 +69,18 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     { kind: "checks-unrun", checks: ["rebinding#test-body", "loop-keyword#loops"] },
     { kind: "form-check-unregistered", form: "a-let", check: "rebinding#test-body" },
     {
+      kind: "piece-declaration-refused",
+      check: "ambient-randomness#direct-call",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["checkSettings", "edition"],
+          refusal: { kind: "setting-reserved-for-editions" },
+        },
+      ],
+    },
+    { kind: "team-module-shared" },
+    {
       kind: "examples-shared-without-form",
       check: "rebinding#test-body",
       owner: "branch-in-a-test#test-body",

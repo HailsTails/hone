@@ -104,9 +104,14 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/names.json",
-        fault: { kind: "unconverted", text: "two clauses share an id" },
+        fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
       },
-      fields: ["rule-set-invalid", "/repo/acme/names.json", "two clauses share an id"],
+      fields: [
+        "rule-set-invalid",
+        "/repo/acme/names.json",
+        "/elsewhere/names.json",
+        expect.any(String),
+      ],
     },
     {
       name: "unsupported-version",

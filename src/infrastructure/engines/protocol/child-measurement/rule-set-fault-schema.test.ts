@@ -4,7 +4,6 @@ import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 
 describe("ruleSetFaultSchema", () => {
   it.each([
-    { kind: "unconverted", text: "two clauses share an id" },
     {
       kind: "clause-cases-refused",
       faults: [
@@ -13,6 +12,16 @@ describe("ruleSetFaultSchema", () => {
           kind: "case-layers-refused",
           sourceCase: "two-cores",
           fault: { kind: "layer-named-twice", layer: "core" },
+        },
+      ],
+    },
+    {
+      kind: "fields-refused",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["clauses", 0, "editions", 1],
+          refusal: { kind: "entry-out-of-order", previous: "2" },
         },
       ],
     },

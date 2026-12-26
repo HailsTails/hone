@@ -43,6 +43,18 @@ describe("pieceFaultSchema", () => {
     },
     { kind: "root-not-absolute" },
     { kind: "on-another-root" },
+    {
+      kind: "piece-declaration-refused",
+      check: "ambient-randomness#direct-call",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["checkSettings", "edition"],
+          refusal: { kind: "setting-reserved-for-editions" },
+        },
+      ],
+    },
+    { kind: "implementation-held-elsewhere" },
     { kind: "namespace-reserved", namespace: "hone" },
     { kind: "namespace-held-by-hone", namespace: "hone-x", ruleSet: "acme", prefix: "acme-" },
     { kind: "namespace-not-owned", namespace: "loops", ruleSet: "acme", prefix: "acme-" },
