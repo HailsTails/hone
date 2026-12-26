@@ -51,10 +51,7 @@ describe("createHoneDependenciesPort write", () => {
         outcome: "failed",
         error: {
           kind: "hone-dependencies-uninstalled",
-          command: {
-            kind: "unlaunched",
-            detail: expect.stringMatching(/\bnpm_execpath\b.*\bcorepack pnpm run\b/u),
-          },
+          command: { kind: "pnpm-unnamed", variable: "npm_execpath" },
         },
       },
       runs: [],
