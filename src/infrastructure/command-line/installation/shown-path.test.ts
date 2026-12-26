@@ -5,7 +5,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
-import { mapFailureToShown, shownPathOf } from "./shown-path.ts";
+import { mapFailureToShown, mapRunLoadFailureToShown, shownPathOf } from "./shown-path.ts";
 
 const WINDOWS = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\work" });
 
@@ -453,5 +453,166 @@ describe("mapFailureToShown", () => {
     });
 
     expect(shownFailure).toEqual(failure);
+  });
+});
+
+describe("mapRunLoadFailureToShown", () => {
+  it.each([
+    {
+      failure: {
+        context: "shared",
+        failure: { kind: "rule-set-not-upgraded", path: "C:\\work\\my repo\\team\\rules" },
+      },
+      shown: { context: "shared", failure: { kind: "rule-set-not-upgraded", path: "team/rules" } },
+    },
+    {
+      failure: {
+        context: "shared",
+        failure: {
+          kind: "item-facts-in-page",
+          path: "C:\\work\\my repo\\team\\rules\\one-owner.md",
+        },
+      },
+      shown: {
+        context: "shared",
+        failure: { kind: "item-facts-in-page", path: "team/rules/one-owner.md" },
+      },
+    },
+    {
+      failure: {
+        context: "shared",
+        failure: {
+          kind: "rule-set-half-upgraded",
+          path: "C:\\work\\my repo\\team\\rules",
+          files: ["rules/TM-1/README.md"],
+        },
+      },
+      shown: {
+        context: "shared",
+        failure: {
+          kind: "rule-set-half-upgraded",
+          path: "team/rules",
+          files: ["rules/TM-1/README.md"],
+        },
+      },
+    },
+    {
+      failure: {
+        context: "shared",
+        failure: {
+          kind: "upgrade-needed",
+          path: "C:\\work\\my repo\\hone.config.json",
+          outdated: "layers-object-form",
+        },
+      },
+      shown: {
+        context: "shared",
+        failure: {
+          kind: "upgrade-needed",
+          path: "hone.config.json",
+          outdated: "layers-object-form",
+        },
+      },
+    },
+    {
+      failure: {
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "C:\\work\\my repo\\rules\\catalogue.json",
+          reason: { reason: "absent" },
+        },
+      },
+      shown: {
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "rules/catalogue.json",
+          reason: { reason: "absent" },
+        },
+      },
+    },
+    {
+      failure: {
+        context: "shared",
+        failure: { kind: "config-absent", repo: "C:\\work\\my repo" },
+      },
+      shown: {
+        context: "shared",
+        failure: { kind: "config-absent", repo: "C:\\work\\my repo" },
+      },
+    },
+    {
+      failure: {
+        context: "engines",
+        failure: { kind: "engine-missing", engine: "oxlint" },
+      },
+      shown: {
+        context: "engines",
+        failure: { kind: "engine-missing", engine: "oxlint" },
+      },
+    },
+  ] as const)(
+    "shows the paths of a $failure.context $failure.failure.kind failure",
+    ({ failure, shown }) => {
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+
+      const shownFailure = mapRunLoadFailureToShown({
+        failure,
+        path: WINDOWS,
+        repoRoot: repoRoot.value,
+        link: UNLINKED,
+      });
+
+      expect(shownFailure).toEqual(shown);
+    },
+  );
+
+  it("shows the paths every failure of an engine's run names", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const shownFailure = mapRunLoadFailureToShown({
+      failure: {
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "eslint",
+          failures: [
+            {
+              kind: "pieces-on-old-entry",
+              pieceRoots: ["C:\\work\\my repo\\team\\pieces\\loops"],
+            },
+            {
+              kind: "toolchain-shadowed",
+              packageName: "eslint",
+              location: "C:\\work\\my repo\\node_modules\\eslint",
+              installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
+            },
+          ],
+        },
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      context: "engines",
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [
+          { kind: "pieces-on-old-entry", pieceRoots: ["team/pieces/loops"] },
+          {
+            kind: "toolchain-shadowed",
+            packageName: "eslint",
+            location: "node_modules/eslint",
+            installRoot: "node_modules/@hailstails/hone",
+          },
+        ],
+      },
+    });
   });
 });

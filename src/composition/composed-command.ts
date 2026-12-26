@@ -14,6 +14,11 @@ import {
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { installedVersionOf } from "../infrastructure/command-line/installation/installed-version.ts";
 import {
+  mapFailureToShown,
+  mapRunLoadFailureToShown,
+  type ShownRequest,
+} from "../infrastructure/command-line/installation/shown-path.ts";
+import {
   type CommandOutcome,
   loadFailureOutcome,
   versionCommandOutcome,
@@ -21,6 +26,7 @@ import {
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { upgradeFailureOutcomeOf } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
+import { createShownRequest } from "./shown-command-paths.ts";
 import type { ToolInput, ToolInvocation } from "./tool-ports.ts";
 
 export type CommandFailure =
@@ -87,6 +93,23 @@ export const createCommandRunFailure = (request: {
   error: { failed: "run", ...request },
 });
 
+const mapCommandFailureToShown = (
+  request: ShownRequest & { readonly failure: CommandFailure },
+): CommandFailure => {
+  const { failure } = request;
+  switch (failure.failed) {
+    case "load":
+      return { ...failure, failure: mapFailureToShown({ ...request, failure: failure.failure }) };
+    case "run":
+      return {
+        ...failure,
+        failure: mapRunLoadFailureToShown({ ...request, failure: failure.failure }),
+      };
+    case "upgrade":
+      return failure;
+  }
+};
+
 const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
   const { path, failure } = request;
   switch (failure.failed) {
@@ -110,7 +133,11 @@ const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
 };
 
 export const commandOf =
-  <Parsed, Produced, Ports extends { readonly path: PathPort }>(request: {
+  <
+    Parsed extends { readonly repo: string },
+    Produced,
+    Ports extends { readonly path: PathPort; readonly fileText: FileTextPort },
+  >(request: {
     readonly tool: ToolCommand<Parsed, Produced, Ports>;
     readonly ports: Ports;
   }): CommandHandler =>
@@ -129,7 +156,19 @@ export const commandOf =
       process: command.process,
       outcome:
         ran.outcome === "failed"
-          ? mapFailureToOutcome({ path: ports.path, failure: ran.error, command })
+          ? mapFailureToOutcome({
+              path: ports.path,
+              failure: mapCommandFailureToShown({
+                ...createShownRequest({
+                  path: ports.path,
+                  fileText: ports.fileText,
+                  repo: parsed.value.repo,
+                  moduleUrl: command.moduleUrl,
+                }),
+                failure: ran.error,
+              }),
+              command,
+            })
           : tool.print({ command, ports, parsed: parsed.value, produced: ran.value }),
     });
   };

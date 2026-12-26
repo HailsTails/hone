@@ -143,7 +143,7 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
       writes: [
         [
           {
-            text: "load failure: catalogue-not-read /install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone\n",
+            text: "load failure: catalogue-not-read ../../install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone\n",
           },
         ],
       ],

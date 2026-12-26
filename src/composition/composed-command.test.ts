@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PathPort } from "../application/ports/host/path-port.ts";
+import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   commandOf,
   loadFailed,
@@ -14,14 +15,18 @@ import {
   type ToolCommand,
 } from "./composed-command.ts";
 
-const PATH: PathPort = {
-  join: vi.fn(),
-  joinRepository: vi.fn(),
-  relative: vi.fn(),
-  directoryOf: vi.fn(),
-  repositoryDirectoryOf: vi.fn(),
-  resolve: vi.fn(),
-  fromFileUrl: vi.fn(),
+const PARSED = { repo: "/repo" };
+
+const PORTS = {
+  path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+  fileText: {
+    read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unreadable", path: "package.json", detail: "no such file" },
+    }),
+    exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+    write: vi.fn<FileTextPort["write"]>(),
+  },
 };
 
 const NO_REPO: LoadFailure = { kind: "arguments-invalid", detail: "--repo is required" };
@@ -65,19 +70,19 @@ describe("commandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
-    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
       parse: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
-        .mockReturnValue({ outcome: "ok", value: "shop" }),
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
       run: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>()
         .mockResolvedValue({ outcome: "ok", value: "ran shop" }),
       print: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>()
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>()
         .mockReturnValue({ code: 0, text: "ran shop\n" }),
     };
 
-    const handler = commandOf({ tool, ports: { path: PATH } });
+    const handler = commandOf({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -95,15 +100,15 @@ describe("commandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
-    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
       parse: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
         .mockReturnValue({ outcome: "failed", error: NO_REPO }),
-      run: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>(),
-      print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
+      run: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>(),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: { path: PATH } });
+    const handler = commandOf({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -126,17 +131,17 @@ describe("commandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
-    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
       parse: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
-        .mockReturnValue({ outcome: "ok", value: "shop" }),
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
       run: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>()
         .mockResolvedValue(loadFailed({ failure: NO_REPO })),
-      print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: { path: PATH } });
+    const handler = commandOf({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -163,17 +168,17 @@ describe("commandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
-    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
       parse: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
-        .mockReturnValue({ outcome: "ok", value: "shop" }),
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
       run: vi
-        .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>()
         .mockResolvedValue(createCommandRunFailure({ failure })),
-      print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: { path: PATH } });
+    const handler = commandOf({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -186,6 +191,99 @@ describe("commandOf", () => {
         [
           {
             text: expected.text,
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+  });
+
+  it("prints a load failure's path from the repository the command was given", async () => {
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
+      parse: vi
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
+      run: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>().mockResolvedValue(
+        loadFailed({
+          failure: { kind: "rule-set-not-upgraded", path: "/repo/rules/acme/rule-set.json" },
+        }),
+      ),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
+    };
+
+    const handler = commandOf({ tool, ports: PORTS });
+
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
+    const output = {
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    };
+
+    expect(output).toEqual({
+      writes: [
+        [
+          {
+            text: loadFailureOutcome({
+              failure: { kind: "rule-set-not-upgraded", path: "rules/acme/rule-set.json" },
+            }).text,
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+  });
+
+  it("prints a run failure's path from the repository the command was given", async () => {
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
+      parse: vi
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
+      run: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>().mockResolvedValue(
+        createCommandRunFailure({
+          failure: {
+            context: "shared",
+            failure: {
+              kind: "file-unreadable",
+              path: "/repo/hone.config.json",
+              detail: "denied",
+            },
+          },
+        }),
+      ),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
+    };
+
+    const handler = commandOf({ tool, ports: PORTS });
+
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
+    const output = {
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    };
+
+    expect(output).toEqual({
+      writes: [
+        [
+          {
+            text: mapRunLoadFailureToOutcome({
+              failure: {
+                context: "shared",
+                failure: { kind: "file-unreadable", path: "hone.config.json", detail: "denied" },
+              },
+              upgradeCommand: undefined,
+            }).text,
           },
         ],
       ],

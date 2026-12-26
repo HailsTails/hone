@@ -54,7 +54,6 @@ import {
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
-import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {
@@ -84,7 +83,6 @@ import {
   createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
-import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
   repoRootOf as resolvedRepoRootOf,
@@ -197,7 +195,7 @@ export const SPLIT_RECORDS: ToolCommand<
   Pick<ToolPorts, "path" | "fileText" | "exceptionRepositoryOf">
 > = {
   parse: parseSplitRecordsArguments,
-  run: ({ command, ports, parsed }) => {
+  run: ({ ports, parsed }) => {
     const { path, fileText } = ports;
     const repoRoot = repoRootOf({ path, fileText, repo: parsed.repo });
     if (repoRoot.outcome === "failed") {
@@ -205,17 +203,7 @@ export const SPLIT_RECORDS: ToolCommand<
     }
     return Promise.resolve(
       loadResultOf({
-        result: withShownPaths({
-          path,
-          fileText,
-          repoRoot: repoRoot.value,
-          installRoot: mapEntryToInstallRoot({
-            path,
-            moduleUrl: command.moduleUrl,
-            entry: "command",
-          }),
-          run: ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout(),
-        }),
+        result: ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout(),
       }),
     );
   },
@@ -234,10 +222,10 @@ export const VERSION_TWO_NEEDED: ToolCommand<
     if (repoRoot.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: repoRoot.error }));
     }
-    const versionOnePresent =
-      ports.fileText.exists({
-        path: ports.path.join({ segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME] }),
-      }) === "present";
+    const versionOneFile = ports.path.join({
+      segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME],
+    });
+    const versionOnePresent = ports.fileText.exists({ path: versionOneFile }) === "present";
     return Promise.resolve(
       createCommandRunFailure({
         failure: versionOnePresent
@@ -245,7 +233,7 @@ export const VERSION_TWO_NEEDED: ToolCommand<
               context: "shared",
               failure: {
                 kind: "upgrade-needed",
-                path: VERSION_ONE_SETTINGS_FILE_NAME,
+                path: versionOneFile,
                 outdated: "version-one-file",
               },
             }
