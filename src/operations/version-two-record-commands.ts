@@ -23,6 +23,10 @@ import {
   type RecordCommandFailure,
   recordDebt,
 } from "../application/records/record-commands.ts";
+import {
+  mapAssessmentToRecording,
+  mapReportToHeldTotals,
+} from "../application/records/recording-assessment.ts";
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
 import {
@@ -41,7 +45,7 @@ import {
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
-import type { RecountedDebt, UnraisedDebt } from "../domain/records/debt/recounted-debt.ts";
+import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunReportSections } from "../domain/report/run-report.ts";
@@ -64,7 +68,6 @@ export type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
-  readonly unraised: readonly UnraisedDebt[];
   readonly increased: readonly IncreasedTotal[];
   readonly base: ResolvedBase;
 };
@@ -149,7 +152,11 @@ export const runVersionTwoRecordDebt = async (
     stages: request.stages,
     projectCommand: request.projectCommand,
     inputs: inputs.value,
-    plan: { assessment: planned.value, reportOutput: configured.reportOutput, measuring: "always" },
+    plan: {
+      assessment: mapAssessmentToRecording(planned.value),
+      reportOutput: configured.reportOutput,
+      measuring: "always",
+    },
   });
   if (run.outcome === "failed") {
     return run;
@@ -168,8 +175,7 @@ export const runVersionTwoRecordDebt = async (
         runs,
         engines,
         touched,
-        totals: report.judged === "counted-debt" ? report.checkTotals : [],
-        baselined: report.judged === "counted-debt" ? report.baselined : [],
+        totals: mapReportToHeldTotals({ report, assessment: planned.value }),
         moved,
         records,
         leave: request.leave,
@@ -261,7 +267,6 @@ export const runVersionTwoPruneDebt = async (
       },
       report: run.value.report,
       touched: run.value.touched,
-      baselined: run.value.report.judged === "counted-debt" ? run.value.report.baselined : [],
     }),
   });
   if (pruned.outcome === "failed") {

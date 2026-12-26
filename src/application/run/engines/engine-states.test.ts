@@ -344,6 +344,7 @@ const createEslintRun = (
 ): RunMeasurement => ({
   mechanism: ESLINT,
   generatedReaders: [],
+  inapplicable: [],
   ...request,
 });
 
@@ -699,6 +700,37 @@ describe("createRunMeasurements", () => {
     });
   });
 
+  it("carries the pairs the run says its checks do not apply to", () => {
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const inapplicable = [{ check: CAST, file: source.value, ruleSet: "hone" } as const];
+
+    const measurements = createRunMeasurements({
+      runs: [
+        {
+          ...WALKER_RUN,
+          coverage: { kind: "scoped", candidateFiles: [source.value], inapplicable },
+        },
+      ],
+      selected: [{ address: CAST, engine: AUDIT }],
+      tracked: [source.value],
+      excluded: [],
+      fixtures: [],
+      generated: [],
+      nestedRepositories: [],
+    });
+
+    expect(measurements.runs).toEqual([
+      {
+        mechanism: AUDIT,
+        selected: [CAST],
+        generatedReaders: [],
+        measured: [],
+        inapplicable,
+      },
+    ]);
+  });
+
   it("names the run's selected checks that read generated", () => {
     const naming = "name-off-its-casing#naming-convention";
 
@@ -717,8 +749,20 @@ describe("createRunMeasurements", () => {
     });
 
     expect(measurements.runs).toEqual([
-      { mechanism: ESLINT, selected: [naming, CAST], generatedReaders: [naming], measured: [] },
-      { mechanism: AUDIT, selected: [CAST], generatedReaders: [CAST], measured: [] },
+      {
+        mechanism: ESLINT,
+        selected: [naming, CAST],
+        generatedReaders: [naming],
+        inapplicable: [],
+        measured: [],
+      },
+      {
+        mechanism: AUDIT,
+        selected: [CAST],
+        generatedReaders: [CAST],
+        inapplicable: [],
+        measured: [],
+      },
     ]);
   });
 });

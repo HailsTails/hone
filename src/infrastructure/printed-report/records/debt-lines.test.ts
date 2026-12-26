@@ -314,7 +314,7 @@ describe("mapStaleToLine", () => {
     expect(printed).toEqual(line);
   });
 
-  it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
+  it("gives a miscounted debt its recorded and answered counts and the command that writes its count", () => {
     const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [webhookFile, debtFile] = paths.value;
@@ -329,7 +329,8 @@ describe("mapStaleToLine", () => {
 
     const line = mapStaleToLine({
       stale: {
-        reason: "over-counted",
+        reason: "miscounted",
+        measured: "every-check",
         place: { file: debtFile, index: 0 },
         debt,
         recorded: 3,
@@ -341,6 +342,38 @@ describe("mapStaleToLine", () => {
     expect(line).toEqual(
       expect.stringMatching(
         /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .*\b3 findings\b.*\b1\b.*: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b.+/u,
+      ),
+    );
+  });
+
+  it("gives a debt undercounted by the checks that could judge its file both counts, and says every check must judge it before the command writes its count", () => {
+    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile] = paths.value;
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: CLAIMED_TYPE,
+      reach: WHOLE_SYMPTOM,
+      file: webhookFile,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+
+    const line = mapStaleToLine({
+      stale: {
+        reason: "miscounted",
+        measured: "some-checks",
+        place: { file: debtFile, index: 0 },
+        debt,
+        recorded: 1,
+        answered: 3,
+      },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .*\b1 finding\b.*\bat least 3\b.*: .*\bevery check\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b.+/u,
       ),
     );
   });

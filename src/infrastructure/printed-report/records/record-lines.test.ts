@@ -22,7 +22,7 @@ import type { OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   carriedLine,
-  recordNoteLine,
+  mapRecordNoteToLine,
   recordPlaceText,
   recordReferenceText,
   recordSubjectText,
@@ -902,7 +902,7 @@ describe("refusedLines", () => {
   });
 });
 
-describe("recordNoteLine", () => {
+describe("mapRecordNoteToLine", () => {
   it.each<{ readonly name: string; readonly note: CatalogueNote; readonly line: string }>([
     {
       name: "a check its symptom does not have",
@@ -935,13 +935,39 @@ describe("recordNoteLine", () => {
       const authorisedFile = createRepoPath(AUTHORISED_FILE);
       assert(authorisedFile.outcome === "ok");
 
-      const noteLine = recordNoteLine({
+      const noteLine = mapRecordNoteToLine({
         recordNote: { place: { file: authorisedFile.value, index: 2 }, note },
       });
 
       expect(noteLine).toEqual(line);
     },
   );
+
+  it("names a debt that records no count by its place, its symptom and its file, and the command that writes one", () => {
+    const paths = everyOk({
+      entries: [DEBT_FILE, "src/adapters/stripe-webhook.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtFile, webhookFile] = paths.value;
+    const debt: Debt = {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      file: webhookFile,
+      holding: { held: "stated" },
+    };
+
+    const noteLine = mapRecordNoteToLine({
+      recordNote: { place: { file: debtFile, index: 2 }, note: { kind: "count-missing", debt } },
+    });
+
+    expect(noteLine).toEqual(
+      expect.stringMatching(
+        /^hone-records\/debt\/claimed-type\.json records\[2\] count-missing: .*\bclaimed-type\b.*\bsrc\/adapters\/stripe-webhook\.ts\b.*\bhone record-debt\b/u,
+      ),
+    );
+  });
 });
 
 describe("carriedLine", () => {

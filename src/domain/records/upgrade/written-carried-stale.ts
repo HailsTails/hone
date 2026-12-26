@@ -21,7 +21,7 @@ export const mapStaleRecordsToWrittenCarried = (request: {
   readonly written: readonly RepoPath[];
 }): readonly PlacedRecord[] =>
   request.stale
-    .flatMap((stale) => (stale.reason === "over-counted" ? [] : [stale.placed]))
+    .flatMap((stale) => (stale.reason === "miscounted" ? [] : [stale.placed]))
     .filter(
       (placed) =>
         request.written.includes(placed.place.file) &&

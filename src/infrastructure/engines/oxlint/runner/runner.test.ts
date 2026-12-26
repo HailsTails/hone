@@ -967,7 +967,7 @@ describe("createOxlintRunner", () => {
           },
         ],
         measured: [{ check: "untyped-value#explicit-any", file: "src/__tests__/value.ts" }],
-        inapplicable: [],
+        inapplicable: [{ check: "untyped-value#explicit-any", file: "src/value.ts" }],
         nativeExceptions: [],
       },
     },

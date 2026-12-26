@@ -811,7 +811,7 @@ type LintRequest = {
 
 type LintFindings = Pick<
   NamedChecksRunReport,
-  "hits" | "nativeExceptions" | "measured" | "misnamedRuleIds"
+  "hits" | "nativeExceptions" | "measured" | "inapplicable" | "misnamedRuleIds"
 >;
 
 const lintSelected = async (request: LintRequest): Promise<Outcome<readonly LintFindings[]>> => {
@@ -892,7 +892,7 @@ const createLintedReport = async (
             ...tracked.value,
           ],
           measured: findings.value.flatMap((found) => found.measured),
-          inapplicable: [],
+          inapplicable: findings.value.flatMap((found) => found.inapplicable),
           unprojectedFolders: [],
           ...reportProjection({ ...request.status, judged: undefined }),
           slices: request.status.slices,

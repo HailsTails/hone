@@ -221,7 +221,6 @@ const runRecordDebt = async (
           done: {
             outcomes: recorded.value.outcomes,
             recounted: recorded.value.recounted,
-            unraised: recorded.value.unraised,
             increased: recorded.value.increased,
           },
         },

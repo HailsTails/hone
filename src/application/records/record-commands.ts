@@ -14,7 +14,6 @@ import type { PruneOutcome } from "../../domain/records/debt/prune-outcome.ts";
 import type { RecordedDebtEffects } from "../../domain/records/debt/recorded-debt-effects.ts";
 import {
   createRecountedDebt,
-  createUnraisedDebt,
   type RecountedDebt,
 } from "../../domain/records/debt/recounted-debt.ts";
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
@@ -39,7 +38,6 @@ import type { BaseRevisionAvailability } from "../../domain/repository/base-revi
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
-import type { CheckMeasurement } from "../../domain/runner/check-observations.ts";
 import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsContent } from "../ports/records/records-reader.ts";
@@ -71,19 +69,12 @@ export type RecordDebtPorts = {
 export type RecordDebtRequest = {
   readonly report: Pick<
     RunReport,
-    | "findings"
-    | "answered"
-    | "unrecorded"
-    | "stale"
-    | "refused"
-    | "debtCounts"
-    | "debtFindingCounts"
+    "findings" | "answered" | "unrecorded" | "refused" | "debtCounts" | "debtFindingCounts"
   >;
   readonly runs: readonly NamedGovernedRun[];
   readonly engines: CheckEngines;
   readonly touched: TouchedSet;
   readonly totals: readonly CheckTotal[];
-  readonly baselined: readonly CheckMeasurement[];
   readonly moved: readonly RecordRepointing[];
   readonly records: readonly PlacedRecord[];
   readonly leave: readonly RepoPath[];
@@ -363,12 +354,11 @@ export const recordDebt = (request: {
 }): Commanded<RecordedDebtEffects> => {
   const { ports, run } = request;
   const recounted = createRecountedDebt(run);
-  const unraised = createUnraisedDebt(run);
   const increased = mapTotalsToIncreased(run.totals);
   const debtFindings = listDebtFindings({ report: run.report });
   const hasSites = debtFindings.length > 0 || run.report.unrecorded.length > 0;
   if (!hasSites && run.moved.length === 0 && recounted.length === 0) {
-    return { outcome: "ok", value: { outcomes: [], recounted, unraised, increased } };
+    return { outcome: "ok", value: { outcomes: [], recounted, increased } };
   }
   const documents = documentsOf(ports);
   if (documents.outcome === "failed") {
@@ -396,21 +386,19 @@ export const recordDebt = (request: {
   });
   return stored.outcome === "failed"
     ? stored
-    : { outcome: "ok", value: { outcomes: outcomes.value, recounted, unraised, increased } };
+    : { outcome: "ok", value: { outcomes: outcomes.value, recounted, increased } };
 };
 
 export const pruneDebt = (request: {
   readonly ports: PruneDebtPorts;
   readonly report: Pick<RunReport, "paid" | "stale" | "forfeited" | "debtCounts">;
   readonly touched: TouchedSet;
-  readonly baselined: readonly CheckMeasurement[];
 }): Commanded<Pick<PruneOutcome, "debts" | "records">> => {
   const { ports } = request;
   const removed = prunableDebtOf(request);
   const records = mapReportToPrunableRecords(request);
   const recounted = createRecountedDebt(request);
-  const unraised = createUnraisedDebt(request);
-  const pruned = { debts: { removed, recounted, unraised }, records };
+  const pruned = { debts: { removed, recounted }, records };
   if (removed.length === 0 && recounted.length === 0 && records.length === 0) {
     return { outcome: "ok", value: pruned };
   }

@@ -17,6 +17,7 @@ export type RunMeasurement = {
   readonly selected: readonly CheckAddressText[];
   readonly generatedReaders: readonly CheckAddressText[];
   readonly measured: readonly CheckMeasurement[];
+  readonly inapplicable: readonly CheckMeasurement[];
 };
 
 export type RunMeasurements = {
@@ -32,17 +33,21 @@ export type Measurement =
   | "measured"
   | "not-measured"
   | "not-run"
+  | "inapplicable"
   | "gone"
   | "excluded"
   | "fixture"
   | "generated"
   | "nested-repository";
 
+type FilesByCheck = ReadonlyMap<CheckAddressText, ReadonlySet<string>>;
+
 type IndexedRun = {
   readonly mechanism: EngineId;
   readonly selected: ReadonlySet<CheckAddressText>;
   readonly generatedReaders: ReadonlySet<CheckAddressText>;
-  readonly measured: ReadonlyMap<CheckAddressText, ReadonlySet<string>>;
+  readonly measured: FilesByCheck;
+  readonly inapplicable: FilesByCheck;
 };
 
 export type MeasurementIndex = {
@@ -55,16 +60,20 @@ export type MeasurementIndex = {
   readonly nestedRepositories: readonly RepoPath[];
 };
 
+const mapPairsToFilesByCheck = (pairs: readonly CheckMeasurement[]): FilesByCheck =>
+  new Map(
+    [...Map.groupBy(pairs, ({ check }) => check)].map(([address, grouped]) => [
+      address,
+      new Set(grouped.map((pair) => pair.file)),
+    ]),
+  );
+
 const createIndexedRun = (request: { readonly run: RunMeasurement }): IndexedRun => ({
   mechanism: request.run.mechanism,
   selected: new Set(request.run.selected),
   generatedReaders: new Set(request.run.generatedReaders),
-  measured: new Map(
-    [...Map.groupBy(request.run.measured, ({ check }) => check)].map(([address, pairs]) => [
-      address,
-      new Set(pairs.map((pair) => pair.file)),
-    ]),
-  ),
+  measured: mapPairsToFilesByCheck(request.run.measured),
+  inapplicable: mapPairsToFilesByCheck(request.run.inapplicable),
 });
 
 type MeasuredEngines = Pick<CheckEngines, "checkOnEngine">;
@@ -126,7 +135,8 @@ export const mapPlaceToMeasurement = (request: {
   ) {
     return "generated";
   }
-  return running.some((run) => run.measured.get(named)?.has(file) === true)
-    ? "measured"
+  if (running.some((run) => run.measured.get(named)?.has(file) === true)) return "measured";
+  return running.every((run) => run.inapplicable.get(named)?.has(file) === true)
+    ? "inapplicable"
     : "not-measured";
 };

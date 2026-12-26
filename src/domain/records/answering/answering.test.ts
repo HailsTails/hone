@@ -43,7 +43,7 @@ import {
   type StaleReason,
   type StaleRecord,
 } from "./answering.ts";
-import type { CheckCount, OverCountedDebt } from "./debt-counts.ts";
+import type { CheckCount, MiscountedDebt } from "./debt-counts.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 
 const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
@@ -620,7 +620,10 @@ const NOTHING_ANSWERED = {
   debtFindingCounts: createFindingCounts({ findings: [] }),
 };
 
-const OVER_COUNTED = { reason: "over-counted" } satisfies Pick<OverCountedDebt, "reason">;
+const MISCOUNTED = { reason: "miscounted", measured: "every-check" } satisfies Pick<
+  MiscountedDebt,
+  "reason" | "measured"
+>;
 
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
@@ -2932,6 +2935,7 @@ const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement =
     "outside-import-past-a-boundary#import-or-require",
   ],
   generatedReaders: [],
+  inapplicable: [],
   measured: [
     { check: "authored-class-or-this#class-syntax", file: request.file },
     { check: "authored-class-or-this#this-keyword", file: request.file },
@@ -2946,6 +2950,7 @@ const ESLINT_SELECTED_MEASURING_NOTHING: RunMeasurement = {
     "outside-import-past-a-boundary#import-in-types",
   ],
   generatedReaders: [],
+  inapplicable: [],
   measured: [],
 };
 
@@ -2961,6 +2966,7 @@ describe("answerFindings, what the runs measured", () => {
       mechanism: ESLINT,
       selected: ["authored-class-or-this#class-in-types"],
       generatedReaders: [],
+      inapplicable: [],
       measured: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
     };
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
@@ -3004,6 +3010,7 @@ describe("answerFindings, what the runs measured", () => {
       mechanism: ESLINT,
       selected: ["authored-class-or-this#class-in-types"],
       generatedReaders: [],
+      inapplicable: [],
       measured: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
     };
 
@@ -3068,6 +3075,67 @@ describe("answerFindings, what the runs measured", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       stale: [creditedNothing(debtOnClassSyntaxInA)],
+    });
+  });
+
+  it.each([
+    { reached: "the one check it reaches does not apply", createDebt: createDebtOnClassSyntaxInA },
+    { reached: "no check of its symptom applies", createDebt: createDebtOnClassInA },
+  ])(
+    "lists a record as unjudged for its file, not stale, when $reached to the file",
+    ({ createDebt }) => {
+      const built = everyOk({
+        entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+        resolve: createRepoPath,
+      });
+      assert(built.outcome === "ok");
+      const [fileA, fileB, idsAdapter, debtFile] = built.value;
+      const placed = createDebt({ fileA, debtFile });
+      const { measured, ...run } = createWalkerRun({ file: fileA });
+
+      const answering = answerRecord({
+        nestedRepositories: [],
+        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        excluded: [],
+        fixtures: [],
+        record: placed,
+        measurements: [{ ...run, measured: [], inapplicable: measured }],
+      });
+
+      expect(answering).toEqual({
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed, cause: "file-not-measured" }],
+      });
+    },
+  );
+
+  it("lists whole-symptom debt as stale when a check that applies to its file measured it and found nothing, though another check doesn't apply there", () => {
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+
+    const answering = answerRecord({
+      nestedRepositories: [],
+      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      excluded: [],
+      fixtures: [],
+      record: debtOnClassInA,
+      measurements: [
+        createWalkerRun({ file: fileA }),
+        {
+          ...ESLINT_SELECTED_MEASURING_NOTHING,
+          inapplicable: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
+        },
+      ],
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(debtOnClassInA)],
     });
   });
 
@@ -3238,6 +3306,7 @@ describe("answerFindings, what the runs measured", () => {
           {
             ...ESLINT_SELECTED_MEASURING_NOTHING,
             generatedReaders: ["authored-class-or-this#class-in-types"],
+            inapplicable: [],
           },
         ],
         tracked: [fileA, fileB],
@@ -3439,7 +3508,6 @@ it("retains touched debt and totals each check across the changed files when a f
     judged: "counted-debt",
     answered: [{ finding: noClassInA, by: [debtOnClassInA] }],
     checkTotals: [{ check: noClassInA.check, landing: 0, observed: 1, files: [fileA] }],
-    baselined: [],
     debtFindingCounts: createFindingCounts({
       findings: [{ check: noClassInA.check, file: fileA }],
     }),
@@ -3503,7 +3571,6 @@ it("holds a head debt count to what it answers when an outside-party location he
       { finding: path, by: [head] },
     ],
     checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [idsAdapter] }],
-    baselined: [],
     debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
     debtComparison: { revision: landingCommit.value, issues: [] },
   });
@@ -3663,7 +3730,7 @@ describe("answerFindings, debt counts", () => {
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
       }),
       answered: [{ finding: noClassInA, by: [counted] }],
-      stale: [{ ...OVER_COUNTED, place: counted.place, debt, recorded: 3, answered: 1 }],
+      stale: [{ ...MISCOUNTED, place: counted.place, debt, recorded: 3, answered: 1 }],
       debtCounts: [
         {
           place: counted.place,
@@ -3672,6 +3739,58 @@ describe("answerFindings, debt counts", () => {
           checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
+    });
+  });
+
+  it("lists under stale a whole-symptom debt that already answers more than it records while a check it reaches could not judge its file, and gives no count to write", () => {
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: WHOLE_SYMPTOM,
+      file: fileA,
+      findings: 0,
+      holding: { held: "stated" },
+    };
+    const placed: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA });
+
+    const answering = answerFindings({
+      content,
+      engines,
+      records: [placed],
+      findings: [noClassInA],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        ...NOTHING_MEASURED,
+        runs: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: createTracked({ fileA, fileB, idsAdapter }),
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: CLASS_SYNTAX_ADDRESS, file: fileA }],
+      }),
+      answered: [{ finding: noClassInA, by: [placed] }],
+      stale: [
+        {
+          reason: "miscounted",
+          measured: "some-checks",
+          place: placed.place,
+          debt,
+          recorded: 0,
+          answered: 1,
+        },
+      ],
+      debtCounts: [],
     });
   });
 
@@ -3716,9 +3835,8 @@ describe("answerFindings, debt counts", () => {
       ...NOTHING_ANSWERED,
       judged: "counted-debt",
       checkTotals: [],
-      baselined: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
-      stale: [{ ...OVER_COUNTED, ...placed, recorded: 2, answered: 1 }],
+      stale: [{ ...MISCOUNTED, ...placed, recorded: 2, answered: 1 }],
       debtCounts: [
         { ...placed, answered: 1, checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }] },
       ],
@@ -3960,7 +4078,7 @@ describe("answerFindings, debt counts", () => {
           checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
-      stale: [{ ...OVER_COUNTED, place: counted.place, debt, answered: 1, recorded: 3 }],
+      stale: [{ ...MISCOUNTED, place: counted.place, debt, answered: 1, recorded: 3 }],
     });
   });
 });
@@ -4022,7 +4140,6 @@ describe("answerCountedFindings, a count just written", () => {
       debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
       judged: "counted-debt",
       checkTotals: [],
-      baselined: [],
       answered: [
         { finding: noClassInA, by: [carried, counted] },
         { finding: secondClass, by: [carried, counted] },
@@ -4032,7 +4149,7 @@ describe("answerCountedFindings, a count just written", () => {
     });
   });
 
-  it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
+  it("judges a debt recorded below what it answers miscounted, and observes for the comparison the same count it answers", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
     const built = everyOk({
@@ -4082,9 +4199,9 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: noClassInA, by: [counted] },
         { finding: secondClass, by: [counted] },
       ],
+      stale: [{ ...MISCOUNTED, place: counted.place, debt, answered: 2, recorded: 1 }],
       debtCounts: [{ place: counted.place, debt, ...TWO_ANSWERED }],
       checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA] }],
-      baselined: [],
       debtComparison: {
         revision: landingCommit.value,
         issues: [{ kind: "increased", check: pair.check, files: [fileA], ceiling: 1, observed: 2 }],
@@ -4092,7 +4209,7 @@ describe("answerCountedFindings, a count just written", () => {
     });
   });
 
-  it("baselines a pair whose landing held a file-wide directive the head no longer holds, leaving it out of the check totals", () => {
+  it("leaves a pair whose landing held a file-wide directive the head no longer holds out of the check totals", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
     const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
@@ -4134,11 +4251,9 @@ describe("answerCountedFindings, a count just written", () => {
 
     expect({
       checkTotals: answering.checkTotals,
-      baselined: answering.baselined,
       debtComparison: answering.debtComparison,
     }).toEqual({
       checkTotals: [],
-      baselined: [{ check: pair.check, file: fileA }],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -4164,7 +4279,7 @@ describe("answerCountedFindings, a count just written", () => {
     const landed = { place: { file: debtFile, index: 0 }, record: debt };
     const pair = { check: noClassInA.check, file: fileA, ruleSet };
 
-    const { checkTotals, baselined, debtComparison } = answerCountedFindings({
+    const { checkTotals, debtComparison } = answerCountedFindings({
       content: MIXED_CHECK_CONTENT,
       engines: MIXED_CHECK_ENGINES,
       records: [],
@@ -4192,9 +4307,8 @@ describe("answerCountedFindings, a count just written", () => {
       }),
     });
 
-    expect({ checkTotals, baselined, debtComparison }).toEqual({
+    expect({ checkTotals, debtComparison }).toEqual({
       checkTotals: [],
-      baselined: [{ check: CLASS_SYNTAX_ADDRESS, file: fileA }],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -4252,7 +4366,6 @@ describe("answerCountedFindings, a count just written", () => {
       ],
       paid: [{ debt: counted, answeredBy: [locatedClassInA] }],
       checkTotals: [],
-      baselined: [],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -4436,7 +4549,7 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
         { exception: { ...second, mechanism: AUDIT }, by: [counted] },
       ],
       checkTotals: [{ check: CLASS_SYNTAX_ADDRESS, landing: 1, observed: 2, files: [fileA] }],
-      baselined: [],
+      stale: [{ ...MISCOUNTED, place: counted.place, debt, answered: 2, recorded: 1 }],
       debtCounts: [
         {
           place: counted.place,
@@ -4491,7 +4604,6 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
         { ...second, mechanism: AUDIT },
       ],
       checkTotals: [],
-      baselined: [],
       debtFindingCounts: createFindingCounts({
         findings: [
           { check: CLASS_SYNTAX_ADDRESS, file: fileA },

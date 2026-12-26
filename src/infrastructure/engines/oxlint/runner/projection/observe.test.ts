@@ -74,6 +74,7 @@ describe("observeProjection", () => {
         file: file.value,
         hits: [],
         measured: [],
+        inapplicable: [],
         nativeExceptions: [],
       },
     });
@@ -133,11 +134,9 @@ describe("observeProjection", () => {
         file: "packages/app/hone.oxlint.json",
         hits: [],
         measured: [],
+        inapplicable: [],
         nativeExceptions: [],
-        overriding: {
-          config: "packages/app/.oxlintrc.json",
-          override,
-        },
+        overriding: { config: "packages/app/.oxlintrc.json", override },
       },
     });
   });
@@ -197,6 +196,7 @@ describe("observeProjection", () => {
         file: projection,
         hits: [],
         measured: [],
+        inapplicable: [],
         nativeExceptions: [{ kind: "suppression-entry", file, check: PARAMETER_COUNT, location }],
       },
     });
@@ -309,6 +309,7 @@ describe("observeProjection", () => {
           { check: PARAMETER_COUNT, file: test, anchor: { line: 1, column: 1 }, snippet: "{}" },
         ],
         measured: [{ file: test, check: PARAMETER_COUNT }],
+        inapplicable: [{ file: production, check: PARAMETER_COUNT }],
         nativeExceptions: [],
       },
     });
@@ -364,17 +365,25 @@ describe("observeProjection", () => {
         file: projection,
         hits: [],
         measured: [],
+        inapplicable: [{ file: production, check: PARAMETER_COUNT }],
         nativeExceptions: [{ kind: "ignore", file: test, check: PARAMETER_COUNT }],
       },
     });
   });
 
   it.each([
-    { at: "a production file", checked: "src/value.ts", measured: [], nativeExceptions: [] },
+    {
+      at: "a production file",
+      checked: "src/value.ts",
+      measured: [],
+      inapplicable: [{ file: "src/value.ts", check: PARAMETER_COUNT }],
+      nativeExceptions: [],
+    },
     {
       at: "a test file",
       checked: "src/value.test.ts",
       measured: [{ file: "src/value.test.ts", check: PARAMETER_COUNT }],
+      inapplicable: [],
       nativeExceptions: [
         {
           kind: "inline-disable",
@@ -389,7 +398,7 @@ describe("observeProjection", () => {
     },
   ] as const)(
     "reads a disable comment as a test-scoped check's exception only at test files, at $at",
-    ({ checked, measured, nativeExceptions }) => {
+    ({ checked, measured, inapplicable, nativeExceptions }) => {
       const repoRoot = createAbsoluteRoot("C:/repo");
       assert(repoRoot.outcome === "ok");
       const firstEdition = createEdition("1");
@@ -439,6 +448,7 @@ describe("observeProjection", () => {
           file: projection,
           hits: [],
           measured,
+          inapplicable,
           nativeExceptions,
         },
       });
@@ -486,15 +496,11 @@ describe("observeProjection", () => {
         findingSpecificsFrom: { "flagged-name": introduced.value },
       });
       const site = { rule: "eslint/max-params", index: 0, line: 2, column: 3 };
+      const namedSite = { ...site, spanText: "item_count: number" };
       const text = '{\n  "rules": {}\n}\n';
       const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
         outcome: "ok",
-        value: {
-          state: "included",
-          linted: ["src/value.ts"],
-          sites: [{ ...site, spanText: "item_count: number" }],
-          disables: [],
-        },
+        value: { state: "included", linted: ["src/value.ts"], sites: [namedSite], disables: [] },
       });
 
       const observation = observeProjection({
@@ -524,6 +530,7 @@ describe("observeProjection", () => {
           file: projection,
           hits: [hit],
           measured: [{ file, check: PARAMETER_COUNT }],
+          inapplicable: [],
           nativeExceptions: [],
         },
       });
