@@ -314,7 +314,7 @@ describe("the upgrade command on a version 2 repository", () => {
       writes: [
         [
           {
-            text: "load failure: file-malformed /repo/hone.config.json ✖ layers.ports is not a key allowed here\n",
+            text: "load failure: file-malformed hone.config.json ✖ layers.ports is not a key allowed here\n",
           },
         ],
       ],
@@ -340,7 +340,11 @@ describe("the upgrade command on a version 2 repository holding items with facts
           .fn<FileTextPort["read"]>()
           .mockReturnValueOnce({ outcome: "ok", value: acmeSettings })
           .mockReturnValueOnce({ outcome: "ok", value: acmeSettings })
-          .mockReturnValueOnce({ outcome: "ok", value: factsInPage }),
+          .mockReturnValueOnce({ outcome: "ok", value: factsInPage })
+          .mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         write,
       },

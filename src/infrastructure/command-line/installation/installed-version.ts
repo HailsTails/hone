@@ -7,7 +7,7 @@ import type { Result } from "../../../domain/result.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";
 import { UNLINKED } from "./package-link.ts";
-import { mapFailureToShown } from "./shown-path.ts";
+import { mapFailureToShown } from "./shown-failure.ts";
 
 const PACKAGE_MANIFEST = "package.json";
 

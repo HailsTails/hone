@@ -1,13 +1,12 @@
 import type { RecordsSplit } from "../../../application/ports/records/exception-repository.ts";
 import type { SettingsFileWrite } from "../../../application/ports/settings/settings-text.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import type { Result } from "../../../domain/result.ts";
 import type { ProjectionStep } from "../../../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import { createProjectionUnwrittenLine } from "../../printed-report/records/record-command-lines.ts";
+import type { ShownRequest } from "../installation/shown-path.ts";
 import { mapRunLoadFailureToOutcome } from "../run-path/run-load-failure-outcome.ts";
-import { type CommandOutcome, loadFailureOutcome } from "./command-outcome.ts";
+import type { CommandOutcome } from "./command-outcome.ts";
 
 const recordsSplitText = (request: { readonly split: RecordsSplit }): string => {
   const { split } = request;
@@ -22,11 +21,8 @@ const recordsSplitText = (request: { readonly split: RecordsSplit }): string => 
 };
 
 export const splitRecordsCommandOutcome = (request: {
-  readonly result: Result<RecordsSplit, LoadFailure>;
-}): CommandOutcome =>
-  request.result.outcome === "failed"
-    ? loadFailureOutcome({ failure: request.result.error })
-    : { code: 0, text: recordsSplitText({ split: request.result.value }) };
+  readonly split: RecordsSplit;
+}): CommandOutcome => ({ code: 0, text: recordsSplitText(request) });
 
 const mapLinesToText = (lines: readonly string[]): string =>
   lines.map((line) => `${line}\n`).join("");
@@ -48,6 +44,7 @@ export const mapRecordCommandToOutcome = (request: {
   readonly projection: ProjectionStep;
   readonly projectCommand: string;
   readonly upgradeCommand: string | undefined;
+  readonly shown: ShownRequest;
 }): CommandOutcome => {
   const { projection } = request;
   switch (projection.step) {
@@ -62,6 +59,7 @@ export const mapRecordCommandToOutcome = (request: {
       const failed = mapRunLoadFailureToOutcome({
         failure: projection.failure,
         upgradeCommand: request.upgradeCommand,
+        shown: request.shown,
       });
       return {
         code: failed.code,
@@ -77,6 +75,7 @@ export const mapSettingsFileWriteToOutcome = (request: {
   readonly outcome: CommandOutcome;
   readonly settingsFile: SettingsFileWrite;
   readonly upgradeCommand: string | undefined;
+  readonly shown: ShownRequest;
 }): CommandOutcome => {
   const { settingsFile } = request;
   switch (settingsFile.written) {
@@ -86,6 +85,7 @@ export const mapSettingsFileWriteToOutcome = (request: {
       const failed = mapRunLoadFailureToOutcome({
         failure: createRunLoadFailure({ source: settingsFile.failure }),
         upgradeCommand: request.upgradeCommand,
+        shown: request.shown,
       });
       return { code: failed.code, text: request.outcome.text.concat(failed.text) };
     }
