@@ -10,9 +10,6 @@ import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { isRepoPath } from "../domain/repository/repo-path.ts";
-import type { Result } from "../domain/result.ts";
-import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_PROJECTION_FILE_NAME,
@@ -30,6 +27,7 @@ import { createImportSpecifierSitesLoader } from "../infrastructure/engines/prot
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
+import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   mapVersionTwoUpgradeToOutcome,
@@ -59,7 +57,6 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -247,16 +244,9 @@ export const createUpgradeInput = (
   };
 };
 
-const UPGRADE_FILES = {
-  settingsFile: SETTINGS_FILE_NAME,
-  versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE_NAME,
-} as const;
-
-export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> => {
-  if (!isEveryValue(UPGRADE_FILES, isRepoPath)) {
-    return createWrittenRepoPathsRefused({ texts: UPGRADE_FILES });
-  }
-  return { outcome: "ok", value: UPGRADE_FILES };
+export const UPGRADE_FILES: UpgradeFiles = {
+  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
+  versionOneProjectionFile: repoPathSchema.parse(VERSION_ONE_PROJECTION_FILE_NAME),
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
@@ -273,11 +263,9 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     }
     const placed = { ports, command, located: located.value };
     const pointers = createUpgradeReportPointers(placed);
-    const files = createUpgradeFiles();
-    if (files.outcome === "failed") {
-      return loadFailed({ failure: files.error });
-    }
-    const upgraded = await runUpgrade(createUpgradeInput({ ...placed, pointers, ...files.value }));
+    const upgraded = await runUpgrade(
+      createUpgradeInput({ ...placed, pointers, ...UPGRADE_FILES }),
+    );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }

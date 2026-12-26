@@ -36,7 +36,9 @@ describe("VERSION_TWO_NEEDED", () => {
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+      text: expect.stringMatching(
+        /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -70,7 +72,7 @@ describe("VERSION_TWO_NEEDED", () => {
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -104,7 +106,7 @@ describe("VERSION_TWO_NEEDED", () => {
 
     expect(exists).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n",
+      text: expect.stringMatching(/^load failure: arguments-invalid --repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

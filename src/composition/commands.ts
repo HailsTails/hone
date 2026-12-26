@@ -53,6 +53,7 @@ import {
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
+import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
@@ -92,7 +93,6 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
   Pick<ToolPorts, "fileRemoval" | "recordsFolder" | "recordsReader" | "recordsEditor">;
@@ -190,6 +190,8 @@ const parseAuthorise = (request: {
         },
       };
 };
+
+const SETTINGS_FILE = repoPathSchema.parse(SETTINGS_FILE_NAME);
 
 export const SPLIT_RECORDS: ToolCommand<
   SplitRecordsArguments,
@@ -380,10 +382,6 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
     }
-    const settingsFile = createWrittenRepoPath(SETTINGS_FILE_NAME);
-    if (settingsFile.outcome === "failed") {
-      return loadFailed({ failure: settingsFile.error });
-    }
     const input = createRecordInput({
       ports,
       command,
@@ -406,7 +404,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         fileText: ports.fileText,
         path: ports.path,
         repoRoot: located.value.repoRoot,
-        settingsFile: settingsFile.value,
+        settingsFile: SETTINGS_FILE,
       }),
       settingsListEditor,
     });

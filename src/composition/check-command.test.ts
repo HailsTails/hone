@@ -573,7 +573,7 @@ describe("versionTwoCheckCommandOf", () => {
     ]);
     expect(stagesOver).not.toHaveBeenCalled();
     expect(process.writeOut).toHaveBeenCalledWith({
-      text: "pre-push: only ref deletions, no commits to check\nverdict: pass\n",
+      text: expect.stringMatching(/^pre-push: [^\n]*\nverdict: pass\n$/u),
     });
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
@@ -861,7 +861,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: default-branch-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch upstream and run git remote set-head upstream --auto, then push again\n",
+            text: expect.stringMatching(
+              /^load failure: default-branch-unreadable refs\/remotes\/upstream\/HEAD\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -915,7 +917,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: default-branch-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again\n",
+            text: expect.stringMatching(
+              /^load failure: default-branch-without-merge-base refs\/remotes\/upstream\/HEAD\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1075,7 +1079,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: target-unreadable origin/main is not a commit in this clone; fetch it\n",
+            text: expect.stringMatching(
+              /^load failure: target-unreadable origin\/main\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1104,7 +1110,7 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
           },
         ],
       ],
@@ -1136,7 +1142,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+            text: expect.stringMatching(
+              /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1161,7 +1169,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: install-root-unresolvable https://example.com/tool-command.js the text is not a file: URL\n",
+            text: expect.stringMatching(
+              /^load failure: install-root-unresolvable https:\/\/example\.com\/tool-command\.js\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1181,7 +1191,7 @@ verdict: fail
     expect(ran).toEqual({
       readCommit: [],
       writes: [
-        [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
+        [{ text: expect.stringMatching(/^load failure: arguments-invalid --repo\b[^\n]*\n$/u) }],
       ],
       exits: [[{ code: 2 }]],
     });

@@ -1,4 +1,4 @@
-import { afterAll, assert, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import type { RunnerModuleOf } from "../../src/application/ports/engine/runner-location.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
@@ -199,8 +199,7 @@ afterAll(() => {
 describe("hone upgrade over a real repository, through the real ports", () => {
   it("upgrades a version 1 repository, checks it with the projection current, and finds nothing left to upgrade", async () => {
     const repo = UPGRADED;
-    assert(INSTALLED_PORTS.outcome === "ok");
-    const ports = INSTALLED_PORTS.value;
+    const ports = INSTALLED_PORTS;
     const upgradedText =
       /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/authored-class-or-this\.json\nwrote hone\.eslint\.mjs\nwrote hone\.eslint\.checks\.mjs\nwrote hone\.eslint\.d\.mts\nwrote hone\.eslint\.checks\.d\.mts\nrewrote eslint\.config\.mjs\nremoved discipline-exceptions\.json\nremoved disciplines\.eslint\.mjs\nremoved disciplines\.json\nfile-carve-out CD-14#class-syntax src\/kept\.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted src\/kept\.ts: 1 finding\nupgrade: \D*\b1\b\D*\b0\b\D*\b0\b\D*\b0\b\D*\b1\b[^\n]*\n$/u;
     const checkedText =
@@ -244,7 +243,6 @@ describe("hone upgrade over a real repository, through the real ports", () => {
   });
 
   it("refuses when the team config switches off a check the upgrade projects, as checking the committed upgrade would, and changes nothing", async () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
     const repo = SWITCHED_OFF;
     const refusedText =
       /^upgrade refused:\n[^\n]+\n {2}unrecorded \(1\)\n {2}authored-class-or-this#class-keyword eslint config-override src\/kept\.ts\n[^\n]+\n[^\n]+\n$/u;
@@ -278,7 +276,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       repo,
       subcommand: "upgrade",
       options: [],
-      ports: INSTALLED_PORTS.value,
+      ports: INSTALLED_PORTS,
     });
     const status = runGit({ repo, command: ["status", "--porcelain"] });
 
@@ -296,9 +294,8 @@ describe.each(ESLINT_LINES)(
   ({ sliced, runnerModule }) => {
     it("carries a package slice to version 2, rewrites the package config to import it, and leaves a repository that checks the same", async () => {
       const repo = sliced;
-      assert(INSTALLED_PORTS.outcome === "ok");
       const ports = {
-        ...INSTALLED_PORTS.value,
+        ...INSTALLED_PORTS,
         ...createRunnerEngines({
           runnerModuleOf: vi
             .fn<RunnerModuleOf>()

@@ -66,12 +66,18 @@ describe("createEslintPlugin", () => {
     expect(request.buildPlugin).not.toHaveBeenCalled();
     expect(built).toEqual({
       outcome: "failed",
-      error:
-        "load failure: install-root-unresolvable https://example.com/hone/src/eslint-plugin.ts the text is not a file: URL\n",
+      error: {
+        kind: "load-failed",
+        failure: {
+          kind: "install-root-unresolvable",
+          url: "https://example.com/hone/src/eslint-plugin.ts",
+          cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
+        },
+      },
     });
   });
 
-  it("gives the run's load failure line when the install holds no tool catalogue", async () => {
+  it("gives the run's load failure when the install holds no tool catalogue", async () => {
     const request = {
       ...createHostPorts(),
       moduleUrl: "file:///install/src/eslint-plugin.ts",
@@ -86,12 +92,21 @@ describe("createEslintPlugin", () => {
     expect(request.buildPlugin).not.toHaveBeenCalled();
     expect(built).toEqual({
       outcome: "failed",
-      error:
-        "load failure: catalogue-not-read /install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone",
+      error: {
+        kind: "run-load-failed",
+        failure: {
+          context: "shared",
+          failure: {
+            kind: "catalogue-not-read",
+            path: "/install/rules",
+            reason: { reason: "absent" },
+          },
+        },
+      },
     });
   });
 
-  it("gives the run's load failure line when a check names a symptom the catalogue lacks", async () => {
+  it("gives the run's load failure when a check names a symptom the catalogue lacks", async () => {
     const catalogue = createToolCatalogue({ symptoms: [] });
     const request = {
       ...createHostPorts(),
@@ -107,8 +122,13 @@ describe("createEslintPlugin", () => {
     expect(request.buildPlugin).not.toHaveBeenCalled();
     expect(built).toEqual({
       outcome: "failed",
-      error:
-        "load failure: symptom-unheld loop-keyword: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
+      error: {
+        kind: "run-load-failed",
+        failure: {
+          context: "shared",
+          failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+        },
+      },
     });
   });
 
@@ -149,7 +169,7 @@ describe("createEslintPlugin", () => {
     });
   });
 
-  it("words the plugin's build failure as the load failure line the run prints", async () => {
+  it("gives the plugin's build failure as a load failure", async () => {
     const catalogue = createToolCatalogue({ symptoms: [LOOP_KEYWORD] });
     const request = {
       ...createHostPorts(),
@@ -176,7 +196,19 @@ describe("createEslintPlugin", () => {
 
     expect(built).toEqual({
       outcome: "failed",
-      error: "load failure: runner-failed eslint tool-failed the core rules module is malformed\n",
+      error: {
+        kind: "load-failed",
+        failure: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failures: [
+            {
+              kind: "tool-failed",
+              detail: { kind: "unconverted", text: "the core rules module is malformed" },
+            },
+          ],
+        },
+      },
     });
   });
 });
