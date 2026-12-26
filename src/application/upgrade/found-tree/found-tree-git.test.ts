@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import type { ListedEntry } from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -25,30 +26,14 @@ const PATH: PathPort = {
   fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
 };
 
-const createUnderlyingGit = (tracked: readonly RepoPath[]): Pick<GitPort, "trackedPaths"> => ({
-  trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: tracked }),
-});
-
-const treeHolding = (request: { readonly text: string }) => ({
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.text }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-});
-
-const treeLacking = () => ({
-  read: vi.fn<FileTextPort["read"]>(),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-});
-
-const treeUnreadable = () => ({
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
-  }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+const createUnderlyingGit = (tracked: readonly ListedEntry[]): Pick<GitPort, "trackedEntries"> => ({
+  trackedEntries: vi
+    .fn<GitPort["trackedEntries"]>()
+    .mockReturnValue({ outcome: "ok", value: tracked }),
 });
 
 const createFoundTree = (request: {
-  readonly tracked: readonly RepoPath[];
+  readonly tracked: readonly ListedEntry[];
   readonly written: readonly RepoPath[];
   readonly removed: readonly RepoPath[];
 }) => {
@@ -65,12 +50,15 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const fileText = treeHolding({ text: "export const a = 1;\n" });
-    const found = createFoundTreeText({ fileText, path: PATH });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "export const a = 1;\n" });
+    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
+    const found = createFoundTreeText({ fileText: { read, exists }, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
-    expect({ text, read: vi.mocked(fileText.read).mock.calls }).toEqual({
+    expect({ text, read: read.mock.calls }).toEqual({
       text: {
         outcome: "ok",
         value: { presence: "present-in-tree", text: "export const a = 1;\n" },
@@ -84,7 +72,11 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const found = createFoundTreeText({ fileText: treeLacking(), path: PATH });
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+    };
+    const found = createFoundTreeText({ fileText, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
@@ -96,7 +88,14 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const found = createFoundTreeText({ fileText: treeUnreadable(), path: PATH });
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    };
+    const found = createFoundTreeText({ fileText, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
@@ -113,11 +112,15 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const { found } = createFoundTree({ tracked: [file.value], written: [], removed: [] });
+    const { found } = createFoundTree({
+      tracked: [{ kind: "file", path: file.value }],
+      written: [],
+      removed: [],
+    });
 
-    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
+    const tracked = found.trackedEntries({ repoRoot: repoRoot.value });
 
-    expect(tracked).toEqual({ outcome: "ok", value: [FILE] });
+    expect(tracked).toEqual({ outcome: "ok", value: [{ kind: "file", path: FILE }] });
   });
 
   it("counts each file the upgrade wrote as tracked, once, as committing the upgrade will", () => {
@@ -127,20 +130,23 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
     assert(paths.outcome === "ok");
     const [file, written] = paths.value;
     const { found } = createFoundTree({
-      tracked: [file],
+      tracked: [{ kind: "file", path: file }],
       written: [written, file],
       removed: [],
     });
 
-    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
+    const tracked = found.trackedEntries({ repoRoot: repoRoot.value });
 
     expect(tracked).toEqual({
       outcome: "ok",
-      value: [FILE, WRITTEN],
+      value: [
+        { kind: "file", path: FILE },
+        { kind: "file", path: WRITTEN },
+      ],
     });
   });
 
-  it("leaves out what the upgrade removes, then adds what it writes, so a file in both stays", () => {
+  it("leaves out what the upgrade removes, keeps a name it can't hold, then adds what it writes, so a file in both stays", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
@@ -150,14 +156,25 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
     assert(paths.outcome === "ok");
     const [file, written, moved] = paths.value;
     const { found } = createFoundTree({
-      tracked: [moved, file],
+      tracked: [
+        { kind: "file", path: moved },
+        { kind: "file", path: file },
+        { kind: "unheld", name: "src/z\uDCFF.ts" },
+      ],
       written: [written, file],
       removed: [moved, file],
     });
 
-    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
+    const tracked = found.trackedEntries({ repoRoot: repoRoot.value });
 
-    expect(tracked).toEqual({ outcome: "ok", value: [WRITTEN, FILE] });
+    expect(tracked).toEqual({
+      outcome: "ok",
+      value: [
+        { kind: "unheld", name: "src/z\uDCFF.ts" },
+        { kind: "file", path: WRITTEN },
+        { kind: "file", path: FILE },
+      ],
+    });
   });
 
   it("hands back the wrapped git's failure to list tracked paths, adding nothing", () => {
@@ -174,9 +191,9 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
     } as const;
-    vi.mocked(git.trackedPaths).mockReturnValue(failure);
+    vi.mocked(git.trackedEntries).mockReturnValue(failure);
 
-    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
+    const tracked = found.trackedEntries({ repoRoot: repoRoot.value });
 
     expect(tracked).toEqual(failure);
   });

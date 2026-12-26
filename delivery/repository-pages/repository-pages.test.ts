@@ -19,16 +19,21 @@ describe("readRepositoryPages", () => {
       resolve: createRepoPath,
     });
     assert(tracked.outcome === "ok");
-    const trackedPaths = vi
-      .fn<GitPort["trackedPaths"]>()
-      .mockReturnValue({ outcome: "ok", value: tracked.value });
+    const [readme, source] = tracked.value;
+    const trackedEntries = vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
+      outcome: "ok",
+      value: [
+        { kind: "file", path: readme },
+        { kind: "file", path: source },
+      ],
+    });
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "[entry](src/hone.ts)" });
 
     const pages = readRepositoryPages({
       repoRoot: repoRoot.value,
-      git: { trackedPaths },
+      git: { trackedEntries },
       fileText: { read },
       path: PATH,
     });
@@ -48,9 +53,9 @@ describe("readRepositoryPages", () => {
     assert(repoRoot.outcome === "ok");
     const readme = createRepoPath("README.md");
     assert(readme.outcome === "ok");
-    const trackedPaths = vi
-      .fn<GitPort["trackedPaths"]>()
-      .mockReturnValue({ outcome: "ok", value: [readme.value] });
+    const trackedEntries = vi
+      .fn<GitPort["trackedEntries"]>()
+      .mockReturnValue({ outcome: "ok", value: [{ kind: "file", path: readme.value }] });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },
@@ -58,7 +63,7 @@ describe("readRepositoryPages", () => {
 
     const pages = readRepositoryPages({
       repoRoot: repoRoot.value,
-      git: { trackedPaths },
+      git: { trackedEntries },
       fileText: { read },
       path: PATH,
     });
@@ -66,10 +71,37 @@ describe("readRepositoryPages", () => {
     expect(pages).toEqual({ outcome: "failed", error: "README.md: EACCES" });
   });
 
+  it("refuses a tracked name Hone can't hold, naming it, rather than leaving a page unread", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const readme = createRepoPath("README.md");
+    assert(readme.outcome === "ok");
+    const trackedEntries = vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
+      outcome: "ok",
+      value: [
+        { kind: "file", path: readme.value },
+        { kind: "unheld", name: "docs/z\uDCFF.md" },
+      ],
+    });
+    const read = vi.fn<FileTextPort["read"]>();
+
+    const pages = readRepositoryPages({
+      repoRoot: repoRoot.value,
+      git: { trackedEntries },
+      fileText: { read },
+      path: PATH,
+    });
+
+    expect({ pages, reads: read.mock.calls }).toEqual({
+      pages: { outcome: "failed", error: 'git tracks a name Hone can\'t hold: "docs/z\\xff.md"' },
+      reads: [],
+    });
+  });
+
   it("names the Git command that failed", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+    const trackedEntries = vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-files -z", detail: "not a git repository" },
     });
@@ -77,7 +109,7 @@ describe("readRepositoryPages", () => {
 
     const pages = readRepositoryPages({
       repoRoot: repoRoot.value,
-      git: { trackedPaths },
+      git: { trackedEntries },
       fileText: { read },
       path: PATH,
     });

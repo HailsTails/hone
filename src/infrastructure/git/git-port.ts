@@ -16,13 +16,13 @@ import type {
 import { LINE_BREAK } from "../../domain/line-break.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
-import type { EntryNotInGit } from "../../domain/repository/entry-not-in-git.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type {
   AddedLine,
   HistoryCommit,
   HistoryDepth,
 } from "../../domain/repository/history-commit.ts";
+import { type ListedEntry, mapListedEntriesToPaths } from "../../domain/repository/listed-entry.ts";
 import type { MergeBaseFailure } from "../../domain/repository/merge-base-failure.ts";
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
@@ -125,20 +125,6 @@ export const createDefaultGitExecutionPort = (options: {
 }): ExecutionPort<"captured", "none"> =>
   createDefaultExecutionPort({ policy: createGitExecutionPolicy(options) });
 
-const parsedRepoPaths = (request: {
-  readonly listed: readonly string[];
-}): Result<readonly RepoPath[], string> => {
-  const parsed = request.listed.map((text) => ({ text, result: repoPathSchema.safeParse(text) }));
-  const refused = parsed.find((entry) => !entry.result.success);
-  if (refused !== undefined) {
-    return { outcome: "failed", error: refused.text };
-  }
-  return {
-    outcome: "ok",
-    value: parsed.flatMap((entry) => (entry.result.success ? [entry.result.data] : [])),
-  };
-};
-
 type GitInvocation = {
   readonly spawn: GitSpawn;
   readonly environment: GitEnvironment;
@@ -182,30 +168,32 @@ const mapRanToOutput = (request: GitRan): GitOutput => {
 
 const runGitForOutput = (request: GitInvocation): GitOutput => mapRanToOutput(runGit(request));
 
-const gitPaths = (request: {
-  readonly spawn: GitSpawn;
-  readonly environment: GitEnvironment;
-  readonly repoRoot: AbsolutePath;
-  readonly gitArguments: readonly string[];
-}): Result<readonly RepoPath[], GitFailure> => {
+const mapNameToListedEntry = (request: { readonly name: string }): ListedEntry => {
+  const path = repoPathSchema.safeParse(request.name);
+  return path.success ? { kind: "file", path: path.data } : { kind: "unheld", name: request.name };
+};
+
+const readListedEntries = (request: GitInvocation): Result<readonly ListedEntry[], GitFailure> => {
   const output = runGitForOutput(request);
-  if (output.outcome === "failed") {
-    return output;
-  }
-  const parsedPaths = parsedRepoPaths({
-    listed: output.value.stdout.split("\0").filter((text) => text.length > 0),
-  });
-  if (parsedPaths.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: output.value.command,
-        detail: `git listed a path that is not a repo path: ${parsedPaths.error}`,
-      },
-    };
-  }
-  return parsedPaths;
+  return output.outcome === "failed"
+    ? output
+    : {
+        outcome: "ok",
+        value: output.value.stdout
+          .split("\0")
+          .filter((name) => name.length > 0)
+          .map((name) => mapNameToListedEntry({ name })),
+      };
+};
+
+const readHeldPaths = (request: GitInvocation): Result<readonly RepoPath[], GitFailure> => {
+  const listed = readListedEntries(request);
+  return listed.outcome === "failed"
+    ? listed
+    : {
+        outcome: "ok",
+        value: mapListedEntriesToPaths({ entries: listed.value }),
+      };
 };
 
 type GitContext = {
@@ -216,31 +204,13 @@ type GitContext = {
 
 const UNTRACKED_FILES: readonly string[] = ["ls-files", "--others", "--exclude-standard", "-z"];
 
-const mapNameToEntryNotInGit = (request: { readonly name: string }): EntryNotInGit => {
-  const path = repoPathSchema.safeParse(request.name);
-  return path.success ? { kind: "file", path: path.data } : { kind: "unheld", name: request.name };
-};
-
-const readEntriesNotInGit = (request: GitContext): Result<readonly EntryNotInGit[], GitFailure> => {
-  const output = runGitForOutput({
-    ...request,
-    gitArguments: UNTRACKED_FILES,
-  });
-  return output.outcome === "failed"
-    ? output
-    : {
-        outcome: "ok",
-        value: output.value.stdout
-          .split("\0")
-          .filter((name) => name.length > 0)
-          .map((name) => mapNameToEntryNotInGit({ name })),
-      };
-};
+const readEntriesNotInGit = (request: GitContext): Result<readonly ListedEntry[], GitFailure> =>
+  readListedEntries({ ...request, gitArguments: UNTRACKED_FILES });
 
 const readChangedPaths = (
   request: GitContext & GitChangeQuery,
 ): Result<readonly RepoPath[], GitFailure> => {
-  const committed = gitPaths({
+  const committed = readHeldPaths({
     ...request,
     gitArguments: [
       "diff",
@@ -254,7 +224,7 @@ const readChangedPaths = (
   if (committed.outcome === "failed") {
     return committed;
   }
-  const uncommitted = gitPaths({
+  const uncommitted = readHeldPaths({
     ...request,
     gitArguments: ["diff", "--name-only", "--relative", "-z", "HEAD"],
   });
@@ -265,9 +235,7 @@ const readChangedPaths = (
   if (untracked.outcome === "failed") {
     return untracked;
   }
-  const untrackedPaths = untracked.value.flatMap((entry) =>
-    entry.kind === "file" ? [entry.path] : [],
-  );
+  const untrackedPaths = mapListedEntriesToPaths({ entries: untracked.value });
   return {
     outcome: "ok",
     value: [...new Set([...committed.value, ...uncommitted.value, ...untrackedPaths])],
@@ -377,7 +345,7 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
 const readFileTextInBase = (
   request: GitContext & GitContentQuery,
 ): Result<BaseFileText, GitFailure> => {
-  const listed = gitPaths({
+  const listed = readHeldPaths({
     ...request,
     gitArguments: [
       "ls-tree",
@@ -442,20 +410,14 @@ const listedRenamesOf = (request: {
   };
 };
 
-const basePathByHeadPathOf = (request: {
+const mapRenameToHeldPaths = (request: {
   readonly rename: ListedRename;
-}): Result<readonly [RepoPath, RenamedPath], string> => {
+}): readonly (readonly [RepoPath, RenamedPath])[] => {
   const from = repoPathSchema.safeParse(request.rename.from);
-  if (!from.success) {
-    return { outcome: "failed", error: request.rename.from };
-  }
   const to = repoPathSchema.safeParse(request.rename.to);
-  return to.success
-    ? {
-        outcome: "ok",
-        value: [to.data, { basePath: from.data, content: request.rename.content }],
-      }
-    : { outcome: "failed", error: request.rename.to };
+  return from.success && to.success
+    ? [[to.data, { basePath: from.data, content: request.rename.content }]]
+    : [];
 };
 
 const readRenamedPaths = (
@@ -488,25 +450,9 @@ const readRenamedPaths = (
       },
     };
   }
-  const parsed = listed.value.map((rename) => basePathByHeadPathOf({ rename }));
-  const refused = parsed.find((rename) => rename.outcome === "failed");
-  if (refused !== undefined && refused.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command,
-        detail: `git listed a path that is not a repo path: ${refused.error}`,
-      },
-    };
-  }
   return {
     outcome: "ok",
-    value: new Map(
-      parsed.flatMap((rename): readonly (readonly [RepoPath, RenamedPath])[] =>
-        rename.outcome === "ok" ? [rename.value] : [],
-      ),
-    ),
+    value: new Map(listed.value.flatMap((rename) => mapRenameToHeldPaths({ rename }))),
   };
 };
 
@@ -518,8 +464,8 @@ export const createGitPort = (options: {
     ambientEnvironment: options.ambientEnvironment,
   });
   return {
-    trackedPaths: (request) =>
-      gitPaths({
+    trackedEntries: (request) =>
+      readListedEntries({
         spawn: options.spawn,
         environment,
         repoRoot: request.repoRoot,
@@ -629,7 +575,7 @@ export const createGitTreePort = (options: {
   });
   return {
     pathsAt: (request) =>
-      gitPaths({
+      readHeldPaths({
         spawn: options.spawn,
         environment,
         repoRoot: request.repoRoot,

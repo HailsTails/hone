@@ -34,4 +34,21 @@ describe("mapGitFailedDetailToFields", () => {
 
     expect(line).toContain('"src/c d.ts"');
   });
+
+  it.each(["tracked-file-assumed-unchanged", "tracked-file-skipped"] as const)(
+    "prints a byte of a %s file's name that was not UTF-8 as \\x and its hex",
+    (kind) => {
+      const [line] = mapGitFailedDetailToFields({ detail: { kind, file: "src/z\uDCFF.ts" } });
+
+      expect(line).toContain('"src/z\\xff.ts"');
+    },
+  );
+
+  it("names a tracked file whose name Hone can't hold, printing a byte that was not UTF-8 as \\x and its hex", () => {
+    const [line] = mapGitFailedDetailToFields({
+      detail: { kind: "tracked-name-unheld", name: "src/z\uDCFF.ts" },
+    });
+
+    expect(line).toContain('"src/z\\xff.ts"');
+  });
 });

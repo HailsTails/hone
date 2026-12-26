@@ -6,6 +6,8 @@ const ACCEPTED = [
   "a.ts",
   "src/a.ts",
   "é.ts",
+  "src/\uFFFD.ts",
+  "src/\u{1F600}.ts",
   "src/.hidden/a.ts",
   "a..b.ts",
   "packages/hone/core/values/repo-path.ts",
@@ -35,6 +37,8 @@ const REFUSED = [
   "a\rb.ts",
   "a\u0000b.ts",
   "src/a.ts\n",
+  "src/z\uDCFF.ts",
+  "src/\uD83D.ts",
 ];
 
 describe("isRepoPathText", () => {

@@ -54,6 +54,7 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     { kind: "tracked-file-skipped", file: "src/hidden.ts" },
     { kind: "tracked-file-assumed-unchanged", file: "src/hidden.ts" },
     { kind: "tracked-files-changed" },
+    { kind: "tracked-name-unheld", name: "src/z\uDCFF.ts" },
   ])("reads a git failure's $kind back whole", (detail) => {
     const failure = { context: "shared", failure: { kind: "git-failed", detail } };
 
