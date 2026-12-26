@@ -4,7 +4,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   loadFailureOutcome,
-  projectCommandOutcome,
+  mapProjectionWritesToOutcome,
   versionCommandOutcome,
 } from "./command-outcome.ts";
 
@@ -55,9 +55,9 @@ describe("loadFailureOutcome", () => {
   });
 });
 
-describe("projectCommandOutcome", () => {
+describe("mapProjectionWritesToOutcome", () => {
   it("exits 0 and prints nothing when there are no projection writes", () => {
-    const outcome = projectCommandOutcome({ writes: [] });
+    const outcome = mapProjectionWritesToOutcome({ writes: [] });
 
     expect(outcome).toEqual({ code: 0, text: "" });
   });
@@ -70,7 +70,7 @@ describe("projectCommandOutcome", () => {
     assert(paths.outcome === "ok");
     const [written, unchanged] = paths.value;
 
-    const outcome = projectCommandOutcome({
+    const outcome = mapProjectionWritesToOutcome({
       writes: [
         { path: written, effect: "written" },
         { path: unchanged, effect: "unchanged" },

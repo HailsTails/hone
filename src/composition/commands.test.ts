@@ -59,12 +59,12 @@ import {
   VERSION_TWO_RECORD_DEBT,
   type VersionTwoRecordPorts,
 } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const versionTwoRecordDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const recordDebtCommand = commandOf({
+    const recordDebtCommand = createCommandHandler({
       tool: VERSION_TWO_RECORD_DEBT,
       ports: { ...command, ...ports },
     });
@@ -73,7 +73,7 @@ const versionTwoRecordDebtCommandOf =
 
 const versionTwoPruneDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const pruneDebtCommand = commandOf({
+    const pruneDebtCommand = createCommandHandler({
       tool: VERSION_TWO_PRUNE_DEBT,
       ports: { ...command, ...ports },
     });
@@ -82,7 +82,10 @@ const versionTwoPruneDebtCommandOf =
 
 const versionTwoAuthoriseCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const authoriseCommand = commandOf({ tool: AUTHORISE, ports: { ...command, ...ports } });
+    const authoriseCommand = createCommandHandler({
+      tool: AUTHORISE,
+      ports: { ...command, ...ports },
+    });
     return authoriseCommand({ ...command, remedyInvocation: "installed-hone" });
   };
 

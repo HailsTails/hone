@@ -1,6 +1,8 @@
 import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure, RunnerFailures } from "../../../domain/runner/runner-failure-types.ts";
 import type { RunnerModuleFault } from "../../../domain/runner/runner-module-fault.ts";
+import type { RunnerOutputFault } from "../../../domain/runner/runner-output-fault.ts";
+import type { TeamConfigFault } from "../../../domain/runner/team-config-fault.ts";
 import type { ToolFault } from "../../../domain/runner/tool-fault.ts";
 import { mapPathToShown, mapTargetToShown, type ShownRequest } from "./shown-path.ts";
 
@@ -131,6 +133,55 @@ const mapToolFaultToShown = <Kind extends ToolFault["kind"]>(
   return mapKindToShown(request);
 };
 
+export const mapModuleFaultToShown = (
+  request: ShownRequest & { readonly fault: RunnerModuleFault },
+): RunnerModuleFault => {
+  const { fault } = request;
+  switch (fault.kind) {
+    case "module-unloadable":
+      return mapPathToShown({ ...request, failure: fault });
+    case "module-refused":
+      return fault;
+  }
+};
+
+const mapTeamConfigFaultToShown = (
+  request: ShownRequest & { readonly fault: TeamConfigFault },
+): TeamConfigFault => {
+  const { fault } = request;
+  switch (fault.kind) {
+    case "file-config-unloadable":
+      return { ...fault, configFile: mapTargetToShown({ ...request, target: fault.configFile }) };
+    case "parser-text":
+    case "root-config-missing":
+    case "file-config-missing":
+    case "file-config-unlocated":
+    case "folder-config-unloadable":
+      return fault;
+  }
+};
+
+const mapOutputFaultToShown = (
+  request: ShownRequest & { readonly fault: RunnerOutputFault },
+): RunnerOutputFault => {
+  const { fault } = request;
+  switch (fault.kind) {
+    case "module-unloadable":
+    case "module-refused":
+      return mapModuleFaultToShown({ ...request, fault });
+    case "call-threw":
+    case "output-refused":
+    case "case-without-one-verdict":
+    case "verdict-on-unknown-case":
+    case "pair-not-requested":
+    case "exception-not-requested":
+    case "options-off-not-requested":
+    case "file-config-refused":
+    case "case-unlinted":
+      return fault;
+  }
+};
+
 const mapRunnerFailureToShown = (
   request: ShownRequest & { readonly failure: RunnerFailure },
 ): RunnerFailure => {
@@ -169,11 +220,16 @@ const mapRunnerFailureToShown = (
       };
     case "tool-failed":
       return { ...failure, detail: mapToolFaultToShown({ ...request, fault: failure.detail }) };
+    case "team-config-unloadable":
+      return {
+        ...failure,
+        detail: mapTeamConfigFaultToShown({ ...request, fault: failure.detail }),
+      };
+    case "runner-invalid-output":
+      return { ...failure, detail: mapOutputFaultToShown({ ...request, fault: failure.detail }) };
     case "file-unreadable":
     case "file-unparseable":
     case "plugin-conflict":
-    case "team-config-unloadable":
-    case "runner-invalid-output":
     case "case-alongside-unsupported":
     case "toolchain-unavailable":
       return failure;
@@ -188,16 +244,4 @@ export const mapRunnerFailuresToShown = (
     mapRunnerFailureToShown({ ...request, failure: first }),
     ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
   ];
-};
-
-export const mapModuleFaultToShown = (
-  request: ShownRequest & { readonly fault: RunnerModuleFault },
-): RunnerModuleFault => {
-  const { fault } = request;
-  switch (fault.kind) {
-    case "module-unloadable":
-      return mapPathToShown({ ...request, failure: fault });
-    case "module-refused":
-      return fault;
-  }
 };

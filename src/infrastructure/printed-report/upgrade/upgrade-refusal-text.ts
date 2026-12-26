@@ -685,7 +685,7 @@ const mapProofRefusalToLines = (request: {
     : { code: 1, lines: mapPreRemovalRefusalToLines({ failure, placement: request.placement }) };
 };
 
-export const upgradeFailureOutcomeOf = (request: {
+export const mapUpgradeFailureToOutcome = (request: {
   readonly failure: UpgradeFailure;
   readonly placement: RepositoryPlacement;
 }): UpgradeFailureOutcome => {

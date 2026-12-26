@@ -16,7 +16,7 @@ export const loadFailureOutcome = (request: { readonly failure: LoadFailure }): 
   text: mapLoadFailureToText(request),
 });
 
-export const projectCommandOutcome = (request: {
+export const mapProjectionWritesToOutcome = (request: {
   readonly writes: readonly ProjectionWrite[];
 }): CommandOutcome => ({
   code: 0,

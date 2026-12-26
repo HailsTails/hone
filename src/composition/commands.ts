@@ -45,11 +45,11 @@ import {
   createRepositoryCommand,
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
+import { mapProjectionWritesToOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapRecordCommandToOutcome,
   mapSettingsFileWriteToOutcome,
-  splitRecordsCommandOutcome,
+  mapRecordsSplitToOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
@@ -209,7 +209,7 @@ export const SPLIT_RECORDS: ToolCommand<
       }),
     );
   },
-  print: ({ produced }) => splitRecordsCommandOutcome({ split: produced }),
+  print: ({ produced }) => mapRecordsSplitToOutcome({ split: produced }),
 };
 
 export const VERSION_TWO_NEEDED: ToolCommand<
@@ -276,7 +276,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       ? createCommandRunFailure({ failure: projected.error })
       : projected;
   },
-  print: ({ produced }) => projectCommandOutcome({ writes: produced }),
+  print: ({ produced }) => mapProjectionWritesToOutcome({ writes: produced }),
 };
 
 export const VERSION_TWO_RECORD_DEBT: ToolCommand<

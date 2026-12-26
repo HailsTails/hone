@@ -51,7 +51,7 @@ import {
   VERSION_TWO_CHECK,
   mapCheckRunToReportRequest,
 } from "./check-command.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
@@ -60,7 +60,7 @@ const runVersionTwoCheck = (request: {
   readonly ports: Omit<VersionTwoRepositoryPorts, keyof CommandRequest>;
   readonly command: CommandRequest & ToolInvocation;
 }) => {
-  const handler = commandOf({
+  const handler = createCommandHandler({
     tool: VERSION_TWO_CHECK,
     ports: { ...request.command, ...request.ports },
   });
@@ -548,7 +548,7 @@ describe("versionTwoCheckCommandOf", () => {
       read: vi.fn().mockResolvedValue({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -608,7 +608,7 @@ describe("versionTwoCheckCommandOf", () => {
       read: vi.fn().mockResolvedValue({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "failed", error }) },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -646,7 +646,7 @@ describe("versionTwoCheckCommandOf", () => {
       read: vi.fn().mockResolvedValue({ kind: "terminal" }),
       git: { resolveScope },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -715,7 +715,7 @@ describe("versionTwoCheckCommandOf", () => {
       outcome: "ok",
       value: mergeBaseCommit.value,
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -776,7 +776,7 @@ describe("versionTwoCheckCommandOf", () => {
     });
     const debtFiles = everyOk({ entries: DEBT_TEXTS, resolve: createRepoPath });
     assert(debtFiles.outcome === "ok");
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -842,7 +842,7 @@ verdict: fail
     });
     const debtFiles = everyOk({ entries: DEBT_TEXTS, resolve: createRepoPath });
     assert(debtFiles.outcome === "ok");
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -890,7 +890,7 @@ verdict: fail
       },
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -947,7 +947,7 @@ verdict: fail
       outcome: "failed",
       error: { kind: "no-merge-base" },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,

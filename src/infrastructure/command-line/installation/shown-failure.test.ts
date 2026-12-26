@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
 import { mapFailureToShown, mapRunLoadFailureToShown } from "./shown-failure.ts";
@@ -11,16 +10,16 @@ const WINDOWS = createPathPort({ flavour: "windows", workingDirectory: () => "C:
 
 const REPO_ROOT = "C:\\work\\my repo";
 
-const STORE_ROOT =
-  "C:\\work\\my repo\\node_modules\\.pnpm\\@hailstails+hone@1.0.0\\node_modules\\@hailstails\\hone";
-
-const LINKED = {
-  kind: "linked",
-  linkRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
-} as const;
-
 describe("mapFailureToShown", () => {
   it.each([
+    {
+      failure: {
+        kind: "upgrade-needed",
+        path: "C:\\work\\my repo\\disciplines.json",
+        outdated: "version-one-file",
+      },
+      shown: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+    },
     {
       failure: {
         kind: "records-unsplittable",
@@ -185,208 +184,6 @@ describe("mapFailureToShown", () => {
           location: "node_modules/@hailstails/hone/node_modules/eslint",
           installRoot: "node_modules/@hailstails/hone",
         },
-      ],
-    });
-  });
-
-  it("shows the paths a runner failure names", () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-
-    const shownFailure = mapFailureToShown({
-      failure: {
-        kind: "runner-failed",
-        mechanism: "eslint",
-        failures: [
-          {
-            kind: "toolchain-shadowed",
-            packageName: "eslint",
-            location: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\node_modules\\eslint",
-            installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
-          },
-        ],
-      },
-      path: WINDOWS,
-      repoRoot: repoRoot.value,
-      link: UNLINKED,
-    });
-
-    expect(shownFailure).toEqual({
-      kind: "runner-failed",
-      mechanism: "eslint",
-      failures: [
-        {
-          kind: "toolchain-shadowed",
-          packageName: "eslint",
-          location: "node_modules/@hailstails/hone/node_modules/eslint",
-          installRoot: "node_modules/@hailstails/hone",
-        },
-      ],
-    });
-  });
-
-  it("shows a piece folder inside the running package through the repository's link", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, STORE_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-
-    const shownFailure = mapFailureToShown({
-      failure: {
-        kind: "runner-failed",
-        mechanism: "walker",
-        failures: [
-          {
-            kind: "piece-invalid",
-            pieceRoot: `${STORE_ROOT}\\mechanisms\\audit\\CD-15`,
-            detail: { kind: "unconverted", text: "x" },
-          },
-        ],
-      },
-      path: WINDOWS,
-      repoRoot,
-      link: { ...LINKED, installRoot },
-    });
-
-    expect(shownFailure).toEqual({
-      kind: "runner-failed",
-      mechanism: "walker",
-      failures: [
-        {
-          kind: "piece-invalid",
-          pieceRoot: "node_modules/@hailstails/hone/mechanisms/audit/CD-15",
-          detail: { kind: "unconverted", text: "x" },
-        },
-      ],
-    });
-  });
-
-  it("shows each piece folder on old walker contract names relative to the repository", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, STORE_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const failure = {
-      kind: "runner-failed",
-      mechanism: "walker",
-      failures: [
-        {
-          kind: "pieces-on-old-names",
-          pieces: [
-            {
-              pieceRoot: "C:\\work\\my repo\\rules\\banned-forms",
-              renamed: [{ old: "prepare", current: "createPreparedCheck" }],
-            },
-          ],
-        },
-      ],
-    } as const;
-
-    const shownFailure = mapFailureToShown({
-      failure,
-      path: WINDOWS,
-      repoRoot,
-      link: { ...LINKED, installRoot },
-    });
-
-    expect(shownFailure).toEqual({
-      kind: "runner-failed",
-      mechanism: "walker",
-      failures: [
-        {
-          kind: "pieces-on-old-names",
-          pieces: [
-            {
-              pieceRoot: "rules/banned-forms",
-              renamed: [{ old: "prepare", current: "createPreparedCheck" }],
-            },
-          ],
-        },
-      ],
-    });
-  });
-
-  it.each([
-    {
-      failure: {
-        kind: "setting-undeclared",
-        check: "banned-forms#banned-import",
-        settingKind: "text-list",
-        setting: "packages",
-      },
-    },
-    {
-      failure: {
-        kind: "setting-kind-undeclared",
-        check: "banned-forms#banned-import",
-        settingKind: "pattern-list",
-        setting: "packages",
-      },
-    },
-    {
-      failure: {
-        kind: "setting-kind-unknown",
-        check: "banned-forms#banned-import",
-        setting: "packages",
-      },
-    },
-  ] as const)(
-    "shows the piece folder of a $failure.kind failure relative to the repository",
-    ({ failure }) => {
-      const repoRoot = createAbsoluteRoot(REPO_ROOT);
-      assert(repoRoot.outcome === "ok");
-
-      const shownFailure = mapFailureToShown({
-        failure: {
-          kind: "runner-failed",
-          mechanism: "walker",
-          failures: [{ ...failure, pieceRoot: "C:\\work\\my repo\\rules\\banned-forms" }],
-        },
-        path: WINDOWS,
-        repoRoot: repoRoot.value,
-        link: UNLINKED,
-      });
-
-      expect(shownFailure).toEqual({
-        kind: "runner-failed",
-        mechanism: "walker",
-        failures: [{ ...failure, pieceRoot: "rules/banned-forms" }],
-      });
-    },
-  );
-
-  it("shows each piece folder on the old entry relative to the repository", () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-
-    const shownFailure = mapFailureToShown({
-      failure: {
-        kind: "runner-failed",
-        mechanism: "walker",
-        failures: [
-          {
-            kind: "pieces-on-old-entry",
-            pieceRoots: [
-              "C:\\work\\my repo\\rules\\banned-forms",
-              "C:\\work\\my repo\\rules\\scratch",
-            ],
-          },
-        ],
-      },
-      path: WINDOWS,
-      repoRoot: repoRoot.value,
-      link: UNLINKED,
-    });
-
-    expect(shownFailure).toEqual({
-      kind: "runner-failed",
-      mechanism: "walker",
-      failures: [
-        { kind: "pieces-on-old-entry", pieceRoots: ["rules/banned-forms", "rules/scratch"] },
       ],
     });
   });

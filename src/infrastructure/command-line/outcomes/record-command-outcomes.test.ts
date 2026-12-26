@@ -10,14 +10,14 @@ import {
   mapLinesToOutcome,
   mapRecordCommandToOutcome,
   mapSettingsFileWriteToOutcome,
-  splitRecordsCommandOutcome,
+  mapRecordsSplitToOutcome,
 } from "./record-command-outcomes.ts";
 
 const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
 const UNPLACED = { path: POSIX, repoRoot: undefined, link: UNLINKED };
 
-describe("splitRecordsCommandOutcome", () => {
+describe("mapRecordsSplitToOutcome", () => {
   it("prints each file written, then the file removed, and exits 0", () => {
     const paths = everyOk({
       entries: [
@@ -29,7 +29,7 @@ describe("splitRecordsCommandOutcome", () => {
     assert(paths.outcome === "ok");
     const [carveOuts, combined] = paths.value;
 
-    const outcome = splitRecordsCommandOutcome({
+    const outcome = mapRecordsSplitToOutcome({
       split: {
         effect: "split",
         writes: [
@@ -62,7 +62,7 @@ describe("splitRecordsCommandOutcome", () => {
       const folder = createRepoPath(path);
       assert(folder.outcome === "ok");
 
-      const outcome = splitRecordsCommandOutcome({
+      const outcome = mapRecordsSplitToOutcome({
         split: { effect, path: folder.value },
       });
 
@@ -74,10 +74,10 @@ describe("splitRecordsCommandOutcome", () => {
     const folder = createRepoPath("discipline-exceptions");
     assert(folder.outcome === "ok");
 
-    const alreadySplit = splitRecordsCommandOutcome({
+    const alreadySplit = mapRecordsSplitToOutcome({
       split: { effect: "already-split", path: folder.value },
     });
-    const noRecords = splitRecordsCommandOutcome({
+    const noRecords = mapRecordsSplitToOutcome({
       split: { effect: "no-records", path: folder.value },
     });
 

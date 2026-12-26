@@ -4,7 +4,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
-import { mapTargetToShown, shownPathOf } from "./shown-path.ts";
+import { mapTargetToShown, createShownPath } from "./shown-path.ts";
 
 const WINDOWS = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\work" });
 
@@ -13,7 +13,7 @@ const REPO_ROOT = "C:\\work\\my repo";
 const STORE_ROOT =
   "C:\\work\\my repo\\node_modules\\.pnpm\\@hailstails+hone@1.0.0\\node_modules\\@hailstails\\hone";
 
-describe("shownPathOf", () => {
+describe("createShownPath", () => {
   it.each([
     { target: "C:\\work\\my repo\\disciplines.json", shown: "disciplines.json" },
     {
@@ -30,7 +30,7 @@ describe("shownPathOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownPath = shownPathOf({
+    const shownPath = createShownPath({
       path: WINDOWS,
       repoRoot: repoRoot.value,
       link: UNLINKED,
@@ -67,7 +67,7 @@ describe("shownPathOf", () => {
         installRoot,
       } as const;
 
-      const shownPath = shownPathOf({ path: WINDOWS, repoRoot, link, target });
+      const shownPath = createShownPath({ path: WINDOWS, repoRoot, link, target });
 
       expect(shownPath).toBe(shown);
     },
@@ -77,7 +77,7 @@ describe("shownPathOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const shownPath = shownPathOf({
+    const shownPath = createShownPath({
       path: WINDOWS,
       repoRoot: repoRoot.value,
       link: UNLINKED,
@@ -90,7 +90,7 @@ describe("shownPathOf", () => {
   });
 
   it("shows a path with forward slashes when there is no repository folder yet", () => {
-    const shownPath = shownPathOf({
+    const shownPath = createShownPath({
       path: WINDOWS,
       repoRoot: undefined,
       link: UNLINKED,

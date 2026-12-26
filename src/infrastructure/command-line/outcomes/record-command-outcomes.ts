@@ -20,7 +20,7 @@ const recordsSplitText = (request: { readonly split: RecordsSplit }): string => 
   }
 };
 
-export const splitRecordsCommandOutcome = (request: {
+export const mapRecordsSplitToOutcome = (request: {
   readonly split: RecordsSplit;
 }): CommandOutcome => ({ code: 0, text: recordsSplitText(request) });
 
