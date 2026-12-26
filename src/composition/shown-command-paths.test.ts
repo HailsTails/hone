@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { createShownRequest } from "./shown-command-paths.ts";
+import { createShownRequest, createUnplacedShownRequest } from "./shown-command-paths.ts";
 
 describe("createShownRequest", () => {
   it("shows paths from the given repository through the install it runs from in that repository", () => {
@@ -75,6 +75,16 @@ describe("createShownRequest", () => {
       repo: ".",
       moduleUrl: "file:///repo/node_modules/@hailstails/hone/src/hone.ts",
     });
+
+    expect(shown).toEqual({ path, repoRoot: undefined, link: { kind: "unlinked" } });
+  });
+});
+
+describe("createUnplacedShownRequest", () => {
+  it("shows paths with no repository and no link", () => {
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
+
+    const shown = createUnplacedShownRequest({ path });
 
     expect(shown).toEqual({ path, repoRoot: undefined, link: { kind: "unlinked" } });
   });

@@ -35,3 +35,9 @@ export const createShownRequest = (request: {
           }),
   };
 };
+
+export const createUnplacedShownRequest = (request: { readonly path: PathPort }): ShownRequest => ({
+  path: request.path,
+  repoRoot: undefined,
+  link: UNLINKED,
+});

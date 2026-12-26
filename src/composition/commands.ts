@@ -207,8 +207,7 @@ export const SPLIT_RECORDS: ToolCommand<
       }),
     );
   },
-  print: ({ produced }) =>
-    splitRecordsCommandOutcome({ result: { outcome: "ok", value: produced } }),
+  print: ({ produced }) => splitRecordsCommandOutcome({ split: produced }),
 };
 
 export const VERSION_TWO_NEEDED: ToolCommand<
@@ -222,10 +221,10 @@ export const VERSION_TWO_NEEDED: ToolCommand<
     if (repoRoot.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: repoRoot.error }));
     }
-    const versionOneFile = ports.path.join({
-      segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME],
-    });
-    const versionOnePresent = ports.fileText.exists({ path: versionOneFile }) === "present";
+    const versionOnePresent =
+      ports.fileText.exists({
+        path: ports.path.join({ segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME] }),
+      }) === "present";
     return Promise.resolve(
       createCommandRunFailure({
         failure: versionOnePresent
@@ -233,7 +232,7 @@ export const VERSION_TWO_NEEDED: ToolCommand<
               context: "shared",
               failure: {
                 kind: "upgrade-needed",
-                path: versionOneFile,
+                path: VERSION_ONE_SETTINGS_FILE_NAME,
                 outdated: "version-one-file",
               },
             }
@@ -275,7 +274,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       ? createCommandRunFailure({ failure: projected.error })
       : projected;
   },
-  print: ({ produced }) => projectCommandOutcome({ result: { outcome: "ok", value: produced } }),
+  print: ({ produced }) => projectCommandOutcome({ writes: produced }),
 };
 
 export const VERSION_TWO_RECORD_DEBT: ToolCommand<
@@ -337,7 +336,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       },
     };
   },
-  print: ({ command, ports, produced }) =>
+  print: ({ command, ports, produced, shown }) =>
     mapRecordCommandToOutcome({
       lines: [
         ...mapResolvedBaseToLines(produced),
@@ -349,6 +348,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       projection: produced.projection,
       projectCommand: produced.projectCommand,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      shown,
     }),
 };
 
@@ -411,7 +411,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     });
     return { outcome: "ok", value: { ...pruned.value, projectCommand, projection } };
   },
-  print: ({ command, ports, produced }) =>
+  print: ({ command, ports, produced, shown }) =>
     mapSettingsFileWriteToOutcome({
       outcome: mapRecordCommandToOutcome({
         lines: [
@@ -425,9 +425,11 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         projection: produced.projection,
         projectCommand: produced.projectCommand,
         upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+        shown,
       }),
       settingsFile: produced.settingsFile,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      shown,
     }),
 };
 
@@ -485,7 +487,7 @@ export const AUTHORISE: ToolCommand<
       },
     };
   },
-  print: ({ command, ports, parsed, produced }) =>
+  print: ({ command, ports, parsed, produced, shown }) =>
     mapRecordCommandToOutcome({
       lines: mapAuthoriseOutcomeToLines({
         address: ownedNameText(parsed.authorising.answers),
@@ -495,5 +497,6 @@ export const AUTHORISE: ToolCommand<
       projection: produced.projection,
       projectCommand: produced.projectCommand,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      shown,
     }),
 };

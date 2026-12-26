@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { UNLINKED } from "../infrastructure/command-line/installation/package-link.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -160,7 +162,11 @@ describe("commandOf", () => {
       context: "shared",
       failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
     };
-    const expected = mapRunLoadFailureToOutcome({ failure, upgradeCommand: undefined });
+    const expected = mapRunLoadFailureToOutcome({
+      failure,
+      upgradeCommand: undefined,
+      shown: { path: PORTS.path, repoRoot: undefined, link: UNLINKED },
+    });
 
     const process: ProcessPort = {
       arguments: ["--repo"],
@@ -277,17 +283,66 @@ describe("commandOf", () => {
       writes: [
         [
           {
-            text: mapRunLoadFailureToOutcome({
-              failure: {
-                context: "shared",
-                failure: { kind: "file-unreadable", path: "hone.config.json", detail: "denied" },
-              },
-              upgradeCommand: undefined,
-            }).text,
+            text: "load failure: file-unreadable hone.config.json denied\n",
           },
         ],
       ],
       exits: [[{ code: 2 }]],
     });
+  });
+
+  it("prints an upgrade failure's load failure path from the repository", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
+      parse: vi
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
+      run: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>().mockResolvedValue({
+        outcome: "failed",
+        error: {
+          failed: "upgrade",
+          repoRoot: repoRoot.value,
+          failure: {
+            kind: "plan-refused",
+            refusal: {
+              kind: "projection-failed",
+              failure: {
+                context: "shared",
+                failure: {
+                  kind: "file-unwritable",
+                  path: "/repo/hone.eslint.mjs",
+                  detail: "EACCES",
+                },
+              },
+            },
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        },
+      }),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
+    };
+
+    const handler = commandOf({ tool, ports: PORTS });
+
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
+    const writes = vi.mocked(process.writeOut).mock.calls;
+
+    expect(writes).toEqual([
+      [
+        {
+          text: expect.stringMatching(
+            /\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n/u,
+          ),
+        },
+      ],
+    ]);
   });
 });
