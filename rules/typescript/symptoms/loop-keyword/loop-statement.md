@@ -6,7 +6,7 @@
 
 - `.ts` and `.tsx` files, including tests and declaration files; generated folders such as `node_modules`, `dist`, `build` and `coverage` are skipped.
 - Lines matching `for (... of ...)` (with or without `await`), `for (init; test; step)` and `while (`. This includes `do...while`. Edition 2 also flags `for (... in ...)`. Each kind is reported once per line.
-- Matching is on raw lines, so loop headers split over several lines are missed and the same text inside a string is flagged. Comment lines are ignored.
+- Matching is line by line, so loop headers split over several lines are missed. Text in strings, template literals and comments is ignored.
 - The source rule names element and counted iteration; the check also flags `while`.
 - Draining an `AsyncIterable` with `for await` is allowed by the rule at declared sites; record it as an `authorised-location`.
 
