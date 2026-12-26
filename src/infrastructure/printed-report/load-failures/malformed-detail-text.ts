@@ -1,5 +1,6 @@
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
+import type { VersionTwoNamesFault } from "../../../domain/language-layer/version-two-names-fault.ts";
 import type { FieldRefusal, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import { CLAUSE_ADDRESS_FORM, clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
@@ -8,7 +9,12 @@ import type {
   CheckSettingDeclarationRefusal,
   CheckSettingValueRefusal,
 } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
-import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
+import {
+  type FailureFieldsTable,
+  mapFailureToFields,
+  mapFailureToText,
+} from "./failure-fields-table.ts";
 
 const NOT_A_CATALOGUE_NAME = "is not a lower-case hyphenated name";
 
@@ -35,8 +41,8 @@ const mapFieldRefusedToFields = (request: { readonly field: FieldRefused }): rea
   ];
 };
 
-const mapFieldsToLine = (request: { readonly fields: readonly string[] }): string =>
-  ["✖", ...request.fields].join(" ");
+const mapTextsToLines = (request: { readonly texts: readonly string[] }): string =>
+  request.texts.map((text) => `✖ ${text}`).join("\n");
 
 const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
   "title-missing": () => ["does not start with a title line, # <title>"],
@@ -66,9 +72,9 @@ const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
     "beside it",
   ],
   "facts-refused": ({ failure }) => [
-    failure.fields
-      .map((field) => mapFieldsToLine({ fields: mapFieldRefusedToFields({ field }) }))
-      .join("\n"),
+    mapTextsToLines({
+      texts: failure.fields.map((field) => mapFieldRefusedToFields({ field }).join(" ")),
+    }),
   ],
   "check-unheld": ({ failure }) => [
     `the version 1 names give ${failure.check}, which no item holds`,
@@ -85,6 +91,8 @@ const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
   ],
 };
 
+const NAMED_BY_MORE_THAN_ONE_CLAUSE = "is named by more than one clause";
+
 const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure }),
   "clause-address-malformed": ({ failure }) => [
@@ -95,7 +103,7 @@ const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
     clauseAddressText({ address: failure.clause }),
     `names ${JSON.stringify(failure.check)}, which is not a check address of the form ${CHECK_ADDRESS_FORM}`,
   ],
-  "check-named-twice": ({ failure }) => [failure.check, "is named by more than one clause"],
+  "check-named-twice": ({ failure }) => [failure.check, NAMED_BY_MORE_THAN_ONE_CLAUSE],
   "clause-listed-twice": ({ failure }) => [
     clauseAddressText({ address: failure.clause }),
     "is listed more than once",
@@ -145,8 +153,16 @@ const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefu
   ],
 };
 
-const mapNamesFaultToLine = (request: { readonly failure: VersionOneNamesFault }): string =>
-  mapFieldsToLine({ fields: mapFailureToFields({ table: NAMES_FAULT_FIELDS, wording: request }) });
+const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault, unknown> = {
+  "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure }),
+  "case-misnamed": CATALOGUE_FAULT_FIELDS["case-misnamed"],
+  "point-unowed": CATALOGUE_FAULT_FIELDS["point-unowed"],
+  "clause-key-malformed": ({ failure }) => [
+    JSON.stringify(failure.clause),
+    "is not a clause of the form <ID>#<clause>",
+  ],
+  "check-named-twice": ({ failure }) => [failure.check, NAMED_BY_MORE_THAN_ONE_CLAUSE],
+};
 
 export const mapMalformedDetailToText = (request: { readonly detail: MalformedDetail }): string => {
   const { detail } = request;
@@ -171,11 +187,27 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
         }),
       ].join(" ");
     case "item":
-      return mapFailureToFields({
+      return mapFailureToText({
         table: ITEM_FAULT_FIELDS,
         wording: { failure: detail.fault },
-      }).join(" ");
+      });
     case "version-one-names":
-      return detail.faults.map((failure) => mapNamesFaultToLine({ failure })).join("\n");
+      return mapTextsToLines({
+        texts: detail.faults.map((failure) =>
+          mapFailureToText({ table: NAMES_FAULT_FIELDS, wording: { failure } }),
+        ),
+      });
+    case "catalogue":
+      return mapTextsToLines({
+        texts: detail.faults.map((failure) =>
+          mapFailureToText({ table: CATALOGUE_FAULT_FIELDS, wording: { failure } }),
+        ),
+      });
+    case "version-two-names":
+      return mapTextsToLines({
+        texts: detail.faults.map((failure) =>
+          mapFailureToText({ table: VERSION_TWO_NAMES_FAULT_FIELDS, wording: { failure } }),
+        ),
+      });
   }
 };
