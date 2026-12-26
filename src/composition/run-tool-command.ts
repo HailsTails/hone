@@ -33,7 +33,7 @@ import {
 } from "./commands.ts";
 import {
   type ToolEntry,
-  commandOf,
+  createCommandHandler,
   type Subcommands,
   createToolCommand,
 } from "./composed-command.ts";
@@ -73,28 +73,34 @@ const TOOL_PATHS = {
 export const INSTALLED_PORTS: ToolPorts = createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS });
 
 export const createToolSubcommands = (ports: ToolPorts): Subcommands => ({
-  check: createNamedSettingsCommand({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
+  check: createNamedSettingsCommand({
+    ports,
+    run: createCommandHandler({ tool: CHECK_COMMAND, ports }),
+  }),
   project: createNamedSettingsCommand({
     ports,
-    run: commandOf({ tool: VERSION_TWO_PROJECT, ports }),
+    run: createCommandHandler({ tool: VERSION_TWO_PROJECT, ports }),
   }),
   "record-debt": createNamedSettingsCommand({
     ports,
-    run: commandOf({ tool: VERSION_TWO_RECORD_DEBT, ports }),
+    run: createCommandHandler({ tool: VERSION_TWO_RECORD_DEBT, ports }),
   }),
   "prune-debt": createNamedSettingsCommand({
     ports,
-    run: commandOf({ tool: VERSION_TWO_PRUNE_DEBT, ports }),
+    run: createCommandHandler({ tool: VERSION_TWO_PRUNE_DEBT, ports }),
   }),
   authorise: settingsRequiringCommandOf({
     ports,
-    versionOne: commandOf({ tool: VERSION_TWO_NEEDED, ports }),
-    versionTwo: commandOf({ tool: AUTHORISE, ports }),
+    versionOne: createCommandHandler({ tool: VERSION_TWO_NEEDED, ports }),
+    versionTwo: createCommandHandler({ tool: AUTHORISE, ports }),
   }),
-  explain: createNamedSettingsCommand({ ports, run: commandOf({ tool: EXPLAIN, ports }) }),
+  explain: createNamedSettingsCommand({
+    ports,
+    run: createCommandHandler({ tool: EXPLAIN, ports }),
+  }),
   "split-records": settingsRequiringCommandOf({
     ports,
-    versionOne: commandOf({ tool: SPLIT_RECORDS, ports }),
+    versionOne: createCommandHandler({ tool: SPLIT_RECORDS, ports }),
     versionTwo: createNotReadyCommand({
       command: "split-records",
       settingsFile: ports.settingsFile,
@@ -103,8 +109,8 @@ export const createToolSubcommands = (ports: ToolPorts): Subcommands => ({
   }),
   upgrade: settingsRequiringCommandOf({
     ports,
-    versionOne: commandOf({ tool: UPGRADE, ports }),
-    versionTwo: commandOf({ tool: VERSION_TWO_UPGRADE, ports }),
+    versionOne: createCommandHandler({ tool: UPGRADE, ports }),
+    versionTwo: createCommandHandler({ tool: VERSION_TWO_UPGRADE, ports }),
   }),
 });
 

@@ -22,7 +22,7 @@ import {
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
-import { upgradeFailureOutcomeOf } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
+import { mapUpgradeFailureToOutcome } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
 import { createShownRequest } from "./shown-command-paths.ts";
 import type { ToolInput, ToolInvocation } from "./tool-ports.ts";
 
@@ -109,14 +109,14 @@ const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
         }),
       });
     case "upgrade":
-      return upgradeFailureOutcomeOf({
+      return mapUpgradeFailureToOutcome({
         failure: failure.failure,
         placement: { ...shown, repoRoot: failure.repoRoot },
       });
   }
 };
 
-export const commandOf =
+export const createCommandHandler =
   <
     Parsed extends { readonly repo: string },
     Produced,

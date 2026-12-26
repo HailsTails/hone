@@ -35,7 +35,7 @@ const throughLink = (request: ShownRequest & { readonly target: string }): strin
     : request.target;
 };
 
-export const shownPathOf = (request: ShownRequest & { readonly target: string }): string => {
+export const createShownPath = (request: ShownRequest & { readonly target: string }): string => {
   const target = throughLink(request);
   const location =
     request.repoRoot === undefined
@@ -50,11 +50,11 @@ export const shownPathOf = (request: ShownRequest & { readonly target: string })
 export const shownPathOfRepository: ShownPathOfRepository = (request) => {
   const link = packageLinkOf(request);
   return ({ target }) =>
-    shownPathOf({ path: request.path, repoRoot: request.repoRoot, link, target });
+    createShownPath({ path: request.path, repoRoot: request.repoRoot, link, target });
 };
 
 export const mapTargetToShown = (request: ShownRequest & { readonly target: string }): string =>
-  isAbsolutePath(request.target) ? shownPathOf(request) : request.target;
+  isAbsolutePath(request.target) ? createShownPath(request) : request.target;
 
 export const mapPathToShown = <Failure extends { readonly path: string }>(
   request: ShownRequest & { readonly failure: Failure },

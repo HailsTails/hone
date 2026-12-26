@@ -7,7 +7,7 @@ import { createSettingsSources } from "../infrastructure/hone-config-file/settin
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort, createPathPort } from "../infrastructure/node/path-port.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import { EXPLAIN } from "./explain-command.ts";
 
 const ENTRY_URL = new URL("../hone.ts", import.meta.url).href;
@@ -29,7 +29,7 @@ const createProcess = (request: { readonly arguments: readonly string[] }): Proc
 describe("EXPLAIN over this repository", () => {
   it("prints one line for each link of a rule's chain, the rule first with its own page, and exits 0", async () => {
     const process = createProcess({ arguments: ["--repo", ".", "--name", "doer-or-orchestrator"] });
-    const explain = commandOf({ tool: EXPLAIN, ports: REPOSITORY_PORTS });
+    const explain = createCommandHandler({ tool: EXPLAIN, ports: REPOSITORY_PORTS });
 
     await explain({ process, moduleUrl: ENTRY_URL, remedyInvocation: "installed-hone" });
 
@@ -56,7 +56,7 @@ describe("EXPLAIN over this repository", () => {
     const process = createProcess({
       arguments: ["--repo", ".", "--name", "ambient-randomness#random-call", "--json"],
     });
-    const explain = commandOf({ tool: EXPLAIN, ports: REPOSITORY_PORTS });
+    const explain = createCommandHandler({ tool: EXPLAIN, ports: REPOSITORY_PORTS });
 
     await explain({ process, moduleUrl: ENTRY_URL, remedyInvocation: "installed-hone" });
 
@@ -81,7 +81,7 @@ describe("EXPLAIN over this repository", () => {
 
   it("names the closest held names and exits 1 for a name nothing holds", async () => {
     const process = createProcess({ arguments: ["--repo", ".", "--name", "doer-or-orchestrater"] });
-    const explain = commandOf({ tool: EXPLAIN, ports: REPOSITORY_PORTS });
+    const explain = createCommandHandler({ tool: EXPLAIN, ports: REPOSITORY_PORTS });
 
     await explain({ process, moduleUrl: ENTRY_URL, remedyInvocation: "installed-hone" });
 
@@ -110,7 +110,7 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
     const process = createProcess({
       arguments: ["--repo", "/work/shop", "--name", "does-one-job"],
     });
-    const explain = commandOf({
+    const explain = createCommandHandler({
       tool: EXPLAIN,
       ports: {
         fileText: {

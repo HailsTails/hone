@@ -22,7 +22,7 @@ import { everyOk } from "../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../domain/settings/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 import {
   createFoundTreeReach,
@@ -151,7 +151,10 @@ describe("the upgrade command", () => {
       arguments: ["--repo"],
       git: createGitListing(GIT_FAILED),
     });
-    const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...portsWithPaths } });
+    const upgrade = createCommandHandler({
+      tool: UPGRADE,
+      ports: { ...command, ...portsWithPaths },
+    });
 
     await upgrade(command);
 
@@ -172,7 +175,10 @@ describe("the upgrade command", () => {
       arguments: ["--repo", "/repo"],
       git: createGitListing(GIT_FAILED),
     });
-    const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...portsWithPaths } });
+    const upgrade = createCommandHandler({
+      tool: UPGRADE,
+      ports: { ...command, ...portsWithPaths },
+    });
 
     await upgrade(command);
 
@@ -203,7 +209,7 @@ describe("the upgrade command on a version 2 repository", () => {
         write,
       },
     };
-    const upgrade = commandOf({
+    const upgrade = createCommandHandler({
       tool: VERSION_TWO_UPGRADE,
       ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
     });
@@ -253,7 +259,7 @@ describe("the upgrade command on a version 2 repository", () => {
         write,
       },
     };
-    const upgrade = commandOf({
+    const upgrade = createCommandHandler({
       tool: VERSION_TWO_UPGRADE,
       ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
     });
@@ -300,7 +306,7 @@ describe("the upgrade command on a version 2 repository", () => {
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
-    const upgrade = commandOf({
+    const upgrade = createCommandHandler({
       tool: VERSION_TWO_UPGRADE,
       ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
     });
@@ -356,7 +362,7 @@ describe("the upgrade command on a version 2 repository holding items with facts
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "typescript", kind: "directory" }] })
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "symptoms", kind: "directory" }] })
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "a.md", kind: "file" }] });
-    const upgrade = commandOf({
+    const upgrade = createCommandHandler({
       tool: VERSION_TWO_UPGRADE,
       ports: {
         ...command,

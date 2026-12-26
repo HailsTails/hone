@@ -11,7 +11,7 @@ import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/comm
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
-  commandOf,
+  createCommandHandler,
   loadFailed,
   createCommandRunFailure,
   type ToolCommand,
@@ -38,7 +38,7 @@ const NO_REPO: LoadFailure = {
 
 const MODULE_URL = "file:///install/src/hone.ts";
 
-describe("commandOf", () => {
+describe("createCommandHandler", () => {
   it("prints the parsed input's outcome through the command's printer", async () => {
     const process: ProcessPort = {
       arguments: ["shop"],
@@ -58,7 +58,7 @@ describe("commandOf", () => {
         .mockReturnValue({ code: 0, text: "ran shop\n" }),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = createCommandHandler({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -84,7 +84,7 @@ describe("commandOf", () => {
       print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = createCommandHandler({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -117,7 +117,7 @@ describe("commandOf", () => {
       print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = createCommandHandler({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -164,7 +164,7 @@ describe("commandOf", () => {
       print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = createCommandHandler({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -203,7 +203,7 @@ describe("commandOf", () => {
       print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = createCommandHandler({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -251,7 +251,7 @@ describe("commandOf", () => {
       print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports: PORTS });
+    const handler = createCommandHandler({ tool, ports: PORTS });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
     const output = {
@@ -346,7 +346,7 @@ describe("commandOf", () => {
       print: vi.fn<ToolCommand<typeof PARSED, string, typeof ports>["print"]>(),
     };
 
-    const handler = commandOf({ tool, ports });
+    const handler = createCommandHandler({ tool, ports });
 
     await handler({
       process,
