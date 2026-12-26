@@ -1,4 +1,14 @@
 import type { ExitCode } from "../../../application/ports/host/process-port.ts";
+import type {
+  CommandOption,
+  Subcommand,
+  Subcommands,
+  SwitchOption,
+  SwitchOptionNames,
+  ValueOption,
+  ValueOptionName,
+  ValueOptionNames,
+} from "../../../domain/command-line/command-options.ts";
 import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
 import { ASSESSING_RUNS, FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
@@ -13,7 +23,7 @@ export const UPGRADE_SUBCOMMAND = "upgrade";
 
 export const EXPLAIN_SUBCOMMAND = "explain";
 
-export const SUBCOMMANDS = [
+export const SUBCOMMANDS: Subcommands = [
   "check",
   "project",
   RECORD_DEBT_SUBCOMMAND,
@@ -22,60 +32,40 @@ export const SUBCOMMANDS = [
   EXPLAIN_SUBCOMMAND,
   SPLIT_RECORDS_SUBCOMMAND,
   UPGRADE_SUBCOMMAND,
-] as const;
+];
 
-export type Subcommand = (typeof SUBCOMMANDS)[number];
+export const VALUE_OPTION_NAMES: ValueOptionNames = [
+  "--repo",
+  "--base-revision",
+  "--target",
+  "--pre-push",
+  "--report-output",
+  "--forfeiture",
+  "--typed-checks",
+  "--leave",
+  "--answers",
+  "--file",
+  "--outside-party",
+  "--target-type",
+  "--flagged-name",
+  "--pattern",
+  "--case",
+  "--owes",
+  "--why",
+  "--because",
+  "--evidence",
+  "--root-cause",
+  "--root-evidence",
+  "--readback",
+  "--owner",
+  "--name",
+];
+
+export const SWITCH_OPTION_NAMES: SwitchOptionNames = ["--repoint", "--json"];
 
 type MigrationSubcommand = typeof SPLIT_RECORDS_SUBCOMMAND | typeof UPGRADE_SUBCOMMAND;
 
 export type HelpTopic = "tool" | Subcommand;
-
-export type ValueOptionName =
-  | "--repo"
-  | "--base-revision"
-  | "--target"
-  | "--pre-push"
-  | "--report-output"
-  | "--forfeiture"
-  | "--typed-checks"
-  | "--leave"
-  | "--answers"
-  | "--file"
-  | "--outside-party"
-  | "--target-type"
-  | "--flagged-name"
-  | "--pattern"
-  | "--case"
-  | "--owes"
-  | "--why"
-  | "--because"
-  | "--evidence"
-  | "--root-cause"
-  | "--root-evidence"
-  | "--readback"
-  | "--owner"
-  | "--name";
-
-export type SwitchOptionName = "--repoint" | "--json";
-
-export type OptionName = ValueOptionName | SwitchOptionName;
-
-export type ValueOption = {
-  readonly takes: "value";
-  readonly name: ValueOptionName;
-  readonly value: string;
-  readonly need: "required" | "optional";
-  readonly occurrence: "once" | "repeated";
-  readonly summary: string;
-};
-
-export type SwitchOption = {
-  readonly takes: "nothing";
-  readonly name: SwitchOptionName;
-  readonly summary: string;
-};
-
-export type CommandOption = ValueOption | SwitchOption;
 
 export type ExitMeaning = {
   readonly code: ExitCode;
@@ -208,18 +198,35 @@ const repeatedRequired = (request: {
   occurrence: "repeated",
 });
 
-export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
-  onceRequired({
+export type AuthoriseOptionName =
+  | "answers"
+  | "file"
+  | "outsideParty"
+  | "targetType"
+  | "flaggedName"
+  | "pattern"
+  | "case"
+  | "owes"
+  | "why"
+  | "because"
+  | "evidence"
+  | "rootCause"
+  | "rootEvidence"
+  | "readback"
+  | "owner";
+
+export const AUTHORISE_OPTIONS: Readonly<Record<AuthoriseOptionName, ValueOption>> = {
+  answers: onceRequired({
     name: "--answers",
     value: "<address>",
     summary: "the symptom#check the location answers, by the catalogue's names",
   }),
-  onceRequired({
+  file: onceRequired({
     name: "--file",
     value: "<path>",
     summary: "the file the location is for, relative to --repo",
   }),
-  {
+  outsideParty: {
     takes: "value",
     name: "--outside-party",
     value: "<party>",
@@ -228,7 +235,7 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     summary:
       "the package, or the module such as node:fs, the location is for, when its symptom binds an outside party",
   },
-  {
+  targetType: {
     takes: "value",
     name: "--target-type",
     value: "<type>",
@@ -237,7 +244,7 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     summary:
       "the target type the location is for, as the finding reports it, when its symptom binds a target type",
   },
-  {
+  flaggedName: {
     takes: "value",
     name: "--flagged-name",
     value: "<name>",
@@ -246,7 +253,7 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     summary:
       "a name the location is for, as the finding reports it, when its symptom binds flagged names; give it once for each name",
   },
-  {
+  pattern: {
     takes: "value",
     name: "--pattern",
     value: "<pattern>",
@@ -255,46 +262,72 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     summary:
       "the regular expression the location is for, as the finding reports it, when its symptom binds a pattern",
   },
-  onceRequired({
+  case: onceRequired({
     name: "--case",
     value: "<case>",
     summary: "the case the file is, as the cases page names it",
   }),
-  onceRequired({
+  owes: onceRequired({
     name: "--owes",
     value: "<principle>",
     summary: "the principle the case owes, as the cases page names it",
   }),
-  repeatedRequired({
+  why: repeatedRequired({
     name: "--why",
     value: "<question>",
     summary:
       "one why of the chain, a question; give it, --because and --evidence once for each why, in order",
   }),
-  repeatedRequired({
+  because: repeatedRequired({
     name: "--because",
     value: "<answer>",
     summary: "the answer to the why in the same place",
   }),
-  repeatedRequired({
+  evidence: repeatedRequired({
     name: "--evidence",
     value: "<evidence>",
     summary:
       "what shows the answer, for the why in the same place: a path and the function, type or key it means, not a line number",
   }),
-  onceRequired({ name: "--root-cause", value: "<text>", summary: "the cause the fifth why names" }),
-  onceRequired({
+  rootCause: onceRequired({
+    name: "--root-cause",
+    value: "<text>",
+    summary: "the cause the fifth why names",
+  }),
+  rootEvidence: onceRequired({
     name: "--root-evidence",
     value: "<text>",
     summary:
       "the evidence that the cause still holds: what was run or read today, and what it showed",
   }),
-  onceRequired({
+  readback: onceRequired({
     name: "--readback",
     value: "<text>",
     summary: "the chain read back from the cause to the file",
   }),
-  onceRequired({ name: "--owner", value: "<owner>", summary: "who decides whether this stays" }),
+  owner: onceRequired({
+    name: "--owner",
+    value: "<owner>",
+    summary: "who decides whether this stays",
+  }),
+};
+
+export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
+  AUTHORISE_OPTIONS.answers,
+  AUTHORISE_OPTIONS.file,
+  AUTHORISE_OPTIONS.outsideParty,
+  AUTHORISE_OPTIONS.targetType,
+  AUTHORISE_OPTIONS.flaggedName,
+  AUTHORISE_OPTIONS.pattern,
+  AUTHORISE_OPTIONS.case,
+  AUTHORISE_OPTIONS.owes,
+  AUTHORISE_OPTIONS.why,
+  AUTHORISE_OPTIONS.because,
+  AUTHORISE_OPTIONS.evidence,
+  AUTHORISE_OPTIONS.rootCause,
+  AUTHORISE_OPTIONS.rootEvidence,
+  AUTHORISE_OPTIONS.readback,
+  AUTHORISE_OPTIONS.owner,
 ];
 
 export const REPOINT_OPTION: SwitchOption = {

@@ -2,6 +2,7 @@ import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
@@ -66,7 +67,7 @@ const mapAddressAndMechanismToFields = (request: {
 }): readonly string[] => [request.failure.address, request.failure.mechanism];
 
 const LOAD_FAILURE_FIELDS: LoadFailureFields = {
-  "arguments-invalid": mapDetailToFields,
+  "arguments-invalid": ({ failure }) => [mapArgumentProblemToText(failure)],
   "git-failed": ({ failure }) => mapGitFailedDetailToFields(failure),
   "unexpected-error": mapDetailToFields,
   "selection-absent": ({ failure }) => [failure.repo, SELECTION_ABSENT_REPAIR],

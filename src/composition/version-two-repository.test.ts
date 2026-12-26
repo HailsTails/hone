@@ -71,7 +71,7 @@ describe("repoRootOf", () => {
 
     expect(root).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: expect.stringMatching(/^--repo shop\b/u) },
+      error: { kind: "arguments-invalid", problem: { kind: "repo-unresolvable", given: "shop" } },
     });
   });
 });

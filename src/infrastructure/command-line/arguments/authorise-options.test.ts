@@ -1,26 +1,27 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { AUTHORISE_OPTIONS, authoriseRequestOf } from "./authorise-options.ts";
+import { authoriseRequestOf } from "./authorise-options.ts";
+import { AUTHORISE_OPTIONS } from "./command-line.ts";
 
 const FILE = "src/adapters/stripe-webhook.ts";
 
 const FULL_VALUES: readonly (readonly [string, readonly string[]])[] = [
-  [AUTHORISE_OPTIONS.answers, ["claimed-type#cast-expressions"]],
-  [AUTHORISE_OPTIONS.file, [FILE]],
-  [AUTHORISE_OPTIONS.case, ["gives-a-value-its-type"]],
-  [AUTHORISE_OPTIONS.owes, ["declared-not-asserted"]],
-  [AUTHORISE_OPTIONS.rootCause, ["a root cause"]],
-  [AUTHORISE_OPTIONS.rootEvidence, ["a root evidence"]],
-  [AUTHORISE_OPTIONS.readback, ["a readback"]],
-  [AUTHORISE_OPTIONS.owner, ["capture 01a0b421"]],
-  [AUTHORISE_OPTIONS.why, ["why one", "why two", "why three", "why four", "why five"]],
+  [AUTHORISE_OPTIONS.answers.name, ["claimed-type#cast-expressions"]],
+  [AUTHORISE_OPTIONS.file.name, [FILE]],
+  [AUTHORISE_OPTIONS.case.name, ["gives-a-value-its-type"]],
+  [AUTHORISE_OPTIONS.owes.name, ["declared-not-asserted"]],
+  [AUTHORISE_OPTIONS.rootCause.name, ["a root cause"]],
+  [AUTHORISE_OPTIONS.rootEvidence.name, ["a root evidence"]],
+  [AUTHORISE_OPTIONS.readback.name, ["a readback"]],
+  [AUTHORISE_OPTIONS.owner.name, ["capture 01a0b421"]],
+  [AUTHORISE_OPTIONS.why.name, ["why one", "why two", "why three", "why four", "why five"]],
   [
-    AUTHORISE_OPTIONS.because,
+    AUTHORISE_OPTIONS.because.name,
     ["because one", "because two", "because three", "because four", "because five"],
   ],
   [
-    AUTHORISE_OPTIONS.evidence,
+    AUTHORISE_OPTIONS.evidence.name,
     ["evidence one", "evidence two", "evidence three", "evidence four", "evidence five"],
   ],
 ];
@@ -57,46 +58,57 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   it("needs each option, naming the first it lacks", () => {
     const withoutAnything = authoriseRequestOf({ values: new Map() });
     const withoutCase = authoriseRequestOf({
-      values: new Map([[AUTHORISE_OPTIONS.answers, ["claimed-type"]]]),
+      values: new Map([[AUTHORISE_OPTIONS.answers.name, ["claimed-type"]]]),
     });
 
     expect(withoutAnything).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--answers\b/u),
+        problem: {
+          kind: "option-required",
+          subcommand: "authorise",
+          option: AUTHORISE_OPTIONS.answers,
+        },
       },
     });
     expect(withoutCase).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--case\b/u),
+        problem: {
+          kind: "option-required",
+          subcommand: "authorise",
+          option: AUTHORISE_OPTIONS.case,
+        },
       },
     });
   });
 
-  it("words a missing option apart from a repeated one", () => {
-    const missing = authoriseRequestOf({ values: new Map() });
+  it("refuses an option given more than once", () => {
     const repeated = authoriseRequestOf({
-      values: new Map([[AUTHORISE_OPTIONS.answers, ["claimed-type", "shorthand-name"]]]),
+      values: new Map([[AUTHORISE_OPTIONS.answers.name, ["claimed-type", "shorthand-name"]]]),
     });
-    assert(missing.outcome === "failed");
-    assert(repeated.outcome === "failed");
 
-    expect(missing.error.detail).not.toBe(repeated.error.detail);
+    expect(repeated).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "arguments-invalid",
+        problem: { kind: "option-repeated", option: AUTHORISE_OPTIONS.answers },
+      },
+    });
   });
 
   it("takes each single option once", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.owner, ["a", "b"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.owner.name, ["a", "b"]]]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--owner\b/u),
+        problem: { kind: "option-repeated", option: AUTHORISE_OPTIONS.owner },
       },
     });
   });
@@ -106,7 +118,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     assert(file.outcome === "ok");
 
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty, ["zod"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty.name, ["zod"]]]),
     });
 
     expect(parsed).toEqual({
@@ -134,14 +146,14 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
   it("takes --outside-party once", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty, ["zod", "uuid"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty.name, ["zod", "uuid"]]]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--outside-party\b/u),
+        problem: { kind: "option-repeated", option: AUTHORISE_OPTIONS.outsideParty },
       },
     });
   });
@@ -153,7 +165,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const parsed = authoriseRequestOf({
       values: new Map([
         ...FULL_VALUES,
-        [AUTHORISE_OPTIONS.targetType, ["ReadonlyArray<RowShape>"]],
+        [AUTHORISE_OPTIONS.targetType.name, ["ReadonlyArray<RowShape>"]],
       ]),
     });
 
@@ -182,14 +194,17 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
   it("takes --target-type once", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.targetType, ["RowShape", "OtherShape"]]]),
+      values: new Map([
+        ...FULL_VALUES,
+        [AUTHORISE_OPTIONS.targetType.name, ["RowShape", "OtherShape"]],
+      ]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--target-type\b/u),
+        problem: { kind: "option-repeated", option: AUTHORISE_OPTIONS.targetType },
       },
     });
   });
@@ -199,7 +214,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     assert(file.outcome === "ok");
 
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.pattern, ["/^\\d+$/u"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.pattern.name, ["/^\\d+$/u"]]]),
     });
 
     expect(parsed).toEqual({
@@ -227,14 +242,14 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
   it("takes --pattern once", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.pattern, ["/a/", "/b/"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.pattern.name, ["/a/", "/b/"]]]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--pattern\b/u),
+        problem: { kind: "option-repeated", option: AUTHORISE_OPTIONS.pattern },
       },
     });
   });
@@ -244,7 +259,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     assert(file.outcome === "ok");
 
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.flaggedName, ["GIT_DIR", "PATH"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.flaggedName.name, ["GIT_DIR", "PATH"]]]),
     });
 
     expect(parsed).toEqual({
@@ -300,14 +315,14 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
   it("needs --why, --because and --evidence the same number of times, so each why is whole", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.evidence, ["only one"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.evidence.name, ["only one"]]]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--why\b.*--because\b.*--evidence\b/u),
+        problem: { kind: "whys-unpaired" },
       },
     });
   });
@@ -317,7 +332,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       values: new Map([
         ...FULL_VALUES,
         [
-          AUTHORISE_OPTIONS.because,
+          AUTHORISE_OPTIONS.because.name,
           [
             "because one",
             "because two",
@@ -334,21 +349,21 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--why\b.*--because\b.*--evidence\b/u),
+        problem: { kind: "whys-unpaired" },
       },
     });
   });
 
   it("needs --file to be a path inside the repository", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.file, ["../outside.ts"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.file.name, ["../outside.ts"]]]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--file\b.*"\.\.\/outside\.ts"/u),
+        problem: { kind: "path-invalid", option: AUTHORISE_OPTIONS.file, given: "../outside.ts" },
       },
     });
   });
@@ -358,7 +373,10 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     assert(file.outcome === "ok");
 
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers, ["acme/loop-keyword#loops"]]]),
+      values: new Map([
+        ...FULL_VALUES,
+        [AUTHORISE_OPTIONS.answers.name, ["acme/loop-keyword#loops"]],
+      ]),
     });
 
     expect(parsed).toEqual({
@@ -385,14 +403,14 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
   it("refuses an address whose rule set is not a rule set name", () => {
     const parsed = authoriseRequestOf({
-      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers, ["Acme/loop-keyword"]]]),
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers.name, ["Acme/loop-keyword"]]]),
     });
 
     expect(parsed).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/^hone authorise\b.*--answers\b.*"Acme\/loop-keyword"/u),
+        problem: { kind: "answers-unowned", given: "Acme/loop-keyword" },
       },
     });
   });

@@ -2,12 +2,12 @@ import { z } from "zod";
 
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { Result } from "../../src/domain/result.ts";
-import { mapArgumentProblemToText } from "../../src/infrastructure/command-line/arguments/argument-problem.ts";
 import {
   BASE_REVISION_OPTION,
   REPO_OPTION,
 } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { repoPathSchema } from "../../src/infrastructure/hone-records-folder/repo-path.ts";
+import { mapArgumentProblemToText } from "../../src/infrastructure/printed-report/argument-problem-text.ts";
 import type {
   SpeedBaselineArguments,
   SpeedBaselineArgumentsPort,

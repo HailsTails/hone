@@ -62,8 +62,8 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
     },
     {
       name: "arguments-invalid",
-      failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
-      fields: ["arguments-invalid", "--repo needs a value"],
+      failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+      fields: ["arguments-invalid", expect.stringContaining('"lint"')],
     },
     {
       name: "install-root-unresolvable",
