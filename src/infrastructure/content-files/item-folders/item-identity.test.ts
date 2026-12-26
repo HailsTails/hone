@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import {
-  createAbsentFactsRefusal,
   createFactsFileName,
   type FileRole,
   mapPathToFileRole,
@@ -40,27 +40,27 @@ describe("mapPathToIdentity", () => {
   it.each<{ readonly path: string; readonly identity: ItemIdentity }>([
     {
       path: "principles/tests-are-ours.md",
-      identity: { kind: "principle", name: "tests-are-ours", within: undefined },
+      identity: { kind: "principle", name: "tests-are-ours" },
     },
     {
       path: "rules/written-out-answers.md",
-      identity: { kind: "rule", name: "written-out-answers", within: undefined },
+      identity: { kind: "rule", name: "written-out-answers" },
     },
     {
       path: "cases/does-one-job.md",
-      identity: { kind: "case", name: "does-one-job", within: undefined },
+      identity: { kind: "case", name: "does-one-job" },
     },
     {
       path: "record-kinds/debt.md",
-      identity: { kind: "record-kind", name: "debt", within: undefined },
+      identity: { kind: "record-kind", name: "debt" },
     },
     {
       path: "typescript/symptoms/date-used-directly.md",
-      identity: { kind: "symptom", name: "date-used-directly", within: undefined },
+      identity: { kind: "symptom", name: "date-used-directly" },
     },
     {
       path: "typescript/recipes/result-union.md",
-      identity: { kind: "recipe", name: "result-union", within: undefined },
+      identity: { kind: "recipe", name: "result-union" },
     },
     {
       path: "typescript/symptoms/date-used-directly/clock-sources.md",
@@ -73,7 +73,7 @@ describe("mapPathToIdentity", () => {
     { path: "any-language/symptoms/a/b.md", identity: { kind: "check", name: "b", within: "a" } },
     {
       path: "rules/written-out-answers.json",
-      identity: { kind: "rule", name: "written-out-answers", within: undefined },
+      identity: { kind: "rule", name: "written-out-answers" },
     },
     { path: "any-language/symptoms/a/b.json", identity: { kind: "check", name: "b", within: "a" } },
   ])("reads $path as a $identity.kind named by its file", ({ path, identity }) => {
@@ -82,38 +82,39 @@ describe("mapPathToIdentity", () => {
     expect(read).toEqual({ outcome: "ok", value: identity });
   });
 
-  it.each<{ readonly path: string; readonly refusal: string }>([
-    { path: "stray.md", refusal: "sits where no kind of item is kept" },
-    { path: "notes/stray.md", refusal: "sits where no kind of item is kept" },
-    { path: "engines/walker.md", refusal: "sits where no kind of item is kept" },
-    { path: "clauses/CD-17/clock-sources.md", refusal: "sits where no kind of item is kept" },
-    { path: "typescript/symptoms/a/b/c.md", refusal: "sits where no kind of item is kept" },
-    { path: "typescript/other/a.md", refusal: "sits where no kind of item is kept" },
-    { path: "principles/Not A Name.md", refusal: "Not A Name is not a lower-case hyphenated name" },
-    { path: "record-kinds/lien.md", refusal: "lien is not the name of a record kind" },
+  it.each<{ readonly path: string; readonly fault: ItemFault }>([
+    { path: "stray.md", fault: { kind: "outside-item-folders" } },
+    { path: "notes/stray.md", fault: { kind: "outside-item-folders" } },
+    { path: "engines/walker.md", fault: { kind: "outside-item-folders" } },
+    { path: "clauses/CD-17/clock-sources.md", fault: { kind: "outside-item-folders" } },
+    { path: "typescript/symptoms/a/b/c.md", fault: { kind: "outside-item-folders" } },
+    { path: "typescript/other/a.md", fault: { kind: "outside-item-folders" } },
+    {
+      path: "principles/Not A Name.md",
+      fault: { kind: "item-name-malformed", name: "Not A Name" },
+    },
+    { path: "record-kinds/lien.md", fault: { kind: "record-kind-unknown", name: "lien" } },
     {
       path: "typescript/symptoms/Bad Symptom/b.md",
-      refusal:
-        "Bad Symptom is not a lower-case hyphenated name, and a check sits in the folder of its symptom",
+      fault: { kind: "symptom-folder-malformed", folder: "Bad Symptom" },
     },
-    { path: "typescript/recipes/a/b/c.md", refusal: "sits where no kind of item is kept" },
+    { path: "typescript/recipes/a/b/c.md", fault: { kind: "outside-item-folders" } },
     {
       path: "typescript/recipes/Bad Recipe/b.md",
-      refusal:
-        "Bad Recipe is not a lower-case hyphenated name, and an example sits in the folder of its recipe",
+      fault: { kind: "recipe-folder-malformed", folder: "Bad Recipe" },
     },
     {
       path: "typescript/recipes/a/Bad Example.md",
-      refusal: "Bad Example is not a lower-case hyphenated name",
+      fault: { kind: "item-name-malformed", name: "Bad Example" },
     },
     {
       path: "typescript/symptoms/a/Bad Check.md",
-      refusal: "Bad Check is not a lower-case hyphenated name",
+      fault: { kind: "item-name-malformed", name: "Bad Check" },
     },
-  ])("refuses $path: $refusal", ({ path, refusal }) => {
+  ])("refuses $path as $fault.kind", ({ path, fault }) => {
     const read = mapPathToIdentity({ path });
 
-    expect(read).toEqual({ outcome: "failed", error: { refusal } });
+    expect(read).toEqual({ outcome: "failed", error: fault });
   });
 });
 
@@ -134,7 +135,7 @@ describe("mapPathsToItemFiles", () => {
       outcome: "ok",
       value: [
         {
-          identity: { kind: "principle", name: "tests-are-ours", within: undefined },
+          identity: { kind: "principle", name: "tests-are-ours" },
           page: "principles/tests-are-ours.md",
           facts: "principles/tests-are-ours.json",
           factsFile: "present",
@@ -158,7 +159,7 @@ describe("mapPathsToItemFiles", () => {
       outcome: "ok",
       value: [
         {
-          identity: { kind: "rule", name: "written-out-answers", within: undefined },
+          identity: { kind: "rule", name: "written-out-answers" },
           page: "rules/written-out-answers.md",
           facts: "rules/written-out-answers.json",
           factsFile: "absent",
@@ -176,7 +177,7 @@ describe("mapPathsToItemFiles", () => {
       outcome: "failed",
       error: {
         path: "cases/does-one-job.json",
-        refusal: "has no does-one-job.md beside it to hold its title and prose",
+        detail: { kind: "item", fault: { kind: "page-missing", page: "does-one-job.md" } },
       },
     });
   });
@@ -192,24 +193,9 @@ describe("mapPathsToItemFiles on a page where no item is kept", () => {
       outcome: "failed",
       error: {
         path: "typescript/symptoms/a/b/c.md",
-        refusal: "sits where no kind of item is kept",
+        detail: { kind: "item", fault: { kind: "outside-item-folders" } },
       },
     });
-  });
-});
-
-describe("createAbsentFactsRefusal", () => {
-  it("names the facts file the page lacks", () => {
-    const files: ItemFiles = {
-      identity: { kind: "case", name: "does-one-job", within: undefined },
-      page: "cases/does-one-job.md",
-      facts: "cases/does-one-job.json",
-      factsFile: "absent",
-    };
-
-    const refusal = createAbsentFactsRefusal({ files });
-
-    expect(refusal).toBe("has no does-one-job.json beside it to hold its facts");
   });
 });
 

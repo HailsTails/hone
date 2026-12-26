@@ -13,8 +13,10 @@ import {
   REVIEW_LENSES,
   type RuleItem,
 } from "../../../domain/language-layer/lensed-item-types.ts";
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import { readDocumentFields } from "../document-fields.ts";
 import {
   caseWireSchema,
   catalogueFileSchema,
@@ -23,7 +25,7 @@ import {
   recordKindWireSchema,
   symptomWireSchema,
 } from "../symptom-catalogues/symptom-catalogue-wire.ts";
-import type { ItemKind } from "./item-identity.ts";
+import type { ItemPlace } from "./item-identity.ts";
 
 const OMITTED_NAME_AND_TITLE = { name: true, title: true } as const;
 
@@ -107,64 +109,83 @@ export type ItemFacts =
   | { readonly kind: "rule"; readonly facts: z.output<typeof ruleFactsSchema> }
   | { readonly kind: "case"; readonly facts: z.output<typeof caseFactsSchema> }
   | { readonly kind: "recipe"; readonly facts: z.output<typeof recipeFactsSchema> }
-  | { readonly kind: "example"; readonly facts: z.output<typeof exampleFactsSchema> }
+  | {
+      readonly kind: "example";
+      readonly within: string;
+      readonly facts: z.output<typeof exampleFactsSchema>;
+    }
   | { readonly kind: "record-kind"; readonly facts: z.output<typeof recordKindFactsSchema> }
   | { readonly kind: "symptom"; readonly facts: z.output<typeof symptomFactsSchema> }
-  | { readonly kind: "check"; readonly facts: z.output<typeof checkFactsSchema> };
+  | {
+      readonly kind: "check";
+      readonly within: string;
+      readonly facts: z.output<typeof checkFactsSchema>;
+    };
 
-const itemOf = <Facts>(request: {
-  readonly result: z.ZodSafeParseResult<Facts>;
-  readonly toItem: (facts: Facts) => ItemFacts;
-}): Result<ItemFacts, string> =>
-  request.result.success
-    ? { outcome: "ok", value: request.toItem(request.result.data) }
-    : { outcome: "failed", error: z.prettifyError(request.result.error) };
-
-export const itemFactsOf = (request: {
-  readonly kind: ItemKind;
+const readFactsOfKind = <Schema extends z.ZodType>(request: {
+  readonly schema: Schema;
   readonly facts: unknown;
-}): Result<ItemFacts, string> => {
-  const { facts } = request;
-  switch (request.kind) {
+  readonly toItem: (facts: z.output<Schema>) => ItemFacts;
+}): Result<ItemFacts, readonly FieldRefused[]> => {
+  const fields = readDocumentFields({ schema: request.schema, document: request.facts });
+  return fields.outcome === "failed"
+    ? fields
+    : { outcome: "ok", value: request.toItem(fields.value) };
+};
+
+export const readItemFacts = (request: {
+  readonly place: ItemPlace;
+  readonly facts: unknown;
+}): Result<ItemFacts, readonly FieldRefused[]> => {
+  const { facts, place } = request;
+  switch (place.kind) {
     case "principle":
-      return itemOf({
-        result: principleFactsSchema.safeParse(facts),
+      return readFactsOfKind({
+        schema: principleFactsSchema,
+        facts,
         toItem: (parsed) => ({ kind: "principle", facts: parsed }),
       });
     case "rule":
-      return itemOf({
-        result: ruleFactsSchema.safeParse(facts),
+      return readFactsOfKind({
+        schema: ruleFactsSchema,
+        facts,
         toItem: (parsed) => ({ kind: "rule", facts: parsed }),
       });
     case "case":
-      return itemOf({
-        result: caseFactsSchema.safeParse(facts),
+      return readFactsOfKind({
+        schema: caseFactsSchema,
+        facts,
         toItem: (parsed) => ({ kind: "case", facts: parsed }),
       });
     case "recipe":
-      return itemOf({
-        result: recipeFactsSchema.safeParse(facts),
+      return readFactsOfKind({
+        schema: recipeFactsSchema,
+        facts,
         toItem: (parsed) => ({ kind: "recipe", facts: parsed }),
       });
     case "example":
-      return itemOf({
-        result: exampleFactsSchema.safeParse(facts),
-        toItem: (parsed) => ({ kind: "example", facts: parsed }),
+      return readFactsOfKind({
+        schema: exampleFactsSchema,
+        facts,
+        toItem: (parsed) => ({ kind: "example", within: place.within, facts: parsed }),
       });
     case "record-kind":
-      return itemOf({
-        result: recordKindFactsSchema.safeParse(facts),
+      return readFactsOfKind({
+        schema: recordKindFactsSchema,
+        facts,
         toItem: (parsed) => ({ kind: "record-kind", facts: parsed }),
       });
     case "symptom":
-      return itemOf({
-        result: symptomFactsSchema.safeParse(facts),
+      return readFactsOfKind({
+        schema: symptomFactsSchema,
+        facts,
         toItem: (parsed) => ({ kind: "symptom", facts: parsed }),
       });
     case "check":
-      return itemOf({
-        result: checkFactsSchema.safeParse(facts),
-        toItem: (parsed) => ({ kind: "check", facts: parsed }),
+      return readFactsOfKind({
+        schema: checkFactsSchema,
+        facts,
+        toItem: (parsed) => ({ kind: "check", within: place.within, facts: parsed }),
       });
   }
 };

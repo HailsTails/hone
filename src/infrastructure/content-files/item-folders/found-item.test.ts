@@ -6,7 +6,7 @@ import type { ItemFiles } from "./item-identity.ts";
 describe("mapTextsToFoundItems", () => {
   it("finds the recipe its split leaves, then each example split from it, placed under the recipe and addressed within the recipe's page", () => {
     const files: ItemFiles = {
-      identity: { kind: "recipe", name: "guard-clauses", within: undefined },
+      identity: { kind: "recipe", name: "guard-clauses" },
       page: "typescript/recipes/guard-clauses.md",
       facts: "typescript/recipes/guard-clauses.json",
       factsFile: "present",
@@ -55,13 +55,16 @@ describe("mapTextsToFoundItems", () => {
   });
 
   it("refuses a recipe that does not split, naming its facts file", () => {
-    const mapRecipeToSplit = vi
-      .fn<MapRecipeToSplit>()
-      .mockReturnValue({ outcome: "failed", error: "holds an example with no anchor" });
+    const mapRecipeToSplit = vi.fn<MapRecipeToSplit>().mockReturnValue({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["examples", 3, "anchor"], refusal: { kind: "missing" } },
+      ],
+    });
 
     const found = mapTextsToFoundItems({
       files: {
-        identity: { kind: "recipe", name: "guard-clauses", within: undefined },
+        identity: { kind: "recipe", name: "guard-clauses" },
         page: "typescript/recipes/guard-clauses.md",
         facts: "typescript/recipes/guard-clauses.json",
         factsFile: "present",
@@ -75,7 +78,19 @@ describe("mapTextsToFoundItems", () => {
       outcome: "failed",
       error: {
         path: "typescript/recipes/guard-clauses.json",
-        refusal: "holds an example with no anchor",
+        detail: {
+          kind: "item",
+          fault: {
+            kind: "facts-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["examples", 3, "anchor"],
+                refusal: { kind: "missing" },
+              },
+            ],
+          },
+        },
       },
     });
   });
@@ -94,7 +109,7 @@ describe("mapTextsToFoundItems", () => {
     {
       name: "a recipe with no facts file",
       files: {
-        identity: { kind: "recipe", name: "guard-clauses", within: undefined },
+        identity: { kind: "recipe", name: "guard-clauses" },
         page: "typescript/recipes/guard-clauses.md",
         facts: "typescript/recipes/guard-clauses.json",
         factsFile: "absent",

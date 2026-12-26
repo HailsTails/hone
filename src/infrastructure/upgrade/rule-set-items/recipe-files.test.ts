@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { ItemFiles } from "../../content-files/item-folders/item-identity.ts";
 import type { ItemFile } from "./example-standing.ts";
 import {
@@ -10,7 +11,7 @@ import {
 } from "./recipe-files.ts";
 
 const FILES: ItemFiles = {
-  identity: { kind: "recipe", name: "seam", within: undefined },
+  identity: { kind: "recipe", name: "seam" },
   page: "typescript/recipes/seam.md",
   facts: "typescript/recipes/seam.json",
   factsFile: "present",
@@ -160,7 +161,7 @@ describe("mapRecipeToFiles", () => {
     readonly factsPlace: FactsPlace;
     readonly held: readonly ItemFile[];
     readonly path: string;
-    readonly refusal: RegExp;
+    readonly fault: ItemFault;
   }>([
     {
       name: "an example whose own page holds other text, so no page is written over",
@@ -170,7 +171,11 @@ describe("mapRecipeToFiles", () => {
       factsPlace: "beside-the-page",
       held: [{ path: "typescript/recipes/seam/an-else.md", text: "# Another\n" }],
       path: "typescript/recipes/seam.json",
-      refusal: /an-else.*typescript\/recipes\/seam\/an-else\.md/,
+      fault: {
+        kind: "example-page-differs",
+        example: "an-else",
+        page: "typescript/recipes/seam/an-else.md",
+      },
     },
     {
       name: "an example whose heading was edited, so its text is not left behind",
@@ -180,7 +185,7 @@ describe("mapRecipeToFiles", () => {
       factsPlace: "beside-the-page",
       held: [],
       path: "typescript/recipes/seam.md",
-      refusal: /an-else.*An else \(edited\)/,
+      fault: { kind: "example-heading-differs", example: "an-else", heading: "An else (edited)" },
     },
     {
       name: "an example held twice, so neither one's answers are lost",
@@ -190,7 +195,7 @@ describe("mapRecipeToFiles", () => {
       factsPlace: "beside-the-page",
       held: [],
       path: "typescript/recipes/seam.json",
-      refusal: /an-else/,
+      fault: { kind: "example-held-twice", example: "an-else" },
     },
     {
       name: "an example the split refuses",
@@ -199,7 +204,16 @@ describe("mapRecipeToFiles", () => {
       factsPlace: "beside-the-page",
       held: [],
       path: "typescript/recipes/seam.json",
-      refusal: /examples\[0\]\.answers/,
+      fault: {
+        kind: "facts-refused",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["examples", 0, "answers"],
+            refusal: { kind: "list-too-short", minimum: 1 },
+          },
+        ],
+      },
     },
     {
       name: "an example the split refuses in facts the page itself holds",
@@ -208,16 +222,25 @@ describe("mapRecipeToFiles", () => {
       factsPlace: "in-the-page",
       held: [],
       path: "typescript/recipes/seam.md",
-      refusal: /examples\[0\]\.answers/,
+      fault: {
+        kind: "facts-refused",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["examples", 0, "answers"],
+            refusal: { kind: "list-too-short", minimum: 1 },
+          },
+        ],
+      },
     },
-  ])("refuses $name", ({ page, facts, factsPlace, held, path, refusal }) => {
+  ])("refuses $name", ({ page, facts, factsPlace, held, path, fault }) => {
     const texts = { page, facts };
 
     const files = mapRecipeToFiles({ files: FILES, texts, factsPlace, held });
 
     expect(files).toEqual({
       outcome: "failed",
-      error: { path, refusal: expect.stringMatching(refusal) },
+      error: { path, detail: { kind: "item", fault } },
     });
   });
 });
