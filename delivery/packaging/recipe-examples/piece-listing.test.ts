@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../src/application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../../src/domain/repository/absolute-path.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { readListedPieces } from "./piece-listing.ts";
@@ -68,7 +69,7 @@ describe("readListedPieces", () => {
     ]);
   });
 
-  it("fails naming a folder it cannot list", () => {
+  it("fails with the folder it cannot list", () => {
     const walkerFolder = createAbsoluteRoot("/repo/walker");
     assert(walkerFolder.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
@@ -87,6 +88,86 @@ describe("readListedPieces", () => {
       path: PATH,
     });
 
-    expect(pieces).toEqual({ outcome: "failed", error: "/repo/walker: EACCES" });
+    expect(pieces).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "folder-unlisted",
+        failure: { kind: "directory-unreadable", path: "/repo/walker", detail: "EACCES" },
+      },
+    });
+  });
+
+  it("fails with the folder it cannot resolve", () => {
+    const resolve = vi.fn<PathPort["resolve"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "working-directory-unusable", path: "repo/walker" },
+    });
+
+    const pieces = readListedPieces({
+      repoRoot: "repo",
+      directory: { list: vi.fn<DirectoryPort["list"]>() },
+      fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
+      path: { join: PATH.join, resolve },
+    });
+
+    expect(pieces).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "folder-unresolved",
+        failure: { kind: "working-directory-unusable", path: "repo/walker" },
+      },
+    });
+  });
+
+  it("fails with a piece folder whose names are not catalogue names", () => {
+    const list = vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValue({ outcome: "ok", value: [{ name: "Bad Name", kind: "directory" }] });
+
+    const pieces = readListedPieces({
+      repoRoot: "/repo",
+      directory: { list },
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        read: vi.fn<FileTextPort["read"]>(),
+      },
+      path: PATH,
+    });
+
+    expect(pieces).toEqual({
+      outcome: "failed",
+      error: { kind: "not-a-check-address", check: "Bad Name#Bad Name" },
+    });
+  });
+
+  it("fails with the check and engine whose piece file cannot be read", () => {
+    const list = vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValue({ outcome: "ok", value: [{ name: "rebinding", kind: "directory" }] });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unreadable", path: "/repo/piece.json", detail: "EACCES" },
+    });
+
+    const pieces = readListedPieces({
+      repoRoot: "/repo",
+      directory: { list },
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"), read },
+      path: PATH,
+    });
+
+    expect(pieces).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-unread",
+        check: "rebinding#rebinding",
+        engine: "walker",
+        failure: {
+          kind: "file-unreadable",
+          path: "/repo/src/infrastructure/engines/walker/rebinding/rebinding/piece.json",
+          detail: "rebinding#rebinding: EACCES",
+        },
+      },
+    });
   });
 });

@@ -20,6 +20,7 @@ import type { ConfigBlock, ExampleBlock, PageBlock } from "./example-block.ts";
 import type { ExamplePage, LocatedExample, ReadExamplePage } from "./example-pages.ts";
 import type { ListedPiece } from "./listed-piece.ts";
 import { findPiecesNotRun, type PieceRefusal } from "./pieces-not-run.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 type Addressed = { readonly check: CheckAddressText; readonly form: string };
 
@@ -49,7 +50,7 @@ export type ExampleRefusal =
       readonly message: string;
     })
   | { readonly kind: "diagnostic-outside-the-blocks"; readonly message: string }
-  | { readonly kind: "verdicts-failed"; readonly detail: string };
+  | { readonly kind: "verdicts-failed"; readonly failure: RecipeExampleFailure };
 
 type FormedCheck = Pick<CheckContent, "name" | "symptom" | "forms">;
 
@@ -167,10 +168,10 @@ const mapTypeErrorToRefusal = (request: { readonly error: BlockTypeError }): Exa
 };
 
 const mapFlagsToRefusals = (request: {
-  readonly flags: Result<readonly BlockFlag[], string>;
+  readonly flags: Result<readonly BlockFlag[], RecipeExampleFailure>;
 }): readonly ExampleRefusal[] =>
   request.flags.outcome === "failed"
-    ? [{ kind: "verdicts-failed", detail: request.flags.error }]
+    ? [{ kind: "verdicts-failed", failure: request.flags.error }]
     : request.flags.value.map(({ block, check, lines }) => ({
         kind: "after-block-flagged",
         recipe: block.recipe,
@@ -203,7 +204,7 @@ const listUnnamed = async (request: {
     bindings: request.bindings,
   });
   if (named.outcome === "failed") {
-    return [{ kind: "verdicts-failed", detail: named.error }];
+    return [{ kind: "verdicts-failed", failure: named.error }];
   }
   return named.value.includes(form)
     ? []

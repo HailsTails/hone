@@ -136,7 +136,7 @@ describe("createBlockFlagsPort", () => {
     ]);
   });
 
-  it("names the check and engine beside each failure of its runner, one line each", async () => {
+  it("fails with the engine, the check and every failure of its runner", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const blockFile = createRepoPath("examples/block.test.ts");
@@ -166,14 +166,27 @@ describe("createBlockFlagsPort", () => {
 
     expect(flags).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /^untyped-value#explicit-any\b[^\n]*\beslint\b[^\n]*\btool-failed\nuntyped-value#explicit-any\b[^\n]*\beslint\b[^\n]*\bplugin-conflict$/u,
-      ),
+      error: {
+        kind: "conformance-failed",
+        engine: "eslint",
+        failures: [
+          {
+            checks: ["untyped-value#explicit-any"],
+            failures: [
+              { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+              {
+                kind: "plugin-conflict",
+                detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+              },
+            ],
+          },
+        ],
+      },
     });
     expect(eslint.conform).toHaveBeenCalledOnce();
   });
 
-  it("fails naming the check and engine whose runner fails", async () => {
+  it("fails with the engine and the check whose runner rejects", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const blockFile = createRepoPath("examples/block.test.ts");
@@ -194,11 +207,22 @@ describe("createBlockFlagsPort", () => {
 
     expect(flags).toEqual({
       outcome: "failed",
-      error: "untyped-value#explicit-any on eslint: runner-invalid-output",
+      error: {
+        kind: "conformance-failed",
+        engine: "eslint",
+        failures: [
+          {
+            checks: ["untyped-value#explicit-any"],
+            failures: [
+              { kind: "runner-invalid-output", detail: { kind: "call-threw", detail: "broken" } },
+            ],
+          },
+        ],
+      },
     });
   });
 
-  it("names only the check whose runner fails when it shares a call with another", async () => {
+  it("fails with only the check whose runner fails when it shares a call with another", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const blockFile = createRepoPath("examples/block.test.ts");
@@ -231,11 +255,20 @@ describe("createBlockFlagsPort", () => {
 
     expect(flags).toEqual({
       outcome: "failed",
-      error: "claimed-type#unlisted-cast-site on eslint: tool-failed",
+      error: {
+        kind: "conformance-failed",
+        engine: "eslint",
+        failures: [
+          {
+            checks: ["claimed-type#unlisted-cast-site"],
+            failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } }],
+          },
+        ],
+      },
     });
   });
 
-  it("names every check of a call that fails only when they run together", async () => {
+  it("fails with every check of a call that fails only when they run together", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const blockFile = createRepoPath("examples/block.test.ts");
@@ -270,7 +303,16 @@ describe("createBlockFlagsPort", () => {
 
     expect(flags).toEqual({
       outcome: "failed",
-      error: "untyped-value#explicit-any, claimed-type#unlisted-cast-site on eslint: tool-failed",
+      error: {
+        kind: "conformance-failed",
+        engine: "eslint",
+        failures: [
+          {
+            checks: ["untyped-value#explicit-any", "claimed-type#unlisted-cast-site"],
+            failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } }],
+          },
+        ],
+      },
     });
   });
 });
