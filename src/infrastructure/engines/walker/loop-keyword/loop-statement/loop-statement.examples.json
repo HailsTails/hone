@@ -23,6 +23,13 @@
       "fileName": "while.ts",
       "source": "declare const queue: number[];\nwhile (queue.length) queue.pop();\n",
       "expectedLines": [2]
+    },
+    {
+      "name": "for-in loop over an object's keys",
+      "edition": "2",
+      "fileName": "for-in.ts",
+      "source": "declare const prices: Record<string, number>;\nfor (const key in prices) console.log(key);\n",
+      "expectedLines": [2]
     }
   ],
   "allow": [
@@ -42,6 +49,20 @@
       "name": "switch statement",
       "fileName": "switch.ts",
       "source": "export const pick = (kind: \"a\" | \"b\"): number => {\n  switch (kind) {\n    case \"a\": return 1;\n    case \"b\": return 2;\n  }\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "edition one leaves a for-in loop to review",
+      "edition": "1",
+      "fileName": "for-in.ts",
+      "source": "declare const prices: Record<string, number>;\nfor (const key in prices) console.log(key);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "in used as an operator",
+      "edition": "2",
+      "fileName": "in-operator.ts",
+      "source": "declare const value: object;\nexport const known = \"id\" in value;\n",
       "expectedLines": []
     }
   ]
