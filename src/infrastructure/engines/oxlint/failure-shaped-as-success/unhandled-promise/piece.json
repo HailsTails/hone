@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "conventions": ["generated"],
+  "settings": {
+    "rule": "typescript/no-floating-promises",
+    "options": [
+      {
+        "allowForKnownSafeCalls": [
+          {
+            "from": "package",
+            "package": "node:test",
+            "name": ["describe", "expectFailure", "it", "only", "skip", "suite", "test", "todo"]
+          }
+        ]
+      }
+    ]
+  }
+}
