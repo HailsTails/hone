@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
-import { lineSnippet, namedHitsCutFrom, namedMessageReadingOf } from "./lint-hits.ts";
+import { createNamedMessageReading } from "./lint-hits.ts";
 
 const FILE = "src/a.ts";
 
@@ -14,24 +14,7 @@ const createClassSyntax = (request: {
   clause: { address: request.classSyntaxAddress },
 });
 
-describe("lineSnippet", () => {
-  it("trims a line within the snippet limit", () => {
-    const snippet = lineSnippet({ line: "    class Widget {}  ", column: 5 });
-
-    expect(snippet).toBe("class Widget {}");
-  });
-
-  it("cuts a line past the snippet limit at the column, behind the cut mark", () => {
-    const snippet = lineSnippet({
-      line: "  var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;class Flagged {}",
-      column: 203,
-    });
-
-    expect(snippet).toBe("…class Flagged {}");
-  });
-});
-
-describe("namedMessageReadingOf", () => {
+describe("createNamedMessageReading", () => {
   it("keeps each selected rule’s named identity and leaves an unrelated rule out", () => {
     const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
     assert(classSyntaxAddress.outcome === "ok");
@@ -39,7 +22,7 @@ describe("namedMessageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const namedMessageReading = namedMessageReadingOf({
+    const reading = createNamedMessageReading({
       file: filePath.value,
       messages: [
         { ruleId: classSyntax.ruleId, line: 2, column: 5, message: "class found" },
@@ -48,7 +31,7 @@ describe("namedMessageReadingOf", () => {
       selected: [{ ruleId: classSyntax.ruleId, check: "authored-class-or-this#class-keyword" }],
     });
 
-    expect(namedMessageReading).toEqual({
+    expect(reading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [
@@ -68,7 +51,7 @@ describe("namedMessageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const namedMessageReading = namedMessageReadingOf({
+    const reading = createNamedMessageReading({
       file: filePath.value,
       messages: [{ ruleId: "hone-cd6/naming-convention", line: 1, column: 5, message: "name" }],
       selected: [
@@ -80,7 +63,7 @@ describe("namedMessageReadingOf", () => {
       ],
     });
 
-    expect(namedMessageReading).toEqual({
+    expect(reading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [
@@ -101,7 +84,7 @@ describe("namedMessageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const namedMessageReading = namedMessageReadingOf({
+    const reading = createNamedMessageReading({
       file: filePath.value,
       messages: [
         {
@@ -116,7 +99,7 @@ describe("namedMessageReadingOf", () => {
       selected: [{ ruleId: "hone/naming", check: "name-off-its-casing#naming-convention" }],
     });
 
-    expect(namedMessageReading).toStrictEqual({
+    expect(reading).toStrictEqual({
       outcome: "ok",
       value: {
         ruleHits: [
@@ -136,7 +119,7 @@ describe("namedMessageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const namedMessageReading = namedMessageReadingOf({
+    const reading = createNamedMessageReading({
       file: filePath.value,
       messages: [
         {
@@ -152,7 +135,7 @@ describe("namedMessageReadingOf", () => {
       ],
     });
 
-    expect(namedMessageReading).toEqual({
+    expect(reading).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
@@ -180,7 +163,7 @@ const BARE_ENABLE = {
   message: "/* eslint-enable */",
 };
 
-describe("namedMessageReadingOf, how far an inline disable reaches", () => {
+describe("createNamedMessageReading, how far an inline disable reaches", () => {
   it.each([
     {
       form: "a next-line disable",
@@ -236,13 +219,13 @@ describe("namedMessageReadingOf, how far an inline disable reaches", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const namedMessageReading = namedMessageReadingOf({
+    const reading = createNamedMessageReading({
       file: filePath.value,
       messages,
       selected: [{ ruleId: classSyntax.ruleId, check: "authored-class-or-this#class-keyword" }],
     });
 
-    expect(namedMessageReading).toEqual({
+    expect(reading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [],
@@ -262,110 +245,49 @@ describe("namedMessageReadingOf, how far an inline disable reaches", () => {
   });
 });
 
-describe("namedHitsCutFrom", () => {
-  it("attaches the source line and zero-based column to the named hit", () => {
+describe("createNamedMessageReading, an inline rule config", () => {
+  it("counts one that does not parse against every selected check", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const hits = namedHitsCutFrom({
+    const reading = createNamedMessageReading({
       file: filePath.value,
-      ruleHits: [
+      messages: [
         {
-          check: "authored-class-or-this#class-keyword",
-          line: 2,
-          column: 3,
-          reach: { kind: "point" },
-          reported: [],
+          ruleId: INLINE_CONFIG,
+          messageId: "inline-rule-config",
+          line: 3,
+          column: 1,
+          message: "/* eslint no-console: [ */",
         },
       ],
-      lines: ["", "  class Example {}"],
+      selected: [
+        { ruleId: "hone/no-class-authoring", check: "authored-class-or-this#class-keyword" },
+        { ruleId: "hone/naming", check: "name-off-its-casing#naming-convention" },
+      ],
     });
 
-    expect(hits).toEqual([
-      {
-        check: "authored-class-or-this#class-keyword",
-        file: filePath.value,
-        anchor: { line: 2, column: 2 },
-        snippet: "class Example {}",
-      },
-    ]);
-  });
-
-  it.each([
-    {
-      span: "of a typed declaration on one line",
-      lines: ["let item_count: number = 0;"],
-      endLine: 1,
-      endColumn: 23,
-      name: "item_count",
-      snippet: "let item_count: number = 0;",
-    },
-    {
-      span: "whose type runs onto the next line",
-      lines: ["let item_count:", "  number = 0;"],
-      endLine: 2,
-      endColumn: 9,
-      name: "item_count",
-      snippet: "let item_count:",
-    },
-  ] as const)(
-    "names the declared name at the start of a span $span as the flagged name",
-    ({ lines, endLine, endColumn, name, snippet }) => {
-      const filePath = createRepoPath(FILE);
-      assert(filePath.outcome === "ok");
-
-      const hits = namedHitsCutFrom({
-        file: filePath.value,
-        ruleHits: [
+    expect(reading).toStrictEqual({
+      outcome: "ok",
+      value: {
+        ruleHits: [],
+        nativeExceptions: [
           {
+            kind: "inline-rule-config",
+            check: "authored-class-or-this#class-keyword",
+            file: "src/a.ts",
+            line: 3,
+            text: "/* eslint no-console: [ */",
+          },
+          {
+            kind: "inline-rule-config",
             check: "name-off-its-casing#naming-convention",
-            line: 1,
-            column: 5,
-            reach: { kind: "spanned", endLine, endColumn },
-            reported: ["flagged-name"],
+            file: "src/a.ts",
+            line: 3,
+            text: "/* eslint no-console: [ */",
           },
         ],
-        lines,
-      });
-
-      expect(hits).toStrictEqual([
-        {
-          check: "name-off-its-casing#naming-convention",
-          file: filePath.value,
-          anchor: { line: 1, column: 4 },
-          snippet,
-          specifics: { "flagged-name": name },
-        },
-      ]);
-    },
-  );
-
-  it.each([
-    { hit: "a point hit", reach: { kind: "point" }, reported: ["flagged-name"] },
-    {
-      hit: "a spanned hit of a check that reports nothing",
-      reach: { kind: "spanned", endLine: 1, endColumn: 15 },
-      reported: [],
-    },
-  ] as const)("adds no specifics to $hit", ({ reach, reported }) => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
-
-    const hits = namedHitsCutFrom({
-      file: filePath.value,
-      ruleHits: [
-        { check: "name-off-its-casing#naming-convention", line: 1, column: 5, reach, reported },
-      ],
-      lines: ["let item_count = 0;"],
-    });
-
-    expect(hits).toStrictEqual([
-      {
-        check: "name-off-its-casing#naming-convention",
-        file: filePath.value,
-        anchor: { line: 1, column: 4 },
-        snippet: "let item_count = 0;",
       },
-    ]);
+    });
   });
 });

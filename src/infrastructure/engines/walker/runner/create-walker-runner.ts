@@ -8,13 +8,12 @@ import type { PathPort } from "../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../../domain/gathered-outcomes.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../domain/result.ts";
 import type { AlongsideFile, SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
 import {
   mapFailureToFailures,
-  type RunnerFailure,
+  type RunnerOutcome,
 } from "../../../../domain/runner/runner-failure.ts";
 import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import type { AssessingRun } from "../../../../domain/settings/assessment.ts";
@@ -52,8 +51,6 @@ import {
   createPiecesOnOldNamesFailure,
 } from "./walker-piece-failure.ts";
 
-type Outcome<Value> = Result<Value, RunnerFailure>;
-
 type WalkerPorts = {
   readonly fileText: FileTextPort;
   readonly modules: ModuleLoaderPort;
@@ -80,7 +77,7 @@ const thrownDetail = (request: { readonly thrown: unknown }): string =>
 const createSettledBinding = (request: {
   readonly binding: CheckBinding;
   readonly path: PathPort;
-}): Outcome<readonly SettledBindings[]> => {
+}): RunnerOutcome<readonly SettledBindings[]> => {
   const walkerBinding = createWalkerBinding(request);
   if (walkerBinding.outcome === "failed") {
     return createPieceInvalidFailure({
@@ -109,7 +106,7 @@ const createSettledBinding = (request: {
 const settledBindings = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly path: PathPort;
-}): Outcome<SettledBindings> => {
+}): RunnerOutcome<SettledBindings> => {
   const settled = gatheredOutcomes({
     outcomes: request.bindings.map((binding) =>
       createSettledBinding({ binding, path: request.path }),
@@ -137,7 +134,7 @@ const preparePieces = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
   readonly mapBindingsToConventions: MapBindingsToConventions;
-}): Promise<Outcome<PreparedPieces>> => {
+}): Promise<RunnerOutcome<PreparedPieces>> => {
   const settled = settledBindings({ bindings: request.bindings, path: request.ports.path });
   if (settled.outcome === "failed") return Promise.resolve(settled);
   return prepareWalkerPieces({
@@ -158,7 +155,7 @@ const observedReport = (request: {
   readonly prepared: PreparedPieces;
   readonly bindings: readonly CheckBinding[];
   readonly file: WalkerFile;
-}): Outcome<readonly WalkerRunReport[]> => {
+}): RunnerOutcome<readonly WalkerRunReport[]> => {
   const observed = observeWalkerFile({
     file: request.file,
     pieces: request.prepared.pieces,
@@ -187,7 +184,7 @@ const observedReport = (request: {
 
 const finishedPiece = (request: {
   readonly piece: PreparedWalkerPiece;
-}): Outcome<readonly CheckHit[]> => {
+}): RunnerOutcome<readonly CheckHit[]> => {
   const pieceRoot = mapPieceToRoot(request.piece);
   try {
     const parsed = finishedHitsSchema.safeParse(request.piece.check.readHits());
@@ -204,10 +201,10 @@ const mapObservedToReport = (request: {
   readonly prepared: PreparedPieces;
   readonly bindings: readonly CheckBinding[];
   readonly files: readonly WalkerFile[];
-}): Outcome<WalkerRunReport> => {
+}): RunnerOutcome<WalkerRunReport> => {
   const { pieces: prepared, escapes } = request.prepared;
   const untyped = prepared.filter(({ typeNeed }) => typeNeed !== "needs-types");
-  const observed: Outcome<readonly WalkerRunReport[]>[] = [];
+  const observed: RunnerOutcome<readonly WalkerRunReport[]>[] = [];
   request.files.some((file) => {
     const fileReport = observedReport({
       ...request,
@@ -248,7 +245,7 @@ const mapPreparedToReport = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly files: readonly WalkerFile[];
   readonly typed: TypedReading;
-}): Outcome<WalkerRunReport> => {
+}): RunnerOutcome<WalkerRunReport> => {
   const { bindings, prepared, typed } = request;
   const untypedReport = mapObservedToReport(request);
   if (untypedReport.outcome === "failed") return untypedReport;
@@ -295,7 +292,7 @@ const repositoryFile = (request: {
 const runOverRepository = (request: {
   readonly ports: WalkerPorts;
   readonly run: NamedEngineRunRequest;
-}): Promise<Outcome<WalkerRunReport>> => {
+}): Promise<RunnerOutcome<WalkerRunReport>> => {
   const repository: WalkerRepository = {
     files: request.run.trackedPaths,
     readPresence: ({ file }) =>
@@ -355,7 +352,7 @@ const createCaseVerdicts = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly sourceCase: SourceCase;
-}): Promise<Outcome<readonly CheckCaseVerdict[]>> => {
+}): Promise<RunnerOutcome<readonly CheckCaseVerdict[]>> => {
   const caseFiles = mapCaseToFiles(request);
   const names: ReadonlySet<string> = new Set(caseFiles.map(({ fileName }) => fileName));
   const repository: WalkerRepository = {
@@ -423,8 +420,8 @@ const conformCases = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
-}): Promise<Outcome<readonly CheckCaseVerdict[]>> =>
-  request.cases.reduce<Promise<Outcome<readonly CheckCaseVerdict[]>>>(
+}): Promise<RunnerOutcome<readonly CheckCaseVerdict[]>> =>
+  request.cases.reduce<Promise<RunnerOutcome<readonly CheckCaseVerdict[]>>>(
     (pending, sourceCase) =>
       pending.then((collected) =>
         collected.outcome === "failed"

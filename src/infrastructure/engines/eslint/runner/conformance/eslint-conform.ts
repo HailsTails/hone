@@ -12,6 +12,7 @@ import {
   mapFailureToFailures,
   type RunnerFailure,
   type RunnerFailures,
+  type RunnerOutcome,
 } from "../../../../../domain/runner/runner-failure.ts";
 import type {
   CaseVerdict,
@@ -30,8 +31,6 @@ import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import { type PiecePluginRequest, readPiecePlugin } from "../pieces/piece-plugin.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
 
-export type Outcome<Value> = Result<Value, RunnerFailure>;
-
 export const createPieceInvalid = (request: {
   readonly pieceRoot: string;
   readonly fault: PieceFault;
@@ -48,7 +47,7 @@ const lintReachedCases = async (request: {
   readonly scope: CheckScope | undefined;
   readonly options: RuleOptions;
   readonly eslint: Pick<EslintPort, "lintSourceCases">;
-}): Promise<Outcome<readonly CaseVerdict[]>> => {
+}): Promise<RunnerOutcome<readonly CaseVerdict[]>> => {
   const reach = Map.groupBy(request.cases, (sourceCase) =>
     mapFileToCheckReach({
       file: sourceCase.fileName,

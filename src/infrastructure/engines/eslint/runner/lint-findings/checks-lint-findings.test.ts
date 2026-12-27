@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -287,6 +288,115 @@ describe("createNamedLintedFindings", () => {
       },
     });
     expect(sourceLines).toHaveBeenCalledExactlyOnceWith({ file: "src/a.ts" });
+  });
+
+  it("never reads the source of a file with no hit", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const sourceLines = vi.fn<LinesReader>().mockReturnValue({ outcome: "ok", value: ["unread"] });
+
+    const findings = createNamedLintedFindings({
+      linted: { filePath: "/repo/src/a.ts", messages: [] },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines,
+      selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        inapplicable: [],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+    expect(sourceLines).not.toHaveBeenCalled();
+  });
+
+  it("reads a file's source once for all its hits", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const sourceLines = vi
+      .fn<LinesReader>()
+      .mockReturnValue({ outcome: "ok", value: ["first;", "second;"] });
+
+    const findings = createNamedLintedFindings({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [
+          { ruleId: EXPLICIT_ANY.ruleId, line: 1, column: 1, message: "any" },
+          { ruleId: EXPLICIT_ANY.ruleId, line: 2, column: 1, message: "any" },
+        ],
+      },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines,
+      selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/a.ts",
+            anchor: { line: 1, column: 0 },
+            snippet: "first;",
+            check: "untyped-value#explicit-any",
+          },
+          {
+            file: "src/a.ts",
+            anchor: { line: 2, column: 0 },
+            snippet: "second;",
+            check: "untyped-value#explicit-any",
+          },
+        ],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        inapplicable: [],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+    expect(sourceLines.mock.calls).toEqual([[{ file: "src/a.ts" }]]);
+  });
+
+  it("fails as its source read does when a file with a hit can't be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const filePath = createRepoPath("src/a.ts");
+    assert(filePath.outcome === "ok");
+    const sourceLines = vi.fn<LinesReader>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
+    });
+
+    const findings = createNamedLintedFindings({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 1, column: 1, message: "any" }],
+      },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines,
+      selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "src/a.ts", detail: "EACCES" },
+    });
   });
 
   it("fails as an unparseable file when a message is fatal", () => {

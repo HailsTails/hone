@@ -1,5 +1,5 @@
 import type { Result } from "../result.ts";
-import type { RunnerFailure, RunnerFailures } from "./runner-failure-types.ts";
+import type { RunnerFailure, RunnerFailures, RunnerOutcome } from "./runner-failure-types.ts";
 import type { RunnerOutputFault } from "./runner-output-fault.ts";
 import type { ToolFault } from "./tool-fault.ts";
 
@@ -10,6 +10,7 @@ export type {
   RenamedMember,
   RunnerFailure,
   RunnerFailures,
+  RunnerOutcome,
   UnavailablePeer,
   UnavailablePeers,
 } from "./runner-failure-types.ts";
@@ -37,6 +38,6 @@ export const createRejectedCallFailure = (request: {
   createInvalidOutputFailure({ fault: { kind: "call-threw", detail: thrownMessage(request) } });
 
 export const mapFailureToFailures = <Value>(
-  single: Result<Value, RunnerFailure>,
+  single: RunnerOutcome<Value>,
 ): Result<Value, RunnerFailures> =>
   single.outcome === "failed" ? { outcome: "failed", error: [single.error] } : single;

@@ -4,8 +4,7 @@ import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../../../domain/runner/runner-result-types.ts";
 import type { SettingsFileName } from "../../../../../domain/settings/settings-file.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
@@ -47,8 +46,6 @@ export type SliceOrigin = {
   readonly install: CoreInstall;
 };
 
-type Outcome<Value> = Result<Value, RunnerFailure>;
-
 type SliceSource = {
   readonly projectionFile: RepoPath;
   readonly rules: readonly ProjectionRule[];
@@ -68,7 +65,7 @@ const createNamespaceImport = (request: {
   readonly source: ProjectionSource;
   readonly importingDirectory: AbsolutePath;
   readonly origin: SliceOrigin;
-}): Outcome<readonly string[]> => {
+}): RunnerOutcome<readonly string[]> => {
   const { source } = request;
   if (source.kind === "reused") {
     const reusedImport = createReusedRulesImport({
@@ -114,7 +111,7 @@ const createNamespaceImport = (request: {
 export const createNamespacePluginSpecifier = (request: {
   readonly importingDirectory: AbsolutePath;
   readonly origin: SliceOrigin;
-}): Outcome<string> => {
+}): RunnerOutcome<string> => {
   const namespacePluginImport = createNamespacePluginImport({
     path: request.origin.path,
     importingDirectory: request.importingDirectory,
@@ -164,7 +161,7 @@ const createNamespaceImportSources = (request: {
   readonly namespace: NamespaceSources<ProjectionSource>;
   readonly importingDirectory: AbsolutePath;
   readonly origin: SliceOrigin;
-}): Outcome<readonly NamespaceSources<string>[]> => {
+}): RunnerOutcome<readonly NamespaceSources<string>[]> => {
   const specifiers = gatheredOutcomes({
     outcomes: request.namespace.sources.map((source) =>
       createNamespaceImport({ ...request, source }),
@@ -188,7 +185,7 @@ export const createNamespaceImports = (request: {
   readonly rules: readonly NamespaceRuleSource[];
   readonly importingDirectory: AbsolutePath;
   readonly origin: SliceOrigin;
-}): Outcome<readonly NamespaceSources<string>[]> =>
+}): RunnerOutcome<readonly NamespaceSources<string>[]> =>
   gatheredOutcomes({
     outcomes: mapRulesToNamespaces({ rules: request.rules, path: request.origin.path }).map(
       (namespace) => createNamespaceImportSources({ ...request, namespace }),
@@ -209,7 +206,7 @@ const mapNamespaceToProjectedPiece = (request: {
 
 export const sliceTextOf = (
   request: SliceSource & { readonly root: ConfigRoot },
-): Outcome<string> => {
+): RunnerOutcome<string> => {
   const importingDirectory = importingDirectoryOf(request);
   const namespaces = createNamespaceImports({
     rules: request.rules,
@@ -253,7 +250,7 @@ export type SlicedProjection = SliceSource & {
 
 const createRootPlan = (
   request: SliceSource & { readonly root: ConfigRoot },
-): Outcome<RootPlan> => {
+): RunnerOutcome<RootPlan> => {
   const generated = sliceTextOf(request);
   return generated.outcome === "failed"
     ? generated
@@ -262,7 +259,7 @@ const createRootPlan = (
 
 const createOrphanPlan = (
   request: SliceSource & { readonly states: ProjectionStates; readonly directory: RepoPath },
-): Outcome<OrphanPlan> => {
+): RunnerOutcome<OrphanPlan> => {
   const root: ConfigRoot = { placement: "package", directory: request.directory };
   const file = mapRootToSlicePath({ ...request, root });
   const regenerated = sliceTextOf({ ...request, root });
@@ -285,7 +282,7 @@ const createOrphanPlan = (
   };
 };
 
-const createSlicePlan = (request: SlicedProjection): Outcome<SlicePlan> => {
+const createSlicePlan = (request: SlicedProjection): RunnerOutcome<SlicePlan> => {
   const orphanDirectories = createOrphanedSliceDirectories(request);
   const states = request.projectionFiles.currentOf({
     files: [
@@ -319,7 +316,7 @@ const createSlicePlan = (request: SlicedProjection): Outcome<SlicePlan> => {
 const appliedOrphan = (request: {
   readonly projectionFiles: ProjectionFiles;
   readonly orphan: OrphanPlan;
-}): Outcome<ProjectionWrite> => {
+}): RunnerOutcome<ProjectionWrite> => {
   if (request.orphan.decision === "leave") {
     return { outcome: "ok", value: { path: request.orphan.file, effect: "left-in-place" } };
   }
@@ -332,7 +329,7 @@ const appliedOrphan = (request: {
 const appliedPlan = (request: {
   readonly projectionFiles: ProjectionFiles;
   readonly plan: SlicePlan;
-}): Outcome<readonly ProjectionWrite[]> =>
+}): RunnerOutcome<readonly ProjectionWrite[]> =>
   gatheredOutcomes({
     outcomes: [
       ...request.plan.roots.map((root) =>
@@ -348,7 +345,7 @@ const appliedPlan = (request: {
 
 export const slicedProjectionWrites = (
   request: SlicedProjection,
-): Outcome<readonly ProjectionWrite[]> => {
+): RunnerOutcome<readonly ProjectionWrite[]> => {
   const plan = createSlicePlan(request);
   return plan.outcome === "failed" ? plan : appliedPlan({ ...request, plan: plan.value });
 };

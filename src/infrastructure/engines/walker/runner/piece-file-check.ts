@@ -2,16 +2,13 @@ import { z } from "zod";
 
 import { failureDetailOf } from "../../../../domain/failure-detail.ts";
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
-import type { Result } from "../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { RunnerOutcome } from "../../../../domain/runner/runner-failure.ts";
 import { pieceHitSchema } from "../../protocol/checks/check-wire.ts";
 import { createPieceResultSchema } from "./piece-result-schema.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import type { SyntaxTree } from "./toolchain/typescript-parse.ts";
 import { createOldNamesFailures, createPieceInvalidFailure } from "./walker-piece-failure.ts";
-
-type Outcome<Value> = Result<Value, RunnerFailure>;
 
 const pieceHitsSchema = z.array(pieceHitSchema);
 
@@ -38,7 +35,7 @@ const fileCheckMembersSchema = z.object({ value: z.unknown() });
 export const createPieceFileCheck = (request: {
   readonly file: WalkerFile;
   readonly piece: PreparedWalkerPiece;
-}): Outcome<FilePiece> => {
+}): RunnerOutcome<FilePiece> => {
   try {
     const returned = request.piece.check.createFileCheck(request.file);
     const pieceRoot = mapPieceToRoot(request.piece);
@@ -74,7 +71,7 @@ export const createTreeAnchor = (request: {
 const createAttributedHits = (request: {
   readonly piece: PreparedWalkerPiece;
   readonly hits: readonly PieceHit[];
-}): Outcome<readonly PieceHit[]> => {
+}): RunnerOutcome<readonly PieceHit[]> => {
   if (
     request.hits.some(
       (hit) => !request.piece.bindings.some((binding) => hit.check === binding.address),
@@ -91,7 +88,7 @@ const createAttributedHits = (request: {
 export const runPieceForHits = (request: {
   readonly piece: PreparedWalkerPiece;
   readonly run: () => unknown;
-}): Outcome<readonly PieceHit[]> => {
+}): RunnerOutcome<readonly PieceHit[]> => {
   const { piece } = request;
   try {
     const parsed = pieceHitsSchema.safeParse(request.run());
