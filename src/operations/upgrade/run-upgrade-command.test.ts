@@ -385,6 +385,7 @@ const createUpgradeInput = ({
     readToolUpgradeContent: () => toolUpgradeContent,
     versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
     createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>(),
+    createFactsText: () => "facts\n",
     importsRewriterOf: vi
       .fn<UpgradeInput["importsRewriterOf"]>()
       .mockResolvedValue({ outcome: "ok", value: vi.fn<ImportsRewrittenOf>() }),
@@ -1296,6 +1297,44 @@ describe("runUpgrade", () => {
     expect(sources.pointers).toEqual(input.pointers);
   });
 
+  it("writes a team's names file with the facts text it is given", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(located));
+    assert(areRepoPaths(UPGRADE_PATHS));
+    assert(areRepoPaths(TEAM_PATHS));
+    const layout = createTeamLayout({ acme: acme.value, team: TEAM_PATHS });
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent");
+    const createNew = vi
+      .fn<UpgradePorts["fileCreation"]["createNew"]>()
+      .mockReturnValue({ outcome: "ok", value: undefined });
+
+    await runUpgrade(
+      createUpgradeInput({
+        located,
+        paths: UPGRADE_PATHS,
+        path: {
+          join: vi
+            .fn<PathPort["join"]>()
+            .mockReturnValue("/repo/acme/rules/version-one-names.json"),
+          directoryOf: () => "/repo/acme/rules",
+        },
+        ports: { ...PORTS, entryKind: { kindOf }, fileCreation: { createNew } },
+        createItemFileTexts: () => [],
+        createFactsText: () => "acme's names\n",
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+        proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
+      }),
+    );
+    const created = createNew.mock.calls;
+
+    expect(created).toEqual([
+      [{ path: "/repo/acme/rules/version-one-names.json", text: "acme's names\n" }],
+    ]);
+  });
+
   it("reaches the found tree for the version 2 run with the team layout's and the proof's writes", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
@@ -1733,7 +1772,7 @@ describe("runUpgrade", () => {
     assert(projectionFile.outcome === "ok");
     const vendor = createRepoPath("vendor");
     assert(vendor.outcome === "ok");
-    const versionOneSettings = createRepoPath("disciplines.json");
+    const versionOneSettings = createRepoPath("config/disciplines.json");
     assert(versionOneSettings.outcome === "ok");
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
     const input = createUpgradeInput({
@@ -1767,9 +1806,9 @@ describe("runUpgrade", () => {
       versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
     });
 
-    expect([beforeInput.projectionFile, beforeInput.settingsFile]).toEqual([
+    expect([beforeInput.projectionFile, beforeInput.versionOneSettingsFile]).toEqual([
       projectionFile.value,
-      settingsFile.value,
+      versionOneSettings.value,
     ]);
   });
 

@@ -84,6 +84,8 @@ export type VersionOneTeamLayout = {
 
 export type ItemFileText = { readonly extension: string; readonly text: string };
 
+export type CreateFactsText = (request: { readonly facts: unknown }) => string;
+
 export type CreateItemFileTexts = (request: {
   readonly title: string;
   readonly facts: unknown;

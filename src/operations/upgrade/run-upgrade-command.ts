@@ -35,6 +35,7 @@ import type {
 import type {
   ImportsRewrittenOf,
   ImportsRewriterOf,
+  CreateFactsText,
   CreateItemFileTexts,
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
@@ -104,6 +105,7 @@ export type UpgradeInput = {
   readonly readToolUpgradeContent: () => Result<ToolUpgradeContent, UpgradeLoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
   readonly createItemFileTexts: CreateItemFileTexts;
+  readonly createFactsText: CreateFactsText;
   readonly importsRewriterOf: ImportsRewriterOf;
   readonly recordsOnDiskOf: RecordsOnDiskOf;
   readonly versionOneReadOf: VersionOneReadOf;
@@ -291,7 +293,7 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
 };
 
 type VersionOneBeforeRequest = PreparedInput &
-  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile" | "settingsFile"> & {
+  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
     readonly projectionFileText: ProjectedFileTextPort;
   };
 
@@ -324,7 +326,7 @@ export const createUpgradeBeforeInput = (
       projectionFile: request.versionOneProjectionFile,
     }),
     projectionFile: request.versionOneProjectionFile,
-    settingsFile: request.settingsFile,
+    versionOneSettingsFile: prepared.read.versionOneFiles.settings,
   };
 };
 
@@ -443,6 +445,7 @@ const createTeamLayoutPlan = async (
     layouts: layouts.value,
     toolChecks: request.prepared.tool.toolChecks,
     createItemFileTexts: request.createItemFileTexts,
+    createFactsText: request.createFactsText,
     importsRewrittenOf: importsRewrittenOf.value,
   });
   return plan.outcome === "failed"

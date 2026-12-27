@@ -1629,15 +1629,20 @@ describe("mapUpgradeFailureToOutcome", () => {
     });
   });
 
-  it("says what to do when the rule set written from the names file cannot be read", () => {
+  it("says what to do when the rule set written from two names files cannot be read", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const directConsole = createAbsoluteRoot(
       "/repo/acme/rules/typescript/symptoms/direct-console.md",
     );
     assert(directConsole.outcome === "ok");
+    const acmeNames = createRepoPath("acme/version-two-names.json");
+    assert(acmeNames.outcome === "ok");
+    const webNames = createRepoPath("web/version-two-names.json");
+    assert(webNames.outcome === "ok");
     const failure = {
       kind: "team-layout-unreadable",
+      namesFiles: [acmeNames.value, webNames.value],
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/rules/typescript/symptoms/direct-console.md",
@@ -1661,7 +1666,30 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\nload failure: rule-set-invalid acme\/rules\/typescript\/symptoms\/direct-console\.md [^\n]*\/elsewhere\/direct-console\.md[^\n]*\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]*\bacme\/version-two-names\.json\b[^\n]*\bweb\/version-two-names\.json\b[^\n]*\nload failure: rule-set-invalid acme\/rules\/typescript\/symptoms\/direct-console\.md [^\n]*\/elsewhere\/direct-console\.md[^\n]*\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("points at the load failure when a team's rule set cannot be read and the upgrade wrote none", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
+      failure: {
+        kind: "team-layout-unreadable",
+        namesFiles: [],
+        failure: { kind: "rule-set-not-upgraded", path: "/repo/web" },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n(?![^\n]*version-two-names)[^\n]+\nload failure: rule-set-not-upgraded web\b[^\n]*\n[^\n]+\n$/u,
       ),
     });
   });
