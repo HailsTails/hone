@@ -1,3 +1,7 @@
+import {
+  type FoundAtBase,
+  mapBaseToCarriedStanding,
+} from "../../../domain/records/hone-records/carried-standing.ts";
 import type {
   CarriedStanding,
   RecordRefusal,
@@ -65,31 +69,45 @@ type CarriedEntry = {
   readonly carried: ReadonlyJsonValue;
 };
 
+const mapEntryToFoundAtBase = (
+  request: CarriedEntry & {
+    readonly entriesAtBase: readonly ReadonlyJsonValue[] | undefined;
+    readonly unmapped: readonly ReadonlyJsonValue[];
+    readonly mapEntry: (entry: ReadonlyJsonValue) => ReadonlyJsonValue | undefined;
+  },
+): FoundAtBase => {
+  if (request.entriesAtBase === undefined) {
+    return mapValuesToSameness({ values: request.unmapped, value: request.carried }) === "same"
+      ? "unmapped-same"
+      : "different";
+  }
+  const entry = request.mapEntry(request.entry);
+  if (entry === undefined) return "different";
+  return request.entriesAtBase.some(
+    (each) => sameJsonValue({ left: entry, right: request.mapEntry(each) }) === "same",
+  )
+    ? "same-entry"
+    : "different";
+};
+
 const readCarriedStanding = (
   request: CarriedEntry & {
     readonly mapEntry: (entry: ReadonlyJsonValue) => ReadonlyJsonValue | undefined;
   },
 ): Result<CarriedStanding, readonly RecordRefusal[]> => {
   const { base } = request;
-  if (base.measured === "no") {
-    return { outcome: "ok", value: { judgement: "unjudged", cause: "base-not-measured" } };
-  }
-  const changed: Result<CarriedStanding, readonly RecordRefusal[]> = {
-    outcome: "failed",
-    error: [{ kind: "carried-changed-since-base" }],
-  };
-  const entriesAtBase = base.entriesByFile.get(request.file);
-  if (entriesAtBase === undefined) {
-    return mapValuesToSameness({ values: base.unmapped, value: request.carried }) === "same"
-      ? { outcome: "ok", value: { judgement: "unjudged", cause: "base-entry-unmapped" } }
-      : changed;
-  }
-  const entry = request.mapEntry(request.entry);
-  if (entry === undefined) return changed;
-  const matches = entriesAtBase.some(
-    (each) => sameJsonValue({ left: entry, right: request.mapEntry(each) }) === "same",
+  return mapBaseToCarriedStanding(
+    base.measured === "no"
+      ? base
+      : {
+          measured: "yes",
+          found: mapEntryToFoundAtBase({
+            ...request,
+            entriesAtBase: base.entriesByFile.get(request.file),
+            unmapped: base.unmapped,
+          }),
+        },
   );
-  return matches ? { outcome: "ok", value: { judgement: "established" } } : changed;
 };
 
 export const createCarriedStanding = (request: CarriedEntry) =>
