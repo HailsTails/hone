@@ -61,39 +61,17 @@ describe("VERSION_ONE_SETTINGS_FAULT_FIELDS, a clause's settings", () => {
       carried: /^clauseSettings for CD-6#naming:.*\bhone\/CD-6#naming$/u,
     },
     {
-      name: "whose piece takes none",
-      createFault: (place) => ({ kind: "clause-takes-no-settings", ...place }),
-      carried: /^clauseSettings for CD-6#naming: /u,
-    },
-    {
-      name: "with a setting its piece doesn't take, with those it does",
+      name: "with a setting it doesn't take, with those it does",
       createFault: (place) => ({
-        kind: "setting-not-taken",
+        kind: "clause-setting-refused",
         ...place,
-        setting: "module",
-        taken: ["allowedNames", "style"],
+        refusal: {
+          kind: "setting-not-taken",
+          setting: "module",
+          taken: ["allowedNames", "style"],
+        },
       }),
       carried: /^clauseSettings for CD-6#naming: .*\bmodule\b.*\ballowedNames, style$/u,
-    },
-    {
-      name: "with a setting of another kind, with the kind it takes",
-      createFault: (place) => ({
-        kind: "setting-of-another-kind",
-        ...place,
-        setting: "allowedNames",
-        expected: "array",
-      }),
-      carried: /^clauseSettings for CD-6#naming: .*\ballowedNames\b.*\ban array\b/u,
-    },
-    {
-      name: "with a setting outside its choices, telling a number from text",
-      createFault: (place) => ({
-        kind: "setting-not-a-choice",
-        ...place,
-        setting: "style",
-        choices: ["plain", 4],
-      }),
-      carried: /^clauseSettings for CD-6#naming: .*\bstyle\b.*"plain", 4$/u,
     },
   ])("names a clause $name", ({ createFault, carried }) => {
     const naming = createClauseAddress("CD-6#naming");

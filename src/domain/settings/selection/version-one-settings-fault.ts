@@ -1,33 +1,17 @@
 import type { FieldRefused } from "../../report/field-refused.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { CheckSettingsListing } from "../check-choices.ts";
-import type { JsonKind } from "../json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
+import type { ClauseSettingRefusal } from "../clause-settings/check-setting-refusal.ts";
 
-export type ClauseSettingsFault =
-  | { readonly kind: "clause-takes-no-settings"; readonly clause: ClauseAddress }
-  | {
-      readonly kind: "setting-not-taken";
-      readonly clause: ClauseAddress;
-      readonly setting: string;
-      readonly taken: readonly string[];
-    }
-  | {
-      readonly kind: "setting-of-another-kind";
-      readonly clause: ClauseAddress;
-      readonly setting: string;
-      readonly expected: JsonKind;
-    }
-  | {
-      readonly kind: "setting-not-a-choice";
-      readonly clause: ClauseAddress;
-      readonly setting: string;
-      readonly choices: readonly ReadonlyJsonValue[];
-    };
+export type ClauseSettingRefused = {
+  readonly kind: "clause-setting-refused";
+  readonly clause: ClauseAddress;
+  readonly refusal: ClauseSettingRefusal;
+};
 
 export type VersionOneSettingsFault =
   | FieldRefused
-  | ClauseSettingsFault
+  | ClauseSettingRefused
   | { readonly kind: "waived-clauses-removed" }
   | {
       readonly kind: "assessment-unknown";
