@@ -2,7 +2,7 @@ import type { Subcommand } from "../../domain/command-line/command-options.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
+import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../domain/settings/upgrade/version-one-file-names.ts";
 import { createUpgradeRemedy } from "../../infrastructure/command-line/arguments/tool-invocations.ts";
 import type { ShownRequest } from "../../infrastructure/command-line/installation/shown-path.ts";
 import { printOutcome } from "../../infrastructure/command-line/outcomes/print-outcome.ts";

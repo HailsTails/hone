@@ -18,20 +18,13 @@ import type {
   RuleSetNameCollisionFault,
   RuleSetNameFailure,
 } from "./settings-file-failure.ts";
+import type { VERSION_ONE_SETTINGS_FILE_NAME } from "./upgrade/version-one-file-names.ts";
 
 export const SETTINGS_FILE_NAME = "hone.config.json";
 
-export const VERSION_ONE_SETTINGS_FILE_NAME = "disciplines.json";
-
 export type SettingsFileName = typeof SETTINGS_FILE_NAME | typeof VERSION_ONE_SETTINGS_FILE_NAME;
 
-export const VERSION_ONE_PROJECTION_FILE_NAME = "disciplines.eslint.mjs";
-
 export const PROJECTION_FILE_NAME = "hone.eslint.mjs";
-
-export const VERSION_ONE_EXCEPTIONS_FILE_NAME = "discipline-exceptions.json";
-
-export const VERSION_ONE_EXCEPTIONS_FOLDER_NAME = "discipline-exceptions";
 
 export type RuleSetLocation =
   | { readonly location: "repo-root" }

@@ -4,7 +4,7 @@ import type { CommandLineFailure } from "../../../domain/command-line/command-li
 import type { VersionOneLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
+import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../domain/settings/upgrade/version-one-file-names.ts";
 import { createArgumentsInvalid } from "../../command-line/arguments/argument-problem.ts";
 
 type VersionOneRepoRootFailure =

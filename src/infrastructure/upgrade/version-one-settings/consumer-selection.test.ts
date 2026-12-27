@@ -19,9 +19,12 @@ import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-cla
 import type { DeclaredSettingRefusal } from "../../../domain/settings/check-settings/check-setting-refusal.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import { declaredEditionsSchema } from "../../content-files/edition.ts";
-import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import type { HeldResult, RuleSetFiles } from "../version-one-rule-sets/rule-set-files.ts";
+import {
+  clauseIdSchema,
+  disciplineIdSchema,
+} from "../version-one-rule-sets/version-one-identifier-schemas.ts";
 import { createSelectionRepository, selectionFrom } from "./consumer-selection.ts";
 
 const REPO_ROOT = "/repo";

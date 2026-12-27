@@ -1,5 +1,5 @@
-import type { ClauseId, DisciplineId } from "../identifier-types.ts";
 import type { RuleSetIdentity } from "../rule-set-identity-types.ts";
+import type { ClauseId, DisciplineId } from "./version-one-identifier-types.ts";
 
 export type ClauseAddress = {
   readonly ruleSet: RuleSetIdentity;

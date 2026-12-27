@@ -2,8 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { mapImportsToPieceFindings } from "../../src/infrastructure/content-files/import-boundaries/piece-import-rules.ts";
+import { mapFileToNamedPieceLocations } from "../../src/infrastructure/content-files/import-boundaries/piece-location.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { mapFileToVersionOnePieceLocations } from "../../src/infrastructure/upgrade/version-one-rule-sets/version-one-piece-location.ts";
 import { readRepositoryWrittenImports } from "./source-imports.ts";
 
 describe("what this repository's pieces import", () => {
@@ -37,7 +39,13 @@ describe("what this repository's pieces import", () => {
     const findings = mapImportsToPieceFindings({
       path,
       installRoot: ".",
-      ruleSetRoots: [".", "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set"],
+      ruleSets: [
+        { root: ".", mapFileToLocations: mapFileToNamedPieceLocations },
+        {
+          root: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set",
+          mapFileToLocations: mapFileToVersionOnePieceLocations,
+        },
+      ],
       files: files.value,
       typePackageTexts: {
         "src/infrastructure/engines/eslint/runner/piece-type-packages.json": eslintPackages.value,
@@ -54,14 +62,13 @@ describe("what this repository's pieces import", () => {
             file: "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
             ruleSetRoot: ".",
             engine: "walker",
-            symptom: "authored-class-or-this",
-            check: "class-keyword",
+            ownFolders: expect.any(Array),
           },
           {
             file: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
             ruleSetRoot: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set",
             engine: "walker",
-            discipline: "PD-1",
+            ownFolders: expect.any(Array),
           },
         ]),
         refusals: [],

@@ -6,8 +6,9 @@ import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
-import { clauseIdSchema, ruleSetNameSchema } from "../../hone-config-file/identifiers.ts";
+import { ruleSetNameSchema } from "../../hone-config-file/identifiers.ts";
 import { clauseAddressObjectSchema } from "../discipline-exceptions-folder/clause-address.ts";
+import { clauseIdSchema } from "../version-one-rule-sets/version-one-identifier-schemas.ts";
 
 export const versionOneRuleSetFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({

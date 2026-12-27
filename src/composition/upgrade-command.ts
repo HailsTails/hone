@@ -10,10 +10,8 @@ import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
-import {
-  SETTINGS_FILE_NAME,
-  VERSION_ONE_PROJECTION_FILE_NAME,
-} from "../domain/settings/settings-file.ts";
+import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
+import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/upgrade/version-one-file-names.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";

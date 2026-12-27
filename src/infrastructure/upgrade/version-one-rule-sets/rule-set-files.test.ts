@@ -7,10 +7,10 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
-import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../node/path-port.ts";
 import { createRuleSetFiles } from "./rule-set-files.ts";
+import { clauseIdSchema, disciplineIdSchema } from "./version-one-identifier-schemas.ts";
 
 const PATH = createDefaultPathPort({});
 

@@ -1,4 +1,3 @@
-import { isClauseId, isDisciplineId } from "../identifiers.ts";
 import {
   compareRuleSets,
   createRuleSetFacts,
@@ -6,6 +5,7 @@ import {
   TOOL_RULE_SET,
 } from "../rule-set-facts.ts";
 import type { ClauseAddress } from "./clause-address-types.ts";
+import { isClauseId, isDisciplineId } from "./version-one-identifiers.ts";
 
 type ClauseAddressMatch = {
   readonly owner: string | undefined;

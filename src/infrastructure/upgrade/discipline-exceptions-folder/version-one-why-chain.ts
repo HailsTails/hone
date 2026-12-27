@@ -9,10 +9,13 @@ import type {
 } from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
-import {
-  legacyWhyChainDraftSchema,
-  versionOneWhyChainDraftSchema,
-} from "../../hone-records-folder/why-chain.ts";
+import { whyChainDraftSchema } from "../../hone-records-folder/why-chain.ts";
+
+const legacyWhyChainDraftSchema = whyChainDraftSchema.omit({ rootEvidence: true, readback: true });
+
+const versionOneWhyChainDraftSchema = whyChainDraftSchema
+  .omit({ rootEvidence: true })
+  .extend({ rootCheck: whyChainDraftSchema.shape.rootEvidence });
 
 export const readLegacyWhyChain = (request: {
   readonly whyChain: unknown;

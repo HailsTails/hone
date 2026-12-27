@@ -27,14 +27,12 @@ import {
 import type { VersionOneNamesFault } from "../../../domain/rule-set/upgrade/version-one-names-fault.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/upgrade/version-one-names-location.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
-import {
-  anchorKindSchema,
-  readVersionOneJson,
-} from "../../content-files/rule-sets/rule-set-documents.ts";
+import { anchorKindSchema } from "../../content-files/rule-sets/rule-set-documents.ts";
 import {
   recordKindNameSchema,
   recordKindWireSchema,
 } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import { readVersionOneJson } from "../version-one-rule-sets/version-one-json.ts";
 import { type SightedClause, sightWireSchema } from "./clause-sight-wire.ts";
 
 export const VERSION_ONE_NAMES_SEGMENTS: readonly string[] = [

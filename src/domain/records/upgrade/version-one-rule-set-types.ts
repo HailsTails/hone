@@ -4,8 +4,12 @@ import type {
   CheckSettingDeclarations,
 } from "../../rule-set/authored-rule-set-types.ts";
 import type { DeclaredEditions } from "../../rule-set/edition-types.ts";
-import type { ClauseId, DisciplineId, EngineId } from "../../rule-set/identifier-types.ts";
+import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { SourceCase } from "../../rule-set/rule-set-types.ts";
+import type {
+  ClauseId,
+  DisciplineId,
+} from "../../rule-set/upgrade/version-one-identifier-types.ts";
 
 export type ClauseDefinition =
   | {

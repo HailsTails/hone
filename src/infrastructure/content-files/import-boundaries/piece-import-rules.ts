@@ -1,34 +1,21 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import { isCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { isDisciplineId } from "../../../domain/rule-set/identifiers.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { ImportBinding, WrittenImport } from "../../../domain/runner/written-import-types.ts";
-import { engineIdSchema } from "../../hone-config-file/identifiers.ts";
 import {
   createRunnerFolderSegments,
   INSTALL_INFRASTRUCTURE_SEGMENTS,
   INSTALL_SOURCE_FOLDER,
-  RUNNER_FOLDER,
 } from "../../node/modules/install-layout.ts";
-import { versionOneEngineIdSchema } from "../../upgrade/version-one-rule-sets/version-one-engine-id.ts";
-import {
-  createPieceFolderSegments,
-  createVersionOneEnginesFolderSegments,
-} from "../../upgrade/version-one-rule-sets/version-one-piece-folder.ts";
 import { mapTextToJson } from "../parsed-json.ts";
 import {
-  createEnginesFolderSegments,
-  createNamedPieceFolderSegments,
-} from "../rule-sets/piece-folder.ts";
+  type MapFileToPieceLocations,
+  NO_PIECES,
+  type PieceLocation,
+  type PieceLocationFailure,
+  type PieceLocations,
+} from "./piece-location.ts";
 import { pieceTypePackagesSchema } from "./piece-type-packages-schema.ts";
-
-export type PieceLocation = {
-  readonly file: string;
-  readonly ruleSetRoot: string;
-  readonly engine: EngineId;
-} & ({ readonly discipline: DisciplineId } | CheckNames);
 
 export type PieceImportRefusal =
   | {
@@ -54,192 +41,41 @@ export type PieceImportFindings = {
 };
 
 export type PieceImportFindingsFailure =
+  | PieceLocationFailure
   | { readonly kind: "type-packages-missing"; readonly path: string }
-  | { readonly kind: "type-packages-malformed"; readonly path: string; readonly detail: string }
-  | { readonly kind: "unknown-engine"; readonly file: string; readonly engine: string }
-  | { readonly kind: "not-a-discipline"; readonly file: string; readonly folder: string }
-  | { readonly kind: "not-a-named-piece"; readonly file: string; readonly folder: string };
+  | { readonly kind: "type-packages-malformed"; readonly path: string; readonly detail: string };
 
-const normalisedOf = (request: { readonly text: string }): string =>
-  request.text === "." ? "" : request.text.replace(/^(?:\.\/)+/, "");
-
-const folderPrefixOf = (request: { readonly root: string }): string => {
-  const root = normalisedOf({ text: request.root });
-  return root === "" ? "" : `${root}/`;
+export type LocatedRuleSet = {
+  readonly root: string;
+  readonly mapFileToLocations: MapFileToPieceLocations;
 };
 
-type PieceLocations = Result<readonly PieceLocation[], PieceImportFindingsFailure>;
-
-const NO_PIECES: PieceLocations = { outcome: "ok", value: [] };
-
-const pieceSegmentsUnder = (request: {
+const findPieceLocations = (request: {
   readonly file: string;
-  readonly ruleSetRoot: string;
-  readonly folder: readonly string[];
-}): readonly string[] | undefined => {
-  const prefix = `${folderPrefixOf({ root: request.ruleSetRoot })}${request.folder.join("/")}/`;
-  return request.file.startsWith(prefix) &&
-    !request.file.endsWith(".test.ts") &&
-    request.file.endsWith(".ts")
-    ? request.file.slice(prefix.length).split("/")
-    : undefined;
-};
-
-const mapSegmentsToNamedLocation = (request: {
-  readonly file: string;
-  readonly ruleSetRoot: string;
-  readonly segments: readonly string[];
-}): PieceLocation | undefined => {
-  const [engineText, symptom, check, ...sources] = request.segments;
-  const engine = engineIdSchema.safeParse(engineText);
-  return engine.success &&
-    symptom !== undefined &&
-    symptom !== RUNNER_FOLDER &&
-    isCatalogueName(symptom) &&
-    check !== undefined &&
-    isCatalogueName(check) &&
-    sources.length > 0
-    ? {
-        file: request.file,
-        ruleSetRoot: request.ruleSetRoot,
-        engine: engine.data,
-        symptom,
-        check,
-      }
-    : undefined;
-};
-
-const teamEngineFileRefusal = (request: {
-  readonly file: string;
-  readonly segments: readonly string[];
-}): PieceLocations => {
-  const [engineText = "", folder] = request.segments;
-  if (!engineIdSchema.safeParse(engineText).success) {
-    return {
-      outcome: "failed",
-      error: { kind: "unknown-engine", file: request.file, engine: engineText },
-    };
-  }
-  return folder === RUNNER_FOLDER
-    ? NO_PIECES
-    : {
-        outcome: "failed",
-        error: {
-          kind: "not-a-named-piece",
-          file: request.file,
-          folder: request.segments.slice(0, -1).join("/"),
-        },
-      };
-};
-
-const mapSegmentsToVersionOneLocations = (request: {
-  readonly file: string;
-  readonly ruleSetRoot: string;
-  readonly installRoot: string;
-  readonly segments: readonly string[];
-}): PieceLocations => {
-  const [engineText, discipline, ...rest] = request.segments;
-  if (
-    engineText === undefined ||
-    discipline === undefined ||
-    rest.length === 0 ||
-    discipline === RUNNER_FOLDER
-  ) {
-    return NO_PIECES;
-  }
-  const engineSchema =
-    request.ruleSetRoot === request.installRoot ? engineIdSchema : versionOneEngineIdSchema;
-  const engine = engineSchema.safeParse(engineText);
-  if (!isDisciplineId(discipline)) {
-    return engine.success
-      ? {
-          outcome: "failed",
-          error: { kind: "not-a-discipline", file: request.file, folder: discipline },
-        }
-      : NO_PIECES;
-  }
-  return engine.success
-    ? {
-        outcome: "ok",
-        value: [
-          {
-            file: request.file,
-            ruleSetRoot: request.ruleSetRoot,
-            engine: engine.data,
-            discipline,
-          },
-        ],
-      }
-    : {
-        outcome: "failed",
-        error: { kind: "unknown-engine", file: request.file, engine: engineText },
-      };
-};
-
-const pieceLocationOf = (request: {
-  readonly file: string;
-  readonly ruleSetRoot: string;
+  readonly ruleSets: readonly LocatedRuleSet[];
   readonly installRoot: string;
 }): PieceLocations => {
-  const file = normalisedOf({ text: request.file });
-  const place = {
-    ruleSetRoot: normalisedOf({ text: request.ruleSetRoot }),
-    installRoot: normalisedOf({ text: request.installRoot }),
-  };
-  const namedSegments = pieceSegmentsUnder({
-    file,
-    ruleSetRoot: request.ruleSetRoot,
-    folder: createEnginesFolderSegments(place),
-  });
-  const named =
-    namedSegments === undefined
-      ? undefined
-      : mapSegmentsToNamedLocation({ ...request, segments: namedSegments });
-  if (named !== undefined) {
-    return { outcome: "ok", value: [named] };
-  }
-  if (namedSegments !== undefined && place.ruleSetRoot !== place.installRoot) {
-    return teamEngineFileRefusal({ file: request.file, segments: namedSegments });
-  }
-  const versionOneSegments = pieceSegmentsUnder({
-    file,
-    ruleSetRoot: request.ruleSetRoot,
-    folder: createVersionOneEnginesFolderSegments(place),
-  });
-  return versionOneSegments === undefined
-    ? NO_PIECES
-    : mapSegmentsToVersionOneLocations({ ...request, segments: versionOneSegments });
-};
-
-export const pieceFilesOf = (request: {
-  readonly trackedPaths: readonly string[];
-  readonly ruleSetRoots: readonly string[];
-  readonly installRoot: string;
-}): Result<readonly PieceLocation[], PieceImportFindingsFailure> => {
-  const located = request.trackedPaths.map((file) =>
-    locationOfFile({ file, ruleSetRoots: request.ruleSetRoots, installRoot: request.installRoot }),
+  const { file, installRoot } = request;
+  const attempts = request.ruleSets.map(({ root, mapFileToLocations }) =>
+    mapFileToLocations({ file, ruleSetRoot: root, installRoot }),
   );
+  return (
+    attempts.find((attempt) => attempt.outcome === "failed" || attempt.value.length > 0) ??
+    NO_PIECES
+  );
+};
+
+const readPieceLocations = (request: {
+  readonly files: readonly string[];
+  readonly ruleSets: readonly LocatedRuleSet[];
+  readonly installRoot: string;
+}): PieceLocations => {
+  const located = request.files.map((file) => findPieceLocations({ ...request, file }));
   const failed = located.find((location) => location.outcome === "failed");
   return (
     failed ?? {
       outcome: "ok",
       value: located.flatMap((location) => (location.outcome === "ok" ? location.value : [])),
-    }
-  );
-};
-
-const locationOfFile = (request: {
-  readonly file: string;
-  readonly ruleSetRoots: readonly string[];
-  readonly installRoot: string;
-}): Result<readonly PieceLocation[], PieceImportFindingsFailure> => {
-  const attempts = request.ruleSetRoots.map((ruleSetRoot) =>
-    pieceLocationOf({ file: request.file, ruleSetRoot, installRoot: request.installRoot }),
-  );
-  return (
-    attempts.find((attempt) => attempt.outcome === "failed" || attempt.value.length > 0) ?? {
-      outcome: "ok",
-      value: [],
     }
   );
 };
@@ -258,16 +94,8 @@ const findRelativeRefusals = (request: {
   const target = request.path.joinRepository({
     segments: [request.path.repositoryDirectoryOf({ path: request.piece.file }), request.specifier],
   });
-  const location = { ...request.piece, installRoot: request.installRoot };
-  const localReach =
-    "symptom" in location
-      ? [createNamedPieceFolderSegments(location)]
-      : [
-          createPieceFolderSegments({ ...location, mechanism: location.engine }),
-          [location.ruleSetRoot, "rules", location.discipline],
-        ];
   const reach = [
-    ...localReach,
+    ...request.piece.ownFolders,
     createRunnerFolderSegments({
       installRoot: request.installRoot,
       engine: request.piece.engine,
@@ -427,13 +255,13 @@ const mapFileToImportRefusals = (
 export const mapImportsToPieceFindings = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
-  readonly ruleSetRoots: readonly string[];
+  readonly ruleSets: readonly LocatedRuleSet[];
   readonly files: readonly FileImports[];
   readonly typePackageTexts: Readonly<Record<string, string>>;
 }): Result<PieceImportFindings, PieceImportFindingsFailure> => {
-  const located = pieceFilesOf({
-    trackedPaths: request.files.map(({ file }) => file),
-    ruleSetRoots: request.ruleSetRoots,
+  const located = readPieceLocations({
+    files: request.files.map(({ file }) => file),
+    ruleSets: request.ruleSets,
     installRoot: request.installRoot,
   });
   if (located.outcome === "failed") {

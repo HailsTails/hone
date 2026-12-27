@@ -1,8 +1,8 @@
 import type { Result } from "../../result.ts";
 import type { Digit } from "../edition-types.ts";
-import type { DisciplineId } from "../identifier-types.ts";
-import { isDisciplineId } from "../identifiers.ts";
 import type { LowercaseLetter, UppercaseLetter } from "../name-grammar-types.ts";
+import type { DisciplineId } from "./version-one-identifier-types.ts";
+import { isDisciplineId } from "./version-one-identifiers.ts";
 
 type OnlyDigits<Text extends string> = Text extends ""
   ? Text

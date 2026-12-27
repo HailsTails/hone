@@ -5,7 +5,8 @@ import type {
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 
 export type Held<File> =
   | { readonly held: "absent" }

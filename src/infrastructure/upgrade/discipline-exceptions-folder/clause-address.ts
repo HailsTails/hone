@@ -7,11 +7,11 @@ import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-addr
 import { clauseAddressOf } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { createReadTextSchema } from "../../content-files/text-form-schema.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import { ruleSetIdentitySchema } from "../../hone-config-file/identifiers.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
-  ruleSetIdentitySchema,
-} from "../../hone-config-file/identifiers.ts";
+} from "../version-one-rule-sets/version-one-identifier-schemas.ts";
 
 export const isToolRuleSetEqual: Equal<typeof TOOL_RULE_SET, ToolRuleSet> = true;
 

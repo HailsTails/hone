@@ -1,6 +1,7 @@
-import type { ClauseId, RuleSetName } from "../identifier-types.ts";
+import type { RuleSetName } from "../identifier-types.ts";
 import type { SourceCaseFault } from "../source-case-fault.ts";
 import type { ClauseAddress } from "./clause-address-types.ts";
+import type { ClauseId } from "./version-one-identifier-types.ts";
 
 export type VersionOneRuleSetFault =
   | { readonly kind: "clause-cases-refused"; readonly faults: readonly SourceCaseFault[] }

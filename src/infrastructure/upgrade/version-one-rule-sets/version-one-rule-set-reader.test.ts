@@ -8,9 +8,12 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import type { ClauseId, DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
 import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
+import type {
+  ClauseId,
+  DisciplineId,
+} from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import {
   readDisciplineFile,

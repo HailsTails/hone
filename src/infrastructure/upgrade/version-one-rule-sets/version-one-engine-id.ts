@@ -1,9 +1,7 @@
 import { z } from "zod";
 
-import {
-  type EngineId,
-  VERSION_ONE_ENGINE_IDS,
-} from "../../../domain/rule-set/identifier-types.ts";
+import { type EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import { VERSION_ONE_ENGINE_IDS } from "../../../domain/rule-set/upgrade/version-one-identifiers.ts";
 
 export const versionOneEngineIdSchema = z.union([
   z.enum(VERSION_ONE_ENGINE_IDS),

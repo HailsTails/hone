@@ -6,7 +6,7 @@ import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/sel
 import {
   readVersionOneJson,
   readVersionOneJsonText,
-} from "../../content-files/rule-sets/rule-set-documents.ts";
+} from "../version-one-rule-sets/version-one-json.ts";
 import { createSelectionFile, createStatedSettings } from "./selection-file.ts";
 
 export type VersionOneSettingsText = {
