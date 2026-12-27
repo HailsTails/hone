@@ -644,6 +644,34 @@ describe("projection file location on Windows", () => {
 });
 
 describe("createProjectionFiles", () => {
+  it("reads the asked projection file under the repository root and gives its state", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "export default [];\r\n" });
+    const fileText: FileTextPort = {
+      read,
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn(),
+    };
+    const files = createProjectionFiles({
+      fileText,
+      fileRemoval: { remove: vi.fn() },
+      path: posixPath,
+      repoRoot: repoRoot.value,
+    });
+
+    const current = files.readAt({ file: projectionPath.value });
+
+    expect({ current, read: read.mock.calls }).toEqual({
+      current: { outcome: "ok", value: { presence: "present", text: "export default [];\n" } },
+      read: [[{ path: "/repo/disciplines.eslint.mjs" }]],
+    });
+  });
+
   it("is tool-failed, naming the projection file and why, when it cannot be removed", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

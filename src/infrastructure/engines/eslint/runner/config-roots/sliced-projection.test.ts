@@ -6,7 +6,6 @@ import { areAbsolutePaths } from "../../../../../domain/repository/absolute-path
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import type { ProjectionStates } from "../projection/projection-states.ts";
 import { type ProjectedPiece, createProjectionText } from "../projection/projection-text.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { ConfigRoot } from "./projection-slices.ts";
@@ -107,10 +106,12 @@ const writeAsAsked: ProjectionFiles["writeAt"] = ({ file }) => ({
   value: { path: file, effect: "written" },
 });
 
-const createProjectionFiles = (request: { readonly states: ProjectionStates }) => ({
-  currentOf: vi
-    .fn<ProjectionFiles["currentOf"]>()
-    .mockReturnValue({ outcome: "ok", value: request.states }),
+const createProjectionFiles = (request: { readonly orphan: CurrentProjection }) => ({
+  readAt: vi
+    .fn<ProjectionFiles["readAt"]>()
+    .mockReturnValue({ outcome: "ok", value: { presence: "absent" } })
+    .mockReturnValueOnce({ outcome: "ok", value: { presence: "absent" } })
+    .mockReturnValueOnce({ outcome: "ok", value: request.orphan }),
   writeAt: writeAsAsked,
   removeAt: vi
     .fn<ProjectionFiles["removeAt"]>()
@@ -397,7 +398,7 @@ describe("createNamespaceImports", () => {
 });
 
 describe("slicedProjectionWrites over the config roots", () => {
-  it("asks once for the state of every config root's slice", () => {
+  it("reads the state of every config root's slice and of every tracked slice outside them", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -409,9 +410,7 @@ describe("slicedProjectionWrites over the config roots", () => {
     const packageFolder = createRepoPath(PACKAGE_A_FOLDER);
     assert(packageFolder.outcome === "ok");
     const packageA: ConfigRoot = { placement: "package", directory: packageFolder.value };
-    const projectionFiles = createProjectionFiles({
-      states: new Map(),
-    });
+    const projectionFiles = createProjectionFiles({ orphan: { presence: "absent" } });
 
     slicedProjectionWrites({
       settingsFile: "disciplines.json",
@@ -424,9 +423,11 @@ describe("slicedProjectionWrites over the config roots", () => {
       trackedPaths: [oldSliceFile.value],
     });
 
-    expect(projectionFiles.currentOf).toHaveBeenCalledExactlyOnceWith({
-      files: [REPOSITORY_PROJECTION, PACKAGE_A_SLICE_FILE, "packages/old/team.eslint.mjs"],
-    });
+    expect(projectionFiles.readAt.mock.calls).toEqual([
+      [{ file: REPOSITORY_PROJECTION }],
+      [{ file: PACKAGE_A_SLICE_FILE }],
+      [{ file: "packages/old/team.eslint.mjs" }],
+    ]);
   });
 
   it("writes one slice per config root, the repository root first, each at its own folder", () => {
@@ -446,7 +447,7 @@ describe("slicedProjectionWrites over the config roots", () => {
     assert(legacyFromPackage.outcome === "ok");
     const packageASlice = createPackageASlice({ legacyFromPackageA: legacyFromPackage.value });
     const projectionFiles = {
-      ...createProjectionFiles({ states: new Map() }),
+      ...createProjectionFiles({ orphan: { presence: "absent" } }),
       writeAt: vi
         .fn<ProjectionFiles["writeAt"]>()
         .mockReturnValueOnce(writeAsAsked({ file: repositoryProjection.value, text: "" }))
@@ -492,7 +493,7 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = createProjectionFiles({
-      states: new Map([[oldSliceFile, createPresentProjection(createEmptyPackageSlice())]]),
+      orphan: createPresentProjection(createEmptyPackageSlice()),
     });
 
     const writes = slicedProjectionWrites({
@@ -529,7 +530,7 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = createProjectionFiles({
-      states: new Map([[oldSliceFile, createPresentProjection("export default [];\n")]]),
+      orphan: createPresentProjection("export default [];\n"),
     });
 
     const writes = slicedProjectionWrites({
@@ -556,6 +557,51 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
   });
 });
 
+describe("slicedProjectionWrites when a config root's slice cannot be read", () => {
+  it("fails naming the slice and writes nothing", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const projectionFile = createRepoPath(REPOSITORY_PROJECTION);
+    assert(projectionFile.outcome === "ok");
+    const packageFolder = createRepoPath(PACKAGE_A_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const packageASliceFile = createRepoPath(PACKAGE_A_SLICE_FILE);
+    assert(packageASliceFile.outcome === "ok");
+    const projectionFiles = {
+      ...createProjectionFiles({ orphan: { presence: "absent" } }),
+      readAt: vi
+        .fn<ProjectionFiles["readAt"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: { presence: "absent" } })
+        .mockReturnValueOnce({
+          outcome: "failed",
+          error: { kind: "file-unreadable", file: packageASliceFile.value, detail: "EACCES" },
+        }),
+      writeAt: vi.fn<ProjectionFiles["writeAt"]>(),
+    };
+
+    const writes = slicedProjectionWrites({
+      settingsFile: "disciplines.json",
+      projectionFile: projectionFile.value,
+      rules: [CLASS_RULE],
+      offBlocks: [],
+      origin: { ...ORIGIN, repoRoot: repoRoot.value, installRoot: installRoot.value },
+      projectionFiles,
+      roots: [REPOSITORY, { placement: "package", directory: packageFolder.value }],
+      trackedPaths: [],
+    });
+
+    expect({ writes, written: projectionFiles.writeAt.mock.calls }).toEqual({
+      writes: {
+        outcome: "failed",
+        error: { kind: "file-unreadable", file: PACKAGE_A_SLICE_FILE, detail: "EACCES" },
+      },
+      written: [],
+    });
+  });
+});
+
 describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
   it("fails as the projection files fail when a stale slice cannot be removed", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -568,9 +614,7 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = {
-      ...createProjectionFiles({
-        states: new Map([[oldSliceFile, createPresentProjection(createEmptyPackageSlice())]]),
-      }),
+      ...createProjectionFiles({ orphan: createPresentProjection(createEmptyPackageSlice()) }),
       removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EPERM" } },
@@ -609,7 +653,7 @@ describe("slicedProjectionWrites on Windows paths", () => {
     assert(packageFolder.outcome === "ok");
     const packageA: ConfigRoot = { placement: "package", directory: packageFolder.value };
     const projectionFiles = {
-      ...createProjectionFiles({ states: new Map() }),
+      ...createProjectionFiles({ orphan: { presence: "absent" } }),
       writeAt: vi.fn<ProjectionFiles["writeAt"]>().mockReturnValue({
         outcome: "ok",
         value: { path: packageASliceFile.value, effect: "written" },

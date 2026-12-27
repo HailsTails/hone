@@ -124,7 +124,6 @@ describe("TOOL_FAULT_FIELDS", () => {
   });
 
   it.each([
-    { fault: { kind: "projection-unread" }, carried: /\bsrc\/a\.ts\b/u },
     {
       fault: { kind: "projection-unwritten", detail: "EROFS" },
       carried: /\bsrc\/a\.ts\b.*\bEROFS$/u,

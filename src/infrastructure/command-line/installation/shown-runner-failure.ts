@@ -92,7 +92,6 @@ const TOOL_FAULT_SHOWN: ToolFaultShown = {
   "package-manifest-unparseable": ({ fault }) => fault,
   "package-manifest-refused": ({ fault }) => fault,
   "suppressions-location-outside-repository": ({ fault }) => fault,
-  "projection-unread": ({ fault }) => fault,
   "projection-unwritten": ({ fault }) => fault,
   "projection-unremoved": ({ fault }) => fault,
   "working-directory-unusable": ({ fault }) => fault,

@@ -72,7 +72,6 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault> = {
   "suppressions-location-outside-repository": ({ failure }) => [
     `script "${failure.script}" in ${failure.file} names --suppressions-location ${failure.location}, which is not a repo path`,
   ],
-  "projection-unread": ({ failure }) => [`the projection at ${failure.file} was not read`],
   "projection-unwritten": ({ failure }) => [
     `the projection at ${failure.file} cannot be written:`,
     failure.detail,

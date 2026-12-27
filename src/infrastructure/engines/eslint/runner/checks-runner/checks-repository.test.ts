@@ -105,7 +105,7 @@ describe("createChecksRepository", () => {
       repoRoot: repoRoot.value,
     });
 
-    repository.projectionFiles.currentOf({ files: [disciplinesEslint.value] });
+    repository.projectionFiles.readAt({ file: disciplinesEslint.value });
 
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.eslint.mjs" });
   });

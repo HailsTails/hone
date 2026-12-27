@@ -98,7 +98,6 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
     script: z.string(),
     location: z.string(),
   }),
-  z.strictObject({ kind: z.literal("projection-unread"), file: repoPathSchema }),
   z.strictObject({
     kind: z.literal("projection-unwritten"),
     file: repoPathSchema,
