@@ -3,8 +3,6 @@ import type {
   AuthoriseOutcome,
   AuthoriseRequest,
 } from "../application/ports/authorising.ts";
-import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../application/ports/records/records-source.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
@@ -82,8 +80,6 @@ export type VersionTwoRecordInput = {
   readonly recordsSourceFor: RecordsSourceFor;
   readonly recordsStoreOf: RecordsStoreOf;
   readonly recordsFolder: RepoPath;
-  readonly recordsReader: RecordsReader;
-  readonly recordsEditor: RecordsEditor;
 };
 
 type ProjectCommand = { readonly projectCommand: string };
@@ -155,7 +151,6 @@ export const runVersionTwoRecordDebt = async (
         source: request.recordsSourceFor({ content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
-        recordsEditor: request.recordsEditor,
       },
       run: {
         report,
@@ -251,7 +246,6 @@ export const runVersionTwoPruneDebt = async (
       ports: {
         source: request.recordsSourceFor({ content: run.value.content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
-        recordsEditor: request.recordsEditor,
       },
       report: run.value.report,
       touched: run.value.touched,
@@ -288,8 +282,6 @@ export const runVersionTwoAuthorise = (
         source: request.recordsSourceFor({ content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
-        recordsReader: request.recordsReader,
-        recordsEditor: request.recordsEditor,
       },
       intent: request.intent,
       request: request.authorising,

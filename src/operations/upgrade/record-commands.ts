@@ -1,5 +1,3 @@
-import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
-import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
 import type { RecordsStore } from "../../application/ports/records/records-store.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -18,7 +16,11 @@ import {
   type VersionTwoStages,
   runVersionTwo,
 } from "../../application/run/version-two-run.ts";
-import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-records/records-edit.ts";
+import {
+  mapRemovalsToEdit,
+  recordsTextOf,
+  type WrittenRecordsEdit,
+} from "../../domain/records/hone-records/records-edit.ts";
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { mapStaleEntriesToRecords } from "../../domain/report/stale-records.ts";
@@ -42,8 +44,6 @@ export type RecordCommandsRequest = {
   readonly reach: (request: WrittenFiles) => FoundTreeReach;
   readonly repoRoot: AbsolutePath;
   readonly recordsFolder: RepoPath;
-  readonly recordsReader: RecordsReader;
-  readonly recordsEditor: RecordsEditor;
   readonly settingsText: SettingsText;
   readonly settingsFile: RepoPath;
   readonly settingsListEditor: SettingsListEditor;
@@ -71,13 +71,13 @@ const createCapturingSettingsText = (settingsText: SettingsText): CapturingSetti
 
 type CapturingStore = {
   readonly store: RecordsStore;
-  readonly edits: () => readonly RecordsEdit[];
+  readonly edits: () => readonly WrittenRecordsEdit[];
 };
 
 const NO_CHANGES: RecordCommandChanges = { write: [], remove: [] };
 
 const createCapturingStore = (): CapturingStore => {
-  const edits: RecordsEdit[] = [];
+  const edits: WrittenRecordsEdit[] = [];
   return {
     store: {
       apply: ({ edit }) => {
@@ -90,7 +90,7 @@ const createCapturingStore = (): CapturingStore => {
 };
 
 const mapEditsToChanges = (request: {
-  readonly edits: readonly RecordsEdit[];
+  readonly edits: readonly WrittenRecordsEdit[];
 }): RecordCommandChanges => ({
   write: request.edits.flatMap(({ write }) =>
     write.map(({ file, document }) => ({ file, text: recordsTextOf({ document }) })),
@@ -119,8 +119,6 @@ const createRecordInput = (
     recordsSourceFor: reach.recordsSourceFor,
     recordsStoreOf: () => request.store,
     recordsFolder: request.recordsFolder,
-    recordsReader: request.recordsReader,
-    recordsEditor: request.recordsEditor,
   };
 };
 
@@ -185,17 +183,19 @@ const runRemoveCarried = async (
   if (carried.length === 0) {
     return { outcome: "ok", value: { changes: NO_CHANGES, done: [] } };
   }
-  const documents = reach.recordsSourceFor({ content }).read();
-  if (documents.outcome === "failed") {
+  const held = reach.recordsSourceFor({ content }).read();
+  if (held.outcome === "failed") {
     return runFailed({
       failure: createRunLoadFailure({
-        source: { kind: "records-folder", failure: documents.error },
+        source: { kind: "records-folder", failure: held.error },
       }),
     });
   }
-  const edit = request.recordsEditor.documentsWithRemoved({
-    documents: documents.value,
-    places: carried.map(({ place }) => place),
+  const edit = held.value.writtenEdit({
+    edit: mapRemovalsToEdit({
+      documents: held.value.documents,
+      places: carried.map(({ place }) => place),
+    }),
   });
   return edit.outcome === "failed"
     ? runFailed({ failure: createRunLoadFailure({ source: edit.error }) })

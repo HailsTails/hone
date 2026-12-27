@@ -1,8 +1,9 @@
 import type { DirectoryEntry } from "../../../application/ports/file-system/directory-port.ts";
+import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
 import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
-import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import {
   createRecordsPathBeneath,
@@ -16,6 +17,7 @@ import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
+import { createHeldRecords } from "../writing/held-records.ts";
 
 type FolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;
@@ -24,9 +26,9 @@ type FolderRequest = RecordsFolderPorts & {
 
 type Listed = Result<readonly RepoPath[], RecordsFolderFailure>;
 
-type Documents = Result<readonly RecordsDocument[], RecordsFolderFailure>;
+type Documents = Result<readonly WrittenRecordsDocument[], RecordsFolderFailure>;
 
-type DocumentsAtBase = Result<readonly RecordsDocument[], RecordsFolderFailure | GitFailure>;
+type DocumentsAtBase = Result<readonly WrittenRecordsDocument[], RecordsFolderFailure | GitFailure>;
 
 const inPathOrder = (request: { readonly files: readonly RepoPath[] }): readonly RepoPath[] =>
   request.files.toSorted((left, right) => compareCodeUnits({ left, right }));
@@ -152,9 +154,9 @@ const readEachDocument = <Failure>(request: {
   readonly files: readonly RepoPath[];
   readonly documentsAt: (at: {
     readonly file: RepoPath;
-  }) => Result<readonly RecordsDocument[], Failure>;
-}): Result<readonly RecordsDocument[], Failure> =>
-  request.files.reduce<Result<readonly RecordsDocument[], Failure>>(
+  }) => Result<readonly WrittenRecordsDocument[], Failure>;
+}): Result<readonly WrittenRecordsDocument[], Failure> =>
+  request.files.reduce<Result<readonly WrittenRecordsDocument[], Failure>>(
     (sofar, file) => {
       if (sofar.outcome === "failed") {
         return sofar;
@@ -233,8 +235,18 @@ const readBaseDocuments = (
   });
 };
 
-export const createRecordsFolder = (request: FolderRequest): RecordsSource => ({
-  read: () => readWorkingDocuments(request),
+export const createRecordsFolder = (
+  request: FolderRequest & { readonly recordsReader: RecordsReader },
+): RecordsSource => ({
+  read: () => {
+    const documents = readWorkingDocuments(request);
+    return documents.outcome === "failed"
+      ? documents
+      : {
+          outcome: "ok",
+          value: createHeldRecords({ held: documents.value, recordsReader: request.recordsReader }),
+        };
+  },
   readAt: (at) => {
     const documents = readBaseDocuments({ ...request, commit: at.commit });
     return documents.outcome === "failed"

@@ -20,7 +20,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
@@ -152,7 +152,7 @@ const LOOPS_DOCUMENT = {
     version: 2,
     records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: LOOPS_ENTRY }],
   },
-} as const satisfies Omit<RecordsDocument, "file"> & { readonly file: string };
+} as const satisfies Omit<WrittenRecordsDocument, "file"> & { readonly file: string };
 
 const NO_DOCUMENTS = { outcome: "ok", value: { documents: [], unmapped: [] } } as const;
 
@@ -696,7 +696,7 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     assert(honeRecords.outcome === "ok");
     const loopKeywordAuthorised = createRepoPath(LOOP_KEYWORD_AUTHORISED);
     assert(loopKeywordAuthorised.outcome === "ok");
-    const held: RecordsDocument = {
+    const held: WrittenRecordsDocument = {
       file: loopKeywordAuthorised.value,
       document: { version: 2, records: [] },
     };
@@ -721,7 +721,7 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     assert(honeRecords.outcome === "ok");
     const rebindingAuthorised = createRepoPath(REBINDING_AUTHORISED);
     assert(rebindingAuthorised.outcome === "ok");
-    const held: RecordsDocument = {
+    const held: WrittenRecordsDocument = {
       file: rebindingAuthorised.value,
       document: { version: 2, records: [] },
     };
@@ -939,7 +939,7 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   const BASE_DEBT = {
     file: DEBT_FILE,
     document: { version: 2, records: [HEAD_DEBT] },
-  } satisfies Omit<RecordsDocument, "file"> & { readonly file: string };
+  } satisfies Omit<WrittenRecordsDocument, "file"> & { readonly file: string };
 
   const readStandingAtBase = (request: {
     readonly baseFile: RepoPath;
@@ -1064,7 +1064,10 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     assert(honeRecords.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
-    const held: RecordsDocument = { file: debtFile.value, document: { version: 2, records: [] } };
+    const held: WrittenRecordsDocument = {
+      file: debtFile.value,
+      document: { version: 2, records: [] },
+    };
 
     const records = readAtBaseHolding({
       installRoot: installRoot.value,
@@ -1292,7 +1295,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       "hone-records/authorised-locations/outside-import-past-a-boundary.json",
     );
     assert(file.outcome === "ok");
-    const base: RecordsDocument = {
+    const base: WrittenRecordsDocument = {
       file: file.value,
       document: {
         version: 2,

@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { ListedEntry } from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -49,7 +49,9 @@ const TRACKED = "src/a.ts";
 
 const WRITTEN = "hone.eslint.d.mts";
 
-const createAuthorisedDocument = (request: { readonly file: RepoPath }): RecordsDocument => ({
+const createAuthorisedDocument = (request: {
+  readonly file: RepoPath;
+}): WrittenRecordsDocument => ({
   file: request.file,
   document: {
     version: 2,
@@ -122,7 +124,7 @@ describe("createFoundTreeCheckReach", () => {
 });
 
 const createFoundRecordsSource = (request: {
-  readonly documents: readonly RecordsDocument[];
+  readonly documents: readonly WrittenRecordsDocument[];
 }): FoundTreeRecordsSource => ({
   read: vi.fn<FoundTreeRecordsSource["read"]>(),
   readAt: vi

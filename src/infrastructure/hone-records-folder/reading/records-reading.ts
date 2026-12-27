@@ -10,7 +10,7 @@ import type {
   RecordPlace,
   RecordNote,
   RecordsAtBase,
-  RecordsDocument,
+  WrittenRecordsDocument,
   RecordsDocumentRefusal,
   RecordsReading,
   RefusedRecord,
@@ -51,7 +51,7 @@ const mapSymptomsToReadOwners = (request: {
 const mapDocumentToEntries = (request: {
   readonly recordsFolder: RepoPath;
   readonly settingsFile: RepoPath;
-  readonly document: RecordsDocument;
+  readonly document: WrittenRecordsDocument;
   readonly ruleSetsRead: ReadonlySet<RuleSetFacts["owner"]>;
 }): Result<readonly PlacedEntry[], RecordsDocumentRefusal> => {
   const { file } = request.document;
@@ -249,7 +249,7 @@ const createRecordsReading = (request: {
 
 export const readRecords = (
   request: ReadingLookups & {
-    readonly documents: readonly RecordsDocument[];
+    readonly documents: readonly WrittenRecordsDocument[];
     readonly base: RecordsAtBase;
   },
 ): Result<RecordsReading, readonly RecordsDocumentRefusal[]> => {

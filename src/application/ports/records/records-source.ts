@@ -1,14 +1,39 @@
 import type {
+  RecordsAtBase,
   RecordsAtRevision,
-  RecordsDocument,
+  RecordsDocumentRefusal,
+  RecordsReading,
 } from "../../../domain/records/hone-records/hone-record.ts";
+import type {
+  RecordsDocument,
+  RecordsEdit,
+  WrittenRecordsEdit,
+} from "../../../domain/records/hone-records/records-edit.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { RecordsContent } from "./records-reader.ts";
+
+export type RecordsEditFailure = {
+  readonly kind: "records-documents";
+  readonly refusals: readonly RecordsDocumentRefusal[];
+};
+
+export type HeldRecords = {
+  readonly documents: readonly RecordsDocument[];
+  readonly recordsReadingOf: (request: {
+    readonly documents: readonly RecordsDocument[];
+    readonly content: RecordsContent;
+    readonly base: RecordsAtBase;
+  }) => Result<RecordsReading, readonly RecordsDocumentRefusal[]>;
+  readonly writtenEdit: (request: {
+    readonly edit: RecordsEdit;
+  }) => Result<WrittenRecordsEdit, RecordsEditFailure>;
+};
 
 export type RecordsSource = {
-  readonly read: () => Result<readonly RecordsDocument[], RecordsFolderFailure>;
+  readonly read: () => Result<HeldRecords, RecordsFolderFailure>;
   readonly readAt: (request: {
     readonly commit: Commit;
   }) => Result<RecordsAtRevision, RecordsFolderFailure | GitFailure>;

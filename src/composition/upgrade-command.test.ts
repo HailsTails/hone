@@ -6,7 +6,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { HeldRecords } from "../application/ports/records/records-source.ts";
 import type { ExceptionRepository } from "../application/ports/upgrade/exception-repository.ts";
 import type { CreateFoundTreeRecordsSource } from "../application/ports/upgrade/found-tree-records-source.ts";
 import type { SelectionRepository } from "../application/ports/upgrade/selection-repository.ts";
@@ -51,14 +51,6 @@ const PORTS = {
   createFoundTreeRecordsSourceFactory: vi.fn(),
   mapLoadFailureToDetail: vi.fn(),
   recordsReader: { recordsReadingOf: vi.fn() },
-  recordsEditor: {
-    documentsWithAdded: vi.fn(),
-    placeOfAddition: vi.fn(),
-    mapRepointingsToDocuments: vi.fn(),
-    mapRecountsToDocuments: vi.fn(),
-    documentsWithRemoved: vi.fn(),
-    replaceEvidence: vi.fn(),
-  },
   boundCatalogueOf: vi.fn(),
   settingsFormat: {
     fileOf: vi.fn(),
@@ -540,7 +532,14 @@ describe("createFoundTreeReach", () => {
       }),
     });
     const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue({
-      read: () => ({ outcome: "ok", value: [] }),
+      read: () => ({
+        outcome: "ok",
+        value: {
+          documents: [],
+          recordsReadingOf: () => ({ outcome: "failed", error: [] }),
+          writtenEdit: vi.fn(),
+        },
+      }),
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
     });
     const reach = createFoundTreeReach({
@@ -548,9 +547,6 @@ describe("createFoundTreeReach", () => {
         ...command,
         ...portsWithPaths,
         createFoundTreeRecordsSourceFactory: () => foundSource,
-        recordsReader: {
-          recordsReadingOf: () => ({ outcome: "failed", error: [] }),
-        },
       },
       command,
       located,
@@ -598,17 +594,19 @@ describe("createFoundTreeReach", () => {
       }),
     });
     const recordsReadingOf = vi
-      .fn<RecordsReader["recordsReadingOf"]>()
+      .fn<HeldRecords["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "ok", value: nothingRead });
     const reach = createFoundTreeReach({
       ports: {
         ...command,
         ...portsWithPaths,
         createFoundTreeRecordsSourceFactory: () => () => ({
-          read: () => ({ outcome: "ok", value: [] }),
+          read: () => ({
+            outcome: "ok",
+            value: { documents: [], recordsReadingOf, writtenEdit: vi.fn() },
+          }),
           readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
         }),
-        recordsReader: { recordsReadingOf },
       },
       command,
       located: { repoRoot: repoRoot.value, installRoot: installRoot.value },

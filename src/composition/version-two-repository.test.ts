@@ -6,7 +6,6 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { VersionOneCommandRequest } from "../application/ports/upgrade/version-one-command-request.ts";
@@ -185,7 +184,6 @@ describe("createRepositoryStages", () => {
     const ports = {
       ...command,
       namedEngine: { load: vi.fn() },
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       gitCommit,
       gitTree,
       directory: memory.directory,
@@ -230,7 +228,6 @@ describe("createRepositoryStages", () => {
       ports: {
         ...createCommandRequestWithSpies(),
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: memory.directory,

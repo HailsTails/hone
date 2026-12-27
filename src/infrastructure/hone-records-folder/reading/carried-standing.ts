@@ -6,7 +6,7 @@ import type {
   CarriedStanding,
   RecordRefusal,
   RecordsAtBase,
-  RecordsDocument,
+  WrittenRecordsDocument,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -26,7 +26,9 @@ export type CarriedBase =
       readonly unmapped: readonly ReadonlyJsonValue[];
     };
 
-const mapDocumentToParsedEntries = (document: RecordsDocument): readonly ReadonlyJsonValue[] => {
+const mapDocumentToParsedEntries = (
+  document: WrittenRecordsDocument,
+): readonly ReadonlyJsonValue[] => {
   const parsed = recordsDocumentSchema.safeParse(document.document);
   return parsed.success ? parsed.data.records : [];
 };

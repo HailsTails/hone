@@ -7,7 +7,7 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { HeldRecords } from "../application/ports/records/records-source.ts";
 import type { SettingsSources, SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
@@ -353,6 +353,13 @@ const BASKET_FILE = "src/basket.ts";
 
 const CHANGED_FILE = "src/a.ts";
 
+const NOTHING_READ: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "no", base: { state: "not-given" } },
+};
+
 const createVersionTwoPorts = (request: {
   readonly git: GitPort;
   readonly recordsFolder: RepoPath;
@@ -371,8 +378,12 @@ const createVersionTwoPorts = (request: {
     },
     gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
     directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-    recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
-    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
+    recordsSourceOf: (request) =>
+      createRecordsFolder({
+        ...request,
+        recordsFolder,
+        recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
+      }),
     settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
   };
 };
@@ -743,7 +754,7 @@ describe("createVersionTwoStages", () => {
     });
   });
 
-  it("judges the records through the records reader it is handed", () => {
+  it("judges the records through the held records its source reads", () => {
     const catalogue = createReportCatalogue();
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
@@ -756,15 +767,12 @@ describe("createVersionTwoStages", () => {
     assert(settingsFile.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
-    const recordsReadingOf = vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        records: [],
-        refused: [],
-        notes: [],
-        base: { measured: "no", base: { state: "not-given" } },
-      },
-    });
+    const heldFile = createRepoPath(CLAIMED_TYPE_PLACE);
+    assert(heldFile.outcome === "ok");
+    const documents = [{ file: heldFile.value, entries: [] }];
+    const recordsReadingOf = vi
+      .fn<HeldRecords["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
     const stages = createVersionTwoStages({
       settingsFile: settingsFile.value,
       ports: {
@@ -773,7 +781,17 @@ describe("createVersionTwoStages", () => {
           recordsFolder: recordsFolder.value,
           settingsFile: settingsFile.value,
         }),
-        recordsReader: { recordsReadingOf },
+        recordsSourceOf: () => ({
+          read: () => ({
+            outcome: "ok",
+            value: {
+              documents,
+              recordsReadingOf,
+              writtenEdit: vi.fn<HeldRecords["writtenEdit"]>(),
+            },
+          }),
+          readAt: vi.fn(),
+        }),
       },
       locations: {
         repoRoot: repoRoot.value,
@@ -786,7 +804,7 @@ describe("createVersionTwoStages", () => {
     stages.records({ content, recordsAtBase: reads.records });
 
     expect(recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
-      documents: [],
+      documents,
       content,
       base: { measured: "no", base: { state: "not-given" } },
     });
@@ -818,12 +836,7 @@ describe("createVersionTwoStages", () => {
 
     expect(records).toEqual({
       outcome: "ok",
-      value: {
-        records: [],
-        refused: [],
-        notes: [],
-        base: { measured: "no", base: { state: "not-given" } },
-      },
+      value: NOTHING_READ,
     });
   });
 

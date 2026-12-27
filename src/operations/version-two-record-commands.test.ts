@@ -3,8 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { AuthoriseRequest } from "../application/ports/authorising.ts";
 import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
-import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
-import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
+import type { HeldRecords } from "../application/ports/records/records-source.ts";
+import type { RecordsStore, RecordsStoreOf } from "../application/ports/records/records-store.ts";
 import type { SettingsListEditor } from "../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -20,9 +20,12 @@ import type {
 import type {
   Debt,
   RecordPlace,
-  RecordsDocument,
   RecordsReading,
 } from "../domain/records/hone-records/hone-record.ts";
+import type {
+  RecordsDocument,
+  WrittenRecordsEdit,
+} from "../domain/records/hone-records/records-edit.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
@@ -101,15 +104,6 @@ const createCatalogueFailingInput = (request: {
   requested: { kind: "given", base: { kind: "none" } },
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
-  recordsReader: { recordsReadingOf: vi.fn() },
-  recordsEditor: {
-    documentsWithAdded: vi.fn(),
-    mapRepointingsToDocuments: vi.fn(),
-    placeOfAddition: vi.fn(),
-    mapRecountsToDocuments: vi.fn(),
-    documentsWithRemoved: vi.fn(),
-    replaceEvidence: vi.fn(),
-  },
 });
 
 describe("runVersionTwoRecordDebt", () => {
@@ -410,8 +404,19 @@ const createCastInMovedBasketRun = (movedBasket: RepoPath): NamedEngineRun => ({
 });
 
 const createHeldDocuments = (debtFile: RepoPath): readonly RecordsDocument[] => [
-  { file: debtFile, document: { version: 2, records: [] } },
+  { file: debtFile, entries: [{ kind: "read", place: { file: debtFile, index: 0 } }] },
 ];
+
+const WRITTEN_EDIT: WrittenRecordsEdit = { write: [], remove: [] };
+
+const createHeld = (request: {
+  readonly debtFile: RepoPath;
+  readonly writtenEdit: HeldRecords["writtenEdit"];
+}): HeldRecords => ({
+  documents: createHeldDocuments(request.debtFile),
+  recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
+  writtenEdit: request.writtenEdit,
+});
 
 const CAST_WALKER_BINDING = {
   address: CAST_ADDRESS,
@@ -474,7 +479,12 @@ const createRenameAnsweringInput = (request: {
   };
 }): VersionTwoRecordInput => {
   const { basket, movedBasket, debtFile, projectionFile, recordsFolder } = request.paths;
-  const heldDocuments = createHeldDocuments(debtFile);
+  const held = createHeld({
+    debtFile,
+    writtenEdit: vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT }),
+  });
   const input = createOutOfDateProjectionInput({ ...request, projectionFile, recordsFolder });
   return {
     ...input,
@@ -511,47 +521,128 @@ const createRenameAnsweringInput = (request: {
       }),
     },
     recordsSourceFor: vi.fn<RecordsSourceFor>().mockReturnValue({
-      read: vi.fn().mockReturnValue({ outcome: "ok", value: heldDocuments }),
+      read: vi.fn().mockReturnValue({ outcome: "ok", value: held }),
     }),
     recordsStoreOf: vi
       .fn<RecordsStoreOf>()
       .mockReturnValue({ apply: vi.fn().mockReturnValue({ outcome: "ok", value: undefined }) }),
-    recordsEditor: {
-      ...input.recordsEditor,
-      mapRepointingsToDocuments: vi
-        .fn<RecordsEditor["mapRepointingsToDocuments"]>()
-        .mockReturnValue({ outcome: "ok", value: heldDocuments }),
-      documentsWithAdded: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-      mapRecountsToDocuments: vi
-        .fn<RecordsEditor["mapRecountsToDocuments"]>()
-        .mockReturnValue({ outcome: "ok", value: [] }),
+  };
+};
+
+const createRenameRun = (
+  request: Parameters<typeof createRenameAnsweringInput>[0] & {
+    readonly writtenEdit: HeldRecords["writtenEdit"];
+  },
+) => {
+  const input = createRenameAnsweringInput(request);
+  const held = createHeld({ debtFile: request.paths.debtFile, writtenEdit: request.writtenEdit });
+  const apply = vi.fn<RecordsStore["apply"]>().mockReturnValue({ outcome: "ok", value: undefined });
+  return {
+    held,
+    apply,
+    request: {
+      ...input,
+      recordsSourceFor: vi
+        .fn<RecordsSourceFor>()
+        .mockReturnValue({ read: () => ({ outcome: "ok", value: held }) }),
+      recordsStoreOf: () => ({ apply }),
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
     },
   };
 };
 
 describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
-  it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing, writing the count it was missing, and reading no records past the run's", async () => {
+  it("edits the debt held at the base path to the renamed path and the count it was missing", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
-    const input = createRenameAnsweringInput({
-      edition: firstEdition.value,
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
+    const { request } = createRenameRun({
       repoRoot: repoRoot.value,
+      edition: firstEdition.value,
       paths: RENAME_PATHS,
+      writtenEdit,
     });
 
-    const recorded = await runVersionTwoRecordDebt({
-      ...input,
-      leave: [],
-      projectCommand: PROJECT_COMMAND,
+    await runVersionTwoRecordDebt(request);
+    const edited = writtenEdit.mock.calls;
+
+    expect(edited).toEqual([
+      [
+        {
+          edit: {
+            write: [
+              {
+                file: DEBT_FILE,
+                entries: [
+                  {
+                    kind: "read",
+                    place: { file: DEBT_FILE, index: 0 },
+                    file: MOVED_BASKET,
+                    findings: 1,
+                  },
+                ],
+              },
+            ],
+            remove: [],
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("hands the store the edit as the held records write it", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
+    const written: WrittenRecordsEdit = { write: [], remove: [] };
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: written });
+    const { request, apply } = createRenameRun({
+      repoRoot: repoRoot.value,
+      edition: firstEdition.value,
+      paths: RENAME_PATHS,
+      writtenEdit,
     });
 
-    const repointed = vi.mocked(input.recordsEditor.mapRepointingsToDocuments).mock.calls;
-    const read = vi.mocked(input.recordsReader.recordsReadingOf).mock.calls;
+    await runVersionTwoRecordDebt(request);
+    const applied = apply.mock.calls;
 
-    expect({ recorded, repointed, read }).toEqual({
+    expect(applied).toEqual([[{ edit: written }]]);
+  });
+
+  it("gives back the repointing and the recount, recording nothing and reading no records past the run's", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
+    const { request, held } = createRenameRun({
+      repoRoot: repoRoot.value,
+      edition: firstEdition.value,
+      paths: RENAME_PATHS,
+      writtenEdit,
+    });
+    const moved = createDebtOnBasket({
+      debtFile: RENAME_PATHS.debtFile,
+      basket: RENAME_PATHS.movedBasket,
+    });
+
+    const recorded = await runVersionTwoRecordDebt(request);
+    const read = vi.mocked(held.recordsReadingOf).mock.calls;
+
+    expect({ recorded, read }).toEqual({
       recorded: {
         outcome: "ok",
         value: {
@@ -559,90 +650,103 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
           outcomes: [],
           moved: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED_BASKET }],
           increased: [],
-          recounted: [
-            {
-              place: { file: DEBT_FILE, index: 0 },
-              debt: {
-                kind: "debt",
-                symptom: CLAIMED_TYPE,
-                reach: { reaches: "one-check", check: CAST_CHECK },
-                file: MOVED_BASKET,
-                holding: { held: "stated" },
-              },
-              findings: 1,
-            },
-          ],
+          recounted: [{ place: moved.place, debt: moved.record, findings: 1 }],
         },
       },
-      repointed: [
-        [
-          {
-            documents: [{ file: DEBT_FILE, document: { version: 2, records: [] } }],
-            repointings: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED_BASKET }],
-          },
-        ],
-      ],
       read: [],
     });
   });
 });
 
+const createCountedReading = (counted: {
+  readonly place: RecordPlace;
+  readonly record: Debt;
+}): RecordsReading => ({
+  ...NO_RECORDS_READING,
+  records: [counted],
+  base: { measured: "yes", placements: [counted] },
+});
+
+const createLoweringRun = (request: Parameters<typeof createRenameRun>[0]) => {
+  const run = createRenameRun(request);
+  const counted = createCountedDebt({
+    debtFile: request.paths.debtFile,
+    site: request.paths.movedBasket,
+    findings: 3,
+  });
+  const stages: VersionTwoStages = {
+    ...run.request.stages,
+    records: () => ({ outcome: "ok", value: createCountedReading(counted) }),
+    renamed: () => ({ measured: "yes", renamed: new Map() }),
+  };
+  return { counted, request: { ...run.request, stages } };
+};
+
 describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", () => {
-  it("lowers the miscounted debt with no new finding to record, recording nothing", async () => {
+  it("gives back the miscounted debt lowered, recording nothing", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
-    const input = createRenameAnsweringInput({
-      edition: firstEdition.value,
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
+    const { request, counted } = createLoweringRun({
       repoRoot: repoRoot.value,
+      edition: firstEdition.value,
       paths: RENAME_PATHS,
+      writtenEdit,
     });
-    const counted = createCountedDebt({
-      debtFile: RENAME_PATHS.debtFile,
-      site: RENAME_PATHS.movedBasket,
-      findings: 3,
-    });
-    const heldDocuments = createHeldDocuments(RENAME_PATHS.debtFile);
-    const countedReading: RecordsReading = {
-      ...NO_RECORDS_READING,
-      records: [counted],
-      base: { measured: "yes", placements: [counted] },
-    };
-    const mapRecountsToDocuments = vi
-      .fn<RecordsEditor["mapRecountsToDocuments"]>()
-      .mockReturnValue({ outcome: "ok", value: heldDocuments });
 
-    const recorded = await runVersionTwoRecordDebt({
-      ...input,
-      stages: {
-        ...input.stages,
-        records: vi
-          .fn<VersionTwoStages["records"]>()
-          .mockReturnValue({ outcome: "ok", value: countedReading }),
-        renamed: vi
-          .fn<VersionTwoStages["renamed"]>()
-          .mockReturnValue({ measured: "yes", renamed: new Map() }),
+    const recorded = await runVersionTwoRecordDebt(request);
+
+    expect(recorded).toEqual({
+      outcome: "ok",
+      value: {
+        base: { measured: "no", base: { state: "not-given" } },
+        outcomes: [],
+        moved: [],
+        recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+        increased: [],
       },
-      recordsEditor: { ...input.recordsEditor, mapRecountsToDocuments },
-      leave: [],
-      projectCommand: PROJECT_COMMAND,
+    });
+  });
+
+  it("edits only the miscounted debt's count, adding no record", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
+    const { request } = createLoweringRun({
+      repoRoot: repoRoot.value,
+      edition: firstEdition.value,
+      paths: RENAME_PATHS,
+      writtenEdit,
     });
 
-    expect({ recorded, recounts: mapRecountsToDocuments.mock.calls }).toEqual({
-      recorded: {
-        outcome: "ok",
-        value: {
-          base: { measured: "no", base: { state: "not-given" } },
-          outcomes: [],
-          moved: [],
-          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
-          increased: [],
+    await runVersionTwoRecordDebt(request);
+    const edited = writtenEdit.mock.calls;
+
+    expect(edited).toEqual([
+      [
+        {
+          edit: {
+            write: [
+              {
+                file: DEBT_FILE,
+                entries: [{ kind: "read", place: { file: DEBT_FILE, index: 0 }, findings: 1 }],
+              },
+            ],
+            remove: [],
+          },
         },
-      },
-      recounts: [[{ documents: heldDocuments, recounts: [{ place: counted.place, findings: 1 }] }]],
-    });
+      ],
+    ]);
   });
 });
 
@@ -663,12 +767,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
       site: RENAME_PATHS.movedBasket,
       findings: 3,
     });
-    const heldDocuments = createHeldDocuments(RENAME_PATHS.debtFile);
-    const countedReading: RecordsReading = {
-      ...NO_RECORDS_READING,
-      records: [counted],
-      base: { measured: "yes", placements: [counted] },
-    };
+    const countedReading = createCountedReading(counted);
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -676,11 +775,6 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
         ...input.stages,
         records: () => ({ outcome: "ok", value: countedReading }),
         renamed: () => ({ measured: "yes", renamed: new Map() }),
-      },
-      recordsEditor: {
-        ...input.recordsEditor,
-        mapRecountsToDocuments: () => ({ outcome: "ok", value: heldDocuments }),
-        documentsWithRemoved: () => ({ outcome: "ok", value: { write: [], remove: [] } }),
       },
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
@@ -1242,10 +1336,6 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         records: () => ({ outcome: "ok", value: { ...NO_RECORDS_READING, records: [counted] } }),
         renamed: () => ({ measured: "yes", renamed: new Map() }),
       },
-      recordsEditor: {
-        ...input.recordsEditor,
-        documentsWithRemoved: () => ({ outcome: "ok", value: { write: [], remove: [] } }),
-      },
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: {
@@ -1628,12 +1718,6 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
           landingRevision: landingRevisionCommit.value,
         }),
       },
-      recordsEditor: {
-        ...input.recordsEditor,
-        documentsWithRemoved: vi
-          .fn<RecordsEditor["documentsWithRemoved"]>()
-          .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } }),
-      },
       requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
       forfeiture: "no-new-findings",
       projectCommand: PROJECT_COMMAND,
@@ -1648,6 +1732,33 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
   });
 });
 
+const createFolderRun = (request: Parameters<typeof createRenameRun>[0]) => {
+  const input = createRenameAnsweringInput(request);
+  const held = createHeld({ debtFile: request.paths.debtFile, writtenEdit: request.writtenEdit });
+  return { input, held };
+};
+
+const createAuthorisingInFolder = (
+  request: Parameters<typeof createRenameRun>[0] & { readonly source: RepoPath },
+): Parameters<typeof runVersionTwoAuthorise>[0] => {
+  const { input, held } = createFolderRun(request);
+  const records = createRenameRecords(request.paths);
+  const reading: HeldRecords = {
+    ...held,
+    recordsReadingOf: () => ({ outcome: "ok", value: records }),
+  };
+  return {
+    ...input,
+    recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: reading }) }),
+    intent: "add",
+    authorising: {
+      ...AUTHORISING,
+      file: request.source,
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+    },
+  };
+};
+
 describe("the records folder the input hands in", () => {
   it("records the run's new debt in that folder", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -1656,54 +1767,58 @@ describe("the records folder the input hands in", () => {
     assert(firstEdition.outcome === "ok");
     const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
     assert(areRepoPaths(paths));
-    const input = createRenameAnsweringInput({
-      edition: firstEdition.value,
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
+    const { input, held } = createFolderRun({
       repoRoot: repoRoot.value,
+      edition: firstEdition.value,
       paths,
+      writtenEdit,
     });
     const counted = createCountedDebt({
       debtFile: paths.debtFile,
       site: paths.basket,
       findings: 1,
     });
-    const records: RecordsReading = {
-      ...createRenameRecords({ basket: paths.basket, debtFile: paths.debtFile }),
-      records: [counted],
-      base: { measured: "yes", placements: [counted] },
-    };
-    const stages: VersionTwoStages = {
-      ...input.stages,
-      records: () => ({ outcome: "ok", value: records }),
-      renamed: () => ({ measured: "yes", renamed: new Map() }),
-      touched: () => ({ measured: "yes", paths: new Set([paths.basket, paths.movedBasket]) }),
-    };
 
     await runVersionTwoRecordDebt({
       ...input,
-      stages,
+      stages: {
+        ...input.stages,
+        records: () => ({ outcome: "ok", value: createCountedReading(counted) }),
+        renamed: () => ({ measured: "yes", renamed: new Map() }),
+        touched: () => ({ measured: "yes", paths: new Set([paths.basket, paths.movedBasket]) }),
+      },
+      recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: held }) }),
       requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
-    const added = vi.mocked(input.recordsEditor.documentsWithAdded).mock.calls;
+    const edited = writtenEdit.mock.calls;
 
-    expect(added).toEqual([
+    expect(edited).toEqual([
       [
         {
-          additions: [
-            {
-              file: "config/records/debt/claimed-type.json",
-              record: {
-                kind: "debt",
-                answers: "claimed-type#cast-expressions",
-                file: paths.movedBasket,
-                findings: 1,
+          edit: {
+            write: [
+              {
+                file: "config/records/debt/claimed-type.json",
+                entries: [
+                  {
+                    kind: "added",
+                    record: {
+                      kind: "debt",
+                      answers: "claimed-type#cast-expressions",
+                      file: paths.movedBasket,
+                      findings: 1,
+                    },
+                  },
+                ],
               },
-            },
-          ],
-          documents: [
-            { file: "hone-records/debt/claimed-type.json", document: { version: 2, records: [] } },
-          ],
+            ],
+            remove: [],
+          },
         },
       ],
     ]);
@@ -1716,54 +1831,80 @@ describe("the records folder the input hands in", () => {
     assert(firstEdition.outcome === "ok");
     const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
     assert(areRepoPaths(paths));
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
-    const input = createRenameAnsweringInput({
-      edition: firstEdition.value,
+    const request = createAuthorisingInFolder({
       repoRoot: repoRoot.value,
+      edition: firstEdition.value,
       paths,
+      source: source.value,
+      writtenEdit,
     });
-    const records = createRenameRecords({ basket: paths.basket, debtFile: paths.debtFile });
 
-    runVersionTwoAuthorise({
-      ...input,
-      recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: records }) },
-      intent: "add",
-      authorising: {
-        ...AUTHORISING,
-        file: source.value,
-        answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      },
-    });
-    const added = vi.mocked(input.recordsEditor.documentsWithAdded).mock.calls;
+    runVersionTwoAuthorise(request);
+    const [call] = writtenEdit.mock.calls;
+    assert.isDefined(call);
+    const [{ edit }] = call;
 
-    expect(added).toEqual([
-      [
+    expect(edit).toEqual({
+      write: [
         {
-          additions: [
-            {
-              file: "config/records/authorised-locations/claimed-type.json",
-              record: {
-                kind: "authorised-location",
-                answers: "claimed-type",
-                case: "a cast at a boundary",
-                file: "src/a.ts",
-                owes: "the boundary type",
-                whyChain: {
-                  owner: "platform",
-                  readback: "the cast stays",
-                  rootCause: "the boundary is untyped",
-                  rootEvidence: "src/a.ts",
-                  whys: [],
-                },
-              },
-            },
-          ],
-          documents: [
-            { file: "hone-records/debt/claimed-type.json", document: { version: 2, records: [] } },
-          ],
+          file: "config/records/authorised-locations/claimed-type.json",
+          entries: [expect.anything()],
         },
       ],
+      remove: [],
+    });
+  });
+
+  it("adds the location with everything that was authorised", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
+    assert(areRepoPaths(paths));
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const request = createAuthorisingInFolder({
+      repoRoot: repoRoot.value,
+      edition: firstEdition.value,
+      paths,
+      source: source.value,
+      writtenEdit,
+    });
+
+    runVersionTwoAuthorise(request);
+    const [call] = writtenEdit.mock.calls;
+    assert.isDefined(call);
+    const [{ edit }] = call;
+    const [document] = edit.write;
+    assert.isDefined(document);
+
+    expect(document.entries).toEqual([
+      {
+        kind: "added",
+        record: {
+          kind: "authorised-location",
+          answers: "claimed-type",
+          case: "a cast at a boundary",
+          file: "src/a.ts",
+          owes: "the boundary type",
+          whyChain: {
+            owner: "platform",
+            readback: "the cast stays",
+            rootCause: "the boundary is untyped",
+            rootEvidence: "src/a.ts",
+            whys: [],
+          },
+        },
+      },
     ]);
   });
 });

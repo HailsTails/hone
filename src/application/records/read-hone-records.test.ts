@@ -11,16 +11,16 @@ import type { HoneRecordsFailure } from "../../domain/records/hone-records-failu
 import type {
   PlacedRecord,
   RecordsAtBase,
-  RecordsDocument,
+  WrittenRecordsDocument,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
+import type { RecordsDocument } from "../../domain/records/hone-records/records-edit.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
-import type { RecordsSource } from "../ports/records/records-source.ts";
+import type { HeldRecords, RecordsSource } from "../ports/records/records-source.ts";
 import {
   createRecordsAtBase,
   readHoneRecords,
@@ -82,21 +82,27 @@ const CARRIED = {
   },
 };
 
-const createDocuments = (file: RepoPath): readonly RecordsDocument[] => [
+const createDocuments = (file: RepoPath): readonly WrittenRecordsDocument[] => [
   { file, document: { version: 2, records: [CARRIED] } },
 ];
 
-const READING: RecordsReading = {
-  records: [],
-  refused: [],
-  notes: [],
-  base: { measured: "yes", placements: [] },
-};
+const createHeldDocuments = (file: RepoPath): readonly RecordsDocument[] => [
+  {
+    file,
+    entries: [
+      { kind: "read", place: { file, index: 0 } },
+      { kind: "read", place: { file, index: 1 } },
+    ],
+  },
+];
 
-const readerGiving = (
-  reading: ReturnType<RecordsReader["recordsReadingOf"]>,
-): { readonly recordsReadingOf: Mock<RecordsReader["recordsReadingOf"]> } => ({
-  recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue(reading),
+const createHeldRecords = (request: {
+  readonly documents: readonly RecordsDocument[];
+  readonly recordsReadingOf: Mock<HeldRecords["recordsReadingOf"]>;
+}): HeldRecords => ({
+  documents: request.documents,
+  recordsReadingOf: request.recordsReadingOf,
+  writtenEdit: vi.fn<HeldRecords["writtenEdit"]>(),
 });
 
 describe("readHoneRecords", () => {
@@ -104,13 +110,22 @@ describe("readHoneRecords", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
     const documents = createDocuments(file.value);
+    const heldDocuments = createHeldDocuments(file.value);
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
-    const recordsReader = readerGiving({ outcome: "ok", value: READING });
+    const working: RecordsReading = {
+      records: [],
+      refused: [],
+      notes: [],
+      base: { measured: "yes", placements: [] },
+    };
+    const recordsReadingOf = vi
+      .fn<HeldRecords["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: working });
+    const held = createHeldRecords({ documents: heldDocuments, recordsReadingOf });
 
     const reading = readHoneRecords({
-      recordsReader,
       source: {
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: held }),
       },
       readAtBase: () => ({
         outcome: "ok",
@@ -119,12 +134,12 @@ describe("readHoneRecords", () => {
       content: CONTENT,
     });
 
-    expect({ reading, judged: recordsReader.recordsReadingOf.mock.calls }).toEqual({
-      reading: { outcome: "ok", value: READING },
+    expect({ reading, judged: recordsReadingOf.mock.calls }).toEqual({
+      reading: { outcome: "ok", value: working },
       judged: [
         [
           {
-            documents,
+            documents: heldDocuments,
             content: CONTENT,
             base: { measured: "yes", documents, unmapped },
           },
@@ -139,7 +154,6 @@ describe("readHoneRecords", () => {
     const readAtBase = vi.fn<() => Result<RecordsAtBase, HoneRecordsFailure>>();
 
     const reading = readHoneRecords({
-      recordsReader: readerGiving({ outcome: "ok", value: READING }),
       source: {
         read: vi.fn<RecordsSource["read"]>().mockReturnValue({
           outcome: "failed",
@@ -165,12 +179,14 @@ describe("readHoneRecords", () => {
   it("fails with the failure reading at the base gave", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const documents = createDocuments(file.value);
+    const held = createHeldRecords({
+      documents: createHeldDocuments(file.value),
+      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
+    });
 
     const reading = readHoneRecords({
-      recordsReader: readerGiving({ outcome: "ok", value: READING }),
       source: {
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: held }),
       },
       readAtBase: () => ({
         outcome: "failed",
@@ -195,8 +211,9 @@ describe("readHoneRecords", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const reading = readHoneRecords({
-      recordsReader: readerGiving({
+    const held = createHeldRecords({
+      documents: createHeldDocuments(file.value),
+      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
         outcome: "failed",
         error: [
           {
@@ -206,10 +223,11 @@ describe("readHoneRecords", () => {
           },
         ],
       }),
+    });
+
+    const reading = readHoneRecords({
       source: {
-        read: vi
-          .fn<RecordsSource["read"]>()
-          .mockReturnValue({ outcome: "ok", value: [{ file: file.value, document: [] }] }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: held }),
       },
       readAtBase: () => ({
         outcome: "ok",

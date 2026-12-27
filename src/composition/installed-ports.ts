@@ -6,7 +6,6 @@ import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/setting
 import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
-import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createExceptionBaseReader } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-base-reader.ts";
 import { createExceptionRepositories } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-layout.ts";
@@ -47,6 +46,7 @@ export const createToolPorts = (
     exceptionsFile: node.exceptionsFile,
     exceptionsFolder: node.exceptionsFolder,
   });
+  const recordsReader = createRecordsReader({ recordsFolder, settingsFile });
   return {
     ...host,
     settingsFile,
@@ -65,7 +65,8 @@ export const createToolPorts = (
     recordsSourceOf: createVersionOneAwareRecordsSource({
       recordsFolder,
       selectionFile: versionOneSettingsFile,
-      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
+      recordsSourceOf: (request) =>
+        createRecordsFolder({ ...request, recordsFolder, recordsReader }),
       createExceptionBaseReader: createExceptionBaseReader({
         git: node.git,
         gitTree: node.gitTree,
@@ -73,8 +74,7 @@ export const createToolPorts = (
         exceptionsFolder: node.exceptionsFolder,
       }),
     }),
-    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
-    recordsEditor,
+    recordsReader,
     createFoundTreeRecordsSourceFactory: createFoundTreeRecordsSourceFactory({
       recordsFolder,
       selectionFile: versionOneSettingsFile,
