@@ -501,7 +501,7 @@ describe("createBaseStandingRecords", () => {
 
     const records = createBaseStandingRecords({
       recordsFolder: recordsFolder.value,
-      heldAtBase: [debtRebindingFile.value],
+      heldAtBase: new Set([debtRebindingFile.value]),
       selection: { presence: "unreadable-in-base" },
       inputs: [
         {
@@ -550,7 +550,7 @@ describe("createBaseStandingRecords", () => {
 
     const records = createBaseStandingRecords({
       recordsFolder: recordsFolder.value,
-      heldAtBase: [],
+      heldAtBase: new Set(),
       selection: { presence: "absent-from-base" },
       inputs: [],
       unreadable: [],
@@ -596,7 +596,7 @@ describe("createBaseStandingRecords", () => {
 
     const records = createBaseStandingRecords({
       recordsFolder: recordsFolder.value,
-      heldAtBase: [debtLoopKeywordFile.value],
+      heldAtBase: new Set([debtLoopKeywordFile.value]),
       selection: { presence: "absent-from-base" },
       inputs: [],
       unreadable: [],
@@ -629,7 +629,7 @@ describe("createBaseStandingRecords", () => {
 
     const records = createBaseStandingRecords<unknown>({
       recordsFolder: recordsFolder.value,
-      heldAtBase: [],
+      heldAtBase: new Set(),
       selection: { presence: "absent-from-base" },
       inputs: [
         {

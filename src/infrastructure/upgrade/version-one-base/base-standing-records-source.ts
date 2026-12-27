@@ -150,7 +150,7 @@ export const createBaseStandingDocuments = <Failure>(request: {
       : readVersionOne({ folder: request.folder, selection: selection.value });
   const upgraded = createBaseStandingRecords({
     recordsFolder: request.recordsFolder,
-    heldAtBase: base.value.documents.map(({ file }) => file),
+    heldAtBase: new Set(base.value.documents.map(({ file }) => file)),
     selection: selection.value,
     inputs,
     unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),

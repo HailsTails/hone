@@ -2,7 +2,6 @@ import {
   createMappedRecords,
   type RecordLine,
   type MappedRecords,
-  type MappedRecordsDocument,
   type RecordInput,
 } from "../../../domain/records/upgrade/records-mapping.ts";
 import { mapSelectionToConfinedPackages } from "../../../domain/records/upgrade/selection-mapping.ts";
@@ -21,7 +20,7 @@ import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-addre
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type { RecordsFormat } from "../../ports/records/records-format.ts";
-import type { CarriedEntry } from "../../ports/records/written-records.ts";
+import type { CarriedEntry, WrittenRecordsDocument } from "../../ports/records/written-records.ts";
 import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
@@ -41,7 +40,7 @@ export type PlannedProjection = {
 
 export type ProjectionFilesOf = (request: {
   readonly settings: VersionTwoSettingsFile;
-  readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
+  readonly documents: readonly WrittenRecordsDocument[];
 }) => Promise<Result<PlannedProjection, ProjectionFailure>>;
 
 export type UpgradePlan = {
@@ -110,13 +109,13 @@ const mapInputsToVersionTwo = (request: {
 };
 
 const mapDocumentsToRecordFiles = (request: {
-  readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
+  readonly documents: readonly WrittenRecordsDocument[];
   readonly recordsFormat: RecordsFormat;
 }): readonly PlannedRepoFile[] =>
-  request.documents.map((document) => {
-    const { file, document: written } = request.recordsFormat.mapUpgradedToWritten({ document });
-    return { file, text: request.recordsFormat.mapDocumentToText({ document: written }) };
-  });
+  request.documents.map(({ file, document }) => ({
+    file,
+    text: request.recordsFormat.mapDocumentToText({ document }),
+  }));
 
 export const createUpgradePlan = async (
   request: UpgradePlanRequest,
@@ -148,7 +147,10 @@ export const createUpgradePlan = async (
   if (beyond.length > 0) {
     return { outcome: "failed", error: { kind: "reach-beyond-entries", records: beyond } };
   }
-  const projected = await request.projectionFilesOf({ settings, documents });
+  const written = documents.map((document) =>
+    request.recordsFormat.mapUpgradedToWritten({ document }),
+  );
+  const projected = await request.projectionFilesOf({ settings, documents: written });
   if (projected.outcome === "failed") {
     return projected;
   }
@@ -168,7 +170,7 @@ export const createUpgradePlan = async (
             layoutText: request.reading.layoutText,
           }),
         },
-        ...mapDocumentsToRecordFiles({ documents, recordsFormat: request.recordsFormat }),
+        ...mapDocumentsToRecordFiles({ documents: written, recordsFormat: request.recordsFormat }),
       ],
       projected: projected.value.projections,
       projectionEntries: projected.value.entries,

@@ -109,7 +109,7 @@ export const mapStandingsToHeldDocuments = <Carried>(request: {
 
 export const createBaseStandingRecords = <Carried>(request: {
   readonly recordsFolder: RepoPath;
-  readonly heldAtBase: readonly RepoPath[];
+  readonly heldAtBase: ReadonlySet<RepoPath>;
   readonly selection: BaseSelection;
   readonly inputs: readonly BaseEntryRequest<Carried>["input"][];
   readonly unreadable: readonly Carried[];
@@ -131,7 +131,7 @@ export const createBaseStandingRecords = <Carried>(request: {
   );
   return {
     documents: [...mapStandingsToHeldDocuments({ standings }), ...debt.documents].filter(
-      ({ file }) => !request.heldAtBase.includes(file),
+      ({ file }) => !request.heldAtBase.has(file),
     ),
     unmapped: [
       ...request.unreadable,

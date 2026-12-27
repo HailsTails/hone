@@ -10,7 +10,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
@@ -140,9 +139,8 @@ describe("planProjectionEntries", () => {
 
 const createProjectionPorts = (): Pick<
   PlannedProjectionPorts,
-  "recordsFormat" | "settingsFormat" | "checkPieceSourceOf"
+  "settingsFormat" | "checkPieceSourceOf"
 > => ({
-  recordsFormat: { mapUpgradedToWritten: vi.fn(), mapDocumentToText: vi.fn() },
   settingsFormat: UNUSED_SETTINGS_FORMAT,
   checkPieceSourceOf: vi.fn(),
 });
@@ -367,26 +365,17 @@ describe("createPlannedProjection", () => {
     expect(request.content.symptoms).toEqual([hone, team]);
   });
 
-  it("hands the reader each planned records document as the records format writes it", async () => {
+  it("hands the reader each planned records document as it was written", async () => {
     const root = createAbsoluteRoot("/install");
     assert(root.outcome === "ok");
     const paths = {
       settingsFile: "hone.config.json",
       recordsFile: "hone-records/debt/loop-keyword.json",
       locationFile: "hone-records/authorised-locations/loop-keyword.json",
-      source: "src/a.ts",
     };
     assert(areRepoPaths(paths));
-    const planned = {
-      file: paths.recordsFile,
-      version: 2,
-      records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: paths.source }],
-    } as const;
-    const location = { ...planned, file: paths.locationFile };
-    const mapUpgradedToWritten = vi
-      .fn<RecordsFormat["mapUpgradedToWritten"]>()
-      .mockReturnValueOnce({ file: paths.recordsFile, document: "the debt document" })
-      .mockReturnValueOnce({ file: paths.locationFile, document: "the location document" });
+    const debt = { file: paths.recordsFile, document: "the debt document" };
+    const location = { file: paths.locationFile, document: "the location document" };
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "failed", error: [] });
@@ -396,7 +385,6 @@ describe("createPlannedProjection", () => {
       repoRoot: root.value,
       installRoot: root.value,
       ...createProjectionPorts(),
-      recordsFormat: { mapUpgradedToWritten, mapDocumentToText: vi.fn() },
       recordsReader: { recordsReadingOf },
       boundCatalogueOf: () => ({
         outcome: "ok",
@@ -406,20 +394,17 @@ describe("createPlannedProjection", () => {
       namedEngine: { load: vi.fn() },
     });
 
-    await plan({ settings: SETTINGS, documents: [planned, location] });
+    await plan({ settings: SETTINGS, documents: [debt, location] });
     const [requestCall] = recordsReadingOf.mock.calls;
     assert.isDefined(requestCall);
     const [request] = requestCall;
 
-    expect({ formatted: mapUpgradedToWritten.mock.calls, read: request.documents }).toEqual({
-      formatted: [[{ document: planned }], [{ document: location }]],
-      read: [
-        { file: "hone-records/debt/loop-keyword.json", document: "the debt document" },
-        {
-          file: "hone-records/authorised-locations/loop-keyword.json",
-          document: "the location document",
-        },
-      ],
-    });
+    expect(request.documents).toEqual([
+      { file: "hone-records/debt/loop-keyword.json", document: "the debt document" },
+      {
+        file: "hone-records/authorised-locations/loop-keyword.json",
+        document: "the location document",
+      },
+    ]);
   });
 });
