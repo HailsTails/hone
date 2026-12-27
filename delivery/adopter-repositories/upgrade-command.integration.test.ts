@@ -23,6 +23,7 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
+import { mapCheckRuleToVersionOneRuleId } from "../../src/infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
@@ -156,6 +157,7 @@ const ESLINT_LINES = [
         modules: createDefaultModuleLoaderPort({}),
         path,
         moduleExtension: ".ts",
+        readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
       },
       projectionFiles: createEslintProjectionFiles(),
     }),
@@ -177,6 +179,7 @@ const ESLINT_LINES = [
         modules: createDefaultModuleLoaderPort({}),
         path,
         moduleExtension: ".ts",
+        readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
       },
       projectionFiles: createEslintProjectionFiles(),
     }),

@@ -46,7 +46,7 @@ import {
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import { createReusedRulePort } from "../toolchain/reused-rules.ts";
-import type { ChecksRunnerPorts } from "./checks-ports.ts";
+import type { ChecksRunnerPorts, ReadReplacedRuleId } from "./checks-ports.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
 import { createRequestChecksRunner, runNamedConfiguration } from "./checks-runner.ts";
 
@@ -81,6 +81,7 @@ const modules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
 const RUNNER_REQUEST = {
   ports: {
+    readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>(),
     coreInstall: vi.fn<ChecksRunnerPorts["coreInstall"]>(),
     modules,
@@ -94,6 +95,7 @@ const RUNNER_REQUEST = {
     path,
     eslint,
     moduleExtension: ".ts",
+    readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
   },
 } as const;
 
@@ -471,6 +473,7 @@ const createQueryRequest = (stubs: {
   return {
     projectionFiles: stubs.projectionFiles,
     ports: {
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       repositoryAt: vi
         .fn<ChecksRunnerPorts["repositoryAt"]>()
         .mockReturnValue({ ...createRepositoryHolding(stubs), ...stubs.repository }),
@@ -488,6 +491,7 @@ const createQueryRequest = (stubs: {
       path,
       eslint: stubbedEslint,
       moduleExtension: ".ts",
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     },
   };
 };
@@ -1215,11 +1219,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     });
   });
 
-  it("names a disable that names a check's version 1 rule id, made from its piece's namespace and rule, as a version 1 id", async () => {
-    const projectionFiles = createEslintProjectionFiles();
+  it("names a disable that names the rule id its port says a check replaced, with that check's rule id", async () => {
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const paths = { kept: kept.value };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
@@ -1233,43 +1235,43 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
               messageId: "misnamed",
               line: 1,
               column: 1,
-              message: "// eslint-disable-next-line hone/no-class-authoring",
+              message: "// eslint-disable-next-line hone/retired-rule",
             },
           ],
         },
       ],
     });
-
-    const outcome = await createQueryRunner({
-      projectionFiles,
+    const request = createQueryRequest({
+      projectionFiles: createEslintProjectionFiles(),
       readAt: createRootReads({ current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
+      query: createQueryReading([[kept.value, CLASS_RULE_ON]]),
       governance: { lintFiles },
+    });
+    const readReplacedRuleId = vi.fn<ReadReplacedRuleId>().mockReturnValue("hone/retired-rule");
+
+    const outcome = await createRequestChecksRunner({
+      ...request,
+      ports: { ...request.ports, readReplacedRuleId },
     }).run({
-      ...createClassCheckRequest(paths),
+      ...createClassCheckRequest({ kept: kept.value }),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
 
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        measured: [{ check: "authored-class-or-this#class-keyword", file: "kept.ts" }],
-        misnamedRuleIds: [
-          {
-            kind: "version-1-id",
-            ruleId: "hone/no-class-authoring",
-            file: "kept.ts",
-            line: 1,
-            text: "// eslint-disable-next-line hone/no-class-authoring",
-            replacedBy: ["hone/authored-class-or-this#class-keyword"],
-          },
-        ],
-        projection: "current",
-        slices: [],
+    assert(outcome.outcome === "ok");
+    expect(outcome.value.misnamedRuleIds).toEqual([
+      {
+        kind: "version-1-id",
+        ruleId: "hone/retired-rule",
+        file: "kept.ts",
+        line: 1,
+        text: "// eslint-disable-next-line hone/retired-rule",
+        replacedBy: ["hone/authored-class-or-this#class-keyword"],
       },
-    });
+    ]);
+    expect(readReplacedRuleId.mock.calls).toEqual([
+      [{ check: "authored-class-or-this#class-keyword", rule: "no-class-authoring" }],
+    ]);
   });
 
   it("gives back unchanged the tool failure the governance lint meets", async () => {
@@ -2477,6 +2479,7 @@ const createProjectingRunner = (request: {
   const runnerOver = createRequestChecksRunner({
     projectionFiles,
     ports: {
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       repositoryAt,
       coreInstall: vi
         .fn<ChecksRunnerPorts["coreInstall"]>()
@@ -2492,6 +2495,7 @@ const createProjectingRunner = (request: {
       path,
       eslint,
       moduleExtension: ".ts",
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     },
   });
   return { runnerOver, repositoryAt };
@@ -2506,6 +2510,7 @@ const createRepositoryRunner = (request: {
   createRequestChecksRunner({
     projectionFiles: request.projectionFiles,
     ports: {
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       repositoryAt: () => request.repository,
       coreInstall: () => ({ outcome: "ok", value: { form: "source" } }),
       modules: request.modules,
@@ -2519,6 +2524,7 @@ const createRepositoryRunner = (request: {
       path,
       eslint: request.eslint,
       moduleExtension: ".ts",
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     },
   });
 
@@ -4243,6 +4249,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const projecting = createRequestChecksRunner({
       projectionFiles,
       ports: {
+        readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
         repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>(),
         coreInstall: vi.fn<ChecksRunnerPorts["coreInstall"]>().mockReturnValue({
           outcome: "ok",
@@ -4259,6 +4266,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         path,
         eslint,
         moduleExtension: ".ts",
+        readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       },
     });
 
