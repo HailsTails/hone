@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { editionSchema } from "../../../../content-files/edition.ts";
 import type { ReportConfinedUse } from "../../runner/pieces/confinement.ts";
+import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import {
   defaultTypeScriptModules,
   type SyntaxNode,
@@ -159,6 +160,51 @@ it.each([
     ],
   },
   {
+    found: "a use split over lines",
+    source: "JSON\n  .parse(a);\n",
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 0,
+          evidence: { snippet: "text parsed or built outside its adapter: JSON   .parse" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "another member taken out of an outside module",
+    source: 'import YAML from "yaml";\nconst { load } = YAML;\n',
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "a JSON member of a receiver other than globalThis",
+    source: "anything.JSON.parse(a);\n",
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "a member of globalThis other than JSON",
+    source: "globalThis.other.parse(a);\n",
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "a globalThis of our own",
+    source: "export const f = (globalThis: Own) => globalThis.JSON.parse(a);\n",
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "types that name an imported verb",
+    source:
+      'import { parse } from "yaml";\nexport type P = typeof parse;\nexport type L = typeof parse.length;\n',
+    side: "outside",
+    expected: [],
+  },
+  {
     found: "a parameter that shadows an outside import",
     source: 'import path from "node:path";\nexport const f = (path: Paths) => path.parse("a");\n',
     side: "outside",
@@ -198,6 +244,7 @@ it.each([
     syntaxApi,
     sourceFile,
     report,
+    declarationsOf: sourceValueLookupOf({ syntaxApi, sourceFile }),
     mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>().mockReturnValue(side),
   });
   const read = (node: SyntaxNode): void => {
@@ -230,6 +277,7 @@ it.each([
     syntaxApi,
     sourceFile,
     report,
+    declarationsOf: sourceValueLookupOf({ syntaxApi, sourceFile }),
     mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>(),
   });
   const read = (node: SyntaxNode): void => {
@@ -240,4 +288,44 @@ it.each([
   read(sourceFile);
 
   expect(report).toHaveBeenCalledTimes(reports);
+});
+
+it.each([
+  {
+    place: "a file with no outside import and no JSON",
+    source: "items.parse(a);\nconst value = other(b);\n",
+    lookups: 0,
+  },
+  {
+    place: "a file that imports parse from outside",
+    source: 'import { parse } from "yaml";\nother(a);\nparse(b);\n',
+    lookups: 1,
+  },
+  { place: "a file that uses JSON", source: "other(a);\nJSON.parse(b);\n", lookups: 2 },
+] as const)("looks up $lookups names in $place", ({ source, lookups }) => {
+  const sourceFile = syntaxApi.createSourceFile(
+    "src/domain/order.ts",
+    source,
+    syntaxApi.ScriptTarget.Latest,
+    true,
+  );
+  const declarationsOf = vi.fn<(node: SyntaxNode) => readonly SyntaxNode[]>().mockReturnValue([]);
+  const { readNode } = createTextReader({
+    parties: [{ binding, packageNames: [], reading: "every-form" }],
+    role: "domain",
+    testFile: "skipped",
+    syntaxApi,
+    sourceFile,
+    report: vi.fn<ReportConfinedUse>(),
+    declarationsOf,
+    mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>().mockReturnValue("outside"),
+  });
+  const read = (node: SyntaxNode): void => {
+    readNode(node);
+    node.forEachChild(read);
+  };
+
+  read(sourceFile);
+
+  expect(declarationsOf).toHaveBeenCalledTimes(lookups);
 });

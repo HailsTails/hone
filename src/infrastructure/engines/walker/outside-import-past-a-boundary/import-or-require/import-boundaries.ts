@@ -20,6 +20,7 @@ import {
   type ReportConfinedUse,
 } from "../../runner/pieces/confinement.ts";
 import { mapSpecifierToBareNodeName } from "../../runner/pieces/node-built-in-import.ts";
+import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import {
   mapFileToScriptEligibility,
   testFileEligibility,
@@ -174,6 +175,7 @@ const createOutsideReader = (
     syntaxApi,
     sourceFile,
     report,
+    declarationsOf: sourceValueLookupOf({ syntaxApi, sourceFile }),
     mapSpecifierToSide: (specifier) => mapSpecifierToSide({ specifier, form: "import-from" }),
   });
   const readImport = (written: WrittenImport, earlier: "reported" | "unreported") => {

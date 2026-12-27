@@ -1,6 +1,5 @@
 import type { LayerRole } from "../../../../../domain/settings/conventions.ts";
 import type { ConfinedModule, ReportConfinedUse } from "../../runner/pieces/confinement.ts";
-import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -10,10 +9,13 @@ export type ImportSide = "ours" | "outside";
 
 type TextReach = "text-module" | "text-verb" | "unreached";
 
+type DeclarationsOf = (node: SyntaxNode) => readonly SyntaxNode[];
+
 type Site = {
   readonly syntaxApi: SyntaxApi;
-  readonly declarationsOf: (node: SyntaxNode) => readonly SyntaxNode[];
+  readonly declarationsOf: DeclarationsOf;
   readonly mapSpecifierToSide: (specifier: string) => ImportSide;
+  readonly textNames: ReadonlySet<string>;
 };
 
 const TEXT_VERBS: ReadonlySet<string> = new Set(["parse", "stringify"]);
@@ -58,9 +60,9 @@ const mapDeclarationToReach = (site: Site, declaration: SyntaxNode): TextReach =
 };
 
 const mapNameToReach = (site: Site, name: SyntaxNode): TextReach => {
+  if (!site.syntaxApi.isIdentifier(name) || !site.textNames.has(name.text)) return "unreached";
   const declarations = site.declarationsOf(name);
-  if (declarations.length === 0)
-    return site.syntaxApi.isIdentifier(name) && name.text === "JSON" ? "text-module" : "unreached";
+  if (declarations.length === 0) return name.text === "JSON" ? "text-module" : "unreached";
   return (
     declarations
       .map((declaration) => mapDeclarationToReach(site, declaration))
@@ -102,7 +104,13 @@ const readMemberUse = (site: Site, node: SyntaxNode): SyntaxNode | undefined => 
 const readVerbUse = (site: Site, node: SyntaxNode): SyntaxNode | undefined => {
   const { syntaxApi } = site;
   if (!syntaxApi.isIdentifier(node)) return undefined;
-  if (syntaxApi.isImportSpecifier(node.parent)) return undefined;
+  const { parent } = node;
+  if (
+    syntaxApi.isImportSpecifier(parent) ||
+    syntaxApi.isTypeNode(parent) ||
+    syntaxApi.isQualifiedName(parent)
+  )
+    return undefined;
   return mapNameToReach(site, node) === "text-verb" ? node : undefined;
 };
 
@@ -122,6 +130,38 @@ const readTakenVerb = (site: Site, node: SyntaxNode): SyntaxNode | undefined => 
   return mapReceiverToReach(site, declaration.initializer) === "text-module" ? node : undefined;
 };
 
+const mapImportToNames = (
+  site: Pick<Site, "syntaxApi" | "mapSpecifierToSide">,
+  statement: SyntaxNode,
+): readonly string[] => {
+  const { syntaxApi, mapSpecifierToSide } = site;
+  if (
+    syntaxApi.isImportEqualsDeclaration(statement) &&
+    syntaxApi.isExternalModuleReference(statement.moduleReference) &&
+    syntaxApi.isStringLiteralLike(statement.moduleReference.expression) &&
+    mapSpecifierToSide(statement.moduleReference.expression.text) === "outside"
+  )
+    return [statement.name.text];
+  if (
+    !syntaxApi.isImportDeclaration(statement) ||
+    statement.importClause === undefined ||
+    !syntaxApi.isStringLiteralLike(statement.moduleSpecifier) ||
+    mapSpecifierToSide(statement.moduleSpecifier.text) === "ours"
+  )
+    return [];
+  const { name, namedBindings } = statement.importClause;
+  const defaultNames = name === undefined ? [] : [name.text];
+  const namespaceNames =
+    namedBindings !== undefined && syntaxApi.isNamespaceImport(namedBindings)
+      ? [namedBindings.name.text]
+      : [];
+  const elementNames =
+    namedBindings !== undefined && syntaxApi.isNamedImports(namedBindings)
+      ? namedBindings.elements.map((element) => element.name.text)
+      : [];
+  return [...defaultNames, ...namespaceNames, ...elementNames];
+};
+
 export const createTextReader = ({
   parties,
   role,
@@ -129,6 +169,7 @@ export const createTextReader = ({
   syntaxApi,
   sourceFile,
   report,
+  declarationsOf,
   mapSpecifierToSide,
 }: {
   readonly parties: readonly ConfinedModule[];
@@ -137,17 +178,20 @@ export const createTextReader = ({
   readonly syntaxApi: SyntaxApi;
   readonly sourceFile: SyntaxTree;
   readonly report: ReportConfinedUse;
+  readonly declarationsOf: DeclarationsOf;
   readonly mapSpecifierToSide: (specifier: string) => ImportSide;
 }) => {
   const texts =
     role === "adapters" || role === "root" || testFile === "eligible"
       ? []
       : parties.filter(({ binding }) => binding.address === TEXT_CHECK);
-  const site: Site = {
-    syntaxApi,
-    declarationsOf: sourceValueLookupOf({ syntaxApi, sourceFile }),
-    mapSpecifierToSide,
-  };
+  const textNames = new Set([
+    "JSON",
+    ...sourceFile.statements.flatMap((statement) =>
+      mapImportToNames({ syntaxApi, mapSpecifierToSide }, statement),
+    ),
+  ]);
+  const site: Site = { syntaxApi, declarationsOf, mapSpecifierToSide, textNames };
   return {
     readNode: (node: SyntaxNode) => {
       if (texts.length === 0) return;
