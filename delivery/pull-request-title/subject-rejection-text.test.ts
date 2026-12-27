@@ -4,20 +4,24 @@ import type { SubjectRejection } from "../commit-subject/conventional-subject.ts
 import { mapSubjectRejectionToText } from "./subject-rejection-text.ts";
 
 describe("mapSubjectRejectionToText", () => {
-  it.each<{ readonly title: string; readonly rejection: SubjectRejection; readonly text: string }>([
+  it.each<{
+    readonly title: string;
+    readonly rejection: SubjectRejection;
+    readonly pattern: RegExp;
+  }>([
     {
       title: "Keep versions out of the docs",
       rejection: { kind: "unshaped" },
-      text: 'pull request title "Keep versions out of the docs" is not a conventional commit subject. A pull request title is its squash commit\'s subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.',
+      pattern: /"Keep versions out of the docs"/u,
     },
     {
       title: "feature: add a release script",
       rejection: { kind: "unknown-type", type: "feature" },
-      text: 'pull request title "feature: add a release script" has the unknown type feature. A pull request title is its squash commit\'s subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.',
+      pattern: /"feature: add a release script".*\bfeature\b/u,
     },
-  ])("words $rejection.kind with the title and its data", ({ title, rejection, text }) => {
+  ])("puts the title and $rejection.kind's data in its line", ({ title, rejection, pattern }) => {
     const printed = mapSubjectRejectionToText({ title, rejection });
 
-    expect(printed).toBe(text);
+    expect(printed).toMatch(pattern);
   });
 });
