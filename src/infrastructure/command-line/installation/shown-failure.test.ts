@@ -199,6 +199,34 @@ describe("mapFailureToShown", () => {
     });
   });
 
+  it("leaves an excluded vendored folder and its exclude entry as they are", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = { folder: "vendor/sdk", exclude: "vendor" };
+    assert(areRepoPaths(paths));
+    const address = "edit-inside-vendored-code#vendored-changes";
+
+    const shownFailure = mapRunLoadFailureToShown({
+      failure: {
+        context: "settings",
+        failure: { kind: "vendored-folder-excluded", address, ...paths },
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      context: "settings",
+      failure: {
+        kind: "vendored-folder-excluded",
+        address,
+        folder: "vendor/sdk",
+        exclude: "vendor",
+      },
+    });
+  });
+
   it("leaves an engine failure's repository path as it is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

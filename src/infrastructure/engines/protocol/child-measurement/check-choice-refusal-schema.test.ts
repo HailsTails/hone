@@ -36,6 +36,12 @@ describe("checkChoiceRefusalSchema", () => {
       address: "inner-layer-imports-outer#layer-order",
       key: "layers",
     },
+    {
+      kind: "vendored-folder-excluded",
+      address: "edit-inside-vendored-code#vendored-changes",
+      folder: "vendor/sdk",
+      exclude: "vendor",
+    },
   ])("reads $kind back as it was written", (refusal) => {
     const parsed = checkChoiceRefusalSchema.safeParse(refusal);
 

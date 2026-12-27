@@ -436,6 +436,7 @@ const EMPTY_REPORT: RunReport = {
   "not-in-git": [],
   excluded: [],
   fixtures: [],
+  vendored: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -477,6 +478,7 @@ const TEXT_SECTIONS = {
   assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
   "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
   fixtures: [],
+  vendored: [],
   symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
 } satisfies Partial<RunReport>;
 
@@ -942,14 +944,15 @@ describe("renderRunReportText", () => {
     {
       output: "full",
       expected:
-        "excluded (1)\ndist\nfixtures (215)\ntests/fixtures 212\nsrc/basket/__fixtures__ 3\nverdict: pass\n",
+        "excluded (1)\ndist\nfixtures (215)\ntests/fixtures 212\nsrc/basket/__fixtures__ 3\nvendored (47)\nvendor/sdk 40\nvendor/maps 7\nverdict: pass\n",
     },
     {
       output: "counts",
-      expected: "excluded (1) informational\nfixtures (215) informational\nverdict: pass\n",
+      expected:
+        "excluded (1) informational\nfixtures (215) informational\nvendored (47) informational\nverdict: pass\n",
     },
   ] as const)(
-    "counts the files the fixture folders hold in a line of their own, after the excluded paths, with a line per folder as $output output",
+    "counts the files the fixture and vendored folders hold in a line of their own, after the excluded paths, with a line per folder as $output output",
     ({ output, expected }) => {
       const dist = createRepoPath("dist");
       assert(dist.outcome === "ok");
@@ -957,6 +960,10 @@ describe("renderRunReportText", () => {
       assert(testsFixtures.outcome === "ok");
       const basketFixtures = createRepoPath("src/basket/__fixtures__");
       assert(basketFixtures.outcome === "ok");
+      const sdk = createRepoPath("vendor/sdk");
+      assert(sdk.outcome === "ok");
+      const maps = createRepoPath("vendor/maps");
+      assert(maps.outcome === "ok");
 
       const text = renderReport({
         report: {
@@ -965,6 +972,10 @@ describe("renderRunReportText", () => {
           fixtures: [
             { folder: testsFixtures.value, files: 212 },
             { folder: basketFixtures.value, files: 3 },
+          ],
+          vendored: [
+            { folder: sdk.value, files: 40 },
+            { folder: maps.value, files: 7 },
           ],
         },
         output,

@@ -186,6 +186,7 @@ const createHoldingStages = (request: {
       unmatchedExcludes: [],
       unmatchedFixtures: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     },
   }),
   engines: vi
@@ -438,6 +439,7 @@ describe("createRecordCommands", () => {
         unmatchedExcludes: [],
         unmatchedFixtures: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
     const commands = createRecordCommands({
@@ -766,21 +768,22 @@ describe("createRecordCommands", () => {
   it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a write to the settings file it is handed, without writing it", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
-    const excluded = createRepoPath("dist");
-    assert(excluded.outcome === "ok");
+    const paths = {
+      recordsFolder: "hone-records",
+      settingsFile: "config/hone.config.json",
+      excluded: "dist",
+    };
+    assert(areRepoPaths(paths));
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.tree).mockReturnValue({
       outcome: "ok",
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
-        unmatchedExcludes: [excluded.value],
+        unmatchedExcludes: [paths.excluded],
         unmatchedFixtures: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
     const settingsText: SettingsText = {
@@ -793,9 +796,9 @@ describe("createRecordCommands", () => {
         recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: NOTHING_HELD }) }),
       }),
       repoRoot: repoRoot.value,
-      recordsFolder: recordsFolder.value,
+      recordsFolder: paths.recordsFolder,
       settingsText,
-      settingsFile: settingsFile.value,
+      settingsFile: paths.settingsFile,
       settingsListEditor: {
         remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
       },

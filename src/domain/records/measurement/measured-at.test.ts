@@ -61,6 +61,7 @@ const createRunsIndex = (request: {
       generated: [],
       excluded: [],
       fixtures: [],
+      vendored: [],
     },
     engines: ENGINES,
   });
@@ -188,6 +189,13 @@ describe("mapPlaceToMeasurement", () => {
       createSetting: (folder) => ({ fixtures: [{ folders: ["."], names: [folder] }] }),
     },
     {
+      expected: "vendored",
+      createSetting: (folder) => ({
+        fixtures: [{ folders: ["."], names: [folder] }],
+        vendored: [{ folder, outsideParty: "acme", version: "2.1.0" }],
+      }),
+    },
+    {
       expected: "nested-repository",
       createSetting: (folder) => ({ nestedRepositories: [folder] }),
     },
@@ -204,6 +212,7 @@ describe("mapPlaceToMeasurement", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
         ...createSetting(folder),
       };
 
@@ -229,6 +238,7 @@ describe("mapPlaceToMeasurement", () => {
       generated: [],
       excluded: [],
       fixtures: [],
+      vendored: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -252,6 +262,7 @@ describe("mapPlaceToMeasurement", () => {
       generated: [],
       excluded: [fileA.value],
       fixtures: [],
+      vendored: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -275,6 +286,7 @@ describe("mapPlaceToMeasurement", () => {
       generated: [],
       excluded: [srcFolder.value],
       fixtures: [],
+      vendored: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -296,6 +308,7 @@ describe("mapPlaceToMeasurement", () => {
       generated: [],
       excluded: [],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -319,6 +332,7 @@ describe("mapPlaceToMeasurement", () => {
       generated: [],
       excluded: [srcFolder.value],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -342,6 +356,7 @@ describe("mapPlaceToMeasurement", () => {
       generated: [],
       excluded: [],
       fixtures: [],
+      vendored: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -370,6 +385,7 @@ describe("mapPlaceToMeasurement", () => {
         generated: [{ files: ["src"], outsideParty: "openapi" }],
         excluded: [],
         fixtures: [],
+        vendored: [],
       };
 
       const measurement = mapPlaceToMeasurement({
@@ -398,6 +414,7 @@ describe("mapPlaceToMeasurement", () => {
           generated: [],
           excluded: [],
           fixtures: [],
+          vendored: [],
         },
         engines: ENGINES,
       }),

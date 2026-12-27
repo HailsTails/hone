@@ -20,10 +20,10 @@ import type {
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
-import type { FixtureFolder } from "../repository/fixture-files.ts";
 import type { GitFailure } from "../repository/git-failure.ts";
 import type { ListedEntry } from "../repository/listed-entry.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { SetAsideFolder } from "../repository/set-aside-folder.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type {
@@ -139,7 +139,8 @@ export type FileNotInGit =
 
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly FixtureFolder[];
+  readonly fixtures: readonly SetAsideFolder[];
+  readonly vendored: readonly SetAsideFolder[];
   readonly "nested-repositories": readonly RepoPath[];
   readonly "not-in-git": readonly FileNotInGit[];
   readonly "not-adopted": readonly CheckAddress[];

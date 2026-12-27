@@ -338,6 +338,20 @@ describe("createRunLoadFailure, a failure the repository owns", () => {
 });
 
 describe("createRunLoadFailure, a check choice the settings refuse", () => {
+  it("tags a vendored folder that is also excluded as the settings'", () => {
+    const paths = { folder: "vendor/sdk", exclude: "vendor" };
+    assert(areRepoPaths(paths));
+    const source: RunLoadFailureSource = {
+      kind: "vendored-folder-excluded",
+      address: "edit-inside-vendored-code#vendored-changes",
+      ...paths,
+    };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({ context: "settings", failure: source });
+  });
+
   it.each<TaggedRow>([
     {
       name: "an unknown check",

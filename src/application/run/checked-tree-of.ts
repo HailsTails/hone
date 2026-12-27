@@ -7,8 +7,8 @@ import {
 } from "../../domain/repository/exclusion.ts";
 import {
   createUnmatchedFixtures,
+  type FixturePlace,
   mapNameToFixturePlace,
-  mapPathToFixturePlace,
 } from "../../domain/repository/fixture-files.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import {
@@ -17,6 +17,10 @@ import {
 } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { RepositoryFailure } from "../../domain/repository/repository-failure.ts";
+import {
+  mapNameToVendoredPlace,
+  type VendoredPlace,
+} from "../../domain/repository/vendored-files.ts";
 import type { Result } from "../../domain/result.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
@@ -26,6 +30,7 @@ import {
   type ScopedFolder,
 } from "../../domain/settings/scoped-folders.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
+import type { VendoredFolder } from "../../domain/settings/vendored.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -56,17 +61,23 @@ const mapFolderToTracking = (request: {
     ? "tracked"
     : "untracked";
 
+const mapNameToSetAside = (
+  request: Pick<ScopedConventions, "fixtures" | "vendored"> & { readonly name: string },
+): VendoredPlace | FixturePlace =>
+  mapNameToVendoredPlace(request) === "vendored" ? "vendored" : mapNameToFixturePlace(request);
+
 const createUncheckedPaths = (request: {
   readonly listed: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
 }): readonly RepoPath[] =>
   request.listed.filter(
     (trackedPath) =>
       exclusionOf({ path: trackedPath, excluded: request.excluded }) === "excluded" ||
       exclusionOf({ path: trackedPath, excluded: request.nestedRepositories }) === "excluded" ||
-      mapPathToFixturePlace({ path: trackedPath, fixtures: request.fixtures }) === "fixture",
+      mapNameToSetAside({ ...request, name: trackedPath }) !== "checked",
   );
 
 const createUnlistedTree = (request: {
@@ -115,10 +126,11 @@ const readHeldTree = (
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
   const byPlace = Object.groupBy(present, (path) =>
-    mapPathToFixturePlace({ path, fixtures: request.conventions.fixtures }),
+    mapNameToSetAside({ ...request.conventions, name: path }),
   );
   const tracked = byPlace.checked ?? [];
   const fixtureFiles = byPlace.fixture ?? [];
+  const vendoredFiles = byPlace.vendored ?? [];
   const declaredConfigRoots = request.eslintConfigRoots.filter(
     (folder) => exclusionOf({ path: folder, excluded: nestedRepositories }) === "checked",
   );
@@ -136,6 +148,7 @@ const readHeldTree = (
               excluded: request.excluded,
               nestedRepositories,
               fixtures: request.conventions.fixtures,
+              vendored: request.conventions.vendored,
             }),
             declaredConfigRoots,
           },
@@ -149,6 +162,7 @@ const readHeldTree = (
           }),
           nestedRepositories,
           fixtureFiles,
+          vendoredFiles,
         },
       }
     : createUntrackedRoot({ root: untracked, settingsFile: request.settingsFile });
@@ -180,8 +194,7 @@ export const readCheckedTree = (
   const unheld = unheldNames.find(
     (name) =>
       mapNameToExclusion({ name, excluded: [...request.excluded, ...nestedRepositories] }) ===
-        "checked" &&
-      mapNameToFixturePlace({ name, fixtures: request.conventions.fixtures }) === "checked",
+        "checked" && mapNameToSetAside({ ...request.conventions, name }) === "checked",
   );
   return unheld === undefined
     ? readHeldTree({

@@ -501,7 +501,9 @@ const createReportFixtures = () => {
     selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
     excluded: [],
     fixtures: [],
+    vendored: [],
     fixtureFiles: [],
+    vendoredFiles: [],
     notInGit: [],
     generated: [],
     notes: [],
@@ -541,6 +543,7 @@ const EMPTY_REPORT: RunReport = {
   "not-in-git": [],
   excluded: [],
   fixtures: [],
+  vendored: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -1538,7 +1541,9 @@ describe("createNamedRunReport, findings and records", () => {
       ...runRequest,
       selection: selectsCast,
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [],
       fixtureFiles: [orderFixture.value, refundFixture.value],
+      vendoredFiles: [],
       notInGit: [{ kind: "file", path: fileB.value }],
       tracked: [fileB.value],
       records: { ...NO_RECORDS, records: [debt] },
@@ -1560,9 +1565,24 @@ describe("createNamedRunReport, findings and records", () => {
     expect(report).toEqual({
       ...EMPTY_REPORT,
       fixtures: [{ folder: fixtureFolder.value, files: 2 }],
+      vendored: [],
       "not-in-git": [{ kind: "file", path: fileB.value }],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-fixture" } }],
     });
+  });
+
+  it("lists each vendored folder with the count of its files", () => {
+    const paths = { sdk: "vendor/sdk", client: "vendor/sdk/client.ts" };
+    assert(areRepoPaths(paths));
+    const { runRequest } = createReportFixtures();
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      vendored: [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }],
+      vendoredFiles: [paths.client],
+    });
+
+    expect(report).toEqual({ ...EMPTY_REPORT, vendored: [{ folder: "vendor/sdk", files: 1 }] });
   });
 
   it("calls a record stale when generated holds its file and its check reads generated", () => {
@@ -3172,9 +3192,12 @@ it("hands the landing's file-wide directives to the comparison, which leaves the
 });
 
 describe("mapSettingsToReportSettings", () => {
-  it("hands the report the selection, its excluded paths, the fixture folders, generated, the notes and the available checks", () => {
+  it("hands the report the selection, its excluded paths, the fixture and vendored folders, generated, the notes and the available checks", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
+    const sdk = createRepoPath("vendor/sdk");
+    assert(sdk.outcome === "ok");
+    const vendored = [{ folder: sdk.value, outsideParty: "acme", version: "2.1.0" }];
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const notes = [{ kind: "declared-not-read", key: "layers" }] as const;
     const available = [{ name: "clock-sources", symptom: CLOCK_CHECK.symptom }];
@@ -3195,6 +3218,7 @@ describe("mapSettingsToReportSettings", () => {
         ...DEFAULT_CONVENTIONS,
         generated,
         fixtures: [{ folders: ["."], names: ["testdata"] }],
+        vendored,
       },
       notes,
       available,
@@ -3207,6 +3231,7 @@ describe("mapSettingsToReportSettings", () => {
       selection,
       excluded: [dist.value],
       fixtures: [{ folders: ["."], names: ["testdata"] }],
+      vendored,
       generated,
       notes,
       available,

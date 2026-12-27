@@ -252,6 +252,7 @@ const createOutOfDateProjectionInput = (request: {
         unmatchedExcludes: [],
         unmatchedFixtures: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     }),
     engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -513,6 +514,7 @@ const createRenameAnsweringInput = (request: {
           unmatchedExcludes: [],
           unmatchedFixtures: [],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
@@ -1203,6 +1205,7 @@ const createCheckedTreeInput = (request: {
     readonly unmatchedExcludes: readonly RepoPath[];
     readonly unmatchedFixtures: readonly UnmatchedFixture[];
     readonly fixtureFiles: readonly RepoPath[];
+    readonly vendoredFiles: readonly RepoPath[];
   };
 }): VersionTwoRecordInput => ({
   ...request.input,
@@ -1240,7 +1243,12 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         projectionFile: projectionFile.value,
       }),
       projectionFile: projectionFile.value,
-      checked: { unmatchedExcludes: [dist.value], unmatchedFixtures: [], fixtureFiles: [] },
+      checked: {
+        unmatchedExcludes: [dist.value],
+        unmatchedFixtures: [],
+        fixtureFiles: [],
+        vendoredFiles: [],
+      },
     });
     const settingsText: SettingsText = {
       read: vi
@@ -1290,7 +1298,12 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         projectionFile,
       }),
       projectionFile,
-      checked: { unmatchedExcludes: [dist], unmatchedFixtures: [], fixtureFiles: [] },
+      checked: {
+        unmatchedExcludes: [dist],
+        unmatchedFixtures: [],
+        fixtureFiles: [],
+        vendoredFiles: [],
+      },
     });
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>().mockReturnValue({
@@ -1332,7 +1345,12 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
     const input = createCheckedTreeInput({
       input: createRenameAnsweringInput({ edition, repoRoot: repoRoot.value, paths }),
       projectionFile,
-      checked: { unmatchedExcludes: [dist], unmatchedFixtures: [], fixtureFiles: [] },
+      checked: {
+        unmatchedExcludes: [dist],
+        unmatchedFixtures: [],
+        fixtureFiles: [],
+        vendoredFiles: [],
+      },
     });
     const counted = createCountedDebt({ debtFile, site: movedBasket, findings: 3 });
     const failure = {
@@ -1952,6 +1970,7 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
         unmatchedExcludes: [],
         unmatchedFixtures: [{ folders: [webFolder.value], name: "test-data" }],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
     const settingsText: SettingsText = {

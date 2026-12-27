@@ -13,6 +13,7 @@ export type CheckedTreeReading = {
   readonly unmatchedFixtures: readonly UnmatchedFixture[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
+  readonly vendoredFiles: readonly RepoPath[];
 };
 
 export const TYPESCRIPT_EXTENSIONS: readonly string[] = ["ts", "tsx", "mts", "cts"];

@@ -198,6 +198,7 @@ export const createVersionTwoStages = (
       repoRoot: request.locations.repoRoot,
       excluded: [...stage.settings.selection.excluded, ...stage.projectionOutputs],
       fixtures: stage.settings.conventions.fixtures,
+      vendored: stage.settings.conventions.vendored,
       nestedRepositories: stage.nestedRepositories,
     }),
   engines: async (stage) =>

@@ -289,6 +289,12 @@ describe("mapStaleToLine", () => {
       ),
     },
     {
+      reason: "file-vendored",
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
+    },
+    {
       reason: "file-generated",
       line: expect.stringMatching(
         /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
