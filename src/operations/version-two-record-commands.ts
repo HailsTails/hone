@@ -174,7 +174,7 @@ const createUnmatchedSettingsRemovals = (
 ): SettingsListRemovals => ({
   exclude: report.stale.flatMap((stale) => (stale.kind === "exclude" ? [stale.exclude] : [])),
   fixtures: report["settings-notes"].flatMap((note) =>
-    note.kind === "unmatched-fixture" ? [note.name] : [],
+    note.kind === "unmatched-fixture" ? [{ folders: note.folders, name: note.name }] : [],
   ),
 });
 

@@ -50,6 +50,11 @@ export const SETTINGS_FAULT_FIELDS: FailureFieldsTable<SettingsFault, { readonly
       failure.suffix,
       "is both a test suffix and an integration suffix; a name part holds one role",
     ],
+    "fixtures-folder-listed-twice": ({ failure }) => [
+      "fixtures:",
+      failure.folder,
+      "is listed more than once; a folder has one fixtures entry",
+    ],
     "folder-in-two-roles": ({ failure }) => [
       "fixtures:",
       failure.folder,

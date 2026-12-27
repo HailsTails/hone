@@ -51,6 +51,10 @@ describe("SETTINGS_FAULT_FIELDS", () => {
       fault: { kind: "suffix-in-two-roles", suffix: "e2e" },
       carried: /^testFiles\.integrationSuffixes: e2e\b/u,
     },
+    {
+      fault: { kind: "fixtures-folder-listed-twice", folder: "apps/web" },
+      carried: /^fixtures: apps\/web\b/u,
+    },
     { fault: { kind: "folder-in-two-roles", folder: "held" }, carried: /^fixtures: held\b/u },
   ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({

@@ -4,6 +4,8 @@ import { mapCheckToCasingReach, mapFolderCasingToReaches } from "./casing.ts";
 import type { CheckChoiceRefusal } from "./check-choices.ts";
 import {
   type ConventionKey,
+  type ConventionRefusedWhenEmpty,
+  type Conventions,
   CONVENTIONS_REFUSED_WHEN_EMPTY,
   type ConventionsReading,
 } from "./conventions.ts";
@@ -28,13 +30,26 @@ const mapUnreadCasingToNotes = (request: {
         .map((reach): SettingsNote => ({ kind: "casing-not-read", reach }));
 };
 
+const mapConventionToContents = (request: {
+  readonly key: ConventionRefusedWhenEmpty;
+  readonly conventions: Pick<Conventions, ConventionRefusedWhenEmpty>;
+}): "empty" | "held" => {
+  const { key, conventions } = request;
+  const held =
+    key === "layers" ? conventions.layers : conventions.fixtures.flatMap(({ names }) => names);
+  return held.length === 0 ? "empty" : "held";
+};
+
 export const mapConventionReadersToSettingsOutcome = (request: {
   readonly reading: ConventionsReading;
   readonly readers: readonly ConventionReader[];
 }): Result<readonly SettingsNote[], CheckChoiceRefusal> => {
   const empty = request.readers.flatMap(({ address, conventions }) =>
     CONVENTIONS_REFUSED_WHEN_EMPTY.filter((key) => conventions.includes(key))
-      .filter((key) => request.reading.conventions[key].length === 0)
+      .filter(
+        (key) =>
+          mapConventionToContents({ key, conventions: request.reading.conventions }) === "empty",
+      )
       .map((key) => ({ address, key })),
   );
   const [first] = empty;

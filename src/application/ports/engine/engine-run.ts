@@ -21,6 +21,7 @@ import type { UnprojectedFolderReport } from "../../../domain/runner/unprojected
 import type { AssessingRun } from "../../../domain/settings/assessment.ts";
 import type { GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../../domain/settings/eslint-config-lookup.ts";
+import type { FolderFixtures } from "../../../domain/settings/folder-fixtures.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { ProjectionKind } from "../settings/settings-file-format.ts";
 
@@ -42,7 +43,7 @@ export type NamedEngineRunRequest = {
   readonly testFiles: TestFiles;
   readonly layers: readonly Layer[];
   readonly generated: readonly GeneratedFiles[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly readChangedFiles: () => ChangedFiles;
   readonly bindings: readonly CheckBinding[];
   readonly typedChecks?: AssessingRun | undefined;

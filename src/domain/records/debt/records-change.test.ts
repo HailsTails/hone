@@ -190,7 +190,10 @@ describe("mapPruneOutcomeToRecordsChange", () => {
   });
 
   it("says prune-debt that removed a fixtures entry changed the records", () => {
-    const outcome = { ...NOTHING_PRUNED, fixtures: ["test-data"] } as const;
+    const outcome = {
+      ...NOTHING_PRUNED,
+      fixtures: [{ folders: ["."], name: "test-data" }],
+    } as const;
 
     const change = mapPruneOutcomeToRecordsChange(outcome);
 

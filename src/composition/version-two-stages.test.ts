@@ -1027,7 +1027,7 @@ describe("createVersionTwoStages", () => {
     });
     const settings: NamedSettingsReading = {
       ...SETTINGS,
-      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["testdata"] }] },
     };
 
     const tree = createStages({
@@ -1094,7 +1094,7 @@ describe("createVersionTwoStages", () => {
     const settings: NamedSettingsReading = {
       ...SETTINGS,
       selection: { ...SETTINGS.selection, excluded: [dist] },
-      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["testdata"] }] },
     };
 
     const ports = createVersionTwoPorts({ git, recordsFolder, settingsFile });

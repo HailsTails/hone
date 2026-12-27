@@ -3,6 +3,7 @@ import { mapImportToRepoPath } from "../../../../../domain/repository/import-tar
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { ImportForm } from "../../../../../domain/runner/written-import-types.ts";
+import type { FolderFixtures } from "../../../../../domain/settings/folder-fixtures.ts";
 import {
   createDeclaredTargets,
   createImportReach,
@@ -18,7 +19,7 @@ import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/t
 const DECLARED_TARGETS_EDITION: WrittenEdition = "2";
 
 type FixtureReading = {
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly files: ReadonlySet<string>;
   readonly declaredTargets: DeclaredTargets;
 };

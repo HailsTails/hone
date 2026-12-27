@@ -348,7 +348,7 @@ describe("mapEnginesRequestToRunRequest", () => {
           testFiles: TEST_SUFFIX_FILES,
           layers: [domain],
           generated,
-          fixtures: ["testdata"],
+          fixtures: [{ folders: ["."], names: ["testdata"] }],
           casing: [],
         },
       },
@@ -372,7 +372,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       testFiles: TEST_SUFFIX_FILES,
       layers: [domain],
       generated,
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
     });
   });
 });

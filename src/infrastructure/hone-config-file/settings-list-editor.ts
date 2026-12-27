@@ -9,51 +9,84 @@ import {
   type JsoncTree,
 } from "../kernel/jsonc-parse.ts";
 
-type SettingsListKey = keyof SettingsListRemovals;
-
 const settingsTree = createDefaultJsoncTreePort({ trailingCommas: "refused" });
 
 type TextRange = { readonly start: number; readonly end: number };
 
 type ListedEntry = { readonly element: JsoncSpan; readonly fate: "removed" | "kept" };
 
-const ENTRY_TEXT_READERS: Readonly<
-  Record<SettingsListKey, (written: string) => string | undefined>
-> = {
-  exclude: (written) => {
-    const entry = repoPathSchema.safeParse(written);
-    return entry.success ? entry.data : undefined;
-  },
-  fixtures: (written) => written,
-};
+type ListedEntries = { readonly listed: readonly ListedEntry[] };
 
-const mapSettingsTreeToList = (request: {
-  readonly root: JsoncTree | undefined;
-  readonly key: SettingsListKey;
+const findPropertyValue = (request: {
+  readonly holder: JsoncTree | undefined;
+  readonly key: string;
+}): JsoncTree | undefined =>
+  request.holder?.kind === "object"
+    ? request.holder.properties.find(({ key }) => key === request.key)?.value
+    : undefined;
+
+const findListElements = (request: {
+  readonly holder: JsoncTree | undefined;
+  readonly key: string;
 }): readonly JsoncTree[] => {
-  const { root } = request;
-  const list =
-    root?.kind === "object"
-      ? root.properties.find(({ key }) => key === request.key)?.value
-      : undefined;
+  const list = findPropertyValue(request);
   return list?.kind === "array" ? list.elements : [];
 };
 
+const mapElementsToTexts = (elements: readonly JsoncTree[]): readonly string[] =>
+  elements.flatMap((element) => (element.kind === "string" ? [element.value] : []));
+
 const createListedEntries = (request: {
+  readonly elements: readonly JsoncTree[];
+  readonly removed: ReadonlySet<string>;
+}): ListedEntries => ({
+  listed: request.elements.map((element) => ({
+    element: element.span,
+    fate: element.kind === "string" && request.removed.has(element.value) ? "removed" : "kept",
+  })),
+});
+
+const createListedExcludes = (request: {
   readonly root: JsoncTree | undefined;
-  readonly key: SettingsListKey;
-  readonly entries: readonly string[];
-}): readonly ListedEntry[] => {
-  const removed = new Set<string>(request.entries);
-  const readEntryText = ENTRY_TEXT_READERS[request.key];
-  return mapSettingsTreeToList(request).map((element) => {
-    const entry = element.kind === "string" ? readEntryText(element.value) : undefined;
-    return {
-      element: element.span,
-      fate: entry !== undefined && removed.has(entry) ? "removed" : "kept",
-    };
+  readonly exclude: SettingsListRemovals["exclude"];
+}): ListedEntries => {
+  const removed = new Set<string>(request.exclude);
+  const elements = findListElements({ holder: request.root, key: "exclude" });
+  return createListedEntries({
+    elements,
+    removed: new Set(
+      mapElementsToTexts(elements).filter((written) => {
+        const entry = repoPathSchema.safeParse(written);
+        return entry.success && removed.has(entry.data);
+      }),
+    ),
   });
 };
+
+const createListedFixtures = (request: {
+  readonly root: JsoncTree | undefined;
+  readonly fixtures: SettingsListRemovals["fixtures"];
+}): readonly ListedEntries[] => {
+  const elements = findListElements({ holder: request.root, key: "fixtures" });
+  const mapFoldersToRemoved = (folders: readonly string[]): ReadonlySet<string> =>
+    new Set(
+      request.fixtures
+        .filter((removal) => removal.folders.some((folder) => folders.includes(folder)))
+        .map(({ name }) => name),
+    );
+  return [
+    createListedEntries({ elements, removed: mapFoldersToRemoved(["."]) }),
+    ...elements.map((holder) =>
+      createListedEntries({
+        elements: findListElements({ holder, key: "names" }),
+        removed: mapFoldersToRemoved(
+          mapElementsToTexts(findListElements({ holder, key: "folders" })),
+        ),
+      }),
+    ),
+  ];
+};
+
 const ENTRY_LINE_END = /^[ \t]*,?[ \t]*(?:\/\/[^\n]*|\/\*[^\n]*?\*\/)?[ \t]*(?:\r?\n|$)/u;
 
 const COMMA_AFTER_ENTRY = /^[ \t]*,/u;
@@ -134,38 +167,23 @@ const mergeRanges = (ranges: readonly TextRange[]): readonly TextRange[] =>
         : [...merged, range];
     }, []);
 
-const createRemovedRanges = (request: {
-  readonly text: string;
-  readonly root: JsoncTree | undefined;
-  readonly key: SettingsListKey;
-  readonly entries: readonly string[];
-}): readonly TextRange[] => {
-  const listed = createListedEntries(request);
-  return listed.flatMap(({ element, fate }, index) =>
-    fate === "removed" ? mapEntryToRanges({ text: request.text, listed, element, index }) : [],
+const mapListedEntriesToRanges = (
+  request: ListedEntries & { readonly text: string },
+): readonly TextRange[] =>
+  request.listed.flatMap(({ element, fate }, index) =>
+    fate === "removed" ? mapEntryToRanges({ ...request, element, index }) : [],
   );
-};
 
 export const settingsListEditor: SettingsListEditor = {
-  remove: (request) => {
-    const parsed = settingsTree.parse({ source: request.text });
+  remove: ({ text, removals }) => {
+    const parsed = settingsTree.parse({ source: text });
     const root = parsed.outcome === "ok" ? parsed.value : undefined;
     const ranges = [
-      ...createRemovedRanges({
-        text: request.text,
-        root,
-        key: "exclude",
-        entries: request.removals.exclude,
-      }),
-      ...createRemovedRanges({
-        text: request.text,
-        root,
-        key: "fixtures",
-        entries: request.removals.fixtures,
-      }),
-    ];
+      createListedExcludes({ root, exclude: removals.exclude }),
+      ...createListedFixtures({ root, fixtures: removals.fixtures }),
+    ].flatMap(({ listed }) => mapListedEntriesToRanges({ text, listed }));
     return mergeRanges(ranges)
       .toReversed()
-      .reduce((text, { start, end }) => `${text.slice(0, start)}${text.slice(end)}`, request.text);
+      .reduce((edited, { start, end }) => `${edited.slice(0, start)}${edited.slice(end)}`, text);
   },
 };

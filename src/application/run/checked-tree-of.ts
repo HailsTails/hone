@@ -18,6 +18,7 @@ import {
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { RepositoryFailure } from "../../domain/repository/repository-failure.ts";
 import type { Result } from "../../domain/result.ts";
+import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
 import type { ScopedFolder } from "../../domain/settings/scoped-folders.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
@@ -31,7 +32,7 @@ type TreeRequest = {
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly eslintConfigRoots: readonly RepoPath[];
   readonly scopedFolders: readonly ScopedFolder[];
   readonly settingsFile: RepoPath;
@@ -56,7 +57,7 @@ const createUncheckedPaths = (request: {
   readonly listed: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
   readonly nestedRepositories: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
 }): readonly RepoPath[] =>
   request.listed.filter(
     (trackedPath) =>

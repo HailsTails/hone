@@ -2,6 +2,7 @@ import type { RepoPath } from "../repository/repo-path-types.ts";
 import { mapEditionToReach } from "../rule-set/edition-reach.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type { FolderCasing } from "./casing.ts";
+import type { FolderFixtures } from "./folder-fixtures.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
 
 export type GeneratedFiles = { readonly files: readonly string[]; readonly outsideParty: string };
@@ -30,7 +31,7 @@ export type Conventions = {
   readonly generated: readonly GeneratedFiles[];
   readonly layers: readonly Layer[];
   readonly testFiles: TestFiles;
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly casing: readonly FolderCasing[];
 };
 
@@ -71,6 +72,8 @@ type ConventionsRefusedWhenEmpty = readonly [
   Extract<ConventionKey, "layers">,
   Extract<ConventionKey, "fixtures">,
 ];
+
+export type ConventionRefusedWhenEmpty = ConventionsRefusedWhenEmpty[number];
 
 export const CONVENTIONS_REFUSED_WHEN_EMPTY: ConventionsRefusedWhenEmpty = ["layers", "fixtures"];
 

@@ -80,7 +80,7 @@ describe("mapDocumentToConventions", () => {
             },
           ],
           testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
-          fixtures: ["testdata"],
+          fixtures: [{ folders: ["."], names: ["testdata"] }],
           casing: [],
         },
         declared: ["generated", "layers", "testFiles", "fixtures"],
@@ -586,7 +586,7 @@ describe("mapConventionsReadingToWire", () => {
             folders: ["__tests__"],
             integrationSuffixes: ["integration"],
           },
-          fixtures: ["testdata"],
+          fixtures: [{ folders: ["."], names: ["testdata"] }],
           casing: [{ folders: ["."], files: ["camelCase"] }],
         },
         declared: ["generated", "layers", "testFiles", "fixtures", "casing"],
@@ -607,7 +607,7 @@ describe("mapConventionsReadingToWire", () => {
           integrationSuffixes: ["integration"],
         },
       ],
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       casing: [{ folders: ["."], files: ["camelCase"] }],
     });
   });

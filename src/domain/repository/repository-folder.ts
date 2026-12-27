@@ -20,7 +20,7 @@ export const compareFolderDepths = (request: {
 
 export const mapFileToDeepestFolder = <Folder extends RepositoryFolder>(request: {
   readonly folders: readonly Folder[];
-  readonly file: RepoPath;
+  readonly file: string;
 }): Folder | undefined =>
   request.folders
     .filter((folder) => folder === REPOSITORY_ROOT || request.file.startsWith(`${folder}/`))

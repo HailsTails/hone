@@ -69,7 +69,7 @@ describe("fixture-imports", () => {
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       uncheckedFiles: [fixtureIndex.value],
     });
     assert(prepared.outcome === "ok");
@@ -125,7 +125,7 @@ describe("fixture-imports", () => {
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
@@ -229,7 +229,7 @@ describe("fixture-imports", () => {
           readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: SYNTAX_API,
-        fixtures: ["testdata"],
+        fixtures: [{ folders: ["."], names: ["testdata"] }],
         uncheckedFiles: unchecked,
       });
       assert(prepared.outcome === "ok");
@@ -282,7 +282,7 @@ describe("fixture-imports", () => {
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
@@ -322,7 +322,7 @@ describe("fixture-imports", () => {
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
     });
     assert(prepared.outcome === "ok");
 

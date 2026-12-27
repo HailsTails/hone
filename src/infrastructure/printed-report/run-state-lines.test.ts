@@ -420,7 +420,7 @@ describe("mapSettingsNoteToText", () => {
 
   it("names the fixtures entry that matches no folder this run checks", () => {
     const written = mapSettingsNoteToText({
-      note: { kind: "unmatched-fixture", name: "route-brackets" },
+      note: { kind: "unmatched-fixture", folders: ["."], name: "route-brackets" },
     });
 
     expect(written).toEqual(expect.stringMatching(/^fixtures\b.*\broute-brackets\b/u));

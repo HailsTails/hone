@@ -254,6 +254,7 @@ describe("malformedDetailSchema", () => {
     { kind: "casing-unchosen", folders: ["apps/web", "."] },
     { kind: "test-files-folder-listed-twice", folder: "apps/web" },
     { kind: "suffix-in-two-roles", suffix: "it" },
+    { kind: "fixtures-folder-listed-twice", folder: "apps/web" },
     { kind: "folder-in-two-roles", folder: "__tests__" },
   ])("reads the settings file fault $kind back whole", (fault) => {
     const detail = { kind: "settings-file", faults: [fault] };

@@ -375,7 +375,7 @@ const createCaseVerdicts = (request: {
       layers: request.sourceCase.layers ?? [],
       uncheckedFiles: [],
       generated: [],
-      fixtures: USUAL_FIXTURE_FOLDERS,
+      fixtures: [{ folders: ["."], names: USUAL_FIXTURE_FOLDERS }],
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;

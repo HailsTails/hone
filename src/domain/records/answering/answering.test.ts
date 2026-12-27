@@ -25,6 +25,7 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
+import type { FolderFixtures } from "../../settings/folder-fixtures.ts";
 import type {
   AuthorisedLocation,
   Debt,
@@ -3097,7 +3098,7 @@ const answerRecord = (request: {
   readonly measurements: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly nestedRepositories: readonly RepoPath[];
 }): Answering =>
   answerFindings({
@@ -3537,7 +3538,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB.value],
       excluded: [],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
       record: debtOnClassInFixture,
       measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });

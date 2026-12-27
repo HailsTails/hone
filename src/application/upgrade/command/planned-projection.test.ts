@@ -257,7 +257,10 @@ describe("createPlannedProjection", () => {
       ...SETTINGS,
       eslintConfigRoots: [paths.testdataFolder],
       conventions: {
-        conventions: { ...SETTINGS.conventions.conventions, fixtures: ["testdata"] },
+        conventions: {
+          ...SETTINGS.conventions.conventions,
+          fixtures: [{ folders: ["."], names: ["testdata"] }],
+        },
         declared: ["fixtures"],
       },
     };

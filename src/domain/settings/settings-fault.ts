@@ -12,10 +12,22 @@ export type CasingFault =
 
 export type TestFilesFault =
   | { readonly kind: "test-files-folder-listed-twice"; readonly folder: string }
-  | { readonly kind: "suffix-in-two-roles"; readonly suffix: string }
-  | { readonly kind: "folder-in-two-roles"; readonly folder: string };
+  | { readonly kind: "suffix-in-two-roles"; readonly suffix: string };
 
-export type ConventionsFault = FieldRefused | LayersFault | CasingFault | TestFilesFault;
+export type FixturesFault = {
+  readonly kind: "fixtures-folder-listed-twice";
+  readonly folder: string;
+};
+
+export type FolderRolesFault = { readonly kind: "folder-in-two-roles"; readonly folder: string };
+
+export type ConventionsFault =
+  | FieldRefused
+  | LayersFault
+  | CasingFault
+  | TestFilesFault
+  | FixturesFault
+  | FolderRolesFault;
 
 export type SettingsFault =
   | ConventionsFault

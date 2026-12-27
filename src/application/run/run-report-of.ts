@@ -31,7 +31,10 @@ import type {
   RunReport,
   StaleEntry,
 } from "../../domain/report/run-report.ts";
-import { mapFixtureFilesToFolders } from "../../domain/repository/fixture-files.ts";
+import {
+  mapFixtureFilesToFolders,
+  type UnmatchedFixture,
+} from "../../domain/repository/fixture-files.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -45,6 +48,7 @@ import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
 import type { AssessingRun } from "../../domain/settings/assessment.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
+import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { mapListedAddressToCheckAddress } from "../../domain/settings/listed-address.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -60,7 +64,7 @@ type ReportInputs = {
   readonly content: Pick<RuleContent, "symptom" | "namedBans" | "checks">;
   readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly fixtureFiles: readonly RepoPath[];
   readonly notInGit: readonly FileNotInGit[];
   readonly generated: readonly GeneratedFiles[];
@@ -71,7 +75,7 @@ type ReportInputs = {
   readonly renamed: RenamedPaths;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
-  readonly unmatchedFixtures: readonly string[];
+  readonly unmatchedFixtures: readonly UnmatchedFixture[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly CheckAddress[];
   readonly leftElsewhere: readonly CheckAddress[];
@@ -211,9 +215,9 @@ const createRunReport = (
       ...request.notes,
       ...request.bindings.flatMap(mapBindingToConfinedPackageNotes),
       ...mapChecksToFormNotes(request.content.checks),
-      ...request.unmatchedFixtures.map((name): SettingsNote => ({
+      ...request.unmatchedFixtures.map((unmatched): SettingsNote => ({
         kind: "unmatched-fixture",
-        name,
+        ...unmatched,
       })),
     ],
     "record-notes": [...records.notes, ...mapDebtCountsToNotes({ counts: answering.debtCounts })],

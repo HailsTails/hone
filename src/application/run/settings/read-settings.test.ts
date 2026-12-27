@@ -502,7 +502,7 @@ describe("readNamedSettings and the settings document", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures", "__fixtures__", "test-fixtures"] }],
       casing: [],
     };
 

@@ -55,14 +55,14 @@ describe("createSettingsListEdit", () => {
     const edit = createSettingsListEdit({
       settingsText,
       editor,
-      removals: { exclude: [], fixtures: ["test-data"] },
+      removals: { exclude: [], fixtures: [{ folders: ["."], name: "test-data" }] },
     });
 
     expect(edit).toEqual({
       outcome: "ok",
       value: {
         change: "edited",
-        removals: { exclude: [], fixtures: ["test-data"] },
+        removals: { exclude: [], fixtures: [{ folders: ["."], name: "test-data" }] },
         text: '{ "fixtures": [] }',
       },
     });

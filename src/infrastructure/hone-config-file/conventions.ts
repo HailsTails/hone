@@ -13,11 +13,13 @@ import {
   type GeneratedFiles,
   type Layer,
 } from "../../domain/settings/conventions.ts";
+import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import { casingWireSchema, mapCasingToFaults } from "./casing.ts";
 import { findEarlierForms } from "./earlier-forms.ts";
-import { folderNameSchema } from "./folder-name.ts";
+import { findFixturesSchema, mapFixturesToFaults } from "./fixtures.ts";
+import { mapFolderRolesToFaults } from "./folder-roles.ts";
 import { readLayersObjectForm } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 import {
@@ -45,22 +47,22 @@ const generatedWireSchema = z
   )
   .optional();
 
-const fixturesWireSchema = z.array(folderNameSchema).optional();
+type FolderNamedSettings = { readonly testFiles: unknown; readonly fixtures: unknown };
 
-const createConventionsDocumentSchema = (request: { readonly testFiles: unknown }) =>
+const createConventionsDocumentSchema = (request: FolderNamedSettings) =>
   z.strictObject({
     generated: generatedWireSchema,
     layers: layersWireSchema.optional(),
     testFiles: findTestFilesSchema(request).optional(),
-    fixtures: fixturesWireSchema,
+    fixtures: findFixturesSchema(request).optional(),
     casing: casingWireSchema.optional(),
   });
 
-const createWellFormedConventionsSchema = (request: { readonly testFiles: unknown }) =>
+const createWellFormedConventionsSchema = (request: FolderNamedSettings) =>
   z.object({
     layers: layersWireSchema.catch([]),
     testFiles: findTestFilesSchema(request).catch([]),
-    fixtures: fixturesWireSchema.catch(undefined),
+    fixtures: findFixturesSchema(request).catch([]),
     casing: casingWireSchema.catch([]),
   });
 
@@ -68,7 +70,7 @@ type ConventionsDocument = {
   readonly generated?: readonly GeneratedFiles[] | undefined;
   readonly layers?: readonly Layer[] | undefined;
   readonly testFiles?: readonly TestFilesEntry[] | undefined;
-  readonly fixtures?: readonly string[] | undefined;
+  readonly fixtures?: readonly FolderFixtures[] | undefined;
   readonly casing?: readonly FolderCasing[] | undefined;
 };
 
@@ -110,7 +112,7 @@ export type ConventionsWire = {
   readonly generated?: readonly GeneratedFiles[];
   readonly layers?: readonly DeclaredLayer[];
   readonly testFiles?: readonly TestFilesWire[];
-  readonly fixtures?: readonly string[];
+  readonly fixtures?: readonly FolderFixtures[];
   readonly casing?: readonly FolderCasing[];
 };
 
@@ -135,15 +137,25 @@ export type ConventionsRefusal =
 
 type ConventionsRequest = { readonly document: Readonly<Record<string, unknown>> };
 
+const mapDocumentToFolderNamedSettings = (request: ConventionsRequest): FolderNamedSettings => ({
+  testFiles: request.document["testFiles"],
+  fixtures: request.document["fixtures"],
+});
+
 const mapDocumentToRoleFaults = (request: {
   readonly document: ConventionsRequest["document"];
 }): readonly ConventionsFault[] => {
-  const { layers, testFiles, fixtures, casing } = createWellFormedConventionsSchema({
-    testFiles: request.document["testFiles"],
-  }).parse(request.document);
+  const { layers, testFiles, fixtures, casing } = createWellFormedConventionsSchema(
+    mapDocumentToFolderNamedSettings(request),
+  ).parse(request.document);
   return [
     ...mapLayersToFaults(layers),
-    ...mapTestFilesToFaults({ testFiles, fixtures: fixtures ?? [] }),
+    ...mapTestFilesToFaults({ testFiles }),
+    ...mapFixturesToFaults(fixtures),
+    ...mapFolderRolesToFaults({
+      testFolders: testFiles.map(({ folders, names }) => ({ folders, names: names.folders })),
+      fixtures,
+    }),
     ...mapCasingToFaults(casing),
   ];
 };
@@ -157,7 +169,7 @@ export const mapDocumentToConventions = (
   if (objectForm.kind === "malformed")
     return { outcome: "failed", error: { kind: "malformed", faults: objectForm.fields } };
   const read = readDocumentFields({
-    schema: createConventionsDocumentSchema({ testFiles: request.document["testFiles"] }),
+    schema: createConventionsDocumentSchema(mapDocumentToFolderNamedSettings(request)),
     document: request.document,
   });
   const roleFaults = mapDocumentToRoleFaults(request);
