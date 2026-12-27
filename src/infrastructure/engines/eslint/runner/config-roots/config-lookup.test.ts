@@ -7,6 +7,7 @@ import type {
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { FilePresence } from "../../../../../domain/repository/file-presence.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createConfigLookup, readConfigLookup } from "./config-lookup.ts";
@@ -248,6 +249,73 @@ describe("readConfigLookup", () => {
       outcome: "failed",
       error: { kind: "file-unreadable", file: "packages/app/package.json", detail: "absent" },
     });
+  });
+
+  it("fails naming an earlier package.json it cannot read even when a later one selects the lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const manifests = { first: "packages/a/package.json", second: "packages/b/package.json" };
+    assert(areRepoPaths(manifests));
+    const fileText = {
+      ...createFileTextPort({
+        eslintPackage: ESLINT_9,
+        packageManifest: UNREAD,
+        rootConfig: "present",
+      }),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce(ESLINT_9)
+        .mockReturnValueOnce(UNREAD)
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: '{ "scripts": { "lint": "eslint --flag v10_config_lookup_from_file ." } }',
+        }),
+    };
+
+    const lookup = readConfigLookup({
+      fileText,
+      path,
+      repoRoot: repoRoot.value,
+      trackedPaths: [manifests.first, manifests.second],
+      declared: undefined,
+    });
+
+    expect(lookup).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "packages/a/package.json", detail: "absent" },
+    });
+  });
+
+  it("looks configs up nearest to each file when an earlier package.json selects it and a later one does not", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const manifests = { first: "packages/a/package.json", second: "packages/b/package.json" };
+    assert(areRepoPaths(manifests));
+    const fileText = {
+      ...createFileTextPort({
+        eslintPackage: ESLINT_9,
+        packageManifest: UNREAD,
+        rootConfig: "present",
+      }),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce(ESLINT_9)
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: '{ "scripts": { "lint": "eslint --flag v10_config_lookup_from_file ." } }',
+        })
+        .mockReturnValueOnce({ outcome: "ok", value: '{ "scripts": { "lint": "eslint ." } }' }),
+    };
+
+    const lookup = readConfigLookup({
+      fileText,
+      path,
+      repoRoot: repoRoot.value,
+      trackedPaths: [manifests.first, manifests.second],
+      declared: undefined,
+    });
+
+    expect(lookup).toEqual({ outcome: "ok", value: "nearest-to-file" });
   });
 
   it.each([
