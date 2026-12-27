@@ -20,7 +20,7 @@ import {
 } from "./listed-address.ts";
 import type { GivenCheckSettings, GivenForfeitureOverride, ListedCheck } from "./settings-file.ts";
 
-export type ClauseChoice =
+export type CheckChoice =
   | {
       readonly state: "run";
       readonly mechanism: EngineId;
@@ -32,7 +32,7 @@ export type ClauseChoice =
 
 export type ChosenCheck = {
   readonly address: ListedAddress;
-  readonly choice: ClauseChoice;
+  readonly choice: CheckChoice;
 };
 
 export type NamedCheckChoices = {
@@ -95,7 +95,7 @@ export type CheckChoiceRefusal =
 
 type ResolvedCheck = {
   readonly listed: ListedCheck;
-  readonly choice: ClauseChoice;
+  readonly choice: CheckChoice;
 };
 
 type ContentRequest = {
@@ -124,7 +124,7 @@ const mapListedAddressToCheck = (
 
 const mapListedCheckToChoice = (
   request: ContentRequest & { readonly listed: ListedCheck },
-): Result<ClauseChoice, CheckChoiceRefusal> => {
+): Result<CheckChoice, CheckChoiceRefusal> => {
   const { state, address } = request.listed;
   const check = mapListedAddressToCheck({ content: request.content, address });
   if (check.outcome === "failed") {

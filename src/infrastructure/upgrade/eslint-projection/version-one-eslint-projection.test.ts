@@ -5,7 +5,7 @@ import type {
   ProjectionStepsOf,
   ProjectionStepsOptions,
 } from "../../../application/ports/engine/projection-steps.ts";
-import type { ProjectionRequest } from "../../../application/ports/engine/runner-module.ts";
+import type { ProjectionRequest } from "../../../application/ports/upgrade/version-one-projection-port.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
@@ -17,7 +17,7 @@ import { createClauseAddress } from "../../../domain/rule-set/create-clause-addr
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
+import type { RunnerClause } from "../../../domain/settings/selection/selection.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { mapProjectionStepsToVersionOnePort } from "./version-one-eslint-projection.ts";
 

@@ -2,6 +2,10 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts";
 import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
+import type {
+  ClauseDefinition,
+  DisciplineFile,
+} from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -11,7 +15,6 @@ import {
   VERSION_ONE_ENGINE_IDS,
 } from "../../../domain/rule-set/identifier-types.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
-import type { ClauseDefinition, DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedClause, VersionOneNames } from "../../disciplines-file/version-one-names.ts";
 import {

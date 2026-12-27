@@ -1,10 +1,10 @@
 import { gatheredOutcomes } from "../../gathered-outcomes.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseSettingDeclaration } from "../../rule-set/authored-rule-set-types.ts";
-import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import { jsonKindOf, sameJsonValue } from "../json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { GivenSettingRefusal } from "./check-setting-refusal.ts";
+import type { JsonSettingValues } from "./json-setting-values.ts";
 
 export type GivenSetting<Declaration> = {
   readonly setting: string;
@@ -28,7 +28,7 @@ export const createDeclaredValue = (
 };
 
 export const createDeclaredSettings = <Declaration, Value, Refusal>(request: {
-  readonly given: ClauseSettingValues;
+  readonly given: JsonSettingValues;
   readonly declarations: Readonly<Record<string, Declaration>>;
   readonly createValue: (setting: GivenSetting<Declaration>) => Result<Value, Refusal>;
 }): Result<Readonly<Record<string, Value>>, GivenSettingRefusal | Refusal> => {

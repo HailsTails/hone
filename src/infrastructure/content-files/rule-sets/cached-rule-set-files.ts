@@ -1,5 +1,5 @@
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
-import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
+import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { HeldResult, RuleSetFiles } from "./rule-set-files.ts";
 
 const readOnce = <File>(request: {

@@ -10,7 +10,7 @@ import {
   readClauseEntries,
   readClauseEntry,
 } from "../../rule-set/clause-address.ts";
-import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
+import type { JsonSettingValues } from "../../settings/clause-settings/json-setting-values.ts";
 import { DEFAULT_CONVENTIONS } from "../../settings/conventions.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
 import { reportOutputOfVersionOne } from "../../settings/report-output.ts";
@@ -123,7 +123,7 @@ const mapClauseToListing = (request: {
 const versionTwoNameOf = (request: { readonly setting: string }): string =>
   RENAMED_SETTINGS.find(({ pieceName }) => pieceName === request.setting)?.name ?? request.setting;
 
-const renamedValuesOf = (request: { readonly values: ClauseSettingValues }): ClauseSettingValues =>
+const renamedValuesOf = (request: { readonly values: JsonSettingValues }): JsonSettingValues =>
   Object.fromEntries(
     Object.entries(request.values).map(([setting, given]) => [
       versionTwoNameOf({ setting }),
