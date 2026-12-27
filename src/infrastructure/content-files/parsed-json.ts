@@ -18,8 +18,3 @@ export const mapTextToJson = (request: {
     };
   }
 };
-
-export const parsedJson = (request: { readonly text: string }): Result<unknown, string> => {
-  const json = mapTextToJson(request);
-  return json.outcome === "ok" ? json : { outcome: "failed", error: json.error.text };
-};
