@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { banStandingOf, dependencyOf } from "./outside-dependency.ts";
+import { banStandingOf, createUnbannedDependency, dependencyOf } from "./outside-dependency.ts";
 
 describe("dependencyOf", () => {
   it.each([
@@ -48,5 +48,21 @@ describe("banStandingOf", () => {
     });
 
     expect(standing).toBe("not-banned");
+  });
+});
+
+describe("createUnbannedDependency", () => {
+  it.each([
+    {
+      dependency: "Lodash",
+      unbanned: { outcome: "failed", error: { kind: "named-ban", dependency: "Lodash" } },
+    },
+    { dependency: "zod", unbanned: { outcome: "ok", value: "zod" } },
+  ])("holds a record for $dependency to the named bans", ({ dependency, unbanned }) => {
+    const namedBans = [{ outsideDependency: "lodash" }];
+
+    const standing = createUnbannedDependency({ namedBans, dependency });
+
+    expect(standing).toEqual(unbanned);
   });
 });

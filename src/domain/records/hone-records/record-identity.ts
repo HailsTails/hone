@@ -1,4 +1,5 @@
 import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
+import type { Result } from "../../result.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type {
   AuthorisedBinding,
@@ -7,6 +8,8 @@ import type {
   Debt,
   HoneRecord,
   OutsideParty,
+  PlacedRecord,
+  RecordPlace,
   RecordReach,
 } from "./hone-record.ts";
 
@@ -154,4 +157,17 @@ export const mapRecordToIdentityPlace = (request: {
     case "dependency-record":
       return `dependency:${record.dependency}`;
   }
+};
+
+export const createUniqueRecord = (request: {
+  readonly placed: PlacedRecord;
+  readonly earlier: readonly PlacedRecord[];
+}): Result<PlacedRecord, { readonly kind: "duplicate"; readonly of: RecordPlace }> => {
+  const { placed } = request;
+  const first = request.earlier.find(
+    (candidate) => sameRecordIdentity({ left: candidate.record, right: placed.record }) === "same",
+  );
+  return first === undefined
+    ? { outcome: "ok", value: placed }
+    : { outcome: "failed", error: { kind: "duplicate", of: first.place } };
 };

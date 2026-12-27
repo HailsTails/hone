@@ -10,8 +10,13 @@ import type {
   Debt,
   DependencyRecord,
   Deviation,
+  PlacedRecord,
 } from "./hone-record.ts";
-import { mapRecordToIdentityPlace, sameRecordIdentity } from "./record-identity.ts";
+import {
+  createUniqueRecord,
+  mapRecordToIdentityPlace,
+  sameRecordIdentity,
+} from "./record-identity.ts";
 
 const SYMPTOM: Symptom = {
   ruleSet: "hone",
@@ -339,5 +344,48 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     });
 
     expect(sameness).toBe("different");
+  });
+});
+
+describe("createUniqueRecord", () => {
+  it("refuses a record whose identity an earlier record holds, naming the first", () => {
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const orderFile = createRepoPath("src/order.ts");
+    assert(orderFile.outcome === "ok");
+    const invoiceFile = createRepoPath("src/invoice.ts");
+    assert(invoiceFile.outcome === "ok");
+    const symptom = { ruleSet: "hone", name: "claimed-type" } as const;
+    const orderDebt: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: {
+        kind: "debt",
+        symptom,
+        reach: { reaches: "whole-symptom" },
+        file: orderFile.value,
+        holding: { held: "stated" },
+      },
+    };
+    const invoiceDebt: PlacedRecord = {
+      place: { file: debtFile.value, index: 1 },
+      record: {
+        kind: "debt",
+        symptom,
+        reach: { reaches: "whole-symptom" },
+        file: invoiceFile.value,
+        holding: { held: "stated" },
+      },
+    };
+    const orderAgain: PlacedRecord = { ...orderDebt, place: { file: debtFile.value, index: 2 } };
+
+    const judged = {
+      unique: createUniqueRecord({ placed: invoiceDebt, earlier: [orderDebt] }),
+      again: createUniqueRecord({ placed: orderAgain, earlier: [orderDebt, invoiceDebt] }),
+    };
+
+    expect(judged).toEqual({
+      unique: { outcome: "ok", value: invoiceDebt },
+      again: { outcome: "failed", error: { kind: "duplicate", of: orderDebt.place } },
+    });
   });
 });

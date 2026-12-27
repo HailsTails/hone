@@ -33,6 +33,8 @@ export type NotARecordsName = {
   readonly name: string;
 };
 
+export type Misplaced = { readonly kind: "misplaced"; readonly belongsIn: RepoPath };
+
 const NOT_A_RECORDS_FILE: RecordsFileStanding = { standing: "not-a-records-file" };
 
 const namedKindOf = (request: { readonly folder: string }): NamedFolderKind | undefined =>
@@ -123,4 +125,20 @@ export const createNamedRecordsFile = (request: {
         outcome: "failed",
         error: { kind: "not-a-records-name", folder: folder.value, name: request.name },
       };
+};
+
+export const createPlacedRecordsFile = (request: {
+  readonly recordsFolder: RepoPath;
+  readonly file: RepoPath;
+  readonly ruleSet: RuleSetIdentity;
+  readonly kind: NamedFolderKind;
+  readonly name: string;
+}): Result<RepoPath, NotARecordsName | Misplaced> => {
+  const belongsIn = createNamedRecordsFile(request);
+  if (belongsIn.outcome === "failed") {
+    return belongsIn;
+  }
+  return request.file === belongsIn.value
+    ? { outcome: "ok", value: request.file }
+    : { outcome: "failed", error: { kind: "misplaced", belongsIn: belongsIn.value } };
 };
