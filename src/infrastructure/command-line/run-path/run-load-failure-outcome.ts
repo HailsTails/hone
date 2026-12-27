@@ -2,9 +2,7 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import { mapRunLoadFailureToLines } from "../../printed-report/load-failures/load-failure-lines.ts";
 import { mapRunLoadFailureToShown } from "../installation/shown-failure.ts";
 import type { ShownRequest } from "../installation/shown-path.ts";
-import type { CommandOutcome } from "../outcomes/command-outcome.ts";
-
-const LOAD_FAILURE_CODE = 2;
+import { type CommandOutcome, LOAD_FAILURE_CODE } from "../outcomes/command-outcome.ts";
 
 export const mapRunLoadFailureToOutcome = (request: {
   readonly failure: RunLoadFailure;

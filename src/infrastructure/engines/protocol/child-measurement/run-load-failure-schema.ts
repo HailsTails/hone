@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
-import { versionOneSelectionFailureSchema } from "../../../upgrade/child-measurement/version-one-selection-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { catalogueFailureSchema } from "./catalogue-failure-schema.ts";
@@ -27,7 +26,6 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("measurement"), failure: measurementFaultSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
-  z.strictObject({ context: z.literal("version-one"), failure: versionOneSelectionFailureSchema }),
 ]);
 
 export const isRunLoadFailureSchemaEqual: Equal<

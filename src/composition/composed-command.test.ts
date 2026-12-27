@@ -14,6 +14,7 @@ import {
   createCommandHandler,
   loadFailed,
   createCommandRunFailure,
+  createUpgradeLoadFailure,
   type ToolCommand,
 } from "./composed-command.ts";
 
@@ -264,6 +265,51 @@ describe("createCommandHandler", () => {
         [
           {
             text: "load failure: file-unreadable hone.config.json denied\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+  });
+
+  it("prints an upgrade's load failure's paths from the repository the command was given", async () => {
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<typeof PARSED, string, typeof PORTS> = {
+      parse: vi
+        .fn<ToolCommand<typeof PARSED, string, typeof PORTS>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: PARSED }),
+      run: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["run"]>().mockResolvedValue(
+        createUpgradeLoadFailure({
+          failure: {
+            kind: "records-in-both-layouts",
+            path: "/repo/discipline-exceptions.json",
+            folder: "/repo/discipline-exceptions",
+          },
+        }),
+      ),
+      print: vi.fn<ToolCommand<typeof PARSED, string, typeof PORTS>["print"]>(),
+    };
+
+    const handler = createCommandHandler({ tool, ports: PORTS });
+
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
+    const output = {
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    };
+
+    expect(output).toEqual({
+      writes: [
+        [
+          {
+            text: expect.stringMatching(
+              /^load failure: records-in-both-layouts discipline-exceptions\.json discipline-exceptions\b/u,
+            ),
           },
         ],
       ],

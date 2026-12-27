@@ -11,34 +11,6 @@ import {
 const WALKER = "walker" as const;
 
 describe("mapLoadFailureToText", () => {
-  it("prints records-in-both-layouts with the file, then the folder", () => {
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "records-in-both-layouts",
-        path: "discipline-exceptions.json",
-        folder: "discipline-exceptions",
-      },
-    });
-
-    expect(failureText).toMatch(
-      /^load failure: records-in-both-layouts discipline-exceptions\.json discipline-exceptions: [^\n]+\n$/u,
-    );
-  });
-
-  it("prints records-unsplittable with the file and why", () => {
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "records-unsplittable",
-        path: "discipline-exceptions.json",
-        fault: { kind: "keys-without-place", keys: ["notes"] },
-      },
-    });
-
-    expect(failureText).toMatch(
-      /^load failure: records-unsplittable discipline-exceptions\.json [^\n]*"notes"[^\n]*\n$/u,
-    );
-  });
-
   it("prints an untracked ESLint config root", () => {
     const root = createRepoPath("packages/Web");
     assert(root.outcome === "ok");
@@ -103,56 +75,12 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toMatch(/^load failure: file-unreadable \/install\/rules \S/u);
   });
 
-  it("prints a duplicate-clause failure's bare then prefixed address", () => {
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "duplicate-clause",
-        address: "CD-14#class-syntax",
-        prefixedAddress: "hone/CD-14#class-syntax",
-      },
-    });
-
-    expect(failureText).toBe(
-      "load failure: duplicate-clause CD-14#class-syntax hone/CD-14#class-syntax\n",
-    );
-  });
-
   it("prints a rule-set-name-collision failure's two names", () => {
     const failureText = mapLoadFailureToText({
       failure: { kind: "rule-set-name-collision", name: "acme", other: "acme-x" },
     });
 
     expect(failureText).toBe("load failure: rule-set-name-collision acme acme-x\n");
-  });
-
-  it("prints a mechanism-not-allowed failure's address then its mechanism", () => {
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "mechanism-not-allowed",
-        address: "CD-14#class-syntax",
-        mechanism: WALKER,
-      },
-    });
-
-    expect(failureText).toBe("load failure: mechanism-not-allowed CD-14#class-syntax walker\n");
-  });
-
-  it("prints judgement-clause-listed with its address", () => {
-    const failureText = mapLoadFailureToText({
-      failure: { kind: "judgement-clause-listed", address: "CD-14#library-construction" },
-    });
-
-    expect(failureText).toMatch(
-      /^load failure: judgement-clause-listed CD-14#library-construction: [^\n]+\n$/u,
-    );
-  });
-
-  it("prints runner-missing with its mechanism", () => {
-    const failureText = mapLoadFailureToText({
-      failure: { kind: "runner-missing", mechanism: WALKER },
-    });
-
-    expect(failureText).toBe("load failure: runner-missing walker\n");
   });
 
   it("prints a repository without its settings file in the settings' words", () => {
@@ -220,43 +148,6 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe('load failure: unsupported-version /repo/disciplines.json "1"\n');
   });
 
-  it("prints runner-failed with its engine and the runner failure's kind and fields", () => {
-    const file = createRepoPath("src/a.ts");
-    assert(file.outcome === "ok");
-
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "runner-failed",
-        mechanism: WALKER,
-        failures: [{ kind: "file-unparseable", file: file.value, detail: "unexpected token" }],
-      },
-    });
-
-    expect(failureText).toBe(
-      "load failure: runner-failed walker file-unparseable src/a.ts unexpected token\n",
-    );
-  });
-
-  it("prints each failure of a runner-failed on its own load failure line", () => {
-    const file = createRepoPath("src/a.ts");
-    assert(file.outcome === "ok");
-
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "runner-failed",
-        mechanism: WALKER,
-        failures: [
-          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
-          { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
-        ],
-      },
-    });
-
-    expect(failureText).toBe(
-      "load failure: runner-failed walker tool-failed the parser crashed\nload failure: runner-failed walker file-unparseable src/a.ts unexpected token\n",
-    );
-  });
-
   it("escapes a line feed and a carriage return in a git-failed detail", () => {
     const failureText = mapLoadFailureToText({
       failure: {
@@ -305,35 +196,9 @@ describe("mapLoadFailureToText", () => {
       "load failure: install-root-unresolvable https://x/\\nverdict: pass not a file: URL\n",
     );
   });
-
-  it("escapes a line feed in a nested runner failure's detail", () => {
-    const failureText = mapLoadFailureToText({
-      failure: {
-        kind: "runner-failed",
-        mechanism: WALKER,
-        failures: [
-          { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed\nverdict: pass" } },
-        ],
-      },
-    });
-
-    expect(failureText).toBe(
-      "load failure: runner-failed walker tool-failed crashed\\nverdict: pass\n",
-    );
-  });
 });
 
 describe("mapLoadFailureToText for a run that cannot start", () => {
-  it("prints selection-absent with the --repo folder as given and the file it lacks", () => {
-    const failureText = mapLoadFailureToText({
-      failure: { kind: "selection-absent", repo: "src" },
-    });
-
-    expect(failureText).toMatch(
-      /^load failure: selection-absent src [^\n]*\bdisciplines\.json\b[^\n]*\n$/u,
-    );
-  });
-
   it("prints unexpected-error with what was thrown", () => {
     const failureText = mapLoadFailureToText({
       failure: { kind: "unexpected-error", detail: "Cannot read properties of undefined" },
@@ -415,23 +280,20 @@ describe("mapLoadFailureToDetail", () => {
     expect(failureDetail).toBe("file-malformed /repo/rules/ACME-2/discipline.json first\\nsecond");
   });
 
-  it("puts each failure of a runner-failed on its own line, one failure reading as it would alone", () => {
+  it("names each failure of an engine-failed on its own line", () => {
     const failureDetail = mapLoadFailureToDetail({
       failure: {
-        kind: "runner-failed",
-        mechanism: WALKER,
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
-          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
-          {
-            kind: "plugin-conflict",
-            detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
-          },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "first" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "second" } },
         ],
       },
     });
 
     expect(failureDetail).toBe(
-      "runner-failed walker tool-failed the parser crashed\nrunner-failed walker plugin-conflict two plugins named acme",
+      "runner-failed eslint tool-failed first\nrunner-failed eslint tool-failed second",
     );
   });
 
@@ -451,11 +313,11 @@ describe("mapLoadFailureToDetail", () => {
 });
 
 describe("mapLoadFailureToLines", () => {
-  it("leads each detail with the load failure prefix, one line apiece", () => {
+  it("prints one line per failure of an engine-failed", () => {
     const lines = mapLoadFailureToLines({
       failure: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           { kind: "tool-failed", detail: { kind: "unconverted", text: "first" } },
           { kind: "tool-failed", detail: { kind: "unconverted", text: "second" } },

@@ -1,10 +1,10 @@
-import type { FoundTreeFailure } from "../../domain/repository/found-tree-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
-} from "./load-failures/failure-fields-table.ts";
-import { mapLoadFailureToDetail } from "./load-failures/load-failure-text.ts";
-import { quoted } from "./printed-text.ts";
+} from "../load-failures/failure-fields-table.ts";
+import { quoted } from "../printed-text.ts";
+import { mapUpgradeLoadFailureToDetail } from "./upgrade-load-failure-text.ts";
 
 const FOUND_TREE_FAILURE_FIELDS: FailureFieldsTable<FoundTreeFailure> = {
   "found-tree-file-unreadable": ({ failure }) => [
@@ -14,7 +14,7 @@ const FOUND_TREE_FAILURE_FIELDS: FailureFieldsTable<FoundTreeFailure> = {
   ],
   "found-tree-records-unreadable": ({ failure }) => [
     "the records could not be read before the upgrade:",
-    quoted({ text: mapLoadFailureToDetail(failure) }),
+    quoted({ text: mapUpgradeLoadFailureToDetail(failure) }),
   ],
 };
 

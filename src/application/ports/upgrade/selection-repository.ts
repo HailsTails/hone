@@ -1,4 +1,4 @@
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { UnpinnedForfeitureAssessment } from "../../../domain/settings/assessment.ts";
@@ -10,7 +10,7 @@ import type { ModuleExtension } from "../host/module-extension.ts";
 import type { PathPort } from "../host/path-port.ts";
 
 export type SelectionRepository = {
-  readonly read: () => Result<SelectionReading, LoadFailure>;
+  readonly read: () => Result<SelectionReading, UpgradeLoadFailure>;
 };
 
 export type SelectionRepositoryRequest = {
@@ -25,4 +25,4 @@ export type SelectionRepositoryOf = (request: SelectionRepositoryRequest) => Sel
 
 export type RunSettingsOf = (request: {
   readonly repoRoot: AbsolutePath;
-}) => Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure>;
+}) => Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, UpgradeLoadFailure>;

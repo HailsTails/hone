@@ -49,7 +49,12 @@ import {
   type VersionTwoUpgrade,
 } from "../operations/upgrade/run-version-two-upgrade.ts";
 import { createCheckCommands, createReportPages } from "./check-command.ts";
-import { loadFailed, createCommandRunFailure, type ToolCommand } from "./composed-command.ts";
+import {
+  createCommandRunFailure,
+  createUpgradeLoadFailure,
+  loadFailed,
+  type ToolCommand,
+} from "./composed-command.ts";
 import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
@@ -267,7 +272,7 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }
     return upgraded.error.stopped === "load-failed"
-      ? loadFailed({ failure: upgraded.error.failure })
+      ? createUpgradeLoadFailure({ failure: upgraded.error.failure })
       : {
           outcome: "failed",
           error: {

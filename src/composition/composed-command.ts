@@ -4,6 +4,7 @@ import type { UpgradeFailure } from "../application/ports/upgrade/upgrade-stop.t
 import type { Subcommand } from "../domain/command-line/command-options.ts";
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
+import type { UpgradeLoadFailure } from "../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { parseInvocation } from "../infrastructure/command-line/arguments/command-arguments.ts";
@@ -22,6 +23,7 @@ import {
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { mapUpgradeLoadFailureToOutcome } from "../infrastructure/command-line/upgrade/upgrade-load-failure-outcome.ts";
 import { mapUpgradeFailureToOutcome } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
 import { createShownRequest } from "./shown-command-paths.ts";
 import type { ToolInput, ToolInvocation } from "./tool-ports.ts";
@@ -32,6 +34,7 @@ export type CommandFailure =
       readonly failed: "run";
       readonly failure: RunLoadFailure;
     }
+  | { readonly failed: "upgrade-load"; readonly failure: UpgradeLoadFailure }
   | {
       readonly failed: "upgrade";
       readonly failure: UpgradeFailure;
@@ -77,18 +80,18 @@ export const loadFailed = (request: {
   error: { failed: "load", failure: request.failure },
 });
 
-export const loadResultOf = <Value>(request: {
-  readonly result: Result<Value, LoadFailure>;
-}): Result<Value, CommandFailure> =>
-  request.result.outcome === "failed"
-    ? loadFailed({ failure: request.result.error })
-    : request.result;
-
 export const createCommandRunFailure = (request: {
   readonly failure: RunLoadFailure;
 }): Result<never, CommandFailure> => ({
   outcome: "failed",
   error: { failed: "run", ...request },
+});
+
+export const createUpgradeLoadFailure = (request: {
+  readonly failure: UpgradeLoadFailure;
+}): Result<never, CommandFailure> => ({
+  outcome: "failed",
+  error: { failed: "upgrade-load", ...request },
 });
 
 const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
@@ -108,6 +111,8 @@ const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
           arguments: request.command.process.arguments,
         }),
       });
+    case "upgrade-load":
+      return mapUpgradeLoadFailureToOutcome({ failure: failure.failure, shown });
     case "upgrade":
       return mapUpgradeFailureToOutcome({
         failure: failure.failure,

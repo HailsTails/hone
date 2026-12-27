@@ -1,11 +1,11 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { LocatedPieceFile } from "../../../application/ports/upgrade/rule-set-files.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   ClauseDefinition,
   DisciplineFile,
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -2273,7 +2273,7 @@ describe("createSelectionRepository", () => {
     const vendor = createRepoPath("vendor");
     assert(vendor.outcome === "ok");
     const selectionFile = vi
-      .fn<() => Result<ConsumerSelectionFile, LoadFailure>>()
+      .fn<() => Result<ConsumerSelectionFile, UpgradeLoadFailure>>()
       .mockReturnValueOnce({
         outcome: "ok",
         value: { ...SELECTION_DEFAULTS, exclude: [vendor.value] },
@@ -2316,10 +2316,12 @@ describe("createSelectionRepository", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       filePath: SELECTION_PATH,
-      selectionFile: vi.fn<() => Result<ConsumerSelectionFile, LoadFailure>>().mockReturnValueOnce({
-        outcome: "failed",
-        error: { kind: "file-unreadable", path: SELECTION_PATH, detail: "ENOENT" },
-      }),
+      selectionFile: vi
+        .fn<() => Result<ConsumerSelectionFile, UpgradeLoadFailure>>()
+        .mockReturnValueOnce({
+          outcome: "failed",
+          error: { kind: "file-unreadable", path: SELECTION_PATH, detail: "ENOENT" },
+        }),
     });
 
     const reading = repository.read();

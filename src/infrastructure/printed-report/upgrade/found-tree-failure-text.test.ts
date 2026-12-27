@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapFoundTreeFailureToText } from "./found-tree-failure-text.ts";
 
 describe("mapFoundTreeFailureToText", () => {

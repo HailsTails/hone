@@ -11,9 +11,9 @@ import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline
 import { whyChainFormOf } from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { PartialAssessment, Unmeasured } from "../../../domain/report/upgrade/check-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type {
   Assessment,

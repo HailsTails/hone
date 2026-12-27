@@ -1,6 +1,6 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 export type FoundTreeFileText =
   | { readonly presence: "absent-from-tree" }

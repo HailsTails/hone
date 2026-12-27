@@ -11,8 +11,8 @@ import type {
   FoundTreeTextPort,
 } from "../../../application/ports/upgrade/found-tree-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createBaseStandingDocuments } from "./base-standing-records-source.ts";
 import { createVersionOneEntries } from "./version-one-entries.ts";

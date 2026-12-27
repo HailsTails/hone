@@ -12,29 +12,8 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses it from version 1's context", () => {
-    const failure = { context: "version-one", failure: { kind: "landing-revision-required" } };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed.success).toBe(false);
-  });
-});
-
-describe("runLoadFailureSchema, a version 1 selection failure", () => {
-  it("reads a check missing from its engine back with its address and mechanism under version 1", () => {
-    const failure = {
-      context: "version-one",
-      failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("refuses a kind no version 1 selection failure has", () => {
-    const failure = { context: "version-one", failure: { kind: "engine-exploded" } };
+  it("refuses it from another context", () => {
+    const failure = { context: "files", failure: { kind: "landing-revision-required" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
@@ -78,9 +57,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a rule set's failure under version 1's context", () => {
+  it("refuses a rule set's failure under the settings", () => {
     const failure = {
-      context: "version-one",
+      context: "settings",
       failure: { kind: "unknown-rule-set", name: "acme" },
     };
 
@@ -107,9 +86,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a catalogue's failure under version 1's context", () => {
+  it("refuses a catalogue's failure under the settings", () => {
     const failure = {
-      context: "version-one",
+      context: "settings",
       failure: { kind: "catalogue-not-read", path: "/install/rules", reason: { reason: "absent" } },
     };
 
@@ -175,9 +154,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a repository's failure under version 1's context", () => {
+  it("refuses a repository's failure under the settings", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "version-one",
+      context: "settings",
       failure: { kind: "config-root-untracked", root: "packages/gone" },
     });
 
@@ -212,9 +191,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     },
   );
 
-  it("refuses a command line failure under version 1's context", () => {
+  it("refuses a command line failure under the settings", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "version-one",
+      context: "settings",
       failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
     });
 
@@ -232,9 +211,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a content file's failure under version 1's context", () => {
+  it("refuses a content file's failure under the settings", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "version-one",
+      context: "settings",
       failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
     });
 
@@ -301,9 +280,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a projection's failure under version 1's context", () => {
+  it("refuses a projection's failure under the settings", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "version-one",
+      context: "settings",
       failure: { kind: "file-unremovable", file: "hone.eslint.mjs", detail: "EACCES" },
     });
 
@@ -324,9 +303,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a measurement fault under version 1's context", () => {
+  it("refuses a measurement fault under the settings", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "version-one",
+      context: "settings",
       failure: {
         kind: "measurement-tree-unparseable",
         detail: { kind: "parser-text", parser: "json", text: "Unexpected token q" },

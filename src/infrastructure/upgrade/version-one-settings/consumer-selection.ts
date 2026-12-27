@@ -2,9 +2,9 @@ import type { ModuleExtension } from "../../../application/ports/host/module-ext
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/upgrade/rule-set-files.ts";
 import type { SelectionRepository } from "../../../application/ports/upgrade/selection-repository.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeclaredEditions } from "../../../domain/rule-set/edition-types.ts";
@@ -53,8 +53,8 @@ type ResolvedClause = {
 };
 
 const failed = (
-  error: LoadFailure,
-): { readonly outcome: "failed"; readonly error: LoadFailure } => ({
+  error: UpgradeLoadFailure,
+): { readonly outcome: "failed"; readonly error: UpgradeLoadFailure } => ({
   outcome: "failed",
   error,
 });
@@ -81,7 +81,7 @@ type DefinedClause = {
 
 const disciplineOf = (
   request: Omit<ClauseRequest, "mechanism">,
-): Result<DisciplineFile, LoadFailure> => {
+): Result<DisciplineFile, UpgradeLoadFailure> => {
   const held = request.ruleSetFiles.discipline({
     ruleSetRoot: request.ruleSetRoot,
     installRoot: request.installRoot,
@@ -102,7 +102,7 @@ type JudgementRefusal = "judgement-clause-selected" | "judgement-clause-listed";
 
 const mechanicalClause = (
   request: Omit<ClauseRequest, "mechanism"> & { readonly judgementRefusal: JudgementRefusal },
-): Result<DefinedClause, LoadFailure> => {
+): Result<DefinedClause, UpgradeLoadFailure> => {
   const address = clauseAddressText({ address: request.address });
   const discipline = disciplineOf(request);
   if (discipline.outcome === "failed") {
@@ -120,7 +120,7 @@ const mechanicalClause = (
   return { outcome: "ok", value: { discipline: discipline.value, definition } };
 };
 
-const definedClause = (request: ClauseRequest): Result<DefinedClause, LoadFailure> => {
+const definedClause = (request: ClauseRequest): Result<DefinedClause, UpgradeLoadFailure> => {
   const defined = mechanicalClause({ ...request, judgementRefusal: "judgement-clause-selected" });
   if (defined.outcome === "failed") {
     return defined;
@@ -137,13 +137,13 @@ const definedClause = (request: ClauseRequest): Result<DefinedClause, LoadFailur
 
 type PieceRequest = ClauseRequest & { readonly discipline: DisciplineFile };
 
-const pieceMissing = (request: PieceRequest): LoadFailure => ({
+const pieceMissing = (request: PieceRequest): UpgradeLoadFailure => ({
   kind: "piece-missing",
   address: clauseAddressText({ address: request.address }),
   mechanism: request.mechanism,
 });
 
-const pieceOf = (request: PieceRequest): Result<LocatedPieceFile, LoadFailure> => {
+const pieceOf = (request: PieceRequest): Result<LocatedPieceFile, UpgradeLoadFailure> => {
   const held = request.ruleSetFiles.piece({
     ruleSetRoot: request.ruleSetRoot,
     installRoot: request.installRoot,
@@ -166,7 +166,7 @@ type PieceEntry = {
   readonly editions: DeclaredEditions;
 };
 
-const pieceEntry = (request: PieceRequest): Result<PieceEntry, LoadFailure> => {
+const pieceEntry = (request: PieceRequest): Result<PieceEntry, UpgradeLoadFailure> => {
   const runner = request.ruleSetFiles.runner({
     installRoot: request.installRoot,
     mechanism: request.mechanism,
@@ -235,7 +235,7 @@ const resolveClause = (request: {
   readonly ruleSets: ConsumerSelectionFile["ruleSets"];
   readonly address: ClauseAddress;
   readonly mechanism: EngineId;
-}): Result<ResolvedClause, LoadFailure> => {
+}): Result<ResolvedClause, UpgradeLoadFailure> => {
   const root = mapRuleSetToRoot({
     ...request,
     ruleSet: request.address.ruleSet,
@@ -327,8 +327,8 @@ const createUnrunEntries = (request: {
 
 const resolvedClauses = (
   request: SelectionRequest,
-): Result<readonly ResolvedClause[], LoadFailure> =>
-  createAdoptedEntries(request).reduce<Result<readonly ResolvedClause[], LoadFailure>>(
+): Result<readonly ResolvedClause[], UpgradeLoadFailure> =>
+  createAdoptedEntries(request).reduce<Result<readonly ResolvedClause[], UpgradeLoadFailure>>(
     (sofar, [address, mechanism]) =>
       appendedClause({
         sofar,
@@ -342,7 +342,7 @@ type UnrunClause = DisciplineClause & { readonly state: UnrunState };
 
 const readUnrunClause = (
   request: SelectionRequest & { readonly address: ClauseAddress; readonly state: UnrunState },
-): Result<UnrunClause, LoadFailure> => {
+): Result<UnrunClause, UpgradeLoadFailure> => {
   const root = mapRuleSetToRoot({
     ...request,
     ruleSet: request.address.ruleSet,
@@ -368,8 +368,10 @@ const readUnrunClause = (
       };
 };
 
-const unrunClauses = (request: SelectionRequest): Result<readonly UnrunClause[], LoadFailure> =>
-  createUnrunEntries(request).reduce<Result<readonly UnrunClause[], LoadFailure>>(
+const unrunClauses = (
+  request: SelectionRequest,
+): Result<readonly UnrunClause[], UpgradeLoadFailure> =>
+  createUnrunEntries(request).reduce<Result<readonly UnrunClause[], UpgradeLoadFailure>>(
     (sofar, [address, state]) =>
       appendedClause({ sofar, resolve: () => readUnrunClause({ ...request, address, state }) }),
     { outcome: "ok", value: [] },
@@ -382,9 +384,9 @@ const mapIndexToAddresses = (request: {
   request.unrun.filter((unrun) => unrun.state === request.state).map(({ clause }) => clause);
 
 const appendedClause = <Clause>(request: {
-  readonly sofar: Result<readonly Clause[], LoadFailure>;
-  readonly resolve: () => Result<Clause, LoadFailure>;
-}): Result<readonly Clause[], LoadFailure> => {
+  readonly sofar: Result<readonly Clause[], UpgradeLoadFailure>;
+  readonly resolve: () => Result<Clause, UpgradeLoadFailure>;
+}): Result<readonly Clause[], UpgradeLoadFailure> => {
   if (request.sofar.outcome === "failed") {
     return request.sofar;
   }
@@ -469,7 +471,7 @@ const createClauseSettingRefusal = (request: {
   readonly path: string;
   readonly clause: ClauseAddress;
   readonly refusal: DeclaredSettingRefusal;
-}): Result<never, LoadFailure> => {
+}): Result<never, UpgradeLoadFailure> => {
   const { clause, refusal } = request;
   return failed({
     kind: "file-malformed",
@@ -485,7 +487,7 @@ const createSettledClause = (request: {
   readonly clause: ResolvedClause;
   readonly file: ConsumerSelectionFile;
   readonly path: string;
-}): Result<ResolvedClause, LoadFailure> => {
+}): Result<ResolvedClause, UpgradeLoadFailure> => {
   const address = addressOf({ resolved: request.clause });
   const { pin, rest } = editionPinOf({
     given: createGivenClauseSettings({ file: request.file, address }),
@@ -533,8 +535,8 @@ const applyClauseSettings = (request: {
   readonly resolved: readonly ResolvedClause[];
   readonly file: ConsumerSelectionFile;
   readonly path: string;
-}): Result<readonly ResolvedClause[], LoadFailure> =>
-  request.resolved.reduce<Result<readonly ResolvedClause[], LoadFailure>>(
+}): Result<readonly ResolvedClause[], UpgradeLoadFailure> =>
+  request.resolved.reduce<Result<readonly ResolvedClause[], UpgradeLoadFailure>>(
     (sofar, clause) =>
       appendedClause({
         sofar,
@@ -543,7 +545,9 @@ const applyClauseSettings = (request: {
     { outcome: "ok", value: [] },
   );
 
-export const selectionFrom = (request: SelectionRequest): Result<SelectionReading, LoadFailure> => {
+export const selectionFrom = (
+  request: SelectionRequest,
+): Result<SelectionReading, UpgradeLoadFailure> => {
   const resolved = resolvedClauses(request);
   if (resolved.outcome === "failed") {
     return resolved;
@@ -577,7 +581,7 @@ export const createSelectionRepository = (request: {
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
   readonly filePath: string;
-  readonly selectionFile: () => Result<ConsumerSelectionFile, LoadFailure>;
+  readonly selectionFile: () => Result<ConsumerSelectionFile, UpgradeLoadFailure>;
 }): SelectionRepository => ({
   read: () => {
     const file = request.selectionFile();

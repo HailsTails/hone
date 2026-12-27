@@ -4,9 +4,9 @@ import { createRuleContent } from "../../../domain/language-layer/rule-content.t
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/records-edit.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";

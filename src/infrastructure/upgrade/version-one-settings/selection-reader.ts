@@ -1,6 +1,6 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import {
@@ -18,7 +18,7 @@ export type VersionOneSettingsText = {
 export const readSelectionFile = (request: {
   readonly fileText: FileTextPort;
   readonly path: string;
-}): Result<ConsumerSelectionFile, LoadFailure> => {
+}): Result<ConsumerSelectionFile, UpgradeLoadFailure> => {
   const document = readVersionOneJson(request);
   return document.outcome === "failed"
     ? document
@@ -28,7 +28,7 @@ export const readSelectionFile = (request: {
 export const readVersionOneSettingsText = (request: {
   readonly fileText: FileTextPort;
   readonly path: string;
-}): Result<VersionOneSettingsText, LoadFailure> => {
+}): Result<VersionOneSettingsText, UpgradeLoadFailure> => {
   const read = readVersionOneJsonText(request);
   if (read.outcome === "failed") {
     return read;

@@ -9,7 +9,7 @@ export type CommandOutcome = {
   readonly text: string;
 };
 
-const LOAD_FAILURE_CODE = 2;
+export const LOAD_FAILURE_CODE = 2;
 
 export const loadFailureOutcome = (request: { readonly failure: LoadFailure }): CommandOutcome => ({
   code: LOAD_FAILURE_CODE,

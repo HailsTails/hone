@@ -34,11 +34,11 @@ describe("loadFailureOutcome", () => {
     });
   });
 
-  it("exits 2 and names the runner failure when a runner failed", () => {
+  it("exits 2 and names the runner failure when an engine failed", () => {
     const outcome = loadFailureOutcome({
       failure: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           { kind: "runner-invalid-output", detail: { kind: "call-threw", detail: "run rejected" } },
         ],

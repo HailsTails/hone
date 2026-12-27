@@ -1,5 +1,5 @@
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { HeadRecordsRefusal } from "../../../domain/records/upgrade/head-records.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -19,7 +19,7 @@ export type RecordsOnDisk = {
 
 export type RecordsOnDiskOf = (request: {
   readonly repoRoot: AbsolutePath;
-}) => Result<RecordsOnDisk, LoadFailure>;
+}) => Result<RecordsOnDisk, UpgradeLoadFailure>;
 
 export type VersionOneRead = {
   readonly reading: VersionOneReading;
@@ -27,7 +27,7 @@ export type VersionOneRead = {
 };
 
 export type VersionOneReadFailure =
-  | { readonly kind: "version-one-unreadable"; readonly failure: LoadFailure }
+  | { readonly kind: "version-one-unreadable"; readonly failure: UpgradeLoadFailure }
   | { readonly kind: "records-refused"; readonly refusal: HeadRecordsRefusal };
 
 export type VersionOneReadOf = (request: {

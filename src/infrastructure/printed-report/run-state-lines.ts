@@ -13,12 +13,12 @@ import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { TARGET_OPTION, TYPED_CHECKS_OPTION } from "../command-line/arguments/command-line.ts";
 import { mapCheckToLine } from "./findings/finding-lines.ts";
-import { mapFoundTreeFailureToText } from "./found-tree-failure-text.ts";
 import { mapGitFaultToReasonText } from "./git-fault-text.ts";
 import { counted, quoted } from "./printed-text.ts";
 import { mapNotIncludedCauseToText } from "./projection-cause-text.ts";
 import { type ProjectCommand, projectionMissingLine } from "./projection-lines.ts";
 import { mapProgramStopToText, mapTsconfigRefusalToText } from "./types-not-read-text.ts";
+import { mapFoundTreeFailureToText } from "./upgrade/found-tree-failure-text.ts";
 
 const PASS_A_BASE = `pass ${TARGET_OPTION.name} with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
 

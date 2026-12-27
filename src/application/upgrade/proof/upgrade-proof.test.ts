@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckFinding } from "../../../domain/finding/governance.ts";
 import type {
   Check,
@@ -20,6 +19,7 @@ import {
   type ToolUpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
@@ -1411,7 +1411,10 @@ describe("upgradeProof", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const original = 'import piece0 from "./cd2.eslint-plugin.js";\n';
-    const unmapped: LoadFailure = { kind: "unexpected-error", detail: "no check draws on cd2" };
+    const unmapped: UpgradeLoadFailure = {
+      kind: "unexpected-error",
+      detail: "no check draws on cd2",
+    };
     const mapImports = vi.fn<VersionOneImportsMapping>();
     mapImports.mockResolvedValueOnce({ outcome: "failed", error: unmapped });
     const apply = vi.fn<ProofEffects["apply"]>();

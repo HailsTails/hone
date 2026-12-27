@@ -92,35 +92,6 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
   });
 });
 
-describe("createRunLoadFailure, a version 1 selection failure", () => {
-  it.each<TaggedRow>([
-    {
-      name: "mechanism-not-allowed",
-      source: { kind: "mechanism-not-allowed", address: "loop-keyword#loops", mechanism: "walker" },
-      failure: {
-        context: "version-one",
-        failure: {
-          kind: "mechanism-not-allowed",
-          address: "loop-keyword#loops",
-          mechanism: "walker",
-        },
-      },
-    },
-    {
-      name: "piece-missing",
-      source: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
-      failure: {
-        context: "version-one",
-        failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
-      },
-    },
-  ])("tags $name as version 1's", ({ source, failure }) => {
-    const tagged = createRunLoadFailure({ source });
-
-    expect(tagged).toEqual(failure);
-  });
-});
-
 describe("createRunLoadFailure, a failure of a content file", () => {
   it.each<TaggedRow>([
     {
@@ -457,40 +428,6 @@ describe("createRunLoadFailure, records that could not be read", () => {
       context: "records",
       failure: { kind: "records-documents", refusals },
     });
-  });
-});
-
-describe("createRunLoadFailure, a failure named by the version 1 settings path", () => {
-  it.each<TaggedRow>([
-    {
-      name: "the absent settings file",
-      source: { kind: "selection-absent", repo: "/work/shop" },
-      failure: { context: "settings", failure: { kind: "config-absent", repo: "/work/shop" } },
-    },
-    {
-      name: "a runner that failed",
-      source: {
-        kind: "runner-failed",
-        mechanism: "eslint",
-        failures: [
-          { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } },
-        ],
-      },
-      failure: {
-        context: "engines",
-        failure: {
-          kind: "engine-failed",
-          engine: "eslint",
-          failures: [
-            { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } },
-          ],
-        },
-      },
-    },
-  ])("hands $name to the version 1 naming", ({ source, failure }) => {
-    const tagged = createRunLoadFailure({ source });
-
-    expect(tagged).toEqual(failure);
   });
 });
 

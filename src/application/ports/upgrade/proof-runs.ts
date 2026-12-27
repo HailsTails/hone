@@ -1,4 +1,3 @@
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   CheckEngines,
   HeldCheck,
@@ -8,6 +7,7 @@ import type { Check, Symptom } from "../../../domain/language-layer/symptom-cata
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { CheckReport } from "../../../domain/report/upgrade/check-report.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ShownPathOf } from "../installation/shown-path-of.ts";
@@ -15,7 +15,7 @@ import type { EnginePassFailure } from "./engine-pass.ts";
 
 export type ProofRunFailure =
   | { readonly kind: "run-failed"; readonly detail: string }
-  | { readonly kind: "load-failed"; readonly failure: LoadFailure }
+  | { readonly kind: "load-failed"; readonly failure: UpgradeLoadFailure }
   | { readonly kind: "run-load-failed"; readonly failure: RunLoadFailure }
   | { readonly kind: "pass-failed"; readonly failure: EnginePassFailure };
 

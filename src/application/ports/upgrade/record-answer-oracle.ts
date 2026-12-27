@@ -1,4 +1,3 @@
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
@@ -11,6 +10,7 @@ import type {
   ClauseNameRefusals,
   UpgradeRefusals,
 } from "../../../domain/records/upgrade/upgrade-refusal.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
@@ -58,7 +58,7 @@ export type OracleFailure =
   | { readonly kind: "check-without-projected-rule"; readonly check: CheckAddressText }
   | { readonly kind: "version-one-settings-refused"; readonly refusals: UpgradeRefusals }
   | { readonly kind: "version-one-names-refused"; readonly refusals: ClauseNameRefusals }
-  | { readonly kind: "version-one-unloaded"; readonly failure: LoadFailure | SymptomUnheld }
+  | { readonly kind: "version-one-unloaded"; readonly failure: UpgradeLoadFailure | SymptomUnheld }
   | {
       readonly kind: "projection-not-current";
       readonly file: RepoPath;

@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   AuthorisedLocationKind,
   Check,
@@ -9,6 +8,7 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -304,7 +304,7 @@ const createEslintMeasuredBefore = (request: {
 
 describe("createUpgradeBefore", () => {
   it("reads the version one selection once, at first use, and shares the refusal across its calls", async () => {
-    const ABSENT: LoadFailure = { kind: "selection-absent", repo: REPO };
+    const ABSENT: UpgradeLoadFailure = { kind: "selection-absent", repo: REPO };
     const roots = UPGRADE_ROOTS;
     assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;

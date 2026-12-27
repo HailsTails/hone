@@ -1,11 +1,11 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import {
   type ListedEntry,
   mapListedEntriesToPaths,
 } from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";

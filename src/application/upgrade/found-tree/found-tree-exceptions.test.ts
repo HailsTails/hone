@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { PlacedEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ExceptionRepository } from "../../ports/upgrade/exception-repository.ts";
@@ -39,7 +39,7 @@ describe("createFoundTreeExceptions, the version 1 entries at the tree the upgra
   });
 
   it("carries the whole failure when the working tree's entries cannot be read", () => {
-    const failure: LoadFailure = {
+    const failure: UpgradeLoadFailure = {
       kind: "file-unreadable",
       path: "discipline-exceptions.json",
       detail: "EACCES",

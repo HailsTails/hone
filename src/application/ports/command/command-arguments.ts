@@ -1,7 +1,5 @@
-import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { AssessingRun, ForfeitureAssessment } from "../../../domain/settings/assessment.ts";
-import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { AuthoriseIntent } from "../authorising.ts";
 
 export type BaseOptions = {
@@ -48,10 +46,4 @@ export type ExplainArguments = {
   readonly repo: string;
   readonly name: string;
   readonly printed: "lines" | "json";
-};
-
-export type CheckLocations = {
-  readonly arguments: CheckArguments<ReportOutput>;
-  readonly repoRoot: AbsolutePath;
-  readonly installRoot: AbsolutePath;
 };

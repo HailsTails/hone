@@ -71,7 +71,6 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
-import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import {
   createVersionOneContent,
   listToolCheckAddresses,
@@ -80,6 +79,7 @@ import {
   type VersionOneContent,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { UpgradeLoadFailure } from "../../domain/report/upgrade/version-one-load-failure.ts";
 import { mapListedEntriesToPaths } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -107,10 +107,10 @@ export type UpgradeInput = {
   readonly measureVersionOne: MeasureVersionOneProjection;
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
-  readonly readToolCatalogue: () => Result<ToolUpgradeCatalogue, LoadFailure>;
+  readonly readToolCatalogue: () => Result<ToolUpgradeCatalogue, UpgradeLoadFailure>;
   readonly readTeamCatalogues: (
     request: TeamRuleSetsRequest,
-  ) => Result<readonly UpgradeCatalogue[], LoadFailure>;
+  ) => Result<readonly UpgradeCatalogue[], UpgradeLoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
   readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewriterOf: ImportsRewriterOf;
@@ -136,12 +136,16 @@ type Prepared = {
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const stoppedByLoad = (request: { readonly failure: LoadFailure }): Result<never, UpgradeStop> => ({
+const stoppedByLoad = (request: {
+  readonly failure: UpgradeLoadFailure;
+}): Result<never, UpgradeStop> => ({
   outcome: "failed",
   error: { stopped: "load-failed", failure: request.failure },
 });
 
-const createCheckRequest = (request: UpgradeInput): Result<VersionOneCheckInput, LoadFailure> => {
+const createCheckRequest = (
+  request: UpgradeInput,
+): Result<VersionOneCheckInput, UpgradeLoadFailure> => {
   const { command } = request;
   const { repoRoot, installRoot } = request.located;
   const { fileText, path } = command;
@@ -437,7 +441,7 @@ const createTeamLayoutPlan = async (
   if (layouts.outcome === "failed") {
     return stoppedByLoad({ failure: layouts.error });
   }
-  const importsRewrittenOf: Result<ImportsRewrittenOf, LoadFailure> = layouts.value.some(
+  const importsRewrittenOf: Result<ImportsRewrittenOf, UpgradeLoadFailure> = layouts.value.some(
     ({ clauses }) => clauses.some(({ pieces }) => pieces.length > 0),
   )
     ? await request.importsRewriterOf()

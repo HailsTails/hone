@@ -5,7 +5,6 @@ import type {
   CatalogueUnread,
 } from "../../../domain/language-layer/catalogue-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import type { VersionOneLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type {
   RuleSetLayoutFailure,
   RuleSetsFailure,
@@ -126,36 +125,6 @@ const mapEngineFailureToShown = (
   }
 };
 
-const mapVersionOneFailureToShown = (
-  request: ShownRequest & { readonly failure: VersionOneLoadFailure },
-): VersionOneLoadFailure => {
-  const { failure } = request;
-  switch (failure.kind) {
-    case "records-unsplittable":
-      return mapPathToShown({ ...request, failure });
-    case "records-in-both-layouts":
-      return {
-        ...mapPathToShown({ ...request, failure }),
-        folder: mapTargetToShown({ ...request, target: failure.folder }),
-      };
-    case "runner-failed":
-      return {
-        ...failure,
-        failures: mapRunnerFailuresToShown({ ...request, failures: failure.failures }),
-      };
-    case "duplicate-clause":
-    case "unknown-discipline":
-    case "unknown-clause":
-    case "judgement-clause-selected":
-    case "judgement-clause-listed":
-    case "runner-missing":
-    case "selection-absent":
-    case "mechanism-not-allowed":
-    case "piece-missing":
-      return failure;
-  }
-};
-
 export const mapFailureToShown = (
   request: ShownRequest & { readonly failure: LoadFailure },
 ): LoadFailure => {
@@ -185,19 +154,6 @@ export const mapFailureToShown = (
     case "engine-missing":
     case "check-missing":
       return mapEngineFailureToShown({ ...request, failure });
-    case "records-unsplittable":
-    case "records-in-both-layouts":
-    case "runner-failed":
-    case "duplicate-clause":
-    case "unknown-discipline":
-    case "unknown-clause":
-    case "judgement-clause-selected":
-    case "judgement-clause-listed":
-    case "runner-missing":
-    case "selection-absent":
-    case "mechanism-not-allowed":
-    case "piece-missing":
-      return mapVersionOneFailureToShown({ ...request, failure });
     case "arguments-invalid":
     case "install-root-unresolvable":
     case "not-ready-yet":
@@ -244,7 +200,6 @@ export const mapRunLoadFailureToShown = (
     case "command-line":
     case "projection":
     case "measurement":
-    case "version-one":
       return failure;
   }
 };

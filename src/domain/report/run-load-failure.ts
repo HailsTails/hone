@@ -11,14 +11,8 @@ import type { SettingsFileFailure } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
 import type { ProjectionFailure } from "./projection-failure.ts";
-import {
-  mapVersionOneSourceToFailure,
-  type VersionOneRunFailure,
-  type VersionOneSelectionFailure,
-} from "./upgrade/version-one-load-failure.ts";
 
 export type RunLoadFailureSource =
-  | VersionOneRunFailure
   | RuleSetsFailure
   | SettingsFileFailure
   | RepositoryFailure
@@ -41,8 +35,7 @@ export type RunLoadFailure =
   | { readonly context: "projection"; readonly failure: ProjectionFailure }
   | { readonly context: "measurement"; readonly failure: MeasurementFault }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
-  | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
-  | { readonly context: "version-one"; readonly failure: VersionOneSelectionFailure };
+  | { readonly context: "catalogue"; readonly failure: CatalogueFailure };
 
 type SourceKind = RunLoadFailureSource["kind"];
 
@@ -102,13 +95,6 @@ const createCatalogueFailure = (request: {
   failure: request.source,
 });
 
-const createVersionOneFailure = (request: {
-  readonly source: VersionOneSelectionFailure;
-}): RunLoadFailure => ({
-  context: "version-one",
-  failure: request.source,
-});
-
 const createEnginesFailure = (request: { readonly source: EngineFailure }): RunLoadFailure => ({
   context: "engines",
   failure: request.source,
@@ -116,14 +102,6 @@ const createEnginesFailure = (request: { readonly source: EngineFailure }): RunL
 
 const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "revision-without-merge-base": createChangeFailure,
-  "selection-absent": mapVersionOneSourceToFailure,
-  "unknown-discipline": mapVersionOneSourceToFailure,
-  "unknown-clause": mapVersionOneSourceToFailure,
-  "judgement-clause-selected": mapVersionOneSourceToFailure,
-  "judgement-clause-listed": mapVersionOneSourceToFailure,
-  "duplicate-clause": mapVersionOneSourceToFailure,
-  "runner-missing": mapVersionOneSourceToFailure,
-  "runner-failed": mapVersionOneSourceToFailure,
   "engine-missing": createEnginesFailure,
   "check-missing": createEnginesFailure,
   "engine-invalid": createEnginesFailure,
@@ -154,8 +132,6 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "reserved-rule-set-name": createSettingsFailure,
   "rule-set-name-collision": createSettingsFailure,
   "item-facts-in-page": createFilesFailure,
-  "mechanism-not-allowed": createVersionOneFailure,
-  "piece-missing": createVersionOneFailure,
   "git-failed": createRepositoryFailure,
   "config-root-untracked": createRepositoryFailure,
   "unexpected-error": createCommandLineFailure,

@@ -6,8 +6,8 @@ import type {
   VersionOneRead,
   VersionOneReadFailure,
 } from "../../../application/ports/upgrade/version-one-read.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { UNMEASURED_EXCEPTION_BASELINE } from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -27,7 +27,7 @@ export type VersionOneReadRequest = {
 export const readVersionOne = (
   request: VersionOneReadRequest,
 ): Result<VersionOneRead, VersionOneReadFailure> => {
-  const unreadable = (failure: LoadFailure): Result<never, VersionOneReadFailure> => ({
+  const unreadable = (failure: UpgradeLoadFailure): Result<never, VersionOneReadFailure> => ({
     outcome: "failed",
     error: { kind: "version-one-unreadable", failure },
   });

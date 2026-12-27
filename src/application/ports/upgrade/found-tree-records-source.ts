@@ -1,6 +1,6 @@
 import type { RecordsAtRevision } from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RecordsFolderRequest, RecordsSourceOf } from "../records/records-source-of.ts";
 import type { RecordsSource } from "../records/records-source.ts";
