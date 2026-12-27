@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/upgrade/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import SHIPPED_NAMES from "./version-one-names.json" with { type: "json" };
 import {
   mapClauseToNamedChecks,
@@ -14,7 +14,7 @@ import {
   mapDocumentToVersionOneNames,
 } from "./version-one-names.ts";
 
-const PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
+const PATH = "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json";
 
 const createHoldingFileText = (request: { readonly text: string }): FileTextPort => ({
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.text }),
@@ -27,7 +27,8 @@ describe("VERSION_ONE_NAMES_SEGMENTS", () => {
     expect(VERSION_ONE_NAMES_SEGMENTS).toEqual([
       "src",
       "infrastructure",
-      "disciplines-file",
+      "upgrade",
+      "version-one-names",
       "version-one-names.json",
     ]);
   });

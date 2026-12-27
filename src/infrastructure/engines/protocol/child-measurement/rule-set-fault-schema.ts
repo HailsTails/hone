@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import type { RuleSetFault } from "../../../../domain/rule-set/rule-set-fault.ts";
-import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { clauseIdSchema, ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
+import { clauseAddressObjectSchema } from "../../../upgrade/discipline-exceptions-folder/clause-address.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { sourceCaseFaultSchema } from "./source-case-fault-schema.ts";

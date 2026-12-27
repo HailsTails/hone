@@ -10,15 +10,15 @@ import {
 } from "../../../domain/settings/clause-settings/given-settings.ts";
 import type { JsonSettingValues } from "../../../domain/settings/clause-settings/json-setting-values.ts";
 import type { ClauseSettings } from "../../../domain/settings/upgrade/clause-settings.ts";
-import {
-  clauseAddressSchema,
-  clauseAddressTextSchema,
-} from "../../discipline-exceptions-folder/clause-address.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
 import { settingValuesSchema } from "../../hone-config-file/check-settings-wire.ts";
+import {
+  clauseAddressSchema,
+  clauseAddressTextSchema,
+} from "../discipline-exceptions-folder/clause-address.ts";
 
 export const clauseSettingsSchema = z
   .record(clauseAddressTextSchema, settingValuesSchema)

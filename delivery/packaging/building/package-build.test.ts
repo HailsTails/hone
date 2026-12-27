@@ -5,11 +5,11 @@ import { mapTextToCheckNames } from "../../../src/domain/language-layer/check-ad
 import { createAbsoluteRoot } from "../../../src/domain/repository/absolute-path.ts";
 import { createMemberClauseIndex } from "../../../src/domain/rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../../src/domain/rule-set/upgrade/create-clause-address.ts";
+import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type {
   NamedClause,
   VersionOneNames,
-} from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
-import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
+} from "../../../src/infrastructure/upgrade/version-one-names/version-one-names.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { DeclarationPort } from "../type-declarations/package-declarations.ts";
 import type { BundlerPort } from "./esbuild-bundler-port.ts";

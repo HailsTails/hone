@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { sortInTextOrder, mapPathToRecordsFileStanding } from "./exception-layout-files.ts";
 
 describe("sortInTextOrder", () => {

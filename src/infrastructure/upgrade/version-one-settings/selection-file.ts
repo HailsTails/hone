@@ -26,17 +26,12 @@ import type {
 } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
-import {
-  clauseAddressSchema,
-  clauseAddressTextSchema,
-} from "../../discipline-exceptions-folder/clause-address.ts";
 import { eslintConfigLookupSchema } from "../../engines/eslint/eslint-config-lookup.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
 import { checkEditionsSchema } from "../../hone-config-file/check-editions.ts";
-import { fileExceptionWhyChainsSchema } from "../../hone-config-file/file-exception-why-chains.ts";
 import {
   declaredRuleSetNamesSchema,
   ruleSetNameSchema,
@@ -47,9 +42,14 @@ import {
   ruleSetLocationTextSchema,
 } from "../../hone-config-file/rule-set-location.ts";
 import { literalRepoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import {
+  clauseAddressSchema,
+  clauseAddressTextSchema,
+} from "../discipline-exceptions-folder/clause-address.ts";
 import { versionOneEngineIdSchema } from "../version-one-rule-sets/version-one-engine-id.ts";
 import { assessmentSchema, DEFAULT_ASSESSMENT, mapConcernToFault } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
+import { fileExceptionWhyChainsSchema } from "./file-exception-why-chains.ts";
 
 const CLAUSE_ADDRESS_RULE_SET_SEPARATOR = "/";
 

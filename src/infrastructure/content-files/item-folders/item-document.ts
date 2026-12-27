@@ -10,7 +10,7 @@ import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { FormatsOfToday } from "../../disciplines-file/version-one-names.ts";
+import type { FormatsOfToday } from "../../upgrade/version-one-names/version-one-names.ts";
 import {
   type CatalogueFile,
   recordKindNameSchema,

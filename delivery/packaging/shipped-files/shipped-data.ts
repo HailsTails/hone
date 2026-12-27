@@ -5,7 +5,7 @@ import {
 
 const SHIPPED_DATA: readonly RegExp[] = [
   /^rules\/[^/]+\/discipline\.json$/,
-  /^src\/infrastructure\/disciplines-file\/version-one-names\.json$/,
+  /^src\/infrastructure\/upgrade\/version-one-names\/version-one-names\.json$/,
   /^rules\/.+\.md$/,
   /^methods\/.+\.md$/,
   /^src\/infrastructure\/engines\/(?:walker|eslint)\/[^/]+\/[^/]+\/[^/]+\.examples\.json$/,

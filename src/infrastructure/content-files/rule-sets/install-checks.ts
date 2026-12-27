@@ -14,7 +14,7 @@ import { readClauseEntry } from "../../../domain/rule-set/upgrade/clause-address
 import {
   readVersionOneNames,
   VERSION_ONE_NAMES_SEGMENTS,
-} from "../../disciplines-file/version-one-names.ts";
+} from "../../upgrade/version-one-names/version-one-names.ts";
 
 const compareAddresses = (left: AddressedCheck, right: AddressedCheck): number =>
   compareCodeUnits({

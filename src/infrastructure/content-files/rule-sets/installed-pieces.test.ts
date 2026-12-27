@@ -608,7 +608,8 @@ describe("readInstalledNames", () => {
     assert(consoleCalls.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const namesPath = "/install/src/infrastructure/disciplines-file/version-one-names.json";
+    const namesPath =
+      "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json";
     const path = { join: vi.fn<PathPort["join"]>().mockReturnValueOnce(namesPath) };
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),

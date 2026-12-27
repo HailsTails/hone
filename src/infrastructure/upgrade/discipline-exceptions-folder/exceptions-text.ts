@@ -1,4 +1,4 @@
-import type { StructuralExceptionEntry } from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { StructuralExceptionEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 
 const INDENT_SPACES = 2;
 

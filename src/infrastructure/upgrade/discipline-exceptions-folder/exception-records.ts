@@ -1,18 +1,18 @@
 import { z } from "zod";
 
-import type { ExceptionEntryParser } from "../../application/ports/upgrade/exception-entries.ts";
-import { mapTextToPattern } from "../../domain/pattern-text.ts";
-import type { RecordFault } from "../../domain/records/hone-records/hone-record.ts";
+import type { ExceptionEntryParser } from "../../../application/ports/upgrade/exception-entries.ts";
+import { mapTextToPattern } from "../../../domain/pattern-text.ts";
+import type { RecordFault } from "../../../domain/records/hone-records/hone-record.ts";
 import {
   type ExceptionBaseline,
   type MeasuredBaseline,
   judgedAtBase,
-} from "../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
 import type {
   ImportEvidence,
   PlacedEntry,
   StructuralExceptionEntry,
-} from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type {
   AuthorisedLocationEntry,
   ChainJudgement,
@@ -21,33 +21,33 @@ import type {
   FileCarveOutEntry,
   InvalidRecord,
   RecordPlace,
-} from "../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   ImportedKind,
   ImportRefusal,
-} from "../../domain/records/upgrade/discipline-exceptions/import-refusal.ts";
-import type { RecordedWhyChain } from "../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
-import type { FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
-import { basePathOf } from "../../domain/repository/renamed-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../domain/result.ts";
-import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
-import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/import-refusal.ts";
+import type { RecordedWhyChain } from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
+import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
+import { basePathOf } from "../../../domain/repository/renamed-path.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
   createMemberClauseIndex,
   readClauseEntry,
   compareClauseAddresses,
-} from "../../domain/rule-set/upgrade/clause-address.ts";
-import type { FileExceptionWhyChains } from "../../domain/settings/upgrade/selection/file-exception-why-chains.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
+import type { FileExceptionWhyChains } from "../../../domain/settings/upgrade/selection/file-exception-why-chains.ts";
 import type {
   SelectedClause,
   Selection,
-} from "../../domain/settings/upgrade/selection/selection.ts";
-import { readDocumentFields } from "../content-files/document-fields.ts";
-import { mapTextToJson } from "../content-files/parsed-json.ts";
-import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
-import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
+} from "../../../domain/settings/upgrade/selection/selection.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
+import type { Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import { readLegacyWhyChain, readVersionOneWhyChain } from "./version-one-why-chain.ts";
 

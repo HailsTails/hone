@@ -1,19 +1,19 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
-import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
+import type { ProofRunSources } from "../../../application/ports/upgrade/proof-runs.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import {
   createCheckEngines,
   createRuleContent,
   type HeldCheck,
-} from "../../domain/language-layer/rule-content.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
-import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { RunReport } from "../../domain/report/run-report.ts";
-import type { CheckReport } from "../../domain/report/upgrade/check-report.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
+} from "../../../domain/language-layer/rule-content.ts";
+import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { createFindingCounts } from "../../../domain/records/answering/finding-counts.ts";
+import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
+import type { RunReport } from "../../../domain/report/run-report.ts";
+import type { CheckReport } from "../../../domain/report/upgrade/check-report.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { createProofRuns } from "./proof-runs.ts";
 
 const AFTER: RunReport = {

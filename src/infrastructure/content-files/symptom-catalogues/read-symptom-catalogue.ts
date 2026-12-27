@@ -11,8 +11,8 @@ import type {
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
-import { readRuleSetVersionOneNames } from "../../disciplines-file/version-one-names.ts";
 import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
+import { readRuleSetVersionOneNames } from "../../upgrade/version-one-names/version-one-names.ts";
 import { createItemRoot } from "../item-folders/item-root.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
 import { readCheckForms, readPieceSights } from "../rule-sets/installed-pieces.ts";

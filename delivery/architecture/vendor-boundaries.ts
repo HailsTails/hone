@@ -63,10 +63,10 @@ const OXLINT_NAMING_PLUGIN =
   /^src\/infrastructure\/engines\/oxlint\/name-off-its-casing\/naming-convention\/naming-plugin\.ts$/;
 
 const PROBE_AUDIT_PIECE =
-  /^src\/infrastructure\/content-files\/rule-sets\/probe-rule-set\/mechanisms\/audit\//;
+  /^src\/infrastructure\/upgrade\/version-one-rule-sets\/probe-rule-set\/mechanisms\/audit\//;
 
 const PROBE_ESLINT_PIECE =
-  /^src\/infrastructure\/content-files\/rule-sets\/probe-rule-set\/mechanisms\/eslint\//;
+  /^src\/infrastructure\/upgrade\/version-one-rule-sets\/probe-rule-set\/mechanisms\/eslint\//;
 
 export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
   {
@@ -76,7 +76,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       TEST_FILE,
       /^src\/(?:walker|eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing)\.ts$/,
       MECHANISM,
-      /^src\/infrastructure\/content-files\/rule-sets\/(?:probe|team)-rule-set\//,
+      /^src\/infrastructure\/upgrade\/version-one-rule-sets\/(?:probe|team)-rule-set\//,
     ],
     allowed: [
       {

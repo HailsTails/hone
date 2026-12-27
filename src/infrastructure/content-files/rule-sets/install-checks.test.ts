@@ -10,7 +10,7 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/instal
 
 const INSTALL_ROOT = "/install";
 
-const NAMES_PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
+const NAMES_PATH = "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json";
 
 const NAMES_TEXT = `{
   "version": 1,

@@ -37,7 +37,7 @@ describe("what this repository's pieces import", () => {
     const findings = mapImportsToPieceFindings({
       path,
       installRoot: ".",
-      ruleSetRoots: [".", "src/infrastructure/content-files/rule-sets/probe-rule-set"],
+      ruleSetRoots: [".", "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set"],
       files: files.value,
       typePackageTexts: {
         "src/infrastructure/engines/eslint/runner/piece-type-packages.json": eslintPackages.value,
@@ -58,8 +58,8 @@ describe("what this repository's pieces import", () => {
             check: "class-keyword",
           },
           {
-            file: "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
-            ruleSetRoot: "src/infrastructure/content-files/rule-sets/probe-rule-set",
+            file: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
+            ruleSetRoot: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set",
             mechanism: "walker",
             discipline: "PD-1",
           },

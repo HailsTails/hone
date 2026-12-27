@@ -16,7 +16,10 @@ import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { readClauseEntries } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { NamedClause, VersionOneNames } from "../../disciplines-file/version-one-names.ts";
+import type {
+  NamedClause,
+  VersionOneNames,
+} from "../../upgrade/version-one-names/version-one-names.ts";
 import {
   installedNamesPathOf,
   readInstalledClausePieces,

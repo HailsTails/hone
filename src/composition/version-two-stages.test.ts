@@ -324,7 +324,7 @@ const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
     outcome: "failed",
     error: {
       kind: "unreadable",
-      path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+      path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
       detail: "ENOENT",
     },
   }),

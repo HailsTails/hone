@@ -68,7 +68,7 @@ import {
   clauseAddressText,
   compareClauseAddresses,
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import { clauseAddressSchema } from "../../upgrade/discipline-exceptions-folder/clause-address.ts";
 import { createReadTextSchema } from "../text-form-schema.ts";
 
 export const SUPPORTED_VERSION = 1;

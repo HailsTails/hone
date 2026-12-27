@@ -96,7 +96,7 @@ describe("readToolCatalogue", () => {
       outcome: "failed",
       error: {
         kind: "file-unreadable",
-        path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+        path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
         detail: "EACCES",
       },
     });
@@ -119,7 +119,7 @@ describe("readToolCatalogue", () => {
             reason: "unreadable",
             failure: {
               kind: "file-unreadable",
-              path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+              path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
               detail: "EACCES",
             },
           },

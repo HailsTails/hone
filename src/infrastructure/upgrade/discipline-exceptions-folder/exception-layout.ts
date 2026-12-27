@@ -1,33 +1,33 @@
 import type {
   DirectoryEntry,
   DirectoryPort,
-} from "../../application/ports/file-system/directory-port.ts";
-import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { PathPort } from "../../application/ports/host/path-port.ts";
+} from "../../../application/ports/file-system/directory-port.ts";
+import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type {
   ExceptionRepository,
   ExceptionRepositoryOf,
   RecordsSplit,
-} from "../../application/ports/upgrade/exception-repository.ts";
-import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
+} from "../../../application/ports/upgrade/exception-repository.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   ExceptionKind,
   PlacedEntry,
   StructuralExceptionEntry,
-} from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
-import type { RecordPlace } from "../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { RecordPlace } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   ExceptionsFileFault,
   RecordsSplitFault,
-} from "../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../domain/result.ts";
-import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
-import { absolutePathSchema } from "../content-files/absolute-path.ts";
-import { readVersionOneJson } from "../content-files/rule-sets/rule-set-documents.ts";
-import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
+import { absolutePathSchema } from "../../content-files/absolute-path.ts";
+import { readVersionOneJson } from "../../content-files/rule-sets/rule-set-documents.ts";
+import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import { sortInTextOrder, RECORDS_FILE_EXTENSION } from "./exception-layout-files.ts";
 import {

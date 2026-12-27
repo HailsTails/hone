@@ -18,7 +18,7 @@ import type { CatalogueFile } from "../../content-files/symptom-catalogues/sympt
 import {
   readRuleSetVersionOneNames,
   type VersionOneNames,
-} from "../../disciplines-file/version-one-names.ts";
+} from "../version-one-names/version-one-names.ts";
 
 type SightEntry = CatalogueFile["clauses"][number];
 

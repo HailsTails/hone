@@ -1,19 +1,19 @@
 import { z } from "zod";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { AnchorKind } from "../../domain/finding/anchor.ts";
-import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { AnchorKind } from "../../../domain/finding/anchor.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import {
   type AddressedCheck,
   CHECK_ADDRESS_SEPARATOR,
   mapCheckToAddressText,
   mapTextToCheckNames,
   type CheckNames,
-} from "../../domain/language-layer/check-address-text.ts";
-import type { Result } from "../../domain/result.ts";
-import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
-import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
+} from "../../../domain/language-layer/check-address-text.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
   clauseAddressOf,
@@ -22,25 +22,26 @@ import {
   readClauseEntries,
   readClauseEntry,
   compareClauseAddresses,
-} from "../../domain/rule-set/upgrade/clause-address.ts";
-import type { VersionOneNamesFault } from "../../domain/rule-set/upgrade/version-one-names-fault.ts";
-import { RULE_SET_NAMES_SEGMENTS } from "../../domain/rule-set/upgrade/version-one-names-location.ts";
-import { readDocumentFields } from "../content-files/document-fields.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
+import type { VersionOneNamesFault } from "../../../domain/rule-set/upgrade/version-one-names-fault.ts";
+import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/upgrade/version-one-names-location.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import {
   anchorKindSchema,
   readVersionOneJson,
-} from "../content-files/rule-sets/rule-set-documents.ts";
+} from "../../content-files/rule-sets/rule-set-documents.ts";
 import {
   type CatalogueFile,
   recordKindNameSchema,
   recordKindWireSchema,
   sightWireSchema,
-} from "../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+} from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 
 export const VERSION_ONE_NAMES_SEGMENTS: readonly string[] = [
   "src",
   "infrastructure",
-  "disciplines-file",
+  "upgrade",
+  "version-one-names",
   "version-one-names.json",
 ];
 

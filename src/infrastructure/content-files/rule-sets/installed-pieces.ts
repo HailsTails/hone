@@ -12,14 +12,14 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { readNamedPiece, type NamedPiece } from "../../engines/named-piece.ts";
 import {
   locateVersionOneNames,
   mapClauseToNamedChecks,
   readVersionOneNames,
   VERSION_ONE_NAMES_SEGMENTS,
   type VersionOneNames,
-} from "../../disciplines-file/version-one-names.ts";
-import { readNamedPiece, type NamedPiece } from "../../engines/named-piece.ts";
+} from "../../upgrade/version-one-names/version-one-names.ts";
 import type { CatalogueFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 
 type InstallFiles = {

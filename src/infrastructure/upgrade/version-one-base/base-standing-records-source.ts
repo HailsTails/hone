@@ -21,9 +21,9 @@ import {
   createClauseIndex,
   createMemberClauseIndex,
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { clauseAddressSchema } from "../discipline-exceptions-folder/clause-address.ts";
 import { type TeamRuleSet, findUsedTeamRuleSets } from "../team-layout/version-one-team-layout.ts";
 import { readVersionOneClauses } from "../version-one-clauses/read-version-one-clauses.ts";
 import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
