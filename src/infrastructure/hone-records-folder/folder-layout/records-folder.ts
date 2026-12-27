@@ -2,8 +2,8 @@ import type { DirectoryEntry } from "../../../application/ports/file-system/dire
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
+import type { WrittenRecordsDocument } from "../../../application/ports/records/written-records.ts";
 import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
-import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import {
   createRecordsPathBeneath,

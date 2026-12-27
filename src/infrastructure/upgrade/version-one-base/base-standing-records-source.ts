@@ -2,8 +2,11 @@ import type {
   RecordsFolderRequest,
   RecordsSourceOf,
 } from "../../../application/ports/records/records-source-of.ts";
+import type {
+  CarriedEntry,
+  RecordsAtRevision,
+} from "../../../application/ports/records/written-records.ts";
 import type { CreateExceptionBaseReader } from "../../../application/ports/upgrade/exception-repository.ts";
-import type { RecordsAtRevision } from "../../../domain/records/hone-records/hone-record.ts";
 import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
@@ -23,6 +26,7 @@ import {
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { RECORDS_FORMAT } from "../../hone-records-folder/writing/records-text.ts";
 import { clauseAddressSchema } from "../discipline-exceptions-folder/clause-address.ts";
 import { type TeamRuleSet, findUsedTeamRuleSets } from "../team-layout/version-one-team-layout.ts";
 import { readVersionOneClauses } from "../version-one-clauses/read-version-one-clauses.ts";
@@ -30,16 +34,15 @@ import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
 import {
   type BaseEntry,
   type VersionOneEntries,
-  type VersionOneEntry,
   createVersionOneEntries,
 } from "./version-one-entries.ts";
 
-type LocationInput = Extract<RecordInput, { readonly kind: "authorised-location" }>;
+type LocationInput = Extract<RecordInput<CarriedEntry>, { readonly kind: "authorised-location" }>;
 
 type LocationEntry =
   | { readonly location: "none" }
   | { readonly location: "input"; readonly input: LocationInput }
-  | { readonly location: "unreadable"; readonly entry: VersionOneEntry };
+  | { readonly location: "unreadable"; readonly entry: CarriedEntry };
 
 const createLocationEntry = (request: { readonly base: BaseEntry }): LocationEntry => {
   const { entry, carried } = request.base;
@@ -145,17 +148,24 @@ export const createBaseStandingDocuments = <Failure>(request: {
     inputs.length === 0 && carveOuts.length === 0
       ? NO_VERSION_ONE
       : readVersionOne({ folder: request.folder, selection: selection.value });
+  const upgraded = createBaseStandingRecords({
+    recordsFolder: request.recordsFolder,
+    heldAtBase: base.value.documents.map(({ file }) => file),
+    selection: selection.value,
+    inputs,
+    unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
+    carveOuts,
+    versionOne,
+  });
   return {
     outcome: "ok",
-    value: createBaseStandingRecords({
-      recordsFolder: request.recordsFolder,
-      base: base.value,
-      selection: selection.value,
-      inputs,
-      unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
-      carveOuts,
-      versionOne,
-    }),
+    value: {
+      documents: [
+        ...base.value.documents,
+        ...upgraded.documents.map((document) => RECORDS_FORMAT.mapUpgradedToWritten({ document })),
+      ],
+      unmapped: [...base.value.unmapped, ...upgraded.unmapped],
+    },
   };
 };
 

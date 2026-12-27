@@ -8,6 +8,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { CarriedEntry } from "../../ports/records/written-records.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
 import { recordInputsOf } from "./record-inputs.ts";
 
@@ -76,7 +77,7 @@ const createCarveOutFixtures = (request: {
     reason: "legacy loop",
   };
 
-  const carveOutHead: HeadRecord = {
+  const carveOutHead: HeadRecord<CarriedEntry> = {
     kind: "file-carve-out",
     record: carveOut,
     entry: {
@@ -102,7 +103,7 @@ const createAuthorisedFixtures = (request: {
     reason: "kept",
   };
 
-  const authorisedHead: HeadRecord = {
+  const authorisedHead: HeadRecord<CarriedEntry> = {
     kind: "authorised-location",
     record: authorised,
     entry: { kind: "authorised-location", clause: "CD-15#loops", file: "src/b.ts", reason: "kept" },
@@ -179,7 +180,7 @@ describe("recordInputsOf", () => {
   it("passes a clause-wide carve-out through as it was read", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const clauseWideHead: HeadRecord = {
+    const clauseWideHead: HeadRecord<CarriedEntry> = {
       kind: "clause-wide-carve-out",
       record: {
         kind: "clause-wide-carve-out",
@@ -212,7 +213,7 @@ describe("recordInputsOf", () => {
     });
     const { carveOut, carveOutHead } = carveOutFixtures;
     const { authorised, authorisedHead } = authorisedFixtures;
-    const clauseWideHead: HeadRecord = {
+    const clauseWideHead: HeadRecord<CarriedEntry> = {
       kind: "clause-wide-carve-out",
       record: {
         kind: "clause-wide-carve-out",

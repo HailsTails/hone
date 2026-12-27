@@ -6,7 +6,7 @@ import type {
   RecordsStore,
   RecordsUnwritable,
 } from "../../../application/ports/records/records-store.ts";
-import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../application/ports/records/written-records.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";

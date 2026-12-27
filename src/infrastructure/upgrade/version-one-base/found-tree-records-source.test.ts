@@ -5,6 +5,7 @@ import type {
   HeldRecords,
   RecordsSource,
 } from "../../../application/ports/records/records-source.ts";
+import type { WrittenRecordsDocument } from "../../../application/ports/records/written-records.ts";
 import type { FoundTreeExceptions } from "../../../application/ports/upgrade/exception-repository.ts";
 import type { FoundTreeRecordsSource } from "../../../application/ports/upgrade/found-tree-records-source.ts";
 import type { FoundTreeTextPort } from "../../../application/ports/upgrade/found-tree-text.ts";
@@ -21,7 +22,6 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import type { StructuralExceptionEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";

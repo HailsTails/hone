@@ -10,8 +10,6 @@ import type {
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
   PlacedRecord,
-  RecordsAtBase,
-  WrittenRecordsDocument,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/records-edit.ts";
@@ -21,6 +19,7 @@ import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { HeldRecords, RecordsSource } from "../ports/records/records-source.ts";
+import type { RecordsAtBase, WrittenRecordsDocument } from "../ports/records/written-records.ts";
 import {
   createRecordsAtBase,
   readHoneRecords,

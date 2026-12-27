@@ -21,6 +21,7 @@ import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-addre
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type { RecordsFormat } from "../../ports/records/records-format.ts";
+import type { CarriedEntry } from "../../ports/records/written-records.ts";
 import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
@@ -40,11 +41,11 @@ export type PlannedProjection = {
 
 export type ProjectionFilesOf = (request: {
   readonly settings: VersionTwoSettingsFile;
-  readonly documents: readonly MappedRecordsDocument[];
+  readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
 }) => Promise<Result<PlannedProjection, ProjectionFailure>>;
 
 export type UpgradePlan = {
-  readonly inputs: readonly RecordInput[];
+  readonly inputs: readonly RecordInput<CarriedEntry>[];
   readonly lines: readonly RecordLine[];
   readonly files: readonly PlannedRepoFile[];
   readonly projected: readonly PlannedRepoFile[];
@@ -66,14 +67,14 @@ export type UpgradePlanRequest = {
 type MappedVersionTwo = {
   readonly settings: VersionTwoSettingsFile;
   readonly drops: readonly UpgradeDrop[];
-  readonly records: MappedRecords;
+  readonly records: MappedRecords<CarriedEntry>;
 };
 
 const mapInputsToVersionTwo = (request: {
   readonly recordsFolder: RepoPath;
   readonly selection: ConsumerSelectionFile;
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
-  readonly inputs: readonly RecordInput[];
+  readonly inputs: readonly RecordInput<CarriedEntry>[];
 }): Result<MappedVersionTwo, PlanRefusal> => {
   const selection = mapSelectionToCheckSettings({
     selection: request.selection,
@@ -109,13 +110,13 @@ const mapInputsToVersionTwo = (request: {
 };
 
 const recordFilesOf = (request: {
-  readonly documents: readonly MappedRecordsDocument[];
+  readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
   readonly recordsFormat: RecordsFormat;
 }): readonly PlannedRepoFile[] =>
-  request.documents.map(({ file, version, records }) => ({
-    file,
-    text: request.recordsFormat.mapDocumentToText({ document: { version, records } }),
-  }));
+  request.documents.map((document) => {
+    const { file, document: written } = request.recordsFormat.mapUpgradedToWritten({ document });
+    return { file, text: request.recordsFormat.mapDocumentToText({ document: written }) };
+  });
 
 export const createUpgradePlan = async (
   request: UpgradePlanRequest,

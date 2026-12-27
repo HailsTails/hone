@@ -5,6 +5,7 @@ import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { HeldRecords } from "../application/ports/records/records-source.ts";
 import type { RecordsStore, RecordsStoreOf } from "../application/ports/records/records-store.ts";
+import type { WrittenRecordsEdit } from "../application/ports/records/written-records.ts";
 import type { SettingsListEditor } from "../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -24,10 +25,7 @@ import type {
   RecordPlace,
   RecordsReading,
 } from "../domain/records/hone-records/hone-record.ts";
-import type {
-  RecordsDocument,
-  WrittenRecordsEdit,
-} from "../domain/records/hone-records/records-edit.ts";
+import type { RecordsDocument } from "../domain/records/hone-records/records-edit.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";

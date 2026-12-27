@@ -6,6 +6,7 @@ import { RECORDS_VERSION } from "../../domain/records/hone-records/records-layou
 import type { TextForm } from "../../domain/report/field-refused.ts";
 import { catalogueNameSchema } from "../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createReadTextSchema } from "../content-files/text-form-schema.ts";
+import type { DeepReadonly } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "./repo-path.ts";
 import { whyChainDraftSchema } from "./why-chain.ts";
 
@@ -81,6 +82,11 @@ export const carriedAuthorisedLocationWireSchema = z.strictObject({
   outsideParty: outsidePartySchema.exactOptional(),
   carried: carriedEntrySchema,
 });
+
+export type WrittenUpgradedRecord = DeepReadonly<
+  | Omit<z.input<typeof debtWireSchema>, "findings" | "held">
+  | z.input<typeof carriedAuthorisedLocationWireSchema>
+>;
 
 export const deviationWireSchema = z.strictObject({
   recipe: catalogueNameSchema,

@@ -9,7 +9,6 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import { clauseAddressText } from "../../rule-set/upgrade/clause-address.ts";
-import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
 import { createNamedRecordsFile } from "../hone-records/records-layout.ts";
 import { type FiledRecordsDocument, createRecordsDocuments } from "../records-documents.ts";
@@ -17,8 +16,6 @@ import { mapClauseToChecks } from "./clause-checks.ts";
 import type { ExceptionRecord } from "./discipline-exceptions/exception-record.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 import type { HeldVersionOneContent } from "./version-one-clauses.ts";
-
-export type CarriedEntry = { readonly [key: string]: ReadonlyJsonValue };
 
 export type CarveOutAnswer =
   | { readonly credit: "findings" | "suppression-only"; readonly checks: readonly CheckAddress[] }
@@ -33,45 +30,46 @@ type RecordOf<Kind extends ExceptionRecord["kind"]> = Extract<
   { readonly kind: Kind }
 >;
 
-export type RecordInput =
+export type RecordInput<Carried> =
   | {
       readonly kind: "file-carve-out";
       readonly record: RecordOf<"file-carve-out">;
-      readonly entry: CarriedEntry;
+      readonly entry: Carried;
       readonly answer: CarveOutAnswer;
     }
   | {
       readonly kind: "authorised-location";
       readonly record: Pick<RecordOf<"authorised-location">, "clause" | "file">;
-      readonly entry: CarriedEntry;
+      readonly entry: Carried;
       readonly answer: LocationAnswer;
     }
   | { readonly kind: "clause-wide-carve-out"; readonly record: RecordOf<"clause-wide-carve-out"> };
 
 export type AuthorisedClauseCheck = HeldCheck<"correctUses">;
 
-export type RecordsMappingRequest = {
+export type RecordsMappingRequest<Carried> = {
   readonly recordsFolder: RepoPath;
-  readonly inputs: readonly RecordInput[];
+  readonly inputs: readonly RecordInput<Carried>[];
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly confinedOutsideDependencies: readonly string[];
 };
 
-export type WrittenRecord =
+export type UpgradedRecord<Carried> =
   | {
+      readonly kind: "stated-debt";
       readonly answers: string;
-      readonly file: string;
+      readonly file: RepoPath;
       readonly note?: string;
-      readonly carried?: CarriedEntry;
     }
   | {
+      readonly kind: "carried";
       readonly answers: string;
-      readonly file: string;
+      readonly file: RepoPath;
       readonly outsideParty?: string;
-      readonly carried: CarriedEntry;
+      readonly carried: Carried;
     };
 
-export type MappedRecordsDocument = FiledRecordsDocument<WrittenRecord>;
+export type MappedRecordsDocument<Carried> = FiledRecordsDocument<UpgradedRecord<Carried>>;
 
 export type PlacedRecordLine = {
   readonly recordKind: Exclude<ExceptionRecord["kind"], "clause-wide-carve-out">;
@@ -100,8 +98,8 @@ export type NotCarriedLine = {
 
 export type RecordLine = PlacedRecordLine | NotCarriedLine | DebtByFileLine;
 
-export type MappedRecords = {
-  readonly documents: readonly MappedRecordsDocument[];
+export type MappedRecords<Carried> = {
+  readonly documents: readonly MappedRecordsDocument<Carried>[];
   readonly lines: readonly RecordLine[];
 };
 
@@ -114,19 +112,21 @@ const NEW_KIND_OF_FOLDER: Readonly<Record<MappedFolderKind, PlacedRecordLine["ne
   "authorised-locations": "authorised-location",
 };
 
-type PlacedRecord = {
+type PlacedRecord<Carried> = {
   readonly file: RepoPath;
-  readonly record: WrittenRecord;
+  readonly record: UpgradedRecord<Carried>;
   readonly line: PlacedRecordLine;
 };
 
-type InputOutcome = {
-  readonly placed: readonly PlacedRecord[];
+type InputOutcome<Carried> = {
+  readonly placed: readonly PlacedRecord<Carried>[];
   readonly unplaced: readonly Exclude<RecordLine, PlacedRecordLine>[];
   readonly refusals: readonly UpgradeRefusal[];
 };
 
-const refusedWith = (request: { readonly refusal: UpgradeRefusal }): InputOutcome => ({
+const refusedWith = <Carried>(request: {
+  readonly refusal: UpgradeRefusal;
+}): InputOutcome<Carried> => ({
   placed: [],
   unplaced: [],
   refusals: [request.refusal],
@@ -142,31 +142,39 @@ const listUniqueChecks = <Each extends CheckAddress>(request: {
       ) === index,
   );
 
-const mapRecordToParty = (request: {
-  readonly record: WrittenRecord;
-}): Pick<PlacedRecordLine, "outsideParty"> =>
-  "outsideParty" in request.record ? { outsideParty: request.record.outsideParty } : {};
+const mapRecordToLineEnd = <Carried>(request: {
+  readonly record: UpgradedRecord<Carried>;
+}): Pick<PlacedRecordLine, "outsideParty" | "holding"> => {
+  const { record } = request;
+  switch (record.kind) {
+    case "stated-debt":
+      return { holding: "stated" };
+    case "carried":
+      return record.outsideParty === undefined
+        ? { holding: "carried" }
+        : { outsideParty: record.outsideParty, holding: "carried" };
+  }
+};
 
-const createPlacedRecordLine = (request: {
+const createPlacedRecordLine = <Carried>(request: {
   readonly origin: RecordOrigin;
   readonly kind: MappedFolderKind;
   readonly check: CheckAddress;
-  readonly record: WrittenRecord;
+  readonly record: UpgradedRecord<Carried>;
 }): PlacedRecordLine => ({
   ...request.origin,
   newKind: NEW_KIND_OF_FOLDER[request.kind],
   check: mapCheckToAddress({ check: request.check }),
-  ...mapRecordToParty({ record: request.record }),
-  holding: request.record.carried === undefined ? "stated" : "carried",
+  ...mapRecordToLineEnd({ record: request.record }),
 });
 
-const createPlacedRecord = (request: {
+const createPlacedRecord = <Carried>(request: {
   readonly recordsFolder: RepoPath;
   readonly origin: RecordOrigin;
   readonly kind: MappedFolderKind;
   readonly check: CheckAddress;
-  readonly record: WrittenRecord;
-}): Result<PlacedRecord, UpgradeRefusal> => {
+  readonly record: UpgradedRecord<Carried>;
+}): Result<PlacedRecord<Carried>, UpgradeRefusal> => {
   const file = createNamedRecordsFile({
     recordsFolder: request.recordsFolder,
     ruleSet: request.check.symptom.ruleSet,
@@ -184,9 +192,9 @@ const createPlacedRecord = (request: {
       };
 };
 
-const outcomeOfPlacements = (request: {
-  readonly placements: readonly Result<PlacedRecord, UpgradeRefusal>[];
-}): InputOutcome => ({
+const outcomeOfPlacements = <Carried>(request: {
+  readonly placements: readonly Result<PlacedRecord<Carried>, UpgradeRefusal>[];
+}): InputOutcome<Carried> => ({
   placed: request.placements.flatMap((placement) =>
     placement.outcome === "ok" ? [placement.value] : [],
   ),
@@ -215,24 +223,25 @@ const holdingOf = (request: {
     ? "carried"
     : "stated";
 
-const createDebtRecord = (request: {
+const createDebtRecord = <Carried>(request: {
   readonly record: RecordOf<"file-carve-out">;
   readonly check: CheckAddress;
-  readonly entry: CarriedEntry;
-}): WrittenRecord => {
+  readonly entry: Carried;
+}): UpgradedRecord<Carried> => {
   const answers = mapCheckToAddressText({ check: request.check });
+  const { file } = request.record;
   return holdingOf({ record: request.record }) === "carried"
-    ? { answers, file: request.record.file, carried: request.entry }
-    : { answers, file: request.record.file, ...noteOf({ reason: request.record.reason }) };
+    ? { kind: "carried", answers, file, carried: request.entry }
+    : { kind: "stated-debt", answers, file, ...noteOf({ reason: request.record.reason }) };
 };
 
 const listCarriedChecks = (request: { readonly answer: CarveOutAnswer }): readonly CheckAddress[] =>
   request.answer.credit === "nothing" ? [] : request.answer.checks;
 
-const mapCarveOutToOutcome = (request: {
+const mapCarveOutToOutcome = <Carried>(request: {
   readonly recordsFolder: RepoPath;
-  readonly input: Extract<RecordInput, { readonly kind: "file-carve-out" }>;
-}): InputOutcome => {
+  readonly input: Extract<RecordInput<Carried>, { readonly kind: "file-carve-out" }>;
+}): InputOutcome<Carried> => {
   const { record, answer, entry } = request.input;
   const carried = listCarriedChecks({ answer });
   if (carried.length === 0) {
@@ -279,31 +288,32 @@ const listAnsweredChecks = (request: {
 
 const NODE_SCHEME = "node:";
 
-const createLocationRecords = (request: {
+const createLocationRecords = <Carried>(request: {
   readonly check: AuthorisedClauseCheck;
   readonly file: RepoPath;
-  readonly entry: CarriedEntry;
+  readonly entry: Carried;
   readonly confinedOutsideDependencies: readonly string[];
-}): readonly WrittenRecord[] => {
+}): readonly UpgradedRecord<Carried>[] => {
   const { check, file, entry } = request;
   const answers = mapCheckToAddressText({ check });
   const authorisation = mapSymptomToAuthorisation({ symptom: check.heldSymptom });
   return authorisation.authorised === "binds" && authorisation.specifics.includes("outside-party")
     ? [...new Set([...request.confinedOutsideDependencies, NODE_SCHEME])].map((outsideParty) => ({
+        kind: "carried",
         answers,
         file,
         outsideParty,
         carried: entry,
       }))
-    : [{ answers, file, carried: entry }];
+    : [{ kind: "carried", answers, file, carried: entry }];
 };
 
-const mapAuthorisedLocationToOutcome = (request: {
+const mapAuthorisedLocationToOutcome = <Carried>(request: {
   readonly recordsFolder: RepoPath;
-  readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
+  readonly input: Extract<RecordInput<Carried>, { readonly kind: "authorised-location" }>;
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly confinedOutsideDependencies: readonly string[];
-}): InputOutcome => {
+}): InputOutcome<Carried> => {
   const { record, entry, answer } = request.input;
   const clauseChecks = mapClauseToChecks({
     clauseChecks: request.versionOne.clauseChecks,
@@ -337,9 +347,9 @@ const mapAuthorisedLocationToOutcome = (request: {
   });
 };
 
-const mapClauseWideCarveOutToOutcome = (request: {
+const mapClauseWideCarveOutToOutcome = <Carried>(request: {
   readonly record: RecordOf<"clause-wide-carve-out">;
-}): InputOutcome => {
+}): InputOutcome<Carried> => {
   const { clause, reason, whyChain } = request.record;
   return {
     placed: [],
@@ -356,12 +366,12 @@ const mapClauseWideCarveOutToOutcome = (request: {
   };
 };
 
-const mapInputToOutcome = (request: {
+const mapInputToOutcome = <Carried>(request: {
   readonly recordsFolder: RepoPath;
-  readonly input: RecordInput;
+  readonly input: RecordInput<Carried>;
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly confinedOutsideDependencies: readonly string[];
-}): InputOutcome => {
+}): InputOutcome<Carried> => {
   const { input } = request;
   switch (input.kind) {
     case "file-carve-out":
@@ -378,9 +388,9 @@ const mapInputToOutcome = (request: {
   }
 };
 
-export const createMappedRecords = (
-  request: RecordsMappingRequest,
-): Result<MappedRecords, readonly UpgradeRefusal[]> => {
+export const createMappedRecords = <Carried>(
+  request: RecordsMappingRequest<Carried>,
+): Result<MappedRecords<Carried>, readonly UpgradeRefusal[]> => {
   const outcomes = request.inputs.map((input) =>
     mapInputToOutcome({
       recordsFolder: request.recordsFolder,
