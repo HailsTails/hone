@@ -438,7 +438,7 @@ Each rule item names its review lenses in its `lenses` fact, each a method under
 2. Pin the tree under review to a commit and review that.
 3. Run each lens on its own, one concern at a time, without seeing the other lenses' findings. Follow the lens file: load the rule items that name it, inspect the change as it says, and report findings in its output shape, citing the clause address. A lens covers mechanical rules too, beyond what their checks flag.
 4. Run [defended-on-intent](methods/lenses/defended-on-intent.md) last, over the rule text and the other lenses' findings, to catch changes that meet a rule's letter but defeat its intent.
-5. Fix each finding. A deliberate departure from a judgement rule is recorded where the review decision is kept, with a `whyChain` in the same shape as step 7.
+5. Fix each finding. A deliberate departure from a judgement rule stays outside Hone, with the review decision that made it and a `whyChain` in the same shape as step 7. No Hone record holds it, so the next lens run reports it again.
 
 To use an agent, give it the lens file, the rule items that name it, the change and the pinned commit, and ask it to follow the lens exactly. A single reviewer covering every concern at once misses what separate lenses catch.
 
