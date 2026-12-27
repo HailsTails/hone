@@ -134,16 +134,6 @@ export const commandOf =
     });
   };
 
-export const createStartUpFailedCommand =
-  (request: { readonly failure: LoadFailure }): ToolEntry =>
-  (command) => {
-    printOutcome({
-      process: command.process,
-      outcome: loadFailureOutcome({ failure: request.failure }),
-    });
-    return Promise.resolve();
-  };
-
 const thrownMessage = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 

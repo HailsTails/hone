@@ -7,7 +7,6 @@ import {
   type ToolEntry,
   commandOf,
   type Subcommands,
-  createStartUpFailedCommand,
   createToolCommand,
 } from "../../src/composition/composed-command.ts";
 import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
@@ -54,11 +53,8 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const runSelfCheck: ToolEntry =
-  INSTALLED_PORTS.outcome === "ok"
-    ? createToolCommand({
-        subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS.value),
-        ports: INSTALLED_PORTS.value,
-        remedyInvocation: "hone-checkout",
-      })
-    : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });
+export const runSelfCheck: ToolEntry = createToolCommand({
+  subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS),
+  ports: INSTALLED_PORTS,
+  remedyInvocation: "hone-checkout",
+});

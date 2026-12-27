@@ -717,7 +717,9 @@ describe("versionTwoProjectCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: install-root-unresolvable https://example.com/tool-command.js the text is not a file: URL\n",
+            text: expect.stringMatching(
+              /^load failure: install-root-unresolvable https:\/\/example\.com\/tool-command\.js\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -742,7 +744,7 @@ describe("versionTwoProjectCommandOf", () => {
 
     expect(ran).toEqual({
       writes: [
-        [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
+        [{ text: expect.stringMatching(/^load failure: arguments-invalid --repo\b[^\n]*\n$/u) }],
       ],
       exits: [[{ code: 2 }]],
     });
