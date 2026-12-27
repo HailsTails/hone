@@ -103,6 +103,48 @@ describe("createPluginAt", () => {
       },
     });
   });
+
+  it("holds a rule only for the check that runs on ESLint, not for a walker or Oxlint check", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+
+    const built = await createPluginAt({
+      checks: [
+        {
+          name: "non-null-assertions",
+          symptom: { name: "claimed-type", title: "Claimed type", ruleSet: "hone" },
+          engines: [{ name: "eslint" }],
+        },
+        {
+          name: "test-body",
+          symptom: { name: "branch-in-a-test", title: "Branch in a test", ruleSet: "hone" },
+          engines: [{ name: "walker" }],
+        },
+        {
+          name: "focused-tests",
+          symptom: { name: "test-switched-off", title: "Test switched off", ruleSet: "hone" },
+          engines: [{ name: "oxlint" }],
+        },
+      ],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+    });
+
+    expect(built).toEqual({
+      outcome: "ok",
+      value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+        editions: {},
+        rules: {
+          "claimed-type#non-null-assertions": {
+            meta: expect.anything(),
+            create: expect.any(Function),
+          },
+        },
+      },
+    });
+  });
 });
 
 describe("createPluginWith", () => {
