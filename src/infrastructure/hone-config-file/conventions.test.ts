@@ -21,7 +21,7 @@ describe("mapDocumentToConventions", () => {
     expect(read.value.conventions.fixtures).toEqual([]);
   });
 
-  it("reads every declared key into typed values, in place of its default, and names each one declared", () => {
+  it("reads the generated files, the layers, the test files and the fixture folders in place of their defaults, and names each one declared", () => {
     const domain = createRepoPath("src/domain");
     assert(domain.outcome === "ok");
     const application = createRepoPath("src/application");
@@ -81,9 +81,24 @@ describe("mapDocumentToConventions", () => {
           ],
           testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
           fixtures: ["testdata"],
+          casing: [],
         },
         declared: ["generated", "layers", "testFiles", "fixtures"],
       },
+    });
+  });
+
+  it("reads the casing of each listed folder", () => {
+    const casing = [
+      { folders: ["web", "."], identifiers: { function: ["snake_case"] } },
+      { folders: ["server"], files: ["kebab-case"] },
+    ];
+
+    const read = mapDocumentToConventions({ document: { casing } });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
     });
   });
 
@@ -484,6 +499,7 @@ describe("mapDocumentToConventions, faults of several kinds at once", () => {
       layers: [{ name: "domain", role: "domain", folders: ["src/core", "src/core"] }],
       testFiles: { suffixes: ["it"], folders: ["held"], integrationSuffixes: ["it"] },
       fixtures: ["held"],
+      casing: [{ folders: ["server"], files: ["kebab-case"] }, { folders: ["web"] }],
     };
 
     const read = mapDocumentToConventions({ document });
@@ -501,6 +517,7 @@ describe("mapDocumentToConventions, faults of several kinds at once", () => {
           { kind: "layer-folder-listed-twice", folder: "src/core" },
           { kind: "suffix-in-two-roles", suffix: "it" },
           { kind: "folder-in-two-roles", folder: "held" },
+          { kind: "casing-unchosen", folders: ["web"] },
         ],
       },
     });
@@ -546,7 +563,7 @@ describe("mapConventionsReadingToWire", () => {
     expect(wire).toEqual({});
   });
 
-  it("writes the generated files, the layers, the test files and the fixture folders that were declared, each under its own key", () => {
+  it("writes the generated files, the layers, the test files, the fixture folders and the casing that were declared, each under its own key", () => {
     const domain = createRepoPath("src/domain");
     assert(domain.outcome === "ok");
     const adapters = createRepoPath("src/adapters");
@@ -566,8 +583,9 @@ describe("mapConventionsReadingToWire", () => {
             integrationSuffixes: ["integration"],
           },
           fixtures: ["testdata"],
+          casing: [{ folders: ["."], files: ["camelCase"] }],
         },
-        declared: ["generated", "layers", "testFiles", "fixtures"],
+        declared: ["generated", "layers", "testFiles", "fixtures", "casing"],
       },
     });
 
@@ -583,6 +601,7 @@ describe("mapConventionsReadingToWire", () => {
         integrationSuffixes: ["integration"],
       },
       fixtures: ["testdata"],
+      casing: [{ folders: ["."], files: ["camelCase"] }],
     });
   });
 });

@@ -384,6 +384,7 @@ describe("settingsNoteLine", () => {
   it.each<{ readonly key: UnreadConventionKey; readonly line: RegExp }>([
     { key: "generated", line: /^generated\b./u },
     { key: "layers", line: /^layers\b./u },
+    { key: "casing", line: /^casing\b./u },
   ])("names the declared $key", ({ key, line }) => {
     const printed = settingsNoteLine({ note: { kind: "declared-not-read", key } });
 
@@ -392,9 +393,10 @@ describe("settingsNoteLine", () => {
 });
 
 describe("mapSettingsNoteToText", () => {
-  it.each<{ readonly key: "generated" | "layers"; readonly text: RegExp }>([
+  it.each<{ readonly key: UnreadConventionKey; readonly text: RegExp }>([
     { key: "generated", text: /^generated\b./u },
     { key: "layers", text: /^layers\b./u },
+    { key: "casing", text: /^casing\b./u },
   ])("names the declared $key", ({ key, text }) => {
     const written = mapSettingsNoteToText({ note: { kind: "declared-not-read", key } });
 

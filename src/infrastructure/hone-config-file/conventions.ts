@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { TextForm } from "../../domain/report/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
+import type { FolderCasing } from "../../domain/settings/casing.ts";
 import {
   CONVENTION_KEYS,
   type ConventionKey,
@@ -13,6 +14,7 @@ import {
 import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
+import { casingWireSchema, mapCasingToFaults } from "./casing.ts";
 import { readLayersObjectForm } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 import { NAME_PART } from "./name-part.ts";
@@ -61,12 +63,14 @@ const conventionsDocumentSchema = z.strictObject({
   layers: layersWireSchema.optional(),
   testFiles: testFilesWireSchema,
   fixtures: fixturesWireSchema,
+  casing: casingWireSchema.optional(),
 });
 
 const wellFormedConventionsSchema = z.object({
   layers: layersWireSchema.catch([]),
   testFiles: testFilesWireSchema.catch(undefined),
   fixtures: fixturesWireSchema.catch(undefined),
+  casing: casingWireSchema.catch([]),
 });
 
 type ConventionsDocument = z.infer<typeof conventionsDocumentSchema>;
@@ -78,11 +82,13 @@ const mapConventionsDocumentToReading = (request: {
   const layers = request.document.layers;
   const testFiles = request.document.testFiles;
   const fixtures = request.document.fixtures;
+  const casing = request.document.casing;
   const presence: Readonly<Record<ConventionKey, "declared" | "absent">> = {
     generated: generated === undefined ? "absent" : "declared",
     layers: layers === undefined ? "absent" : "declared",
     testFiles: testFiles === undefined ? "absent" : "declared",
     fixtures: fixtures === undefined ? "absent" : "declared",
+    casing: casing === undefined ? "absent" : "declared",
   };
   const declared = CONVENTION_KEYS.filter((key) => presence[key] === "declared");
   return {
@@ -94,6 +100,7 @@ const mapConventionsDocumentToReading = (request: {
       layers: layers ?? DEFAULT_CONVENTIONS.layers,
       testFiles: testFiles ?? DEFAULT_CONVENTIONS.testFiles,
       fixtures: fixtures ?? DEFAULT_CONVENTIONS.fixtures,
+      casing: casing ?? DEFAULT_CONVENTIONS.casing,
     },
     declared,
   };
@@ -104,6 +111,7 @@ export type ConventionsWire = {
   readonly layers?: readonly DeclaredLayer[];
   readonly testFiles?: TestFiles;
   readonly fixtures?: readonly string[];
+  readonly casing?: readonly FolderCasing[];
 };
 
 export const mapConventionsReadingToWire = (request: {
@@ -115,6 +123,7 @@ export const mapConventionsReadingToWire = (request: {
     ...(declared.includes("layers") ? { layers: mapLayersToWire(conventions.layers) } : {}),
     ...(declared.includes("testFiles") ? { testFiles: conventions.testFiles } : {}),
     ...(declared.includes("fixtures") ? { fixtures: conventions.fixtures } : {}),
+    ...(declared.includes("casing") ? { casing: conventions.casing } : {}),
   };
 };
 
@@ -140,12 +149,15 @@ const mapTestFilesToFaults = (request: {
 const mapDocumentToRoleFaults = (request: {
   readonly document: unknown;
 }): readonly ConventionsFault[] => {
-  const { layers, testFiles, fixtures } = wellFormedConventionsSchema.parse(request.document);
+  const { layers, testFiles, fixtures, casing } = wellFormedConventionsSchema.parse(
+    request.document,
+  );
   return [
     ...mapLayersToFaults(layers),
     ...(testFiles === undefined
       ? []
       : mapTestFilesToFaults({ testFiles, fixtures: fixtures ?? [] })),
+    ...mapCasingToFaults(casing),
   ];
 };
 

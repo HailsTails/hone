@@ -1,4 +1,5 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { FolderCasing } from "./casing.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
 
 export type GeneratedFiles = { readonly files: readonly string[]; readonly outsideParty: string };
@@ -28,6 +29,7 @@ export type Conventions = {
   readonly layers: readonly Layer[];
   readonly testFiles: TestFiles;
   readonly fixtures: readonly string[];
+  readonly casing: readonly FolderCasing[];
 };
 
 type ConventionKeys = readonly [
@@ -35,11 +37,18 @@ type ConventionKeys = readonly [
   Extract<keyof Conventions, "layers">,
   Extract<keyof Conventions, "testFiles">,
   Extract<keyof Conventions, "fixtures">,
+  Extract<keyof Conventions, "casing">,
 ];
 
 export type ConventionKey = ConventionKeys[number];
 
-export const CONVENTION_KEYS: ConventionKeys = ["generated", "layers", "testFiles", "fixtures"];
+export const CONVENTION_KEYS: ConventionKeys = [
+  "generated",
+  "layers",
+  "testFiles",
+  "fixtures",
+  "casing",
+];
 
 type ConventionsRefusedWhenEmpty = readonly [
   Extract<ConventionKey, "layers">,
@@ -64,4 +73,5 @@ export const DEFAULT_CONVENTIONS: Conventions = {
   layers: [],
   testFiles: DEFAULT_TEST_FILES,
   fixtures: [],
+  casing: [],
 };

@@ -30,6 +30,16 @@ export const SETTINGS_FAULT_FIELDS: FailureFieldsTable<SettingsFault, { readonly
       "layers:",
       `${failure.layer} reaches ${failure.reached} more than once`,
     ],
+    "casing-folder-listed-twice": ({ failure }) => [
+      "casing:",
+      failure.folder,
+      "is listed more than once; a folder has one casing entry",
+    ],
+    "casing-unchosen": ({ failure }) => [
+      "casing:",
+      failure.folders.join(", "),
+      "has an entry that chooses no casing; name one under files or identifiers",
+    ],
     "suffix-in-two-roles": ({ failure }) => [
       "testFiles.integrationSuffixes:",
       failure.suffix,

@@ -36,6 +36,14 @@ describe("SETTINGS_FAULT_FIELDS", () => {
       carried: /^layers: outer\b.*\binner\b/u,
     },
     {
+      fault: { kind: "casing-folder-listed-twice", folder: "apps/web" },
+      carried: /^casing: apps\/web\b/u,
+    },
+    {
+      fault: { kind: "casing-unchosen", folders: ["apps/web", "server"] },
+      carried: /^casing: apps\/web, server\b/u,
+    },
+    {
       fault: { kind: "suffix-in-two-roles", suffix: "e2e" },
       carried: /^testFiles\.integrationSuffixes: e2e\b/u,
     },

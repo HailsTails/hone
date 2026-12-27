@@ -149,6 +149,11 @@ const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
 const settingsFaultSchema = z.discriminatedUnion("kind", [
   fieldRefusedSchema,
   ...layersFaultSchema.options,
+  z.strictObject({ kind: z.literal("casing-folder-listed-twice"), folder: z.string() }),
+  z.strictObject({
+    kind: z.literal("casing-unchosen"),
+    folders: z.array(z.string()).readonly(),
+  }),
   z.strictObject({ kind: z.literal("suffix-in-two-roles"), suffix: z.string() }),
   z.strictObject({ kind: z.literal("folder-in-two-roles"), folder: z.string() }),
   z.strictObject({

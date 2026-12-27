@@ -39,6 +39,7 @@ const SETTINGS: VersionTwoSettingsFile = {
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       fixtures: [],
+      casing: [],
     },
     declared: [],
   },

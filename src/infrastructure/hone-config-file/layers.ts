@@ -5,6 +5,7 @@ import { type DeclaredLayer, LAYER_ROLES, type Layer } from "../../domain/settin
 import type { LayersFault } from "../../domain/settings/settings-fault.ts";
 import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { NAME_PART } from "./name-part.ts";
+import { mapValuesToRepeated } from "./repeated-values.ts";
 
 const layerWireSchema = z.strictObject({
   name: z.stringFormat<TextForm>("layer-name", NAME_PART),
@@ -14,12 +15,6 @@ const layerWireSchema = z.strictObject({
 });
 
 type LayerWire = z.infer<typeof layerWireSchema>;
-
-const mapValuesToRepeated = (values: readonly string[]): readonly string[] =>
-  values.filter(
-    (listed, position) =>
-      values.indexOf(listed) === position && values.lastIndexOf(listed) !== position,
-  );
 
 const mapLayerToReachFaults = (request: {
   readonly layer: Layer;

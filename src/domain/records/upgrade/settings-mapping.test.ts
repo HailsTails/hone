@@ -52,6 +52,7 @@ const BASE_SETTINGS: SettingsFile = {
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       fixtures: [],
+      casing: [],
     },
     declared: [],
   },

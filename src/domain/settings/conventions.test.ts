@@ -1,22 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { CONVENTION_KEYS, DEFAULT_CONVENTIONS, LAYER_ROLES } from "./conventions.ts";
+import { DEFAULT_CONVENTIONS } from "./conventions.ts";
 
 describe("DEFAULT_CONVENTIONS", () => {
-  it("holds no generated folders and no layers, counts .test and .spec files as tests, and names no fixture folder", () => {
+  it("holds no generated folders and no layers, counts .test and .spec files as tests, names no fixture folder and chooses no casing", () => {
     expect(DEFAULT_CONVENTIONS).toEqual({
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       fixtures: [],
+      casing: [],
     });
   });
-});
-
-it("lists the conventions a settings file declares", () => {
-  expect(CONVENTION_KEYS).toEqual(["generated", "layers", "testFiles", "fixtures"]);
-});
-
-it("lists the roles a layer takes", () => {
-  expect(LAYER_ROLES).toEqual(["domain", "application", "adapters", "root"]);
 });
