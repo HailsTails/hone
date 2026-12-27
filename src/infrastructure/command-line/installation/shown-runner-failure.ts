@@ -13,6 +13,7 @@ const mapPieceFaultToShown = (
   switch (fault.kind) {
     case "plugin-unloadable":
     case "plugin-invalid":
+    case "piece-module-unloadable":
       return mapPathToShown({ ...request, failure: fault });
     case "piece-declaration-refused":
     case "implementation-missing":
@@ -37,6 +38,10 @@ const mapPieceFaultToShown = (
     case "rule-missing":
     case "source-unread":
     case "rule-needs-types":
+    case "walker-answer-refused":
+    case "typed-answer-without-types":
+    case "untyped-answer-with-types":
+    case "hit-outside-bindings":
       return fault;
   }
 };
@@ -122,6 +127,7 @@ const TOOL_FAULT_SHOWN: ToolFaultShown = {
   "oxlint-workspace-file-unwritten": ({ fault }) => fault,
   "oxlint-workspace-folder-uncreated": ({ fault }) => fault,
   "temporary-directory-failed": ({ fault }) => fault,
+  "file-outside-program": ({ fault }) => fault,
 };
 
 const mapToolFaultToShown = <Kind extends ToolFault["kind"]>(

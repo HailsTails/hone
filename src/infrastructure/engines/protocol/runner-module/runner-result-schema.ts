@@ -96,8 +96,10 @@ export const isProjectionWriteSchemaEqual: Equal<
   ProjectionWrite
 > = true;
 
-export const runnerResultSchema = <Value extends z.ZodType>(request: { readonly value: Value }) =>
-  z.union([
+export const createRunnerResultSchema = <Value extends z.ZodType>(request: {
+  readonly value: Value;
+}) =>
+  z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
     z.object({ outcome: z.literal("failed"), error: runnerFailureSchema }).readonly(),
   ]);

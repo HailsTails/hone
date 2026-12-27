@@ -24,7 +24,7 @@ import type {
   NamedChecksRunner,
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
-import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { createRunnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { createHitsInSourceOrder } from "./hit-order.ts";
 import { observeTypedFiles } from "./observe-typed-files.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
@@ -49,6 +49,8 @@ import type { TypeScriptParsePort } from "./toolchain/typescript-parse.ts";
 import {
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  createPieceThrewFailure,
+  readPieceAnswer,
 } from "./walker-piece-failure.ts";
 
 type WalkerPorts = {
@@ -69,10 +71,7 @@ type SettledBindings = {
   readonly escapes: readonly DirectiveEscape[];
 };
 
-const finishedHitsSchema = runnerResultSchema({ value: z.array(checkHitSchema).readonly() });
-
-const thrownDetail = (request: { readonly thrown: unknown }): string =>
-  request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
+const finishedHitsSchema = createRunnerResultSchema({ value: z.array(checkHitSchema).readonly() });
 
 const createSettledBinding = (request: {
   readonly binding: CheckBinding;
@@ -82,7 +81,7 @@ const createSettledBinding = (request: {
   if (walkerBinding.outcome === "failed") {
     return createPieceInvalidFailure({
       pieceRoot: request.binding.pieceRoot,
-      detail: walkerBinding.error,
+      fault: { kind: "settings-refused", fields: walkerBinding.error },
     });
   }
   return {
@@ -182,17 +181,20 @@ const observedReport = (request: {
   };
 };
 
-const finishedPiece = (request: {
+const readFinishedHits = (request: {
   readonly piece: PreparedWalkerPiece;
 }): RunnerOutcome<readonly CheckHit[]> => {
   const pieceRoot = mapPieceToRoot(request.piece);
   try {
-    const parsed = finishedHitsSchema.safeParse(request.piece.check.readHits());
-    if (!parsed.success)
-      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-    return parsed.data;
+    const answer = readPieceAnswer({
+      pieceRoot,
+      contract: "hits",
+      schema: finishedHitsSchema,
+      answer: request.piece.check.readHits(),
+    });
+    return answer.outcome === "failed" ? answer : answer.value;
   } catch (thrown) {
-    return createPieceInvalidFailure({ pieceRoot, detail: thrownDetail({ thrown }) });
+    return createPieceThrewFailure({ pieceRoot, thrown });
   }
 };
 
@@ -253,7 +255,7 @@ const mapPreparedToReport = (request: {
   const typedReport = observeTypedFiles({ ...typed, bindings, pieces: typedPieces });
   if (typedReport.outcome === "failed") return typedReport;
   const finished = gatheredOutcomes({
-    outcomes: prepared.pieces.map((piece) => finishedPiece({ piece })),
+    outcomes: prepared.pieces.map((piece) => readFinishedHits({ piece })),
   });
   if (finished.outcome === "failed") return finished;
   const { hits, nativeExceptions, measured, inapplicable } = untypedReport.value;

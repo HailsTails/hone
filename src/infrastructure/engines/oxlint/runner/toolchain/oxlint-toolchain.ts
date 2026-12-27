@@ -9,6 +9,7 @@ import type {
   UnavailablePeer,
 } from "../../../../../domain/runner/runner-failure.ts";
 import type { TypeNeed } from "../../../../../domain/runner/type-need.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultPackageManifestPort } from "../../../../node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
@@ -66,13 +67,12 @@ type ManifestPorts = {
 export type OxlintToolchain = Result<string, RunnerFailure>;
 
 const readFoundPeer = (text: string): FoundPeer => {
-  const invalid: FoundPeer = { state: "unloadable", detail: "invalid package manifest" };
-  try {
-    const version = versionSchema.safeParse(JSON.parse(text));
-    return version.success ? { state: "installed", version: version.data.version } : invalid;
-  } catch {
-    return invalid;
-  }
+  const json = mapTextToJson({ text });
+  if (json.outcome === "failed") return { state: "manifest-unparseable", detail: json.error };
+  const version = versionSchema.safeParse(json.value);
+  return version.success
+    ? { state: "installed", version: version.data.version }
+    : { state: "manifest-unversioned" };
 };
 
 const readManifest = (

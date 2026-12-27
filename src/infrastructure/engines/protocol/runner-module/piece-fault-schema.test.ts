@@ -63,6 +63,19 @@ describe("pieceFaultSchema", () => {
     { kind: "rule-missing", reuses: "eslint", rule: "no-loops" },
     { kind: "source-unread", reuses: "typescript-eslint", rule: "no-loops" },
     { kind: "rule-needs-types", reuses: "typescript-eslint", rule: "await-thenable" },
+    {
+      kind: "piece-module-unloadable",
+      path: "/install/mechanisms/audit/XX-1/first.ts",
+      detail: "SyntaxError",
+    },
+    {
+      kind: "walker-answer-refused",
+      contract: "hits",
+      fields: [{ kind: "field-refused", path: [], refusal: { kind: "wrong-type", type: "array" } }],
+    },
+    { kind: "typed-answer-without-types" },
+    { kind: "untyped-answer-with-types", answered: "syntax" },
+    { kind: "hit-outside-bindings", check: "example#second-check" },
   ])("reads a piece fault of $kind back with its data", (fault) => {
     const parsed = pieceFaultSchema.safeParse(fault);
 

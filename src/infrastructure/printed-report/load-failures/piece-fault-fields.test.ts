@@ -109,10 +109,59 @@ describe("PIECE_FAULT_FIELDS", () => {
       fault: { kind: "rule-needs-types", reuses: "typescript-eslint", rule: "await-thenable" },
       carried: /\bawait-thenable\b/u,
     },
+    {
+      fault: {
+        kind: "piece-module-unloadable",
+        path: "/install/mechanisms/audit/XX-1/first.ts",
+        detail: "SyntaxError",
+      },
+      carried: /\/install\/mechanisms\/audit\/XX-1\/first\.ts\b.*\bSyntaxError$/u,
+    },
+    {
+      fault: {
+        kind: "walker-answer-refused",
+        contract: "observers",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["readNode"],
+            refusal: { kind: "wrong-type", type: "function" },
+          },
+        ],
+      },
+      carried: /\bcreateObservers\b.*\breadNode\b/u,
+    },
+    {
+      fault: { kind: "typed-answer-without-types" },
+      carried: /"typed".*"types": "read"/u,
+    },
+    {
+      fault: { kind: "untyped-answer-with-types", answered: "code-lines" },
+      carried: /"types": "read".*not "code-lines"$/u,
+    },
+    {
+      fault: { kind: "hit-outside-bindings", check: "example#second-check" },
+      carried: /\bexample#second-check\b/u,
+    },
   ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({ table: PIECE_FAULT_FIELDS, wording: { failure: fault } });
 
     expect(text).toMatch(carried);
+  });
+
+  it.each([
+    { contract: "module-check", member: /\bcheck\b/u },
+    { contract: "prepared-check", member: /\bcreatePreparedCheck\b/u },
+    { contract: "file-check", member: /\bcreateFileCheck\b/u },
+    { contract: "observers", member: /\bcreateObservers\b/u },
+    { contract: "hits", member: /\bhits\b/u },
+  ] as const)("names the $contract member whose answer is refused", ({ contract, member }) => {
+    const text = mapFailureToText({
+      table: PIECE_FAULT_FIELDS,
+      wording: { failure: { kind: "walker-answer-refused", contract, fields: [] } },
+    });
+
+    expect(text).toMatch(member);
   });
 
   it.each(["namespace-held-by-hone", "namespace-not-owned"] as const)(

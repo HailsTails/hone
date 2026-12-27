@@ -3,7 +3,7 @@ import { z } from "zod";
 import { PEER_KINDS } from "../../../../domain/runner/runner-failure-types.ts";
 import type { PeerKind, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { eslintTextSchema } from "../child-measurement/passed-on-text-schema.ts";
+import { eslintTextSchema, jsonTextSchema } from "../child-measurement/passed-on-text-schema.ts";
 import { pieceFaultSchema } from "./piece-fault-schema.ts";
 import { runnerOutputFaultSchema } from "./runner-output-fault-schema.ts";
 import {
@@ -26,6 +26,8 @@ const unavailablePeerSchema = z
       z.object({ state: z.literal("not-installed") }).readonly(),
       z.object({ state: z.literal("installed"), version: z.string() }).readonly(),
       z.object({ state: z.literal("unloadable"), detail: z.string() }).readonly(),
+      z.object({ state: z.literal("manifest-unparseable"), detail: jsonTextSchema }).readonly(),
+      z.object({ state: z.literal("manifest-unversioned") }).readonly(),
     ]),
   })
   .readonly();

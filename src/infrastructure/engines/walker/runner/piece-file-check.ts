@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { failureDetailOf } from "../../../../domain/failure-detail.ts";
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import type { RunnerOutcome } from "../../../../domain/runner/runner-failure.ts";
 import { pieceHitSchema } from "../../protocol/checks/check-wire.ts";
@@ -8,7 +7,12 @@ import { createPieceResultSchema } from "./piece-result-schema.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import type { SyntaxTree } from "./toolchain/typescript-parse.ts";
-import { createOldNamesFailures, createPieceInvalidFailure } from "./walker-piece-failure.ts";
+import {
+  createOldNamesFailures,
+  createPieceInvalidFailure,
+  createPieceThrewFailure,
+  readPieceAnswer,
+} from "./walker-piece-failure.ts";
 
 const pieceHitsSchema = z.array(pieceHitSchema);
 
@@ -30,6 +34,11 @@ export type FilePiece = {
   readonly check: LoadedFileCheck;
 };
 
+export type ApplicableFilePiece = {
+  readonly piece: PreparedWalkerPiece;
+  readonly check: Exclude<LoadedFileCheck, { readonly kind: "skipped" }>;
+};
+
 const fileCheckMembersSchema = z.object({ value: z.unknown() });
 
 export const createPieceFileCheck = (request: {
@@ -46,16 +55,17 @@ export const createPieceFileCheck = (request: {
       contract: "file-check",
     });
     if (onOldNames !== undefined) return onOldNames;
-    const parsed = filePreparationSchema.safeParse(returned);
-    if (!parsed.success)
-      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-    if (parsed.data.outcome === "failed") return parsed.data;
-    return { outcome: "ok", value: { piece: request.piece, check: parsed.data.value } };
-  } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(request.piece),
-      detail: failureDetailOf({ thrown }),
+    const answer = readPieceAnswer({
+      pieceRoot,
+      contract: "file-check",
+      schema: filePreparationSchema,
+      answer: returned,
     });
+    if (answer.outcome === "failed") return answer;
+    if (answer.value.outcome === "failed") return answer.value;
+    return { outcome: "ok", value: { piece: request.piece, check: answer.value.value } };
+  } catch (thrown) {
+    return createPieceThrewFailure({ pieceRoot: mapPieceToRoot(request.piece), thrown });
   }
 };
 
@@ -72,17 +82,15 @@ const createAttributedHits = (request: {
   readonly piece: PreparedWalkerPiece;
   readonly hits: readonly PieceHit[];
 }): RunnerOutcome<readonly PieceHit[]> => {
-  if (
-    request.hits.some(
-      (hit) => !request.piece.bindings.some((binding) => hit.check === binding.address),
-    )
-  ) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(request.piece),
-      detail: "the piece emitted a hit for a binding outside its selected bindings",
-    });
-  }
-  return { outcome: "ok", value: request.hits };
+  const outside = request.hits.find(
+    (hit) => !request.piece.bindings.some((binding) => hit.check === binding.address),
+  );
+  return outside === undefined
+    ? { outcome: "ok", value: request.hits }
+    : createPieceInvalidFailure({
+        pieceRoot: mapPieceToRoot(request.piece),
+        fault: { kind: "hit-outside-bindings", check: outside.check },
+      });
 };
 
 export const runPieceForHits = (request: {
@@ -90,18 +98,18 @@ export const runPieceForHits = (request: {
   readonly run: () => unknown;
 }): RunnerOutcome<readonly PieceHit[]> => {
   const { piece } = request;
+  const pieceRoot = mapPieceToRoot(piece);
   try {
-    const parsed = pieceHitsSchema.safeParse(request.run());
-    return parsed.success
-      ? createAttributedHits({ piece, hits: parsed.data })
-      : createPieceInvalidFailure({
-          pieceRoot: mapPieceToRoot(piece),
-          detail: parsed.error.message,
-        });
-  } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(piece),
-      detail: failureDetailOf({ thrown }),
+    const answer = readPieceAnswer({
+      pieceRoot,
+      contract: "hits",
+      schema: pieceHitsSchema,
+      answer: request.run(),
     });
+    return answer.outcome === "failed"
+      ? answer
+      : createAttributedHits({ piece, hits: answer.value });
+  } catch (thrown) {
+    return createPieceThrewFailure({ pieceRoot, thrown });
   }
 };

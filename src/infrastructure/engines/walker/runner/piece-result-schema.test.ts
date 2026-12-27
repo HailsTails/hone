@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { checkCaseVerdictSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { createPieceResultSchema } from "./piece-result-schema.ts";
 
@@ -15,12 +16,18 @@ describe("createPieceResultSchema", () => {
     expect(parsed).toEqual({ success: true, data: given });
   });
 
-  it("refuses a value its schema refuses", () => {
+  it("refuses a value its schema refuses at the refused field inside the value", () => {
     const given = { outcome: "ok", value: { check: "team-let#let", flaggedLines: [4] } };
 
-    const parsed = createPieceResultSchema({ value: checkCaseVerdictSchema }).safeParse(given);
+    const read = readDocumentFields({
+      schema: createPieceResultSchema({ value: checkCaseVerdictSchema }),
+      document: given,
+    });
 
-    expect(parsed.success).toBe(false);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["value", "caseName"], refusal: { kind: "missing" } }],
+    });
   });
 
   it("reads what a piece says is wrong with it as the piece's own text", () => {

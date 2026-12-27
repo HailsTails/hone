@@ -960,7 +960,16 @@ describe("createWalkerRunner run", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["module"],
+                refusal: { kind: "text-misformed", form: "piece-module" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -1062,7 +1071,72 @@ describe("createWalkerRunner run", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: "readHits broke" },
+          detail: { kind: "piece-text", text: "readHits broke" },
+        },
+      ],
+    });
+  });
+  it("is piece-invalid naming the refused field when readHits answers outside its contract", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause = clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value });
+    const hit = {
+      check: FIRST,
+      file: alpha.value,
+      anchor: { line: 1, column: 0 },
+      snippet: "let a = 1;",
+    };
+    const refusedPiece: WalkerPiece = {
+      createPreparedCheck: () => ({
+        outcome: "ok",
+        value: {
+          createFileCheck: () => ({ outcome: "ok", value: { kind: "skipped" } }),
+          readHits: () => ({
+            outcome: "ok",
+            value: [{ ...hit, alsoWrittenIn: { files: [alpha.value], more: -1 } }],
+          }),
+        },
+      }),
+    };
+
+    const runOutcome = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: refusedPiece }),
+    }).run({
+      ...RUN,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
+      uncheckedPaths: [],
+      bindings: [clause],
+    });
+
+    expect(runOutcome).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "walker-answer-refused",
+            contract: "hits",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value", 0, "alsoWrittenIn", "more"],
+                refusal: { kind: "number-too-small", minimum: 0 },
+              },
+            ],
+          },
         },
       ],
     });
@@ -1431,7 +1505,19 @@ describe("createWalkerRunner run, type directives several bindings or conform me
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["escapingDirectives", 0],
+                refusal: {
+                  kind: "value-not-allowed",
+                  allowed: [EXPECTATION, "@ts-ignore", "@ts-nocheck"],
+                },
+              },
+            ],
+          },
         },
       ],
     });

@@ -238,7 +238,7 @@ describe("observeTypedFiles", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/install/piece",
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "untyped-answer-with-types", answered: "complete" },
       },
     });
   });
@@ -273,7 +273,31 @@ describe("observeTypedFiles", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "no compiler" } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "typescript", text: "no compiler" },
+      },
+    });
+  });
+
+  it("fails as the tool's own when building a covered program throws", () => {
+    const observed = observeTypedFiles({
+      files: [READ_FILE],
+      pieces: [TYPED],
+      bindings: [BINDING],
+      readTypeCoverage: ({ files }) => ({
+        covered: [{ files, createTypeProgram: () => assert.fail("no program") }],
+        uncovered: [],
+      }),
+      typedChecks: undefined,
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "typescript", text: "no program" },
+      },
     });
   });
 
@@ -303,7 +327,7 @@ describe("observeTypedFiles", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringContaining(FILE) },
+        detail: { kind: "file-outside-program", file: FILE },
       },
     });
   });

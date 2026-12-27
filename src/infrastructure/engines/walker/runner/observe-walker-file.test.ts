@@ -526,6 +526,15 @@ describe("observeWalkerFile", () => {
     {
       boundary: "createFileCheck",
       createFileCheck: () => ({ outcome: "ok", value: { kind: "unknown" } }),
+      contract: "file-check",
+      refused: {
+        kind: "field-refused",
+        path: ["value", "kind"],
+        refusal: {
+          kind: "value-not-allowed",
+          allowed: ["skipped", "complete", "syntax", "code-lines", "typed"],
+        },
+      },
     },
     {
       boundary: "createObservers",
@@ -533,6 +542,12 @@ describe("observeWalkerFile", () => {
         outcome: "ok",
         value: { kind: "syntax", createObservers: () => ({ readHits: "readHits" }) },
       }),
+      contract: "observers",
+      refused: {
+        kind: "field-refused",
+        path: ["readHits"],
+        refusal: { kind: "wrong-type", type: "function" },
+      },
     },
     {
       boundary: "source readHits",
@@ -540,37 +555,46 @@ describe("observeWalkerFile", () => {
         outcome: "ok",
         value: { kind: "syntax", createObservers: () => ({ readHits: () => ({ hits: [] }) }) },
       }),
-    },
-  ])("refuses malformed actual output from $boundary as piece-invalid", ({ createFileCheck }) => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const first = preparedPiece({
-      modulePath: "first.ts",
-      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
-      createFileCheck,
-    });
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: SOURCE });
-
-    const observed = observeWalkerFile({
-      file: { file: filePath.value, readText },
-      pieces: [first],
-      parse: parseFixture(),
-      escapes: [],
-    });
-
-    expect(observed).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: { kind: "unconverted", text: expect.any(String) },
+      contract: "hits",
+      refused: {
+        kind: "field-refused",
+        path: [],
+        refusal: { kind: "wrong-type", type: "array" },
       },
-    });
-  });
+    },
+  ])(
+    "refuses malformed actual output from $boundary as piece-invalid",
+    ({ createFileCheck, contract, refused }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const first = preparedPiece({
+        modulePath: "first.ts",
+        bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+        createFileCheck,
+      });
+      const readText = vi
+        .fn<WalkerFile["readText"]>()
+        .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+      const observed = observeWalkerFile({
+        file: { file: filePath.value, readText },
+        pieces: [first],
+        parse: parseFixture(),
+        escapes: [],
+      });
+
+      expect(observed).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: FIRST_CLAUSE.pieceRoot,
+          detail: { kind: "walker-answer-refused", contract, fields: [refused] },
+        },
+      });
+    },
+  );
 
   it.each(["readNode", "readNodeEnd", "readComment", "readHits"])(
     "refuses a non-function %s observer as piece-invalid naming the observer",
@@ -603,7 +627,17 @@ describe("observeWalkerFile", () => {
         error: {
           kind: "piece-invalid",
           pieceRoot: FIRST_CLAUSE.pieceRoot,
-          detail: { kind: "unconverted", text: expect.stringContaining(observer) },
+          detail: {
+            kind: "walker-answer-refused",
+            contract: "observers",
+            fields: [
+              {
+                kind: "field-refused",
+                path: [observer],
+                refusal: { kind: "wrong-type", type: "function" },
+              },
+            ],
+          },
         },
       });
     },
@@ -677,10 +711,44 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: { kind: "unconverted", text: "observer failed" },
+        detail: { kind: "piece-text", text: "observer failed" },
       },
     });
     expect(readHits).not.toHaveBeenCalled();
+  });
+
+  it("attributes a throw while creating the observers to its piece", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: { kind: "syntax", createObservers: () => assert.fail("no observers") },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [first],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: FIRST_CLAUSE.pieceRoot,
+        detail: { kind: "piece-text", text: "no observers" },
+      },
+    });
   });
 
   it("names the version 2 observer members a piece still returns, with their version 3 names", () => {
@@ -1145,7 +1213,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: { kind: "unconverted", text: "code lines failed" },
+        detail: { kind: "piece-text", text: "code lines failed" },
       },
     });
   });
@@ -1256,7 +1324,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "hit-outside-bindings", check: "example#second-check" },
       },
     });
   });
@@ -1287,7 +1355,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "typed-answer-without-types" },
       },
     });
   });

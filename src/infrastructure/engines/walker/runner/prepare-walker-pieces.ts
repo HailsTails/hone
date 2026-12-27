@@ -20,6 +20,8 @@ import {
   createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  createPieceThrewFailure,
+  readPieceAnswer,
 } from "./walker-piece-failure.ts";
 
 export type SelectedWalkerBinding = {
@@ -165,13 +167,14 @@ const mapReturnedToPreparedPiece = (request: {
     contract: "prepared-check",
   });
   if (onOldNames !== undefined) return onOldNames;
-  const parsed = walkerPreparationResultSchema.safeParse(request.returned);
-  if (!parsed.success) {
-    return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-  }
-  if (parsed.data.outcome === "failed") {
-    return parsed.data;
-  }
+  const parsed = readPieceAnswer({
+    pieceRoot,
+    contract: "prepared-check",
+    schema: walkerPreparationResultSchema,
+    answer: request.returned,
+  });
+  if (parsed.outcome === "failed") return parsed;
+  if (parsed.value.outcome === "failed") return parsed.value;
   return {
     outcome: "ok",
     value: {
@@ -179,7 +182,7 @@ const mapReturnedToPreparedPiece = (request: {
       modulePath: request.selected.modulePath,
       bindings: request.bindings,
       check: createScopedCheck({
-        check: parsed.data.value,
+        check: parsed.value.value,
         scope,
         testFiles: request.testFiles,
       }),
@@ -198,7 +201,11 @@ const mapLoadedModuleToPreparedPiece = (request: {
   if (request.loaded.outcome === "failed") {
     return createPieceInvalidFailure({
       pieceRoot: request.selected.binding.pieceRoot,
-      detail: request.loaded.error.detail,
+      fault: {
+        kind: "piece-module-unloadable",
+        path: request.loaded.error.path,
+        detail: request.loaded.error.detail,
+      },
     });
   }
   const pieceRoot = request.selected.binding.pieceRoot;
@@ -212,13 +219,16 @@ const mapLoadedModuleToPreparedPiece = (request: {
     contract: "module-check",
   });
   if (onOldNames !== undefined) return onOldNames;
-  const parsed = registeredWalkerPieceModuleSchema.safeParse(request.loaded.value);
-  if (!parsed.success) {
-    return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-  }
+  const parsed = readPieceAnswer({
+    pieceRoot,
+    contract: "module-check",
+    schema: registeredWalkerPieceModuleSchema,
+    answer: request.loaded.value,
+  });
+  if (parsed.outcome === "failed") return parsed;
   try {
     return mapReturnedToPreparedPiece({
-      returned: parsed.data.check.createPreparedCheck({
+      returned: parsed.value.check.createPreparedCheck({
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,
@@ -229,10 +239,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
       testFiles: request.repository.testFiles,
     });
   } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: request.selected.binding.pieceRoot,
-      detail: thrown instanceof Error ? thrown.message : String(thrown),
-    });
+    return createPieceThrewFailure({ pieceRoot, thrown });
   }
 };
 

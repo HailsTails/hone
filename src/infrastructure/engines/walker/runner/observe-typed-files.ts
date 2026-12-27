@@ -73,7 +73,7 @@ const createFilePair = (request: {
       }
     : createPieceInvalidFailure({
         pieceRoot: mapPieceToRoot(piece),
-        detail: `a piece whose settings say "types": "read" answers "typed" or "skipped", not "${check.kind}"`,
+        fault: { kind: "untyped-answer-with-types", answered: check.kind },
       });
 };
 
@@ -85,12 +85,7 @@ const readPairHits = (request: {
   const { program, readTree } = request.typeProgram;
   const tree = readTree({ file });
   if (tree === undefined)
-    return createToolFailure({
-      fault: {
-        kind: "unconverted",
-        text: `TypeScript left ${file} out of the program it belongs to`,
-      },
-    });
+    return createToolFailure({ fault: { kind: "file-outside-program", file } });
   const hits = runPieceForHits({
     piece,
     run: () =>
@@ -146,7 +141,7 @@ const observeProgram = (request: ProgramRequest): RunnerOutcome<TypedObservation
       };
 };
 
-const observePairs = (request: {
+const readPairObservations = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly pairs: ReadonlyMap<RepoPath, readonly TypedPair[]>;
   readonly readTypeCoverage: ReadTypeCoverage;
@@ -165,7 +160,9 @@ const observePairs = (request: {
       ],
     });
   } catch (thrown) {
-    return createToolFailure({ fault: { kind: "unconverted", text: failureDetailOf({ thrown }) } });
+    return createToolFailure({
+      fault: { kind: "parser-text", parser: "typescript", text: failureDetailOf({ thrown }) },
+    });
   }
 };
 
@@ -183,7 +180,7 @@ export const observeTypedFiles = (request: {
   });
   if (prepared.outcome === "failed") return prepared;
   const pairs = prepared.value.flatMap((entry) => (entry.kind === "typed" ? [entry.pair] : []));
-  const observed = observePairs({
+  const observed = readPairObservations({
     bindings: request.bindings,
     pairs: request.typedChecks === "elsewhere" ? new Map() : Map.groupBy(pairs, ({ file }) => file),
     readTypeCoverage: request.readTypeCoverage,

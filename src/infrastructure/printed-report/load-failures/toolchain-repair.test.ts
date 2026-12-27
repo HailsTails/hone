@@ -72,6 +72,24 @@ describe("mapPeersToRepairs", () => {
       expected: [{ repair: "reinstall-the-dependencies" }],
     },
     {
+      name: "a reinstall when an installed peer's package manifest is not JSON",
+      peers: [
+        {
+          ...PARSER_UNLOADABLE,
+          found: {
+            state: "manifest-unparseable",
+            detail: { kind: "parser-text", parser: "json", text: "Unexpected end of JSON input" },
+          },
+        },
+      ],
+      expected: [{ repair: "reinstall-the-dependencies" }],
+    },
+    {
+      name: "a reinstall when an installed peer's package manifest names no version",
+      peers: [{ ...PARSER_UNLOADABLE, found: { state: "manifest-unversioned" } }],
+      expected: [{ repair: "reinstall-the-dependencies" }],
+    },
+    {
       name: "both repairs when one peer is missing and another can't be loaded",
       peers: [ESLINT_MISSING, PARSER_UNLOADABLE],
       expected: [{ repair: "add-a-supported-version" }, { repair: "reinstall-the-dependencies" }],

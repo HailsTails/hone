@@ -7,7 +7,7 @@ import {
   projectionWriteSchema,
   createRunnerCallResultSchema,
   remedySchema,
-  runnerResultSchema,
+  createRunnerResultSchema,
 } from "./runner-result-schema.ts";
 
 describe("remedySchema", () => {
@@ -167,9 +167,9 @@ describe("projectionWriteSchema", () => {
   });
 });
 
-describe("runnerResultSchema", () => {
+describe("createRunnerResultSchema", () => {
   it("parses an ok envelope carrying its value", () => {
-    const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
+    const parsed = createRunnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "ok",
       value: { path: "eslint.config.js", effect: "written" },
     });
@@ -181,7 +181,7 @@ describe("runnerResultSchema", () => {
   });
 
   it("parses a failed envelope carrying a runner failure", () => {
-    const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
+    const parsed = createRunnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
       error: { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
     });
@@ -196,7 +196,7 @@ describe("runnerResultSchema", () => {
   });
 
   it("refuses an ok envelope whose value fails the value schema", () => {
-    const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
+    const parsed = createRunnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "ok",
       value: "no write",
     });
@@ -205,12 +205,24 @@ describe("runnerResultSchema", () => {
   });
 
   it("refuses a failed envelope whose error is not a runner failure", () => {
-    const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
+    const parsed = createRunnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
       error: { kind: "disk-full" },
     });
 
     expect(parsed.success).toBe(false);
+  });
+
+  it("names the field refused inside the outcome a result gives", () => {
+    const schema = createRunnerResultSchema({ value: projectionWriteSchema });
+    const document = { outcome: "ok", value: { path: "eslint.config.js" } };
+
+    const read = readDocumentFields({ schema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["value", "effect"], refusal: { kind: "missing" } }],
+    });
   });
 });
 

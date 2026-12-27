@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PackageManifestPort } from "../../../../../application/ports/host/package-manifest-port.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createReadOxlintToolchain } from "./oxlint-toolchain.ts";
 
 describe("readOxlintToolchain", () => {
@@ -120,45 +121,76 @@ describe("readOxlintToolchain", () => {
     });
   });
 
-  it.each([
-    { manifest: '{"name":"oxlint"}', detail: "invalid package manifest" },
-    { manifest: "{", detail: "invalid package manifest" },
-  ])(
-    "names an installed Oxlint whose manifest $manifest gives no version as unloadable",
-    ({ manifest, detail }) => {
-      const readManifest = vi
-        .fn<PackageManifestPort["read"]>()
-        .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
-      const read = vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValue({ outcome: "ok", value: manifest });
-      const readToolchain = createReadOxlintToolchain({
-        text: { read },
-        manifests: { read: readManifest },
-      });
+  it("names an installed Oxlint whose manifest gives no version as unversioned", () => {
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: '{"name":"oxlint"}' });
+    const readToolchain = createReadOxlintToolchain({
+      text: { read },
+      manifests: { read: readManifest },
+    });
 
-      const toolchain = readToolchain({
-        folder: "/repo",
-        peerFolders: [],
-        typeNeed: "needs-no-types",
-      });
+    const toolchain = readToolchain({
+      folder: "/repo",
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
 
-      expect(toolchain).toEqual({
-        outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "oxlint",
-              peer: "optional",
-              supported: "^1.95.0",
-              found: { state: "unloadable", detail },
+    expect(toolchain).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "oxlint",
+            peer: "optional",
+            supported: "^1.95.0",
+            found: { state: "manifest-unversioned" },
+          },
+        ],
+      },
+    });
+  });
+
+  it("names an installed Oxlint whose manifest is no JSON with the parser's words", () => {
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" });
+    const parserWords = mapTextToJson({ text: "{" });
+    assert(parserWords.outcome === "failed");
+    const readToolchain = createReadOxlintToolchain({
+      text: { read },
+      manifests: { read: readManifest },
+    });
+
+    const toolchain = readToolchain({
+      folder: "/repo",
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
+
+    expect(toolchain).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "oxlint",
+            peer: "optional",
+            supported: "^1.95.0",
+            found: {
+              state: "manifest-unparseable",
+              detail: parserWords.error,
             },
-          ],
-        },
-      });
-    },
-  );
+          },
+        ],
+      },
+    });
+  });
 
   it("names an installed Oxlint whose manifest can't be read as unloadable, with the read's detail", () => {
     const readManifest = vi
