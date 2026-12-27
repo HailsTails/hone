@@ -1,3 +1,4 @@
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RepositoryFolder } from "../repository/repository-folder.ts";
 
 type FileCasings = readonly ["kebab-case", "PascalCase", "camelCase", "snake_case"];
@@ -67,9 +68,22 @@ export type FolderCasing = {
   readonly identifiers?: IdentifierCasingChoices;
 };
 
+export type CasingReach = "files" | "identifiers";
+
+const casingReachByCheck: Readonly<Partial<Record<CheckAddressText, CasingReach>>> = {
+  "name-off-its-casing#filename-case": "files",
+  "name-off-its-casing#naming-convention": "identifiers",
+};
+
+export const mapCheckToCasingReach = (address: CheckAddressText): CasingReach | undefined =>
+  casingReachByCheck[address];
+
+export const mapFolderCasingToReaches = (casing: FolderCasing): readonly CasingReach[] => [
+  ...(casing.files === undefined ? [] : (["files"] as const)),
+  ...(Object.keys(casing.identifiers ?? {}).length === 0 ? [] : (["identifiers"] as const)),
+];
+
 export type CasingChoice = "chosen" | "unchosen";
 
 export const mapFolderCasingToChoice = (casing: FolderCasing): CasingChoice =>
-  casing.files === undefined && Object.keys(casing.identifiers ?? {}).length === 0
-    ? "unchosen"
-    : "chosen";
+  mapFolderCasingToReaches(casing).length === 0 ? "unchosen" : "chosen";

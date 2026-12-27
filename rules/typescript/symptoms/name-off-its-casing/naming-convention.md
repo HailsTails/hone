@@ -6,6 +6,8 @@ A name that breaks the naming convention for its kind.
 
 Needs ESLint adopted through projection or Oxlint. Both use typescript-eslint's `naming-convention`.
 
+These are the defaults. [`casing`](../../../../README.md#honeconfigjson) in `hone.config.json` declares another casing for a kind of name, folder by folder.
+
 - Enum members are CONSTANT_CASE. `const` bindings are CONSTANT_CASE, camelCase or PascalCase.
 - Object literal names are camelCase. Type properties are camelCase or PascalCase and type methods are camelCase.
 - Other variables, functions and parameters are camelCase or PascalCase. A leading or trailing `_` or `$` is allowed.

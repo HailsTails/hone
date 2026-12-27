@@ -1,4 +1,6 @@
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { Result } from "../result.ts";
+import { mapCheckToCasingReach, mapFolderCasingToReaches } from "./casing.ts";
 import type { CheckChoiceRefusal } from "./check-choices.ts";
 import {
   type ConventionKey,
@@ -8,8 +10,22 @@ import {
 import type { SettingsNote } from "./settings-note.ts";
 
 export type ConventionReader = {
-  readonly address: string;
+  readonly address: CheckAddressText;
   readonly conventions: readonly ConventionKey[];
+};
+
+const mapUnreadCasingToNotes = (request: {
+  readonly reading: ConventionsReading;
+  readonly readers: readonly ConventionReader[];
+}): readonly SettingsNote[] => {
+  const readers = request.readers.filter(({ conventions }) => conventions.includes("casing"));
+  const read = readers.map(({ address }) => mapCheckToCasingReach(address));
+  const chosen = new Set(request.reading.conventions.casing.flatMap(mapFolderCasingToReaches));
+  return readers.length === 0
+    ? []
+    : [...chosen]
+        .filter((reach) => !read.includes(reach))
+        .map((reach): SettingsNote => ({ kind: "casing-not-read", reach }));
 };
 
 export const mapConventionReadersToSettingsOutcome = (request: {
@@ -28,10 +44,13 @@ export const mapConventionReadersToSettingsOutcome = (request: {
   const read = request.readers.flatMap(({ conventions }) => conventions);
   return {
     outcome: "ok",
-    value: request.reading.declared
-      .filter((key) => !read.includes(key))
-      .flatMap((key): readonly SettingsNote[] =>
-        key === "testFiles" || key === "fixtures" ? [] : [{ kind: "declared-not-read", key }],
-      ),
+    value: [
+      ...request.reading.declared
+        .filter((key) => !read.includes(key))
+        .flatMap((key): readonly SettingsNote[] =>
+          key === "testFiles" || key === "fixtures" ? [] : [{ kind: "declared-not-read", key }],
+        ),
+      ...mapUnreadCasingToNotes(request),
+    ],
   };
 };

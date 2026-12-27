@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { resolveCheckOptions } from "./check-options.ts";
+import { createNamingOptions, resolveCheckOptions } from "./check-options.ts";
 import { createEdition } from "./create-edition.ts";
 import { createRuleSetName } from "./create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "./rule-set-facts.ts";
@@ -78,5 +78,39 @@ describe("resolveCheckOptions", () => {
     });
 
     expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "piece" } });
+  });
+});
+
+describe("createNamingOptions", () => {
+  it("excepts the names their author does not choose", () => {
+    const { exceptions } = createNamingOptions({});
+
+    expect(exceptions).toEqual([
+      "quoted-members",
+      "underscore-prefixed-unused",
+      "destructuring",
+      "imports",
+      "overrides",
+    ]);
+  });
+
+  it("carries the casing chosen for a kind of identifier into that kind's pattern", () => {
+    const { patterns } = createNamingOptions({ enumMember: ["camelCase"] });
+
+    expect(patterns.enumMember).toBe("^(?:[a-z0-9][A-Za-z0-9]*)$");
+  });
+
+  it("is what the identifier check has when nothing is chosen", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const naming = createNamingOptions({});
+
+    const options = resolveCheckOptions({
+      ruleSet: TOOL_RULE_SET,
+      address: "name-off-its-casing#naming-convention",
+      edition: edition.value,
+    });
+
+    expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: naming });
   });
 });

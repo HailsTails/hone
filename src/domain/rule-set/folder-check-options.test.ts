@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { areRepoPaths } from "../repository/repo-paths.ts";
+import { createNamingOptions } from "./check-options.ts";
 import { createFolderCheckOptions } from "./folder-check-options.ts";
 
 describe("createFolderCheckOptions", () => {
@@ -54,6 +55,38 @@ describe("createFolderCheckOptions", () => {
     const options = createFolderCheckOptions({
       address: "name-off-its-casing#filename-case",
       casing: [{ folders: ["."], identifiers: { type: ["PascalCase"] } }],
+    });
+
+    expect(options).toEqual([]);
+  });
+
+  it("gives each listed folder its identifier casings, and the default where its entry chooses none", () => {
+    const paths = { server: "server", web: "web" };
+    assert(areRepoPaths(paths));
+    const chosen = createNamingOptions({ variable: ["snake_case"], type: ["PascalCase"] });
+    const defaults = createNamingOptions({});
+
+    const options = createFolderCheckOptions({
+      address: "name-off-its-casing#naming-convention",
+      casing: [
+        {
+          folders: [paths.server],
+          identifiers: { variable: ["snake_case"], type: ["PascalCase"] },
+        },
+        { folders: [paths.web], files: ["PascalCase"] },
+      ],
+    });
+
+    expect(options).toEqual([
+      { folder: "server", checkOptions: chosen },
+      { folder: "web", checkOptions: defaults },
+    ]);
+  });
+
+  it("gives the identifier check no folder options when every entry chooses only file names", () => {
+    const options = createFolderCheckOptions({
+      address: "name-off-its-casing#naming-convention",
+      casing: [{ folders: ["."], files: ["snake_case"] }],
     });
 
     expect(options).toEqual([]);

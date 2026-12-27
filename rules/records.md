@@ -57,7 +57,7 @@ Only the tool, and only debt ("record-debt", today); the check's forfeiture deci
 ## What is not a record
 
 - **Scope.** "Exclude is any codebases choice to say this is not in scope. It's never bound by any rules."
-- **Adopter config:** layer folders, casing, test-file naming and folder-scoped conventions. Hone does not read these as config yet. "A simple manifest of top level folders is config. Not hand kept manifest." A folder setting never switches a rule off.
+- **Adopter config:** layer folders, casing, test-file naming and folder-scoped conventions. Each is declared in `hone.config.json`, as `layers`, `casing` and `testFiles`. "A simple manifest of top level folders is config. Not hand kept manifest." A folder setting never switches a rule off.
 - **A threshold.** "Line and complexity are symptoms that flag many things." Where a symptom fires is a check setting.
 - **A named ban.** A library the owner bans by name. No record makes it correct. Existing use is still held as debt, like any symptom: "All rules have to allow the checks to be debt. As existing repos need the opportunity to adopt and improve. Debt is debt. Not blockers."
 - **A tracked pointer.** A TODO is tracked when it holds a reference to an issue or spec, in the form the adopter's config declares for its tracker (`#42`, `owner/repo#42`, `PROJ-7`), and nothing else. It is a pointer, not an explanation. A TODO beside a breach does not hold the breach: the breach still needs a record of its own.

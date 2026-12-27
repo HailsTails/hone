@@ -403,6 +403,12 @@ describe("mapSettingsNoteToText", () => {
     expect(written).toMatch(text);
   });
 
+  it.each(["files", "identifiers"] as const)("names the %s casing no check reads", (reach) => {
+    const written = mapSettingsNoteToText({ note: { kind: "casing-not-read", reach } });
+
+    expect(written).toEqual(expect.stringMatching(new RegExp(`^casing\\b.*\\b${reach}\\b`, "u")));
+  });
+
   it("names the confined entry that cannot name a package", () => {
     const note = { kind: "invalid-confined-package", name: "lodash/" } as const;
 
