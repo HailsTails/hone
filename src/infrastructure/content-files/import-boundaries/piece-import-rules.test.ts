@@ -213,6 +213,39 @@ describe("mapImportsToPieceRefusals", () => {
     expect(refusals).toEqual([{ line: 7, reason: "computed-import" }]);
   });
 
+  it("allows a piece to import from each of its own folders", () => {
+    const refusals = mapImportsToPieceRefusals({
+      path,
+      installRoot: INSTALL_ROOT,
+      piece: {
+        file: "tools/acme/pieces/scratch-files.ts",
+        ruleSetRoot: "tools/acme",
+        engine: "walker",
+        ownFolders: [
+          ["tools/acme", "pieces"],
+          ["tools/acme", "shared-rules"],
+        ],
+      },
+      imports: [
+        {
+          form: "import-from",
+          binding: "value",
+          position: 0,
+          specifier: {
+            site: "literal",
+            text: "../shared-rules/names.ts",
+            start: 1,
+            end: 2,
+            line: 1,
+          },
+        },
+      ],
+      typePackages: [],
+    });
+
+    expect(refusals).toEqual([]);
+  });
+
   it("refuses a named piece's import of its symptom's page, which is no part of its reach", () => {
     const refusals = mapImportsToPieceRefusals({
       path,

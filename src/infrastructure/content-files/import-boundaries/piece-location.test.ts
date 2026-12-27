@@ -105,6 +105,16 @@ describe("mapFileToNamedPieceLocations", () => {
     });
   });
 
+  it("does not list a piece's file in another folder as long as the team's", () => {
+    const located = mapFileToNamedPieceLocations({
+      file: "tools/beta/engines/walker/scratch-file/scratch-files/scratch-files.ts",
+      ruleSetRoot: TEAM_ROOT,
+      installRoot: INSTALL_ROOT,
+    });
+
+    expect(located).toEqual({ outcome: "ok", value: [] });
+  });
+
   it.each([
     "packages/hone/src/infrastructure/engines/protocol/checks/checks-runner.ts",
     "packages/hone/src/infrastructure/engines/walker/runner/runner.ts",
