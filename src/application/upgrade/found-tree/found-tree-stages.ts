@@ -2,13 +2,13 @@ import type {
   RecordsAtBase,
   RecordsAtRevision,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
 import { readHoneRecords } from "../../records/read-hone-records.ts";
+import { mapSourceOutcomeToRunOutcome } from "../../run/run-load-outcome.ts";
 import type { VersionTwoStages } from "../../run/version-two-run.ts";
 
 const mapFoundTreeReadToRecordsAtBase = (request: {
@@ -26,18 +26,17 @@ export const createFoundTreeStages = (request: {
 }): Pick<VersionTwoStages, "records" | "renamed" | "touched"> => ({
   records: ({ content }) => {
     const source = request.sourceFor({ content });
-    const read = readHoneRecords({
-      source,
-      readAtBase: () => ({
-        outcome: "ok",
-        value: mapFoundTreeReadToRecordsAtBase({ read: source.readAt() }),
+    return mapSourceOutcomeToRunOutcome({
+      outcome: readHoneRecords({
+        source,
+        readAtBase: () => ({
+          outcome: "ok",
+          value: mapFoundTreeReadToRecordsAtBase({ read: source.readAt() }),
+        }),
+        recordsReader: request.recordsReader,
+        content,
       }),
-      recordsReader: request.recordsReader,
-      content,
     });
-    return read.outcome === "failed"
-      ? { outcome: "failed", error: createRunLoadFailure({ source: read.error }) }
-      : read;
   },
   renamed: () => ({ measured: "yes", renamed: new Map() }),
   touched: ({ scope }) => {

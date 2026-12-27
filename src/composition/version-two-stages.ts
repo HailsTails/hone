@@ -159,7 +159,6 @@ export const mapEngineStageToEnginesRequest = <Stage extends ProjectionStageRequ
   path: request.ports.path,
   modules: request.ports.modules,
   engine: request.ports.namedEngine,
-  checks: request.stage.checks,
 });
 
 export const createCatalogueStages = (
