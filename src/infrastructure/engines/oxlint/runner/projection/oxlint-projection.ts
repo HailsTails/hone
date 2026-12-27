@@ -18,8 +18,10 @@ import {
   createTestPatterns,
   SOURCE_FILES,
 } from "../../../protocol/check-scope/scope-patterns.ts";
+import type { CoveringTsconfig } from "../../../protocol/toolchain/tsconfig-coverage.ts";
 import { mapRuleToStrictness } from "../rule-strictness.ts";
 import { mapRulesToTypeNeed, type SelectedOxlintRule } from "../selected-rule.ts";
+import { listLooselyTyped } from "../toolchain/strictness-coverage.ts";
 import { createScopeFileName, type ProjectionScope } from "./scopes.ts";
 import { createTypeReach } from "./type-reach.ts";
 import { createUnjudgedPatterns } from "./unjudged-patterns.ts";
@@ -145,20 +147,31 @@ const createFilteredOverrides = (request: {
 const createUnjudgedOverrides = (request: {
   readonly rules: readonly ProjectionRule[];
   readonly scope: ProjectionScope;
+  readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig>;
   readonly generated: readonly GeneratedFiles[];
 }): readonly OxlintOverride[] => {
   const { directory, files, unchecked } = request.scope;
+  const { tsconfigs } = request;
   const mapPairToTypeReach = createTypeReach(request);
   const unjudged = request.rules
     .filter(({ rule }) => rule.kind === "typed")
     .map((entry) => {
-      const { judged = [], generated = [] } = Object.groupBy(files, (file) =>
-        mapPairToTypeReach({ entry, file }) === "generated" ? "generated" : "judged",
+      const strict = mapRuleToStrictness(entry.rule.id);
+      const loose = new Set(
+        strict.length === 0
+          ? []
+          : listLooselyTyped({ rules: [entry.rule.id], tsconfigs }).flatMap((group) => group.files),
+      );
+      const { judged = [], excluded = [] } = Object.groupBy(files, (file) =>
+        mapPairToTypeReach({ entry, file }) === "generated" ||
+        (strict.length > 0 && (!tsconfigs.has(file) || loose.has(file)))
+          ? "excluded"
+          : "judged",
       );
       const patterns = createUnjudgedPatterns({
         directory,
         judged,
-        unjudged: [...unchecked, ...generated],
+        unjudged: [...unchecked, ...excluded],
       });
       return { id: entry.rule.id, patterns };
     })
@@ -172,14 +185,12 @@ const createUnjudgedOverrides = (request: {
   );
 };
 
-export const listProjectedRules = (rules: readonly ProjectionRule[]): readonly ProjectionRule[] =>
-  rules.filter(({ rule }) => mapRuleToStrictness(rule.id).length === 0);
-
 export const createOxlintProjection = (request: {
   readonly path: PathPort;
   readonly root: string;
   readonly installRoot: string;
   readonly scope: ProjectionScope;
+  readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig>;
   readonly rules: readonly ProjectionRule[];
   readonly answers: readonly AnsweredFile[];
   readonly testFiles: TestFiles;
@@ -187,8 +198,7 @@ export const createOxlintProjection = (request: {
 }): { readonly file: ProjectedFile; readonly config: OxlintProjectionConfig } => {
   const { scope } = request;
   const root = request.path.join({ segments: [request.root, scope.directory ?? ""] });
-  const projected = listProjectedRules(request.rules);
-  const sortedRules = projected.toSorted((left, right) =>
+  const sortedRules = request.rules.toSorted((left, right) =>
     compareCodeUnits({ left: left.rule.id, right: right.rule.id }),
   );
   const selected = sortedRules.map(({ rule }) => rule);
@@ -233,7 +243,7 @@ export const createOxlintProjection = (request: {
         createOverride({
           file: createScopeFileName({ directory: scope.directory, file }),
           answers: answers.get(file) ?? [],
-          rules: projected,
+          rules: request.rules,
         }),
       ),
     ],

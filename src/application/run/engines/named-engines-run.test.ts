@@ -741,6 +741,62 @@ describe("runProjectedEngines", () => {
 });
 
 describe("projectNamedEngines", () => {
+  it("writes the projection for the same sources judged after another engine emits declarations", async () => {
+    const roots = ENGINE_ROOTS;
+    assert(areAbsolutePaths(roots));
+    const paths = {
+      source: TYPESCRIPT,
+      declaration: "types/output.d.mts",
+      config: "projected.json",
+    };
+    assert(areRepoPaths(paths));
+    const { source, declaration, config } = paths;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const eslint: CheckBinding = { ...ESLINT_BINDING, edition: edition.value };
+    const oxlint: CheckBinding = { ...ESLINT_BINDING, engine: "oxlint", edition: edition.value };
+    const run = vi.fn<LoadedEngine["run"]>();
+    const emit: LoadedEngine["project"] = async () => ({
+      outcome: "ok",
+      value: [{ kind: "write", file: declaration, text: "export {};" }],
+    });
+    const list = vi
+      .fn<LoadedEngine["project"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: [] })
+      .mockResolvedValue({
+        outcome: "ok",
+        value: [{ kind: "write", file: config, text: "source projection" }],
+      });
+    const load = vi
+      .fn<NamedEnginePort["load"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: { run, project: list } })
+      .mockResolvedValueOnce({ outcome: "ok", value: { run, project: emit } });
+
+    const projection = await projectNamedEngines({
+      ...TYPESCRIPT_RUN_INPUTS,
+      repoRoot: roots.repo,
+      installRoot: roots.install,
+      settings: {
+        ...DETECTED_MJS_SETTINGS,
+        selection: { selected: [{ binding: oxlint }, { binding: eslint }] },
+      },
+      engine: { load },
+      tree: { tracked: [source, declaration], unchecked: [], declaredConfigRoots: [] },
+    });
+
+    const last = list.mock.lastCall;
+    assert.isDefined(last);
+    const [request] = last;
+    expect(request.files).toEqual([source]);
+    expect(projection).toEqual({
+      outcome: "ok",
+      value: [
+        { kind: "write", file: config, text: "source projection" },
+        { kind: "write", file: declaration, text: "export {};" },
+      ],
+    });
+  });
+
   it("projects each engine with the changed files unavailable, since a projection compares against no base revision", async () => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));

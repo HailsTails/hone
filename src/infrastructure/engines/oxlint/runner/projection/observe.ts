@@ -36,7 +36,7 @@ import {
   type SuppressionCounts,
 } from "./bulk-suppressions.ts";
 import { mapDisabledChecks } from "./inline.ts";
-import { listProjectedRules, type ProjectionRule } from "./oxlint-projection.ts";
+import type { ProjectionRule } from "./oxlint-projection.ts";
 import type { PlannedProjection } from "./project.ts";
 import { createScopeFileName, createScopeFilePath } from "./scopes.ts";
 import { createTypeReach, type MapPairToTypeReach } from "./type-reach.ts";
@@ -443,7 +443,7 @@ const observeIncluded = (
     repoRoot: request.repoRoot,
     config: config.slice(config.lastIndexOf("/") + 1),
     projection: scope.file.slice(scope.file.lastIndexOf("/") + 1),
-    rules: listProjectedRules(rules).map(({ rule }) => rule),
+    rules: rules.map(({ rule }) => rule),
   });
   if (observed.outcome === "failed") return observed;
   if (observed.value.state === "not-included") {

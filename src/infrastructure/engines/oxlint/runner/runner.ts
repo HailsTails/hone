@@ -181,7 +181,7 @@ const createRun =
     });
     if (untracked !== undefined)
       return createToolFailure({ fault: { kind: "oxlint-config-not-tracked", file: untracked } });
-    const planned = createProjectionPlan(request);
+    const planned = await createProjectionPlan(request);
     return planned.outcome === "failed"
       ? planned
       : observeScopes({
@@ -192,13 +192,11 @@ const createRun =
         });
   };
 
-const project = (
+const project = async (
   request: NamedEngineRunRequest,
 ): Promise<Result<readonly ProjectionEntry[], RunnerFailure>> => {
-  const planned = createProjectionPlan(request);
-  return Promise.resolve(
-    planned.outcome === "failed" ? planned : { outcome: "ok", value: planned.value.entries },
-  );
+  const planned = await createProjectionPlan(request);
+  return planned.outcome === "failed" ? planned : { outcome: "ok", value: planned.value.entries };
 };
 
 type ConformPorts = TypedToolchainPorts & Pick<OxlintRunnerPorts, "lint">;

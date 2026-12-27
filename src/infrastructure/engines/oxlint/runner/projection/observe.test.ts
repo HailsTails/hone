@@ -671,7 +671,7 @@ describe("observeProjection", () => {
     });
   });
 
-  it("doesn't look for a rule the projection leaves out in the team's configuration", () => {
+  it("checks that the team's configuration includes the strict typed rule alongside native rules", () => {
     const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
       outcome: "ok",
       value: { state: "included", linted: [VALUE], sites: [], disables: [] },
@@ -696,12 +696,12 @@ describe("observeProjection", () => {
     expect(configured).toHaveBeenCalledExactlyOnceWith({
       cli: "/oxlint",
       disableConfiguration: REQUEST.disableConfiguration,
-      folder: expect.any(String),
+      folder: REQUEST.repoRoot,
       sources: [{ file: VALUE, fileName: "src/value.ts", source: "{}\n" }],
       repoRoot: REQUEST.repoRoot,
       config: ".oxlintrc.json",
       projection: "hone.oxlint.json",
-      rules: [MAX_PARAMS],
+      rules: [NO_UNNECESSARY_CONDITION, MAX_PARAMS],
     });
   });
 

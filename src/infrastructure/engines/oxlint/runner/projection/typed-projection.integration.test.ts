@@ -48,6 +48,7 @@ const createScratch = () => {
 
 const createProjectionText = (root: string): string =>
   createOxlintProjection({
+    tsconfigs: new Map(),
     path: createDefaultPathPort({}),
     root,
     installRoot: INSTALL_ROOT,

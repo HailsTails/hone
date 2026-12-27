@@ -106,6 +106,7 @@ const writeProjectedScratch = (request: {
   readonly file: string;
 }) => {
   const projection = createOxlintProjection({
+    tsconfigs: new Map(),
     path,
     root: request.scratch,
     installRoot: INSTALL_ROOT,
@@ -310,6 +311,7 @@ describe("the Oxlint projection's per-edition plugin module, under real Oxlint",
     const rule = readRule({ binding: THIRD_EDITION_NAMING_BINDING });
     assert(rule.outcome === "ok");
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path,
       root: scratch,
       installRoot: INSTALL_ROOT,
@@ -364,6 +366,7 @@ describe("the Oxlint projection's per-edition plugin module, under real Oxlint",
     const rule = readRule({ binding: THIRD_EDITION_NAMING_BINDING });
     assert(rule.outcome === "ok");
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path,
       root: scratch,
       installRoot: INSTALL_ROOT,
