@@ -25,7 +25,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-15",
+  pieceRoot: "/install/infrastructure/engines/walker/loop-keyword/loop-statement",
   settingValues: {},
   settings: { module: "loops.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -36,7 +36,7 @@ type EligibilityRow = {
   readonly expected: Result<PreparedFileCheck, PieceFailure>;
 };
 
-describe("CD-15 loop observations on code text and counted-for redirect", () => {
+describe("loop observations on code text and counted-for redirect", () => {
   it("compacts and caps a long finding snippet", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -77,7 +77,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     ]);
   });
 
-  it("reports all ordered findings under selected CD15 without reading the file text", () => {
+  it("reports all ordered findings for the selected check without reading the file text", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");

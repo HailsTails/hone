@@ -28,12 +28,12 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-7",
+  pieceRoot: "/install/infrastructure/engines/walker/drawer-path/drawer-names",
   settingValues: {},
   settings: { module: "categorical-paths.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-7 existing categorical path checks", () => {
+describe("existing categorical path checks", () => {
   it("loads the typescript line from the development install", () => {
     assert(
       loadedParsePort.outcome === "ok",

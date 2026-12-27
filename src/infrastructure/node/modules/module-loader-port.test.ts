@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createModuleLoaderPort, type ImportModule } from "./module-loader-port.ts";
 
-const PATH = "/install/mechanisms/audit/runner/runner.ts";
+const PATH = "/install/infrastructure/engines/walker/runner/runner.ts";
 
 describe("createModuleLoaderPort", () => {
   it("returns the imported namespace as ok", async () => {
@@ -19,7 +19,7 @@ describe("createModuleLoaderPort", () => {
     await createModuleLoaderPort({ importModule }).load({ path: PATH });
 
     expect(importModule).toHaveBeenCalledWith({
-      path: "/install/mechanisms/audit/runner/runner.ts",
+      path: "/install/infrastructure/engines/walker/runner/runner.ts",
     });
   });
 
@@ -32,7 +32,7 @@ describe("createModuleLoaderPort", () => {
       outcome: "failed",
       error: {
         kind: "module-unloadable",
-        path: "/install/mechanisms/audit/runner/runner.ts",
+        path: "/install/infrastructure/engines/walker/runner/runner.ts",
         detail: "evaluation failed",
       },
     });

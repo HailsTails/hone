@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/type-declarations/eslint-plugin-type.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
       "findings": 1
     },
@@ -25,11 +20,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/node/path-port.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",

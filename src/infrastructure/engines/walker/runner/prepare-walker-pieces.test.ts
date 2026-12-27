@@ -24,9 +24,10 @@ import {
 } from "./prepare-walker-pieces.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
-const PIECE_ROOT = "/install/mechanisms/audit/XX-1";
-const FIRST_MODULE = "/install/mechanisms/audit/XX-1/first.ts";
-const SECOND_MODULE = "/install/mechanisms/audit/XX-1/second.ts";
+const PIECE_ROOT = "/install/infrastructure/engines/walker/loop-keyword/loop-statement";
+const FIRST_MODULE = "/install/infrastructure/engines/walker/loop-keyword/loop-statement/first.ts";
+const SECOND_MODULE =
+  "/install/infrastructure/engines/walker/loop-keyword/loop-statement/second.ts";
 const ALPHA = "src/alpha.ts";
 const BETA = "src/beta.ts";
 const loadedParsePort = await loadParsePort({

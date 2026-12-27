@@ -97,7 +97,7 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
   owner: "capture 01a0b421",
 };
 
-const AUDIT = "walker" as const;
+const WALKER = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -262,7 +262,7 @@ const createNoClassInA = (paths: { readonly fileA: RepoPath }): CheckFinding => 
   file: paths.fileA,
   anchor: { line: 3, column: 5 },
   snippet: "class A {}",
-  engine: AUDIT,
+  engine: WALKER,
 });
 
 const createNoThisInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
@@ -271,7 +271,7 @@ const createNoThisInA = (paths: { readonly fileA: RepoPath }): CheckFinding => (
   file: paths.fileA,
   anchor: { line: 4, column: 7 },
   snippet: "this.total",
-  engine: AUDIT,
+  engine: WALKER,
 });
 
 const createForOfInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
@@ -280,7 +280,7 @@ const createForOfInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
   file: paths.fileA,
   anchor: { line: 9, column: 2 },
   snippet: "a loop over the orders",
-  engine: AUDIT,
+  engine: WALKER,
 });
 
 const createUuidImportInIds = (paths: { readonly idsAdapter: RepoPath }): CheckFinding => ({
@@ -289,7 +289,7 @@ const createUuidImportInIds = (paths: { readonly idsAdapter: RepoPath }): CheckF
   file: paths.idsAdapter,
   anchor: { line: 1, column: 0 },
   snippet: "banned third-party import: uuid — use its recorded wrapping boundary",
-  engine: AUDIT,
+  engine: WALKER,
 });
 
 const createLodashImportInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
@@ -298,7 +298,7 @@ const createLodashImportInA = (paths: { readonly fileA: RepoPath }): CheckFindin
   file: paths.fileA,
   anchor: { line: 1, column: 0 },
   snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
-  engine: AUDIT,
+  engine: WALKER,
 });
 
 const createClassDebtInA = (paths: { readonly fileA: RepoPath }): Debt => ({
@@ -475,7 +475,7 @@ const createPartyImportInIds = (request: {
   file: request.idsAdapter,
   anchor: { line: request.line, column: 0 },
   snippet: `banned third-party import: ${request.party} — use its recorded wrapping boundary`,
-  engine: AUDIT,
+  engine: WALKER,
   specifics: { "outside-party": request.party },
 });
 
@@ -549,7 +549,7 @@ const NOTHING_MEASURED: RunMeasurements = {
 };
 
 const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement => ({
-  engine: AUDIT,
+  engine: WALKER,
   selected: [
     "authored-class-or-this#class-syntax",
     "authored-class-or-this#class-heritage",
@@ -610,7 +610,7 @@ const createScriptRuleOff = (paths: { readonly packageJson: RepoPath }): BoundCh
 const createInlineRun = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
 }): NamedGovernedRun => ({
-  engine: AUDIT,
+  engine: WALKER,
   nativeExceptions: request.nativeExceptions,
   coverableKinds: ["inline-disable", "command-line-option"],
   unprojectedFolders: [],
@@ -960,7 +960,7 @@ describe("answerFindings, answer", () => {
       file: readRow.value,
       anchor: { line: 3, column: 10 },
       snippet: "JSON.parse(text) as RowShape",
-      engine: AUDIT,
+      engine: WALKER,
       specifics: { "target-type": "RowShape" },
     };
     const castToOther: CheckFinding = {
@@ -1006,7 +1006,7 @@ describe("answerFindings, answer", () => {
       file: readRow.value,
       anchor: { line: 3, column: 10 },
       snippet: "JSON.parse(text) as RowShape",
-      engine: AUDIT,
+      engine: WALKER,
     };
     const secondCastWithNoTarget: CheckFinding = {
       ...castWithNoTarget,
@@ -1057,7 +1057,7 @@ describe("answerFindings, answer", () => {
       file: readRow.value,
       anchor: { line: 3, column: 10 },
       snippet: "JSON.parse(text) as RowShape",
-      engine: AUDIT,
+      engine: WALKER,
       specifics: { "outside-party": "zod" },
     };
     const castSite: Check = {
@@ -1325,7 +1325,7 @@ describe("answerFindings, answer", () => {
       file: fileB.value,
       anchor: { line: 8, column: 1 },
       snippet: "class B {}",
-      engine: AUDIT,
+      engine: WALKER,
     };
 
     const answering = answerFindings({
@@ -1388,7 +1388,7 @@ describe("answerFindings, answer", () => {
       file: fileA.value,
       anchor: { line: 1, column: 0 },
       snippet: "nowhere",
-      engine: AUDIT,
+      engine: WALKER,
     };
 
     const answering = answerFindings({
@@ -1641,7 +1641,7 @@ describe("answerFindings, a record naming one check", () => {
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(locatedThisKeywordInA)],
-      unrecorded: [{ ...disableInA, engine: AUDIT }],
+      unrecorded: [{ ...disableInA, engine: WALKER }],
     });
   });
 });
@@ -2399,7 +2399,7 @@ describe("answerFindings, natives held", () => {
       }),
       held: [
         {
-          exception: { ...disableInA, engine: AUDIT },
+          exception: { ...disableInA, engine: WALKER },
           by: [debtOnClassInA],
         },
       ],
@@ -2434,7 +2434,7 @@ describe("answerFindings, natives held", () => {
       ...NOTHING_ANSWERED,
       held: [
         {
-          exception: { ...disableInA, engine: AUDIT },
+          exception: { ...disableInA, engine: WALKER },
           by: [locatedClassInA],
         },
       ],
@@ -2462,7 +2462,7 @@ describe("answerFindings, natives held", () => {
       measurements: NOTHING_MEASURED,
       runs: [
         {
-          engine: AUDIT,
+          engine: WALKER,
           nativeExceptions: [
             {
               ruleSet: "hone",
@@ -2500,7 +2500,7 @@ describe("answerFindings, natives held", () => {
       debtFindingCounts: createFindingCounts({
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
-      unrecorded: [{ ...disableInA, engine: AUDIT }],
+      unrecorded: [{ ...disableInA, engine: WALKER }],
     });
   });
 
@@ -2534,7 +2534,7 @@ describe("answerFindings, natives held", () => {
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(debtOnClassInB)],
-      unrecorded: [{ ...disableInA, engine: AUDIT }],
+      unrecorded: [{ ...disableInA, engine: WALKER }],
     });
   });
 
@@ -2555,7 +2555,7 @@ describe("answerFindings, natives held", () => {
       measurements: createMeasuredFile({ file: fileA.value }),
       runs: [
         {
-          engine: AUDIT,
+          engine: WALKER,
           nativeExceptions: [disableInA],
           coverableKinds: [],
           unprojectedFolders: [],
@@ -2569,7 +2569,7 @@ describe("answerFindings, natives held", () => {
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(debtOnClassInA)],
-      unrecorded: [{ ...disableInA, engine: AUDIT }],
+      unrecorded: [{ ...disableInA, engine: WALKER }],
     });
   });
 
@@ -2597,7 +2597,7 @@ describe("answerFindings, natives held", () => {
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       forfeited: [debtOnClassInA],
-      unrecorded: [{ ...disableInA, engine: AUDIT }],
+      unrecorded: [{ ...disableInA, engine: WALKER }],
     });
   });
 
@@ -2653,7 +2653,7 @@ describe("answerFindings, natives held", () => {
         ],
       }),
       stale: [creditedNothing(uuidLocationInIds)],
-      unrecorded: [{ ...disableInIds, engine: AUDIT }],
+      unrecorded: [{ ...disableInIds, engine: WALKER }],
     });
   });
 
@@ -2695,7 +2695,7 @@ describe("answerFindings, natives held", () => {
         ],
       }),
       stale: [creditedNothing(adapterDeviationInA)],
-      unrecorded: [{ ...disableInA, engine: AUDIT }],
+      unrecorded: [{ ...disableInA, engine: WALKER }],
     });
   });
 
@@ -2716,7 +2716,7 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
-      unrecorded: [{ ...scriptRuleOff, engine: AUDIT }],
+      unrecorded: [{ ...scriptRuleOff, engine: WALKER }],
     });
   });
 
@@ -2796,8 +2796,8 @@ describe("answerFindings, natives held", () => {
       }),
       unrecorded: [
         { ...disableInB, engine: ESLINT },
-        { ...disableInA, engine: AUDIT },
-        { ...scriptRuleOff, engine: AUDIT },
+        { ...disableInA, engine: WALKER },
+        { ...scriptRuleOff, engine: WALKER },
       ],
     });
   });
@@ -2974,7 +2974,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       ...NOTHING_ANSWERED,
       held: [
         {
-          exception: { ...heritageDisableInA, engine: AUDIT },
+          exception: { ...heritageDisableInA, engine: WALKER },
           by: [locatedClassHeritageInA],
         },
       ],
@@ -3008,7 +3008,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
         findings: [{ check: "authored-class-or-this#class-heritage", file: fileA.value }],
       }),
       stale: [creditedNothing(locatedClassSyntaxInA)],
-      unrecorded: [{ ...heritageDisableInA, engine: AUDIT }],
+      unrecorded: [{ ...heritageDisableInA, engine: WALKER }],
     });
   });
 
@@ -3037,7 +3037,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       ...NOTHING_ANSWERED,
       held: [
         {
-          exception: { ...disableInA, engine: AUDIT },
+          exception: { ...disableInA, engine: WALKER },
           by: [locatedClassSyntaxInA],
         },
       ],
@@ -4131,7 +4131,7 @@ describe("answerFindings, debt counts", () => {
       ...NOTHING_ANSWERED,
       judged: "counted-debt",
       checkTotals: [],
-      held: [{ exception: { ...disableInA, engine: AUDIT }, by: [counted] }],
+      held: [{ exception: { ...disableInA, engine: WALKER }, by: [counted] }],
       stale: [{ ...MISCOUNTED, ...placed, recorded: 2, answered: 1 }],
       debtCounts: [
         { ...placed, answered: 1, checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }] },
@@ -4219,7 +4219,7 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [
         {
-          engine: AUDIT,
+          engine: WALKER,
           nativeExceptions: [
             {
               ruleSet: "hone",
@@ -4862,8 +4862,8 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
       ...NOTHING_ANSWERED,
       judged: "counted-debt",
       held: [
-        { exception: { ...held, engine: AUDIT }, by: [counted] },
-        { exception: { ...second, engine: AUDIT }, by: [counted] },
+        { exception: { ...held, engine: WALKER }, by: [counted] },
+        { exception: { ...second, engine: WALKER }, by: [counted] },
       ],
       checkTotals: [{ check: CLASS_SYNTAX_ADDRESS, landing: 1, observed: 2, files: [fileA.value] }],
       stale: [{ ...MISCOUNTED, place: counted.place, debt, answered: 2, recorded: 1 }],
@@ -4919,8 +4919,8 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
       judged: "counted-debt",
       forfeited: [{ place: { file: debtFile.value, index: 0 }, record: debt }],
       unrecorded: [
-        { ...held, engine: AUDIT },
-        { ...second, engine: AUDIT },
+        { ...held, engine: WALKER },
+        { ...second, engine: WALKER },
       ],
       checkTotals: [],
       debtFindingCounts: createFindingCounts({

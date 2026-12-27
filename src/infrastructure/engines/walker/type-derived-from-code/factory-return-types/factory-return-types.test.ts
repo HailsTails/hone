@@ -38,7 +38,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-7a",
+  pieceRoot: "/install/infrastructure/engines/walker/type-derived-from-code/factory-return-types",
   settingValues: {},
   settings: { module: "factory-return-types.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -49,7 +49,7 @@ type EligibilityRow = {
   readonly expected: Result<PreparedFileCheck, PieceFailure>;
 };
 
-describe("CD-7a factory-type query check on code text", () => {
+describe("factory-type query check on code text", () => {
   it("compacts and caps a long finding snippet", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

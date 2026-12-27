@@ -53,7 +53,9 @@ const tmpFilePlugin = eslintPluginModuleSchema.parse({
 
 const REPO_ROOT = "/repo";
 
-const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../CD-14`);
+const conformanceRoot = absolutePathSchema.parse(
+  `${import.meta.dirname}/../../authored-class-or-this/class-keyword`,
+);
 const FILE_A = "src/a.ts";
 const FILE_B = "src/b.ts";
 
@@ -920,7 +922,8 @@ describe("lintSourceCases", () => {
         ...idleSurface,
         lintText: vi.fn<EslintSurface["lintText"]>().mockResolvedValue([
           {
-            filePath: "/install/mechanisms/eslint/CD-14/cases/class.ts",
+            filePath:
+              "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword/cases/class.ts",
             messages: [
               {
                 ruleId: "hone-core/inline-config",
@@ -960,7 +963,8 @@ describe("lintSourceCases", () => {
         ...idleSurface,
         lintText: vi.fn<EslintSurface["lintText"]>().mockResolvedValue([
           {
-            filePath: "/install/mechanisms/eslint/CD-14/cases/class.ts",
+            filePath:
+              "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword/cases/class.ts",
             messages: [
               {
                 ruleId: null,

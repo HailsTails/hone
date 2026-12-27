@@ -60,7 +60,7 @@ const BINDING = {
     "a-module-constant-one-test-reads": ADDRESS,
   },
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-27",
+  pieceRoot: "/install/infrastructure/engines/walker/branch-in-a-test/test-body",
   settingValues: {},
   settings: { module: "test-body-logic.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -101,7 +101,7 @@ describe("the TypeScript line", () => {
   });
 });
 
-describe("CD-27 existing whole-test-file logic observations", () => {
+describe("existing whole-test-file logic observations", () => {
   it.each([
     { name: "a test file", fileName: "src/logic.test.ts" },
     { name: "a production file", fileName: "src/logic.ts" },
@@ -996,7 +996,7 @@ const SECOND_EDITION_EXPRESSIONS = [
   },
 ];
 
-describe("CD-27 second-edition logic observations", () => {
+describe("second-edition logic observations", () => {
   it.each(SECOND_EDITION_EXPRESSIONS)(
     "flags $name under the second edition with the $remedy.form fix",
     async ({ source, remedy }) => {

@@ -25,7 +25,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-17",
+  pieceRoot: "/install/infrastructure/engines/walker/date-used-directly/clock-sources",
   settingValues: {},
   settings: { module: "clock-sources.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -36,7 +36,7 @@ type MembershipRow = {
   readonly expected: Result<PreparedFileCheck, PieceFailure>;
 };
 
-describe("CD-17 clock observations on code text", () => {
+describe("clock observations on code text", () => {
   it("returns all line findings in order with one hit per line and full uncollapsed snippets", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

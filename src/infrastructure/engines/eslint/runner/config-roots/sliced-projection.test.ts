@@ -29,8 +29,8 @@ const REPO_ROOT = "/repo";
 
 const CLASS_MODULE: Extract<ProjectionSource, { readonly kind: "module" }> = {
   kind: "module",
-  pieceRoot: "/repo/mechanisms/eslint/CD-14",
-  pluginModule: "cd14.eslint-plugin.ts",
+  pieceRoot: "/repo/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
+  pluginModule: "class-authoring.ts",
 };
 
 const CLASS_RULE = {
@@ -54,14 +54,16 @@ const WINDOWS_ORIGIN = {
 const REPOSITORY: ConfigRoot = { placement: "repository" };
 const createClassSyntaxOffBlock = (request: { readonly files: readonly RepoPath[] }): OffBlock => ({
   category: "file-records",
-  label: "CD-14#class-syntax",
+  label: "authored-class-or-this#class-keyword",
   ruleIds: ["hone/no-class-authoring"],
   scope: { kind: "files", files: request.files },
 });
 
 const createPackagePiece = (): ProjectedPiece => ({
   pluginNamespace: "hone",
-  pluginImports: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+  pluginImports: [
+    "../../infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
+  ],
   pluginRules: [{ rule: "no-class-authoring", source: 0 }],
   rules: [{ ruleId: "hone/no-class-authoring", options: [] }],
 });
@@ -164,8 +166,8 @@ describe("sliceTextOf", () => {
       rule: "no-for-of",
       source: {
         kind: "module",
-        pieceRoot: "/repo/mechanisms/eslint/CD-15",
-        pluginModule: "cd15.eslint-plugin.ts",
+        pieceRoot: "/repo/infrastructure/engines/eslint/loop-keyword/loop-statement",
+        pluginModule: "loops.ts",
       },
     };
     const thisRule: ProjectionRule = {
@@ -185,8 +187,8 @@ describe("sliceTextOf", () => {
     expect(slice).toEqual({
       outcome: "ok",
       value: `import piece0_create from "./node_modules/@hailstails/hone/src/namespace-plugin.ts";
-import piece0_0 from "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts";
-import piece0_1 from "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts";
+import piece0_0 from "./infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
+import piece0_1 from "./infrastructure/engines/eslint/loop-keyword/loop-statement/loops.ts";
 
 export default [
   {
@@ -230,7 +232,9 @@ export default [
         selectedPieces: [
           {
             ...createPackagePiece(),
-            pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+            pluginImports: [
+              "./infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
+            ],
           },
         ],
         offBlocks: [classSyntaxOffBlock],
@@ -255,7 +259,7 @@ export default [
       rules: [
         {
           ...CLASS_RULE,
-          source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\CD-14" },
+          source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\class-keyword" },
         },
       ],
       offBlocks: [],
@@ -271,7 +275,7 @@ export default [
       outcome: "failed",
       error: {
         kind: "piece-invalid",
-        pieceRoot: "D:\\pieces\\CD-14",
+        pieceRoot: "D:\\pieces\\class-keyword",
         detail: {
           kind: "on-another-root",
         },
@@ -378,7 +382,9 @@ describe("createNamespaceImports", () => {
       value: [
         {
           namespace: "hone",
-          sources: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+          sources: [
+            "../../infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
+          ],
           rules: [{ rule: "no-class-authoring", source: 0 }],
         },
         {
@@ -708,7 +714,11 @@ describe("slicedProjectionWrites on Windows paths", () => {
       rules: [
         {
           ...CLASS_RULE,
-          source: { ...CLASS_MODULE, pieceRoot: "C:\\repo\\mechanisms\\eslint\\CD-14" },
+          source: {
+            ...CLASS_MODULE,
+            pieceRoot:
+              "C:\\repo\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
+          },
         },
       ],
       offBlocks: [],

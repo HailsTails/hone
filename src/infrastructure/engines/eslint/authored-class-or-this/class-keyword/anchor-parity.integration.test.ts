@@ -35,9 +35,9 @@ const keywordAfterNodeStartCases = [
   },
 ] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
-describe("the class keyword check anchors at the class keyword's line in both the audit and the ESLint piece", () => {
+describe("the class keyword check anchors at the class keyword's line in both the walker and the ESLint piece", () => {
   it.each(keywordAfterNodeStartCases)(
-    "the audit flags the class keyword's line for the case $name",
+    "the walker flags the class keyword's line for the case $name",
     async ({ fileName, ...sourceCase }) => {
       const path = createRepoPath(fileName);
       assert(path.outcome === "ok");
@@ -67,7 +67,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
 
       const anchored = {
         typescriptVersion: loadedParsePort.value.syntaxApi.version,
-        audit: await walkerRunner.conform({
+        walker: await walkerRunner.conform({
           bindings: [
             {
               address: "authored-class-or-this#class-keyword",
@@ -86,7 +86,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
 
       expect(anchored).toEqual({
         typescriptVersion: expect.stringMatching(/^6\./),
-        audit: {
+        walker: {
           outcome: "ok",
           value: [
             {

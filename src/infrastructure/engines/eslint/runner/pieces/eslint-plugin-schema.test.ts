@@ -59,12 +59,12 @@ describe("eslintPluginModuleSchema", () => {
 
   it("keeps the plugin fields beside its rules", () => {
     const parsed = eslintPluginModuleSchema.safeParse({
-      default: { meta: { name: "cd14" }, rules: { "no-class": noClassRule } },
+      default: { meta: { name: "acme" }, rules: { "no-class": noClassRule } },
     });
 
     assert(parsed.success);
 
-    expect(parsed.data.default["meta"]).toEqual({ name: "cd14" });
+    expect(parsed.data.default["meta"]).toEqual({ name: "acme" });
   });
 
   it("refuses a rule whose create is not a function, at its create key", () => {

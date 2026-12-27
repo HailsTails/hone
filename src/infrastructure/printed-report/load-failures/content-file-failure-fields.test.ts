@@ -42,13 +42,17 @@ describe("mapContentFileFailureToFields", () => {
     },
     {
       name: "unsupported-version",
-      failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
-      fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
+      failure: { kind: "unsupported-version", path: "rules/symptoms/loop-keyword.json", found: 3 },
+      fields: ["unsupported-version", "rules/symptoms/loop-keyword.json", "3"],
     },
     {
       name: "an unsupported version written as text",
-      failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: "3" },
-      fields: ["unsupported-version", "rules/CD-1/discipline.json", '"3"'],
+      failure: {
+        kind: "unsupported-version",
+        path: "rules/symptoms/loop-keyword.json",
+        found: "3",
+      },
+      fields: ["unsupported-version", "rules/symptoms/loop-keyword.json", '"3"'],
     },
   ] as const)("words $name", ({ failure, fields }) => {
     const worded = mapContentFileFailureToFields({ failure, upgradeCommand: undefined });

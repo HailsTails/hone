@@ -43,7 +43,7 @@ const DEVELOPMENT_MANIFEST = `{
   }
 }`;
 
-const published = (developmentManifest: string) =>
+const createPublication = (developmentManifest: string) =>
   publishManifestOf({
     developmentManifest,
     identity: {
@@ -57,13 +57,13 @@ const published = (developmentManifest: string) =>
       unrelatedNpmPackage: "provisional",
     },
     command: "src/hone.js",
-    files: ["LICENSE", "chunks", "core", "mechanisms"],
+    files: ["LICENSE", "chunks", "core", "infrastructure"],
     exported: [
-      "mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+      "infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js",
       { specifier: "src/old-plugin.js", module: "src/shared-plugin.js" },
     ],
     typed: [
-      { subpath: "audit", declaration: "api/audit.d.ts", module: "api/audit.mjs" },
+      { subpath: "walker", declaration: "api/walker.d.ts", module: "api/walker.mjs" },
       { subpath: "rule-set", declaration: "api/rule-set.d.ts", module: "api/rule-set.mjs" },
     ],
     nodeRange: "^22.18.0 || >=24",
@@ -71,7 +71,7 @@ const published = (developmentManifest: string) =>
 
 describe("publishManifestOf", () => {
   it("names, describes, tags and credits the package for consumers, links its repository, home page and issues so npm trusted publishing can match the repository, publishes publicly so a scoped name is not restricted, names its one command, exposes only its manifest, each typed entry with its declaration under the types condition and its module as the default, and the modules a projection imports by bare path, carries the optional peers, and declares each dependency as a caret range from the version the development manifest pins", () => {
-    const publication = published(DEVELOPMENT_MANIFEST);
+    const publication = createPublication(DEVELOPMENT_MANIFEST);
 
     expect(publication).toEqual({
       outcome: "ok",
@@ -102,22 +102,22 @@ describe("publishManifestOf", () => {
   },
   "exports": {
     "./package.json": "./package.json",
-    "./audit": {
-      "types": "./api/audit.d.ts",
-      "default": "./api/audit.mjs"
+    "./walker": {
+      "types": "./api/walker.d.ts",
+      "default": "./api/walker.mjs"
     },
     "./rule-set": {
       "types": "./api/rule-set.d.ts",
       "default": "./api/rule-set.mjs"
     },
-    "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js": "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+    "./infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js": "./infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js",
     "./src/old-plugin.js": "./src/shared-plugin.js"
   },
   "files": [
     "LICENSE",
     "chunks",
     "core",
-    "mechanisms"
+    "infrastructure"
   ],
   "engines": {
     "node": "^22.18.0 || >=24"
@@ -156,7 +156,7 @@ describe("publishManifestOf", () => {
   "peerDependenciesMeta": {}
 }`;
 
-    const publication = published(developmentManifest);
+    const publication = createPublication(developmentManifest);
 
     expect(publication).toEqual({
       outcome: "ok",
@@ -186,22 +186,22 @@ describe("publishManifestOf", () => {
   },
   "exports": {
     "./package.json": "./package.json",
-    "./audit": {
-      "types": "./api/audit.d.ts",
-      "default": "./api/audit.mjs"
+    "./walker": {
+      "types": "./api/walker.d.ts",
+      "default": "./api/walker.mjs"
     },
     "./rule-set": {
       "types": "./api/rule-set.d.ts",
       "default": "./api/rule-set.mjs"
     },
-    "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js": "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+    "./infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js": "./infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js",
     "./src/old-plugin.js": "./src/shared-plugin.js"
   },
   "files": [
     "LICENSE",
     "chunks",
     "core",
-    "mechanisms"
+    "infrastructure"
   ],
   "engines": {
     "node": "^22.18.0 || >=24"
@@ -305,18 +305,21 @@ describe("publishManifestOf", () => {
   }
 }`,
     },
-  ])("names the development manifest invalid without $field", ({ manifest }) => {
-    const publication = published(manifest);
+  ])("names the development manifest invalid without $field", ({ field, manifest }) => {
+    const publication = createPublication(manifest);
 
-    expect(publication).toMatchObject({ outcome: "failed", error: { kind: "manifest-invalid" } });
+    expect(publication).toEqual({
+      outcome: "failed",
+      error: { kind: "manifest-invalid", detail: expect.stringContaining(field) },
+    });
   });
 
   it("names the development manifest invalid when it is not JSON", () => {
-    const manifest = published("{");
+    const manifest = createPublication("{");
 
-    expect(manifest).toMatchObject({
+    expect(manifest).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid" },
+      error: { kind: "manifest-invalid", detail: expect.stringMatching(/.+/) },
     });
   });
 });
@@ -334,9 +337,9 @@ describe("peerNamesOf", () => {
   it("names the development manifest invalid when it declares no peers", () => {
     const peers = peerNamesOf({ developmentManifest: "{}" });
 
-    expect(peers).toMatchObject({
+    expect(peers).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid" },
+      error: { kind: "manifest-invalid", detail: expect.stringContaining('"peerDependencies"') },
     });
   });
 });
@@ -365,9 +368,9 @@ describe("peerKindsOf", () => {
   it("names the development manifest invalid when it declares no peers", () => {
     const kinds = peerKindsOf({ developmentManifest: "{}" });
 
-    expect(kinds).toMatchObject({
+    expect(kinds).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid" },
+      error: { kind: "manifest-invalid", detail: expect.stringContaining('"peerDependencies"') },
     });
   });
 });
@@ -382,9 +385,9 @@ describe("mapManifestToDependencyPins", () => {
   it("names the development manifest invalid when it declares no dependencies", () => {
     const pins = mapManifestToDependencyPins({ developmentManifest: "{}" });
 
-    expect(pins).toMatchObject({
+    expect(pins).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid" },
+      error: { kind: "manifest-invalid", detail: expect.stringContaining('"dependencies"') },
     });
   });
 });
@@ -412,9 +415,9 @@ describe("packageVersionOf", () => {
   it("names the development manifest invalid when it declares no version", () => {
     const version = packageVersionOf({ developmentManifest: "{}" });
 
-    expect(version).toMatchObject({
+    expect(version).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid" },
+      error: { kind: "manifest-invalid", detail: expect.stringContaining('"version"') },
     });
   });
 });

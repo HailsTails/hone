@@ -424,7 +424,7 @@ const CLASS_RULE_ABSENT = createCheckedReading([
 ]);
 
 const NAMED_CLASS_RULE_ABSENT = createCheckedReading([
-  { ruleId: "cd14/no-class", state: RULE_ABSENT },
+  { ruleId: "hone/no-class", state: RULE_ABSENT },
 ]);
 
 const IGNORED_READING: FileReading = {
@@ -536,7 +536,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       governance: lintingNothing(),
       fileText: createDefaultFileTextPort({}),
       query: createQueryReading([
-        [kept, createCheckedReading([{ ruleId: "cd14/no-class", state: CONFIGURED_ON }])],
+        [kept, createCheckedReading([{ ruleId: "hone/no-class", state: CONFIGURED_ON }])],
         [source, NAMED_CLASS_RULE_ABSENT],
       ]),
     });
@@ -553,7 +553,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
         settingsFile: "disciplines.json",
         configuration: disciplinesProjection.value,
         packageFiles: [],
-        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "hone/no-class"]]),
       },
     });
 
@@ -602,7 +602,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
         settingsFile: "disciplines.json",
         configuration: disciplinesProjection,
         packageFiles: [webProjection],
-        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "hone/no-class"]]),
       },
     });
 
@@ -643,7 +643,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
         settingsFile: "disciplines.json",
         configuration: disciplinesProjection,
         packageFiles: [webProjection],
-        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "hone/no-class"]]),
       },
     });
 
@@ -651,7 +651,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
     expect(measured.value.report).toEqual({
       ...NOTHING_FOUND,
       projection: "not-included",
-      cause: { kind: "eslint-rule-unconfigured", ruleId: "cd14/no-class" },
+      cause: { kind: "eslint-rule-unconfigured", ruleId: "hone/no-class" },
       projectionFile: "disciplines.eslint.mjs",
       slices: [],
     });
@@ -4676,7 +4676,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
         settingsFile: "disciplines.json",
         configuration: rootProjection,
         packageFiles: [webProjection],
-        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "hone/no-class"]]),
       },
     });
 
@@ -4687,7 +4687,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
           ...NOTHING_FOUND,
           projection: "not-included",
           projectionFile: "disciplines.eslint.mjs",
-          cause: { kind: "eslint-rule-unconfigured", ruleId: "cd14/no-class" },
+          cause: { kind: "eslint-rule-unconfigured", ruleId: "hone/no-class" },
           slices: [],
         },
         unappliedSlices: [webProjection],

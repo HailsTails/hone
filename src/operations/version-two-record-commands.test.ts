@@ -50,7 +50,7 @@ import {
 } from "./version-two-record-commands.ts";
 
 const AUTHORISING = {
-  answers: { ruleSet: "hone", name: "CD#CD-1#any-cast" },
+  answers: { ruleSet: "hone", name: "team-casts#any-cast" },
   case: "a cast at a boundary",
   owes: "the boundary type",
   whys: [],

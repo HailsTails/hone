@@ -28,12 +28,12 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-10",
+  pieceRoot: "/install/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement",
   settingValues: {},
   settings: { module: "throws-in-tests.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-10 existing test throw observation", () => {
+describe("existing test throw observation", () => {
   it("loads the TypeScript 6 line from the development install", () => {
     assert(parsed.outcome === "ok");
     expect(parsed.value.syntaxApi.version).toMatch(/^6\./);

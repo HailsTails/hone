@@ -119,14 +119,14 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     const pluginsRequest = {
       ...request,
       file: projectionPath.value,
-      requested: [{ namespace: "cd2", importName: "piece0" }],
+      requested: [{ namespace: "acme", importName: "piece0" }],
     };
     const namespacePlugins = [
       {
-        namespace: "cd2",
+        namespace: "acme",
         importName: "piece0",
         imports: [
-          'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";',
+          'import piece0 from "@hailstails/hone/infrastructure/engines/eslint/claimed-type/non-null-assertions/non-null-assertions.js";',
         ],
         plugin: "piece0",
         rules: ["no-restricted-syntax"],

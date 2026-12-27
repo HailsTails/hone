@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/ports/host/module-extension.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/writing/relative-specifier.test.ts",
       "findings": 4
     },
@@ -65,11 +60,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/piece.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",

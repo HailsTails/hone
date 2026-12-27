@@ -22,12 +22,13 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-47",
+  pieceRoot:
+    "/install/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment",
   settingValues: {},
   settings: { module: "hermetic-git-spawns.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-47 existing raw Git spawn guard", () => {
+describe("existing raw Git spawn guard", () => {
   it("returns ordered findings with full trimmed lines and one finding for multiple calls on a line", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

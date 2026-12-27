@@ -69,13 +69,13 @@ describe("listUndeclaredImports", () => {
 describe("listMisplacedEntries", () => {
   it("accepts entries emitted at their own path holding their own code", () => {
     const misplacedEntries = listMisplacedEntries({
-      entryPoints: ["mechanisms/eslint/runner/runner.ts"],
+      entryPoints: ["src/infrastructure/engines/eslint/runner/runner.ts"],
       outputs: [
         {
-          path: "mechanisms/eslint/runner/runner.js",
+          path: "src/infrastructure/engines/eslint/runner/runner.js",
           text: "",
-          entryPoint: "mechanisms/eslint/runner/runner.ts",
-          inputs: ["mechanisms/eslint/runner/runner.ts"],
+          entryPoint: "src/infrastructure/engines/eslint/runner/runner.ts",
+          inputs: ["src/infrastructure/engines/eslint/runner/runner.ts"],
           externalImports: [],
         },
       ],
@@ -86,12 +86,12 @@ describe("listMisplacedEntries", () => {
 
   it("names an entry whose code another entry pulled into a shared chunk, and an entry with no output at its path", () => {
     const misplacedEntries = listMisplacedEntries({
-      entryPoints: ["mechanisms/eslint/runner/runner.ts", "src/hone.ts"],
+      entryPoints: ["src/infrastructure/engines/eslint/runner/runner.ts", "src/hone.ts"],
       outputs: [
         {
-          path: "mechanisms/eslint/runner/runner.js",
+          path: "src/infrastructure/engines/eslint/runner/runner.js",
           text: "",
-          entryPoint: "mechanisms/eslint/runner/runner.ts",
+          entryPoint: "src/infrastructure/engines/eslint/runner/runner.ts",
           inputs: [],
           externalImports: [],
         },
@@ -99,7 +99,7 @@ describe("listMisplacedEntries", () => {
           path: "chunks/chunk-A.js",
           text: "",
           entryPoint: undefined,
-          inputs: ["mechanisms/eslint/runner/runner.ts"],
+          inputs: ["src/infrastructure/engines/eslint/runner/runner.ts"],
           externalImports: [],
         },
       ],
@@ -107,8 +107,8 @@ describe("listMisplacedEntries", () => {
 
     expect(misplacedEntries).toEqual([
       {
-        entryPoint: "mechanisms/eslint/runner/runner.ts",
-        built: "mechanisms/eslint/runner/runner.js",
+        entryPoint: "src/infrastructure/engines/eslint/runner/runner.ts",
+        built: "src/infrastructure/engines/eslint/runner/runner.js",
       },
       { entryPoint: "src/hone.ts", built: "src/hone.js" },
     ]);
@@ -170,9 +170,9 @@ describe("listDeadLinks", () => {
         },
         { path: "ADOPTING.md", text: "[back](README.md)" },
         { path: "methods/README.md", text: "" },
-        { path: "rules/CD-1/README.md", text: "[up](../../ADOPTING.md#9-apply)" },
+        { path: "rules/claimed-type/README.md", text: "[up](../../ADOPTING.md#9-apply)" },
       ],
-      paths: ["README.md", "ADOPTING.md", "methods/README.md", "rules/CD-1/README.md"],
+      paths: ["README.md", "ADOPTING.md", "methods/README.md", "rules/claimed-type/README.md"],
     });
 
     expect(deadLinks).toEqual([]);
@@ -182,16 +182,22 @@ describe("listDeadLinks", () => {
     const deadLinks = listDeadLinks({
       pages: [
         { path: "README.md", text: "[a](tests/test-fixtures/walkthrough/) [b](MIGRATING.md)" },
-        { path: "rules/CD-1/README.md", text: "[piece](../../mechanisms/eslint/CD-1/README.md)" },
+        {
+          path: "rules/claimed-type/README.md",
+          text: "[piece](../../infrastructure/engines/eslint/claimed-type/explicit-any/README.md)",
+        },
         { path: "src/hone.js", text: "[not](a-link.md)" },
       ],
-      paths: ["README.md", "rules/CD-1/README.md", "src/hone.js"],
+      paths: ["README.md", "rules/claimed-type/README.md", "src/hone.js"],
     });
 
     expect(deadLinks).toEqual([
       { page: "README.md", target: "tests/test-fixtures/walkthrough" },
       { page: "README.md", target: "MIGRATING.md" },
-      { page: "rules/CD-1/README.md", target: "mechanisms/eslint/CD-1/README.md" },
+      {
+        page: "rules/claimed-type/README.md",
+        target: "infrastructure/engines/eslint/claimed-type/explicit-any/README.md",
+      },
     ]);
   });
 
@@ -272,7 +278,7 @@ describe("listVersionMentions", () => {
           path: "ADOPTING.md",
           text: "Not `other-core-0.1.0-pre.3.tgz`, and not 0.1.0-pre.30 or 10.1.0-pre.3.",
         },
-        { path: "rules/CD-1/discipline.json", text: "hailstails-hone-0.0.0.tgz 0.1.0-pre.3" },
+        { path: "rules/claimed-type/symptom.json", text: "hailstails-hone-0.0.0.tgz 0.1.0-pre.3" },
       ],
       tarballStem: "hailstails-hone",
       version: "0.1.0-pre.3",

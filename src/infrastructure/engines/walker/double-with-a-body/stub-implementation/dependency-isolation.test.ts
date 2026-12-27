@@ -31,12 +31,12 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-25",
+  pieceRoot: "/install/infrastructure/engines/walker/double-with-a-body/stub-implementation",
   settingValues: {},
   settings: { module: "dependency-isolation.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-25 existing dependency-isolation observations", () => {
+describe("existing dependency-isolation observations", () => {
   it("runs TypeScript 6 from the development install", () => {
     assert(parsed.outcome === "ok");
 
@@ -79,7 +79,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     expect(readText).not.toHaveBeenCalled();
   });
 
-  it("attributes every implementation observation only to CD25 in order with eighty-character snippets", () => {
+  it("attributes every implementation observation only to its own check in order with eighty-character snippets", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");

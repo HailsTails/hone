@@ -1,6 +1,6 @@
-# Audit runner
+# Walker runner
 
-The audit runner is Hone's standalone mechanism for checks that read a project's TypeScript source directly. Core hands it the selected checks and the files to check; it loads each check's piece module, parses each file once, visits every node of the syntax tree, and reports a hit wherever a piece's check finds one. Its `exceptionPath` is `standalone`: the audit mechanism has no suppression format of its own. The one native channel it reports is a TypeScript directive, `@ts-expect-error`, `@ts-ignore` or `@ts-nocheck`, in a file the check's piece reads, for each check whose `piece.json` settings list that directive in `escapingDirectives`; each is an `inline-disable` of that check, which only a file record on that check and file covers.
+The walker runner is Hone's own engine for checks that read a project's TypeScript source directly. Core hands it the selected checks and the files to check; it loads each check's piece module, parses each file once, visits every node of the syntax tree, and reports a hit wherever a piece's check finds one. It has no suppression format of its own. The one native channel it reports is a TypeScript directive, `@ts-expect-error`, `@ts-ignore` or `@ts-nocheck`, in a file the check's piece reads, for each check whose `piece.json` settings list that directive in `escapingDirectives`; each is an `inline-disable` of that check, which only a file record on that check and file covers.
 
 ## Runtime
 
@@ -28,7 +28,7 @@ The audit runner is Hone's standalone mechanism for checks that read a project's
 
 ## Writing a piece
 
-An audit piece lives at `mechanisms/audit/<DisciplineId>/` beside its `piece.json`, whose check settings name the module, for example `{ "module": "class-syntax.ts" }`. The module exports `check`, typed `WalkerPiece` from `walker-piece.ts`. Every piece is handed `uncheckedFiles`, the tracked files the run does not check (excluded, or in a folder with its own `hone.config.json`), since an import or a reference may still name one. A piece is handed only the conventions its `piece.json` lists: `"conventions": ["layers"]` hands it the declared `layers`; `"generated"` hands it the declared `generated` entries. A piece never imports `typescript` at runtime: it calls the `syntaxApi` it is handed, so the nodes it inspects and the functions it calls come from one TypeScript instance.
+A walker piece lives at `infrastructure/engines/walker/<symptom>/<check>/`, beside its `piece.json`, whose check settings name the module, for example `{ "module": "class-syntax.ts" }`. The module exports `check`, typed `WalkerPiece` from `walker-piece.ts`. Every piece is handed `uncheckedFiles`, the tracked files the run does not check (excluded, or in a folder with its own `hone.config.json`), since an import or a reference may still name one. A piece is handed only the conventions its `piece.json` lists: `"conventions": ["layers"]` hands it the declared `layers`; `"generated"` hands it the declared `generated` entries. A piece never imports `typescript` at runtime: it calls the `syntaxApi` it is handed, so the nodes it inspects and the functions it calls come from one TypeScript instance.
 
 The runner offers the piece every tracked path in the repository, and the piece decides per file, without reading it, what to do:
 

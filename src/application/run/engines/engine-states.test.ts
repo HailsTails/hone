@@ -17,7 +17,7 @@ import {
 
 const CAST = "claimed-type#cast-expressions";
 
-const AUDIT = "walker" as const;
+const WALKER = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -39,7 +39,7 @@ const ESLINT_RUN: NamedEngineRun = {
   misnamedRuleIds: [],
 };
 
-const WALKER_RUN: NamedEngineRun = { ...ESLINT_RUN, engine: AUDIT, projection: "none" };
+const WALKER_RUN: NamedEngineRun = { ...ESLINT_RUN, engine: WALKER, projection: "none" };
 
 const createMissingProjection = (projectionFile: RepoPath): NamedEngineRun => ({
   ...ESLINT_RUN,
@@ -295,7 +295,7 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
         WALKER_RUN,
       ],
       tracked: [source.value],
-      selected: [...SELECTED, { address: CAST, engine: AUDIT }],
+      selected: [...SELECTED, { address: CAST, engine: WALKER }],
     });
 
     expect(engineUnmeasured).toEqual([]);
@@ -733,7 +733,7 @@ describe("createRunMeasurements", () => {
           coverage: { kind: "scoped", candidateFiles: [source.value], inapplicable },
         },
       ],
-      selected: [{ address: CAST, engine: AUDIT }],
+      selected: [{ address: CAST, engine: WALKER }],
       tracked: [source.value],
       excluded: [],
       fixtures: [],
@@ -743,7 +743,7 @@ describe("createRunMeasurements", () => {
 
     expect(measurements.runs).toEqual([
       {
-        engine: AUDIT,
+        engine: WALKER,
         selected: [CAST],
         generatedReaders: [],
         measured: [],
@@ -760,7 +760,7 @@ describe("createRunMeasurements", () => {
       selected: [
         { address: naming, engine: ESLINT, conventions: ["generated"] },
         { address: CAST, engine: ESLINT },
-        { address: CAST, engine: AUDIT, conventions: ["generated"] },
+        { address: CAST, engine: WALKER, conventions: ["generated"] },
       ],
       tracked: [],
       excluded: [],
@@ -778,7 +778,7 @@ describe("createRunMeasurements", () => {
         measured: [],
       },
       {
-        engine: AUDIT,
+        engine: WALKER,
         selected: [CAST],
         generatedReaders: [CAST],
         inapplicable: [],

@@ -65,7 +65,7 @@ describe("pieceFaultSchema", () => {
     { kind: "rule-needs-types", reuses: "typescript-eslint", rule: "await-thenable" },
     {
       kind: "piece-module-unloadable",
-      path: "/install/mechanisms/audit/XX-1/first.ts",
+      path: "/install/infrastructure/engines/walker/loop-keyword/loop-statement/first.ts",
       detail: "SyntaxError",
     },
     {

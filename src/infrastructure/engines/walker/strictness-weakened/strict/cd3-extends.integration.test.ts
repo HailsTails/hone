@@ -121,7 +121,7 @@ const SINGLE_BASE_ONLY = {
   },
 } as const;
 
-describe("CD-3 edition 2 over a real extends chain on disk, through the shipped audit runner (CD-47: the fixture repository is the assertion's subject; nothing is spawned or written)", () => {
+describe("edition 2 over a real extends chain on disk, through the shipped audit runner (the fixture repository is the assertion's subject; nothing is spawned or written)", () => {
   const path = createDefaultPathPort({});
 
   const install = path.resolve({ path: DEVELOPMENT_ROOT });

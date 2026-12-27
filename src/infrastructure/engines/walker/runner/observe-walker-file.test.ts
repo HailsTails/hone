@@ -38,7 +38,7 @@ const FIRST_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/XX-1",
+  pieceRoot: "/install/infrastructure/engines/walker/loop-keyword/loop-statement",
   settingValues: {},
   settings: { module: "first.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -47,7 +47,7 @@ const SECOND_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/XX-1",
+  pieceRoot: "/install/infrastructure/engines/walker/loop-keyword/loop-statement",
   settingValues: {},
   settings: { module: "second.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -56,7 +56,7 @@ const THIRD_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/XX-1",
+  pieceRoot: "/install/infrastructure/engines/walker/loop-keyword/loop-statement",
   settingValues: {},
   settings: { module: "third.ts" },
 } satisfies Omit<CheckBinding, "edition">;

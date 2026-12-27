@@ -29,12 +29,13 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-23",
+  pieceRoot:
+    "/install/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file",
   settingValues: {},
   settings: { module: "export-test-sibling.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-23 existing exported-source sibling obligation", () => {
+describe("existing exported-source sibling obligation", () => {
   it("loads the TypeScript 6 line from the development install", () => {
     assert(parsed.outcome === "ok");
     expect(parsed.value.syntaxApi.version).toMatch(/^6\./);

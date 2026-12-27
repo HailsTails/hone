@@ -30,7 +30,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-43",
+  pieceRoot: "/install/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation",
   settingValues: {},
   settings: { module: "boolean-signatures.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -52,7 +52,7 @@ describe("the typescript line", () => {
   });
 });
 
-describe("CD43 existing authored boolean signatures", () => {
+describe("existing authored boolean signatures", () => {
   it.each([
     { name: "TSX source", fileName: "src/view.tsx" },
     { name: "test source", fileName: "src/view.test.ts" },

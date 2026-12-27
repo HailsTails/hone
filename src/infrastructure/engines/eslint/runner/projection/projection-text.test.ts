@@ -7,10 +7,10 @@ import { type ProjectedPiece, createProjectionText } from "./projection-text.ts"
 
 const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
 
-const createCd14piece = (): ProjectedPiece => ({
+const createClassAuthoringPiece = (): ProjectedPiece => ({
   pluginNamespace: "hone",
   pluginImports: [
-    "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+    "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
   ],
   pluginRules: [{ rule: "no-class-authoring", source: 0 }],
   rules: [{ ruleId: "hone/no-class-authoring", options: [] }],
@@ -18,14 +18,14 @@ const createCd14piece = (): ProjectedPiece => ({
 
 const createProbepiece = (): ProjectedPiece => ({
   pluginNamespace: "custom-lint",
-  pluginImports: ["../team-rules/mechanisms/eslint/PD-1/plugin.ts"],
+  pluginImports: ["../team-rules/engines/eslint/debug-call/console-call/plugin.ts"],
   pluginRules: [{ rule: "no-tmp-files", source: 0 }],
   rules: [{ ruleId: "custom-lint/no-tmp-files", options: [] }],
 });
 
 describe("createProjectionText", () => {
   it("writes the piece blocks, then each off block in the order given", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const b = createRepoPath("src/b.ts");
     assert(b.outcome === "ok");
     const a = createRepoPath("src/a.ts");
@@ -33,13 +33,13 @@ describe("createProjectionText", () => {
     const offBlocks: readonly OffBlock[] = [
       {
         category: "file-records",
-        label: "CD-14#second",
+        label: "authored-class-or-this#static-members-only",
         ruleIds: ["hone/no-class-authoring"],
         scope: { kind: "files", files: [b.value] },
       },
       {
         category: "file-records",
-        label: "CD-14#first",
+        label: "authored-class-or-this#class-keyword",
         ruleIds: ["hone/no-class-authoring"],
         scope: { kind: "files", files: [a.value] },
       },
@@ -47,12 +47,12 @@ describe("createProjectionText", () => {
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [classAuthoringPiece],
       offBlocks,
     });
 
     expect(text)
-      .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+      .toBe(`import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -62,14 +62,14 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/file-records/CD-14#second",
+    name: "hone-core/file-records/authored-class-or-this#static-members-only",
     files: [
       "src/b.ts",
     ],
     rules: { "hone/no-class-authoring": "off" },
   },
   {
-    name: "hone-core/file-records/CD-14#first",
+    name: "hone-core/file-records/authored-class-or-this#class-keyword",
     files: [
       "src/a.ts",
     ],
@@ -80,17 +80,18 @@ export default [
   });
 
   it("orders the piece blocks by namespace whatever order the pieces arrive in", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const probepiece = createProbepiece();
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece, probepiece],
+      selectedPieces: [classAuthoringPiece, probepiece],
       offBlocks: [],
     });
 
-    expect(text).toBe(`import piece0 from "../team-rules/mechanisms/eslint/PD-1/plugin.ts";
-import piece1 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+    expect(text)
+      .toBe(`import piece0 from "../team-rules/engines/eslint/debug-call/console-call/plugin.ts";
+import piece1 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -110,16 +111,16 @@ export default [
   });
 
   it("holds only the enabling block when there are no off blocks", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [classAuthoringPiece],
       offBlocks: [],
     });
 
     expect(text)
-      .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+      .toBe(`import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -133,13 +134,13 @@ export default [
   });
 
   it("enables a rule with options as an error entry followed by those options", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [
         {
-          ...cd14piece,
+          ...classAuthoringPiece,
           rules: [{ ruleId: "hone/no-class-authoring", options: [{ max: 2 }] }],
         },
       ],
@@ -147,7 +148,7 @@ export default [
     });
 
     expect(text)
-      .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+      .toBe(`import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -161,9 +162,9 @@ export default [
   });
 
   it("gives a namespace drawn from two modules the namespace plugin created from the rules of both", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const piece: ProjectedPiece = {
-      ...cd14piece,
+      ...classAuthoringPiece,
       pluginImports: ["./tools/class.ts", "./tools/loops.ts"],
       pluginRules: [
         { rule: "no-class-authoring", source: 0 },
@@ -193,7 +194,7 @@ export default [
   });
 
   it("lists the files of a files block as given, each as an escaped glob path", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const files = everyOk({
       entries: ["src/B.ts", "route/[id].ts", "src/a.ts"] as const,
       resolve: createRepoPath,
@@ -202,7 +203,7 @@ export default [
     const offBlocks: readonly OffBlock[] = [
       {
         category: "file-records",
-        label: "CD-14#class-syntax",
+        label: "authored-class-or-this#class-keyword",
         ruleIds: ["hone/no-class-authoring"],
         scope: { kind: "files", files: files.value },
       },
@@ -210,12 +211,12 @@ export default [
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [classAuthoringPiece],
       offBlocks,
     });
 
     expect(text)
-      .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+      .toBe(`import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -225,7 +226,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/file-records/CD-14#class-syntax",
+    name: "hone-core/file-records/authored-class-or-this#class-keyword",
     files: [
       "src/B.ts",
       "route/\\\\[id\\\\].ts",
@@ -238,11 +239,11 @@ export default [
   });
 
   it("gives an every-file block no files line", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const offBlocks: readonly OffBlock[] = [
       {
         category: "repository-records",
-        label: "CD-14#class-syntax",
+        label: "authored-class-or-this#class-keyword",
         ruleIds: ["hone/no-class-authoring"],
         scope: { kind: "every-file" },
       },
@@ -250,12 +251,12 @@ export default [
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [classAuthoringPiece],
       offBlocks,
     });
 
     expect(text)
-      .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+      .toBe(`import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -265,7 +266,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/repository-records/CD-14#class-syntax",
+    name: "hone-core/repository-records/authored-class-or-this#class-keyword",
     rules: { "hone/no-class-authoring": "off" },
   },
 ];
@@ -273,7 +274,7 @@ export default [
   });
 
   it("orders the piece blocks by code unit, so a capitalised namespace precedes a lower-case one", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const capitalisedPiece: ProjectedPiece = {
       ...createProbepiece(),
       pluginNamespace: "Zeta-lint",
@@ -282,12 +283,13 @@ export default [
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece, capitalisedPiece],
+      selectedPieces: [classAuthoringPiece, capitalisedPiece],
       offBlocks: [],
     });
 
-    expect(text).toBe(`import piece0 from "../team-rules/mechanisms/eslint/PD-1/plugin.ts";
-import piece1 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+    expect(text)
+      .toBe(`import piece0 from "../team-rules/engines/eslint/debug-call/console-call/plugin.ts";
+import piece1 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -307,14 +309,14 @@ export default [
   });
 
   it("turns off every rule id of a block, ordered by code unit, in one rules line", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const probepiece = createProbepiece();
     const a = createRepoPath("src/a.ts");
     assert(a.outcome === "ok");
     const offBlocks: readonly OffBlock[] = [
       {
         category: "file-records",
-        label: "CD-14#class-syntax, probe/PD-1#no-tmp-files",
+        label: "authored-class-or-this#class-keyword, probe/PD-1#no-tmp-files",
         ruleIds: ["hone/a-rule", "hone/B-rule"],
         scope: { kind: "files", files: [a.value] },
       },
@@ -322,12 +324,13 @@ export default [
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece, probepiece],
+      selectedPieces: [classAuthoringPiece, probepiece],
       offBlocks,
     });
 
-    expect(text).toBe(`import piece0 from "../team-rules/mechanisms/eslint/PD-1/plugin.ts";
-import piece1 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+    expect(text)
+      .toBe(`import piece0 from "../team-rules/engines/eslint/debug-call/console-call/plugin.ts";
+import piece1 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -343,7 +346,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/file-records/CD-14#class-syntax, probe/PD-1#no-tmp-files",
+    name: "hone-core/file-records/authored-class-or-this#class-keyword, probe/PD-1#no-tmp-files",
     files: [
       "src/a.ts",
     ],
@@ -354,11 +357,11 @@ export default [
   });
 
   it("writes an off block with no rule ids as an empty rules line", () => {
-    const cd14piece = createCd14piece();
+    const classAuthoringPiece = createClassAuthoringPiece();
     const offBlocks: readonly OffBlock[] = [
       {
         category: "repository-records",
-        label: "CD-14#class-syntax",
+        label: "authored-class-or-this#class-keyword",
         ruleIds: [],
         scope: { kind: "every-file" },
       },
@@ -366,12 +369,12 @@ export default [
 
     const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [classAuthoringPiece],
       offBlocks,
     });
 
     expect(text)
-      .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+      .toBe(`import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -381,7 +384,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/repository-records/CD-14#class-syntax",
+    name: "hone-core/repository-records/authored-class-or-this#class-keyword",
     rules: {  },
   },
 ];

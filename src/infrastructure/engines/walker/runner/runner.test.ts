@@ -7,7 +7,7 @@ import { loadImportSpecifierSites, loadLandingDirectives, namedChecksRunner } fr
 
 describe("runner", () => {
   it("hands the upgrade the import specifier sites of a file over the TypeScript it loads", async () => {
-    const aCME1Scratch = createRepoPath("acme/mechanisms/audit/ACME-1/scratch.ts");
+    const aCME1Scratch = createRepoPath("acme/engines/walker/debug-call/console-call/scratch.ts");
     assert(aCME1Scratch.outcome === "ok");
     const readSites = await loadImportSpecifierSites();
     assert(readSites.outcome === "ok");
@@ -92,7 +92,7 @@ describe("runner", () => {
           ruleSet: "hone",
           engine: "walker",
           anchor: { kind: "file" },
-          pieceRoot: "/install/mechanisms/audit/XX-1",
+          pieceRoot: "/install/infrastructure/engines/walker/loop-keyword/loop-statement",
           settingValues: {},
           edition: firstEdition.value,
           settings: { module: "../x.ts" },
@@ -113,7 +113,7 @@ describe("runner", () => {
       error: [
         {
           kind: "piece-invalid",
-          pieceRoot: "/install/mechanisms/audit/XX-1",
+          pieceRoot: "/install/infrastructure/engines/walker/loop-keyword/loop-statement",
           detail: {
             kind: "settings-refused",
             fields: [

@@ -32,7 +32,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-26",
+  pieceRoot: "/install/infrastructure/engines/walker/module-or-global-patched/module-mock-call",
   settingValues: {},
   settings: { module: "module-mocking.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -244,7 +244,7 @@ describe("Existing literal module-mock observations", () => {
     expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 18 });
   });
 
-  it("excludes aliases, computed members, other mocking methods and CD25 observations", () => {
+  it("excludes aliases, computed members, other mocking methods and stub implementations", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");

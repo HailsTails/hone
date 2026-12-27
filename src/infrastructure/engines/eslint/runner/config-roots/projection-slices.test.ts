@@ -155,10 +155,10 @@ describe("mapRootToSlicePath", () => {
 describe("createSliceOffBlocks", () => {
   it("gives the repository root every off block unchanged", () => {
     const filesBlock = createFilesBlock({
-      label: "CD-14#class-syntax",
+      label: "authored-class-or-this#class-keyword",
       files: ["packages/a/src/old.ts", "src/old.ts"],
     });
-    const everyFileBlock = createEveryFileBlock({ label: "CD-14#class-syntax" });
+    const everyFileBlock = createEveryFileBlock({ label: "authored-class-or-this#class-keyword" });
 
     const sliceOffBlocks = createSliceOffBlocks({
       root: REPOSITORY,
@@ -171,10 +171,10 @@ describe("createSliceOffBlocks", () => {
   it("gives a package only the files under it, with paths relative to the package, and every every-file block", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
-    const everyFileBlock = createEveryFileBlock({ label: "CD-14#class-syntax" });
+    const everyFileBlock = createEveryFileBlock({ label: "authored-class-or-this#class-keyword" });
     const offBlocks = [
       createFilesBlock({
-        label: "CD-14#class-syntax",
+        label: "authored-class-or-this#class-keyword",
         files: [
           "packages/a/src/old.ts",
           "packages/ab/src/old.ts",
@@ -192,7 +192,7 @@ describe("createSliceOffBlocks", () => {
 
     expect(sliceOffBlocks).toEqual([
       createFilesBlock({
-        label: "CD-14#class-syntax",
+        label: "authored-class-or-this#class-keyword",
         files: ["src/old.ts", "route/[id].ts"],
       }),
       everyFileBlock,
@@ -203,11 +203,14 @@ describe("createSliceOffBlocks", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
     const offBlocks = [
-      createFilesBlock({ label: "CD-14#class-syntax", files: ["packages/a/tools/old.ts"] }),
+      createFilesBlock({
+        label: "authored-class-or-this#class-keyword",
+        files: ["packages/a/tools/old.ts"],
+      }),
     ];
 
     const expectedOffBlocks = [
-      createFilesBlock({ label: "CD-14#class-syntax", files: ["tools/old.ts"] }),
+      createFilesBlock({ label: "authored-class-or-this#class-keyword", files: ["tools/old.ts"] }),
     ];
 
     const sliceOffBlocks = createSliceOffBlocks({
@@ -223,13 +226,15 @@ describe("createSliceOffBlocks", () => {
     assert(packagesA.outcome === "ok");
     const offBlocks = [
       createFilesBlock({
-        label: "CD-14#class-syntax",
+        label: "authored-class-or-this#class-keyword",
         files: ["packages/ab/src/old.ts", "src/old.ts"],
       }),
-      createFilesBlock({ label: "CD-15#loops", files: ["packages/a/src/loop.ts"] }),
+      createFilesBlock({ label: "loop-keyword#loop-statement", files: ["packages/a/src/loop.ts"] }),
     ];
 
-    const expectedOffBlocks = [createFilesBlock({ label: "CD-15#loops", files: ["src/loop.ts"] })];
+    const expectedOffBlocks = [
+      createFilesBlock({ label: "loop-keyword#loop-statement", files: ["src/loop.ts"] }),
+    ];
 
     const sliceOffBlocks = createSliceOffBlocks({
       root: { placement: "package", directory: packagesA.value },

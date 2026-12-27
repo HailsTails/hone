@@ -45,7 +45,7 @@ import {
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
-const AUDIT = "walker" as const;
+const WALKER_NAME = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -322,7 +322,7 @@ const CLOCK_LOCATION_FILE = "hone-records/authorised-locations/date-used-directl
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   anchor: { line: 14, column: 0 },
   snippet: "const chargedAt = clock.now();",
 } satisfies Omit<CheckFinding, "file">;
@@ -330,7 +330,7 @@ const CLOCK_FINDING = {
 const BRANCH_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#test-body",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {\n  return;",
   remedy: {
@@ -1428,7 +1428,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     const finding: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "strictness-weakened#no-unchecked-indexed-access",
-      engine: AUDIT,
+      engine: WALKER_NAME,
       file: appConfig.value,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.noUncheckedIndexedAccess",
@@ -1499,7 +1499,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     const finding: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "strictness-weakened#strict",
-      engine: AUDIT,
+      engine: WALKER_NAME,
       file: appConfig.value,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.strict",
@@ -1538,7 +1538,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     const finding = {
       ruleSet: TOOL_RULE_SET,
       check: "strictness-weakened#strict",
-      engine: AUDIT,
+      engine: WALKER_NAME,
       file: rootConfig,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.strict",

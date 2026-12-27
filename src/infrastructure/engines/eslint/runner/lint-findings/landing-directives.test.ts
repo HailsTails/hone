@@ -26,7 +26,7 @@ it.each([
       pieceRoot: "/install/eslint/test-switched-off/skipped-tests",
       settings: {
         pluginNamespace: "hone-test-switched-off",
-        pluginModule: "cd27/cd27.eslint-plugin.ts",
+        pluginModule: "rules/test-modifiers.ts",
         rule: "skipped-tests",
       },
       settingValues: {},

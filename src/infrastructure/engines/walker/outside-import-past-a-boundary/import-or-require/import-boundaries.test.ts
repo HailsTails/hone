@@ -30,7 +30,8 @@ const BINDING_WITH_NO_SETTINGS = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-19",
+  pieceRoot:
+    "/install/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require",
   settingValues: {},
   settings: { module: "import-boundaries.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -582,7 +583,8 @@ describe("the confined package setting", () => {
       outcome: "failed",
       error: {
         kind: "setting-undeclared",
-        pieceRoot: "/install/mechanisms/audit/CD-19",
+        pieceRoot:
+          "/install/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require",
         check: "outside-import-past-a-boundary#import-or-require",
         settingKind: "text-list",
         setting: "confinedOutsideDependencies",

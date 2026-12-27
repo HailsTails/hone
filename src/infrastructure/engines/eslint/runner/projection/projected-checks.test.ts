@@ -75,7 +75,7 @@ const PARAMETER_COUNT_BINDING = {
   pieceRoot: "/install/eslint/positional-parameters/parameter-count",
   settings: {
     pluginNamespace: "hone-positional-parameters",
-    pluginModule: "cd40/cd40.eslint-plugin.ts",
+    pluginModule: "rules/parameter-count.ts",
     rule: "max-params",
   },
   checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
@@ -91,7 +91,7 @@ const SKIPPED_TESTS_BINDING = {
   pieceRoot: "/install/eslint/test-switched-off/skipped-tests",
   settings: {
     pluginNamespace: "hone-test-switched-off",
-    pluginModule: "cd27/cd27.eslint-plugin.ts",
+    pluginModule: "rules/test-modifiers.ts",
     rule: "skipped-tests",
   },
   settingValues: {},
@@ -242,7 +242,7 @@ describe("createProjectedNamedChecks", () => {
       checkOptions: { kind: "skipped-tests", coverage: "including-conditional-and-todo" },
       settings: {
         pluginNamespace: "hone-test-switched-off",
-        pluginModule: "cd27/cd27.eslint-plugin.ts",
+        pluginModule: "rules/test-modifiers.ts",
         rule: "skipped-tests",
       },
     };

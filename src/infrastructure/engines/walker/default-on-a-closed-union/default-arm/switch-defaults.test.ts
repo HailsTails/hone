@@ -36,12 +36,12 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-8",
+  pieceRoot: "/install/infrastructure/engines/walker/default-on-a-closed-union/default-arm",
   settingValues: {},
   settings: { module: "switch-defaults.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-8 switch default arms on code text", () => {
+describe("switch default arms on code text", () => {
   it("compacts and caps a long finding snippet", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

@@ -32,12 +32,12 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-44",
+  pieceRoot: "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation",
   settingValues: {},
   settings: { module: "parameter-mutation.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD44 existing parameter mutation capability", () => {
+describe("existing parameter mutation capability", () => {
   it("runs on the TypeScript 6 line from the development install", () => {
     assert(parsed.outcome === "ok");
 
@@ -137,7 +137,8 @@ describe("CD44 existing parameter mutation capability", () => {
       file: { file: filePath.value, readText },
       pieces: [
         {
-          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          modulePath:
+            "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
           bindings: [binding],
           check: prepared.value,
         },
@@ -198,7 +199,8 @@ describe("CD44 existing parameter mutation capability", () => {
       file: { file: filePath.value, readText },
       pieces: [
         {
-          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          modulePath:
+            "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
           bindings: [binding],
           check: prepared.value,
         },
@@ -261,7 +263,8 @@ describe("CD44 existing parameter mutation capability", () => {
       file: { file: filePath.value, readText },
       pieces: [
         {
-          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          modulePath:
+            "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
           bindings: [binding],
           check: prepared.value,
         },
@@ -323,7 +326,8 @@ describe("CD44 existing parameter mutation capability", () => {
       file: { file: filePath.value, readText },
       pieces: [
         {
-          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          modulePath:
+            "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
           bindings: [binding],
           check: prepared.value,
         },
@@ -380,7 +384,8 @@ describe("CD44 existing parameter mutation capability", () => {
       file: { file: filePath.value, readText },
       pieces: [
         {
-          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          modulePath:
+            "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
           bindings: [binding],
           check: prepared.value,
         },
@@ -424,7 +429,8 @@ describe("CD44 existing parameter mutation capability", () => {
       file: { file: filePath.value, readText },
       pieces: [
         {
-          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          modulePath:
+            "/install/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
           bindings: [binding],
           check: prepared.value,
         },

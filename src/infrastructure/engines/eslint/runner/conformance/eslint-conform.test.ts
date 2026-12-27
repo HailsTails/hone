@@ -18,7 +18,7 @@ import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.t
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import { runConformOnCheck, runConformOnChecks } from "./eslint-conform.ts";
 
-const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
+const PIECE_ROOT = "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword";
 
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -72,7 +72,7 @@ describe("runConformOnCheck", () => {
     assert(secondEdition.outcome === "ok");
     const acmeClassSettings = {
       pluginNamespace: "acme",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
+      pluginModule: "class-authoring.ts",
       rule: "no-class-authoring",
       options: [{ allowed: true }],
       optionsByEdition: { "2": [{ allowed: false }] },
@@ -109,7 +109,7 @@ describe("runConformOnCheck", () => {
 
     await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
     expect(load).toHaveBeenCalledExactlyOnceWith({
-      path: "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+      path: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
     });
     expect(lintSourceCases).toHaveBeenCalledExactlyOnceWith({
       cwd: PIECE_ROOT,
@@ -144,7 +144,7 @@ describe("runConformOnCheck", () => {
         edition: firstEdition.value,
         settings: {
           pluginNamespace: "acme",
-          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          pluginModule: "class-authoring.ts",
           rule: "no-class-authoring",
         },
       }),
@@ -401,7 +401,7 @@ describe("runConformOnCheck", () => {
       outcome: "failed",
       error: {
         kind: "module-unloadable",
-        path: "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+        path: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
         detail: "Cannot find module",
       },
     });
@@ -414,7 +414,7 @@ describe("runConformOnCheck", () => {
         edition: secondEdition.value,
         settings: {
           pluginNamespace: "acme",
-          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          pluginModule: "class-authoring.ts",
           rule: "no-class-authoring",
         },
       }),
@@ -438,17 +438,17 @@ describe("runConformOnCheck", () => {
       error: [
         {
           kind: "piece-invalid",
-          pieceRoot: "/install/mechanisms/eslint/CD-14",
+          pieceRoot: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
           detail: {
             kind: "plugin-unloadable",
-            path: "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+            path: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
             detail: "Cannot find module",
           },
         },
       ],
     });
     expect(load).toHaveBeenCalledExactlyOnceWith({
-      path: "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+      path: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
     });
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
@@ -469,7 +469,7 @@ describe("runConformOnCheck", () => {
         edition: secondEdition.value,
         settings: {
           pluginNamespace: "acme",
-          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          pluginModule: "class-authoring.ts",
           rule: "no-class-declaration",
         },
       }),
@@ -497,7 +497,7 @@ describe("runConformOnCheck", () => {
       error: [
         {
           kind: "piece-invalid",
-          pieceRoot: "/install/mechanisms/eslint/CD-14",
+          pieceRoot: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
           detail: {
             kind: "piece-rule-missing",
             rule: "no-class-declaration",
@@ -512,7 +512,7 @@ describe("runConformOnCheck", () => {
     {
       given: "its check runs on Oxlint",
       refused: { engine: "oxlint" },
-      pieceRoot: "/install/mechanisms/eslint/CD-14",
+      pieceRoot: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
       detail: {
         kind: "check-on-another-engine",
         address: "authored-class-or-this#static-members-only",
@@ -523,7 +523,7 @@ describe("runConformOnCheck", () => {
     {
       given: "its settings name no rule",
       refused: { settings: { pluginNamespace: "acme", reuses: "typescript-eslint" } },
-      pieceRoot: "/install/mechanisms/eslint/CD-14",
+      pieceRoot: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
       detail: {
         kind: "settings-refused",
         fields: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
@@ -531,8 +531,8 @@ describe("runConformOnCheck", () => {
     },
     {
       given: "its root is relative",
-      refused: { pieceRoot: "mechanisms/eslint/CD-14" },
-      pieceRoot: "mechanisms/eslint/CD-14",
+      refused: { pieceRoot: "infrastructure/engines/eslint/authored-class-or-this/class-keyword" },
+      pieceRoot: "infrastructure/engines/eslint/authored-class-or-this/class-keyword",
       detail: { kind: "root-not-absolute" },
     },
     {
@@ -545,7 +545,7 @@ describe("runConformOnCheck", () => {
           options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
         },
       },
-      pieceRoot: "/install/mechanisms/eslint/CD-14",
+      pieceRoot: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
       detail: {
         kind: "rule-needs-types",
         reuses: "typescript-eslint",
@@ -717,7 +717,7 @@ describe("runConformOnChecks", () => {
       edition: firstEdition.value,
       settings: {
         pluginNamespace: "acme",
-        pluginModule: "cd14/cd14.eslint-plugin.ts",
+        pluginModule: "class-authoring.ts",
         rule: "no-class-authoring",
       },
     });

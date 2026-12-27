@@ -18,7 +18,7 @@ import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
 import { mapCheckSiteToText, locateCheckSite } from "./check-site.ts";
 import type { CheckFinding } from "./governance.ts";
 
-const AUDIT = "walker" as const;
+const WALKER_NAME = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -303,7 +303,7 @@ const createReportFixtures = () => {
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   anchor: { line: 14, column: 0 },
   snippet: "clock.now()",
 } satisfies Omit<CheckFinding, "file">;
@@ -363,7 +363,7 @@ describe("locateCheckSite, a finding", () => {
         name: "clock-sources",
         symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
       },
-      engine: AUDIT,
+      engine: WALKER_NAME,
     });
   });
 
@@ -373,7 +373,7 @@ describe("locateCheckSite, a finding", () => {
     const branchFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "branch-in-a-test#test-body",
-      engine: AUDIT,
+      engine: WALKER_NAME,
       anchor: { line: 22, column: 2 },
       snippet: "if (result.ok) {",
       remedy: { form: "branching-with-if" },
@@ -387,7 +387,7 @@ describe("locateCheckSite, a finding", () => {
     expect(site).toEqual({
       sited: "check",
       check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
-      engine: AUDIT,
+      engine: WALKER_NAME,
     });
   });
 
@@ -397,7 +397,7 @@ describe("locateCheckSite, a finding", () => {
     const unformedFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "branch-in-a-test#missing",
-      engine: AUDIT,
+      engine: WALKER_NAME,
       anchor: { line: 22, column: 2 },
       snippet: "if (result.ok) {",
     } satisfies Omit<CheckFinding, "file">;
@@ -410,7 +410,7 @@ describe("locateCheckSite, a finding", () => {
     expect(site).toEqual({
       sited: "unchecked-check",
       address: "branch-in-a-test#missing",
-      engine: AUDIT,
+      engine: WALKER_NAME,
     });
   });
 
@@ -459,7 +459,7 @@ describe("mapCheckSiteToText", () => {
       site: {
         sited: "check",
         check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
-        engine: AUDIT,
+        engine: WALKER_NAME,
       },
     });
 

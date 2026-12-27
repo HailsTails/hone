@@ -40,7 +40,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-2",
+  pieceRoot: "/install/infrastructure/engines/walker/claimed-type/unlisted-cast-site",
   settingValues: {},
   settings: SETTINGS,
 } satisfies Omit<CheckBinding, "edition">;
@@ -97,7 +97,7 @@ const createInlineDisable = (request: {
   reach: "one-check",
 });
 
-describe("CD-2 audit piece.json", () => {
+describe("unlisted cast site piece.json", () => {
   it("declares every type directive the compiler honours as an escape of cast-expressions", () => {
     expect(SETTINGS).toEqual({
       module: "cast-expressions.ts",
