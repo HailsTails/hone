@@ -625,12 +625,33 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile.value,
       outcome,
     });
 
     expect(lines).toEqual(["claimed-type#cast-expressions authorised src/orders/charge-order.ts"]);
+  });
+
+  it("prints a team's record it wrote under its rule set", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const outcome: AuthoriseOutcome = {
+      intent: "add",
+      authorising: { judged: "accepted", edit: { write: [], remove: [], removed: [] } },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({
+      answers: { ruleSet: { name: acme.value }, name: "claimed-type#cast-expressions" },
+      file: orderFile.value,
+      outcome,
+    });
+
+    expect(lines).toEqual([
+      "acme/claimed-type#cast-expressions authorised src/orders/charge-order.ts",
+    ]);
   });
 
   it("prints one line for a record already held, and where", () => {
@@ -644,7 +665,7 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile.value,
       outcome,
     });
@@ -677,7 +698,7 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile.value,
       outcome,
     });
@@ -703,7 +724,7 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile.value,
       outcome,
     });
@@ -722,7 +743,7 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile.value,
       outcome,
     });
@@ -755,7 +776,7 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile,
       outcome,
     });
@@ -780,7 +801,7 @@ describe("the lines hone authorise prints", () => {
     };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile,
       outcome,
     });
@@ -820,7 +841,7 @@ describe("the lines hone authorise prints", () => {
     const outcome: AuthoriseOutcome = { intent: "repoint", repointing };
 
     const lines = mapAuthoriseOutcomeToLines({
-      address: "claimed-type#cast-expressions",
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       file: orderFile.value,
       outcome,
     });

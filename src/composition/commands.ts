@@ -22,7 +22,6 @@ import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
-import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";
 import type { ProjectionStep } from "../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../domain/runner/runner-result-types.ts";
 import { readAuthoriseRequest } from "../infrastructure/command-line/arguments/authorise-options.ts";
@@ -466,7 +465,7 @@ export const AUTHORISE: ToolCommand<
   print: ({ command, ports, parsed, produced, shown }) =>
     mapRecordCommandToOutcome({
       lines: mapAuthoriseOutcomeToLines({
-        address: ownedNameText(parsed.authorising.answers),
+        answers: parsed.authorising.answers,
         file: parsed.authorising.file,
         outcome: produced.authorised,
       }),
