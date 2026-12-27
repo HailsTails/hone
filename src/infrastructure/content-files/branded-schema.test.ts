@@ -18,11 +18,7 @@ describe("createBrandedTextSchema", () => {
     expect(parsed).toEqual({ success: true, data: "src/index.ts" });
   });
 
-  it.each<{
-    readonly refusedBy: string;
-    readonly text: string;
-    readonly issue: object;
-  }>([
+  it.each([
     {
       refusedBy: "the brand's test",
       text: "src/index.ts",
@@ -38,7 +34,7 @@ describe("createBrandedTextSchema", () => {
         message: "not a repo-relative path",
       },
     },
-  ])("refuses $text once, by $refusedBy", ({ text, issue }) => {
+  ] as const)("refuses $text once, by $refusedBy", ({ text, issue }) => {
     const schema = createBrandedTextSchema({
       text: repoPathTextSchema,
       isBranded: isCommit,

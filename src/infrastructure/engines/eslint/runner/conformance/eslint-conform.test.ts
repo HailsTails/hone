@@ -10,7 +10,6 @@ import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../../../../domain/rule-set/identifier-types.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { PieceFault } from "../../../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -509,12 +508,7 @@ describe("runConformOnCheck", () => {
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
 
-  it.each<{
-    readonly given: string;
-    readonly refused: Partial<Pick<LintCheckBinding, "engine" | "pieceRoot" | "settings">>;
-    readonly pieceRoot: string;
-    readonly detail: PieceFault;
-  }>([
+  it.each([
     {
       given: "its check runs on Oxlint",
       refused: { engine: "oxlint" },
@@ -558,44 +552,47 @@ describe("runConformOnCheck", () => {
         rule: "naming-convention",
       },
     },
-  ])("lints no case and is piece-invalid when $given", async ({ refused, pieceRoot, detail }) => {
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
-    const classFile = createRepoPath("cases/class.ts");
-    assert(classFile.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
-    const binding = {
-      ...createAcmePieceBinding({
-        address: "authored-class-or-this#static-members-only",
-        ruleSetName: acmeRuleSet.value,
-        edition: secondEdition.value,
-        settings: REUSED_EXTRANEOUS_CLASS,
-      }),
-      ...refused,
-    };
+  ] as const)(
+    "lints no case and is piece-invalid when $given",
+    async ({ refused, pieceRoot, detail }) => {
+      const acmeRuleSet = createRuleSetName("acme");
+      assert(acmeRuleSet.outcome === "ok");
+      const classFile = createRepoPath("cases/class.ts");
+      assert(classFile.outcome === "ok");
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+      const binding = {
+        ...createAcmePieceBinding({
+          address: "authored-class-or-this#static-members-only",
+          ruleSetName: acmeRuleSet.value,
+          edition: secondEdition.value,
+          settings: REUSED_EXTRANEOUS_CLASS,
+        }),
+        ...refused,
+      };
 
-    const verdicts = await runConformOnCheck({
-      binding,
-      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
-      path: POSIX_PATH,
-      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-      eslint: {
-        lintSourceCases,
-        reusedRuleSources: {
-          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
-          read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+      const verdicts = await runConformOnCheck({
+        binding,
+        cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+        path: POSIX_PATH,
+        modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+        eslint: {
+          lintSourceCases,
+          reusedRuleSources: {
+            readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+            read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+          },
         },
-      },
-    });
+      });
 
-    expect(verdicts).toEqual({
-      outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot, detail }],
-    });
-    expect(lintSourceCases).not.toHaveBeenCalled();
-  });
+      expect(verdicts).toEqual({
+        outcome: "failed",
+        error: [{ kind: "piece-invalid", pieceRoot, detail }],
+      });
+      expect(lintSourceCases).not.toHaveBeenCalled();
+    },
+  );
 
   it("lints no case and fails when the package a piece reuses is unavailable", async () => {
     const acmeRuleSet = createRuleSetName("acme");
