@@ -82,6 +82,22 @@ describe("adapter-imports", () => {
       inapplicable: [],
     },
     {
+      name: "a call of a renamed factory, by its local name",
+      file: "src/application/place-order.ts",
+      source:
+        'import { createOrdersFile as openOrders } from "../adapters/orders-file.ts";\n\nexport const orders = openOrders();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 3, column: 22 },
+          snippet: "application calls openOrders from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
+    {
       name: "a tagged template of an adapter's export",
       file: "src/application/place-order.ts",
       source:
