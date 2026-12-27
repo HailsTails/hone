@@ -27,6 +27,7 @@ type CombinedPlugin = {
   readonly plugin: NamespacePlugin;
   readonly plugins: readonly RuleHolder<object>[];
   readonly rules: Record<string, object>;
+  missing: ReadonlySet<string>;
 };
 
 const selectedPlugins: NamespacePlugin[] = [];
@@ -65,15 +66,19 @@ const mapCombinedToCompositionMatch = (request: {
   readonly combined: CombinedPlugin;
   readonly composition: CombinedComposition;
   readonly chosen: NamespaceRules;
+  readonly missing: readonly string[];
 }): CompositionMatch => {
-  const { combined, composition, chosen } = request;
+  const { combined, composition, chosen, missing } = request;
   if (combined.plugin.meta.name !== composition.namespace) return "different";
   if (combined.plugins.length !== composition.plugins.length) return "different";
   if (!combined.plugins.every((plugin, index) => plugin === composition.plugins[index])) {
     return "different";
   }
+  if (missing.some((name) => Object.hasOwn(combined.rules, name))) return "different";
   return Object.entries(chosen).every(
-    ([name, rule]) => !Object.hasOwn(combined.rules, name) || combined.rules[name] === rule,
+    ([name, rule]) =>
+      !combined.missing.has(name) &&
+      (!Object.hasOwn(combined.rules, name) || combined.rules[name] === rule),
   )
     ? "same"
     : "different";
@@ -81,17 +86,20 @@ const mapCombinedToCompositionMatch = (request: {
 
 const createCombinedPlugin = (composition: CombinedComposition): NamespacePlugin => {
   const chosen = createChosenRules(composition);
+  const missing = Object.keys(composition.selected).filter((name) => !Object.hasOwn(chosen, name));
   const created = combinedPlugins.find(
-    (combined) => mapCombinedToCompositionMatch({ combined, composition, chosen }) === "same",
+    (combined) =>
+      mapCombinedToCompositionMatch({ combined, composition, chosen, missing }) === "same",
   );
   if (created !== undefined) {
     const added = Object.entries(chosen).filter(([name]) => !Object.hasOwn(created.rules, name));
     Object.assign(created.rules, Object.fromEntries(added));
+    if (missing.length > 0) created.missing = new Set([...created.missing, ...missing]);
     return created.plugin;
   }
   const rules = createCombinedRules(composition);
   const plugin: NamespacePlugin = { meta: { name: composition.namespace }, rules };
-  combinedPlugins.push({ plugin, plugins: composition.plugins, rules });
+  combinedPlugins.push({ plugin, plugins: composition.plugins, rules, missing: new Set(missing) });
   return plugin;
 };
 

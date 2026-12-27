@@ -191,6 +191,47 @@ describe("createNamespacePlugin", () => {
     expect(first.rules["max-params"]).toBe(eslint.rules["max-params"]);
   });
 
+  it.each<{ readonly sibling: string; readonly selected: Readonly<Record<string, number>> }>([
+    { sibling: "neutral", selected: { local: 1 } },
+    { sibling: "present", selected: { local: 1, "no-debugger": 0 } },
+  ])(
+    "leaves an explicitly missing rule out in either order with a $sibling import",
+    ({ sibling, selected }) => {
+      const eslint = { rules: { "no-debugger": { create: () => ({}) } } };
+      const local = { rules: { local: { create: () => ({}) } } };
+      const plugins = [eslint, local];
+      const missing = { local: 1, "no-debugger": 1 };
+      const siblingFirst = { namespace: `${sibling}-first`, plugins };
+      const missingFirst = { namespace: `${sibling}-second`, plugins };
+
+      createNamespacePlugin({ ...siblingFirst, selected });
+      const laterMissing = createNamespacePlugin({ ...siblingFirst, selected: missing });
+      const earlierMissing = createNamespacePlugin({ ...missingFirst, selected: missing });
+      createNamespacePlugin({ ...missingFirst, selected });
+      const heldLater = Object.hasOwn(laterMissing.rules, "no-debugger");
+      const heldEarlier = Object.hasOwn(earlierMissing.rules, "no-debugger");
+
+      expect(heldLater).toBe(false);
+      expect(heldEarlier).toBe(false);
+    },
+  );
+
+  it("keeps a missing selection when a compatible cached plugin is extended", () => {
+    const eslint = { rules: { "no-debugger": { create: () => ({}) } } };
+    const alternate = { rules: { "no-debugger": { create: () => ({}) } } };
+    const local = { rules: { local: { create: () => ({}) } } };
+    const composition = { namespace: "later-present", plugins: [eslint, alternate, local] };
+
+    const neutral = createNamespacePlugin({ ...composition, selected: { local: 2 } });
+    const missing = createNamespacePlugin({ ...composition, selected: { "no-debugger": 2 } });
+    const present = createNamespacePlugin({ ...composition, selected: { "no-debugger": 0 } });
+    const held = Object.hasOwn(missing.rules, "no-debugger");
+
+    expect(missing).toBe(neutral);
+    expect(held).toBe(false);
+    expect(present.rules["no-debugger"]).toBe(eslint.rules["no-debugger"]);
+  });
+
   it("gives each of two namespaces its own combined plugin again, whichever was asked for last", () => {
     const classes = { rules: { "no-class-authoring": { create: () => ({}) } } };
     const loops = { rules: { "no-for-of": { create: () => ({}) } } };
