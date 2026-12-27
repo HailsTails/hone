@@ -1,5 +1,6 @@
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { onOneLine } from "../printed-text.ts";
+import { mapVersionOneSelectionFailureToFields } from "../upgrade/version-one-selection-fields.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
@@ -16,7 +17,6 @@ import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 import { mapRepositoryFailureToFields } from "./repository-failure-fields.ts";
 import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
-import { mapVersionOneSelectionFailureToFields } from "./version-one-selection-fields.ts";
 
 type EachRunLoadFailure =
   | Exclude<RunLoadFailure, { readonly context: "engines" }>

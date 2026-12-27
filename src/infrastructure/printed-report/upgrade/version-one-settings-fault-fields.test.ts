@@ -6,7 +6,7 @@ import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-addr
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { CHECK_SETTINGS_LISTINGS } from "../../../domain/settings/check-choices.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
-import { mapFailureToText } from "./failure-fields-table.ts";
+import { mapFailureToText } from "../load-failures/failure-fields-table.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 
 describe("VERSION_ONE_SETTINGS_FAULT_FIELDS", () => {

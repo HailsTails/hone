@@ -1,6 +1,6 @@
 import type { RecordsSplitFault } from "../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
-import type { FailureFieldsTable } from "./failure-fields-table.ts";
+import type { FailureFieldsTable } from "../load-failures/failure-fields-table.ts";
 
 export const RECORDS_SPLIT_FAULT_FIELDS: FailureFieldsTable<RecordsSplitFault> = {
   "clause-without-discipline": ({ failure }) => [

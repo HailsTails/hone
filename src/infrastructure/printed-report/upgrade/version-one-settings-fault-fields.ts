@@ -6,8 +6,11 @@ import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-addre
 import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
-import { CLAUSE_SETTING_FIELDS } from "./check-setting-refusal-fields.ts";
-import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { CLAUSE_SETTING_FIELDS } from "../load-failures/check-setting-refusal-fields.ts";
+import {
+  type FailureFieldsTable,
+  mapFailureToFields,
+} from "../load-failures/failure-fields-table.ts";
 
 const UNSETTABLE_LISTINGS: Readonly<Record<CheckSettingsListing, string>> = {
   unlisted: "clauses does not select it",

@@ -1,11 +1,14 @@
 import { z } from "zod";
 
-import { CHECK_SETTINGS_LISTINGS } from "../../../../domain/settings/check-choices.ts";
-import type { VersionOneSettingsFault } from "../../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
-import { clauseAddressObjectSchema } from "../../../upgrade/discipline-exceptions-folder/clause-address.ts";
-import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
-import { clauseSettingRefusalSchema } from "./check-setting-refusal-schema.ts";
-import { fieldRefusedSchema } from "./field-refused-schema.ts";
+import { CHECK_SETTINGS_LISTINGS } from "../../../domain/settings/check-choices.ts";
+import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
+import { clauseSettingRefusalSchema } from "../../engines/protocol/child-measurement/check-setting-refusal-schema.ts";
+import { fieldRefusedSchema } from "../../engines/protocol/child-measurement/field-refused-schema.ts";
+import type {
+  DeepReadonlyKeepingTuples,
+  Equal,
+} from "../../engines/protocol/runner-module/type-equality.ts";
+import { clauseAddressObjectSchema } from "../discipline-exceptions-folder/clause-address.ts";
 
 export const versionOneSettingsFaultSchema = z.discriminatedUnion("kind", [
   fieldRefusedSchema,

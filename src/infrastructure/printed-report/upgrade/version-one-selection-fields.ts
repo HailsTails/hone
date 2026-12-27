@@ -1,5 +1,8 @@
 import type { VersionOneSelectionFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
-import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import {
+  type FailureFieldsTable,
+  mapFailureToFields,
+} from "../load-failures/failure-fields-table.ts";
 
 const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 

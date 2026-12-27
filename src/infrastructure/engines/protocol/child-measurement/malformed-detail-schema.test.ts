@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
-import type { ExceptionsFileFault } from "../../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { SettingsFault } from "../../../../domain/settings/settings-fault.ts";
 import { malformedDetailSchema } from "./malformed-detail-schema.ts";
@@ -135,20 +134,6 @@ describe("malformedDetailSchema", () => {
   });
 
   it.each([
-    {
-      kind: "clause-listed-twice",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-    },
-    {
-      kind: "clause-checked-twice",
-      symptom: "rebinding",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-    },
-    {
-      kind: "form-listed-twice",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-      form: "a-let",
-    },
     { kind: "form-declared-twice", form: "a-let" },
     { kind: "fix-declared-twice", fix: "Keep the values fixed." },
     { kind: "form-without-a-fix", check: "loop-keyword#loops", form: "a-let" },
@@ -188,17 +173,6 @@ describe("malformedDetailSchema", () => {
     {
       kind: "clause-unheld",
       clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-    },
-    {
-      kind: "check-out-of-sight",
-      check: "loop-keyword#loops",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-      symptom: "rebinding",
-    },
-    {
-      kind: "sighting-unchecked",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-      symptom: "rebinding",
     },
   ])("reads the catalogue fault $kind back with its data", (fault) => {
     const detail = { kind: "catalogue", faults: [fault] };
@@ -241,38 +215,6 @@ describe("malformedDetailSchema", () => {
 
   it.each(RECORD_KIND_NAMES)("reads back a catalogue missing the record kind %s", (recordKind) => {
     const detail = { kind: "catalogue", faults: [{ kind: "record-kind-missing", recordKind }] };
-
-    const parsed = malformedDetailSchema.safeParse(detail);
-
-    expect(parsed).toEqual({ success: true, data: detail });
-  });
-
-  it.each([
-    { kind: "clause-address-malformed", clause: "CD-1 first" },
-    {
-      kind: "check-address-malformed",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-      check: "loops",
-    },
-    { kind: "check-named-twice", check: "loop-keyword#loops" },
-    {
-      kind: "clause-listed-twice",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-    },
-    {
-      kind: "check-without-anchor",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-    },
-    {
-      kind: "anchor-without-check",
-      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
-    },
-    {
-      kind: "clause-of-another-rule-set",
-      clause: { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "first" },
-    },
-  ])("reads the version 1 names' fault $kind back with its data", (fault) => {
-    const detail = { kind: "version-one-names", faults: [fault] };
 
     const parsed = malformedDetailSchema.safeParse(detail);
 
@@ -340,29 +282,6 @@ describe("malformedDetailSchema", () => {
         { kind: "assessment-unknown", concern: "lint", taken: ["forfeiture"] },
       ],
     };
-
-    const parsed = malformedDetailSchema.safeParse(detail);
-
-    expect(parsed).toEqual({ success: true, data: detail });
-  });
-
-  it.each<ExceptionsFileFault>([
-    { kind: "field-refused", path: ["exceptions", 0, "clause"], refusal: { kind: "missing" } },
-    {
-      kind: "record-misplaced",
-      index: 2,
-      record: "clause-wide-carve-out",
-      clause: "CD-19#boundaries",
-      belongsIn: "held/clause-wide-carve-outs/cd-19.json",
-    },
-    {
-      kind: "outside-record-folders",
-      exceptionsFolder: "config/held",
-      recordFolders: ["file-carve-outs"],
-      extension: ".json",
-    },
-  ])("reads the version 1 records file fault $kind back whole", (fault) => {
-    const detail = { kind: "exceptions-file", faults: [fault] };
 
     const parsed = malformedDetailSchema.safeParse(detail);
 

@@ -1,8 +1,6 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
-import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 describe("mapMalformedDetailToText", () => {
@@ -69,71 +67,6 @@ describe("mapMalformedDetailToText", () => {
     expect(text).toMatch(carried);
   });
 
-  it("gives each fault of the version 1 names a line of its own, in order, with the data it carries", () => {
-    const first = createClauseAddress("CD-1#first");
-    assert(first.outcome === "ok");
-    const second = createClauseAddress("CD-2#second");
-    assert(second.outcome === "ok");
-    const third = createClauseAddress("CD-3#third");
-    assert(third.outcome === "ok");
-    const fourth = createClauseAddress("CD-4#fourth");
-    assert(fourth.outcome === "ok");
-    const fifth = createClauseAddress("acme/CD-5#fifth");
-    assert(fifth.outcome === "ok");
-
-    const text = mapMalformedDetailToText({
-      detail: {
-        kind: "version-one-names",
-        faults: [
-          { kind: "field-refused", path: ["clauses", 0, "review"], refusal: { kind: "missing" } },
-          { kind: "clause-address-malformed", clause: "CD-9 ninth" },
-          { kind: "check-address-malformed", clause: first.value, check: "loops" },
-          { kind: "check-named-twice", check: "loop-keyword#loops" },
-          { kind: "clause-listed-twice", clause: second.value },
-          { kind: "check-without-anchor", clause: third.value },
-          { kind: "anchor-without-check", clause: fourth.value },
-          { kind: "clause-of-another-rule-set", clause: fifth.value },
-        ],
-      },
-    });
-
-    expect(text).toMatch(
-      /^✖ clauses\.0\.review\b[^\n]*\n✖ "CD-9 ninth"[^\n]*\n✖ CD-1#first\b[^\n]* "loops"[^\n]*\n✖ loop-keyword#loops\b[^\n]*\n✖ CD-2#second\b[^\n]*\n✖ CD-3#third\b[^\n]*\n✖ CD-4#fourth\b[^\n]*\n✖ acme\/CD-5#fifth\b[^\n]*$/u,
-    );
-  });
-
-  it("gives each fault of a version 1 records file a line of its own, in order, with the data it carries", () => {
-    const text = mapMalformedDetailToText({
-      detail: {
-        kind: "exceptions-file",
-        faults: [
-          {
-            kind: "field-refused",
-            path: ["exceptions", 3, "reason"],
-            refusal: { kind: "missing" },
-          },
-          {
-            kind: "record-misplaced",
-            index: 5,
-            record: "file-carve-out",
-            clause: "CD-19#boundaries",
-            belongsIn: "held/file-carve-outs/cd-19.json",
-          },
-          {
-            kind: "outside-record-folders",
-            exceptionsFolder: "config/held",
-            recordFolders: ["first-folder", "second-folder"],
-            extension: ".json5",
-          },
-        ],
-      },
-    });
-
-    expect(text).toMatch(
-      /^✖ exceptions\.3\.reason\b[^\n]*\n✖ exceptions\.5\b[^\n]*\bfile-carve-out\b[^\n]* CD-19#boundaries\b[^\n]* held\/file-carve-outs\/cd-19\.json\n✖ [^\n]*\bconfig\/held\b[^\n]*\bfirst-folder, second-folder\b[^\n]*<discipline>\.json5\b[^\n]*$/u,
-    );
-  });
-
   it("gives each fault of a catalogue a line of its own, in order", () => {
     const text = mapMalformedDetailToText({
       detail: {
@@ -188,7 +121,7 @@ describe("mapMalformedDetailToText", () => {
   it("says something for a refusal of the whole file, which has no field to name", () => {
     const text = mapMalformedDetailToText({
       detail: {
-        kind: "version-one-names",
+        kind: "version-two-names",
         faults: [{ kind: "field-refused", path: [], refusal: { kind: "missing" } }],
       },
     });
@@ -199,7 +132,7 @@ describe("mapMalformedDetailToText", () => {
   it("names the type a field must be of", () => {
     const text = mapMalformedDetailToText({
       detail: {
-        kind: "version-one-names",
+        kind: "version-two-names",
         faults: [
           {
             kind: "field-refused",
@@ -218,7 +151,7 @@ describe("mapMalformedDetailToText", () => {
     (kind) => {
       const text = mapMalformedDetailToText({
         detail: {
-          kind: "version-one-names",
+          kind: "version-two-names",
           faults: [{ kind: "field-refused", path: ["clauses"], refusal: { kind, minimum: 7 } }],
         },
       });
@@ -230,7 +163,7 @@ describe("mapMalformedDetailToText", () => {
   it("lists each value a field may hold, telling a number from text", () => {
     const text = mapMalformedDetailToText({
       detail: {
-        kind: "version-one-names",
+        kind: "version-two-names",
         faults: [
           {
             kind: "field-refused",
@@ -242,31 +175,6 @@ describe("mapMalformedDetailToText", () => {
     });
 
     expect(text).toMatch(/^✖ version\b.* 1 .*"2"$/u);
-  });
-
-  it("shows the form of a clause address beside text that is not one", () => {
-    const text = mapMalformedDetailToText({
-      detail: {
-        kind: "version-one-names",
-        faults: [{ kind: "clause-address-malformed", clause: "CD-9 ninth" }],
-      },
-    });
-
-    expect(text).toContain(CLAUSE_ADDRESS_FORM);
-  });
-
-  it("shows the form of a check address beside text that is not one", () => {
-    const first = createClauseAddress("CD-1#first");
-    assert(first.outcome === "ok");
-
-    const text = mapMalformedDetailToText({
-      detail: {
-        kind: "version-one-names",
-        faults: [{ kind: "check-address-malformed", clause: first.value, check: "loops" }],
-      },
-    });
-
-    expect(text).toContain(CHECK_ADDRESS_FORM);
   });
 
   it("gives a pattern refusal's setting, entry and the regular-expression parser's words", () => {
@@ -354,7 +262,7 @@ describe("mapMalformedDetailToText", () => {
   it("shows the form of a check address for a field that is not one", () => {
     const text = mapMalformedDetailToText({
       detail: {
-        kind: "version-one-names",
+        kind: "version-two-names",
         faults: [
           {
             kind: "field-refused",
