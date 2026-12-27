@@ -59,9 +59,10 @@ const TOOL: SymptomCatalogue = {
 };
 
 describe("readToolRuleContent", () => {
-  it("gives the install's rule content, bound under the install root as Hone's own rule set through the port it is given", () => {
+  it("reads the install catalogue once and builds Hone's content only when requested", () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
+    const readSymptoms = vi.fn<() => SymptomCatalogue["symptoms"]>().mockReturnValue(TOOL.symptoms);
     const installed: SymptomCatalogue = {
       principles: [],
       rules: [],
@@ -76,7 +77,9 @@ describe("readToolRuleContent", () => {
           todaysFormat: "authorised-location",
         },
       ],
-      symptoms: [],
+      get symptoms() {
+        return readSymptoms();
+      },
       reviewOnlyChecks: [],
       checks: [],
       namedBans: [],
@@ -93,8 +96,10 @@ describe("readToolRuleContent", () => {
     });
     assert(catalogue.outcome === "ok");
 
+    const readsBeforeRequest = readSymptoms.mock.calls.length;
     const found = catalogue.value.tool.caseNamed("does-one-job");
 
+    expect(readsBeforeRequest).toBe(0);
     expect(found).toEqual({
       outcome: "ok",
       value: TOOL_CASE,
