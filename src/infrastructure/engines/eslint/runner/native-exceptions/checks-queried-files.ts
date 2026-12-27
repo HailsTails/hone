@@ -27,7 +27,7 @@ import type {
   FileReading,
   FolderConfigFiles,
   QueryInstance,
-} from "../toolchain/eslint-instance.ts";
+} from "../eslint-port/config-reading.ts";
 import {
   type CheckedFile,
   enabledEverywhere,

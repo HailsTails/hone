@@ -5,7 +5,8 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import type { ConfigFileSearch, EslintPort } from "../toolchain/eslint-instance.ts";
+import type { ConfigFileSearch } from "../eslint-port/config-reading.ts";
+import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import type { OptionEffect, ScriptOption } from "./package-script-scanner.ts";
 import { createScriptOptionJudge } from "./script-option-effect.ts";
 

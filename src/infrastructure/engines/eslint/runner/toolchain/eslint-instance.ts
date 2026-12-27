@@ -12,75 +12,38 @@ import type { RunnerOutputFault } from "../../../../../domain/runner/runner-outp
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
+import type {
+  ConfigFileSearch,
+  FileReading,
+  FileSetting,
+  IgnoredState,
+  QueryInstance,
+} from "../eslint-port/config-reading.ts";
 import {
-  type InlineConfigNode,
-  inlineConfigNodesSchema,
-  type LoadedEslintPlugin,
-} from "../pieces/eslint-plugin-schema.ts";
+  createEnabledRuleEntry,
+  type EnabledRuleEntry,
+  type GovernanceInstance,
+  type GovernedRule,
+} from "../eslint-port/governed-rules.ts";
+import type { LintedFile, LintedMessage } from "../eslint-port/linted-file.ts";
+import {
+  createInlineConfigPlugin,
+  INLINE_CONFIG_RULE_ID,
+  INLINE_CONFIG_UNREADABLE,
+  type InlineConfigPlugin,
+} from "../native-exceptions/inline-config-rule.ts";
+import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import {
-  type ResolvedConfig,
-  type RuleState,
-  resolvedConfigSchema,
-  ruleStateOf,
-} from "./eslint-config-schema.ts";
+import { type ResolvedConfig, resolvedConfigSchema, ruleStateOf } from "./eslint-config-schema.ts";
 import type { EslintMajorBoundary, NearestLookupOptions } from "./eslint-major-boundary.ts";
 
 export type { AST, Rule, SourceCode } from "eslint";
 
-export const reservedNamespace = TOOL_IDENTITY.reservedEslintNamespace;
-
-const INLINE_CONFIG_RULE = "inline-config";
-
-export const WHOLE_FILE_LISTENER = "Program";
-
-export const INLINE_CONFIG_RULE_ID = `${reservedNamespace}/${INLINE_CONFIG_RULE}`;
+const reservedNamespace = TOOL_IDENTITY.reservedEslintNamespace;
 
 const GOVERNED_FILES: readonly string[] = ["**/*.{ts,tsx,mts,cts}"];
 
 const PLUGIN_REDEFINITION_MESSAGE = "Cannot redefine plugin";
-
-type InlineConfigMessageId = "inline-disable" | "inline-enable" | "inline-rule-config";
-
-const INLINE_CONFIG_UNREADABLE = "inline-config-unreadable";
-
-type InlineConfigContext = {
-  readonly sourceCode: { readonly getInlineConfigNodes?: () => readonly unknown[] };
-  readonly report: (
-    descriptor:
-      | {
-          readonly node: unknown;
-          readonly messageId: InlineConfigMessageId;
-          readonly data: { readonly text: string };
-        }
-      | { readonly node: unknown; readonly messageId: typeof INLINE_CONFIG_UNREADABLE },
-  ) => void;
-};
-
-type InlineConfigPlugin = {
-  readonly rules: {
-    readonly [INLINE_CONFIG_RULE]: {
-      readonly meta: {
-        readonly type: "problem";
-        readonly schema: readonly [];
-        readonly messages: Readonly<
-          Record<InlineConfigMessageId | typeof INLINE_CONFIG_UNREADABLE, string>
-        >;
-      };
-      readonly create: (context: InlineConfigContext) => {
-        readonly [WHOLE_FILE_LISTENER]: (programNode?: unknown) => void;
-      };
-    };
-  };
-};
-
-export type GovernedRule = {
-  readonly ruleId: string;
-  readonly options: RuleOptions;
-};
-
-export type EnabledRuleEntry = "error" | readonly ["error", ...RuleOptions];
 
 export type TypescriptParser = typeof TypescriptParserModule;
 
@@ -101,22 +64,6 @@ export type EslintSurfaceOptions = {
   readonly overrideConfig?: GovernanceBlock;
   readonly matchedFiles?: readonly string[];
   readonly ignorePatterns?: readonly string[];
-};
-
-export type LintedMessage = {
-  readonly ruleId: string | null;
-  readonly messageId?: string;
-  readonly line: number;
-  readonly column: number;
-  readonly endLine?: number;
-  readonly endColumn?: number;
-  readonly message: string;
-  readonly fatal?: true;
-};
-
-export type LintedFile = {
-  readonly filePath: string;
-  readonly messages: readonly LintedMessage[];
 };
 
 export type EslintSurface = {
@@ -141,13 +88,6 @@ export type EslintToolchain = {
   readonly typescriptParser: TypescriptParser;
 };
 
-export type IgnoredState = "ignored" | "checked";
-
-export type ConfigFileSearch =
-  | { readonly kind: "found"; readonly path: string }
-  | { readonly kind: "none" }
-  | { readonly kind: "unknown" };
-
 const CONFIG_UNKNOWN: ConfigFileSearch = { kind: "unknown" };
 
 const mapFoundToConfigFileSearch = (request: {
@@ -159,38 +99,6 @@ const mapFoundToConfigFileSearch = (request: {
   return request.found.value === undefined
     ? { kind: "none" }
     : { kind: "found", path: request.found.value };
-};
-
-export type FileSetting =
-  | { readonly ignored: "ignored" }
-  | {
-      readonly ignored: "checked";
-      readonly states: readonly { readonly ruleId: string; readonly state: RuleState }[];
-    };
-
-export type FileReading = {
-  readonly configFile: ConfigFileSearch;
-  readonly setting: Result<FileSetting, RunnerFailure>;
-};
-
-export type FileReadings = ReadonlyMap<RepoPath, FileReading>;
-
-export type FolderConfigFiles = ReadonlyMap<RepoPath, ConfigFileSearch>;
-
-export type QueryInstance = {
-  readonly read: (request: {
-    readonly files: readonly RepoPath[];
-    readonly ruleIds: readonly string[];
-  }) => Promise<FileReadings>;
-  readonly readConfigFiles: (request: {
-    readonly folders: readonly RepoPath[];
-  }) => Promise<FolderConfigFiles>;
-};
-
-export type GovernanceInstance = {
-  readonly lintFiles: (request: {
-    readonly files: readonly RepoPath[];
-  }) => Promise<Result<readonly LintedFile[], RunnerFailure>>;
 };
 
 export type EslintPort = {
@@ -225,123 +133,6 @@ export type EslintPort = {
   }) => Promise<Result<readonly CaseVerdict[], RunnerFailure>>;
 };
 
-const commentText = (request: { readonly comment: InlineConfigNode }): string => {
-  switch (request.comment.type) {
-    case "Line":
-      return `//${request.comment.value}`.trim();
-    case "Block":
-      return `/*${request.comment.value}*/`.trim();
-  }
-};
-
-const selectionReach = (request: {
-  readonly named: readonly string[];
-  readonly ruleIds: readonly string[];
-}): "names-selected-rule" | "names-no-selected-rule" =>
-  request.named.some((ruleId) => request.ruleIds.includes(ruleId))
-    ? "names-selected-rule"
-    : "names-no-selected-rule";
-
-export const mapCommentToMessageId = (request: {
-  readonly text: string;
-  readonly ruleIds: readonly string[];
-}): InlineConfigMessageId | "not-reported" => {
-  const parsed = parseInlineConfigComment({ text: request.text });
-  switch (parsed.kind) {
-    case "disable": {
-      if (
-        parsed.ruleIds.length > 0 &&
-        selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
-          "names-no-selected-rule"
-      ) {
-        return "not-reported";
-      }
-      return "inline-disable";
-    }
-    case "enable":
-      return parsed.ruleIds.length === 0 ||
-        selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
-          "names-selected-rule"
-        ? "inline-enable"
-        : "not-reported";
-    case "rule-config": {
-      if (
-        selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
-        "names-no-selected-rule"
-      ) {
-        return "not-reported";
-      }
-      return "inline-rule-config";
-    }
-    case "unparseable-rule-config":
-      return "inline-rule-config";
-    case "not-an-exception":
-      return "not-reported";
-  }
-};
-
-const reportedComment = (request: {
-  readonly context: InlineConfigContext;
-  readonly comment: InlineConfigNode;
-  readonly ruleIds: readonly string[];
-}): void => {
-  const messageId = mapCommentToMessageId({
-    text: request.comment.value,
-    ruleIds: request.ruleIds,
-  });
-  if (messageId === "not-reported") {
-    return;
-  }
-  request.context.report({
-    node: request.comment,
-    messageId,
-    data: { text: commentText({ comment: request.comment }) },
-  });
-};
-
-const reportedProgram = (request: {
-  readonly context: InlineConfigContext;
-  readonly programNode: unknown;
-  readonly ruleIds: readonly string[];
-}): void => {
-  const configNodes = inlineConfigNodesSchema.safeParse(
-    request.context.sourceCode.getInlineConfigNodes?.(),
-  );
-  if (!configNodes.success) {
-    request.context.report({ node: request.programNode, messageId: INLINE_CONFIG_UNREADABLE });
-    return;
-  }
-  configNodes.data.forEach((comment) => {
-    reportedComment({ context: request.context, comment, ruleIds: request.ruleIds });
-  });
-};
-
-const createInlineConfigPlugin = (request: {
-  readonly ruleIds: readonly string[];
-}): InlineConfigPlugin => ({
-  rules: {
-    [INLINE_CONFIG_RULE]: {
-      meta: {
-        type: "problem",
-        schema: [],
-        messages: {
-          "inline-disable": "{{text}}",
-          "inline-enable": "{{text}}",
-          "inline-rule-config": "{{text}}",
-          [INLINE_CONFIG_UNREADABLE]: "inline configuration comments could not be read",
-        },
-      },
-      create: (context) => ({
-        [WHOLE_FILE_LISTENER]: (programNode) =>
-          reportedProgram({ context, programNode, ruleIds: request.ruleIds }),
-      }),
-    },
-  },
-});
-
-export const enabledRuleEntry = (request: { readonly options: RuleOptions }): EnabledRuleEntry =>
-  request.options.length === 0 ? "error" : ["error", ...request.options];
-
 export const createGovernanceConfig = (request: {
   readonly plugins: Readonly<Record<string, GovernedPlugin>>;
   readonly rules: readonly GovernedRule[];
@@ -359,7 +150,7 @@ export const createGovernanceConfig = (request: {
     [...request.rules, { ruleId: INLINE_CONFIG_RULE_ID, options: [] }].map(
       (governed): [string, EnabledRuleEntry] => [
         governed.ruleId,
-        enabledRuleEntry({ options: governed.options }),
+        createEnabledRuleEntry({ options: governed.options }),
       ],
     ),
   ),

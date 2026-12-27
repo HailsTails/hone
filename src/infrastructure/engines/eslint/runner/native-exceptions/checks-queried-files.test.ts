@@ -14,13 +14,13 @@ import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { GoverningIgnores } from "../config-roots/governing-config.ts";
-import type { RuleState } from "../toolchain/eslint-config-schema.ts";
+import type { RuleState } from "../eslint-port/config-reading.ts";
 import type {
   ConfigFileSearch,
   FileReading,
   FileSetting,
   QueryInstance,
-} from "../toolchain/eslint-instance.ts";
+} from "../eslint-port/config-reading.ts";
 import {
   createProjectionEffect,
   listProjectionMisses,

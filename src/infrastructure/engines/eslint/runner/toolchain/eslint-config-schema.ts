@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { RuleState } from "../eslint-port/config-reading.ts";
+
 export const resolvedConfigSchema = z.looseObject({
   rules: z.record(z.string(), z.tuple([z.literal([0, 1, 2])], z.unknown())).optional(),
   plugins: z.record(z.string(), z.unknown()).optional(),
@@ -9,15 +11,6 @@ export const resolvedConfigSchema = z.looseObject({
 });
 
 export type ResolvedConfig = z.output<typeof resolvedConfigSchema> | undefined;
-
-export type RuleState =
-  | { readonly state: "file-ignored" }
-  | { readonly state: "rule-absent" }
-  | {
-      readonly state: "configured";
-      readonly severity: 0 | 1 | 2;
-      readonly options: readonly unknown[];
-    };
 
 export const ruleStateOf = (request: {
   readonly resolved: ResolvedConfig;

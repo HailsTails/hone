@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { LintedMessage } from "../toolchain/eslint-instance.ts";
+import type { LintedMessage } from "../eslint-port/linted-file.ts";
 import { MISNAMED_DISABLE_RULE_ID } from "./misnamed-disable-rule.ts";
 import { misnamedRuleIdsIn } from "./misnamed-rule-ids.ts";
 
