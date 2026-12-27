@@ -303,6 +303,48 @@ describe("the records prune-debt removes: those the run says to run it for", () 
     ]);
   });
 
+  it("removes every paid and every stale debt, not only the first of each", () => {
+    const dateUsedDirectlyFile = createRepoPath("hone-records/debt/date-used-directly.json");
+    assert(dateUsedDirectlyFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const paidFirst: PlacedRecord = {
+      place: { file: dateUsedDirectlyFile.value, index: 0 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+    const paidSecond: PlacedRecord = {
+      place: { file: dateUsedDirectlyFile.value, index: 1 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+    const staleFirst: PlacedRecord = {
+      place: { file: dateUsedDirectlyFile.value, index: 2 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+    const staleSecond: PlacedRecord = {
+      place: { file: dateUsedDirectlyFile.value, index: 3 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+
+    const prunableDebt = createPrunableDebt({
+      paid: [
+        { debt: paidFirst, answeredBy: [] },
+        { debt: paidSecond, answeredBy: [] },
+      ],
+      stale: [
+        { placed: staleFirst, reason: "credited-nothing" },
+        { placed: staleSecond, reason: "credited-nothing" },
+      ],
+      forfeited: [],
+    });
+
+    expect(prunableDebt).toEqual([
+      { place: paidFirst.place, debt: paidFirst.record, reason: "paid" },
+      { place: paidSecond.place, debt: paidSecond.record, reason: "paid" },
+      { place: staleFirst.place, debt: staleFirst.record, reason: "credited-nothing" },
+      { place: staleSecond.place, debt: staleSecond.record, reason: "credited-nothing" },
+    ]);
+  });
+
   it("orders debt by its records file in code-unit order, so an upper-case file sorts first", () => {
     const alphaFile = createRepoPath("hone-records/debt/alpha.json");
     assert(alphaFile.outcome === "ok");
