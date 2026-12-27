@@ -1,4 +1,5 @@
 import type { ResolvedModule } from "../../../../../domain/repository/import-target.ts";
+import { mapPathToForwardSlashes } from "../../../../../domain/repository/path-separator.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { readStrictFamilyOption } from "../../../protocol/toolchain/strict-family.ts";
@@ -185,8 +186,8 @@ export const readResolvedModule = (
   const mode = mapUsageToMode({ ...request, host });
   const path = resolveModulePath({ ...request, host, mode });
   return mapPathToResolvedModule({
-    root: disk.readRealPath({ path: disk.root }),
-    path: path === undefined ? undefined : disk.readRealPath({ path }),
+    root: mapPathToForwardSlashes(disk.readRealPath({ path: disk.root })),
+    path: path === undefined ? undefined : mapPathToForwardSlashes(disk.readRealPath({ path })),
   });
 };
 
