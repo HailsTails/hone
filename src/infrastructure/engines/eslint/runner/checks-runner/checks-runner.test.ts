@@ -1531,6 +1531,42 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     });
   });
+
+  it("fails naming the root projection file it cannot read and lints nothing", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const governance = lintingNothing();
+    const readAt = vi.fn<ProjectionFiles["readAt"]>().mockReturnValueOnce({
+      outcome: "failed",
+      error: {
+        kind: "file-unreadable",
+        file: projectionFiles.checks.mjs.configuration,
+        detail: "EACCES",
+      },
+    });
+
+    const outcome = await createProjectionRunner({
+      projectionFiles,
+      readAt,
+      readings: [[built.value, CLASS_RULE_ON]],
+      governance,
+    }).run({
+      ...createClassCheckRequest({ kept: built.value }),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
+
+    expect({ outcome, linted }).toEqual({
+      outcome: {
+        outcome: "failed",
+        error: [{ kind: "file-unreadable", file: "hone.eslint.mjs", detail: "EACCES" }],
+      },
+      linted: [],
+    });
+  });
 });
 
 const ROOT_DECLARATION = { kind: "write", file: "hone.eslint.d.mts", text: DECLARATION_TEXT };
@@ -1956,6 +1992,37 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     expect(query.read).toHaveBeenCalledWith({
       files: authored,
       ruleIds: ["hone/authored-class-or-this#class-keyword"],
+    });
+  });
+
+  it("reads the root file, the checks file, the package's file and each declaration by name", async () => {
+    const built = { kept: "kept.ts", webConfig: "packages/web/eslint.config.mjs" } as const;
+    assert(areRepoPaths(built));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readAt = createCurrentSliceReads();
+
+    const outcome = await createProjectionRunner({
+      projectionFiles: createEslintProjectionFiles(),
+      readAt,
+      readings: [[built.kept, CLASS_RULE_ON]],
+      governance: lintingNothing(),
+    }).run({
+      ...createPackageConfigRequest(built),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+    const read = readAt.mock.calls;
+
+    expect({ outcome, read }).toEqual({
+      outcome: { outcome: "ok", value: { ...NOTHING_FOUND, projection: "current", slices: [] } },
+      read: [
+        [{ file: "hone.eslint.mjs" }],
+        [{ file: "hone.eslint.checks.mjs" }],
+        [{ file: "packages/web/hone.eslint.mjs" }],
+        [{ file: "hone.eslint.d.mts" }],
+        [{ file: "hone.eslint.checks.d.mts" }],
+        [{ file: "packages/web/hone.eslint.d.mts" }],
+      ],
     });
   });
 
