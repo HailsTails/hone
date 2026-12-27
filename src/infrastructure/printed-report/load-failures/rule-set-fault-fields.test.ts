@@ -9,17 +9,10 @@ import { mapFailureToText } from "./failure-fields-table.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 
 describe("RULE_SET_FAULT_FIELDS", () => {
-  it.each<{
-    readonly name: string;
-    readonly createFault: (names: {
-      readonly clause: ClauseAddress;
-      readonly ruleSet: RuleSetName;
-    }) => RuleSetFault;
-    readonly carried: RegExp;
-  }>([
+  it.each([
     {
       name: "each refused case of a clause, on a line of its own",
-      createFault: () => ({
+      createFault: (): RuleSetFault => ({
         kind: "clause-cases-refused",
         faults: [
           { kind: "field-refused", path: ["flag", 3], refusal: { kind: "missing" } },
@@ -34,7 +27,7 @@ describe("RULE_SET_FAULT_FIELDS", () => {
     },
     {
       name: "each refused field of a piece file, on a line of its own",
-      createFault: () => ({
+      createFault: (): RuleSetFault => ({
         kind: "fields-refused",
         fields: [
           {
@@ -49,44 +42,62 @@ describe("RULE_SET_FAULT_FIELDS", () => {
     },
     {
       name: "a folder that resolves to no path",
-      createFault: ({ ruleSet }) => ({ kind: "folder-unresolvable", ruleSet }),
+      createFault: ({ ruleSet }: { readonly ruleSet: RuleSetName }): RuleSetFault => ({
+        kind: "folder-unresolvable",
+        ruleSet,
+      }),
       carried: /\bacme\b/u,
     },
     {
       name: "a clause no piece runs",
-      createFault: ({ clause }) => ({ kind: "clause-without-piece", clause }),
+      createFault: ({ clause }: { readonly clause: ClauseAddress }): RuleSetFault => ({
+        kind: "clause-without-piece",
+        clause,
+      }),
       carried: /\bacme\/AC-7#drafts\b/u,
     },
     {
       name: "a clause with no examples",
-      createFault: ({ clause }) => ({ kind: "clause-without-examples", clause }),
+      createFault: ({ clause }: { readonly clause: ClauseAddress }): RuleSetFault => ({
+        kind: "clause-without-examples",
+        clause,
+      }),
       carried: /\bacme\/AC-7#drafts\b/u,
     },
     {
       name: "a clause with no forms",
-      createFault: ({ clause }) => ({ kind: "clause-without-forms", clause }),
+      createFault: ({ clause }: { readonly clause: ClauseAddress }): RuleSetFault => ({
+        kind: "clause-without-forms",
+        clause,
+      }),
       carried: /\bacme\/AC-7#drafts\b/u,
     },
     {
       name: "a path outside the repository",
-      createFault: () => ({ kind: "path-not-in-repository", file: "helpers/a\\b.ts" }),
+      createFault: (): RuleSetFault => ({
+        kind: "path-not-in-repository",
+        file: "helpers/a\\b.ts",
+      }),
       carried: /^helpers\/a\\b\.ts /u,
     },
     {
       name: "a clause whose settings name no module",
-      createFault: ({ clause }) => ({ kind: "piece-module-missing", clause: clause.clause }),
+      createFault: ({ clause }: { readonly clause: ClauseAddress }): RuleSetFault => ({
+        kind: "piece-module-missing",
+        clause: clause.clause,
+      }),
       carried: /\bdrafts\b/u,
     },
     {
       name: "a name given to no clause",
-      createFault: ({ ruleSet }) => ({
+      createFault: ({ ruleSet }: { readonly ruleSet: RuleSetName }): RuleSetFault => ({
         kind: "name-without-clause",
         name: "AC-9#gone",
         ruleSet,
       }),
       carried: /^AC-9#gone\b.*\bacme\b/u,
     },
-  ])("gives $name with the data it carries", ({ createFault, carried }) => {
+  ] as const)("gives $name with the data it carries", ({ createFault, carried }) => {
     const clause = createClauseAddress("acme/AC-7#drafts");
     assert(clause.outcome === "ok");
     const ruleSet = createRuleSetName("acme");

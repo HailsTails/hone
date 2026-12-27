@@ -4,11 +4,7 @@ import type { RuleSetsFailure } from "../../../domain/rule-set/rule-sets-failure
 import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
 
 describe("mapRuleSetsFailureToFields", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: RuleSetsFailure;
-    readonly fields: readonly string[];
-  }>([
+  it.each([
     {
       name: "rule-set-invalid",
       failure: {
@@ -64,7 +60,7 @@ describe("mapRuleSetsFailureToFields", () => {
         "/work/shop/tools/acme/rules/ACME-1/discipline.json",
       ],
     },
-  ])("words $name", ({ failure, fields }) => {
+  ] as const)("words $name", ({ failure, fields }) => {
     const worded = mapRuleSetsFailureToFields({
       failure,
       upgradeCommand:

@@ -1,11 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapInvalidRecordToLine } from "./invalid-record-text.ts";
 
 describe("mapInvalidRecordToLine", () => {
-  it.each<{ readonly problem: InvalidRecord["problem"]; readonly carried: RegExp }>([
+  it.each([
     {
       problem: { kind: "clause-unparseable", clause: "CD-9 ninth" },
       carried: /: clause-unparseable\. "CD-9 ninth" [^\n]+$/u,
@@ -64,15 +63,18 @@ describe("mapInvalidRecordToLine", () => {
       },
       carried: /: import-unverified\. [^:\n]+: [^\n]*\bwhyChain\b[^\n]*\bprovenance\b[^\n]*$/u,
     },
-  ])("names the entry of a $problem.kind record and what it carries", ({ problem, carried }) => {
-    const file = createRepoPath("hone/file-carve-outs/cd-6.json");
-    assert(file.outcome === "ok");
+  ] as const)(
+    "names the entry of a $problem.kind record and what it carries",
+    ({ problem, carried }) => {
+      const file = createRepoPath("hone/file-carve-outs/cd-6.json");
+      assert(file.outcome === "ok");
 
-    const line = mapInvalidRecordToLine({
-      invalid: { place: { layout: "split", file: file.value, index: 4 }, problem },
-    });
+      const line = mapInvalidRecordToLine({
+        invalid: { place: { layout: "split", file: file.value, index: 4 }, problem },
+      });
 
-    expect(line).toMatch(/^hone\/file-carve-outs\/cd-6\.json entry 4: /u);
-    expect(line).toMatch(carried);
-  });
+      expect(line).toMatch(/^hone\/file-carve-outs\/cd-6\.json entry 4: /u);
+      expect(line).toMatch(carried);
+    },
+  );
 });

@@ -7,7 +7,7 @@ import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 
 describe("CATALOGUE_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: CatalogueFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: { kind: "name-listed-twice", listing: "rules", name: "guard-first" },
       carried: /^rules\b.*\bguard-first\b/u,
@@ -102,7 +102,7 @@ describe("CATALOGUE_FAULT_FIELDS", () => {
       fault: { kind: "record-kind-missing", recordKind: "debt" },
       carried: /^recordKinds\b.*\bdebt\b/u,
     },
-  ])("gives the fault $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives the fault $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({
       table: CATALOGUE_FAULT_FIELDS,
       wording: { failure: fault },
@@ -111,34 +111,41 @@ describe("CATALOGUE_FAULT_FIELDS", () => {
     expect(text).toMatch(carried);
   });
 
-  it.each<{
-    readonly kind: string;
-    readonly createFault: (clause: ClauseAddress) => CatalogueFault;
-    readonly carried: RegExp;
-  }>([
+  it.each([
     {
       kind: "clause-listed-twice",
-      createFault: (clause) => ({ kind: "clause-listed-twice", clause }),
+      createFault: (clause: ClauseAddress): CatalogueFault => ({
+        kind: "clause-listed-twice",
+        clause,
+      }),
       carried: / CD-1#first\b/u,
     },
     {
       kind: "clause-checked-twice",
-      createFault: (clause) => ({ kind: "clause-checked-twice", clause, symptom: "rebinding" }),
+      createFault: (clause: ClauseAddress): CatalogueFault => ({
+        kind: "clause-checked-twice",
+        clause,
+        symptom: "rebinding",
+      }),
       carried: /\brebinding\b.* CD-1#first\b/u,
     },
     {
       kind: "form-listed-twice",
-      createFault: (clause) => ({ kind: "form-listed-twice", clause, form: "a-let" }),
+      createFault: (clause: ClauseAddress): CatalogueFault => ({
+        kind: "form-listed-twice",
+        clause,
+        form: "a-let",
+      }),
       carried: / CD-1#first\b.*\ba-let\b/u,
     },
     {
       kind: "clause-unheld",
-      createFault: (clause) => ({ kind: "clause-unheld", clause }),
+      createFault: (clause: ClauseAddress): CatalogueFault => ({ kind: "clause-unheld", clause }),
       carried: / CD-1#first\b/u,
     },
     {
       kind: "check-out-of-sight",
-      createFault: (clause) => ({
+      createFault: (clause: ClauseAddress): CatalogueFault => ({
         kind: "check-out-of-sight",
         clause,
         check: "loop-keyword#loops",
@@ -148,18 +155,25 @@ describe("CATALOGUE_FAULT_FIELDS", () => {
     },
     {
       kind: "sighting-unchecked",
-      createFault: (clause) => ({ kind: "sighting-unchecked", clause, symptom: "rebinding" }),
+      createFault: (clause: ClauseAddress): CatalogueFault => ({
+        kind: "sighting-unchecked",
+        clause,
+        symptom: "rebinding",
+      }),
       carried: /^CD-1#first\b.*\brebinding\b/u,
     },
-  ])("gives the fault $kind with its clause and the data beside it", ({ createFault, carried }) => {
-    const clause = createClauseAddress("CD-1#first");
-    assert(clause.outcome === "ok");
+  ] as const)(
+    "gives the fault $kind with its clause and the data beside it",
+    ({ createFault, carried }) => {
+      const clause = createClauseAddress("CD-1#first");
+      assert(clause.outcome === "ok");
 
-    const text = mapFailureToText({
-      table: CATALOGUE_FAULT_FIELDS,
-      wording: { failure: createFault(clause.value) },
-    });
+      const text = mapFailureToText({
+        table: CATALOGUE_FAULT_FIELDS,
+        wording: { failure: createFault(clause.value) },
+      });
 
-    expect(text).toMatch(carried);
-  });
+      expect(text).toMatch(carried);
+    },
+  );
 });

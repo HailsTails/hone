@@ -7,11 +7,9 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   AuthorisedLocation,
-  CatalogueNote,
   Debt,
   Deviation,
   HoneRecord,
-  RecordRefusal,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
@@ -263,15 +261,7 @@ describe("recordPlaceText", () => {
 });
 
 describe("recordSubjectText", () => {
-  it.each<{
-    readonly name: string;
-    readonly record:
-      | Omit<Debt, "file">
-      | Omit<AuthorisedLocation, "file">
-      | Omit<Deviation, "file">;
-    readonly file: typeof WEBHOOK_FILE | typeof SCHEMAS_FILE;
-    readonly text: string;
-  }>([
+  it.each([
     {
       name: "debt",
       record: STATED_DEBT,
@@ -471,7 +461,7 @@ describe("recordSubjectText", () => {
         /^claimed-type#cast-old authorised-location src\/adapters\/stripe-webhook\.ts carried .*"cast-old".*(?<!\/)\bclaimed-type$/u,
       ),
     },
-  ])("names $name by what it holds, its kind and its site", ({ record, file, text }) => {
+  ] as const)("names $name by what it holds, its kind and its site", ({ record, file, text }) => {
     const recordFile = createRepoPath(file);
     assert(recordFile.outcome === "ok");
     const placed: HoneRecord = { ...record, file: recordFile.value };
@@ -582,15 +572,7 @@ describe("recordSubjectText", () => {
 });
 
 describe("recordReferenceText", () => {
-  it.each<{
-    readonly name: string;
-    readonly record:
-      | Omit<Debt, "file">
-      | Omit<AuthorisedLocation, "file">
-      | Omit<Deviation, "file">;
-    readonly file: typeof WEBHOOK_FILE | typeof SCHEMAS_FILE;
-    readonly text: string;
-  }>([
+  it.each([
     { name: "debt", record: STATED_DEBT, file: WEBHOOK_FILE, text: "debt" },
     { name: "carried debt", record: CARRIED_DEBT, file: WEBHOOK_FILE, text: "debt carried" },
     {
@@ -646,15 +628,18 @@ describe("recordReferenceText", () => {
       file: WEBHOOK_FILE,
       text: expect.stringMatching(/^authorised-location .*"cast-old".*(?<!\/)\bclaimed-type$/u),
     },
-  ])("names $name by its kind, beside the finding it answers", ({ record, file, text }) => {
-    const recordFile = createRepoPath(file);
-    assert(recordFile.outcome === "ok");
-    const placed: HoneRecord = { ...record, file: recordFile.value };
+  ] as const)(
+    "names $name by its kind, beside the finding it answers",
+    ({ record, file, text }) => {
+      const recordFile = createRepoPath(file);
+      assert(recordFile.outcome === "ok");
+      const placed: HoneRecord = { ...record, file: recordFile.value };
 
-    const referenceText = recordReferenceText({ record: placed });
+      const referenceText = recordReferenceText({ record: placed });
 
-    expect(referenceText).toEqual(text);
-  });
+      expect(referenceText).toEqual(text);
+    },
+  );
 
   it("names a dependency record by its kind and its dependency", () => {
     const referenceText = recordReferenceText({ record: DEPENDENCY });
@@ -689,7 +674,7 @@ describe("what an authorised location is bound to", () => {
 });
 
 describe("mapRefusedToLines", () => {
-  it.each<{ readonly name: string; readonly refusal: RecordRefusal; readonly line: string }>([
+  it.each([
     {
       name: "a form refusal, by each field refused and each fault in the why chain",
       refusal: {
@@ -777,7 +762,7 @@ describe("mapRefusedToLines", () => {
       refusal: { kind: "carried-changed-since-base" },
       line: "hone-records/authorised-locations/claimed-type.json records[2] carried-changed-since-base",
     },
-  ])("prints $name", ({ refusal, line }) => {
+  ] as const)("prints $name", ({ refusal, line }) => {
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
@@ -900,7 +885,7 @@ describe("mapRefusedToLines", () => {
 });
 
 describe("mapRecordNoteToLine", () => {
-  it.each<{ readonly name: string; readonly note: CatalogueNote; readonly line: string }>([
+  it.each([
     {
       name: "a check its symptom does not have",
       note: {
@@ -926,7 +911,7 @@ describe("mapRecordNoteToLine", () => {
         /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] owes-not-owed: .*\bgives-a-value-its-type\b.*"written-out-answers"$/u,
       ),
     },
-  ])(
+  ] as const)(
     "names the record by its place, then the note's kind and words, for $name",
     ({ note, line }) => {
       const authorisedFile = createRepoPath(AUTHORISED_FILE);

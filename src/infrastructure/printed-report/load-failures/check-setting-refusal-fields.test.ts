@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type {
   CheckSettingRefused,
-  ClauseSettingRefusal,
   SettingDeclarationRefused,
 } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import {
@@ -56,7 +55,7 @@ describe("mapCheckSettingRefusedToFields", () => {
 });
 
 describe("CLAUSE_SETTING_FIELDS", () => {
-  it.each<{ readonly refusal: ClauseSettingRefusal; readonly carried: RegExp }>([
+  it.each([
     {
       refusal: { kind: "edition-undeclared", declared: ["4", "7"] },
       carried: /^edition .*"4", "7"$/u,
@@ -74,7 +73,7 @@ describe("CLAUSE_SETTING_FIELDS", () => {
       refusal: { kind: "setting-not-a-choice", setting: "style", choices: ["plain", 4] },
       carried: /^style\b.*"plain", 4$/u,
     },
-  ])("gives a $refusal.kind refusal with the data it carries", ({ refusal, carried }) => {
+  ] as const)("gives a $refusal.kind refusal with the data it carries", ({ refusal, carried }) => {
     const text = mapFailureToText({
       table: CLAUSE_SETTING_FIELDS,
       wording: { failure: refusal },
@@ -85,10 +84,7 @@ describe("CLAUSE_SETTING_FIELDS", () => {
 });
 
 describe("mapSettingDeclarationRefusedToFields", () => {
-  it.each<{
-    readonly refusal: SettingDeclarationRefused["refusal"];
-    readonly carried: readonly string[];
-  }>([
+  it.each([
     {
       refusal: {
         kind: "kind-disagrees",
@@ -109,17 +105,20 @@ describe("mapSettingDeclarationRefusedToFields", () => {
       },
       carried: ["banned"],
     },
-  ])("gives the check and what a $refusal.kind refusal carries", ({ refusal, carried }) => {
-    const refused: SettingDeclarationRefused = {
-      kind: "setting-declaration-refused",
-      check: "team-let#let",
-      refusal,
-    };
+  ] as const)(
+    "gives the check and what a $refusal.kind refusal carries",
+    ({ refusal, carried }) => {
+      const refused: SettingDeclarationRefused = {
+        kind: "setting-declaration-refused",
+        check: "team-let#let",
+        refusal,
+      };
 
-    const fields = mapSettingDeclarationRefusedToFields({ refused });
+      const fields = mapSettingDeclarationRefusedToFields({ refused });
 
-    expect(fields).toEqual(
-      expect.arrayContaining([expect.stringContaining("team-let#let"), ...carried]),
-    );
-  });
+      expect(fields).toEqual(
+        expect.arrayContaining([expect.stringContaining("team-let#let"), ...carried]),
+      );
+    },
+  );
 });

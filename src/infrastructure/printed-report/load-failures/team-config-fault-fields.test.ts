@@ -7,7 +7,7 @@ import { mapFailureToText } from "./failure-fields-table.ts";
 import { TEAM_CONFIG_FAULT_FIELDS } from "./team-config-fault-fields.ts";
 
 describe("TEAM_CONFIG_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: TeamConfigFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: { kind: "parser-text", parser: "eslint", text: "Unexpected token" },
       carried: /^Unexpected token$/u,
@@ -16,7 +16,7 @@ describe("TEAM_CONFIG_FAULT_FIELDS", () => {
       fault: { kind: "root-config-missing", settingsFile: "disciplines.json" },
       carried: /\bnearest-to-file in disciplines\.json\b/u,
     },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({ table: TEAM_CONFIG_FAULT_FIELDS, wording: { failure: fault } });
 
     expect(text).toMatch(carried);

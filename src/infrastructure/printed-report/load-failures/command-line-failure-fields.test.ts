@@ -5,11 +5,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
 
 describe("mapCommandLineFailureToFields", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: CommandLineFailure;
-    readonly fields: readonly string[];
-  }>([
+  it.each([
     {
       name: "arguments-invalid",
       failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
@@ -36,7 +32,7 @@ describe("mapCommandLineFailureToFields", () => {
       failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
       fields: ["unexpected-error", "the measurement child stopped"],
     },
-  ])("words $name", ({ failure, fields }) => {
+  ] as const)("words $name", ({ failure, fields }) => {
     const worded = mapCommandLineFailureToFields({ failure });
 
     expect(worded).toEqual(fields);

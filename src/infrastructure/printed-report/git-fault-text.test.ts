@@ -41,10 +41,10 @@ describe("mapGitFaultToText", () => {
 });
 
 describe("mapGitFaultToText for a refused answer", () => {
-  it.each<{ readonly fault: GitFault; readonly told: string }>([
+  it.each([
     { fault: { kind: "shallow-answer-unknown", answer: "perhaps" }, told: "perhaps" },
     { fault: { kind: "commit-name-refused", text: "not-a-commit" }, told: "not-a-commit" },
-  ])("names what git answered in $fault.kind", ({ fault, told }) => {
+  ] as const)("names what git answered in $fault.kind", ({ fault, told }) => {
     const text = mapGitFaultToText({ fault });
 
     expect(text).toContain(told);
@@ -66,7 +66,7 @@ describe("mapGitFaultToReason", () => {
     expect(reason).toEqual({ words: "git", line: "" });
   });
 
-  it.each<{ readonly fault: GitFault }>([
+  it.each([
     {
       fault: {
         kind: "run-failed",
@@ -80,7 +80,7 @@ describe("mapGitFaultToReason", () => {
     { fault: { kind: "commit-name-refused", text: "not-a-commit" } },
     { fault: { kind: "history-listing-incomplete" } },
     { fault: { kind: "change-before-commit" } },
-  ])("gives $fault.kind as a cause, not as git's words", ({ fault }) => {
+  ] as const)("gives $fault.kind as a cause, not as git's words", ({ fault }) => {
     const reason = mapGitFaultToReason({ fault });
 
     expect(reason.words).toBe("cause");

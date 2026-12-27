@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { OxlintFault } from "../../../domain/runner/oxlint-fault.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 import { OXLINT_FAULT_FIELDS } from "./oxlint-fault-fields.ts";
 
 describe("OXLINT_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: OxlintFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: { kind: "oxlint-config-not-tracked", file: "apps/web/.oxlintrc.json" },
       carried: /\bapps\/web\/\.oxlintrc\.json\b/u,
@@ -74,7 +73,7 @@ describe("OXLINT_FAULT_FIELDS", () => {
       },
       carried: /\/tmp\/hone-1\b.*\bEBUSY$/u,
     },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({ table: OXLINT_FAULT_FIELDS, wording: { failure: fault } });
 
     expect(text).toMatch(carried);

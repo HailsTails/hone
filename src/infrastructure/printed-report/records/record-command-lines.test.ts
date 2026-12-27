@@ -1,13 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type {
-  AuthoriseOutcome,
-  EvidenceRepointing,
-} from "../../../application/ports/authorising.ts";
+import type { AuthoriseOutcome } from "../../../application/ports/authorising.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
-import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { StatedDebt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
@@ -424,10 +420,10 @@ describe("the line both debt commands print when the projection fails after thei
 });
 
 describe("the line hone prune-debt prints for a recounted debt", () => {
-  it.each<{ readonly findings: number; readonly expected: string }>([
+  it.each([
     { findings: 1, expected: "date-used-directly counted src/orders/charge-order.ts: 1 finding" },
     { findings: 2, expected: "date-used-directly counted src/orders/charge-order.ts: 2 findings" },
-  ])(
+  ] as const)(
     "names the debt, its file and the count of $findings it now holds",
     ({ findings, expected }) => {
       const orderFile = createRepoPath(ORDER_FILE);
@@ -483,7 +479,7 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
 });
 
 describe("the lines hone prune-debt prints", () => {
-  it.each<{ readonly reason: PrunableDebt["reason"]; readonly line: string }>([
+  it.each([
     { reason: "paid", line: "date-used-directly removed src/orders/charge-order.ts: paid" },
     {
       reason: "credited-nothing",
@@ -523,7 +519,7 @@ describe("the lines hone prune-debt prints", () => {
       reason: "forfeited",
       line: "date-used-directly removed src/orders/charge-order.ts: forfeited",
     },
-  ])("prints a debt it removed as $reason with that reason", ({ reason, line }) => {
+  ] as const)("prints a debt it removed as $reason with that reason", ({ reason, line }) => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
@@ -795,7 +791,7 @@ describe("the lines hone authorise prints", () => {
     ]);
   });
 
-  it.each<[EvidenceRepointing, readonly string[]]>([
+  it.each([
     [{ judged: "not-held" }, ["claimed-type#cast-expressions not-held src/orders/charge-order.ts"]],
     [
       {
@@ -817,7 +813,7 @@ describe("the lines hone authorise prints", () => {
         'claimed-type#cast-expressions refused src/orders/charge-order.ts: unknown-symptom "no-such-symptom"',
       ],
     ],
-  ])("prints a --repoint outcome %o", (repointing, expected) => {
+  ] as const)("prints a --repoint outcome %o", (repointing, expected) => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const outcome: AuthoriseOutcome = { intent: "repoint", repointing };

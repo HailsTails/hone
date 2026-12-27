@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConformanceSetupProblem } from "../../domain/runner/conformance-setup-problem-types.ts";
 import {
   mapConformanceSetupProblemToFailure,
   mapSetupResultToPublished,
 } from "./conformance-setup-problem-text.ts";
 
 describe("mapConformanceSetupProblemToFailure", () => {
-  it.each<{ readonly problem: ConformanceSetupProblem; readonly carried: RegExp }>([
+  it.each([
     {
       problem: { kind: "address-invalid", check: "../example#sample" },
       carried: /^\.\.\/example#sample$/u,
@@ -46,7 +45,7 @@ describe("mapConformanceSetupProblemToFailure", () => {
       },
       carried: /\bwalker\b.*\/install\/piece\b/u,
     },
-  ])("gives $problem.kind the text of the data it carries", ({ problem, carried }) => {
+  ] as const)("gives $problem.kind the text of the data it carries", ({ problem, carried }) => {
     const failure = mapConformanceSetupProblemToFailure({ problem });
 
     expect(failure).toEqual({ kind: problem.kind, detail: expect.stringMatching(carried) });

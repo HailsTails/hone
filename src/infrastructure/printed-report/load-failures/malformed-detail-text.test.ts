@@ -1,8 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
-import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
-import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
@@ -24,7 +22,7 @@ describe("mapMalformedDetailToText", () => {
     expect(text).toBe("form a names unregistered check b#c");
   });
 
-  it.each<{ readonly detail: MalformedDetail; readonly carried: RegExp }>([
+  it.each([
     {
       detail: { kind: "checks-unrun", checks: ["rebinding#test-body", "loop-keyword#loops"] },
       carried: /\brebinding#test-body, loop-keyword#loops$/u,
@@ -65,7 +63,7 @@ describe("mapMalformedDetailToText", () => {
       },
       carried: /^✖ allow\.2\b[^\n]*\n✖ [^\n]*\ba-branch\b[^\n]*$/u,
     },
-  ])("gives $detail.kind with the data it carries", ({ detail, carried }) => {
+  ] as const)("gives $detail.kind with the data it carries", ({ detail, carried }) => {
     const text = mapMalformedDetailToText({ detail });
 
     expect(text).toMatch(carried);
@@ -423,7 +421,7 @@ describe("mapMalformedDetailToText", () => {
     expect(text).toMatch(/^✖ the whole file\b[^\n]*\n✖ [^\n]*\blint\b[^\n]*$/u);
   });
 
-  it.each<{ readonly fault: ItemFault; readonly carried: RegExp }>([
+  it.each([
     { fault: { kind: "title-missing" }, carried: /^\w[^\n]*$/u },
     { fault: { kind: "fence-unclosed" }, carried: /^\w[^\n]*$/u },
     { fault: { kind: "facts-block-missing" }, carried: /^\w[^\n]*$/u },
@@ -453,7 +451,7 @@ describe("mapMalformedDetailToText", () => {
       fault: { kind: "example-heading-differs", example: "an-else", heading: "Edited" },
       carried: /example an-else\b.*"Edited"/u,
     },
-  ])("gives the item fault $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives the item fault $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapMalformedDetailToText({ detail: { kind: "item", fault } });
 
     expect(text).toMatch(carried);

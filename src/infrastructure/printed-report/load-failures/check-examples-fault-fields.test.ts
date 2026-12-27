@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples-fault.ts";
 import { CHECK_EXAMPLES_FAULT_FIELDS } from "./check-examples-fault-fields.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 
 describe("CHECK_EXAMPLES_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: CheckExamplesFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: { kind: "field-refused", path: ["flag", 3], refusal: { kind: "missing" } },
       carried: /^flag\.3\b/u,
@@ -43,7 +42,7 @@ describe("CHECK_EXAMPLES_FAULT_FIELDS", () => {
       fault: { kind: "example-convention-unread", example: "a-let", convention: "generated" },
       carried: /\ba-let\b.*\bgenerated\b/u,
     },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({
       table: CHECK_EXAMPLES_FAULT_FIELDS,
       wording: { failure: fault },

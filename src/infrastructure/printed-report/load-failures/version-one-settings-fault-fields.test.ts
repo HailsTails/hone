@@ -10,7 +10,7 @@ import { mapFailureToText } from "./failure-fields-table.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 
 describe("VERSION_ONE_SETTINGS_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: VersionOneSettingsFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: {
         kind: "field-refused",
@@ -27,7 +27,7 @@ describe("VERSION_ONE_SETTINGS_FAULT_FIELDS", () => {
       fault: { kind: "assessment-unknown", concern: "lint", taken: ["forfeiture", "coverage"] },
       carried: /^assessment\.lint\b.*\bforfeiture, coverage$/u,
     },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({
       table: VERSION_ONE_SETTINGS_FAULT_FIELDS,
       wording: { failure: fault, whole: "the settings" },
@@ -50,19 +50,18 @@ describe("VERSION_ONE_SETTINGS_FAULT_FIELDS", () => {
 });
 
 describe("VERSION_ONE_SETTINGS_FAULT_FIELDS, a clause's settings", () => {
-  it.each<{
-    readonly name: string;
-    readonly createFault: (place: { readonly clause: ClauseAddress }) => VersionOneSettingsFault;
-    readonly carried: RegExp;
-  }>([
+  it.each([
     {
       name: "given twice, with both spellings",
-      createFault: (place) => ({ kind: "clause-settings-given-twice", ...place }),
+      createFault: (place: { readonly clause: ClauseAddress }): VersionOneSettingsFault => ({
+        kind: "clause-settings-given-twice",
+        ...place,
+      }),
       carried: /^clauseSettings for CD-6#naming:.*\bhone\/CD-6#naming$/u,
     },
     {
       name: "with a setting it doesn't take, with those it does",
-      createFault: (place) => ({
+      createFault: (place: { readonly clause: ClauseAddress }): VersionOneSettingsFault => ({
         kind: "clause-setting-refused",
         ...place,
         refusal: {
@@ -73,7 +72,7 @@ describe("VERSION_ONE_SETTINGS_FAULT_FIELDS, a clause's settings", () => {
       }),
       carried: /^clauseSettings for CD-6#naming: .*\bmodule\b.*\ballowedNames, style$/u,
     },
-  ])("names a clause $name", ({ createFault, carried }) => {
+  ] as const)("names a clause $name", ({ createFault, carried }) => {
     const naming = createClauseAddress("CD-6#naming");
     assert(naming.outcome === "ok");
     const fault = createFault({ clause: naming.value });
