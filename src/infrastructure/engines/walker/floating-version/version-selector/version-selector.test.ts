@@ -239,6 +239,85 @@ describe("version-selector", () => {
     expect(observed.value.hits).toEqual(expected);
   });
 
+  it.each([
+    {
+      name: "a floating workspace catalog entry only to the edition 2 binding",
+      file: WORKSPACE,
+      source: "catalog:\n  moving: ^1.0.0\n",
+      expected: [
+        {
+          file: WORKSPACE,
+          check: ADDRESS,
+          anchor: { line: 2, column: 2 },
+          snippet: "moving: ^1.0.0",
+        },
+      ],
+    },
+    {
+      name: "a manifest's catalog reference only to the edition 1 binding, and its range to both",
+      file: MANIFEST,
+      source: '{"private":true,"dependencies":{"default-tool":"catalog:","moving-tool":"^1.2.3"}}',
+      expected: [
+        {
+          file: MANIFEST,
+          check: "team#version-selector",
+          anchor: { line: 1, column: 32 },
+          snippet: '"default-tool": "catalog:"',
+        },
+        {
+          file: MANIFEST,
+          check: "team#version-selector",
+          anchor: { line: 1, column: 58 },
+          snippet: '"moving-tool": "^1.2.3"',
+        },
+        {
+          file: MANIFEST,
+          check: ADDRESS,
+          anchor: { line: 1, column: 58 },
+          snippet: '"moving-tool": "^1.2.3"',
+        },
+      ],
+    },
+  ])("bound at editions 1 and 2, gives $name", ({ file, source, expected }) => {
+    assert(loadedParse.outcome === "ok");
+    const bindings: readonly CheckBinding[] = [
+      { ...BINDING, address: "team#version-selector", edition: FIRST_EDITION },
+      BINDING,
+    ];
+    const prepared = check.createPreparedCheck({
+      bindings,
+      repository: {
+        files: [file],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/floating-version/version-selector/version-selector.ts",
+          bindings,
+          check: prepared.value,
+        },
+      ],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual(expected);
+  });
+
   it("leaves a workspace catalog unjudged at edition 1, as inapplicable and without parsing it", () => {
     assert(loadedParse.outcome === "ok");
     const firstEditionBinding = { ...BINDING, edition: FIRST_EDITION };
