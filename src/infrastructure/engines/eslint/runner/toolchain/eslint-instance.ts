@@ -26,6 +26,7 @@ import {
   type GovernedRule,
 } from "../eslint-port/governed-rules.ts";
 import type { LintedFile, LintedMessage } from "../eslint-port/linted-file.ts";
+import type { GovernedPlugin } from "../eslint-port/plugin-rule.ts";
 import {
   createInlineConfigPlugin,
   INLINE_CONFIG_RULE_ID,
@@ -37,7 +38,7 @@ import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.t
 import { type ResolvedConfig, resolvedConfigSchema, ruleStateOf } from "./eslint-config-schema.ts";
 import type { EslintMajorBoundary, NearestLookupOptions } from "./eslint-major-boundary.ts";
 
-export type { AST, Rule, SourceCode } from "eslint";
+export type { Rule } from "eslint";
 
 const reservedNamespace = TOOL_IDENTITY.reservedEslintNamespace;
 
@@ -46,8 +47,6 @@ const GOVERNED_FILES: readonly string[] = ["**/*.{ts,tsx,mts,cts}"];
 const PLUGIN_REDEFINITION_MESSAGE = "Cannot redefine plugin";
 
 export type TypescriptParser = typeof TypescriptParserModule;
-
-export type GovernedPlugin = LoadedEslintPlugin | Pick<ESLint.Plugin, "meta" | "rules">;
 
 export type GovernanceBlock = {
   readonly files: readonly string[];
