@@ -3,10 +3,9 @@ import type { FolderFixtures } from "../settings/folder-fixtures.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
 import { findDeepestEntry, type RepositoryFolder } from "./repository-folder.ts";
+import type { SetAsideFolder } from "./set-aside-folder.ts";
 
 export type FixturePlace = "fixture" | "checked";
-
-export type FixtureFolder = { readonly folder: RepoPath; readonly files: number };
 
 export type UnmatchedFixture = {
   readonly folders: readonly RepositoryFolder[];
@@ -38,7 +37,7 @@ export const mapPathToFixturePlace = (request: {
 export const mapFixtureFilesToFolders = (request: {
   readonly files: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
-}): readonly FixtureFolder[] => {
+}): readonly SetAsideFolder[] => {
   const folders = request.files
     .map((name) => findOutermostFixture({ name, fixtures: request.fixtures }))
     .filter((folder) => folder !== undefined);

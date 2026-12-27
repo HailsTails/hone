@@ -232,6 +232,7 @@ const bindNamedSettings = (
   if (selected.outcome === "failed") return selected;
   const notes = mapConventionReadersToSettingsOutcome({
     reading: file.conventions,
+    excluded: file.exclude,
     readers: selected.value.flat().map(({ binding }) => ({
       address: binding.address,
       conventions: binding.conventions ?? [],

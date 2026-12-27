@@ -45,6 +45,7 @@ import {
   mapTouchedSetToBaseJudgement,
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
+import { mapVendoredFilesToFolders } from "../../domain/repository/vendored-files.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
@@ -54,6 +55,7 @@ import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { mapListedAddressToCheckAddress } from "../../domain/settings/listed-address.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
+import type { VendoredFolder } from "../../domain/settings/vendored.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
   engineProblemsOf,
@@ -69,6 +71,8 @@ type ReportInputs = {
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
   readonly fixtureFiles: readonly RepoPath[];
+  readonly vendored: readonly VendoredFolder[];
+  readonly vendoredFiles: readonly RepoPath[];
   readonly notInGit: readonly FileNotInGit[];
   readonly generated: readonly GeneratedFiles[];
   readonly notes: readonly SettingsNote[];
@@ -190,6 +194,10 @@ const createRunReport = (
     ...request.status,
     excluded: request.excluded,
     fixtures: mapFixtureFilesToFolders({ files: request.fixtureFiles, fixtures: request.fixtures }),
+    vendored: mapVendoredFilesToFolders({
+      files: request.vendoredFiles,
+      vendored: request.vendored,
+    }),
     "nested-repositories": request.nestedRepositories,
     "not-in-git": request.notInGit,
     findings: answering.findings,
@@ -270,7 +278,7 @@ export type RunReportRequest = Omit<ReportInputs, "leftElsewhere"> & {
 
 export type ReportSettings = Pick<
   RunReportRequest,
-  "selection" | "excluded" | "fixtures" | "generated" | "notes" | "available"
+  "selection" | "excluded" | "fixtures" | "vendored" | "generated" | "notes" | "available"
 >;
 
 export const mapSettingsToReportSettings = (request: {
@@ -279,6 +287,7 @@ export const mapSettingsToReportSettings = (request: {
   selection: request.settings.selection,
   excluded: request.settings.selection.excluded,
   fixtures: request.settings.conventions.fixtures,
+  vendored: request.settings.conventions.vendored,
   generated: request.settings.conventions.generated,
   notes: request.settings.notes,
   available: request.settings.available,

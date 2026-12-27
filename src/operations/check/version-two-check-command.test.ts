@@ -24,6 +24,7 @@ const EMPTY_TREE: CheckedTreeReading = {
   unmatchedExcludes: [],
   unmatchedFixtures: [],
   fixtureFiles: [],
+  vendoredFiles: [],
 };
 
 const EMPTY_CONTENT = createRuleContent<Check>({ catalogues: [] });

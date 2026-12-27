@@ -72,6 +72,7 @@ describe("createDebtCounts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
     const counts = createFindingCounts({
@@ -137,6 +138,7 @@ describe("createDebtCounts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -188,6 +190,7 @@ describe("createDebtCounts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -239,6 +242,7 @@ describe("createDebtCounts", () => {
           generated: [{ files: ["src"], outsideParty: "openapi" }],
           excluded: [],
           fixtures: [],
+          vendored: [],
         },
       });
 
@@ -284,6 +288,7 @@ describe("createDebtCounts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -329,6 +334,7 @@ describe("createDebtCounts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -384,6 +390,7 @@ describe("createDebtCounts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -444,6 +451,7 @@ describe("createUndercountedDebts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -494,6 +502,7 @@ describe("createUndercountedDebts", () => {
           generated: [],
           excluded: [],
           fixtures: [],
+          vendored: [],
         },
       });
 
@@ -538,6 +547,7 @@ describe("createUndercountedDebts", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 

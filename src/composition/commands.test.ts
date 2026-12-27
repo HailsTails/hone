@@ -702,6 +702,7 @@ const createStubStages = ({
       unmatchedExcludes: [],
       unmatchedFixtures: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -735,6 +736,7 @@ const createUnmeasuredStages = ({
         unmatchedExcludes: [],
         unmatchedFixtures: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     }),
     engines: () =>
@@ -2462,6 +2464,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           unmatchedExcludes: [dist.value],
           unmatchedFixtures: [],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
     });
@@ -2509,6 +2512,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           unmatchedExcludes: [dist.value],
           unmatchedFixtures: [],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
     });
@@ -2563,6 +2567,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           unmatchedExcludes: [],
           unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
     });

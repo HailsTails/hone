@@ -506,6 +506,12 @@ describe("the lines hone prune-debt prints", () => {
       ),
     },
     {
+      reason: "file-vendored",
+      line: expect.stringMatching(
+        /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .+/u,
+      ),
+    },
+    {
       reason: "file-generated",
       line: expect.stringMatching(
         /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .+/u,

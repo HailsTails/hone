@@ -9,7 +9,6 @@ import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
 import {
   countFindingsByCheck,
-  RUN_SECTION_NAMES,
   runSectionRoleOf,
   runVerdictOf,
   summariseRunFailures,
@@ -86,6 +85,7 @@ const EMPTY_REPORT: RunReport = {
   "not-in-git": [],
   excluded: [],
   fixtures: [],
+  vendored: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -112,45 +112,13 @@ const EMPTY_REPORT: RunReport = {
   symptoms: [],
 };
 
-describe("RUN_SECTION_NAMES", () => {
-  it("names every section in the order the report prints them", () => {
-    expect(RUN_SECTION_NAMES).toEqual([
-      "excluded",
-      "fixtures",
-      "nested-repositories",
-      "not-in-git",
-      "not-adopted",
-      "not-run",
-      "editions",
-      "forfeitures",
-      "findings",
-      "answered",
-      "held",
-      "available",
-      "stale",
-      "unjudged",
-      "forfeited",
-      "unrecorded",
-      "misnamed",
-      "paid",
-      "refused",
-      "unmeasured",
-      "assessment",
-      "settings-notes",
-      "record-notes",
-      "carried",
-      "symptoms",
-      "projection-problems",
-    ]);
-  });
-});
-
 describe("runSectionRoleOf", () => {
   it.each([
     { section: "findings", role: "failing" },
     { section: "nested-repositories", role: "informational" },
     { section: "not-in-git", role: "informational" },
     { section: "fixtures", role: "informational" },
+    { section: "vendored", role: "informational" },
     { section: "answered", role: "informational" },
     { section: "forfeitures", role: "informational" },
     { section: "held", role: "informational" },

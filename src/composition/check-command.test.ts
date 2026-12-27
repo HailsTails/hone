@@ -414,6 +414,7 @@ const createStubStages = ({
       unmatchedExcludes: [],
       unmatchedFixtures: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     },
   }),
   engines: vi
@@ -1287,6 +1288,7 @@ const EMPTY_RUN_REPORT: RunReport = {
   "not-in-git": [],
   excluded: [],
   fixtures: [],
+  vendored: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],

@@ -4,9 +4,11 @@ import { typescriptFilesOf } from "../../domain/repository/checked-tree.ts";
 import { exclusionOf } from "../../domain/repository/exclusion.ts";
 import { mapPathToFixturePlace } from "../../domain/repository/fixture-files.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { mapNameToVendoredPlace } from "../../domain/repository/vendored-files.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
+import type { VendoredFolder } from "../../domain/settings/vendored.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -18,6 +20,7 @@ export const readFilesNotInGit = (request: {
   readonly repoRoot: AbsolutePath;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
   readonly nestedRepositories: readonly RepoPath[];
 }): readonly FileNotInGit[] => {
   const listed = request.git.entriesNotInGit({ repoRoot: request.repoRoot });
@@ -35,6 +38,9 @@ export const readFilesNotInGit = (request: {
   ];
   const files: readonly FileNotInGit[] = typescriptFilesOf({ tracked: included })
     .filter((path) => exclusionOf({ path, excluded: nested }) === "checked")
+    .filter(
+      (path) => mapNameToVendoredPlace({ name: path, vendored: request.vendored }) === "checked",
+    )
     .filter((path) => mapPathToFixturePlace({ path, fixtures: request.fixtures }) === "checked")
     .filter(
       (path) =>

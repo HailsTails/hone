@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.ts";
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
 
@@ -143,6 +144,25 @@ describe("mapSettingsRefusalToFields", () => {
     const worded = mapSettingsRefusalToFields({ failure, upgradeCommand: undefined });
 
     expect(worded).toEqual(fields);
+  });
+
+  it("words an excluded vendored folder with the folder, the exclude entry and where to move it", () => {
+    const paths = { folder: "vendor/sdk", exclude: "third-party" };
+    assert(areRepoPaths(paths));
+    const failure = {
+      kind: "vendored-folder-excluded",
+      address: "edit-inside-vendored-code#vendored-changes",
+      ...paths,
+    } as const;
+
+    const worded = mapSettingsRefusalToFields({ failure, upgradeCommand: undefined });
+
+    expect(worded).toEqual([
+      "vendored-folder-excluded",
+      "edit-inside-vendored-code#vendored-changes",
+      "vendor/sdk:",
+      expect.stringContaining("third-party"),
+    ]);
   });
 
   it.each<"check-settings-refused" | "forfeiture-override-refused">([

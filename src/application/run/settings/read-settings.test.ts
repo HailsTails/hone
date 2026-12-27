@@ -805,6 +805,50 @@ describe("readNamedSettings and the settings document", () => {
     });
   });
 
+  it("refuses a selected check that reads vendored folders when the file also excludes one", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const paths = { sdk: "vendor/sdk", vendor: "vendor" };
+    assert(areRepoPaths(paths));
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const vendored = [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }];
+
+    const settingsRead = readNamedSettings({
+      ruleContent: createToolContent(settingsCatalogue),
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          exclude: [paths.vendor],
+          conventions: {
+            conventions: { ...DEFAULT_CONVENTIONS, vendored },
+            declared: ["vendored"],
+          },
+        },
+      }),
+      sources: createSettingsSources({ installRoot: installRoot.value }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, conventions: [{ key: "vendored", from: firstEdition.value }] },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "vendored-folder-excluded",
+        address: "loop-keyword#loops",
+        folder: "vendor/sdk",
+        exclude: "vendor",
+      },
+    });
+  });
+
   it("refuses a file its wire refuses, naming the file", () => {
     const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);

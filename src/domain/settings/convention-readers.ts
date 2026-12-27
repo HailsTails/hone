@@ -1,4 +1,6 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import { exclusionOf } from "../repository/exclusion.ts";
+import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { Result } from "../result.ts";
 import { mapCheckToCasingReach, mapFolderCasingToReaches } from "./casing.ts";
 import type { CheckChoiceRefusal } from "./check-choices.ts";
@@ -43,7 +45,25 @@ const mapConventionToContents = (request: {
   return held[key].length === 0 ? "empty" : "held";
 };
 
+const findExcludedVendoredFolder = (request: {
+  readonly vendored: Conventions["vendored"];
+  readonly excluded: readonly RepoPath[];
+  readonly readers: readonly ConventionReader[];
+}): CheckChoiceRefusal | undefined => {
+  const reader = request.readers.find(({ conventions }) => conventions.includes("vendored"));
+  if (reader === undefined) return undefined;
+  const [first] = request.vendored.flatMap(({ folder }) =>
+    request.excluded
+      .filter((entry) => exclusionOf({ path: folder, excluded: [entry] }) === "excluded")
+      .map((exclude) => ({ folder, exclude })),
+  );
+  return first === undefined
+    ? undefined
+    : { kind: "vendored-folder-excluded", address: reader.address, ...first };
+};
+
 export const mapConventionReadersToSettingsOutcome = (request: {
+  readonly excluded: readonly RepoPath[];
   readonly reading: ConventionsReading;
   readonly readers: readonly ConventionReader[];
 }): Result<readonly SettingsNote[], CheckChoiceRefusal> => {
@@ -59,6 +79,13 @@ export const mapConventionReadersToSettingsOutcome = (request: {
   if (first !== undefined) {
     return { outcome: "failed", error: { kind: "convention-undeclared", ...first } };
   }
+  const excludedFolder = findExcludedVendoredFolder({
+    ...request,
+    vendored: request.reading.conventions.vendored,
+  });
+  if (excludedFolder !== undefined) {
+    return { outcome: "failed", error: excludedFolder };
+  }
   const read = request.readers.flatMap(({ conventions }) => conventions);
   return {
     outcome: "ok",
@@ -70,7 +97,9 @@ export const mapConventionReadersToSettingsOutcome = (request: {
       ...request.reading.declared
         .filter((key) => !read.includes(key))
         .flatMap((key): readonly SettingsNote[] =>
-          key === "testFiles" || key === "fixtures" ? [] : [{ kind: "declared-not-read", key }],
+          key === "testFiles" || key === "fixtures" || key === "vendored"
+            ? []
+            : [{ kind: "declared-not-read", key }],
         ),
       ...mapUnreadCasingToNotes(request),
     ],

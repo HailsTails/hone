@@ -700,6 +700,7 @@ describe("createRunMeasurements", () => {
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [webFolder.value];
     const fixtures = [{ folders: ["."], names: ["__fixtures__"] }] as const;
+    const vendored = [{ folder: webFolder.value, outsideParty: "acme", version: "2.1.0" }];
 
     const measurements = createRunMeasurements({
       runs: [],
@@ -707,6 +708,7 @@ describe("createRunMeasurements", () => {
       tracked,
       excluded,
       fixtures,
+      vendored,
       generated,
       nestedRepositories,
     });
@@ -716,6 +718,7 @@ describe("createRunMeasurements", () => {
       tracked,
       excluded,
       fixtures,
+      vendored,
       generated,
       nestedRepositories,
     });
@@ -737,6 +740,7 @@ describe("createRunMeasurements", () => {
       tracked: [source.value],
       excluded: [],
       fixtures: [],
+      vendored: [],
       generated: [],
       nestedRepositories: [],
     });
@@ -765,6 +769,7 @@ describe("createRunMeasurements", () => {
       tracked: [],
       excluded: [],
       fixtures: [],
+      vendored: [],
       generated: [],
       nestedRepositories: [],
     });

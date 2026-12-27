@@ -9,6 +9,7 @@ import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { DEFAULT_TEST_FILES } from "../../domain/settings/test-files.ts";
+import type { VendoredFolder } from "../../domain/settings/vendored.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -53,6 +54,7 @@ const createCheckedTree = (request: {
   readonly entries: readonly ListedEntry[];
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
   readonly roots: readonly RepoPath[];
   readonly settingsFile: RepoPath;
 }) =>
@@ -62,7 +64,11 @@ const createCheckedTree = (request: {
     path: POSIX,
     repoRoot: request.repoRoot,
     excluded: request.excluded,
-    conventions: { ...DEFAULT_CONVENTIONS, fixtures: request.fixtures },
+    conventions: {
+      ...DEFAULT_CONVENTIONS,
+      fixtures: request.fixtures,
+      vendored: request.vendored,
+    },
     eslintConfigRoots: request.roots,
     settingsFile: request.settingsFile,
   });
@@ -92,6 +98,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [dist],
       fixtures: [],
+      vendored: [],
       roots: [packagesWeb],
     });
 
@@ -107,6 +114,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -140,6 +148,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
     expect(join.mock.calls).toEqual([[{ segments: [repo.value, A] }]]);
@@ -176,6 +185,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -220,6 +230,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -243,6 +254,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [vendor],
       fixtures: [{ folders: ["."], names: ["test-data"] }],
+      vendored: [],
       roots: [],
     });
 
@@ -254,6 +266,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -281,6 +294,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [vendor],
       fixtures: [],
+      vendored: [],
       roots: [],
     });
 
@@ -347,6 +361,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [],
       fixtures: [],
+      vendored: [],
       roots: [],
     });
 
@@ -358,6 +373,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -385,6 +401,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [],
       fixtures: [],
+      vendored: [],
       roots: [packagesWeb],
     });
 
@@ -396,6 +413,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -423,6 +441,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [dist],
       fixtures: [],
+      vendored: [],
       roots: [],
     });
 
@@ -438,6 +457,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -458,6 +478,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [],
       roots: [],
     });
 
@@ -469,6 +490,52 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: ["src/fixtures/order.ts"],
+        vendoredFiles: [],
+      },
+    });
+  });
+
+  it("sets a file in a vendored folder aside as vendored, though a fixture folder holds it there too, and passes over a name Hone can't hold", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = {
+      a: A,
+      sdk: "vendor/sdk",
+      sdkClient: "vendor/sdk/client.ts",
+      sdkFixture: "vendor/sdk/fixtures/order.ts",
+      settingsFile: SETTINGS_FILE,
+    };
+    assert(areRepoPaths(paths));
+    const { a, sdk, sdkClient, sdkFixture, settingsFile } = paths;
+
+    const tree = createCheckedTree({
+      settingsFile,
+      repoRoot: repo.value,
+      entries: [
+        { kind: "file", path: a },
+        { kind: "file", path: sdkClient },
+        { kind: "file", path: sdkFixture },
+        { kind: "unheld", name: "vendor/sdk/z\uDCFF.ts" },
+      ],
+      excluded: [],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [{ folder: sdk, outsideParty: "acme", version: "2.1.0" }],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: {
+          tracked: [A],
+          unchecked: ["vendor/sdk/client.ts", "vendor/sdk/fixtures/order.ts"],
+          declaredConfigRoots: [],
+        },
+        unmatchedExcludes: [],
+        unmatchedFixtures: [],
+        nestedRepositories: [],
+        fixtureFiles: [],
+        vendoredFiles: ["vendor/sdk/client.ts", "vendor/sdk/fixtures/order.ts"],
       },
     });
   });
@@ -498,6 +565,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [dist],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [],
       roots: [],
     });
 
@@ -513,6 +581,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -535,6 +604,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [],
       fixtures: [{ folders: ["."], names: ["fixtures", "samples", "test-data"] }],
+      vendored: [],
       roots: [],
     });
 
@@ -546,6 +616,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
         nestedRepositories: [],
         fixtureFiles: ["src/samples/user.json"],
+        vendoredFiles: [],
       },
     });
   });
@@ -575,6 +646,7 @@ describe("readCheckedTree", () => {
       ],
       excluded: [dist],
       fixtures: [{ folders: ["."], names: ["held", "shelved"] }],
+      vendored: [],
       roots: [],
     });
 
@@ -590,6 +662,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -624,6 +697,7 @@ describe("readCheckedTree", () => {
         unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
+        vendoredFiles: [],
       },
     });
   });
@@ -641,6 +715,7 @@ describe("readCheckedTree", () => {
       entries: [{ kind: "file", path: a }],
       excluded: [],
       fixtures: [],
+      vendored: [],
       roots: [packagesWeb],
     });
 

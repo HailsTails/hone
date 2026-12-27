@@ -100,6 +100,7 @@ const PRUNED_REASON_TEXT: Readonly<Record<PrunedReason, string>> = {
   "file-gone": "stale, its file is no longer in the repository",
   "file-excluded": "stale, its file is excluded by the settings",
   "file-fixture": "stale, its file is in a fixture folder",
+  "file-vendored": "stale, its file is in a folder declared vendored",
   "file-generated": "stale, its file is declared generated",
   "file-in-nested-repository": "stale, its file is in a folder with its own hone.config.json",
 };

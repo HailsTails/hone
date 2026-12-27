@@ -6,11 +6,13 @@ import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
 import { mapPathToFixturePlace } from "../../repository/fixture-files.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { mapNameToVendoredPlace } from "../../repository/vendored-files.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { GeneratedFiles } from "../../settings/conventions.ts";
 import type { FolderFixtures } from "../../settings/folder-fixtures.ts";
 import { mapPairToGeneratedScope } from "../../settings/generated.ts";
+import type { VendoredFolder } from "../../settings/vendored.ts";
 import type { ReachedPlace } from "../hone-records/record-reach.ts";
 
 export type RunMeasurement = {
@@ -26,6 +28,7 @@ export type RunMeasurements = {
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
@@ -38,6 +41,7 @@ export type Measurement =
   | "gone"
   | "excluded"
   | "fixture"
+  | "vendored"
   | "generated"
   | "nested-repository";
 
@@ -57,6 +61,7 @@ export type MeasurementIndex = {
   readonly tracked: ReadonlySet<string>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
@@ -88,6 +93,7 @@ export const createMeasurementIndex = (request: {
   tracked: new Set(request.measurements.tracked),
   excluded: request.measurements.excluded,
   fixtures: request.measurements.fixtures,
+  vendored: request.measurements.vendored,
   generated: request.measurements.generated,
   nestedRepositories: request.measurements.nestedRepositories,
 });
@@ -113,6 +119,9 @@ export const mapPlaceToMeasurement = (request: {
   }
   if (exclusionOf({ path: file, excluded: measurements.nestedRepositories }) === "excluded") {
     return "nested-repository";
+  }
+  if (mapNameToVendoredPlace({ name: file, vendored: measurements.vendored }) === "vendored") {
+    return "vendored";
   }
   if (mapPathToFixturePlace({ path: file, fixtures: measurements.fixtures }) === "fixture") {
     return "fixture";

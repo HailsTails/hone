@@ -382,6 +382,7 @@ const createProjectingStages = (request: {
       unmatchedExcludes: [],
       unmatchedFixtures: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>(),

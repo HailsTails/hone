@@ -156,7 +156,6 @@ const NOTE_KEY_TEXTS: Readonly<Record<UnreadConventionKey, string>> = {
   generated: "generated",
   layers: "layers",
   casing: "casing",
-  vendored: "vendored",
 };
 
 export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }): string => {

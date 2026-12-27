@@ -19,6 +19,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     const casing = [{ folders: ["."], files: ["camelCase"] }] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared },
       readers: [{ address: "loop-keyword#loops", conventions: [] }],
     });
@@ -29,13 +30,13 @@ describe("mapConventionReadersToSettingsOutcome", () => {
         { kind: "declared-not-read", key: "generated" },
         { kind: "declared-not-read", key: "layers" },
         { kind: "declared-not-read", key: "casing" },
-        { kind: "declared-not-read", key: "vendored" },
       ],
     });
   });
 
   it("notes a setting in its earlier form", () => {
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: {
         conventions: DEFAULT_CONVENTIONS,
         declared: ["testFiles"],
@@ -56,6 +57,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     assert(domainFolder.outcome === "ok");
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: {
         conventions: {
           ...DEFAULT_CONVENTIONS,
@@ -88,6 +90,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
       readers: [{ address: row.address, conventions: ["generated", "casing"] }],
     });
@@ -101,6 +104,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
       readers: [
         { address: "name-off-its-casing#filename-case", conventions: ["casing"] },
@@ -118,6 +122,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       readers,
     });
@@ -134,6 +139,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
 
   it("refuses a check that reads vendored folders when none is declared", () => {
     const settled = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       readers: [
         { address: "edit-inside-vendored-code#vendored-changes", conventions: ["vendored"] },
@@ -156,6 +162,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     const vendored = [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }];
 
     const settled = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: { ...DEFAULT_CONVENTIONS, vendored }, declared: ["vendored"] },
       readers: [
         { address: "edit-inside-vendored-code#vendored-changes", conventions: ["vendored"] },
@@ -163,6 +170,56 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     });
 
     expect(settled).toEqual({ outcome: "ok", value: [] });
+  });
+
+  it.each([
+    { name: "the folder itself", excluded: "vendor/sdk" },
+    { name: "a folder above it", excluded: "vendor" },
+  ])(
+    "refuses a check that reads vendored folders when exclude lists $name, naming both entries",
+    ({ excluded }) => {
+      const paths = { maps: "libs/maps", sdk: "vendor/sdk", excluded, dist: "dist" };
+      assert(areRepoPaths(paths));
+      const vendored = [
+        { folder: paths.maps, outsideParty: "acme", version: "4" },
+        { folder: paths.sdk, outsideParty: "acme", version: "2.1.0" },
+      ];
+
+      const settled = mapConventionReadersToSettingsOutcome({
+        excluded: [paths.dist, paths.excluded],
+        reading: { conventions: { ...DEFAULT_CONVENTIONS, vendored }, declared: ["vendored"] },
+        readers: [
+          { address: "edit-inside-vendored-code#vendored-changes", conventions: ["vendored"] },
+        ],
+      });
+
+      expect(settled).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "vendored-folder-excluded",
+          address: "edit-inside-vendored-code#vendored-changes",
+          folder: "vendor/sdk",
+          exclude: excluded,
+        },
+      });
+    },
+  );
+
+  it("takes an excluded vendored folder when no selected check reads vendored folders", () => {
+    const paths = { sdk: "vendor/sdk" };
+    assert(areRepoPaths(paths));
+    const vendored = [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }];
+
+    const settled = mapConventionReadersToSettingsOutcome({
+      excluded: [paths.sdk],
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, vendored }, declared: ["vendored"] },
+      readers: [{ address: "loop-keyword#loops", conventions: [] }],
+    });
+
+    expect(settled).toEqual({
+      outcome: "ok",
+      value: [],
+    });
   });
 
   it.each([
@@ -179,6 +236,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: { ...DEFAULT_CONVENTIONS, fixtures }, declared },
       readers,
     });
@@ -200,6 +258,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: { ...DEFAULT_CONVENTIONS, fixtures }, declared: ["fixtures"] },
       readers: [{ address: "fixture-outside-a-test#fixture-imports", conventions: ["fixtures"] }],
     });
@@ -213,6 +272,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: {
         conventions: {
           ...DEFAULT_CONVENTIONS,
@@ -232,6 +292,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
+      excluded: [],
       reading: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       readers,
     });
