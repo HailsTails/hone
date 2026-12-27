@@ -22,9 +22,9 @@ import type {
   ReusedRuleSource,
   RuleOptions,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { createEnabledRuleEntry } from "../eslint-port/governed-rules.ts";
 import { CHECKS_PLUGIN_NAMESPACE } from "../hone-plugin/check-rule-id.ts";
 import type { NamespaceRule } from "../pieces/namespace-sources.ts";
-import { enabledRuleEntry } from "../toolchain/eslint-instance.ts";
 import { PROJECTION_TYPE_TEXT } from "../toolchain/eslint-major-boundary.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
 import type { ChecksProjectionOutputs } from "./projection-kinds.ts";
@@ -105,7 +105,7 @@ const rulesText = (request: { readonly rules: readonly RuleEntry[] }): string =>
 
 const createEnabledEntry = (request: { readonly check: ProjectedCheck }): RuleEntry => ({
   ruleId: request.check.ruleId,
-  entry: JSON.stringify(enabledRuleEntry({ options: request.check.options })),
+  entry: JSON.stringify(createEnabledRuleEntry({ options: request.check.options })),
 });
 
 const createSortedRules = (request: {

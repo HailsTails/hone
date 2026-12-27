@@ -6,11 +6,12 @@ import type {
   DirectiveExtent,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
+import type { LintedMessage } from "../eslint-port/linted-file.ts";
 import {
   type DisableClosing,
   parseInlineConfigComment,
 } from "../native-exceptions/inline-config-parser.ts";
-import { INLINE_CONFIG_RULE_ID, type LintedMessage } from "../toolchain/eslint-instance.ts";
+import { INLINE_CONFIG_RULE_ID } from "../native-exceptions/inline-config-rule.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
 
 const INLINE_DISABLE = "inline-disable";

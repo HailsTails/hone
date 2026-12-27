@@ -3,11 +3,12 @@ import type {
   OffBlockScope,
 } from "../../../../../application/ports/engine/projection-steps.ts";
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
+import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { createEnabledRuleEntry } from "../eslint-port/governed-rules.ts";
 import type { NamespaceRule } from "../pieces/namespace-sources.ts";
-import { enabledRuleEntry, reservedNamespace } from "../toolchain/eslint-instance.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
 
 export type ProjectedRule = {
@@ -34,7 +35,7 @@ const rulesLine = (request: { readonly rules: readonly RuleLine[] }): string =>
 
 const enabledLine = (request: { readonly rule: ProjectedRule }): RuleLine => ({
   ruleId: request.rule.ruleId,
-  entry: JSON.stringify(enabledRuleEntry({ options: request.rule.options })),
+  entry: JSON.stringify(createEnabledRuleEntry({ options: request.rule.options })),
 });
 
 const offLines = (request: { readonly ruleIds: readonly string[] }): readonly RuleLine[] =>
@@ -49,7 +50,7 @@ const createPieceBlock = (request: {
 }): string =>
   blockText({
     lines: [
-      `    name: ${quoted({ text: `${reservedNamespace}/piece/${request.piece.pluginNamespace}` })},`,
+      `    name: ${quoted({ text: `${TOOL_IDENTITY.reservedEslintNamespace}/piece/${request.piece.pluginNamespace}` })},`,
       `    files: [${quoted({ text: SOURCE_FILES })}],`,
       `    plugins: { ${quoted({ text: request.piece.pluginNamespace })}: ${request.plugin} },`,
       rulesLine({ rules: request.piece.rules.map((rule) => enabledLine({ rule })) }),
@@ -73,7 +74,7 @@ const createScopeLines = (request: { readonly scope: OffBlockScope }): readonly 
 const createOffBlockText = (request: { readonly block: OffBlock }): string =>
   blockText({
     lines: [
-      `    name: ${quoted({ text: `${reservedNamespace}/${request.block.category}/${request.block.label}` })},`,
+      `    name: ${quoted({ text: `${TOOL_IDENTITY.reservedEslintNamespace}/${request.block.category}/${request.block.label}` })},`,
       ...createScopeLines({ scope: request.block.scope }),
       rulesLine({ rules: offLines({ ruleIds: request.block.ruleIds }) }),
     ],

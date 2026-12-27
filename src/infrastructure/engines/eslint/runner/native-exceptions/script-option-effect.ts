@@ -3,7 +3,8 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { ConfigFileSearch, EslintPort } from "../toolchain/eslint-instance.ts";
+import type { ConfigFileSearch } from "../eslint-port/config-reading.ts";
+import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import type { ConfiguredFile } from "./checks-queried-files.ts";
 import {
   type NotPlainReason,

@@ -1,5 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { RuleState } from "../toolchain/eslint-config-schema.ts";
+import type { RuleState } from "../eslint-port/config-reading.ts";
 
 export type CheckedFile = {
   readonly file: RepoPath;

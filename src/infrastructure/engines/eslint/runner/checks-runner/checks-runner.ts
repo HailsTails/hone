@@ -68,6 +68,7 @@ import {
   createUnprojectedFolders,
 } from "../config-roots/projection-slices.ts";
 import { createPieceInvalid, runConformOnChecks } from "../conformance/eslint-conform.ts";
+import type { QueryInstance } from "../eslint-port/config-reading.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
@@ -134,7 +135,7 @@ import {
   type ProjectionFiles,
   projectionState,
 } from "../projection/projection.ts";
-import type { GovernedPlugin, QueryInstance } from "../toolchain/eslint-instance.ts";
+import type { GovernedPlugin } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
 import { createChecksRepository } from "./checks-repository.ts";

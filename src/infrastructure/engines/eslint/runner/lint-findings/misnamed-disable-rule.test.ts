@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { type Rule, type SourceCode, WHOLE_FILE_LISTENER } from "../toolchain/eslint-instance.ts";
+import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
+import { type Rule, type SourceCode } from "../toolchain/eslint-instance.ts";
 import {
   createMisnamedDisableRule,
   MISNAMED_DISABLE_RULE_ID,
