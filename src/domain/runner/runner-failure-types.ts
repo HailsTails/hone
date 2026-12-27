@@ -15,7 +15,9 @@ export const PEER_KINDS: PeerKinds = ["required", "optional"];
 export type FoundPeer =
   | { readonly state: "not-installed" }
   | { readonly state: "installed"; readonly version: string }
-  | { readonly state: "unloadable"; readonly detail: string };
+  | { readonly state: "unloadable"; readonly detail: string }
+  | { readonly state: "manifest-unparseable"; readonly detail: ParserText<"json"> }
+  | { readonly state: "manifest-unversioned" };
 
 export type UnavailablePeer = {
   readonly packageName: string;

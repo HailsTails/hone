@@ -488,18 +488,27 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: { kind: "unconverted", text: "SyntaxError" },
+        detail: { kind: "piece-module-unloadable", path: FIRST_MODULE, detail: "SyntaxError" },
       },
     });
   });
 
   it.each([
-    { name: "missing check export", namespace: {} },
+    {
+      name: "missing check export",
+      namespace: {},
+      refused: { kind: "field-refused", path: ["check"], refusal: { kind: "missing" } },
+    },
     {
       name: "non-callable preparation",
       namespace: { check: { createPreparedCheck: "createPreparedCheck" } },
+      refused: {
+        kind: "field-refused",
+        path: ["check", "createPreparedCheck"],
+        refusal: { kind: "wrong-type", type: "function" },
+      },
     },
-  ])("reports a module with $name as piece-invalid", async ({ namespace }) => {
+  ])("reports a module with $name as piece-invalid", async ({ namespace, refused }) => {
     const alpha = createRepoPath(ALPHA);
     assert(alpha.outcome === "ok");
     const beta = createRepoPath(BETA);
@@ -527,7 +536,7 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "walker-answer-refused", contract: "module-check", fields: [refused] },
       },
     });
   });
@@ -611,7 +620,17 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: {
+          kind: "walker-answer-refused",
+          contract: "prepared-check",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["value", "createFileCheck"],
+              refusal: { kind: "wrong-type", type: "function" },
+            },
+          ],
+        },
       },
     });
   });
@@ -944,7 +963,7 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: { kind: "unconverted", text: "preparation failed" },
+        detail: { kind: "piece-text", text: "preparation failed" },
       },
     });
   });

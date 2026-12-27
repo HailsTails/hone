@@ -1,10 +1,19 @@
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
+import type { WalkerContract } from "../../../domain/runner/walker-piece-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { mapSettingDeclarationRefusedToFields } from "./check-setting-refusal-fields.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { PIECE_DECLARATION_FAULT_FIELDS } from "./piece-declaration-fault-fields.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
+
+const WALKER_ANSWER_REFUSALS: { readonly [Contract in WalkerContract]: string } = {
+  "module-check": "the module's check export is refused:",
+  "prepared-check": "what createPreparedCheck returned is refused:",
+  "file-check": "what createFileCheck returned is refused:",
+  observers: "the observers createObservers returned are refused:",
+  hits: "the hits the piece answered are refused:",
+};
 
 export const PIECE_FAULT_FIELDS: FailureFieldsTable<PieceFault> = {
   ...PIECE_DECLARATION_FAULT_FIELDS,
@@ -20,6 +29,23 @@ export const PIECE_FAULT_FIELDS: FailureFieldsTable<PieceFault> = {
   "plugin-invalid": ({ failure }) => [
     `the plugin module ${failure.path} is not an ESLint plugin:`,
     mapRefusedFieldsToLines({ fields: failure.fields, whole: "the module" }),
+  ],
+  "piece-module-unloadable": ({ failure }) => [
+    `the piece module ${failure.path} cannot be loaded:`,
+    failure.detail,
+  ],
+  "walker-answer-refused": ({ failure }) => [
+    WALKER_ANSWER_REFUSALS[failure.contract],
+    mapRefusedFieldsToLines({ fields: failure.fields, whole: "the answer" }),
+  ],
+  "typed-answer-without-types": () => [
+    'a piece that answers "typed" has "types": "read" in its piece.json settings',
+  ],
+  "untyped-answer-with-types": ({ failure }) => [
+    `a piece whose settings say "types": "read" answers "typed" or "skipped", not "${failure.answered}"`,
+  ],
+  "hit-outside-bindings": ({ failure }) => [
+    `the piece emitted a hit for ${failure.check}, which is outside its selected bindings`,
   ],
   "settings-refused": ({ failure }) => [
     "its settings are refused:",

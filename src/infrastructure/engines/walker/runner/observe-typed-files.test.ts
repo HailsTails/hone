@@ -238,7 +238,7 @@ describe("observeTypedFiles", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/install/piece",
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "untyped-answer-with-types", answered: "complete" },
       },
     });
   });
@@ -273,7 +273,10 @@ describe("observeTypedFiles", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "no compiler" } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "typescript", text: "no compiler" },
+      },
     });
   });
 
@@ -303,7 +306,7 @@ describe("observeTypedFiles", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringContaining(FILE) },
+        detail: { kind: "file-outside-program", file: FILE },
       },
     });
   });

@@ -72,6 +72,13 @@ describe("runnerFailureSchema", () => {
     { found: { state: "not-installed" } },
     { found: { state: "installed", version: "8.57.1" } },
     { found: { state: "unloadable", detail: "Unexpected end of JSON input" } },
+    {
+      found: {
+        state: "manifest-unparseable",
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected end of JSON input" },
+      },
+    },
+    { found: { state: "manifest-unversioned" } },
   ])("accepts a toolchain-unavailable failure whose peer is $found.state", ({ found }) => {
     const failure = {
       kind: "toolchain-unavailable",

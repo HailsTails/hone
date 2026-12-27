@@ -4,6 +4,7 @@ import type { UnconvertedText } from "../report/unconverted-text.ts";
 import type { EngineId, RuleSetName } from "../rule-set/identifier-types.ts";
 import type { PieceDeclarationFault } from "../rule-set/piece-declaration-fault.ts";
 import type { SettingDeclarationRefused } from "../settings/clause-settings/check-setting-refusal.ts";
+import type { WalkerPieceFault } from "./walker-piece-fault.ts";
 
 export type PluginModuleFault =
   | { readonly kind: "plugin-unloadable"; readonly path: string; readonly detail: string }
@@ -46,6 +47,7 @@ export type PieceFault =
   | PluginModuleFault
   | PieceSettingsRefused
   | NamespaceUnowned
+  | WalkerPieceFault
   | {
       readonly kind: "check-on-another-engine";
       readonly address: string;

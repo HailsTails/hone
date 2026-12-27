@@ -114,7 +114,16 @@ describe("runner", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/mechanisms/audit/XX-1",
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["module"],
+                refusal: { kind: "text-misformed", form: "piece-module" },
+              },
+            ],
+          },
         },
       ],
     });

@@ -79,13 +79,15 @@ type PackageScriptFault =
       readonly location: string;
     };
 
+type ProgramFault = { readonly kind: "file-outside-program"; readonly file: RepoPath };
+
 type ProjectionFileFault =
   | { readonly kind: "projection-unwritten"; readonly file: RepoPath; readonly detail: string }
   | { readonly kind: "projection-unremoved"; readonly file: RepoPath; readonly detail: string };
 
 export type ToolFault =
   | UnconvertedText
-  | ParserText<"eslint" | "oxlint">
+  | ParserText<"eslint" | "oxlint" | "typescript">
   | OxlintFault
   | HonePluginFault
   | EslintMajorUnsupported
@@ -94,6 +96,7 @@ export type ToolFault =
   | SuppressionsFault
   | PackageScriptFault
   | ProjectionFileFault
+  | ProgramFault
   | {
       readonly kind: "namespace-plugin-unbuilt";
       readonly namespace: string;

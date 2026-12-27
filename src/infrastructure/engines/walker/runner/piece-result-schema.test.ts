@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { checkCaseVerdictSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { createPieceResultSchema } from "./piece-result-schema.ts";
@@ -15,12 +15,20 @@ describe("createPieceResultSchema", () => {
     expect(parsed).toEqual({ success: true, data: given });
   });
 
-  it("refuses a value its schema refuses", () => {
+  it("refuses a value its schema refuses at the refused field inside the value", () => {
     const given = { outcome: "ok", value: { check: "team-let#let", flaggedLines: [4] } };
 
     const parsed = createPieceResultSchema({ value: checkCaseVerdictSchema }).safeParse(given);
 
-    expect(parsed.success).toBe(false);
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+
+    expect(issue).toEqual({
+      code: "invalid_type",
+      expected: "string",
+      path: ["value", "caseName"],
+      message: expect.any(String),
+    });
   });
 
   it("reads what a piece says is wrong with it as the piece's own text", () => {

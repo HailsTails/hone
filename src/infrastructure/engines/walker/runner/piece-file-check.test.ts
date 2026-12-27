@@ -38,15 +38,6 @@ const PIECE: PreparedWalkerPiece = {
   },
 };
 
-const PIECE_INVALID = {
-  outcome: "failed",
-  error: {
-    kind: "piece-invalid",
-    pieceRoot: PIECE_ROOT,
-    detail: { kind: "unconverted", text: expect.any(String) },
-  },
-};
-
 describe("createPieceFileCheck", () => {
   it.each([{ kind: "skipped" }, { kind: "complete", hits: [HIT] }])(
     "gives the piece beside its $kind answer",
@@ -86,7 +77,27 @@ describe("createPieceFileCheck", () => {
       },
     });
 
-    expect(checked).toEqual(PIECE_INVALID);
+    expect(checked).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: {
+          kind: "walker-answer-refused",
+          contract: "file-check",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["value", "kind"],
+              refusal: {
+                kind: "value-not-allowed",
+                allowed: ["skipped", "complete", "syntax", "code-lines", "typed"],
+              },
+            },
+          ],
+        },
+      },
+    });
   });
 });
 
@@ -124,17 +135,43 @@ describe("runPieceForHits", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: { kind: "unconverted", text: "broken" },
+        detail: { kind: "piece-text", text: "broken" },
       },
     });
   });
 
-  it.each([
-    { name: "returns no list", run: () => "save()" },
-    { name: "names another check", run: () => [{ ...HIT, check: "example#second" }] },
-  ])("is piece-invalid when the piece $name", ({ run }) => {
-    const hits = runPieceForHits({ piece: PIECE, run });
+  it("is piece-invalid, naming the refused answer, when the piece returns no list", () => {
+    const hits = runPieceForHits({ piece: PIECE, run: () => "save()" });
 
-    expect(hits).toEqual(PIECE_INVALID);
+    expect(hits).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: {
+          kind: "walker-answer-refused",
+          contract: "hits",
+          fields: [
+            { kind: "field-refused", path: [], refusal: { kind: "wrong-type", type: "array" } },
+          ],
+        },
+      },
+    });
+  });
+
+  it("is piece-invalid, naming the check, when the piece answers a hit for another check", () => {
+    const hits = runPieceForHits({
+      piece: PIECE,
+      run: () => [{ ...HIT, check: "example#second" }],
+    });
+
+    expect(hits).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: { kind: "hit-outside-bindings", check: "example#second" },
+      },
+    });
   });
 });

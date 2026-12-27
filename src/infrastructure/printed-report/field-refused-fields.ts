@@ -66,6 +66,9 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
     "is reserved for the clause's editions; declare them under editions",
   ],
   "setting-held-by-implementation": () => ["belongs to the referenced declaration"],
+  "left-out-when-types-read": () => [
+    'must be left out of a piece whose settings say "types": "read"',
+  ],
   "value-repeated": ({ failure }) => [`repeats entry ${failure.first}`],
   "differs-from-folder": ({ failure }) => ["differs from its folder name", failure.folder],
   "clause-undeclared": ({ failure }) => ["is not declared by discipline", failure.discipline],

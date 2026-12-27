@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import type { PieceFault } from "../../../../domain/runner/piece-fault.ts";
+import {
+  UNTYPED_FILE_ANSWERS,
+  WALKER_CONTRACTS,
+} from "../../../../domain/runner/walker-piece-fault.ts";
 import { engineIdSchema, ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
 import { settingDeclarationRefusedSchema } from "../child-measurement/check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
@@ -31,6 +35,22 @@ export const pieceFaultSchema = z.discriminatedUnion("kind", [
     path: z.string(),
     fields: z.array(fieldRefusedSchema).readonly(),
   }),
+  z.strictObject({
+    kind: z.literal("piece-module-unloadable"),
+    path: z.string(),
+    detail: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("walker-answer-refused"),
+    contract: z.enum(WALKER_CONTRACTS),
+    fields: z.array(fieldRefusedSchema).readonly(),
+  }),
+  z.strictObject({ kind: z.literal("typed-answer-without-types") }),
+  z.strictObject({
+    kind: z.literal("untyped-answer-with-types"),
+    answered: z.enum(UNTYPED_FILE_ANSWERS),
+  }),
+  z.strictObject({ kind: z.literal("hit-outside-bindings"), check: z.string() }),
   z.strictObject({
     kind: z.literal("settings-refused"),
     fields: z.array(fieldRefusedSchema).readonly(),

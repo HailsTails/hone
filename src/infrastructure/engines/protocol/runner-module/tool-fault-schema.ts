@@ -6,7 +6,7 @@ import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts
 import { installRootCauseSchema } from "../child-measurement/install-root-cause-schema.ts";
 import {
   jsonTextSchema,
-  linterTextSchema,
+  toolTextSchema,
   unconvertedTextSchema,
 } from "../child-measurement/passed-on-text-schema.ts";
 import { oxlintFaultSchema } from "./oxlint-fault-schema.ts";
@@ -15,7 +15,7 @@ import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
 export const toolFaultSchema = z.discriminatedUnion("kind", [
   unconvertedTextSchema,
-  linterTextSchema,
+  toolTextSchema,
   oxlintFaultSchema,
   z.strictObject({ kind: z.literal("working-directory-unusable"), path: z.string() }),
   z.strictObject({
@@ -34,6 +34,7 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
     fault: pieceFaultSchema,
   }),
   z.strictObject({ kind: z.literal("check-rule-missing"), ruleId: z.string() }),
+  z.strictObject({ kind: z.literal("file-outside-program"), file: repoPathSchema }),
   z.strictObject({
     kind: z.literal("namespace-plugin-unbuilt"),
     namespace: z.string(),

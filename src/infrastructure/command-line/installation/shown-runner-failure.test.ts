@@ -207,6 +207,22 @@ describe("mapRunnerFailuresToShown", () => {
     },
     {
       failure: {
+        kind: "piece-invalid",
+        pieceRoot: "/repo/team/pieces/loops",
+        detail: {
+          kind: "piece-module-unloadable",
+          path: "/repo/team/loops.ts",
+          detail: "no module",
+        },
+      },
+      shown: {
+        kind: "piece-invalid",
+        pieceRoot: "team/pieces/loops",
+        detail: { kind: "piece-module-unloadable", path: "team/loops.ts", detail: "no module" },
+      },
+    },
+    {
+      failure: {
         kind: "tool-failed",
         detail: { kind: "oxlint-config-not-tracked", file: "team/.oxlintrc.json" },
       },

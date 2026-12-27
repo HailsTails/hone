@@ -960,7 +960,16 @@ describe("createWalkerRunner run", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["module"],
+                refusal: { kind: "text-misformed", form: "piece-module" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -1062,7 +1071,7 @@ describe("createWalkerRunner run", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: "readHits broke" },
+          detail: { kind: "piece-text", text: "readHits broke" },
         },
       ],
     });
@@ -1431,7 +1440,19 @@ describe("createWalkerRunner run, type directives several bindings or conform me
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["escapingDirectives", 0],
+                refusal: {
+                  kind: "value-not-allowed",
+                  allowed: [EXPECTATION, "@ts-ignore", "@ts-nocheck"],
+                },
+              },
+            ],
+          },
         },
       ],
     });

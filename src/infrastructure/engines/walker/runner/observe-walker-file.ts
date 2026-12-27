@@ -14,6 +14,7 @@ import type {
   RunnerOutcome,
 } from "../../../../domain/runner/runner-failure.ts";
 import {
+  type ApplicableFilePiece,
   createPieceFileCheck,
   createTreeAnchor,
   type FilePiece,
@@ -38,7 +39,9 @@ import {
   createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  createPieceThrewFailure,
   mapPieceFailureToRunnerFailure,
+  readPieceAnswer,
 } from "./walker-piece-failure.ts";
 
 type WalkerDirectiveException = Extract<CheckNativeException, { readonly kind: "inline-disable" }>;
@@ -216,21 +219,16 @@ const runCodeLinesCheck = (request: {
 };
 
 const beginFile = (request: {
-  readonly selected: FilePiece;
+  readonly selected: ApplicableFilePiece;
   readonly tree: SyntaxTree;
   readonly readCodeLines: () => readonly CodeLine[];
 }): RunnerOutcome<ActiveFilePiece> => {
   const { piece, check } = request.selected;
   if (check.kind === "complete") return { outcome: "ok", value: { piece, completion: check } };
-  if (check.kind === "skipped")
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(piece),
-      detail: "a skipped file has no source observers",
-    });
   if (check.kind === "typed")
     return createPieceInvalidFailure({
       pieceRoot: mapPieceToRoot(piece),
-      detail: 'a piece that answers "typed" has "types": "read" in its piece.json settings',
+      fault: { kind: "typed-answer-without-types" },
     });
   if (check.kind === "code-lines")
     return runCodeLinesCheck({
@@ -251,18 +249,20 @@ const beginFile = (request: {
       contract: "observers",
     });
     if (onOldNames !== undefined) return onOldNames;
-    const parsed = sourceObserversSchema.safeParse(observers);
-    if (!parsed.success)
-      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-    return {
-      outcome: "ok",
-      value: { piece, completion: { kind: "syntax", observers: parsed.data } },
-    };
-  } catch (thrown) {
-    return createPieceInvalidFailure({
-      pieceRoot: mapPieceToRoot(piece),
-      detail: failureDetailOf({ thrown }),
+    const answer = readPieceAnswer({
+      pieceRoot,
+      contract: "observers",
+      schema: sourceObserversSchema,
+      answer: observers,
     });
+    return answer.outcome === "failed"
+      ? answer
+      : {
+          outcome: "ok",
+          value: { piece, completion: { kind: "syntax", observers: answer.value } },
+        };
+  } catch (thrown) {
+    return createPieceThrewFailure({ pieceRoot: mapPieceToRoot(piece), thrown });
   }
 };
 
@@ -322,9 +322,9 @@ const observeSource = (request: {
       try {
         invoke(source);
       } catch (thrown) {
-        failure = createPieceInvalidFailure({
+        failure = createPieceThrewFailure({
           pieceRoot: mapPieceToRoot(source.piece),
-          detail: failureDetailOf({ thrown }),
+          thrown,
         }).error;
       }
     });
@@ -403,24 +403,21 @@ const syntaxChecksOf = (request: {
       : [],
   );
 
-const classifyPreparedPieces = (pieces: readonly FilePiece[]) => {
-  const grouped = Map.groupBy(pieces, ({ check }) =>
-    check.kind === "skipped" ? "inapplicable" : "applicable",
-  );
-  return {
-    applicable: grouped.get("applicable") ?? [],
-    inapplicable: (grouped.get("inapplicable") ?? []).flatMap(({ piece }) =>
-      piece.bindings.map(({ address }) => address),
-    ),
-  };
-};
+const classifyPreparedPieces = (pieces: readonly FilePiece[]) => ({
+  applicable: pieces.flatMap(({ piece, check }): readonly ApplicableFilePiece[] =>
+    check.kind === "skipped" ? [] : [{ piece, check }],
+  ),
+  inapplicable: pieces.flatMap(({ piece, check }) =>
+    check.kind === "skipped" ? piece.bindings.map(({ address }) => address) : [],
+  ),
+});
 
 const observeParsedFile = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
   readonly escapes: readonly DirectiveEscape[];
   readonly tree: SyntaxTree;
-  readonly applicable: readonly FilePiece[];
+  readonly applicable: readonly ApplicableFilePiece[];
   readonly inapplicable: readonly CheckAddressText[];
   readonly onOldNames: readonly PieceOnOldNames[];
 }): ObserveWalkerFileResult => {

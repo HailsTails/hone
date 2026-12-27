@@ -9,6 +9,10 @@ describe("TOOL_FAULT_FIELDS", () => {
   it.each<{ readonly fault: ToolFault; readonly carried: RegExp }>([
     { fault: { kind: "unconverted", text: "ESLint exited 2" }, carried: /^ESLint exited 2$/u },
     {
+      fault: { kind: "parser-text", parser: "typescript", text: "Debug Failure" },
+      carried: /^Debug Failure$/u,
+    },
+    {
       fault: { kind: "piece-unreadable", pieceFile: "/install/piece.json", detail: "EACCES" },
       carried: /\/install\/piece\.json\b.*\bEACCES$/u,
     },
@@ -156,6 +160,10 @@ describe("TOOL_FAULT_FIELDS", () => {
         location: "../b.json",
       },
       carried: /"lint" in src\/a\.ts\b.*\.\.\/b\.json\b/u,
+    },
+    {
+      fault: { kind: "file-outside-program" },
+      carried: /^TypeScript left src\/a\.ts out of the program it belongs to$/u,
     },
   ] as const)("gives $fault.kind with its file and the data it carries", ({ fault, carried }) => {
     const file = createRepoPath("src/a.ts");

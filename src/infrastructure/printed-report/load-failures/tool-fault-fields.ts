@@ -24,6 +24,9 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault> = {
     `the piece ${failure.pieceFile} cannot be built:`,
     ...mapFailureToFields({ table: PIECE_FAULT_FIELDS, wording: { failure: failure.fault } }),
   ],
+  "file-outside-program": ({ failure }) => [
+    `TypeScript left ${failure.file} out of the program it belongs to`,
+  ],
   "check-rule-missing": ({ failure }) => [
     `the check ${failure.ruleId} runs on ESLint, but no piece of this install holds its rule`,
   ],

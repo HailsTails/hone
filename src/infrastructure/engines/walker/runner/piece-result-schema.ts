@@ -33,7 +33,7 @@ export const isPieceFailureSchemaEqual: Equal<
 export const createPieceResultSchema = <Value extends z.ZodType>(request: {
   readonly value: Value;
 }) =>
-  z.union([
+  z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
     z
       .object({

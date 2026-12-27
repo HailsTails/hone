@@ -1,5 +1,7 @@
+import type { FieldRefused } from "../../../../../domain/report/field-refused.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import type { DirectiveEscape } from "./type-directives.ts";
 import { type WalkerPieceSettings, walkerPieceSettingsSchema } from "./walker-check-schema.ts";
 
@@ -10,11 +12,25 @@ export type WalkerBinding = {
 
 export const createWalkerBinding = (request: {
   readonly binding: CheckBinding;
-}): Result<WalkerBinding, string> => {
-  const settings = walkerPieceSettingsSchema.safeParse(request.binding.settings);
-  return settings.success
-    ? { outcome: "ok", value: { binding: request.binding, settings: settings.data } }
-    : { outcome: "failed", error: settings.error.message };
+}): Result<WalkerBinding, readonly FieldRefused[]> => {
+  const settings = readDocumentFields({
+    schema: walkerPieceSettingsSchema,
+    document: request.binding.settings,
+  });
+  if (settings.outcome === "failed") return settings;
+  const { types, escapingDirectives = [] } = settings.value;
+  return types === "read" && escapingDirectives.length > 0
+    ? {
+        outcome: "failed",
+        error: [
+          {
+            kind: "field-refused",
+            path: ["escapingDirectives"],
+            refusal: { kind: "left-out-when-types-read" },
+          },
+        ],
+      }
+    : { outcome: "ok", value: { binding: request.binding, settings: settings.value } };
 };
 
 export const mapWalkerBindingToEscape = (request: {

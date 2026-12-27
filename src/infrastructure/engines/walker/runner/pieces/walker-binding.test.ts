@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createWalkerBinding, mapWalkerBindingToEscape } from "./walker-binding.ts";
-import { walkerPieceSettingsSchema } from "./walker-check-schema.ts";
 
 const TYPE_NOCHECK = "@ts-nocheck";
 
@@ -30,26 +29,82 @@ describe("createWalkerBinding", () => {
     });
   });
 
-  it("refuses settings its piece declares wrongly, with the schema's detail", () => {
+  it("refuses settings its piece declares wrongly, naming each refused field", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = { module: "../outside.ts" };
-    const refused = walkerPieceSettingsSchema.safeParse(settings);
-    assert(!refused.success);
     const binding = {
       address: "claimed-type#unlisted-cast-site",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
-      settings,
+      settings: { module: "../outside.ts" },
       settingValues: {},
       edition: firstEdition.value,
     } as const;
 
     const walkerBinding = createWalkerBinding({ binding });
 
-    expect(walkerBinding).toStrictEqual({ outcome: "failed", error: refused.error.message });
+    expect(walkerBinding).toStrictEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["module"],
+          refusal: { kind: "text-misformed", form: "piece-module" },
+        },
+      ],
+    });
+  });
+
+  it("refuses escaping directives on a piece that reads types", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding = {
+      address: "claimed-type#unlisted-cast-site",
+      ruleSet: TOOL_RULE_SET,
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
+      settings: { module: "piece.ts", types: "read", escapingDirectives: [TYPE_NOCHECK] },
+      settingValues: {},
+      edition: firstEdition.value,
+    } as const;
+
+    const walkerBinding = createWalkerBinding({ binding });
+
+    expect(walkerBinding).toStrictEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["escapingDirectives"],
+          refusal: { kind: "left-out-when-types-read" },
+        },
+      ],
+    });
+  });
+
+  it("keeps a piece that reads types and lists no escaping directives", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding = {
+      address: "claimed-type#unlisted-cast-site",
+      ruleSet: TOOL_RULE_SET,
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
+      settings: { module: "piece.ts", types: "read", escapingDirectives: [] },
+      settingValues: {},
+      edition: firstEdition.value,
+    } as const;
+
+    const walkerBinding = createWalkerBinding({ binding });
+
+    expect(walkerBinding).toStrictEqual({
+      outcome: "ok",
+      value: { binding, settings: { module: "piece.ts", types: "read", escapingDirectives: [] } },
+    });
   });
 });
 
