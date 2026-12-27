@@ -3096,7 +3096,7 @@ const createTracked = (paths: {
   readonly idsAdapter: RepoPath;
 }): readonly RepoPath[] => [paths.fileA, paths.fileB, paths.idsAdapter];
 
-const answerRecord = (request: {
+const mapRecordToAnswering = (request: {
   readonly record: PlacedRecord;
   readonly measurements: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
@@ -3154,7 +3154,7 @@ describe("answerFindings, what the runs measured", () => {
     };
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,
@@ -3203,7 +3203,7 @@ describe("answerFindings, what the runs measured", () => {
       measured: [{ check: "authored-class-or-this#class-in-types", file: fileA.value }],
     };
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,
@@ -3235,7 +3235,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(debtFile.outcome === "ok");
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,
@@ -3269,7 +3269,7 @@ describe("answerFindings, what the runs measured", () => {
       debtFile: debtFile.value,
     });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,
@@ -3300,7 +3300,7 @@ describe("answerFindings, what the runs measured", () => {
       const placed = createDebt({ fileA, debtFile });
       const { measured, ...run } = createWalkerRun({ file: fileA });
 
-      const answering = answerRecord({
+      const answering = mapRecordToAnswering({
         nestedRepositories: [],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         excluded: [],
@@ -3328,7 +3328,7 @@ describe("answerFindings, what the runs measured", () => {
     const { fileA, fileB, idsAdapter, debtFile } = ANSWERING_PATHS;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -3364,7 +3364,7 @@ describe("answerFindings, what the runs measured", () => {
       debtFile: debtFile.value,
     });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,
@@ -3395,7 +3395,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(debtFile.outcome === "ok");
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,
@@ -3426,7 +3426,7 @@ describe("answerFindings, what the runs measured", () => {
     const { fileA, fileB, idsAdapter, authorisedFile } = paths;
     const establishedClassInA = createEstablishedClassInA({ fileA, authorisedFile });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -3448,7 +3448,7 @@ describe("answerFindings, what the runs measured", () => {
     const { fileA, fileB, idsAdapter, debtFile } = paths;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -3473,7 +3473,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(debtFile.outcome === "ok");
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: [fileB.value],
       excluded: [],
@@ -3498,7 +3498,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(debtFile.outcome === "ok");
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: [fileB.value],
       excluded: [fileA.value],
@@ -3525,7 +3525,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(src.outcome === "ok");
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: [fileB.value],
       excluded: [src.value],
@@ -3553,7 +3553,7 @@ describe("answerFindings, what the runs measured", () => {
       debtFile: debtFile.value,
     });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: [fileB.value],
       excluded: [],
@@ -3583,7 +3583,7 @@ describe("answerFindings, what the runs measured", () => {
       debtFile: debtFile.value,
     });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: [fileB.value],
       excluded: [],
@@ -3596,6 +3596,44 @@ describe("answerFindings, what the runs measured", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       stale: [staleFor({ placed: debtOnVendoredClass, reason: "file-vendored" })],
+    });
+  });
+
+  it("leaves a record unjudged on a vendored path nobody edited, when every check it reaches reads vendored", () => {
+    const paths = {
+      folder: "vendor/sdk",
+      removed: "vendor/sdk/class-in-a.ts",
+      debtFile: DEBT_FILE,
+    };
+    assert(areRepoPaths(paths));
+    const placed = createDebtOnClassInA({ fileA: paths.removed, debtFile: paths.debtFile });
+    const walker = createWalkerRun({ file: paths.removed });
+
+    const answering = answerFindings({
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
+      records: [placed],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [walker, ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: [],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+        fixtures: [],
+        vendored: [{ folder: paths.folder, outsideParty: "acme", version: "2.1.0" }],
+        vendoredEdits: {
+          readers: [...walker.selected, ...ESLINT_SELECTED_MEASURING_NOTHING.selected],
+          files: [],
+        },
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed, cause: "file-not-measured" }],
     });
   });
 
@@ -3686,7 +3724,7 @@ describe("answerFindings, what the runs measured", () => {
     const packagesWeb = createRepoPath(PACKAGES_WEB);
     assert(packagesWeb.outcome === "ok");
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [packagesWeb.value],
       tracked: [fileB.value],
       excluded: [],
@@ -3754,7 +3792,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(debtFile.outcome === "ok");
     const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: [fileA.value],
       excluded: [],
@@ -3784,7 +3822,7 @@ describe("answerFindings, what the runs measured", () => {
       deviationsFile: deviationsFile.value,
     });
 
-    const answering = answerRecord({
+    const answering = mapRecordToAnswering({
       nestedRepositories: [],
       tracked: createTracked({
         fileA: fileA.value,

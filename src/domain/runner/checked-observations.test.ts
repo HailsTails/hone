@@ -195,32 +195,43 @@ describe("createBoundObservations", () => {
     });
   });
 
-  it("refuses a hit on a changed vendored path from a check that does not read vendored", () => {
-    const paths = { file: "src/sample.ts", removed: "vendor/acme/client.ts" };
+  it.each([
+    {
+      hit: "a changed vendored path from a check that does not read vendored",
+      reported: "vendor/acme/client.ts",
+      conventions: ["generated"],
+    },
+    {
+      hit: "a path that is neither checked nor changed from a check that reads vendored",
+      reported: "vendor/acme/untouched.ts",
+      conventions: ["vendored"],
+    },
+  ] as const)("refuses a hit on $hit", ({ reported, conventions }) => {
+    const paths = { file: "src/sample.ts", removed: "vendor/acme/client.ts", reported };
     assert(areRepoPaths(paths));
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const hit: CheckHit = {
+    const refused: CheckHit = {
       check: BINDING.address,
-      file: paths.removed,
+      file: paths.reported,
       anchor: { line: 1, column: 0 },
-      snippet: paths.removed,
+      snippet: paths.reported,
     };
 
     const checked = createBoundObservations({
       requested: {
         files: [paths.file],
         vendoredPaths: [paths.removed],
-        bindings: [{ ...BINDING, edition: edition.value, conventions: ["generated"] }],
+        bindings: [{ ...BINDING, edition: edition.value, conventions }],
       },
-      report: { ...NOTHING_REPORTED, hits: [hit] },
+      report: { ...NOTHING_REPORTED, hits: [refused] },
     });
 
     expect(checked).toHaveProperty("error.detail", {
       kind: "pair-not-requested",
       observed: "hit",
       check: BINDING.address,
-      file: paths.removed,
+      file: paths.reported,
     });
   });
 

@@ -14,6 +14,13 @@ type AuthoredAlongsideFile = {
   readonly source: string;
 };
 
+type AuthoredVendoredFolder = {
+  readonly folder: string;
+  readonly outsideParty: string;
+  readonly version: string;
+  readonly versionAtBase: string;
+};
+
 export type AuthoredExample = {
   readonly name: string;
   readonly fileName: string;
@@ -22,6 +29,7 @@ export type AuthoredExample = {
   readonly edition?: string | undefined;
   readonly layers?: readonly DeclaredLayer[] | undefined;
   readonly generated?: Pick<GeneratedFiles, "outsideParty"> | undefined;
+  readonly vendored?: readonly AuthoredVendoredFolder[] | undefined;
   readonly alongside?: readonly AuthoredAlongsideFile[] | undefined;
   readonly check?: string | undefined;
 };

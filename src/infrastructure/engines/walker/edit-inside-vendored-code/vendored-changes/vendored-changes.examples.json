@@ -1,0 +1,110 @@
+{
+  "flag": [
+    {
+      "name": "edit in a vendored folder",
+      "fileName": "vendor/acme/client.ts",
+      "source": "export const retries = 5;\n",
+      "expectedLines": [1],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.1.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "deletion in a vendored folder",
+      "fileName": "vendor/acme/legacy.ts",
+      "source": "",
+      "expectedLines": [1],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.1.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "old path of a file moved within a vendored folder",
+      "fileName": "vendor/acme/old/client.ts",
+      "source": "",
+      "expectedLines": [1],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.1.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "file that is not code, changed in a vendored folder",
+      "fileName": "vendor/acme/README.md",
+      "source": "Our note.\n",
+      "expectedLines": [1],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.1.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "edit in an extension folder of ours",
+      "fileName": "src/acme-extension/client.ts",
+      "source": "export const retries = 5;\n",
+      "expectedLines": [],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.1.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "edit in a folder whose name only starts like the vendored one",
+      "fileName": "vendor/acme-extension/client.ts",
+      "source": "export const retries = 5;\n",
+      "expectedLines": [],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.1.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "file replaced by a new version",
+      "fileName": "vendor/acme/client.ts",
+      "source": "export const retries = 3;\n",
+      "expectedLines": [],
+      "vendored": [
+        {
+          "folder": "vendor/acme",
+          "outsideParty": "acme",
+          "version": "2.2.0",
+          "versionAtBase": "2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "vendored file with no base to compare with",
+      "fileName": "vendor/acme/client.ts",
+      "source": "export const retries = 5;\n",
+      "expectedLines": []
+    }
+  ]
+}
