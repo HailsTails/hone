@@ -16,7 +16,12 @@ import {
 } from "./piece-file-check.ts";
 import type { WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
-import type { CoveredFiles, ReadTypeCoverage, TypeProgram } from "./toolchain/type-coverage.ts";
+import type {
+  CoveredFiles,
+  ReadTypeCoverage,
+  TypeCoverage,
+  TypeProgram,
+} from "./toolchain/type-coverage.ts";
 import { createPieceInvalidFailure } from "./walker-piece-failure.ts";
 
 export type TypedObservations = {
@@ -73,7 +78,7 @@ const createFilePair = (request: {
       }
     : createPieceInvalidFailure({
         pieceRoot: mapPieceToRoot(piece),
-        detail: `a piece whose settings say "types": "read" answers "typed" or "skipped", not "${check.kind}"`,
+        fault: { kind: "untyped-answer-with-types", answered: check.kind },
       });
 };
 
@@ -85,12 +90,7 @@ const readPairHits = (request: {
   const { program, readTree } = request.typeProgram;
   const tree = readTree({ file });
   if (tree === undefined)
-    return createToolFailure({
-      fault: {
-        kind: "unconverted",
-        text: `TypeScript left ${file} out of the program it belongs to`,
-      },
-    });
+    return createToolFailure({ fault: { kind: "file-outside-program", file } });
   const hits = runPieceForHits({
     piece,
     run: () =>
@@ -146,6 +146,19 @@ const observeProgram = (request: ProgramRequest): RunnerOutcome<TypedObservation
       };
 };
 
+const readCoverage = (request: {
+  readonly files: readonly RepoPath[];
+  readonly readTypeCoverage: ReadTypeCoverage;
+}): Outcome<TypeCoverage> => {
+  try {
+    return { outcome: "ok", value: request.readTypeCoverage({ files: request.files }) };
+  } catch (thrown) {
+    return createToolFailure({
+      fault: { kind: "parser-text", parser: "typescript", text: failureDetailOf({ thrown }) },
+    });
+  }
+};
+
 const observePairs = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly pairs: ReadonlyMap<RepoPath, readonly TypedPair[]>;
@@ -153,20 +166,18 @@ const observePairs = (request: {
 }): RunnerOutcome<readonly TypedObservations[]> => {
   const { bindings, pairs } = request;
   if (pairs.size === 0) return { outcome: "ok", value: [] };
-  try {
-    const { covered, uncovered } = request.readTypeCoverage({ files: [...pairs.keys()] });
-    const unread = uncovered.map((file) => ({ reason: "no-tsconfig" as const, file }));
-    return gatheredOutcomes({
-      outcomes: [
-        { outcome: "ok", value: [{ ...NOTHING_OBSERVED, withoutTypes: unread }] },
-        ...covered.map((files) =>
-          listedOutcome({ outcome: observeProgram({ bindings, pairs, covered: files }) }),
-        ),
-      ],
-    });
-  } catch (thrown) {
-    return createToolFailure({ fault: { kind: "unconverted", text: failureDetailOf({ thrown }) } });
-  }
+  const coverage = readCoverage({ ...request, files: [...pairs.keys()] });
+  if (coverage.outcome === "failed") return coverage;
+  const { covered, uncovered } = coverage.value;
+  const unread = uncovered.map((file) => ({ reason: "no-tsconfig" as const, file }));
+  return gatheredOutcomes({
+    outcomes: [
+      { outcome: "ok", value: [{ ...NOTHING_OBSERVED, withoutTypes: unread }] },
+      ...covered.map((files) =>
+        listedOutcome({ outcome: observeProgram({ bindings, pairs, covered: files }) }),
+      ),
+    ],
+  });
 };
 
 export const observeTypedFiles = (request: {

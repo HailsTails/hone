@@ -49,6 +49,8 @@ import type { TypeScriptParsePort } from "./toolchain/typescript-parse.ts";
 import {
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  createPieceThrewFailure,
+  readPieceAnswer,
 } from "./walker-piece-failure.ts";
 
 type WalkerPorts = {
@@ -71,9 +73,6 @@ type SettledBindings = {
 
 const finishedHitsSchema = runnerResultSchema({ value: z.array(checkHitSchema).readonly() });
 
-const thrownDetail = (request: { readonly thrown: unknown }): string =>
-  request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
-
 const createSettledBinding = (request: {
   readonly binding: CheckBinding;
   readonly path: PathPort;
@@ -82,7 +81,7 @@ const createSettledBinding = (request: {
   if (walkerBinding.outcome === "failed") {
     return createPieceInvalidFailure({
       pieceRoot: request.binding.pieceRoot,
-      detail: walkerBinding.error,
+      fault: { kind: "settings-refused", fields: walkerBinding.error },
     });
   }
   return {
@@ -187,12 +186,15 @@ const finishedPiece = (request: {
 }): RunnerOutcome<readonly CheckHit[]> => {
   const pieceRoot = mapPieceToRoot(request.piece);
   try {
-    const parsed = finishedHitsSchema.safeParse(request.piece.check.readHits());
-    if (!parsed.success)
-      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
-    return parsed.data;
+    const answer = readPieceAnswer({
+      pieceRoot,
+      contract: "hits",
+      schema: finishedHitsSchema,
+      answer: request.piece.check.readHits(),
+    });
+    return answer.outcome === "failed" ? answer : answer.value;
   } catch (thrown) {
-    return createPieceInvalidFailure({ pieceRoot, detail: thrownDetail({ thrown }) });
+    return createPieceThrewFailure({ pieceRoot, thrown });
   }
 };
 

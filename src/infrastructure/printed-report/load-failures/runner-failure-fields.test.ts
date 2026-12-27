@@ -196,6 +196,34 @@ describe("mapRunnerFailureToFields", () => {
     ]);
   });
 
+  it.each([
+    {
+      found: { state: "manifest-unversioned" },
+      carried:
+        /^oxlint found unloadable: its package manifest names no version, supported \^1\.95\.0: /u,
+    },
+    {
+      found: {
+        state: "manifest-unparseable",
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected end of JSON input" },
+      },
+      carried:
+        /^oxlint found unloadable: invalid package manifest: Unexpected end of JSON input, supported \^1\.95\.0: /u,
+    },
+  ] as const)(
+    "names a peer whose manifest is $found.state with what is wrong with it",
+    ({ found, carried }) => {
+      const failure: RunnerFailure = {
+        kind: "toolchain-unavailable",
+        peers: [{ packageName: "oxlint", peer: "optional", supported: "^1.95.0", found }],
+      };
+
+      const [, peers] = mapRunnerFailureToFields({ failure });
+
+      expect(peers).toMatch(carried);
+    },
+  );
+
   it("prints the repair it picked, so TypeScript 7 is given the page on running TypeScript 6 beside it", () => {
     const failure: RunnerFailure = {
       kind: "toolchain-unavailable",

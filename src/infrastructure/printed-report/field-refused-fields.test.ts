@@ -32,6 +32,10 @@ describe("mapFieldRefusedToFields", () => {
     { refusal: { kind: "default-not-a-choice" }, given: [expect.any(String)] },
     { refusal: { kind: "setting-reserved-for-editions" }, given: [expect.any(String)] },
     { refusal: { kind: "setting-held-by-implementation" }, given: [expect.any(String)] },
+    {
+      refusal: { kind: "left-out-when-types-read" },
+      given: [expect.stringContaining('"types": "read"')],
+    },
     { refusal: { kind: "value-repeated", first: 4 }, given: [expect.stringMatching(/\b4$/u)] },
     {
       refusal: { kind: "differs-from-folder", folder: "naming" },

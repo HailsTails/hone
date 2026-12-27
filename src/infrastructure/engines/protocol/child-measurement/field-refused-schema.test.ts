@@ -24,6 +24,7 @@ describe("fieldRefusedSchema", () => {
     { kind: "default-not-a-choice" },
     { kind: "setting-reserved-for-editions" },
     { kind: "setting-held-by-implementation" },
+    { kind: "left-out-when-types-read" },
     { kind: "value-repeated", first: 4 },
     { kind: "differs-from-folder", folder: "naming" },
     { kind: "clause-undeclared", discipline: "naming" },

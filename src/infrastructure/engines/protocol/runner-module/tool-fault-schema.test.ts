@@ -19,6 +19,8 @@ describe("toolFaultSchema", () => {
     },
     { kind: "parser-text", parser: "eslint", text: "visitor is not a function" },
     { kind: "parser-text", parser: "oxlint", text: "Failed to parse configuration" },
+    { kind: "parser-text", parser: "typescript", text: "Debug Failure" },
+    { kind: "file-outside-program", file: "src/a.ts" },
     { kind: "oxlint-silent-exit", status: 3 },
     { kind: "working-directory-unusable", path: "work" },
     {

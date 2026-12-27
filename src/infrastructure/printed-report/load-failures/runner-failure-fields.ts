@@ -28,6 +28,10 @@ const mapFoundPeerToText = (request: { readonly found: FoundPeer }): string => {
       return found.version;
     case "unloadable":
       return `unloadable: ${found.detail}`;
+    case "manifest-unparseable":
+      return `unloadable: invalid package manifest: ${found.detail.text}`;
+    case "manifest-unversioned":
+      return "unloadable: its package manifest names no version";
   }
 };
 

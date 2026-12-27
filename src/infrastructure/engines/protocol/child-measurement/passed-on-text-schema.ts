@@ -34,9 +34,9 @@ export const oxlintTextSchema = z.strictObject({
   text: z.string(),
 });
 
-export const linterTextSchema = z.strictObject({
+export const toolTextSchema = z.strictObject({
   kind: z.literal("parser-text"),
-  parser: z.enum(["eslint", "oxlint"]),
+  parser: z.enum(["eslint", "oxlint", "typescript"]),
   text: z.string(),
 });
 
@@ -70,9 +70,9 @@ export const isOxlintTextSchemaEqual: Equal<
   ParserText<"oxlint">
 > = true;
 
-export const isLinterTextSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof linterTextSchema>>,
-  ParserText<"eslint" | "oxlint">
+export const isToolTextSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof toolTextSchema>>,
+  ParserText<"eslint" | "oxlint" | "typescript">
 > = true;
 
 export const isUnconvertedTextSchemaEqual: Equal<

@@ -2,8 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { walkerPieceSettingsSchema } from "./walker-check-schema.ts";
 
-const EXPECTATION = "@ts-expect-" + "error";
-
 describe("walkerPieceSettingsSchema", () => {
   it.each(["class-syntax.ts", "checks/no-tmp-files.ts", "class-syntax.js"])(
     "accepts the module %j, a path inside the piece folder ending .ts, or .js as a built install ships it",
@@ -14,16 +12,27 @@ describe("walkerPieceSettingsSchema", () => {
     },
   );
 
-  it.each(["../x.ts", "../x.js", "x.mjs", "x"])("refuses the module %j", (module) => {
-    const parsed = walkerPieceSettingsSchema.safeParse({ module });
+  it.each(["../x.ts", "../x.js", "x.mjs", "x"])(
+    "refuses the module %j as no piece module",
+    (module) => {
+      const parsed = walkerPieceSettingsSchema.safeParse({ module });
 
-    expect(parsed).toEqual({ success: false, error: expect.any(Error) });
-  });
+      assert(!parsed.success);
+      const [issue] = parsed.error.issues;
+
+      expect(issue).toEqual({
+        code: "invalid_format",
+        format: "piece-module",
+        path: ["module"],
+        message: expect.any(String),
+      });
+    },
+  );
 
   it("accepts and keeps the type directives a clause declares as escapes of itself", () => {
     const settings = {
       module: "cast-expressions.ts",
-      escapingDirectives: [EXPECTATION, "@ts-ignore", "@ts-nocheck"],
+      escapingDirectives: ["@ts-expect-" + "error", "@ts-ignore", "@ts-nocheck"],
     };
 
     const parsed = walkerPieceSettingsSchema.safeParse(settings);
@@ -53,17 +62,5 @@ describe("walkerPieceSettingsSchema", () => {
     const parsed = walkerPieceSettingsSchema.safeParse(settings);
 
     expect(parsed).toEqual({ success: true, data: settings });
-  });
-
-  it("refuses escaping directives on a piece that reads types", () => {
-    const settings = {
-      module: "unread-outcome.ts",
-      types: "read",
-      escapingDirectives: [EXPECTATION],
-    };
-
-    const parsed = walkerPieceSettingsSchema.safeParse(settings);
-
-    expect(parsed).toEqual({ success: false, error: expect.any(Error) });
   });
 });

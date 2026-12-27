@@ -90,6 +90,7 @@ export type FieldRefusal =
   | { readonly kind: "default-not-a-choice" }
   | { readonly kind: "setting-reserved-for-editions" }
   | { readonly kind: "setting-held-by-implementation" }
+  | { readonly kind: "left-out-when-types-read" }
   | { readonly kind: "value-repeated"; readonly first: number }
   | { readonly kind: "differs-from-folder"; readonly folder: string }
   | { readonly kind: "clause-undeclared"; readonly discipline: string }

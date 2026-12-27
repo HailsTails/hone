@@ -1,15 +1,21 @@
 import { assert, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { walkerPieceSettingsSchema } from "./pieces/walker-check-schema.ts";
 import {
   createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  createPieceThrewFailure,
   mapPieceFailureToRunnerFailure,
+  readPieceAnswer,
 } from "./walker-piece-failure.ts";
 
-it("is piece-invalid for the piece root with the detail", () => {
-  const request = { pieceRoot: "/team/no-let", detail: "broke" };
+it("is piece-invalid for the piece root with the fault", () => {
+  const request = {
+    pieceRoot: "/team/no-let",
+    fault: { kind: "typed-answer-without-types" },
+  } as const;
 
   const failure = createPieceInvalidFailure(request);
 
@@ -18,7 +24,80 @@ it("is piece-invalid for the piece root with the detail", () => {
     error: {
       kind: "piece-invalid",
       pieceRoot: "/team/no-let",
-      detail: { kind: "unconverted", text: "broke" },
+      detail: { kind: "typed-answer-without-types" },
+    },
+  });
+});
+
+it("passes on the message a piece threw as the piece's own text", () => {
+  const request = { pieceRoot: "/team/no-let", thrown: new TypeError("cannot read node") };
+
+  const failure = createPieceThrewFailure(request);
+
+  expect(failure).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "piece-invalid",
+      pieceRoot: "/team/no-let",
+      detail: { kind: "piece-text", text: "cannot read node" },
+    },
+  });
+});
+
+it("passes on a thrown value that is no error as its text", () => {
+  const request = { pieceRoot: "/team/no-let", thrown: 42 };
+
+  const failure = createPieceThrewFailure(request);
+
+  expect(failure).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "piece-invalid",
+      pieceRoot: "/team/no-let",
+      detail: { kind: "piece-text", text: "42" },
+    },
+  });
+});
+
+it("keeps an answer that fits its contract's schema", () => {
+  const request = {
+    pieceRoot: "/team/no-let",
+    contract: "hits",
+    schema: walkerPieceSettingsSchema,
+    answer: { module: "cast-expressions.ts" },
+  } as const;
+
+  const answer = readPieceAnswer(request);
+
+  expect(answer).toEqual({ outcome: "ok", value: { module: "cast-expressions.ts" } });
+});
+
+it("refuses an answer outside its contract's schema, naming the contract and each refused field", () => {
+  const request = {
+    pieceRoot: "/team/no-let",
+    contract: "observers",
+    schema: walkerPieceSettingsSchema,
+    answer: { module: 1 },
+  } as const;
+
+  const answer = readPieceAnswer(request);
+
+  expect(answer).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "piece-invalid",
+      pieceRoot: "/team/no-let",
+      detail: {
+        kind: "walker-answer-refused",
+        contract: "observers",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["module"],
+            refusal: { kind: "wrong-type", type: "string" },
+          },
+        ],
+      },
     },
   });
 });
