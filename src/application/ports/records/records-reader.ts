@@ -10,7 +10,7 @@ import type { Result } from "../../../domain/result.ts";
 
 export type RecordsContent<Each extends CheckContent = CheckContent> = Pick<
   RuleContent<keyof Symptom, Each>,
-  "symptom" | "check" | "recipe" | "caseNamed" | "catalogue"
+  "symptom" | "check" | "recipe" | "caseNamed" | "checks" | "symptoms" | "namedBans"
 >;
 
 export type RecordsReader = {

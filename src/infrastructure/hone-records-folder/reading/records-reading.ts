@@ -292,7 +292,7 @@ export const createRecordsReader = (request: {
       documents,
       base,
       content,
-      symptoms: content.catalogue.symptoms,
-      namedBans: content.catalogue.namedBans,
+      symptoms: content.symptoms,
+      namedBans: content.namedBans,
     }),
 });

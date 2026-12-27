@@ -76,7 +76,7 @@ describe("mapContentToEngineChecks", () => {
       .mockReturnValueOnce({ outcome: "ok", value: classKeyword });
 
     const engineChecks = mapContentToEngineChecks({
-      content: { catalogue: { checks: [FOR_OF, classCheck] }, symptom },
+      content: { checks: [FOR_OF, classCheck], symptom },
     });
 
     expect(engineChecks).toEqual({
@@ -104,7 +104,7 @@ describe("mapContentToEngineChecks", () => {
     });
 
     const engineChecks = mapContentToEngineChecks({
-      content: { catalogue: { checks: [FOR_OF] }, symptom },
+      content: { checks: [FOR_OF], symptom },
     });
 
     expect(engineChecks).toEqual({

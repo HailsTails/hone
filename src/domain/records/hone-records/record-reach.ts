@@ -106,7 +106,7 @@ const mapCheckToPartyListing = (request: {
   request.check.findingSpecifics.includes("outside-party") ? "holds" : "does-not-hold";
 
 type Answerable = {
-  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
+  readonly content: Pick<RuleContent, "symptom" | "namedBans">;
 };
 
 const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Holding => {
@@ -117,7 +117,7 @@ const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Hol
       : "holds";
   }
   return banStandingOf({
-    namedBans: request.content.catalogue.namedBans,
+    namedBans: request.content.namedBans,
     dependency: typeof specifier === "string" ? dependencyOf({ specifier }) : specifier.dependency,
   }) === "banned"
     ? "does-not-hold"

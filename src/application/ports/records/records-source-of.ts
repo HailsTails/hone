@@ -15,7 +15,10 @@ export type RecordsFolderPorts = {
   readonly path: Pick<PathPort, "join" | "resolve">;
 };
 
-export type RecordsFolderContent = Pick<RuleContent<keyof Symptom, Check>, "symptom" | "catalogue">;
+export type RecordsFolderContent = Pick<
+  RuleContent<keyof Symptom, Check>,
+  "symptom" | "checks" | "symptoms" | "namedBans"
+>;
 
 export type RecordsFolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;

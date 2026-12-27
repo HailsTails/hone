@@ -96,7 +96,9 @@ export type RuleContent<
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly Each[];
   readonly examplesOfForm: (answered: AnsweredForm) => readonly RecipeExample[];
   readonly formHome: (answered: AnsweredForm) => CheckContent | undefined;
-  readonly catalogue: RuleSetContent<Each>["catalogue"];
+  readonly checks: readonly Each[];
+  readonly symptoms: readonly Symptom[];
+  readonly namedBans: readonly NamedBan[];
 } & ChainLookups;
 
 export type RuleSetContent<Each extends CheckContent = CheckContent> = {
@@ -104,25 +106,18 @@ export type RuleSetContent<Each extends CheckContent = CheckContent> = {
   readonly catalogue: Omit<CatalogueContent, "checks"> & { readonly checks: readonly Each[] };
 };
 
-const createRunCatalogue = <Each extends CheckContent>(request: {
+const createRunItems = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
-}): RuleSetContent<Each>["catalogue"] => {
+}): Pick<RuleContent<keyof Symptom, Each>, "checks" | "symptoms" | "namedBans"> => {
   const { gives = [], receives = [] } = Object.groupBy(
     request.catalogues,
     ({ ruleSet }) => createRuleSetFacts({ ruleSet }).sharedRecordKinds,
   );
-  const tool = gives[0]?.catalogue;
   const all = [...gives, ...receives].map(({ catalogue }) => catalogue);
   return {
-    principles: all.flatMap(({ principles }) => principles),
-    rules: all.flatMap(({ rules }) => rules),
-    cases: all.flatMap(({ cases }) => cases),
-    recipes: all.flatMap(({ recipes }) => recipes),
-    symptoms: all.flatMap(({ symptoms }) => symptoms),
     checks: all.flatMap(({ checks }) => checks),
-    recordKinds: tool?.recordKinds ?? [],
-    reviewOnlyChecks: tool?.reviewOnlyChecks ?? [],
-    namedBans: tool?.namedBans ?? [],
+    symptoms: all.flatMap(({ symptoms }) => symptoms),
+    namedBans: gives[0]?.catalogue.namedBans ?? [],
   };
 };
 
@@ -503,7 +498,7 @@ export const createRuleContent = <Each extends CheckContent>(request: {
   const examples = createExamplesIndex({ catalogues });
   const formHomes = createFormHomesIndex({ catalogues });
   return {
-    catalogue: createRunCatalogue({ catalogues }),
+    ...createRunItems({ catalogues }),
     ...createCheckLookups({ catalogues }),
     pointsOfSymptom: mapIndexToAccessor({
       index: createPointsIndex({ catalogues }),
@@ -628,12 +623,12 @@ export const createHeldCheckContent = <Field extends keyof Symptom>(request: {
 });
 
 export const listOtherChecksOfSymptoms = (request: {
-  readonly content: Pick<RuleContent, "catalogue">;
+  readonly content: Pick<RuleContent, "checks">;
   readonly checks: readonly CheckAddress[];
 }): readonly CheckAddress[] => {
   const symptoms = new Set(request.checks.map(({ symptom }) => ownedNameText(symptom)));
   const given = new Set(request.checks.map((check) => qualifiedCheckAddressOf({ check })));
-  return request.content.catalogue.checks
+  return request.content.checks
     .filter(
       (check) =>
         symptoms.has(ownedNameText(check.symptom)) &&
