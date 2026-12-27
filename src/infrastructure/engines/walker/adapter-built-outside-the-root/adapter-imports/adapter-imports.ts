@@ -3,7 +3,7 @@ import type { Layer } from "../../../../../domain/settings/conventions.ts";
 import { mapFileToJudgedLayer, mapImportToAdapters } from "../../runner/adapter-targets.ts";
 import { createDeclaredTargets } from "../../runner/declared-import-reach.ts";
 import {
-  mapNodeToImportedValueNames,
+  mapNodeToImportedNames,
   mapNodeToWrittenImports,
 } from "../../runner/import-specifier-sites.ts";
 import type { LayerReading } from "../../runner/layered-imports.ts";
@@ -28,7 +28,7 @@ const mapNodeToAdapterImports = (
     readonly layer: Layer;
   },
 ): readonly AdapterImport[] => {
-  const names = mapNodeToImportedValueNames(request);
+  const names = mapNodeToImportedNames({ ...request, form: "value", naming: "local" });
   return mapNodeToWrittenImports(request).flatMap(
     ({ specifier, form }): readonly AdapterImport[] => {
       if (specifier.site === "computed") return [];

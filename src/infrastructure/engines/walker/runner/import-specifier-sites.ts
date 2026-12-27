@@ -10,9 +10,11 @@ import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
   ExportDeclaration,
   ExportSpecifier,
+  Identifier,
+  ImportClause,
   ImportDeclaration,
+  ImportEqualsDeclaration,
   ImportSpecifier,
-  NamedImportBindings,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -220,34 +222,69 @@ export const createImportSpecifierSites = (options: {
   return (request) => readWrittenImports(request).map(({ specifier }) => specifier);
 };
 
-const mapNamedBindingsToNames = (request: {
+type ImportedForm = "value" | "type";
+
+type ImportedName = {
+  readonly local: Identifier;
+  readonly imported: Identifier;
+  readonly form: ImportedForm;
+};
+
+const mapImportToForm = (node: ImportClause | ImportEqualsDeclaration): ImportedForm =>
+  node.isTypeOnly ? "type" : "value";
+
+const mapBindingsToImportedNames = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly bindings: NamedImportBindings | undefined;
-}): readonly string[] => {
-  const { syntaxApi, bindings } = request;
+  readonly bindings: ImportClause["namedBindings"];
+  readonly form: ImportedForm;
+}): readonly ImportedName[] => {
+  const { syntaxApi, bindings, form } = request;
   if (bindings === undefined) return [];
-  if (syntaxApi.isNamespaceImport(bindings)) return [bindings.name.text];
-  return bindings.elements.filter(({ isTypeOnly }) => !isTypeOnly).map(({ name }) => name.text);
+  if (syntaxApi.isNamespaceImport(bindings)) {
+    return [{ local: bindings.name, imported: bindings.name, form }];
+  }
+  return bindings.elements.map((element) => ({
+    local: element.name,
+    imported:
+      element.propertyName !== undefined && syntaxApi.isIdentifier(element.propertyName)
+        ? element.propertyName
+        : element.name,
+    form: element.isTypeOnly ? "type" : form,
+  }));
 };
 
-const mapImportDeclarationToNames = (request: {
+const mapClauseToImportedNames = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly node: ImportDeclaration;
-}): readonly string[] => {
-  const clause = request.node.importClause;
-  if (clause === undefined || clause.isTypeOnly) return [];
-  const named = mapNamedBindingsToNames({
-    syntaxApi: request.syntaxApi,
-    bindings: clause.namedBindings,
-  });
-  return clause.name === undefined ? named : [clause.name.text, ...named];
+  readonly clause: ImportClause;
+}): readonly ImportedName[] => {
+  const { syntaxApi, clause } = request;
+  const form = mapImportToForm(clause);
+  const named = mapBindingsToImportedNames({ syntaxApi, bindings: clause.namedBindings, form });
+  return clause.name === undefined
+    ? named
+    : [{ local: clause.name, imported: clause.name, form }, ...named];
 };
 
-export const mapNodeToImportedValueNames = (request: {
+const mapNodeToAllImportedNames = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-}): readonly string[] => {
+}): readonly ImportedName[] => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isImportDeclaration(node)) return mapImportDeclarationToNames({ syntaxApi, node });
-  return syntaxApi.isImportEqualsDeclaration(node) && !node.isTypeOnly ? [node.name.text] : [];
+  const clause = syntaxApi.isImportDeclaration(node) ? node.importClause : undefined;
+  if (clause !== undefined) return mapClauseToImportedNames({ syntaxApi, clause });
+  return syntaxApi.isImportEqualsDeclaration(node)
+    ? [{ local: node.name, imported: node.name, form: mapImportToForm(node) }]
+    : [];
+};
+
+export const mapNodeToImportedNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+  readonly form: ImportedForm;
+  readonly naming: "local" | "imported";
+}): readonly string[] => {
+  const { syntaxApi, node, form, naming } = request;
+  return mapNodeToAllImportedNames({ syntaxApi, node })
+    .filter((each) => each.form === form)
+    .map((each) => each[naming].text);
 };

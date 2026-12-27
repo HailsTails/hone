@@ -1,0 +1,246 @@
+{
+  "flag": [
+    {
+      "name": "an operation taking its port from the adapter's file",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import type { OrdersPort } from \"../adapters/orders-file.ts\";\n\nexport const placeOrder = (orders: OrdersPort) => orders.write();\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "a type name beside a value from the adapter's file",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import { type OrdersPort, ORDERS_FILE } from \"../adapters/orders-file.ts\";\n\nexport const placeOrder = (orders: OrdersPort) => orders.write(ORDERS_FILE);\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a port in a module of its own",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import type { OrdersPort } from \"./orders-port.ts\";\n\nexport const placeOrder = (orders: OrdersPort) => orders.write();\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "a port in the domain",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import type { OrdersPort } from \"../domain/orders-port.ts\";\n\nexport const placeOrder = (orders: OrdersPort) => orders.write();\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "a test taking an adapter's type",
+      "fileName": "src/operations/place-order.test.ts",
+      "source": "import type { OrdersPort } from \"../adapters/orders-file.ts\";\n\nexport const orders: OrdersPort | undefined = undefined;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "an adapter taking another adapter's type",
+      "fileName": "src/adapters/orders-cache.ts",
+      "source": "import type { OrdersFile } from \"./orders-file.ts\";\n\nexport const cache = (file: OrdersFile) => file;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "a domain file taking an adapter's type, which inner-layer-imports-outer reports",
+      "fileName": "src/domain/order.ts",
+      "source": "import type { OrdersFile } from \"../adapters/orders-file.ts\";\n\nexport type Order = { readonly file: OrdersFile };\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "a value import from the adapter's file",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import { ORDERS_FILE } from \"../adapters/orders-file.ts\";\n\nexport const file = ORDERS_FILE;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    }
+  ]
+}
