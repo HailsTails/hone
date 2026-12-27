@@ -48,6 +48,7 @@ import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/mo
 import type { PackageLocationPort } from "../infrastructure/node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
+import { mapCheckRuleToVersionOneRuleId } from "../infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
@@ -148,6 +149,7 @@ const createEslintRunnerWithoutPeers = (request: {
           reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
         }),
         moduleExtension: ".ts",
+        readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
       } as const;
       return createRequestChecksRunner({
         platform,

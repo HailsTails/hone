@@ -1,6 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { NonEmptyRuleIds } from "../../../../../domain/runner/checks-run-report.ts";
-import type { MisnamedRuleId, VersionOneRuleId } from "../checks-runner/checks-run-types.ts";
+import type { MisnamedRuleId, ReplacedRuleId } from "../checks-runner/checks-run-types.ts";
 import type { LintedMessage } from "../eslint-port/linted-file.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
 import {
@@ -19,7 +19,7 @@ const NAMES_NO_CHECK: Misnaming = { kind: "names-no-check" };
 const misnamingOf = (request: {
   readonly ruleId: string;
   readonly checkRuleIds: readonly string[];
-  readonly versionOneRuleIds: readonly VersionOneRuleId[];
+  readonly replacedRuleIds: readonly ReplacedRuleId[];
 }): Misnaming => {
   if (
     !request.ruleId.startsWith(OWN_RULE_ID_PREFIX) ||
@@ -28,8 +28,8 @@ const misnamingOf = (request: {
     return "named-right";
   }
   const [first, ...rest] =
-    request.versionOneRuleIds.find((candidate) => candidate.ruleId === request.ruleId)
-      ?.replacedBy ?? [];
+    request.replacedRuleIds.find((candidate) => candidate.ruleId === request.ruleId)?.replacedBy ??
+    [];
   return first === undefined
     ? NAMES_NO_CHECK
     : { kind: "version-1-id", replacedBy: [first, ...rest] };
@@ -39,7 +39,7 @@ export const misnamedRuleIdsIn = (request: {
   readonly file: RepoPath;
   readonly messages: readonly LintedMessage[];
   readonly checkRuleIds: readonly string[];
-  readonly versionOneRuleIds: readonly VersionOneRuleId[];
+  readonly replacedRuleIds: readonly ReplacedRuleId[];
 }): readonly MisnamedRuleId[] =>
   request.messages
     .filter((message) => message.ruleId === MISNAMED_DISABLE_RULE_ID)
@@ -49,7 +49,7 @@ export const misnamedRuleIdsIn = (request: {
           const misnaming = misnamingOf({
             ruleId,
             checkRuleIds: request.checkRuleIds,
-            versionOneRuleIds: request.versionOneRuleIds,
+            replacedRuleIds: request.replacedRuleIds,
           });
           return misnaming === "named-right"
             ? []

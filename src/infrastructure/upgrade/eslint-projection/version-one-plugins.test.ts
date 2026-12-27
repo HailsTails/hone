@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  mapCheckRuleToVersionOneRuleId,
   mapCheckToVersionOneNamespace,
   mapSpecifierToVersionOneNamespace,
 } from "./version-one-plugins.ts";
@@ -34,4 +35,27 @@ describe("mapCheckToVersionOneNamespace", () => {
 
     expect(found).toBe(namespace);
   });
+});
+
+describe("mapCheckRuleToVersionOneRuleId", () => {
+  it.each([
+    {
+      check: "claimed-type#non-null-assertions",
+      rule: "no-restricted-syntax",
+      ruleId: "hone-cd2/no-restricted-syntax",
+    },
+    {
+      check: "authored-class-or-this#class-keyword",
+      rule: "no-class-authoring",
+      ruleId: "hone/no-class-authoring",
+    },
+    { check: "wide-input#unread-parameter", rule: "unread-parameter", ruleId: undefined },
+  ] as const)(
+    "gives $check's rule $rule the version 1 rule id $ruleId",
+    ({ check, rule, ruleId }) => {
+      const found = mapCheckRuleToVersionOneRuleId({ check, rule });
+
+      expect(found).toBe(ruleId);
+    },
+  );
 });

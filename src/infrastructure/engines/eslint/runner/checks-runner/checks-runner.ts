@@ -137,9 +137,9 @@ import {
   projectionState,
 } from "../projection/projection.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
-import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
+import type { ChecksRunnerPorts, EslintPlatformPorts, ReadReplacedRuleId } from "./checks-ports.ts";
 import { createChecksRepository } from "./checks-repository.ts";
-import type { ChecksRunFailure, SelectedNamedCheck, VersionOneRuleId } from "./checks-run-types.ts";
+import type { ChecksRunFailure, SelectedNamedCheck, ReplacedRuleId } from "./checks-run-types.ts";
 import { createSelectedNamedChecks } from "./checks-selection.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
@@ -198,17 +198,18 @@ const toolChecksOf = (request: {
     ({ symptom }) => createRuleSetFacts(symptom).checks === "built-in",
   );
 
-const mapBindingsToVersionOneRuleIds = (request: {
+const mapBindingsToReplacedRuleIds = (request: {
   readonly eslintBindings: readonly EslintBinding[];
-}): readonly VersionOneRuleId[] => {
-  const namesByOldRule = Map.groupBy(
+  readonly readReplacedRuleId: ReadReplacedRuleId;
+}): readonly ReplacedRuleId[] => {
+  const replacementsByRuleId = Map.groupBy(
     request.eslintBindings.flatMap(({ binding, settings }) => {
       const names = mapTextToCheckNames({ text: binding.address });
-      if (names === undefined) return [];
-      const { pluginNamespace, rule } = settings;
+      const ruleId = request.readReplacedRuleId({ check: binding.address, rule: settings.rule });
+      if (names === undefined || ruleId === undefined) return [];
       return [
         {
-          ruleId: `${pluginNamespace}/${rule}`,
+          ruleId,
           replacement: checkRuleIdOf({
             check: { name: names.check, symptom: { name: names.symptom } },
           }),
@@ -217,9 +218,9 @@ const mapBindingsToVersionOneRuleIds = (request: {
     }),
     ({ ruleId }) => ruleId,
   );
-  return [...namesByOldRule].map(([ruleId, names]) => ({
+  return [...replacementsByRuleId].map(([ruleId, replacements]) => ({
     ruleId,
-    replacedBy: [...new Set(names.map(({ replacement }) => replacement))],
+    replacedBy: [...new Set(replacements.map(({ replacement }) => replacement))],
   }));
 };
 
@@ -775,7 +776,7 @@ type LintRequest = {
   readonly plugins: Readonly<Record<string, GovernedPlugin>>;
   readonly queried: ConfiguredFiles;
   readonly ports: ChecksRunnerPorts;
-  readonly versionOneRuleIds: readonly VersionOneRuleId[];
+  readonly replacedRuleIds: readonly ReplacedRuleId[];
 };
 
 type LintFindings = Pick<
@@ -820,7 +821,7 @@ const runSelectedRules = async (
               selected: request.selected,
               testFiles: run.testFiles,
               checkRuleIds: request.checkRuleIds,
-              versionOneRuleIds: request.versionOneRuleIds,
+              replacedRuleIds: request.replacedRuleIds,
             }),
           }),
         ),
@@ -1181,7 +1182,10 @@ const createProjectedRun = async (request: ProjectedRunRequest): Promise<Measure
     selected: selected.value,
     checkRuleIds,
     plugins: plugins.value,
-    versionOneRuleIds: mapBindingsToVersionOneRuleIds({ eslintBindings: eslintBindings.value }),
+    replacedRuleIds: mapBindingsToReplacedRuleIds({
+      eslintBindings: eslintBindings.value,
+      readReplacedRuleId: request.ports.readReplacedRuleId,
+    }),
     status,
     lookup,
   });
@@ -1300,4 +1304,5 @@ export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRu
   modules: platform.modules,
   path: platform.path,
   eslint: platform.eslint,
+  readReplacedRuleId: platform.readReplacedRuleId,
 });
