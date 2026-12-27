@@ -4,6 +4,7 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import type { LintedFile } from "../eslint-port/linted-file.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
@@ -14,9 +15,7 @@ import {
   type EslintSurface,
   eslintOptionsOf,
   createGovernanceConfig,
-  type LintedFile,
   lintedFileOf,
-  mapCommentToMessageId,
   type Rule,
 } from "./eslint-instance.ts";
 
@@ -138,26 +137,6 @@ describe("createEslintPort", () => {
     });
 
     expect(port.reusedRuleSources).toBe(reusedRuleSources);
-  });
-});
-
-describe("mapCommentToMessageId", () => {
-  it.each([
-    { text: " eslint-disable", expected: "inline-disable" },
-    { text: " eslint-disable no-class", expected: "inline-disable" },
-    { text: " eslint-disable no-other", expected: "not-reported" },
-    { text: " eslint-enable", expected: "inline-enable" },
-    { text: " eslint-enable no-class", expected: "inline-enable" },
-    { text: " eslint-enable no-other", expected: "not-reported" },
-    { text: " eslint no-class: off", expected: "inline-rule-config" },
-    { text: " eslint no-other: off", expected: "not-reported" },
-    { text: " plain words", expected: "not-reported" },
-  ])("gives $expected for the comment '$text' when no-class is selected", ({ text, expected }) => {
-    const ruleIds = ["no-class"];
-
-    const messageId = mapCommentToMessageId({ text, ruleIds });
-
-    expect(messageId).toBe(expected);
   });
 });
 

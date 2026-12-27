@@ -6,13 +6,13 @@ import type {
   LintLandingRequest,
 } from "../../../protocol/landing/landing-reading-types.ts";
 import { createSelectedNamedChecks } from "../checks-runner/checks-selection.ts";
-import { createEslintBindings } from "../pieces/eslint-binding.ts";
-import { createProjectedNamedChecks } from "../projection/projected-checks.ts";
+import type { LintedMessage } from "../eslint-port/linted-file.ts";
 import {
   INLINE_CONFIG_RULE_ID,
   mapCommentToMessageId,
-  type LintedMessage,
-} from "../toolchain/eslint-instance.ts";
+} from "../native-exceptions/inline-config-rule.ts";
+import { createEslintBindings } from "../pieces/eslint-binding.ts";
+import { createProjectedNamedChecks } from "../projection/projected-checks.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
 import { createNamedMessageReading } from "./lint-hits.ts";
 

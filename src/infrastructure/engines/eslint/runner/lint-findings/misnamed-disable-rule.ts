@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
+import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
 import { inlineConfigNodeSchema } from "../pieces/eslint-plugin-schema.ts";
-import { type Rule, type SourceCode, WHOLE_FILE_LISTENER } from "../toolchain/eslint-instance.ts";
+import { type Rule, type SourceCode } from "../toolchain/eslint-instance.ts";
 
 const positionSchema = z.object({ line: z.number(), column: z.number() });
 

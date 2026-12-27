@@ -6,11 +6,11 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type {
   ConfigFileSearch,
-  EslintPort,
-  IgnoredState,
   FolderConfigFiles,
+  IgnoredState,
   QueryInstance,
-} from "../toolchain/eslint-instance.ts";
+} from "../eslint-port/config-reading.ts";
+import type { EslintPort } from "../toolchain/eslint-instance.ts";
 
 export type GoverningConfig = { readonly configFile: string; readonly folder: AbsolutePath };
 

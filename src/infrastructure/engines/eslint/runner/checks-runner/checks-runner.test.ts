@@ -26,8 +26,12 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
+import type { RuleState } from "../eslint-port/config-reading.ts";
+import { type FileReading, QueryInstance } from "../eslint-port/config-reading.ts";
+import type { GovernanceInstance } from "../eslint-port/governed-rules.ts";
 import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
 import type { CheckedFile } from "../native-exceptions/checks-rule-effects.ts";
+import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
@@ -38,16 +42,7 @@ import {
   type EslintProjectionFiles,
 } from "../projection/projection-kinds.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
-import type { RuleState } from "../toolchain/eslint-config-schema.ts";
-import {
-  type EslintPort,
-  type GovernanceInstance,
-  type FileReading,
-  QueryInstance,
-  type Rule,
-  type SourceCode,
-  WHOLE_FILE_LISTENER,
-} from "../toolchain/eslint-instance.ts";
+import { type EslintPort, type Rule, type SourceCode } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import { createReusedRulePort } from "../toolchain/reused-rules.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";

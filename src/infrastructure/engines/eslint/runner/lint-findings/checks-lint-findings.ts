@@ -16,7 +16,7 @@ import type {
   VersionOneRuleId,
 } from "../checks-runner/checks-run-types.ts";
 import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
-import type { LintedFile } from "../toolchain/eslint-instance.ts";
+import type { LintedFile } from "../eslint-port/linted-file.ts";
 import { mapRuleHitsToCheckHits } from "./check-hits.ts";
 import { createNamedMessageReading } from "./lint-hits.ts";
 import { misnamedRuleIdsIn } from "./misnamed-rule-ids.ts";
