@@ -13,7 +13,7 @@ import {
   type ProofWrites,
   writtenProofFiles,
 } from "../proof-writes/proof-writes.ts";
-import { teamConfigsOf } from "../proof/team-config-finder.ts";
+import { findTeamConfigs } from "../proof/team-config-finder.ts";
 
 const VERSION_ONE_ESLINT_PROJECTION = /(?:^|\/)disciplines\.eslint\.mjs$/;
 
@@ -44,7 +44,7 @@ const findDroppedNamespaceNaming = (
   if (request.droppedNamespaces.length === 0) {
     return { outcome: "ok", value: "none-named" };
   }
-  const configs = teamConfigsOf({
+  const configs = findTeamConfigs({
     repoRoot: request.repoRoot,
     fileText: request.queries.fileText,
     path: request.queries.path,
@@ -158,7 +158,7 @@ const plannedPatchesOf = async (
   );
 };
 
-export const patchedProjectionsOf = async (
+export const writePatchedProjections = async (
   request: ProjectionPatchRequest,
 ): Promise<Result<ProofWrites, ProofRefusal>> => {
   const planned = await plannedPatchesOf(request);

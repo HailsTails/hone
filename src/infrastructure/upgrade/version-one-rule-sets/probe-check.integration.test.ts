@@ -19,7 +19,7 @@ import {
 import * as exportTestSibling from "../../engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../node/path-port.ts";
-import { selectionFrom } from "../version-one-settings/consumer-selection.ts";
+import { createSelection } from "../version-one-settings/consumer-selection.ts";
 import { createSelectionFile } from "../version-one-settings/selection-file.ts";
 import * as noTmpFiles from "./probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts";
 import { createRuleSetFiles } from "./rule-set-files.ts";
@@ -174,7 +174,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert(tracked.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const selection = selectionFrom({
+    const selection = createSelection({
       ruleSetFiles: createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path }),
       path,
       repoRoot: resolvedRuleSetsRoot.value,
@@ -235,7 +235,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert(tracked.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const selection = selectionFrom({
+    const selection = createSelection({
       ruleSetFiles: createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path }),
       path,
       repoRoot: resolvedRuleSetsRoot.value,

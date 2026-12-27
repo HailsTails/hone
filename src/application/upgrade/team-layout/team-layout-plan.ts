@@ -259,7 +259,7 @@ const createPieceTexts = (request: {
     ];
   });
 
-const layoutTextsOf = (request: LayoutTexts): readonly PlannedText[] => [
+const createLayoutTexts = (request: LayoutTexts): readonly PlannedText[] => [
   ...createDefinitionTexts(request),
   ...createCheckTexts(request),
   createNamesText(request),
@@ -281,7 +281,7 @@ const placedFileOf = (request: {
     : { outcome: "failed", error: { kind: "rule-set-path-unplaceable", path } };
 };
 
-const placedTextOf = (request: {
+const createPlacedText = (request: {
   readonly location: RuleSetLocation;
   readonly planned: PlannedText;
 }): Result<PlannedRepoFile, PlanRefusal> => {
@@ -329,7 +329,7 @@ const pieceFilesRemovedOf = (request: {
     ),
   );
 
-const plannedLayoutOf = (request: {
+const createPlannedLayout = (request: {
   readonly layout: VersionOneTeamLayout;
   readonly createItemFileTexts: CreateItemFileTexts;
   readonly createFactsText: CreateFactsText;
@@ -338,7 +338,9 @@ const plannedLayoutOf = (request: {
   const { location } = request.layout;
   const clauses = namedClausesOf(request);
   const texts = firstRefusalOf(
-    layoutTextsOf({ ...request, clauses }).map((planned) => placedTextOf({ location, planned })),
+    createLayoutTexts({ ...request, clauses }).map((planned) =>
+      createPlacedText({ location, planned }),
+    ),
   );
   if (texts.outcome === "failed") return texts;
   const folderFiles = pieceFolderFilesOf({
@@ -367,7 +369,7 @@ const plannedLayoutOf = (request: {
 const byDepthDeepestFirst = (left: string, right: string): number =>
   right.split(PATH_SEPARATOR).length - left.split(PATH_SEPARATOR).length;
 
-export const teamLayoutPlanOf = (
+export const mapTeamLayoutsToPlan = (
   request: TeamLayoutPlanRequest,
 ): Result<TeamLayoutPlan, PlanRefusal> => {
   const missing = missingNamesOf(request);
@@ -375,7 +377,7 @@ export const teamLayoutPlanOf = (
     return { outcome: "failed", error: { kind: "team-names-missing", missing } };
   }
   const planned = firstRefusalOf(
-    request.layouts.map((layout) => plannedLayoutOf({ ...request, layout })),
+    request.layouts.map((layout) => createPlannedLayout({ ...request, layout })),
   );
   if (planned.outcome === "failed") return planned;
   return {

@@ -6,7 +6,7 @@ import type { ProjectionWrite } from "../../../domain/runner/runner-result-types
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofWrites } from "../proof-writes/proof-writes.ts";
-import { teamConfigsOf } from "../proof/team-config-finder.ts";
+import { findTeamConfigs } from "../proof/team-config-finder.ts";
 import {
   type VersionOneProjectionsOf,
   createVersionOneProjectionsReading,
@@ -31,8 +31,8 @@ export const createRepositoryVersionOneProjections = (
   createVersionOneProjectionsReading({
     writes: request.writes,
     project: request.project,
-    teamConfigsOf: ({ projections, removed }) =>
-      teamConfigsOf({
+    findTeamConfigs: ({ projections, removed }) =>
+      findTeamConfigs({
         repoRoot: request.repoRoot,
         fileText: request.fileText,
         path: request.path,

@@ -383,7 +383,7 @@ const createUpgradeInput = ({
     settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
     settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     readToolUpgradeContent: () => toolUpgradeContent,
-    versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
+    readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [] }),
     createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>(),
     createFactsText: () => "facts\n",
     importsRewriterOf: vi
@@ -698,7 +698,7 @@ describe("runUpgrade", () => {
           vendor: vendor.value,
           versionOneSettings: versionOneSettings.value,
         },
-        versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
+        readVersionOneTeamLayouts: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
         proofOf,
       }),
     );
@@ -748,7 +748,7 @@ describe("runUpgrade", () => {
       createUpgradeInput({
         located,
         paths: UPGRADE_PATHS,
-        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
+        readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [piecedLayout] }),
         importsRewriterOf: vi
           .fn<UpgradeInput["importsRewriterOf"]>()
           .mockResolvedValue({ outcome: "failed", error: SETTINGS_UNREADABLE }),
@@ -779,7 +779,7 @@ describe("runUpgrade", () => {
       createUpgradeInput({
         located,
         paths: UPGRADE_PATHS,
-        versionOneTeamLayoutsOf: () => ({
+        readVersionOneTeamLayouts: () => ({
           outcome: "ok",
           value: [
             createConsoleLayout({
@@ -1244,7 +1244,7 @@ describe("runUpgrade", () => {
         { extension: ".md", text: "# Ready\n" },
         { extension: ".json", text: "{}\n" },
       ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach: () => CONFIG_ABSENT_REACH,
@@ -1292,7 +1292,7 @@ describe("runUpgrade", () => {
         { extension: ".md", text: "# Ready\n" },
         { extension: ".json", text: "{}\n" },
       ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
     });
@@ -1333,7 +1333,7 @@ describe("runUpgrade", () => {
         ports: { ...PORTS, entryKind: { kindOf }, fileCreation: { createNew } },
         createItemFileTexts: () => [],
         createFactsText: () => "acme's names\n",
-        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+        readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
         proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       }),
     );
@@ -1374,7 +1374,7 @@ describe("runUpgrade", () => {
         { extension: ".md", text: "# Ready\n" },
         { extension: ".json", text: "{}\n" },
       ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach: vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue(CONFIG_ABSENT_REACH),
     });
@@ -1510,7 +1510,7 @@ describe("runUpgrade", () => {
         { extension: ".md", text: "# Ready\n" },
         { extension: ".json", text: "{}\n" },
       ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       proofOf,
       foundTreeReach: () => CONFIG_ABSENT_REACH,
     });
@@ -1563,7 +1563,7 @@ describe("runUpgrade", () => {
         { extension: ".md", text: "# Ready\n" },
         { extension: ".json", text: "{}\n" },
       ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       proofOf: vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED),
       foundTreeReach: vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue(CONFIG_ABSENT_REACH),
     });
@@ -2008,8 +2008,8 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
 
-    const versionOneTeamLayoutsOf = vi
-      .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
+    const readVersionOneTeamLayouts = vi
+      .fn<UpgradeInput["readVersionOneTeamLayouts"]>()
       .mockReturnValue({ outcome: "failed", error: SETTINGS_UNREADABLE });
 
     const upgraded = await runUpgrade(
@@ -2023,11 +2023,11 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           versionOneSettings: versionOneSettings.value,
         },
         readToolCatalogue: () => ({ outcome: "ok", value: tool }),
-        versionOneTeamLayoutsOf,
+        readVersionOneTeamLayouts,
       }),
     );
 
-    expect(versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+    expect(readVersionOneTeamLayouts).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
       toolRecordKinds: RECORD_KINDS_CATALOGUE.recordKinds,
     });
@@ -2129,7 +2129,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
         located,
         paths: UPGRADE_PATHS,
         readToolCatalogue: () => ({ outcome: "ok", value: createCheckCatalogue("hone") }),
-        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+        readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
 
@@ -2187,7 +2187,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
         located,
         paths: UPGRADE_PATHS,
         readToolCatalogue: () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
-        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+        readVersionOneTeamLayouts: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
 

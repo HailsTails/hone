@@ -41,8 +41,8 @@ const createProjectionSources = (request: {
   project: vi
     .fn<VersionOneProjectionSources["project"]>()
     .mockResolvedValue({ outcome: "ok", value: request.writes }),
-  teamConfigsOf: vi
-    .fn<VersionOneProjectionSources["teamConfigsOf"]>()
+  findTeamConfigs: vi
+    .fn<VersionOneProjectionSources["findTeamConfigs"]>()
     .mockReturnValue({ outcome: "ok", value: request.found }),
 });
 
@@ -69,7 +69,7 @@ describe("createVersionOneProjectionsReading", () => {
     const readProjections = createVersionOneProjectionsReading(sources);
 
     const projections = await readProjections();
-    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
+    const configCalls = vi.mocked(sources.findTeamConfigs).mock.calls;
 
     expect(projections).toEqual({
       written: recorded,
@@ -108,7 +108,7 @@ describe("createVersionOneProjectionsReading", () => {
     const readProjections = createVersionOneProjectionsReading(sources);
 
     const projections = await readProjections();
-    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
+    const configCalls = vi.mocked(sources.findTeamConfigs).mock.calls;
 
     expect(projections).toEqual({
       written: recorded,
@@ -145,7 +145,7 @@ describe("createVersionOneProjectionsReading", () => {
     const readProjections = createVersionOneProjectionsReading(sources);
 
     const reading = await readProjections();
-    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
+    const configCalls = vi.mocked(sources.findTeamConfigs).mock.calls;
 
     expect(reading).toEqual({
       written: recorded,
@@ -193,7 +193,7 @@ describe("createVersionOneProjectionsReading", () => {
         error: { kind: "slice-left-in-place", files: ["old/disciplines.eslint.mjs"] },
       },
     });
-    expect(sources.teamConfigsOf).not.toHaveBeenCalled();
+    expect(sources.findTeamConfigs).not.toHaveBeenCalled();
   });
 
   it("refuses with the team config refusal, still reporting what version 1 removed", async () => {
@@ -213,7 +213,7 @@ describe("createVersionOneProjectionsReading", () => {
           { path: removed.value, effect: "removed" },
         ],
       }),
-      teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>().mockReturnValue({
+      findTeamConfigs: vi.fn<VersionOneProjectionSources["findTeamConfigs"]>().mockReturnValue({
         outcome: "failed",
         error: {
           kind: "no-file-imports-projection",
@@ -248,7 +248,7 @@ describe("createVersionOneProjectionsReading", () => {
         outcome: "failed",
         error: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
       }),
-      teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>(),
+      findTeamConfigs: vi.fn<VersionOneProjectionSources["findTeamConfigs"]>(),
     };
     const readProjections = createVersionOneProjectionsReading(sources);
 
