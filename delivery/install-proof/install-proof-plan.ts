@@ -1138,7 +1138,7 @@ export const mapOutputToPackagePages = (request: {
   ),
 ];
 
-export const judgedStep = (request: {
+export const judgeStep = (request: {
   readonly expectation: StepExpectation;
   readonly run: StepRun;
 }): Result<null, JudgedStepFault> =>
@@ -1188,12 +1188,12 @@ const FLOOR_PINS: Readonly<Record<ProofToolchain, FloorPins>> = {
   },
 };
 
-const manifestInvalid = (fault: ManifestFault): Result<never, ManifestFault> => ({
+const createManifestFailure = (fault: ManifestFault): Result<never, ManifestFault> => ({
   outcome: "failed",
   error: fault,
 });
 
-const floorVersion = (request: {
+const readFloorVersion = (request: {
   readonly manifest: ToolchainManifest;
   readonly peer: string;
   readonly pinName: string;
@@ -1201,11 +1201,11 @@ const floorVersion = (request: {
   const pin = request.manifest.devDependencies[request.pinName];
   if (request.peer === "jiti") {
     return pin === undefined
-      ? manifestInvalid({ kind: "loader-pin-missing", loader: request.peer })
+      ? createManifestFailure({ kind: "loader-pin-missing", loader: request.peer })
       : { outcome: "ok", value: pin };
   }
   if (pin === undefined) {
-    return manifestInvalid({
+    return createManifestFailure({
       kind: "peer-pin-missing",
       pinName: request.pinName,
       peer: request.peer,
@@ -1214,7 +1214,7 @@ const floorVersion = (request: {
   const aliasPrefix = `npm:${request.peer}@`;
   const aliasedPin = request.pinName === request.peer ? `${aliasPrefix}${pin}` : pin;
   if (!aliasedPin.startsWith(aliasPrefix)) {
-    return manifestInvalid({
+    return createManifestFailure({
       kind: "pin-not-an-alias",
       pinName: request.pinName,
       pin,
@@ -1223,10 +1223,10 @@ const floorVersion = (request: {
   }
   return request.peer in request.manifest.peerDependencies
     ? { outcome: "ok", value: aliasedPin.slice(aliasPrefix.length) }
-    : manifestInvalid({ kind: "peer-undeclared", peer: request.peer });
+    : createManifestFailure({ kind: "peer-undeclared", peer: request.peer });
 };
 
-const floorVersions = (request: {
+const readFloorVersions = (request: {
   readonly manifest: ToolchainManifest;
   readonly toolchain: ProofToolchain;
 }): Result<FloorPins, ManifestFault> =>
@@ -1235,7 +1235,7 @@ const floorVersions = (request: {
       if (sofar.outcome === "failed") {
         return sofar;
       }
-      const version = floorVersion({ manifest: request.manifest, peer, pinName });
+      const version = readFloorVersion({ manifest: request.manifest, peer, pinName });
       return version.outcome === "failed"
         ? version
         : { outcome: "ok", value: { ...sofar.value, [peer]: version.value } };
@@ -1249,12 +1249,12 @@ export const readToolchainPins = (request: {
 }): Result<FloorPins, ManifestFault> => {
   const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid(parsed.error);
+    return createManifestFailure(parsed.error);
   }
   const manifest = toolchainManifestSchema.safeParse(parsed.value);
   return manifest.success
-    ? floorVersions({ manifest: manifest.data, toolchain: request.toolchain })
-    : manifestInvalid({
+    ? readFloorVersions({ manifest: manifest.data, toolchain: request.toolchain })
+    : createManifestFailure({
         kind: "pin-sections-unread",
         fields: manifest.error.issues.map(({ path }) => path.join(".")),
       });
@@ -1267,22 +1267,22 @@ export const readPackageManagerPin = (request: {
 }): Result<string, ManifestFault> => {
   const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid(parsed.error);
+    return createManifestFailure(parsed.error);
   }
   const manifest = packageManagerPinSchema.safeParse(parsed.value);
   return manifest.success
     ? { outcome: "ok", value: manifest.data[PACKAGE_MANAGER_KEY] }
-    : manifestInvalid({ kind: "package-manager-unpinned", key: PACKAGE_MANAGER_KEY });
+    : createManifestFailure({ kind: "package-manager-unpinned", key: PACKAGE_MANAGER_KEY });
 };
 
 const MINIMUM_RELEASE_AGE_SETTING = new RegExp(`^${MINIMUM_RELEASE_AGE_KEY}: (\\d+)$`, "m");
 
-export const minimumReleaseAgeOf = (request: {
+export const readMinimumReleaseAge = (request: {
   readonly workspaceSettings: string;
 }): Result<number, ManifestFault> => {
   const setting = MINIMUM_RELEASE_AGE_SETTING.exec(request.workspaceSettings);
   return setting === null
-    ? manifestInvalid({ kind: "release-age-unset", key: MINIMUM_RELEASE_AGE_KEY })
+    ? createManifestFailure({ kind: "release-age-unset", key: MINIMUM_RELEASE_AGE_KEY })
     : { outcome: "ok", value: Number(setting[1]) };
 };
 
@@ -1293,10 +1293,10 @@ export const readInstalledVersion = (request: {
 }): Result<string, ManifestFault> => {
   const parsed = mapTextToJson({ text: request.manifestText });
   if (parsed.outcome === "failed") {
-    return manifestInvalid(parsed.error);
+    return createManifestFailure(parsed.error);
   }
   const manifest = installedManifestSchema.safeParse(parsed.value);
   return manifest.success
     ? { outcome: "ok", value: manifest.data[VERSION_KEY] }
-    : manifestInvalid({ kind: "version-unnamed", key: VERSION_KEY });
+    : createManifestFailure({ kind: "version-unnamed", key: VERSION_KEY });
 };

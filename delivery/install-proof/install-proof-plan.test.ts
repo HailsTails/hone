@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   consumerSettingsOf,
   readInstalledVersion,
-  judgedStep,
+  judgeStep,
   mapOutputToPackagePages,
   mapUnavailablePeersToLines,
-  minimumReleaseAgeOf,
+  readMinimumReleaseAge,
   readPackageManagerPin,
   packagedConsumerManifest,
   packagedScriptsOf,
@@ -96,7 +96,7 @@ describe("mapUnavailablePeersToLines", () => {
     const expectation = { exitCode: 2, output: missing };
     const run = { outcome: "exited", exitCode: 2, output: `${installed.text}\n` } as const;
 
-    const judged = judgedStep({ expectation, run });
+    const judged = judgeStep({ expectation, run });
 
     expect(judged.outcome).toBe("failed");
   });
@@ -104,7 +104,7 @@ describe("mapUnavailablePeersToLines", () => {
 
 describe("judgedStep", () => {
   it("passes on the expected exit and exactly the expected output", () => {
-    const judged = judgedStep({
+    const judged = judgeStep({
       expectation: FAILING,
       run: {
         outcome: "exited",
@@ -118,7 +118,7 @@ describe("judgedStep", () => {
   });
 
   it("passes a prose line whatever its wording around the data its pattern names", () => {
-    const judged = judgedStep({
+    const judged = judgeStep({
       expectation: FAILING,
       run: {
         outcome: "exited",
@@ -134,7 +134,7 @@ describe("judgedStep", () => {
   it("fails on an exit mismatch, showing the expected and the captured output", () => {
     const run = { outcome: "exited", exitCode: 1, output: "" } as const;
 
-    const judged = judgedStep({ expectation: SILENT, run });
+    const judged = judgeStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
@@ -184,7 +184,7 @@ describe("judgedStep", () => {
   ])("fails when $change differs, even with the verdict kept", ({ output }) => {
     const run = { outcome: "exited", exitCode: 1, output } as const;
 
-    const judged = judgedStep({ expectation: FAILING, run });
+    const judged = judgeStep({ expectation: FAILING, run });
 
     expect(judged).toEqual({
       outcome: "failed",
@@ -195,7 +195,7 @@ describe("judgedStep", () => {
   it("fails an expectation of no output on any output", () => {
     const run = { outcome: "exited", exitCode: 0, output: "a written\n" } as const;
 
-    const judged = judgedStep({ expectation: SILENT, run });
+    const judged = judgeStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
@@ -217,7 +217,7 @@ describe("judgedStep", () => {
       },
     } as const;
 
-    const judged = judgedStep({ expectation: SILENT, run });
+    const judged = judgeStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
@@ -357,6 +357,18 @@ describe("readToolchainPins, over this package's own package.json read as a buil
     });
   });
 
+  it("fails naming each pin section it cannot read", () => {
+    const pins = readToolchainPins({
+      developmentManifest: '{ "peerDependencies": [], "devDependencies": 1 }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(pins).toEqual({
+      outcome: "failed",
+      error: { kind: "pin-sections-unread", fields: ["peerDependencies", "devDependencies"] },
+    });
+  });
+
   it("fails on a manifest that is not JSON", () => {
     const pins = readToolchainPins({ developmentManifest: "{", toolchain: "typescript-floor" });
 
@@ -474,7 +486,7 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
-    const minimumReleaseAge = minimumReleaseAgeOf({
+    const minimumReleaseAge = readMinimumReleaseAge({
       workspaceSettings: packageFiles["../../pnpm-workspace.yaml"],
     });
 
@@ -482,7 +494,7 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("fails naming pnpm settings that set no release age", () => {
-    const minimumReleaseAge = minimumReleaseAgeOf({
+    const minimumReleaseAge = readMinimumReleaseAge({
       workspaceSettings: "ignoredBuiltDependencies:\n  - esbuild\n",
     });
 

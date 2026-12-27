@@ -930,12 +930,12 @@ describe("proveInstall", () => {
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
-      .mockReturnValueOnce("absent");
+      .mockReturnValue("absent");
     const commands = commandsReturning({
       outcome: "exited",
       exitCode: 0,
       output:
-        "kept: Kept. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept)\n",
+        "kept: Kept. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept, node_modules/@hailstails/hone/rules/typescript/recipes/lost.md#kept)\n",
     });
     const checkCase: ProofCase = {
       ...EXPECTING_PASS,
@@ -947,8 +947,7 @@ describe("proveInstall", () => {
             output: [
               {
                 kind: "prose",
-                pattern:
-                  /^kept: .+\(node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/gone\.md#kept\)$/u,
+                pattern: /^kept: .+\/recipes\/gone\.md#kept, .+\/recipes\/lost\.md#kept\)$/u,
               },
             ],
           },
@@ -963,6 +962,7 @@ describe("proveInstall", () => {
     expect(exists.mock.calls).toEqual([
       [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/symptoms.md" }],
       [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/recipes/gone.md" }],
+      [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/recipes/lost.md" }],
     ]);
     expect(outcome).toEqual({
       outcome: "failed",
@@ -971,7 +971,10 @@ describe("proveInstall", () => {
         step: { kind: "command", consumer: "audit", script: "check" },
         fault: {
           kind: "pages-missing",
-          pages: ["node_modules/@hailstails/hone/rules/typescript/recipes/gone.md"],
+          pages: [
+            "node_modules/@hailstails/hone/rules/typescript/recipes/gone.md",
+            "node_modules/@hailstails/hone/rules/typescript/recipes/lost.md",
+          ],
         },
       },
     });
@@ -1223,4 +1226,285 @@ describe("proveInstall, taking its arguments", () => {
       expect(createTemporaryDirectoryCalls).toEqual([]);
     },
   );
+});
+
+const TWO_DEPENDENCY_MANIFEST =
+  '{ "packageManager": "pnpm@10.34.9", "dependencies": { "zod": "4.4.3", "yaml": "2.8.0" }, "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }';
+
+describe("proveInstall, naming the step that failed and what it found", () => {
+  it("fails naming why a command never started, running nothing after it", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const cause = { kind: "directory-not-absolute", directory: "scratch/audit" } as const;
+    const commands = commandsReturning({ outcome: "not-exited", cause });
+    const request = proofRequest({ commands });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "install-tarball", consumer: "audit" },
+        fault: { kind: "did-not-exit", cause },
+      },
+    });
+    expect(commands.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails naming the git command that failed, with its exit code and output", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const run = vi
+      .fn<CommandRunPort["run"]>()
+      .mockReturnValueOnce(EXITED_PASSING)
+      .mockReturnValue({ outcome: "exited", exitCode: 128, output: "fatal: not empty" });
+    const request = proofRequest({ commands: { run } });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "git", consumer: "audit", arguments: ["init", "-q"] },
+        fault: { kind: "exited-nonzero", exitCode: 128, output: "fatal: not empty" },
+      },
+    });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails naming the consumer it could not write a file into, installing nothing", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const commands = commandsReturning(EXITED_PASSING);
+    const write = vi.fn<FileTextPort["write"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unwritable", path: "/scratch/audit/package.json", detail: "EACCES" },
+    });
+    const request = proofRequest({ commands, fileText: { ...fileTextPort(), write } });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "prepare-consumer", repo: "/scratch/audit" },
+        fault: { kind: "unconverted", text: "EACCES" },
+      },
+    });
+    expect(commands.run).toHaveBeenCalledTimes(0);
+  });
+
+  it("fails naming the tarball's path and the consumer it shares no root with", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const posix = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
+    const relative = vi.fn<typeof posix.relative>().mockReturnValue({ relation: "different-root" });
+    const request = proofRequest({ path: { ...posix, relative } });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "locate-tarball", consumer: "audit" },
+        fault: { kind: "no-shared-root", path: TARBALL, root: CONSUMER },
+      },
+    });
+  });
+
+  it("fails naming package.json when it cannot be read", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readPackageManifest = vi
+      .fn<InstallProofReadsPort["readPackageManifest"]>()
+      .mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/package/package.json", detail: "ENOENT" },
+      });
+    const request = proofRequest({ reads: readsPort({ readPackageManifest }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "read-file", file: "package.json" },
+        fault: { kind: "unconverted", text: "ENOENT" },
+      },
+    });
+  });
+
+  it("fails naming pnpm-workspace.yaml when it cannot be read", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readInstallSettings = vi
+      .fn<InstallProofReadsPort["readInstallSettings"]>()
+      .mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/package/pnpm-workspace.yaml", detail: "ENOENT" },
+      });
+    const request = proofRequest({ reads: readsPort({ readInstallSettings }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "read-file", file: "pnpm-workspace.yaml" },
+        fault: { kind: "unconverted", text: "ENOENT" },
+      },
+    });
+  });
+
+  it("fails naming the install settings file when it sets no release age", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readInstallSettings = vi
+      .fn<InstallProofReadsPort["readInstallSettings"]>()
+      .mockReturnValue({ outcome: "ok", value: "packages: []\n" });
+    const request = proofRequest({ reads: readsPort({ readInstallSettings }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "settings-in", file: "pnpm-workspace.yaml" },
+        fault: {
+          kind: "manifest-invalid",
+          fault: { kind: "release-age-unset", key: "minimumReleaseAge" },
+        },
+      },
+    });
+  });
+
+  it("fails naming the package manifest when it pins no package manager", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readPackageManifest = vi
+      .fn<InstallProofReadsPort["readPackageManifest"]>()
+      .mockReturnValue({ outcome: "ok", value: '{ "dependencies": {} }' });
+    const request = proofRequest({ reads: readsPort({ readPackageManifest }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "settings-in", file: "package.json" },
+        fault: {
+          kind: "manifest-invalid",
+          fault: { kind: "package-manager-unpinned", key: "packageManager" },
+        },
+      },
+    });
+  });
+
+  it("reads every dependency the package pins and names each in the pass line", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readPackageManifest = vi
+      .fn<InstallProofReadsPort["readPackageManifest"]>()
+      .mockReturnValue({ outcome: "ok", value: TWO_DEPENDENCY_MANIFEST });
+    const readInstalledManifest = vi
+      .fn<InstallProofReadsPort["readInstalledManifest"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "name": "zod", "version": "4.4.3" }' })
+      .mockReturnValue({ outcome: "ok", value: '{ "name": "yaml", "version": "2.9.0" }' });
+    const request = proofRequest({
+      reads: readsPort({ readPackageManifest, readInstalledManifest }),
+    });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({ outcome: "ok", value: null });
+    expect(readInstalledManifest.mock.calls).toEqual([
+      [{ path: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod/package.json" }],
+      [{ path: "/scratch/audit/node_modules/.pnpm/hone/node_modules/yaml/package.json" }],
+    ]);
+    expect(reportPass).toHaveBeenCalledWith({
+      kind: "resolves-dependencies",
+      consumer: "audit",
+      resolved: [
+        { name: "zod", version: "4.4.3" },
+        { name: "yaml", version: "2.9.0" },
+      ],
+    });
+  });
+
+  it("fails naming the second dependency when only it is outside its range", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readPackageManifest = vi
+      .fn<InstallProofReadsPort["readPackageManifest"]>()
+      .mockReturnValue({ outcome: "ok", value: TWO_DEPENDENCY_MANIFEST });
+    const readInstalledManifest = vi
+      .fn<InstallProofReadsPort["readInstalledManifest"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "name": "zod", "version": "4.4.3" }' })
+      .mockReturnValue({ outcome: "ok", value: '{ "name": "yaml", "version": "3.0.0" }' });
+    const request = proofRequest({
+      reads: readsPort({ readPackageManifest, readInstalledManifest }),
+    });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "resolve-dependencies", consumer: "audit" },
+        fault: {
+          kind: "dependency-outside-range",
+          name: "yaml",
+          version: "3.0.0",
+          folder: "/scratch/audit/node_modules/.pnpm/hone/node_modules/yaml",
+          range: "^2.8.0",
+        },
+      },
+    });
+  });
+
+  it("fails naming a dependency whose published range is no caret range", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readPackageManifest = vi
+      .fn<InstallProofReadsPort["readPackageManifest"]>()
+      .mockReturnValue({
+        outcome: "ok",
+        value:
+          '{ "packageManager": "pnpm@10.34.9", "dependencies": { "zod": "4.4" }, "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
+      });
+    const request = proofRequest({ reads: readsPort({ readPackageManifest }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "resolve-dependencies", consumer: "audit" },
+        fault: { kind: "range-not-caret", name: "zod", range: "^4.4" },
+      },
+    });
+  });
+
+  it("fails naming an installed dependency whose manifest names no version, and why", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readInstalledManifest = vi
+      .fn<InstallProofReadsPort["readInstalledManifest"]>()
+      .mockReturnValue({ outcome: "ok", value: '{ "name": "zod" }' });
+    const request = proofRequest({ reads: readsPort({ readInstalledManifest }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "resolve-dependencies", consumer: "audit" },
+        fault: {
+          kind: "dependency-manifest-invalid",
+          name: "zod",
+          folder: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod",
+          fault: { kind: "version-unnamed", key: "version" },
+        },
+      },
+    });
+  });
 });

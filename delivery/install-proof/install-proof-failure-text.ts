@@ -2,7 +2,7 @@ import type { Result } from "../../src/domain/result.ts";
 import { mapExecutionFailureToText } from "../../src/infrastructure/printed-report/execution-failure-text.ts";
 import {
   type FailureFieldsTable,
-  mapFailureToFields,
+  mapFailureToText,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
 import { mapPackageCommandFailureToText } from "../packaging/packaging-failure-text.ts";
 import type { ProofFailure, ProofFault, ProofPass, ProofStep } from "./install-proof-failure.ts";
@@ -13,6 +13,8 @@ import {
   type StepExpectation,
   type StepRun,
 } from "./install-proof-plan.ts";
+
+const SHIPS_NO_SOURCE = "installed package holds no TypeScript source to strip";
 
 const PASS_LINE = "install proof: pass";
 
@@ -28,10 +30,7 @@ const STEP_FIELDS: FailureFieldsTable<ProofStep, unknown> = {
   "locate-tarball": ({ failure }) => ["locate the packed tarball from", failure.consumer],
   "prepare-consumer": ({ failure }) => ["prepare the consumer", failure.repo],
   "install-tarball": ({ failure }) => ["pnpm install the packed tarball into", failure.consumer],
-  "ship-no-source": ({ failure }) => [
-    failure.consumer,
-    "installed package holds no TypeScript source to strip",
-  ],
+  "ship-no-source": ({ failure }) => [failure.consumer, SHIPS_NO_SOURCE],
   "run-from-install": ({ failure }) => [
     failure.consumer,
     "runs the package from where pnpm put it",
@@ -85,12 +84,10 @@ const NOT_EXITED_FIELDS: FailureFieldsTable<NotExitedCause, unknown> = {
 };
 
 const mapManifestFaultToText = (request: { readonly fault: ManifestFault }): string =>
-  mapFailureToFields({ table: MANIFEST_FAULT_FIELDS, wording: { failure: request.fault } }).join(
-    " ",
-  );
+  mapFailureToText({ table: MANIFEST_FAULT_FIELDS, wording: { failure: request.fault } });
 
 const mapCauseToText = (request: { readonly cause: NotExitedCause }): string =>
-  mapFailureToFields({ table: NOT_EXITED_FIELDS, wording: { failure: request.cause } }).join(" ");
+  mapFailureToText({ table: NOT_EXITED_FIELDS, wording: { failure: request.cause } });
 
 const mapExpectationToText = (request: { readonly expectation: StepExpectation }): string =>
   JSON.stringify(
@@ -164,12 +161,12 @@ const FAULT_FIELDS: FailureFieldsTable<ProofFault, unknown> = {
 };
 
 const mapStepToText = (request: { readonly step: ProofStep }): string =>
-  mapFailureToFields({ table: STEP_FIELDS, wording: { failure: request.step } }).join(" ");
+  mapFailureToText({ table: STEP_FIELDS, wording: { failure: request.step } });
 
 const FAILURE_FIELDS: FailureFieldsTable<ProofFailure, unknown> = {
   "step-failed": ({ failure }) => [
     `FAIL: ${mapStepToText(failure)}:`,
-    mapFailureToFields({ table: FAULT_FIELDS, wording: { failure: failure.fault } }).join(" "),
+    mapFailureToText({ table: FAULT_FIELDS, wording: { failure: failure.fault } }),
   ],
   "pack-failed": ({ failure }) => [mapPackageCommandFailureToText(failure)],
 };
@@ -183,10 +180,7 @@ const PASS_FIELDS: FailureFieldsTable<ProofPass, unknown> = {
     `ok: ${mapStepToText(failure)}`,
     "reads exactly as expected",
   ],
-  "ships-no-source": ({ failure }) => [
-    `ok: ${failure.consumer}`,
-    "installed package holds no TypeScript source to strip",
-  ],
+  "ships-no-source": ({ failure }) => [`ok: ${failure.consumer}`, SHIPS_NO_SOURCE],
   "runs-from": ({ failure }) => [
     `ok: ${failure.consumer}`,
     "runs the package from",
@@ -201,14 +195,14 @@ const PASS_FIELDS: FailureFieldsTable<ProofPass, unknown> = {
 };
 
 export const mapProofPassToText = (request: { readonly pass: ProofPass }): string =>
-  mapFailureToFields({ table: PASS_FIELDS, wording: { failure: request.pass } }).join(" ");
+  mapFailureToText({ table: PASS_FIELDS, wording: { failure: request.pass } });
 
 export const mapProofFailureToText = (request: {
   readonly outcome: Result<null, ProofFailure>;
 }): string =>
   request.outcome.outcome === "ok"
     ? PASS_LINE
-    : mapFailureToFields({
+    : mapFailureToText({
         table: FAILURE_FIELDS,
         wording: { failure: request.outcome.error },
-      }).join(" ");
+      });
