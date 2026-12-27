@@ -11,7 +11,10 @@ import {
   createDefaultPackageLocationPort,
   type PackageLocationPort,
 } from "../../../../node/modules/package-location-port.ts";
-import { loadReadTsconfig } from "../../../protocol/toolchain/typescript-compiler.ts";
+import {
+  loadReadTsconfig,
+  type ReadTsconfig,
+} from "../../../protocol/toolchain/typescript-compiler.ts";
 import { createRunTypedOxlint, NOTHING_TYPED, type RunTypedOxlint } from "./typed-oxlint.ts";
 
 export type LoadTypedOxlint = (request: {
@@ -55,8 +58,8 @@ export const createLoadTypedOxlint =
       : { outcome: "ok", value: createRunTypedOxlint({ readTsconfig: readTsconfig.value }) };
   };
 
-export const loadTypedOxlint = createLoadTypedOxlint({
-  packageLocation: ({ installRoot }) =>
+const defaultPorts = {
+  packageLocation: ({ installRoot }: { readonly installRoot: string }) =>
     createDefaultPackageLocationPort({
       installRoot,
       installForm: installFormOf({
@@ -64,4 +67,16 @@ export const loadTypedOxlint = createLoadTypedOxlint({
       }),
     }),
   modules: createDefaultModuleLoaderPort({}),
-});
+};
+
+export type LoadProjectionReader = (
+  installRoot: AbsolutePath,
+) => Promise<Result<ReadTsconfig, RunnerFailure>>;
+
+export const loadProjectionReader: LoadProjectionReader = (installRoot) =>
+  loadReadTsconfig({
+    location: defaultPorts.packageLocation({ installRoot }),
+    modules: defaultPorts.modules,
+  });
+
+export const loadTypedOxlint = createLoadTypedOxlint(defaultPorts);

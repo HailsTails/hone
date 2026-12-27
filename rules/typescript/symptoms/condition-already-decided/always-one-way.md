@@ -7,7 +7,7 @@ Needs Oxlint adopted through the projection, `oxlint-tsgolint` installed beside 
 - This is Oxlint's type-aware `no-unnecessary-condition`. It flags `if (user)`, `user?.name` and `user ?? guest` when `user` can't be `null` or `undefined`, and a comparison between two literals whose types already settle it.
 - A file whose config leaves either option off is reported as unmeasured, with the config and the option named. Without them TypeScript leaves `undefined` out of the type, and the check would call a needed guard pointless.
 - Turning on `noUncheckedIndexedAccess` adds `undefined` to the type of every `list[index]` and `record[key]`, so expect type errors to work through first.
-- Findings come only from `hone check`. Your own Oxlint can't leave out the files whose config lacks an option, so `hone.oxlint.json` doesn't turn the rule on.
+- Your editor and Oxlint use `hone.oxlint.json` to check files covered by a config with both options on. Run `hone project` again when that coverage changes.
 - It also flags a condition that can go both ways when a call, an `await` or a callback changed the value, because TypeScript keeps the type it had before. Examples are `signal.aborted` checked again after `await step()`, and `let found = false` set to `true` inside a `forEach`.
 - Allowed: a loop over a literal, `while (true)`. A constant that holds `true` or `false` is flagged, as in `while (FOREVER)` or a feature flag, `if (SHOW_PRICES)`.
 - Allowed: a guard on `list[0]` or `record[key]`, which may be missing.

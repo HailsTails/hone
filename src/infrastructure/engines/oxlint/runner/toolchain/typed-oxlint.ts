@@ -290,14 +290,15 @@ const createStrictObservation = (request: {
   };
 };
 
-type Tsconfigs = ReadonlyMap<RepoPath, CoveringTsconfig>;
+export type Tsconfigs = ReadonlyMap<RepoPath, CoveringTsconfig>;
 
-const readTsconfigs = (
-  request: TypedRequest & { readonly readTsconfig: ReadTsconfig },
-): Result<Tsconfigs, RunnerFailure> => {
-  const { repoRoot, readTsconfig, sources } = request;
+export const readTsconfigs = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly files: readonly RepoPath[];
+  readonly readTsconfig: ReadTsconfig;
+}): Result<Tsconfigs, RunnerFailure> => {
+  const { repoRoot, readTsconfig, files } = request;
   try {
-    const files = sources.map(({ file }) => file);
     return { outcome: "ok", value: mapFilesToTsconfigs({ repoRoot, readTsconfig, files }) };
   } catch (thrown) {
     return createToolFailure({
@@ -328,7 +329,11 @@ export const createRunTypedOxlint =
   (ports: { readonly readTsconfig: ReadTsconfig }): RunTypedOxlint =>
   (request) => {
     if (request.rules.length === 0 || request.sources.length === 0) return NOTHING_TYPED;
-    const read = readTsconfigs({ ...request, ...ports });
+    const read = readTsconfigs({
+      repoRoot: request.repoRoot,
+      files: request.sources.map(({ file }) => file),
+      ...ports,
+    });
     if (read.outcome === "failed") return read;
     const tsconfigs = read.value;
     const observed = runCoveredSources({ ...request, tsconfigs });

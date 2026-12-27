@@ -137,6 +137,7 @@ describe("createOxlintProjection", () => {
     assert(directory.outcome === "ok");
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -196,6 +197,7 @@ describe("createOxlintProjection", () => {
     assert(directory.outcome === "ok");
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -257,6 +259,7 @@ describe("createOxlintProjection", () => {
     assert(projectionFile.outcome === "ok");
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -314,6 +317,7 @@ describe("createOxlintProjection", () => {
     assert(unitTests.reach === "patterns");
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -359,6 +363,7 @@ describe("createOxlintProjection", () => {
     assert(directory.outcome === "ok");
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -400,6 +405,7 @@ describe("createOxlintProjection", () => {
     const { config, projectionFile } = paths;
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -427,7 +433,7 @@ describe("createOxlintProjection", () => {
     });
   });
 
-  it("leaves out a rule that needs strictness options, which Oxlint can't check a file for, even in a file whose findings are answered", () => {
+  it("keeps strict rules off for uncovered files and preserves their recorded answers", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const paths = {
@@ -439,6 +445,7 @@ describe("createOxlintProjection", () => {
     const { config, projectionFile, debt } = paths;
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -460,7 +467,18 @@ describe("createOxlintProjection", () => {
 
     expect(projection.config).toEqual({
       jsPlugins: [],
-      overrides: [{ files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/max-params": ["error"] } }],
+      options: { typeAware: true },
+      overrides: [
+        {
+          files: ["**/*.{ts,tsx,mts,cts}"],
+          rules: {
+            "eslint/max-params": ["error"],
+            "typescript/no-unnecessary-condition": ["error"],
+          },
+        },
+        { files: ["./src/**"], rules: { "typescript/no-unnecessary-condition": "off" } },
+        { files: ["./src/debt.ts"], rules: { "typescript/no-unnecessary-condition": "off" } },
+      ],
     });
   });
 
@@ -472,6 +490,7 @@ describe("createOxlintProjection", () => {
     const { config, projectionFile } = paths;
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -533,6 +552,7 @@ describe("createOxlintProjection", () => {
     const binding = { edition: firstEdition.value, conventions: ["generated"] } as const;
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
@@ -588,6 +608,7 @@ describe("createOxlintProjection", () => {
     const assigned = { kind: "typed", id: "typescript/no-unsafe-assignment", options: [] } as const;
 
     const projection = createOxlintProjection({
+      tsconfigs: new Map(),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",

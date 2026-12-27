@@ -6,10 +6,12 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
+import { mapCommittedToCurrency } from "../../../../../domain/runner/projection-currency.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
-import { createProjectionPlan } from "./project.ts";
+import type { Tsconfig } from "../../../protocol/toolchain/typescript-compiler.ts";
+import { createProjectionPlanner, createProjectionPlan } from "./project.ts";
 
 const UNCONFIGURED_REQUEST = {
   installRoot: absolutePathSchema.parse("/install"),
@@ -24,7 +26,62 @@ const UNCONFIGURED_REQUEST = {
 } satisfies Partial<Parameters<typeof createProjectionPlan>[0]>;
 
 describe("createProjectionPlan", () => {
-  it("writes only for configured roots when the repo has a package config and a former projection", () => {
+  it("turns a strict rule off only under the loose config and detects the option changing", async () => {
+    const paths = { config: ".oxlintrc.json", strict: "app/a.ts", loose: "lib/b.ts" };
+    assert(areRepoPaths(paths));
+    const { config, strict, loose } = paths;
+    const binding = bindCheck({
+      ruleSet: TOOL_IDENTITY.ownRuleSet,
+      engine: "oxlint",
+      address: "condition-already-decided#always-one-way",
+      anchor: { kind: "file" },
+      pieceRoot: "/installed/always-one-way",
+      settings: { rule: "typescript/no-unnecessary-condition" },
+      settingValues: {},
+      edition: FIRST_EDITION,
+    });
+    const request = {
+      ...UNCONFIGURED_REQUEST,
+      repoRoot: absolutePathSchema.parse("/repo"),
+      trackedPaths: [config, strict, loose],
+      files: [strict, loose],
+      testFiles: DEFAULT_TEST_FILES,
+      bindings: [binding],
+    };
+    const app = { files: new Set(["/repo/app/a.ts"]), references: [], optionsOff: [] };
+    const lib = { files: new Set(["/repo/lib/b.ts"]), references: [], optionsOff: [] };
+    const configs = new Map<string, Tsconfig>([
+      ["/repo/app/tsconfig.json", app],
+      ["/repo/lib/tsconfig.json", { ...lib, optionsOff: ["noUncheckedIndexedAccess"] }],
+    ]);
+    const updated = new Map(configs).set("/repo/lib/tsconfig.json", lib);
+    const before = createProjectionPlanner(() =>
+      Promise.resolve({ outcome: "ok", value: ({ path }) => configs.get(path) }),
+    );
+    const after = createProjectionPlanner(() =>
+      Promise.resolve({ outcome: "ok", value: ({ path }) => updated.get(path) }),
+    );
+
+    const original = await before(request);
+    const changed = await after(request);
+    assert(original.outcome === "ok");
+    assert(changed.outcome === "ok");
+    const [written] = original.value.entries;
+    const [projected] = changed.value.entries;
+    assert(written !== undefined);
+    assert(projected !== undefined);
+    const currency = mapCommittedToCurrency({ projected, committed: written.text });
+
+    expect(written.text).toBe(
+      '{\n  "options": {\n    "typeAware": true\n  },\n  "jsPlugins": [],\n  "overrides": [\n    {\n      "files": [\n        "**/*.{ts,tsx,mts,cts}"\n      ],\n      "rules": {\n        "typescript/no-unnecessary-condition": [\n          "error"\n        ]\n      }\n    },\n    {\n      "files": [\n        "./lib/**"\n      ],\n      "rules": {\n        "typescript/no-unnecessary-condition": "off"\n      }\n    }\n  ]\n}\n',
+    );
+    expect(projected.text).toBe(
+      '{\n  "options": {\n    "typeAware": true\n  },\n  "jsPlugins": [],\n  "overrides": [\n    {\n      "files": [\n        "**/*.{ts,tsx,mts,cts}"\n      ],\n      "rules": {\n        "typescript/no-unnecessary-condition": [\n          "error"\n        ]\n      }\n    }\n  ]\n}\n',
+    );
+    expect(currency).toBe("out-of-date");
+  });
+
+  it("writes only for configured roots when the repo has a package config and a former projection", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const packageFile = createRepoPath("packages/app/index.ts");
@@ -36,7 +93,7 @@ describe("createProjectionPlan", () => {
     const text =
       '{\n  "jsPlugins": [],\n  "overrides": [\n    {\n      "files": [\n        "**/*.{ts,tsx,mts,cts}"\n      ],\n      "rules": {}\n    }\n  ]\n}\n';
 
-    const planned = createProjectionPlan({
+    const planned = await createProjectionPlan({
       repoRoot: repoRoot.value,
       ...UNCONFIGURED_REQUEST,
       trackedPaths: [packageConfig.value, formerProjection.value, packageFile.value],
@@ -69,7 +126,7 @@ describe("createProjectionPlan", () => {
     });
   });
 
-  it("fails as the tool, writing nothing, when two Oxlint configs govern one folder", () => {
+  it("fails as the tool, writing nothing, when two Oxlint configs govern one folder", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const first = createRepoPath("packages/app/.oxlintrc.json");
@@ -77,7 +134,7 @@ describe("createProjectionPlan", () => {
     const second = createRepoPath("packages/app/oxlint.config.ts");
     assert(second.outcome === "ok");
 
-    const planned = createProjectionPlan({
+    const planned = await createProjectionPlan({
       repoRoot: repoRoot.value,
       ...UNCONFIGURED_REQUEST,
       trackedPaths: [first.value, second.value],
@@ -95,7 +152,7 @@ describe("createProjectionPlan", () => {
     });
   });
 
-  it("turns a typed check off in the files the run doesn't check and in generated files", () => {
+  it("turns a typed check off in the files the run doesn't check and in generated files", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = {
@@ -118,7 +175,7 @@ describe("createProjectionPlan", () => {
       edition: FIRST_EDITION,
     });
 
-    const planned = createProjectionPlan({
+    const planned = await createProjectionPlan({
       ...UNCONFIGURED_REQUEST,
       repoRoot: repoRoot.value,
       trackedPaths: [config, judged, generated, unchecked],
@@ -155,7 +212,7 @@ describe("createProjectionPlan", () => {
     });
   });
 
-  it("writes a scoped check's override from the run's test folders", () => {
+  it("writes a scoped check's override from the run's test folders", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const config = createRepoPath(".oxlintrc.json");
@@ -174,7 +231,7 @@ describe("createProjectionPlan", () => {
       '{\n  "jsPlugins": [],\n  "overrides": [\n    {\n      "files": [\n        "**/*.{ts,tsx,mts,cts}"\n      ],\n      "rules": {\n        "eslint/max-params": "off"\n      }\n    },\n    {\n      "files": [\n        "**/__tests__/**/*.{ts,tsx}",\n        "**/*.test.{ts,tsx}"\n      ],\n      "excludeFiles": [\n        "**/*.d.ts",\n        "**/*.d.mts",\n        "**/*.d.cts",\n        "**/node_modules/**",\n        "**/dist/**",\n        "**/build/**",\n        "**/coverage/**",\n        "**/.git/**",\n        "vendor/**"\n      ],\n      "rules": {\n        "eslint/max-params": [\n          "error",\n          {\n            "max": 2,\n            "countVoidThis": true\n          }\n        ]\n      }\n    }\n  ]\n}\n';
     const generated = { kind: "write", file: "hone.oxlint.json", text };
 
-    const planned = createProjectionPlan({
+    const planned = await createProjectionPlan({
       repoRoot: repoRoot.value,
       ...UNCONFIGURED_REQUEST,
       trackedPaths: [config.value],

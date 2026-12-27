@@ -589,7 +589,7 @@ describe("createOxlintRunner", () => {
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
       ],
     };
-    const plan = createProjectionPlan(request);
+    const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
@@ -639,7 +639,7 @@ describe("createOxlintRunner", () => {
         },
       ],
     };
-    const plan = createProjectionPlan(request);
+    const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
@@ -700,7 +700,7 @@ describe("createOxlintRunner", () => {
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
       ],
     };
-    const plan = createProjectionPlan(request);
+    const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
@@ -761,7 +761,7 @@ describe("createOxlintRunner", () => {
         },
       ],
     };
-    const plan = createProjectionPlan(request);
+    const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
@@ -820,7 +820,7 @@ describe("createOxlintRunner", () => {
       uncheckedPaths: [],
       bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
     };
-    const plan = createProjectionPlan(request);
+    const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
@@ -869,7 +869,7 @@ describe("createOxlintRunner", () => {
       trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
       bindings: [{ ...NAMING_BINDING, edition: FIRST_EDITION }],
     };
-    const plan = createProjectionPlan(request);
+    const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
@@ -1159,7 +1159,7 @@ describe("createOxlintRunner", () => {
           { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value, scope: "tests" as const },
         ],
       };
-      const plan = createProjectionPlan(request);
+      const plan = await createProjectionPlan(request);
       assert(plan.outcome === "ok");
       const [projection] = plan.value.entries;
       assert(projection !== undefined);
