@@ -24,12 +24,6 @@ const ESLINT = "eslint" as const;
 
 const TEAM_ROOT = "/repository/team-rules";
 
-const TM_1_DISCIPLINE_TEXT =
-  '{\n  "version": 1,\n  "id": "TM-1",\n  "clauses": [\n    {\n      "kind": "mechanical",\n      "id": "no-tmp-files",\n      "summary": "a mechanical clause",\n      "mechanisms": ["audit"],\n      "anchor": { "kind": "keyword", "keyword": "class" },\n      "cases": {\n        "flag": [{ "name": "flagged", "fileName": "src/a.ts", "source": "class A {}\\n", "expectedLines": [1] }],\n        "allow": [{ "name": "allowed", "fileName": "src/b.ts", "source": "const b = 1;\\n", "expectedLines": [] }]\n      }\n    }\n  ]\n}\n';
-
-const TM_1_PIECE_TEXT =
-  '{\n  "version": 1,\n  "discipline": "TM-1",\n  "mechanism": "audit",\n  "clauses": [{ "clause": "no-tmp-files", "settings": { "module": "no-tmp-files.ts" } }]\n}\n';
-
 const INSTALL_ROOT = "/install";
 
 const mechanicalDiscipline = (request: {
@@ -61,9 +55,9 @@ describe("createRuleSetFiles discipline", () => {
     assert(teamRoot.outcome === "ok");
     const tm1 = createDisciplineId("TM-1");
     assert(tm1.outcome === "ok");
-    const readText = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: TM_1_DISCIPLINE_TEXT });
+    const text =
+      '{"version":1,"id":"TM-1","clauses":[{"kind":"mechanical","id":"no-tmp-files","summary":"Uses no temporary files","mechanisms":["audit"],"anchor":{"kind":"keyword","keyword":"class"},"cases":{"flag":[{"name":"flagged","fileName":"src/a.ts","source":"class A {}","expectedLines":[1]}],"allow":[{"name":"allowed","fileName":"src/b.ts","source":"const b = 1;","expectedLines":[]}]}}]}';
+    const readText = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text });
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const ruleSetFiles = createRuleSetFiles({
       fileText: { read: readText, exists: fileExists, write: vi.fn<FileTextPort["write"]>() },
@@ -76,12 +70,42 @@ describe("createRuleSetFiles discipline", () => {
       discipline: tm1.value,
     });
 
-    expect({ held, asked: fileExists.mock.calls, read: readText.mock.calls }).toMatchObject({
+    expect({ held, asked: fileExists.mock.calls, read: readText.mock.calls }).toEqual({
       held: {
         outcome: "ok",
         value: {
           held: "present",
-          file: { id: "TM-1", clauses: [{ id: "no-tmp-files", kind: "mechanical" }] },
+          file: {
+            version: 1,
+            id: "TM-1",
+            clauses: [
+              {
+                kind: "mechanical",
+                id: "no-tmp-files",
+                mechanisms: ["walker"],
+                anchor: { kind: "keyword", keyword: "class" },
+                exceptions: "allowed",
+                cases: {
+                  flag: [
+                    {
+                      name: "flagged",
+                      fileName: "src/a.ts",
+                      source: "class A {}",
+                      expectedLines: [1],
+                    },
+                  ],
+                  allow: [
+                    {
+                      name: "allowed",
+                      fileName: "src/b.ts",
+                      source: "const b = 1;",
+                      expectedLines: [],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
         },
       },
       asked: [[{ path: "/repository/team-rules/rules/TM-1/discipline.json" }]],
@@ -123,9 +147,9 @@ describe("createRuleSetFiles piece", () => {
     assert(installRoot.outcome === "ok");
     const teamRoot = POSIX_PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
-    const readText = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: TM_1_PIECE_TEXT });
+    const text =
+      '{"version":1,"discipline":"TM-1","mechanism":"audit","clauses":[{"clause":"no-tmp-files","settings":{"module":"no-tmp-files.ts"}}]}';
+    const readText = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text });
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const ruleSetFiles = createRuleSetFiles({
       fileText: { read: readText, exists: fileExists, write: vi.fn<FileTextPort["write"]>() },
@@ -139,12 +163,25 @@ describe("createRuleSetFiles piece", () => {
       mechanism: AUDIT,
     });
 
-    expect({ held, asked: fileExists.mock.calls, read: readText.mock.calls }).toMatchObject({
+    expect({ held, asked: fileExists.mock.calls, read: readText.mock.calls }).toEqual({
       held: {
         outcome: "ok",
         value: {
           held: "present",
-          file: { discipline: "TM-1", mechanism: "walker", clauses: [{ clause: "no-tmp-files" }] },
+          file: {
+            version: 1,
+            discipline: "TM-1",
+            mechanism: "walker",
+            clauses: [
+              {
+                clause: "no-tmp-files",
+                settings: { module: "no-tmp-files.ts" },
+                clauseSettings: {},
+                editions: { declared: ["1"], default: "1", latest: "1" },
+                pieceRoot: "/repository/team-rules/mechanisms/audit/TM-1",
+              },
+            ],
+          },
         },
       },
       asked: [[{ path: "/repository/team-rules/mechanisms/audit/TM-1/piece.json" }]],
