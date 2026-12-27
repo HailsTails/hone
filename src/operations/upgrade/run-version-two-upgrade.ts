@@ -6,8 +6,8 @@ import {
   type LayersListUpgrade,
   runLayersListUpgrade,
 } from "../../application/upgrade/settings-format/layers-list-upgrade.ts";
-import type { UpgradeReadFailure } from "../../domain/report/upgrade/upgrade-read-failure.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { VersionTwoReadFailure } from "../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";

@@ -59,6 +59,7 @@ import {
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { mapRemovedFixtureToLine } from "../infrastructure/printed-report/settings/fixture-lines.ts";
+import { readVersionOneRepoRoot } from "../infrastructure/upgrade/version-one-settings/version-one-repo-root.ts";
 import {
   projectAfterPrunedDebt,
   projectAfterRecordedDebt,
