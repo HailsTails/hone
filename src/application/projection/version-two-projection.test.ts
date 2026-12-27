@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -16,6 +17,7 @@ import type { ProjectedFile } from "../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { NamedSettingsReading } from "../run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../run/version-two-run.ts";
 import { createVersionTwoProjection } from "./version-two-projection.ts";
 
@@ -106,9 +108,13 @@ const createStubStages = (request: {
   readonly written: RepoPath;
   readonly overrides: Partial<VersionTwoStages>;
 }): VersionTwoStages => ({
-  catalogue: vi
-    .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
+  catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      tool: createToolRuleSetInEffect({ tool: REPORT_CATALOGUE }),
+      createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+    },
+  }),
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),

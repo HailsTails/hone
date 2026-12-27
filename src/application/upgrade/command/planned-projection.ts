@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
 import type {
   RecordsAtBase,
@@ -15,7 +14,6 @@ import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.t
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandRequest } from "../../ports/command-request.ts";
 import type { NamedEnginePort } from "../../ports/engine/engine-port.ts";
-import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import { moduleExtensionOf } from "../../ports/host/module-extension.ts";
 import type { RecordsContent, RecordsReader } from "../../ports/records/records-reader.ts";
 import type { CheckPieceSourceOf, SettingsSourcesOf } from "../../ports/settings-sources.ts";
@@ -32,13 +30,12 @@ import {
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
-import { readToolCatalogue } from "../../run/tool-catalogue.ts";
+import { readToolRuleContent, type ToolRuleContent } from "../../run/tool-catalogue.ts";
 import type { PlannedProjection, ProjectionFilesOf } from "../proof/upgrade-plan.ts";
 
 const BASE_NOT_GIVEN: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
 export type PlannedProjectionPorts = {
-  readonly directory: DirectoryPort;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly boundCatalogueOf: BoundCatalogueOf;
   readonly settingsFormat: SettingsFileFormat;
@@ -61,24 +58,22 @@ const refusedBy = (request: {
   error: { kind: "projection-failed", failure: request.failure },
 });
 
-const settingsReadingOf = (
+const readPlannedSettings = (
   request: Context & {
     readonly settings: VersionTwoSettingsFile;
-    readonly catalogue: SymptomCatalogue;
+    readonly ruleContent: ToolRuleContent;
   },
 ): Result<NamedSettingsReading, ProjectionFailure> => {
-  const { command, repoRoot, installRoot, settings, catalogue } = request;
+  const { command, repoRoot, installRoot, settings, ruleContent } = request;
   const at = {
     fileText: command.fileText,
-    directory: request.directory,
     path: command.path,
     repoRoot,
     installRoot,
     moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
-    toolRecordKinds: catalogue.recordKinds,
   };
   const read = readNamedSettingsFile({
-    catalogue,
+    ruleContent,
     sources: request.settingsSourcesOf(at),
     readPiece: request.checkPieceSourceOf(at),
     file: settings,
@@ -142,16 +137,16 @@ export const createPlannedProjection =
   (context: Context): ProjectionFilesOf =>
   async ({ settings, documents }) => {
     const { command, repoRoot, installRoot } = context;
-    const catalogue = readToolCatalogue({
+    const ruleContent = readToolRuleContent({
       fileText: command.fileText,
       path: command.path,
       installRoot,
       boundCatalogueOf: context.boundCatalogueOf,
     });
-    if (catalogue.outcome === "failed") {
-      return refusedBy({ failure: catalogue.error });
+    if (ruleContent.outcome === "failed") {
+      return refusedBy({ failure: ruleContent.error });
     }
-    const planned = settingsReadingOf({ ...context, settings, catalogue: catalogue.value });
+    const planned = readPlannedSettings({ ...context, settings, ruleContent: ruleContent.value });
     if (planned.outcome === "failed") {
       return planned;
     }

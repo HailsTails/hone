@@ -2,8 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../../application/run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../../domain/language-layer/rule-sets-in-effect.ts";
 import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
@@ -89,15 +91,20 @@ const createEmptyLedgerStages = (request: {
   catalogue: () => ({
     outcome: "ok",
     value: {
-      principles: [],
-      rules: [],
-      cases: [],
-      recipes: [],
-      recordKinds: [],
-      symptoms: [],
-      reviewOnlyChecks: [],
-      checks: [],
-      namedBans: [],
+      tool: createToolRuleSetInEffect({
+        tool: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [],
+          symptoms: [],
+          reviewOnlyChecks: [],
+          checks: [],
+          namedBans: [],
+        },
+      }),
+      createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
     },
   }),
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({

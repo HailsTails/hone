@@ -859,11 +859,9 @@ describe("createToolPorts", () => {
     });
   });
 
-  it("reads version 1's names beside a team's catalogue its settings sources read", () => {
+  it("reads version 1's names beside a team's catalogue it reads", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
     const ruleSetRoot = createAbsoluteRoot("/repo/team-rules");
     assert(ruleSetRoot.outcome === "ok");
     const team = createRuleSetName("team");
@@ -871,26 +869,25 @@ describe("createToolPorts", () => {
     assert(areRepoPaths(TOOL_PATHS));
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const node = createNodePorts(TOOL_PATHS);
-    const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
+    const ports = createToolPorts({
+      ...createNodePorts(TOOL_PATHS),
+      settingsFile: settingsFile.value,
+    });
 
-    const catalogue = ports
-      .settingsSourcesOf({
-        fileText: {
-          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
-          write: vi.fn<FileTextPort["write"]>(),
-        },
-        directory: node.directory,
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-        repoRoot: repoRoot.value,
-        installRoot: installRoot.value,
-        moduleExtension: ".ts",
-        toolRecordKinds: [],
-      })
-      .catalogue({ ruleSetRoot: ruleSetRoot.value, ruleSet: { name: team.value } });
+    const catalogue = ports.boundCatalogueOf({
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      ruleSetRoot: ruleSetRoot.value,
+      ruleSet: { name: team.value },
+      installRoot: installRoot.value,
+      inheritedRecordKinds: [],
+    });
 
     expect(catalogue).toEqual({
       outcome: "failed",

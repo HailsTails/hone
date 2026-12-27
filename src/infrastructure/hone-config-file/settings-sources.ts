@@ -1,5 +1,3 @@
-import type { ReadCatalogueAdditions } from "../../application/ports/catalogue-additions.ts";
-import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { ModuleExtension } from "../../application/ports/host/module-extension.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
@@ -8,30 +6,23 @@ import type {
   SettingsDocument,
   SettingsFileText,
   SettingsSources,
-  SettingsSourcesOf,
 } from "../../application/ports/settings-sources.ts";
 import type { FileReadFailure } from "../../domain/content-files/content-file-failure.ts";
-import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import type { SettingsFileFailure } from "../../domain/settings/settings-file-failure.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { mapTextToJson } from "../content-files/parsed-json.ts";
-import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
 import { createRunnerModuleSegments } from "../node/modules/install-layout.ts";
 import { mapRuleSetToRoot } from "./rule-set-root.ts";
 
 type SourcesOptions = {
   readonly fileText: FileTextPort;
-  readonly directory: DirectoryPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
-  readonly toolRecordKinds: readonly RecordKind[];
-  readonly readAdditions: ReadCatalogueAdditions;
 };
 
 type SettingsFileReadFailure = SettingsFileFailure | FileReadFailure;
@@ -79,31 +70,10 @@ export const createSettingsSources = (options: SourcesOptions): SettingsSources 
       installRoot: options.installRoot,
       path: options.path,
     }),
-  catalogue: (request) =>
-    readBoundCatalogue({
-      fileText: options.fileText,
-      directory: options.directory,
-      path: options.path,
-      ruleSetRoot: request.ruleSetRoot,
-      ruleSet: request.ruleSet,
-      installRoot: options.installRoot,
-      inheritedRecordKinds:
-        createRuleSetFacts({ ruleSet: request.ruleSet }).sharedRecordKinds === "receives"
-          ? options.toolRecordKinds
-          : [],
-      readAdditions: options.readAdditions,
-    }),
 });
 
-export const createSettingsSourcesFactory =
-  (bound: Pick<SourcesOptions, "readAdditions">): SettingsSourcesOf =>
-  (request) =>
-    createSettingsSources({ ...request, ...bound });
-
 export const createCheckPieceSource =
-  (
-    options: Omit<SourcesOptions, "directory" | "repoRoot" | "toolRecordKinds" | "readAdditions">,
-  ): CheckPieceSource =>
+  (options: Omit<SourcesOptions, "repoRoot">): CheckPieceSource =>
   (request) => {
     const runnerPath = options.path.join({
       segments: createRunnerModuleSegments({
