@@ -58,14 +58,26 @@ describe("vendoredWireSchema", () => {
 });
 
 describe("vendoredSinceBaseWireSchema", () => {
-  it("refuses an entry that does not say the version at the base", () => {
-    const wire = [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }];
-
+  it.each([
+    { name: "no entries", wire: [], path: [], refusal: { kind: "list-too-short", minimum: 1 } },
+    {
+      name: "an entry that does not say the version at the base",
+      wire: [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }],
+      path: [0, "versionAtBase"],
+      refusal: { kind: "missing" },
+    },
+    {
+      name: "an entry whose version at the base is empty",
+      wire: [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0", versionAtBase: "" }],
+      path: [0, "versionAtBase"],
+      refusal: { kind: "text-too-short", minimum: 1 },
+    },
+  ])("refuses $name", ({ wire, path, refusal }) => {
     const read = readDocumentFields({ schema: vendoredSinceBaseWireSchema, document: wire });
 
     expect(read).toEqual({
       outcome: "failed",
-      error: [{ kind: "field-refused", path: [0, "versionAtBase"], refusal: { kind: "missing" } }],
+      error: [{ kind: "field-refused", path, refusal }],
     });
   });
 });
