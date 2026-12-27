@@ -15,12 +15,14 @@ import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { joinSnippetLines } from "./source-snippet.ts";
 import type { PieceHit, PreparedWalkerCheck, WalkerPiece } from "./walker-piece.ts";
 
+type ConfinedMembers = "all" | readonly string[] | { readonly except: readonly string[] };
+
 type Party =
   | { readonly kind: "global"; readonly name: string }
   | {
       readonly kind: "member";
       readonly receiver: "process" | "console";
-      readonly members: "all" | readonly string[];
+      readonly members: ConfinedMembers;
     }
   | { readonly kind: "call"; readonly receiver: string; readonly members: readonly string[] }
   | { readonly kind: "global-call"; readonly names: readonly string[] };
@@ -72,13 +74,15 @@ const readGlobal = (
 export const mapMemberToConfinement = (request: {
   readonly receiver: string;
   readonly name: string | undefined;
-  readonly party: { readonly receiver: string; readonly members: "all" | readonly string[] };
+  readonly party: { readonly receiver: string; readonly members: ConfinedMembers };
 }): "confined" | "free" => {
   const { receiver, name, party } = request;
+  const { members } = party;
   if (receiver !== party.receiver) return "free";
-  return party.members === "all" || (name !== undefined && party.members.includes(name))
-    ? "confined"
-    : "free";
+  if (members === "all") return "confined";
+  if ("except" in members)
+    return name !== undefined && members.except.includes(name) ? "free" : "confined";
+  return name !== undefined && members.includes(name) ? "confined" : "free";
 };
 
 const readMemberUse = (

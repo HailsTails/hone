@@ -737,3 +737,113 @@ describe("browser dialog calls by edition", () => {
     expect(observed.value.hits).toEqual([]);
   });
 });
+
+describe("process members by edition", () => {
+  it("keeps process members other than env, argv, exit and on outside edition two", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const bindings = [{ ...BINDING, edition: secondEdition.value }];
+    assert(parsed.outcome === "ok");
+
+    const prepared = check.createPreparedCheck({
+      bindings: bindings,
+      repository: {
+        files: [SOURCE_FILE],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const observed = observeWalkerFile({
+      file: {
+        file: SOURCE_FILE,
+        readText: () => ({ outcome: "ok", value: "process.cwd();\nprocess.platform;" }),
+      },
+      pieces: [
+        {
+          modulePath:
+            "/install/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
+          bindings: bindings,
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+    assert(observed.outcome === "ok");
+
+    expect(observed.value.hits).toEqual([]);
+  });
+
+  it("reports every process member once in edition three", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const bindings = [{ ...BINDING, edition: thirdEdition.value }];
+    assert(parsed.outcome === "ok");
+
+    const prepared = check.createPreparedCheck({
+      bindings: bindings,
+      repository: {
+        files: [SOURCE_FILE],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const observed = observeWalkerFile({
+      file: {
+        file: SOURCE_FILE,
+        readText: () => ({
+          outcome: "ok",
+          value: "process.cwd();\nprocess.env.MODE;\nprocess[key];",
+        }),
+      },
+      pieces: [
+        {
+          modulePath:
+            "/install/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
+          bindings: bindings,
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+    assert(observed.outcome === "ok");
+
+    expect(observed.value.hits).toEqual([
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 1, column: 0 },
+        snippet: "process.cwd",
+      },
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 2, column: 0 },
+        snippet: "process.env",
+      },
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 3, column: 0 },
+        snippet: "process[key]",
+      },
+    ]);
+  });
+});

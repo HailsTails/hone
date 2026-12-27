@@ -144,7 +144,7 @@
       "edition": "4"
     },
     "process-global-used-in-place#direct-global-use": {
-      "edition": "2"
+      "edition": "3"
     },
     "rebinding#test-body": {
       "edition": "2"

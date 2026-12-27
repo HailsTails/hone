@@ -1,4 +1,4 @@
-import { assert, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -8,7 +8,11 @@ import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { check } from "../../process-global-used-in-place/direct-global-use/process-global-used-in-place.ts";
 import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { createConfinedGlobalCallCheck, mapOutsideImportToBindings } from "./confinement.ts";
+import {
+  createConfinedGlobalCallCheck,
+  mapMemberToConfinement,
+  mapOutsideImportToBindings,
+} from "./confinement.ts";
 import { textsDisk } from "./walker-disk.ts";
 
 it("reports dialogs only to edition two and passes ordinary globals to both bindings", async () => {
@@ -124,4 +128,20 @@ it("holds a confined party even at a wrapping boundary", () => {
 
   expect(confined).toEqual([binding]);
   expect(ordinary).toEqual([]);
+});
+
+describe("mapMemberToConfinement over every member but a named few", () => {
+  it.each([
+    { receiver: "process", name: "cwd", confinement: "confined" },
+    { receiver: "process", name: undefined, confinement: "confined" },
+    { receiver: "process", name: "env", confinement: "free" },
+    { receiver: "process", name: "argv", confinement: "free" },
+    { receiver: "console", name: "cwd", confinement: "free" },
+  ])("gives $confinement for $receiver.$name", ({ receiver, name, confinement }) => {
+    const party = { receiver: "process", members: { except: ["env", "argv"] } };
+
+    const confined = mapMemberToConfinement({ receiver, name, party });
+
+    expect(confined).toBe(confinement);
+  });
 });
