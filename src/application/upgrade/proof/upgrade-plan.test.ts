@@ -658,9 +658,13 @@ describe("createUpgradePlan", () => {
     assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
     assert(imports.outcome === "ok");
-    const repoPaths = PLAN_FILES;
+    const repoPaths = {
+      ...PLAN_FILES,
+      debtFile: "hone-records/debt/loop-keyword.json",
+      locationFile: "hone-records/authorised-locations/loop-keyword.json",
+    };
     assert(areRepoPaths(repoPaths));
-    const { srcA, ...destinations } = repoPaths;
+    const { srcA, debtFile, locationFile, ...destinations } = repoPaths;
     const fixtures = createSettingsFixtures({
       loops: loops.value,
       testBody: testBody.value,
@@ -669,21 +673,19 @@ describe("createUpgradePlan", () => {
       file: srcA,
     });
     const location = createKeptLocation({ loops: loops.value, file: srcA });
-    const entry = {
-      kind: "authorised-location",
-      clause: "CD-15#loops",
-      file: "src/a.ts",
-      reason: "kept",
-    };
+    const entry = { kind: "authorised-location", clause: "CD-15#loops" };
     const recordsFormat = {
       mapUpgradedToWritten: vi
         .fn<RecordsFormat["mapUpgradedToWritten"]>()
-        .mockReturnValueOnce({ file: srcA, document: "the debt document" })
-        .mockReturnValueOnce({ file: srcA, document: "the location document" }),
-      mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue(RECORDS_TEXT),
+        .mockReturnValueOnce({ file: debtFile, document: "the debt document" })
+        .mockReturnValueOnce({ file: locationFile, document: "the location document" }),
+      mapDocumentToText: vi
+        .fn<RecordsFormat["mapDocumentToText"]>()
+        .mockReturnValueOnce("the debt text")
+        .mockReturnValueOnce("the location text"),
     };
 
-    await createUpgradePlan(
+    const plan = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
         ...destinations,
@@ -699,13 +701,13 @@ describe("createUpgradePlan", () => {
         ],
       }),
     );
-    const formatted = recordsFormat.mapUpgradedToWritten.mock.calls.length;
-    const texted = recordsFormat.mapDocumentToText.mock.calls;
+    assert(plan.outcome === "ok");
+    const [, ...recordFiles] = plan.value.files;
 
-    expect({ formatted, texted }).toEqual({
-      formatted: 2,
-      texted: [[{ document: "the debt document" }], [{ document: "the location document" }]],
-    });
+    expect(recordFiles).toEqual([
+      { file: "hone-records/debt/loop-keyword.json", text: "the debt text" },
+      { file: "hone-records/authorised-locations/loop-keyword.json", text: "the location text" },
+    ]);
   });
 
   it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {

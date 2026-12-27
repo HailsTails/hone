@@ -373,6 +373,7 @@ describe("createPlannedProjection", () => {
     const paths = {
       settingsFile: "hone.config.json",
       recordsFile: "hone-records/debt/loop-keyword.json",
+      locationFile: "hone-records/authorised-locations/loop-keyword.json",
       source: "src/a.ts",
     };
     assert(areRepoPaths(paths));
@@ -381,10 +382,11 @@ describe("createPlannedProjection", () => {
       version: 2,
       records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: paths.source }],
     } as const;
-    const written = { file: paths.recordsFile, document: "the records format's document" };
+    const location = { ...planned, file: paths.locationFile };
     const mapUpgradedToWritten = vi
       .fn<RecordsFormat["mapUpgradedToWritten"]>()
-      .mockReturnValue(written);
+      .mockReturnValueOnce({ file: paths.recordsFile, document: "the debt document" })
+      .mockReturnValueOnce({ file: paths.locationFile, document: "the location document" });
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "failed", error: [] });
@@ -404,14 +406,20 @@ describe("createPlannedProjection", () => {
       namedEngine: { load: vi.fn() },
     });
 
-    await plan({ settings: SETTINGS, documents: [planned] });
+    await plan({ settings: SETTINGS, documents: [planned, location] });
     const [requestCall] = recordsReadingOf.mock.calls;
     assert.isDefined(requestCall);
     const [request] = requestCall;
 
     expect({ formatted: mapUpgradedToWritten.mock.calls, read: request.documents }).toEqual({
-      formatted: [[{ document: planned }]],
-      read: [written],
+      formatted: [[{ document: planned }], [{ document: location }]],
+      read: [
+        { file: "hone-records/debt/loop-keyword.json", document: "the debt document" },
+        {
+          file: "hone-records/authorised-locations/loop-keyword.json",
+          document: "the location document",
+        },
+      ],
     });
   });
 });

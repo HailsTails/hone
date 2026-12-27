@@ -84,7 +84,7 @@ const readPlannedSettings = (
     : read;
 };
 
-const recordsReadingFor = (request: {
+const readPlannedRecords = (request: {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly recordsFormat: RecordsFormat;
   readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
@@ -154,7 +154,7 @@ export const createPlannedProjection =
     if (checks.outcome === "failed") {
       return refusedBy({ failure: { context: "catalogue", failure: checks.error } });
     }
-    const records = recordsReadingFor({
+    const records = readPlannedRecords({
       recordsReader: context.recordsReader,
       recordsFormat: context.recordsFormat,
       documents,
