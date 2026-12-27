@@ -1,11 +1,10 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { FileCasing, IdentifierKind } from "../settings/casing.ts";
+import type { FileCasing, IdentifierCasingChoices } from "../settings/casing.ts";
 import { mapEditionToReach } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
+import { createNamingPatterns, type NamingPatterns } from "./naming-patterns.ts";
 import { createRuleSetFacts } from "./rule-set-facts.ts";
 import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./rule-set-identity-types.ts";
-
-type NamingPatterns = Readonly<Record<IdentifierKind, string>>;
 
 export type NamingOptions = {
   readonly kind: "naming-convention";
@@ -55,6 +54,18 @@ export type HoneCheckOptions =
       readonly coverage: "skips-and-fixmes" | "including-conditional-and-todo";
     };
 
+export const createNamingOptions = (choices: IdentifierCasingChoices): NamingOptions => ({
+  kind: "naming-convention",
+  exceptions: [
+    "quoted-members",
+    "underscore-prefixed-unused",
+    "destructuring",
+    "imports",
+    "overrides",
+  ],
+  patterns: createNamingPatterns(choices),
+});
+
 const fixedOptions: Readonly<Partial<Record<CheckAddressText, HoneCheckOptions>>> = {
   "positional-parameters#parameter-count": {
     kind: "parameter-count",
@@ -70,40 +81,7 @@ const fixedOptions: Readonly<Partial<Record<CheckAddressText, HoneCheckOptions>>
     kind: "non-null-assertions",
     rejects: ["asserted-value", "asserted-assignment"],
   },
-  "name-off-its-casing#naming-convention": {
-    kind: "naming-convention",
-    exceptions: [
-      "quoted-members",
-      "underscore-prefixed-unused",
-      "destructuring",
-      "imports",
-      "overrides",
-    ],
-    patterns: {
-      constant:
-        "^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*|[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))$",
-      variable:
-        "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))?[_$]*$",
-      function:
-        "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))?[_$]*$",
-      globalFunction:
-        "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*)|[A-Z][A-Z0-9]*)?[_$]*$",
-      parameter:
-        "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))?[_$]*$",
-      type: "^[_$]*(?:[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))?[_$]*$",
-      enumMember: "^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)$",
-      classMember: "^[_$]*(?:[a-z0-9][A-Za-z0-9]*)?[_$]*$",
-      staticMember: "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)?[_$]*$",
-      objectProperty: "^(?:[a-z0-9][A-Za-z0-9]*)$",
-      objectMethod: "^[_$]*(?:[a-z0-9][A-Za-z0-9]*)?[_$]*$",
-      typeProperty: "^(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))$",
-      typeMethod: "^[_$]*(?:[a-z0-9][A-Za-z0-9]*)?[_$]*$",
-      defaultImport:
-        "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*)|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)?[_$]*$",
-      namespaceImport:
-        "^[_$]*(?:[a-z0-9][A-Za-z0-9]*|[A-Z](?:[A-Za-z0-9]*[a-z][A-Za-z0-9]*|[0-9]*))?[_$]*$",
-    },
-  },
+  "name-off-its-casing#naming-convention": createNamingOptions({}),
 };
 
 export type CheckOptionBinding =

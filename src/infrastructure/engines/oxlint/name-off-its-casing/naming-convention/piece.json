@@ -4,7 +4,7 @@
     "kind": "keyword",
     "keyword": "identifier"
   },
-  "conventions": ["generated"],
+  "conventions": ["generated", "casing"],
   "settings": {
     "rule": "naming-convention",
     "module": "naming-plugin.ts",

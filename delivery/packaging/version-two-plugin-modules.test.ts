@@ -169,7 +169,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       pieceRoot: "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention",
       settings: NAMING_CONVENTION_SETTINGS,
       anchor: { kind: "keyword", keyword: "identifier" },
-      conventions: ["generated"],
+      conventions: ["generated", "casing"],
       editions: { declared: ["1", "2", "3"], default: "1", latest: "3" },
       implementation: { symptom: "name-off-its-casing", check: "naming-convention" },
       reported: { findingSpecificsFrom: { "flagged-name": "2" } },

@@ -1,4 +1,4 @@
 {
   "findingSpecifics": ["flagged-name"],
-  "settingsTracedTo": "Hone's own casing option lists: **nothing**; casing is the adopter's own lint."
+  "settingsTracedTo": "`casing`, folder by folder: the adopter's convention. Where its `identifiers` are not declared, Hone's defaults."
 }

@@ -8,9 +8,11 @@ describe("mapConventionReadersToSettingsOutcome", () => {
   it("notes each declared convention no check reads, leaving out the test files and the fixture folders, which the run reads", () => {
     const declared = ["generated", "layers", "testFiles", "fixtures", "casing"] as const;
 
+    const casing = [{ folders: ["."], files: ["camelCase"] }] as const;
+
     const notes = mapConventionReadersToSettingsOutcome({
-      reading: { conventions: DEFAULT_CONVENTIONS, declared },
-      readers: [],
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared },
+      readers: [{ address: "loop-keyword#loops", conventions: [] }],
     });
 
     expect(notes).toEqual({
@@ -40,6 +42,48 @@ describe("mapConventionReadersToSettingsOutcome", () => {
         declared: ["layers"],
       },
       readers,
+    });
+
+    expect(notes).toEqual({ outcome: "ok", value: [] });
+  });
+
+  it.each([
+    {
+      name: "identifiers",
+      address: "name-off-its-casing#filename-case",
+      notes: [{ kind: "casing-not-read", reach: "identifiers" }],
+    },
+    {
+      name: "file names",
+      address: "name-off-its-casing#naming-convention",
+      notes: [{ kind: "casing-not-read", reach: "files" }],
+    },
+  ] as const)("notes once the casing of $name when only $address reads casing", (row) => {
+    const casing = [
+      { folders: ["."], identifiers: { type: ["PascalCase"] } },
+      { folders: ["."], files: ["camelCase"], identifiers: { type: ["PascalCase"] } },
+      { folders: ["."], files: ["camelCase"] },
+    ] as const;
+
+    const notes = mapConventionReadersToSettingsOutcome({
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
+      readers: [{ address: row.address, conventions: ["generated", "casing"] }],
+    });
+
+    expect(notes).toEqual({ outcome: "ok", value: row.notes });
+  });
+
+  it("notes no casing when each part chosen has a check that reads it", () => {
+    const casing = [
+      { folders: ["."], files: ["camelCase"], identifiers: { type: ["PascalCase"] } },
+    ] as const;
+
+    const notes = mapConventionReadersToSettingsOutcome({
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
+      readers: [
+        { address: "name-off-its-casing#filename-case", conventions: ["casing"] },
+        { address: "name-off-its-casing#naming-convention", conventions: ["casing"] },
+      ],
     });
 
     expect(notes).toEqual({ outcome: "ok", value: [] });

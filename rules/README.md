@@ -272,7 +272,6 @@ A default that quietly narrows a rule, which no codebase chose, still fails.
 | Strictness edition 1 flags a flag's presence | requires the recipe's layout, not strictness | a recipe, not a rule. "The older strictness check is probably just a flaw." |
 | `.todo` not flagged | a test that does not run passes | a miss. "Todo not flagged is probably just a false negative." |
 | Accepted helper names | The subprocess-environment check passes a git spawn when its `env:` option mentions one of three hard-coded identifiers: `hermeticGitEnvironment`, `withoutInheritedGitBindings` or `environment`. It matches the name, not what the value holds, so any variable called `environment` passes. | nothing; a margin of the check (it misses by name) |
-| Casing fixed inside Hone | Today file names must be kebab-case or PascalCase, both allowed everywhere, hard-coded. Identifier casing is a fixed option list in Hone's own piece, built on typescript-eslint's naming-convention. The adopter declares neither. | nothing. "Casing should be config from adopter to declare for consistency but requires the folder nuance settings." |
 | Tracked-reference form | which TODO counts as tracked | nothing yet |
 
 **Settings that do not:**
@@ -286,6 +285,7 @@ A default that quietly narrows a rule, which no codebase chose, still fails.
 | `confinedOutsideDependencies` empty by default | "packages is empty because we can't define the universe and if we just said imports at all we would catch internal packages." Seeing every outside dependency needs a way to tell it from an internal package; until then the list is the adopter's to fill. |
 | `__tests__` skipped by default | "probably because of noise level and the fact I don't adopt that folder practice deliberately at all." |
 | Which files are test files | "Spec is also just not a naming practice I use." Then: "It honestly should be config for user to declare file naming structure so we can match their conventions." `testFiles` in `hone.config.json` declares it. |
+| Casing | "Casing should be config from adopter to declare for consistency but requires the folder nuance settings." `casing` in `hone.config.json` declares it, folder by folder. |
 | Generated folders skipped (`node_modules`, `dist` and the like) | not code of ours |
 | Reading `.test.js` and `.test.mjs` in the subprocess-environment check | it widens one check, not narrows a rule |
 | Suite-body exemption | "A test suite's body is a list of cases, not a coordinator." |
@@ -296,7 +296,7 @@ A default that quietly narrows a rule, which no codebase chose, still fails.
 
 ## Checks: Folder-scoped settings
 
-Hone has no folder-scoped settings yet. "glob or folder specific ruleset settings would be useful to smooth those" (React beside a Node server; GraphQL types generated in a boundary folder).
+`casing` is the first folder-scoped setting. "glob or folder specific ruleset settings would be useful to smooth those" (React beside a Node server; GraphQL types generated in a boundary folder).
 
 Checks whose convention can differ by folder in one repository:
 - **Name off its casing.** Identifier and file-name conventions: a React folder's PascalCase components beside a Node server's kebab-case files.
