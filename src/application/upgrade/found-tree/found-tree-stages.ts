@@ -1,10 +1,7 @@
-import type {
-  RecordsAtBase,
-  RecordsAtRevision,
-} from "../../../domain/records/hone-records/hone-record.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
+import type { RecordsAtBase, RecordsAtRevision } from "../../ports/records/written-records.ts";
 import type { FoundTreeRecordsSource } from "../../ports/upgrade/found-tree-records-source.ts";
 import { readHoneRecords } from "../../records/read-hone-records.ts";
 import { mapSourceOutcomeToRunOutcome } from "../../run/run-load-outcome.ts";

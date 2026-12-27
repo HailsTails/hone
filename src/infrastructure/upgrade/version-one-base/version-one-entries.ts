@@ -1,19 +1,17 @@
 import { z } from "zod";
 
 import type { BaseFileText } from "../../../application/ports/git-port.ts";
+import type { CarriedEntry } from "../../../application/ports/records/written-records.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
 import type { StructuralExceptionEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { createSelectionFile } from "../version-one-settings/selection-file.ts";
 
-export type VersionOneEntry = { readonly [key: string]: ReadonlyJsonValue };
-
 export type BaseEntry = {
   readonly entry: StructuralExceptionEntry;
-  readonly carried: VersionOneEntry;
+  readonly carried: CarriedEntry;
 };
 
 export type VersionOneEntries<Failure> = {

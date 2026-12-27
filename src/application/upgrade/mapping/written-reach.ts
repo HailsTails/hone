@@ -7,15 +7,15 @@ import {
 } from "../../../domain/records/upgrade/clause-checks.ts";
 import type {
   RecordInput,
-  WrittenRecord,
+  UpgradedRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { ReachBeyondEntries } from "../../ports/upgrade/plan-refusal.ts";
 
 type Reach = "within-an-entry" | "beyond-the-entries";
 
-const mapWrittenToReach = (request: {
-  readonly written: WrittenRecord;
-  readonly inputs: readonly RecordInput[];
+const mapWrittenToReach = <Carried>(request: {
+  readonly written: UpgradedRecord<Carried>;
+  readonly inputs: readonly RecordInput<Carried>[];
   readonly clauseChecks: ClauseChecks<CheckAddress>;
 }): Reach => {
   const reach = mapTextToRecordedReach({ text: request.written.answers });
@@ -37,9 +37,9 @@ const mapWrittenToReach = (request: {
   return held ? "within-an-entry" : "beyond-the-entries";
 };
 
-export const mapWrittenToReachBeyondEntries = (request: {
-  readonly written: readonly WrittenRecord[];
-  readonly inputs: readonly RecordInput[];
+export const mapWrittenToReachBeyondEntries = <Carried>(request: {
+  readonly written: readonly UpgradedRecord<Carried>[];
+  readonly inputs: readonly RecordInput<Carried>[];
   readonly clauseChecks: ClauseChecks<CheckAddress>;
 }): readonly ReachBeyondEntries[] =>
   request.written

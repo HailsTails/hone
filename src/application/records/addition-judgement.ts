@@ -1,7 +1,6 @@
 import type {
   RecordPlace,
   RecordRefusal,
-  RecordsAtBase,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import {
@@ -16,6 +15,7 @@ import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsContent } from "../ports/records/records-reader.ts";
 import type { HeldRecords, RecordsEditFailure } from "../ports/records/records-source.ts";
+import type { RecordsAtBase } from "../ports/records/written-records.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
 export type AdditionJudgingPorts = { readonly recordsFolder: RepoPath };

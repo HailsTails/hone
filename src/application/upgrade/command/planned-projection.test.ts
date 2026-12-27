@@ -10,6 +10,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
+import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
@@ -139,8 +140,9 @@ describe("planProjectionEntries", () => {
 
 const createProjectionPorts = (): Pick<
   PlannedProjectionPorts,
-  "settingsFormat" | "checkPieceSourceOf"
+  "recordsFormat" | "settingsFormat" | "checkPieceSourceOf"
 > => ({
+  recordsFormat: { mapUpgradedToWritten: vi.fn(), mapDocumentToText: vi.fn() },
   settingsFormat: UNUSED_SETTINGS_FORMAT,
   checkPieceSourceOf: vi.fn(),
 });
@@ -363,5 +365,53 @@ describe("createPlannedProjection", () => {
     assert.isDefined(requestCall);
     const [request] = requestCall;
     expect(request.content.symptoms).toEqual([hone, team]);
+  });
+
+  it("hands the reader each planned records document as the records format writes it", async () => {
+    const root = createAbsoluteRoot("/install");
+    assert(root.outcome === "ok");
+    const paths = {
+      settingsFile: "hone.config.json",
+      recordsFile: "hone-records/debt/loop-keyword.json",
+      source: "src/a.ts",
+    };
+    assert(areRepoPaths(paths));
+    const planned = {
+      file: paths.recordsFile,
+      version: 2,
+      records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: paths.source }],
+    } as const;
+    const written = { file: paths.recordsFile, document: "the records format's document" };
+    const mapUpgradedToWritten = vi
+      .fn<RecordsFormat["mapUpgradedToWritten"]>()
+      .mockReturnValue(written);
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "failed", error: [] });
+    const plan = createPlannedProjection({
+      settingsFile: paths.settingsFile,
+      command: EMPTY_REPOSITORY_COMMAND,
+      repoRoot: root.value,
+      installRoot: root.value,
+      ...createProjectionPorts(),
+      recordsFormat: { mapUpgradedToWritten, mapDocumentToText: vi.fn() },
+      recordsReader: { recordsReadingOf },
+      boundCatalogueOf: () => ({
+        outcome: "ok",
+        value: { held: "catalogue", catalogue: NOTHING_CATALOGUED },
+      }),
+      settingsSourcesOf: createEmptySettingsSources,
+      namedEngine: { load: vi.fn() },
+    });
+
+    await plan({ settings: SETTINGS, documents: [planned] });
+    const [requestCall] = recordsReadingOf.mock.calls;
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
+
+    expect({ formatted: mapUpgradedToWritten.mock.calls, read: request.documents }).toEqual({
+      formatted: [[{ document: planned }]],
+      read: [written],
+    });
   });
 });

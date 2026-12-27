@@ -1,4 +1,8 @@
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
+import type {
+  RecordsAtBase,
+  WrittenRecordsDocument,
+} from "../../../application/ports/records/written-records.ts";
 import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
@@ -7,8 +11,6 @@ import type {
   PlacedRecord,
   RecordPlace,
   RecordNote,
-  RecordsAtBase,
-  WrittenRecordsDocument,
   RecordsDocumentRefusal,
   RecordsReading,
   RefusedRecord,

@@ -137,6 +137,7 @@ const NOTHING_HELD: HeldRecords = {
 const RECORDS_TEXT = "the records format's text";
 
 const createRecordsFormat = (): RecordsFormat => ({
+  mapUpgradedToWritten: vi.fn<RecordsFormat["mapUpgradedToWritten"]>(),
   mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue(RECORDS_TEXT),
 });
 

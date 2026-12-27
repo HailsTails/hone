@@ -9,7 +9,6 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { RecordsFormat } from "../../application/ports/records/records-format.ts";
 import type { HeldRecords } from "../../application/ports/records/records-source.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -153,7 +152,8 @@ const PORTS: UpgradePorts = {
     mapLayersToDocument: vi.fn(),
   },
   recordsFormat: {
-    mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue("records text"),
+    mapUpgradedToWritten: vi.fn(),
+    mapDocumentToText: vi.fn(),
   },
   settingsSourcesOf: () => ({ settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() }),
   checkPieceSourceOf: vi.fn(),

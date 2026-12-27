@@ -1,11 +1,6 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Why, WhyChain } from "../why-chain.ts";
-import type {
-  FlaggedNames,
-  RecordPlace,
-  WrittenRecordsDocument,
-  WrittenCount,
-} from "./hone-record.ts";
+import type { FlaggedNames, RecordPlace, WrittenCount } from "./hone-record.ts";
 
 export type NewDebt = {
   readonly kind: "debt";
@@ -66,11 +61,6 @@ export type RecordsEdit = {
   readonly write: readonly RecordsDocument[];
   readonly remove: readonly RepoPath[];
   readonly removed: readonly RecordPlace[];
-};
-
-export type WrittenRecordsEdit = {
-  readonly write: readonly WrittenRecordsDocument[];
-  readonly remove: readonly RepoPath[];
 };
 
 const mapFileToEntries = (request: {

@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { ListedEntry } from "../../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -12,6 +11,7 @@ import type { GitPort, GitTreePort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsSourceOf } from "../../ports/records/records-source-of.ts";
 import type { RecordsSource } from "../../ports/records/records-source.ts";
+import type { WrittenRecordsDocument } from "../../ports/records/written-records.ts";
 import type { ExceptionRepository } from "../../ports/upgrade/exception-repository.ts";
 import type {
   FoundTreeRecordsSourceOf,

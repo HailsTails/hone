@@ -6,7 +6,6 @@ import { createClauseIndex } from "../../rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
-import type { CarriedEntry } from "./records-mapping.ts";
 
 const WALKER: Engine = { name: "walker" };
 
@@ -61,7 +60,7 @@ const LOOPS_CHECKS = [LOOP_KEYWORD_LOOPS];
 
 const TEST_BODY_CHECKS = [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY];
 
-const CARVE_OUT: CarriedEntry = {
+const CARVE_OUT = {
   kind: "file-carve-out",
   clause: "CD-15#loops",
   file: "src/a.ts",
@@ -72,7 +71,10 @@ const CARVE_OUT: CarriedEntry = {
 const LOOPS_READ = {
   carveOut: "read",
   entry: CARVE_OUT,
-} satisfies Omit<Extract<CarriedCarveOut, { readonly carveOut: "read" }>, "file" | "clause">;
+} satisfies Omit<
+  Extract<CarriedCarveOut<unknown>, { readonly carveOut: "read" }>,
+  "file" | "clause"
+>;
 
 describe("createCarriedDebtAtBase writing the debt the base's file carve-outs would have been carried as", () => {
   it("writes the debt at the one check of the clause, in that symptom's debt file, carrying the entry word for word", () => {
@@ -102,10 +104,15 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       documents: [
         {
           file: "hone-records/debt/loop-keyword.json",
-          document: {
-            version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT }],
-          },
+          version: 2,
+          records: [
+            {
+              kind: "carried",
+              answers: "loop-keyword#loops",
+              file: "src/a.ts",
+              carried: CARVE_OUT,
+            },
+          ],
         },
       ],
       unmapped: [],
@@ -119,8 +126,8 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     assert(recordsFolder.outcome === "ok");
     const fileA = createRepoPath("src/a.ts");
     assert(fileA.outcome === "ok");
-    const testBodyCarveOut: CarriedEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
-    const carveOuts: readonly CarriedCarveOut[] = [
+    const testBodyCarveOut = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
+    const carveOuts: readonly CarriedCarveOut<unknown>[] = [
       { ...LOOPS_READ, file: fileA.value, clause: testBody.value, entry: testBodyCarveOut },
     ];
     const clauseChecks: ClauseChecks = createClauseIndex({
@@ -137,21 +144,27 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       documents: [
         {
           file: "hone-records/debt/loop-keyword.json",
-          document: {
-            version: 2,
-            records: [
-              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: testBodyCarveOut },
-            ],
-          },
+          version: 2,
+          records: [
+            {
+              kind: "carried",
+              answers: "loop-keyword#test-body",
+              file: "src/a.ts",
+              carried: testBodyCarveOut,
+            },
+          ],
         },
         {
           file: "hone-records/debt/rebinding.json",
-          document: {
-            version: 2,
-            records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: testBodyCarveOut },
-            ],
-          },
+          version: 2,
+          records: [
+            {
+              kind: "carried",
+              answers: "rebinding#test-body",
+              file: "src/a.ts",
+              carried: testBodyCarveOut,
+            },
+          ],
         },
       ],
       unmapped: [],
@@ -170,8 +183,8 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath("src/b.ts");
     assert(fileB.outcome === "ok");
-    const other: CarriedEntry = { ...CARVE_OUT, file: "src/b.ts" };
-    const carveOuts: readonly CarriedCarveOut[] = [
+    const other = { ...CARVE_OUT, file: "src/b.ts" };
+    const carveOuts: readonly CarriedCarveOut<unknown>[] = [
       { ...LOOPS_READ, clause: loops.value, file: fileA.value },
       { ...LOOPS_READ, clause: loops.value, file: fileB.value, entry: other },
     ];
@@ -192,13 +205,16 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       documents: [
         {
           file: "hone-records/debt/loop-keyword.json",
-          document: {
-            version: 2,
-            records: [
-              { answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT },
-              { answers: "loop-keyword#loops", file: "src/b.ts", carried: other },
-            ],
-          },
+          version: 2,
+          records: [
+            {
+              kind: "carried",
+              answers: "loop-keyword#loops",
+              file: "src/a.ts",
+              carried: CARVE_OUT,
+            },
+            { kind: "carried", answers: "loop-keyword#loops", file: "src/b.ts", carried: other },
+          ],
         },
       ],
       unmapped: [],
@@ -232,10 +248,15 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       documents: [
         {
           file: "config/records/debt/loop-keyword.json",
-          document: {
-            version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT }],
-          },
+          version: 2,
+          records: [
+            {
+              kind: "carried",
+              answers: "loop-keyword#loops",
+              file: "src/a.ts",
+              carried: CARVE_OUT,
+            },
+          ],
         },
       ],
       unmapped: [],
@@ -251,7 +272,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     assert(fileA.outcome === "ok");
     const symptom: Symptom = { ...LOOP_KEYWORD, ruleSet: clause.value.ruleSet };
     const check: Check = { ...LOOP_KEYWORD_LOOPS, symptom };
-    const entry: CarriedEntry = { ...CARVE_OUT, clause: "acme/CD-15#loops" };
+    const entry = { ...CARVE_OUT, clause: "acme/CD-15#loops" };
     const clauseChecks: ClauseChecks = createClauseIndex({
       entries: [[clause.value, [check]]],
     });
@@ -266,10 +287,10 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       documents: [
         {
           file: "hone-records/acme/debt/loop-keyword.json",
-          document: {
-            version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
-          },
+          version: 2,
+          records: [
+            { kind: "carried", answers: "loop-keyword#loops", file: "src/a.ts", carried: entry },
+          ],
         },
       ],
       unmapped: [],
@@ -287,8 +308,8 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     assert(recordsFolder.outcome === "ok");
     const fileA = createRepoPath("src/a.ts");
     assert(fileA.outcome === "ok");
-    const unknown: CarriedEntry = { ...CARVE_OUT, clause: "CD-99#unknown" };
-    const carveOuts: readonly CarriedCarveOut[] = [
+    const unknown = { ...CARVE_OUT, clause: "CD-99#unknown" };
+    const carveOuts: readonly CarriedCarveOut<unknown>[] = [
       {
         ...LOOPS_READ,
         file: fileA.value,
@@ -314,10 +335,15 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       documents: [
         {
           file: "hone-records/debt/loop-keyword.json",
-          document: {
-            version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT }],
-          },
+          version: 2,
+          records: [
+            {
+              kind: "carried",
+              answers: "loop-keyword#loops",
+              file: "src/a.ts",
+              carried: CARVE_OUT,
+            },
+          ],
         },
       ],
       unmapped: [unknown],
@@ -328,8 +354,10 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
-    const unreadable: CarriedEntry = { ...CARVE_OUT, clause: "not a clause" };
-    const carveOuts: readonly CarriedCarveOut[] = [{ carveOut: "unreadable", entry: unreadable }];
+    const unreadable = { ...CARVE_OUT, clause: "not a clause" };
+    const carveOuts: readonly CarriedCarveOut<unknown>[] = [
+      { carveOut: "unreadable", entry: unreadable },
+    ];
 
     const atBase = createCarriedDebtAtBase({
       recordsFolder: recordsFolder.value,

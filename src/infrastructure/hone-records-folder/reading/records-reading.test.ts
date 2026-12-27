@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { RecordsAtBase } from "../../../application/ports/records/written-records.ts";
 import {
   createRuleContent,
   type RuleSetContent,
@@ -13,7 +14,6 @@ import type {
 import type {
   AuthorisedLocation,
   CatalogueNote,
-  RecordsAtBase,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { sameRecordIdentity } from "../../../domain/records/hone-records/record-identity.ts";

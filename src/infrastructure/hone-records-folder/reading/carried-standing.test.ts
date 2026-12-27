@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { RecordsAtBase } from "../../../domain/records/hone-records/hone-record.ts";
+import type { RecordsAtBase } from "../../../application/ports/records/written-records.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import {
   createCarriedBase,
