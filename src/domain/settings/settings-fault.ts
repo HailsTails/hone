@@ -10,12 +10,12 @@ export type CasingFault =
   | { readonly kind: "casing-folder-listed-twice"; readonly folder: string }
   | { readonly kind: "casing-unchosen"; readonly folders: readonly string[] };
 
-export type ConventionsFault =
-  | FieldRefused
-  | LayersFault
-  | CasingFault
+export type TestFilesFault =
+  | { readonly kind: "test-files-folder-listed-twice"; readonly folder: string }
   | { readonly kind: "suffix-in-two-roles"; readonly suffix: string }
   | { readonly kind: "folder-in-two-roles"; readonly folder: string };
+
+export type ConventionsFault = FieldRefused | LayersFault | CasingFault | TestFilesFault;
 
 export type SettingsFault =
   | ConventionsFault

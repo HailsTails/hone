@@ -40,6 +40,11 @@ export const SETTINGS_FAULT_FIELDS: FailureFieldsTable<SettingsFault, { readonly
       failure.folders.join(", "),
       "has an entry that chooses no casing; name one under files or identifiers",
     ],
+    "test-files-folder-listed-twice": ({ failure }) => [
+      "testFiles:",
+      failure.folder,
+      "is listed more than once; a folder has one testFiles entry",
+    ],
     "suffix-in-two-roles": ({ failure }) => [
       "testFiles.integrationSuffixes:",
       failure.suffix,

@@ -252,6 +252,7 @@ describe("malformedDetailSchema", () => {
     { kind: "layer-reached-twice", layer: "adapters", reached: "domain" },
     { kind: "casing-folder-listed-twice", folder: "apps/web" },
     { kind: "casing-unchosen", folders: ["apps/web", "."] },
+    { kind: "test-files-folder-listed-twice", folder: "apps/web" },
     { kind: "suffix-in-two-roles", suffix: "it" },
     { kind: "folder-in-two-roles", folder: "__tests__" },
   ])("reads the settings file fault $kind back whole", (fault) => {

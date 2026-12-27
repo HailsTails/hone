@@ -226,7 +226,11 @@ export const runNamedEngines = async (
     : {
         outcome: "ok",
         value: measured.value.map(({ report }) =>
-          mapRunToJudgedRun({ run: report, casing: request.settings.conventions.casing }),
+          mapRunToJudgedRun({
+            run: report,
+            checks: request.settings.selection.selected.map(({ binding }) => binding),
+            conventions: request.settings.conventions,
+          }),
         ),
       };
 };

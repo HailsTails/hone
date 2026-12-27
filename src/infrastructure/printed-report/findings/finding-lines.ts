@@ -35,13 +35,15 @@ import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { OtherWriters } from "../../../domain/runner/check-observations.ts";
 import type { CheckInlineReach } from "../../../domain/runner/check-observations.ts";
+import type { JudgingConvention } from "../../../domain/runner/check-observations.ts";
 import { mapRemedyToForm } from "../../../domain/runner/remedy-form.ts";
 import type {
   Remedy,
   ScriptOptionCause,
   UnresolvedReference,
 } from "../../../domain/runner/runner-result-types.ts";
-import type { JudgingCasing } from "../../../domain/settings/judging-casing.ts";
+import type { IdentifierCasingChoices } from "../../../domain/settings/casing.ts";
+import type { TestFileNames } from "../../../domain/settings/test-files.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
@@ -62,18 +64,35 @@ const mapFindingToAlsoWrittenInText = (request: { readonly finding: CheckFinding
     ? ""
     : mapOtherWritersToText(request.finding.alsoWrittenIn);
 
-const mapCasingToChoicesText = (casing: JudgingCasing): string =>
-  casing.reach === "files"
-    ? `files in ${casing.casings.join(" or ")}`
-    : `${Object.entries(casing.casings)
-        .map(([kind, casings]) => `${kind} in ${casings.join(" or ")}`)
-        .join(", ")}, any other kind in Hone's default`;
+const mapIdentifierCasingsToText = (casings: IdentifierCasingChoices): string =>
+  Object.entries(casings)
+    .map(([kind, choices]) => `${kind} in ${choices.join(" or ")}`)
+    .join(", ");
+
+const mapTestFileNamesToText = (names: TestFileNames): string =>
+  [
+    { setting: "suffixes", values: names.suffixes },
+    { setting: "testFolders", values: names.folders },
+    { setting: "integrationSuffixes", values: names.integrationSuffixes },
+  ]
+    .filter(({ values }) => values.length > 0)
+    .map(({ setting, values }) => `${setting} ${values.join(" or ")}`)
+    .join(", ");
+
+const mapConventionToText = (convention: JudgingConvention): string => {
+  switch (convention.reach) {
+    case "files":
+      return `casing of ${convention.folder}, files in ${convention.casings.join(" or ")}`;
+    case "identifiers":
+      return `casing of ${convention.folder}, ${mapIdentifierCasingsToText(convention.casings)}, any other kind in Hone's default`;
+    case "test-files":
+      return `testFiles of ${convention.names.within}, ${mapTestFileNamesToText(convention.names)}`;
+  }
+};
 
 const mapFindingToJudgedByText = (request: { readonly finding: CheckFinding }): string => {
   const { judgedBy } = request.finding;
-  return judgedBy === undefined
-    ? ""
-    : ` judged by: casing of ${judgedBy.folder}, ${mapCasingToChoicesText(judgedBy)}`;
+  return judgedBy === undefined ? "" : ` judged by: ${mapConventionToText(judgedBy)}`;
 };
 
 const createLocatedText = (request: {

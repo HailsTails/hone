@@ -532,6 +532,37 @@ describe("mapFindingToLine", () => {
     expect(line).toContain(written);
   });
 
+  it("names the test files entry that placed a finding's file, with each value it holds", () => {
+    const { content, engines } = REPORT_CONTENT;
+    const paths = { file: ORDER_FILE, within: "web" };
+    assert(areRepoPaths(paths));
+    const { file, within } = paths;
+
+    const line = mapFindingToLine({
+      content,
+      engines,
+      finding: {
+        ...CLOCK_FINDING,
+        file,
+        snippet: "x_y",
+        judgedBy: {
+          reach: "test-files",
+          names: {
+            within,
+            suffixes: ["check", "proof"],
+            folders: ["suites"],
+            integrationSuffixes: [],
+          },
+        },
+      },
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toContain(
+      "x_y judged by: testFiles of web, suffixes check or proof, testFolders suites symptom:",
+    );
+  });
+
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
     const { content, engines } = REPORT_CONTENT;
     const testFile = createRepoPath(TEST_FILE);

@@ -4,6 +4,7 @@ import type {
   GitFailedDetail,
   RepositoryFailure,
 } from "../../../../domain/repository/repository-failure.ts";
+import { FOLDER_SCOPED_KEYS } from "../../../../domain/settings/scoped-folders.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
@@ -27,7 +28,7 @@ export const repositoryFailureSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("convention-folder-untracked"),
-    key: z.literal("casing"),
+    key: z.enum(FOLDER_SCOPED_KEYS),
     folder: repoPathSchema,
     settingsFile: repoPathSchema,
   }),

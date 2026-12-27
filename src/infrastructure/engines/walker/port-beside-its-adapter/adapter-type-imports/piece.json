@@ -3,7 +3,7 @@
   "anchor": {
     "kind": "file"
   },
-  "conventions": ["generated", "layers"],
+  "conventions": ["generated", "layers", "testFiles"],
   "settings": {
     "module": "adapter-type-imports.ts"
   }

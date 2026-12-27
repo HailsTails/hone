@@ -44,6 +44,10 @@ describe("SETTINGS_FAULT_FIELDS", () => {
       carried: /^casing: apps\/web, server\b/u,
     },
     {
+      fault: { kind: "test-files-folder-listed-twice", folder: "apps/web" },
+      carried: /^testFiles: apps\/web\b/u,
+    },
+    {
       fault: { kind: "suffix-in-two-roles", suffix: "e2e" },
       carried: /^testFiles\.integrationSuffixes: e2e\b/u,
     },

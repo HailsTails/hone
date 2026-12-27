@@ -3,6 +3,7 @@
   "anchor": {
     "kind": "file"
   },
+  "conventions": ["testFiles"],
   "settings": {
     "module": "assertion-site.ts"
   }
