@@ -23,6 +23,7 @@ describe("argumentProblemSchema", () => {
       option: { takes: "nothing", name: "--repoint", summary: "replace the held location" },
     },
     { kind: "target-with-base-revision" },
+    { kind: "file-invalid", given: "../outside.ts" },
     { kind: "answers-unowned", given: "Acme/loop-keyword" },
   ])("reads $kind back as it was written", (problem) => {
     const parsed = argumentProblemSchema.safeParse(problem);

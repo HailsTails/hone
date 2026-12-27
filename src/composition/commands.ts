@@ -32,7 +32,7 @@ import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
-import { authoriseRequestOf } from "../infrastructure/command-line/arguments/authorise-options.ts";
+import { readAuthoriseRequest } from "../infrastructure/command-line/arguments/authorise-options.ts";
 import {
   parseAuthoriseArguments,
   parseProjectArguments,
@@ -178,7 +178,7 @@ const parseAuthorise = (request: {
   if (parsed.outcome === "failed") {
     return parsed;
   }
-  const authorising = authoriseRequestOf({ values: parsed.value.values });
+  const authorising = readAuthoriseRequest({ values: parsed.value.values });
   return authorising.outcome === "failed"
     ? authorising
     : {

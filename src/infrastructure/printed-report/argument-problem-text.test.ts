@@ -92,6 +92,10 @@ describe("mapArgumentProblemToText for values and the repository folder", () => 
       text: /^--leave\b.*--repo\b.*"src\/\*\.ts"/u,
     },
     {
+      problem: { kind: "file-invalid", given: "../outside.ts" },
+      text: /^hone authorise\b.*\bone file\b.*--file\b.*"\.\.\/outside\.ts"/u,
+    },
+    {
       problem: { kind: "answers-unowned", given: "Acme/loop-keyword" },
       text: /^hone authorise\b.*--answers\b.*"Acme\/loop-keyword"/u,
     },

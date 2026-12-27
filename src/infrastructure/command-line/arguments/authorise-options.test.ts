@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { authoriseRequestOf } from "./authorise-options.ts";
+import { readAuthoriseRequest } from "./authorise-options.ts";
 import { AUTHORISE_OPTIONS } from "./command-line.ts";
 
 const FILE = "src/adapters/stripe-webhook.ts";
@@ -31,7 +31,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({ values: new Map(FULL_VALUES) });
+    const parsed = readAuthoriseRequest({ values: new Map(FULL_VALUES) });
 
     expect(parsed).toEqual({
       outcome: "ok",
@@ -56,8 +56,8 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("needs each option, naming the first it lacks", () => {
-    const withoutAnything = authoriseRequestOf({ values: new Map() });
-    const withoutCase = authoriseRequestOf({
+    const withoutAnything = readAuthoriseRequest({ values: new Map() });
+    const withoutCase = readAuthoriseRequest({
       values: new Map([[AUTHORISE_OPTIONS.answers.name, ["claimed-type"]]]),
     });
 
@@ -86,7 +86,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("refuses an option given more than once", () => {
-    const repeated = authoriseRequestOf({
+    const repeated = readAuthoriseRequest({
       values: new Map([[AUTHORISE_OPTIONS.answers.name, ["claimed-type", "shorthand-name"]]]),
     });
 
@@ -100,7 +100,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("takes each single option once", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.owner.name, ["a", "b"]]]),
     });
 
@@ -117,7 +117,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty.name, ["zod"]]]),
     });
 
@@ -145,7 +145,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("takes --outside-party once", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty.name, ["zod", "uuid"]]]),
     });
 
@@ -162,7 +162,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([
         ...FULL_VALUES,
         [AUTHORISE_OPTIONS.targetType.name, ["ReadonlyArray<RowShape>"]],
@@ -193,7 +193,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("takes --target-type once", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([
         ...FULL_VALUES,
         [AUTHORISE_OPTIONS.targetType.name, ["RowShape", "OtherShape"]],
@@ -213,7 +213,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.pattern.name, ["/^\\d+$/u"]]]),
     });
 
@@ -241,7 +241,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("takes --pattern once", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.pattern.name, ["/a/", "/b/"]]]),
     });
 
@@ -258,7 +258,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.flaggedName.name, ["GIT_DIR", "PATH"]]]),
     });
 
@@ -289,7 +289,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({ values: new Map(FULL_VALUES) });
+    const parsed = readAuthoriseRequest({ values: new Map(FULL_VALUES) });
 
     expect(parsed).toStrictEqual({
       outcome: "ok",
@@ -314,7 +314,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("needs --why, --because and --evidence the same number of times, so each why is whole", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.evidence.name, ["only one"]]]),
     });
 
@@ -328,7 +328,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("refuses a --because or --evidence given without its --why, and never supplies the answer a person did not give", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([
         ...FULL_VALUES,
         [
@@ -354,8 +354,8 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     });
   });
 
-  it("needs --file to be a path inside the repository", () => {
-    const parsed = authoriseRequestOf({
+  it("needs --file to be one file inside the repository", () => {
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.file.name, ["../outside.ts"]]]),
     });
 
@@ -363,7 +363,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        problem: { kind: "path-invalid", option: AUTHORISE_OPTIONS.file, given: "../outside.ts" },
+        problem: { kind: "file-invalid", given: "../outside.ts" },
       },
     });
   });
@@ -372,7 +372,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([
         ...FULL_VALUES,
         [AUTHORISE_OPTIONS.answers.name, ["acme/loop-keyword#loops"]],
@@ -402,7 +402,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("refuses an address whose rule set is not a rule set name", () => {
-    const parsed = authoriseRequestOf({
+    const parsed = readAuthoriseRequest({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers.name, ["Acme/loop-keyword"]]]),
     });
 
