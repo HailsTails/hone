@@ -145,6 +145,136 @@ describe("fixture-imports", () => {
     expect(hits).toEqual([]);
   });
 
+  it.each<{
+    readonly name: string;
+    readonly source: string;
+    readonly tracked: readonly (
+      | "tsconfig.json"
+      | "package.json"
+      | "src/basket/testdata/package.json"
+    )[];
+    readonly texts: Readonly<Record<string, string>>;
+    readonly snippet: string;
+  }>([
+    {
+      name: "an import of a fixture the repository leaves untracked, through a paths alias",
+      source: 'import { largeOrder } from "@testdata/large-order";\n',
+      tracked: ["tsconfig.json", "package.json"],
+      texts: {
+        "package.json": '{ "name": "@acme/basket" }',
+        "tsconfig.json":
+          '{ "compilerOptions": { "paths": { "@testdata/*": ["./src/basket/testdata/*"] } } }',
+        "src/basket/testdata/large-order.ts": "export const largeOrder = [];\n",
+      },
+      snippet: "imports a fixture: @testdata/large-order",
+    },
+    {
+      name: "an import of a workspace package kept in a fixture folder",
+      source: 'import { largeOrder } from "@acme/order-fixtures";\n',
+      tracked: ["src/basket/testdata/package.json"],
+      texts: { "src/basket/testdata/package.json": '{ "name": "@acme/order-fixtures" }' },
+      snippet: "imports a fixture: @acme/order-fixtures",
+    },
+  ])(
+    "finds $name from its second edition, and passes it on its first",
+    ({ source, tracked, texts, snippet }) => {
+      const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+      assert(editions.outcome === "ok");
+      const [firstEdition, secondEdition] = editions.value;
+      const orderFile = createRepoPath("src/basket/order.ts");
+      assert(orderFile.outcome === "ok");
+      const declared = everyOk({ entries: tracked, resolve: createRepoPath });
+      assert(declared.outcome === "ok");
+      const prepared = check.createPreparedCheck({
+        bindings: [
+          { ...BINDING, address: "team#fixture-imports", edition: firstEdition },
+          { ...BINDING, edition: secondEdition },
+        ],
+        repository: {
+          files: [orderFile.value, ...declared.value],
+          readPresence: () => "present",
+          disk: textsDisk({ root: "/repo", texts: { ...texts, "src/basket/order.ts": source } }),
+          testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+        fixtures: ["testdata"],
+      });
+      assert(prepared.outcome === "ok");
+      const fileCheck = prepared.value.createFileCheck({
+        file: orderFile.value,
+        readText: () => ({ outcome: "ok", value: source }),
+      });
+      assert(fileCheck.outcome === "ok");
+      assert(fileCheck.value.kind === "syntax");
+      const sourceFile = parseSource({ file: orderFile.value, source });
+      const anchor: Anchor = { line: 1, column: 27 };
+      const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
+      const [statement] = sourceFile.statements;
+      assert(statement !== undefined);
+      const { readNode } = observers;
+      assert(readNode !== undefined);
+
+      readNode({ node: statement });
+      const hits = observers.readHits();
+
+      expect(hits).toEqual([{ check: BINDING.address, anchor, snippet }]);
+    },
+  );
+
+  it("passes an alias to an own module that no fixture folder holds on its second edition", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/basket/order.ts", "tsconfig.json", "src/basket/order-reader.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile] = paths.value;
+    const source = 'import { createOrder } from "@basket/order-reader";\n';
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
+      repository: {
+        files: paths.value,
+        readPresence: () => "present",
+        disk: textsDisk({
+          root: "/repo",
+          texts: {
+            "tsconfig.json":
+              '{ "compilerOptions": { "paths": { "@basket/*": ["./src/basket/*"] } } }',
+            "src/basket/order.ts": source,
+            "src/basket/order-reader.ts": "export const createOrder = () => [];\n",
+          },
+        }),
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+      fixtures: ["testdata"],
+    });
+    assert(prepared.outcome === "ok");
+    const fileCheck = prepared.value.createFileCheck({
+      file: orderFile,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
+    const sourceFile = parseSource({ file: orderFile, source });
+    const observers = fileCheck.value.createObservers({
+      sourceFile,
+      createAnchor: () => ({ line: 1, column: 1 }),
+    });
+    const [statement] = sourceFile.statements;
+    assert(statement !== undefined);
+    const { readNode } = observers;
+    assert(readNode !== undefined);
+
+    readNode({ node: statement });
+    const hits = observers.readHits();
+
+    expect(hits).toEqual([]);
+  });
+
   it("skips a file in a declared fixture folder, as fixtures may import each other", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
