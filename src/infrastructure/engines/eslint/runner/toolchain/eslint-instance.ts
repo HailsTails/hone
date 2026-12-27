@@ -19,10 +19,10 @@ import type {
   IgnoredState,
   QueryInstance,
 } from "../eslint-port/config-reading.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import {
   createEnabledRuleEntry,
   type EnabledRuleEntry,
-  type GovernanceInstance,
   type GovernedRule,
 } from "../eslint-port/governed-rules.ts";
 import type { LintedFile, LintedMessage } from "../eslint-port/linted-file.ts";
@@ -98,38 +98,6 @@ const mapFoundToConfigFileSearch = (request: {
   return request.found.value === undefined
     ? { kind: "none" }
     : { kind: "found", path: request.found.value };
-};
-
-export type EslintPort = {
-  readonly boundary: EslintMajorBoundary;
-  readonly reusedRuleSources: ReusedRuleSourcesPort;
-  readonly createQueryInstance: (request: {
-    readonly repoRoot: AbsolutePath;
-    readonly configFile?: string;
-  }) => QueryInstance;
-  readonly createGovernanceInstance: (request: {
-    readonly repoRoot: AbsolutePath;
-    readonly plugins: Readonly<Record<string, GovernedPlugin>>;
-    readonly rules: readonly GovernedRule[];
-  }) => GovernanceInstance;
-  readonly ignoredByConfig: (request: {
-    readonly configFile: string;
-    readonly cwd: AbsolutePath;
-    readonly path: string;
-  }) => Promise<Result<IgnoredState, RunnerFailure>>;
-  readonly ignoredByPatterns: (request: {
-    readonly cwd: AbsolutePath;
-    readonly patterns: readonly string[];
-    readonly paths: readonly string[];
-  }) => Promise<Result<readonly IgnoredState[], RunnerFailure>>;
-  readonly lintSourceCases: (request: {
-    readonly cwd: AbsolutePath;
-    readonly plugin: LoadedEslintPlugin;
-    readonly pluginNamespace: string;
-    readonly rule: string;
-    readonly options: RuleOptions;
-    readonly cases: readonly SourceCase[];
-  }) => Promise<Result<readonly CaseVerdict[], RunnerFailure>>;
 };
 
 export const createGovernanceConfig = (request: {

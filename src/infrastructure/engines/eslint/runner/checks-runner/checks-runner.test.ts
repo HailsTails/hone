@@ -29,6 +29,7 @@ import type { RuleContext } from "../../../protocol/plugin-rules/rule-sites.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
 import type { RuleState } from "../eslint-port/config-reading.ts";
 import { type FileReading, QueryInstance } from "../eslint-port/config-reading.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import type { GovernanceInstance } from "../eslint-port/governed-rules.ts";
 import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
 import type { CheckedFile } from "../native-exceptions/checks-rule-effects.ts";
@@ -43,7 +44,6 @@ import {
   type EslintProjectionFiles,
 } from "../projection/projection-kinds.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
-import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import { createReusedRulePort } from "../toolchain/reused-rules.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";

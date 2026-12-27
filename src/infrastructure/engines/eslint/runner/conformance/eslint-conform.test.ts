@@ -13,9 +13,9 @@ import type { LintCheckBinding } from "../../../../../domain/runner/check-bindin
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import { runConformOnCheck, runConformOnChecks } from "./eslint-conform.ts";
 
 const PIECE_ROOT = "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword";
