@@ -196,28 +196,50 @@ const mapClassToOwnership = (classSite: SyntaxNode | undefined): "owned" | "shar
     ? "owned"
     : "shared";
 
-const mapReferenceToHandOver = ({ identifier }: Reference): "handed-over" | "other" => {
-  const holder = identifier.parent;
-  const isHandedOver =
-    ((holder.type === "CallExpression" || holder.type === "NewExpression") &&
-      readNodes(holder.arguments).includes(identifier)) ||
-    (holder.type === "Property" &&
-      holder.value === identifier &&
-      readNode(holder.parent)?.type === "ObjectExpression") ||
-    holder.type === "ArrayExpression";
-  return isHandedOver ? "handed-over" : "other";
+const KEEPING_USES: readonly { readonly holder: string; readonly position: string }[] = [
+  { holder: "CallExpression", position: "callee" },
+  { holder: "NewExpression", position: "callee" },
+  { holder: "MemberExpression", position: "object" },
+  { holder: "MemberExpression", position: "property" },
+  { holder: "UnaryExpression", position: "argument" },
+  { holder: "BinaryExpression", position: "left" },
+  { holder: "BinaryExpression", position: "right" },
+  { holder: "JSXMemberExpression", position: "object" },
+  { holder: "ExportSpecifier", position: "local" },
+  { holder: "ExportDefaultDeclaration", position: "declaration" },
+  { holder: "TSExportAssignment", position: "expression" },
+];
+
+const mapMemberToBinding = (holder: SyntaxNode): "bound" | "other" => {
+  const property = readNode(holder.property);
+  const name = holder.computed === true ? property?.value : property?.name;
+  return name === "bind" ? "bound" : "other";
+};
+
+const mapIdentifierToUse = (identifier: Identifier): "handed-over" | "kept" => {
+  const { parent } = identifier;
+  const isKept =
+    parent.key === identifier ||
+    KEEPING_USES.some(
+      ({ holder, position }) => parent.type === holder && parent[position] === identifier,
+    );
+  return isKept && mapMemberToBinding(parent) === "other" ? "kept" : "handed-over";
 };
 
 const mapBindingToOwnership = (request: {
-  readonly holder: SyntaxNode;
+  readonly holders: readonly SyntaxNode[];
   readonly sourceCode: SourceCode;
 }): "owned" | "shared" =>
-  request.sourceCode
-    .getDeclaredVariables(request.holder)
+  request.holders
+    .flatMap((holder) => request.sourceCode.getDeclaredVariables(holder))
     .some(
       ({ defs, references }) =>
         defs.every(({ type }) => type !== "Parameter") &&
-        references.some((reference) => mapReferenceToHandOver(reference) === "handed-over"),
+        references.some(
+          (reference) =>
+            valueUse({ reference, sourceCode: request.sourceCode }) === "read" &&
+            mapIdentifierToUse(reference.identifier) === "handed-over",
+        ),
     )
     ? "shared"
     : "owned";
@@ -229,12 +251,12 @@ const mapSiteToOwnership = (request: {
   const { site, sourceCode } = request;
   const { parent } = site;
   if (site.type === "FunctionDeclaration")
-    return mapBindingToOwnership({ holder: site, sourceCode });
+    return mapBindingToOwnership({ holders: [site], sourceCode });
   if (parent.type === "MethodDefinition")
     return mapClassToOwnership(readNode(readNode(parent.parent)?.parent));
   if (parent.type !== "VariableDeclarator") return "shared";
   return readNode(readNode(parent.id)?.typeAnnotation) === undefined
-    ? mapBindingToOwnership({ holder: parent, sourceCode })
+    ? mapBindingToOwnership({ holders: [parent, site], sourceCode })
     : "shared";
 };
 
