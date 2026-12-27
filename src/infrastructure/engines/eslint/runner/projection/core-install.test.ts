@@ -69,8 +69,8 @@ describe("readCoreInstall", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "the core install's /repo/node_modules/@hailstails/hone/package.json names no package",
+          kind: "install-manifest-unnamed",
+          manifest: "/repo/node_modules/@hailstails/hone/package.json",
         },
       },
     });
@@ -103,8 +103,9 @@ describe("readCoreInstall", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "the core install's /repo/node_modules/@hailstails/hone/package.json cannot be read: ENOENT",
+          kind: "install-manifest-unreadable",
+          manifest: "/repo/node_modules/@hailstails/hone/package.json",
+          detail: "ENOENT",
         },
       },
     });
@@ -126,10 +127,13 @@ describe("readCoreInstall", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: expect.stringContaining(
-            "the core install's /repo/node_modules/@hailstails/hone/package.json is not JSON:",
-          ),
+          kind: "install-manifest-unparseable",
+          manifest: "/repo/node_modules/@hailstails/hone/package.json",
+          detail: {
+            kind: "parser-text",
+            parser: "json",
+            text: "Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+          },
         },
       },
     });

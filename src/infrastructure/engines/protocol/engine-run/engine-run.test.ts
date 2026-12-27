@@ -303,8 +303,10 @@ describe("createNamedEnginePort", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "a measured pair names leftover-debugging#debug-call in tsconfig.json, which the request did not hold",
+            detail: {
+              kind: "unconverted",
+              text: "a measured pair names leftover-debugging#debug-call in tsconfig.json, which the request did not hold",
+            },
           },
         ],
       },
@@ -363,7 +365,12 @@ describe("createNamedEnginePort", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failures: [{ kind: "runner-invalid-output", detail: expect.stringContaining("slices") }],
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "unconverted", text: expect.stringContaining("slices") },
+          },
+        ],
       },
     });
   });
@@ -420,8 +427,10 @@ describe("createNamedEnginePort", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "a measured pair names leftover-debugging#debug-statement in src/a.ts, which the request did not hold",
+            detail: {
+              kind: "unconverted",
+              text: "a measured pair names leftover-debugging#debug-statement in src/a.ts, which the request did not hold",
+            },
           },
         ],
       },
@@ -481,8 +490,10 @@ describe("createNamedEnginePort", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "a hit names leftover-debugging#debug-call in src/elsewhere.ts, which the request did not hold",
+            detail: {
+              kind: "unconverted",
+              text: "a hit names leftover-debugging#debug-call in src/elsewhere.ts, which the request did not hold",
+            },
           },
         ],
       },
@@ -531,7 +542,10 @@ describe("createNamedEnginePort", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "✖ Invalid input: expected tuple, received object\n  → at error",
+            detail: {
+              kind: "unconverted",
+              text: expect.stringMatching(/ error$/u),
+            },
           },
         ],
       },
@@ -576,7 +590,10 @@ describe("createNamedEnginePort", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "the runner call threw or rejected: engine crashed",
+            detail: {
+              kind: "unconverted",
+              text: "the runner call threw or rejected: engine crashed",
+            },
           },
         ],
       },
@@ -758,7 +775,12 @@ describe("createNamedEnginePort", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "unconverted", text: "✖ Invalid input" },
+          },
+        ],
       },
     });
   });

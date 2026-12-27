@@ -4,18 +4,18 @@ import {
   createToolFailure,
   mapFailureToFailures,
   rejectedCall,
-  runnerInvalidOutput,
+  createInvalidOutputFailure,
 } from "./runner-failure.ts";
 
-describe("runnerInvalidOutput", () => {
+describe("createInvalidOutputFailure", () => {
   it("is a failed runner-invalid-output carrying the detail it is given", () => {
     const detail = "x";
 
-    const failure = runnerInvalidOutput({ detail });
+    const failure = createInvalidOutputFailure({ detail });
 
     expect(failure).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: "x" },
+      error: { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "x" } },
     });
   });
 });
@@ -41,7 +41,10 @@ describe("rejectedCall", () => {
 
     expect(failure).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: "the runner call threw or rejected: boom" },
+      error: {
+        kind: "runner-invalid-output",
+        detail: { kind: "unconverted", text: "the runner call threw or rejected: boom" },
+      },
     });
   });
 
@@ -52,7 +55,10 @@ describe("rejectedCall", () => {
 
     expect(failure).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: "the runner call threw or rejected: 7" },
+      error: {
+        kind: "runner-invalid-output",
+        detail: { kind: "unconverted", text: "the runner call threw or rejected: 7" },
+      },
     });
   });
 });

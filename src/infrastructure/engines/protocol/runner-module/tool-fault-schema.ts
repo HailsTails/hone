@@ -1,12 +1,19 @@
 import { z } from "zod";
 
 import type { ToolFault } from "../../../../domain/runner/tool-fault.ts";
-import { unconvertedTextSchema } from "../child-measurement/passed-on-text-schema.ts";
+import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
+import {
+  eslintTextSchema,
+  jsonTextSchema,
+  unconvertedTextSchema,
+} from "../child-measurement/passed-on-text-schema.ts";
 import { pieceFaultSchema } from "./piece-fault-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
 export const toolFaultSchema = z.discriminatedUnion("kind", [
   unconvertedTextSchema,
+  eslintTextSchema,
   z.strictObject({
     kind: z.literal("piece-unreadable"),
     pieceFile: z.string(),
@@ -23,6 +30,70 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
     namespace: z.string(),
     fault: pieceFaultSchema,
   }),
+  z.strictObject({ kind: z.literal("eslint-major-unsupported"), version: z.string() }),
+  z.strictObject({ kind: z.literal("hone-plugin-unimportable"), importingDirectory: z.string() }),
+  z.strictObject({
+    kind: z.literal("namespace-plugin-unimportable"),
+    importingDirectory: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("reused-rules-unimportable"),
+    reuses: z.string(),
+    importingDirectory: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("plugin-source-unimportable"),
+    namespace: z.string(),
+    source: z.string(),
+    importingDirectory: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("install-manifest-unreadable"),
+    manifest: z.string(),
+    detail: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("install-manifest-unparseable"),
+    manifest: z.string(),
+    detail: jsonTextSchema,
+  }),
+  z.strictObject({ kind: z.literal("install-manifest-unnamed"), manifest: z.string() }),
+  z.strictObject({
+    kind: z.literal("suppressions-unparseable"),
+    location: repoPathSchema,
+    detail: jsonTextSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("suppressions-refused"),
+    location: repoPathSchema,
+    fields: z.array(fieldRefusedSchema).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("suppression-outside-repository"),
+    location: repoPathSchema,
+    key: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("projection-unread"), file: repoPathSchema }),
+  z.strictObject({
+    kind: z.literal("projection-unwritten"),
+    file: repoPathSchema,
+    detail: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("projection-unremoved"),
+    file: repoPathSchema,
+    detail: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("rule-enabled-twice"),
+    namespace: z.string(),
+    rule: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("rule-without-check"), ruleId: z.string() }),
+  z.strictObject({ kind: z.literal("check-not-on-eslint"), address: z.string() }),
+  z.strictObject({ kind: z.literal("linted-outside-repository"), path: z.string() }),
+  z.strictObject({ kind: z.literal("inline-config-unreadable"), file: repoPathSchema }),
+  z.strictObject({ kind: z.literal("case-inline-config-unreadable"), caseName: z.string() }),
 ]);
 
 export const isToolFaultSchemaEqual: Equal<

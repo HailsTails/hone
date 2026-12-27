@@ -253,7 +253,6 @@ describe.each([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projection = createEslintProjectionFiles();
-    assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-default`);
     const paths = everyOk({
       entries: ["supp/a.ts", "eslint-suppressions.json"] as const,
@@ -261,7 +260,7 @@ describe.each([
     });
     assert(paths.outcome === "ok");
     const [hitFile, suppressionsFile] = paths.value;
-    const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
+    const setup = createLineRunner({ toolchain: toolchain.value, projection });
     const written = {
       ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
       files: [
@@ -298,7 +297,6 @@ describe.each([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projection = createEslintProjectionFiles();
-    assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-scripted`);
     const paths = everyOk({
       entries: [
@@ -312,7 +310,7 @@ describe.each([
     });
     assert(paths.outcome === "ok");
     const [hitFile, cleanFile, packageFile, listedFile, dormantFile] = paths.value;
-    const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
+    const setup = createLineRunner({ toolchain: toolchain.value, projection });
     const written = {
       ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
       files: [
@@ -358,7 +356,6 @@ describe.each([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projection = createEslintProjectionFiles();
-    assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-nested`);
     const paths = everyOk({
       entries: ["packages/a/src/n.ts", "packages/a/eslint-suppressions.json"] as const,
@@ -366,7 +363,7 @@ describe.each([
     });
     assert(paths.outcome === "ok");
     const [hitFile, suppressionsFile] = paths.value;
-    const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
+    const setup = createLineRunner({ toolchain: toolchain.value, projection });
     const written = {
       ...writeRepository({
         repository,
@@ -416,7 +413,6 @@ describe.each([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projection = createEslintProjectionFiles();
-    assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-command-line-options`);
     const paths = everyOk({
       entries: ["src/plain.ts", "package.json"] as const,
@@ -424,7 +420,7 @@ describe.each([
     });
     assert(paths.outcome === "ok");
     const [plainFile, packageFile] = paths.value;
-    const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
+    const setup = createLineRunner({ toolchain: toolchain.value, projection });
     const written = {
       ...writeRepository({ repository, folder: "src", declarationText: setup.declarationText }),
       files: [

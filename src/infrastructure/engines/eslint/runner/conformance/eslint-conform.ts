@@ -27,7 +27,7 @@ import type {
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import { createEslintBinding } from "../pieces/eslint-binding.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
-import { readPiecePlugin } from "../pieces/piece-plugin.ts";
+import { type PiecePluginRequest, readPiecePlugin } from "../pieces/piece-plugin.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
 
 export type Outcome<Value> = Result<Value, RunnerFailure>;
@@ -100,7 +100,7 @@ const readConformedPiece = (request: {
 };
 
 const readPluginWithRule = async (
-  request: Parameters<typeof readPiecePlugin>[0],
+  request: PiecePluginRequest,
 ): Promise<Result<LoadedEslintPlugin, PieceFault>> => {
   const { rule } = request.settings;
   const plugin = await readPiecePlugin(request);

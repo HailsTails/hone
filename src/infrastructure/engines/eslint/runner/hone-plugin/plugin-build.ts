@@ -65,9 +65,7 @@ export const createPluginWith = async (
 ): Promise<Result<EditionedChecksPlugin, LoadFailure>> => {
   const boundary = await loadInstalledEslintBoundary();
   if (boundary.outcome === "failed") {
-    return createBuildFailure([
-      { kind: "tool-failed", detail: { kind: "unconverted", text: boundary.error } },
-    ]);
+    return createBuildFailure([{ kind: "tool-failed", detail: boundary.error }]);
   }
   const reusedRules = await readAvailableSources(request.reusedRuleSources);
   if (reusedRules.outcome === "failed") {

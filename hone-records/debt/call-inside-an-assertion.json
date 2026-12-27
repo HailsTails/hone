@@ -88,11 +88,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
-      "findings": 19
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.test.ts",
       "findings": 8
     },

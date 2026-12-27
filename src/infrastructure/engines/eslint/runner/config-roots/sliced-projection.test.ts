@@ -12,6 +12,7 @@ import type { CurrentProjection, ProjectionFiles } from "../projection/projectio
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
   createNamespaceImports,
+  createNamespacePluginSpecifier,
   type ProjectionRule,
   type ProjectionSource,
   type SliceOrigin,
@@ -271,7 +272,61 @@ export default [
   });
 });
 
+describe("createNamespacePluginSpecifier", () => {
+  it("is tool-failed, naming the importing folder, when Hone is installed on another drive", () => {
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, "C:\\repo\\packages\\web", "D:\\hone"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, importingDirectory, installRoot] = roots.value;
+
+    const specifier = createNamespacePluginSpecifier({
+      importingDirectory,
+      origin: { ...WINDOWS_ORIGIN, repoRoot, installRoot },
+    });
+
+    expect(specifier).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "namespace-plugin-unimportable",
+          importingDirectory: "C:\\repo\\packages\\web",
+        },
+      },
+    });
+  });
+});
+
 describe("createNamespaceImports", () => {
+  it("is tool-failed, naming the reused rules and the importing folder, when Hone is installed on another drive", () => {
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, "C:\\repo\\packages\\web", "D:\\hone"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, importingDirectory, installRoot] = roots.value;
+
+    const namespaces = createNamespaceImports({
+      rules: [{ ...CLASS_RULE, source: { kind: "reused", reuses: "typescript-eslint" } }],
+      importingDirectory,
+      origin: { ...WINDOWS_ORIGIN, repoRoot, installRoot },
+    });
+
+    expect(namespaces).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "reused-rules-unimportable",
+          reuses: "typescript-eslint",
+          importingDirectory: "C:\\repo\\packages\\web",
+        },
+      },
+    });
+  });
+
   it("groups each namespace's sources and imports each from the given folder, a reused source by its package entry", () => {
     const roots = everyOk({
       entries: ["/repo/packages/a", "/install", REPO_ROOT] as const,

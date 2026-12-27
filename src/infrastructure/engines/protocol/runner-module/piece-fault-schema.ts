@@ -5,7 +5,7 @@ import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
 import { settingDeclarationRefusedSchema } from "../child-measurement/check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
 import {
-  parserTextSchema,
+  jsonTextSchema,
   unconvertedTextSchema,
 } from "../child-measurement/passed-on-text-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
@@ -14,7 +14,7 @@ const reusedRule = { reuses: z.string(), rule: z.string() };
 
 export const pieceFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("piece-text"), text: z.string() }),
-  parserTextSchema,
+  jsonTextSchema,
   unconvertedTextSchema,
   settingDeclarationRefusedSchema,
   z.strictObject({ kind: z.literal("plugin-unloadable"), path: z.string(), detail: z.string() }),

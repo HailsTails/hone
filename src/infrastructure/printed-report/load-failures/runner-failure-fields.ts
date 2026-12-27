@@ -13,6 +13,8 @@ import {
   mapFailureToText,
 } from "./failure-fields-table.ts";
 import { PIECE_FAULT_FIELDS } from "./piece-fault-fields.ts";
+import { RUNNER_OUTPUT_FAULT_FIELDS } from "./runner-output-fault-fields.ts";
+import { TEAM_CONFIG_FAULT_FIELDS } from "./team-config-fault-fields.ts";
 import { TOOL_FAULT_FIELDS } from "./tool-fault-fields.ts";
 import { mapToolchainRepairToText } from "./toolchain-repair-text.ts";
 import { mapPeersToRepairs } from "./toolchain-repair.ts";
@@ -81,9 +83,13 @@ const RUNNER_FAILURE_FIELDS: FailureFieldsTable<RunnerFailure, unknown> = {
   "tool-failed": ({ failure }) => [
     mapFailureToText({ table: TOOL_FAULT_FIELDS, wording: { failure: failure.detail } }),
   ],
-  "plugin-conflict": ({ failure }) => [failure.detail],
-  "team-config-unloadable": ({ failure }) => [failure.detail],
-  "runner-invalid-output": ({ failure }) => [failure.detail],
+  "plugin-conflict": ({ failure }) => [failure.detail.text],
+  "team-config-unloadable": ({ failure }) => [
+    mapFailureToText({ table: TEAM_CONFIG_FAULT_FIELDS, wording: { failure: failure.detail } }),
+  ],
+  "runner-invalid-output": ({ failure }) => [
+    mapFailureToText({ table: RUNNER_OUTPUT_FAULT_FIELDS, wording: { failure: failure.detail } }),
+  ],
 };
 
 export const mapRunnerFailureToFields = (request: {

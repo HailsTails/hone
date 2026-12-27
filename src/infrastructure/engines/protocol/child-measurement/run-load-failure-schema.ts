@@ -28,7 +28,7 @@ import {
 } from "./check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
-import { parserTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
+import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
@@ -267,7 +267,7 @@ const settingsFaultSchema = z.discriminatedUnion("kind", [
 ]);
 
 const malformedDetailSchema = z.discriminatedUnion("kind", [
-  parserTextSchema,
+  jsonTextSchema,
   unconvertedTextSchema,
   checkSettingRefusedSchema,
   settingDeclarationRefusedSchema,

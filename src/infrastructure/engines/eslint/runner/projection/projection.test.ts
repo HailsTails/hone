@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
@@ -8,6 +9,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import type { CoreInstall } from "./core-install.ts";
 import {
   createNamespacePluginImport,
+  createProjectionFiles,
   createReusedRulesImport,
   currentProjection,
   pluginImportOf,
@@ -584,7 +586,10 @@ describe("writeProjection", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EROFS" } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "projection-unwritten", file: "disciplines.eslint.mjs", detail: "EROFS" },
+      },
     });
   });
 });
@@ -635,5 +640,42 @@ describe("projection file location on Windows", () => {
     expect(write.mock.calls).toEqual([
       [{ path: "C:\\repo\\disciplines.eslint.mjs", text: enablingOnlyProjection }],
     ]);
+  });
+});
+
+describe("createProjectionFiles", () => {
+  it("is tool-failed, naming the projection file and why, when it cannot be removed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
+    const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
+    const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unremovable", path: "/repo/disciplines.eslint.mjs", detail: "EBUSY" },
+    });
+    const files = createProjectionFiles({
+      fileText,
+      fileRemoval: { remove },
+      path: posixPath,
+      repoRoot: repoRoot.value,
+    });
+
+    const removal = files.removeAt({ file: projectionPath.value });
+
+    expect({ removal, removed: remove.mock.calls }).toEqual({
+      removal: {
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail: {
+            kind: "projection-unremoved",
+            file: "disciplines.eslint.mjs",
+            detail: "EBUSY",
+          },
+        },
+      },
+      removed: [[{ path: "/repo/disciplines.eslint.mjs" }]],
+    });
   });
 });

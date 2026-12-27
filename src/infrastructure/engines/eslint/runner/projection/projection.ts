@@ -168,7 +168,14 @@ const writeProjectionText = (
   if (written.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: written.error.detail } },
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "projection-unwritten",
+          file: request.file,
+          detail: written.error.detail,
+        },
+      },
     };
   }
   return { outcome: "ok", value: { path: request.file, effect: "written" } };
@@ -235,7 +242,7 @@ export const createProjectionFiles = (request: {
           outcome: "failed",
           error: {
             kind: "tool-failed",
-            detail: { kind: "unconverted", text: removed.error.detail },
+            detail: { kind: "projection-unremoved", file, detail: removed.error.detail },
           },
         }
       : { outcome: "ok", value: undefined };

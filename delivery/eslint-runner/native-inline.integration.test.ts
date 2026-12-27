@@ -369,11 +369,10 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { bindings, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const baseWritten = writeRepo({ repo, folder: "i", declarationText });
     const sourceWritten = writeSource({ repo, source });
@@ -453,11 +452,10 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { bindings, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const baseWritten = writeRepo({ repo, folder: "i", declarationText });
     const sourceWritten = writeSource({ repo, source });
@@ -490,11 +488,10 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { bindings, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     writeRepo({ repo, folder: "route", declarationText });
     writeSource({ repo, source: { file: "route/[id].ts", text: KEPT_CLASS } });
@@ -548,11 +545,10 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const { bindings, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     writeRepo({ repo, folder: "route", declarationText });
     writeSource({ repo, source: { file: "route/[id].ts", text: KEPT_CLASS } });

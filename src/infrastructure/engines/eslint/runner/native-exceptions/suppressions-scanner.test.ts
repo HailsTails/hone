@@ -162,9 +162,63 @@ describe("mapSuppressionsToExceptions", () => {
       ],
     });
   });
+
+  it("is tool-failed, naming the suppressions file and the key, when a key leads outside the repository", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
+    const packageDirectory = createRepoPath("packages/a");
+    assert(packageDirectory.outcome === "ok");
+
+    const suppressionEntries = mapSuppressionsToExceptions({
+      location: scriptLocation.value,
+      keysRelativeTo: packageDirectory.value,
+      suppressions: { "../../../b.ts": { "hone/no-class-authoring": { count: 1 } } },
+      selectedRules: [],
+    });
+
+    expect(suppressionEntries).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "suppression-outside-repository",
+          location: "ci/lint-suppressions.json",
+          key: "../../../b.ts",
+        },
+      },
+    });
+  });
 });
 
 describe("mapTextToSuppressionsFile", () => {
+  it("reports content the schema refuses as tool-failed, naming the file and the field", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
+
+    const suppressionsFile = mapTextToSuppressionsFile({
+      location: scriptLocation.value,
+      text: '{ "src/a.ts": { "no-console": { "count": "two" } } }',
+    });
+
+    expect(suppressionsFile).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "suppressions-refused",
+          location: "ci/lint-suppressions.json",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["src/a.ts", "no-console", "count"],
+              refusal: { kind: "wrong-type", type: "number" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
   it("reports malformed JSON as tool-failed", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
@@ -179,8 +233,9 @@ describe("mapTextToSuppressionsFile", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "eslint-suppressions.json: Unexpected end of JSON input",
+          kind: "suppressions-unparseable",
+          location: "eslint-suppressions.json",
+          detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
         },
       },
     });

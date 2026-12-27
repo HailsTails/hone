@@ -1,40 +1,49 @@
 import { describe, expect, it } from "vitest";
 
-import { eslintBoundaryFor, loadInstalledEslintBoundary } from "./eslint-boundary-load.ts";
+import { loadEslintBoundary, loadInstalledEslintBoundary } from "./eslint-boundary-load.ts";
+import { PROJECTION_DECLARATION_TEXT } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
 
-describe("eslintBoundaryFor", () => {
+describe("loadEslintBoundary", () => {
   it("chooses the ESLint 9 boundary for an ESLint 9 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "9.39.5" });
+    const eslintBoundary = loadEslintBoundary({ version: "9.39.5" });
 
-    await expect(eslintBoundary).resolves.toMatchObject({
+    await expect(eslintBoundary).resolves.toEqual({
       outcome: "ok",
-      value: { nearestLookup: { flags: ["v10_config_lookup_from_file"] } },
+      value: {
+        nearestLookup: { flags: ["v10_config_lookup_from_file"] },
+        declarationText: PROJECTION_DECLARATION_TEXT,
+        reportDataOf: expect.any(Function),
+      },
     });
   });
 
   it("chooses the ESLint 10 boundary for an ESLint 10 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "10.15.0" });
+    const eslintBoundary = loadEslintBoundary({ version: "10.15.0" });
 
-    await expect(eslintBoundary).resolves.toMatchObject({
+    await expect(eslintBoundary).resolves.toEqual({
       outcome: "ok",
-      value: { nearestLookup: { flags: [] } },
+      value: {
+        nearestLookup: { flags: [] },
+        declarationText: PROJECTION_DECLARATION_TEXT,
+        reportDataOf: expect.any(Function),
+      },
     });
   });
 
   it("fails naming the release of an ESLint major that has no boundary", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "8.57.0" });
+    const eslintBoundary = loadEslintBoundary({ version: "8.57.0" });
 
     await expect(eslintBoundary).resolves.toEqual({
       outcome: "failed",
-      error: "no ESLint boundary exists for ESLint 8.57.0",
+      error: { kind: "eslint-major-unsupported", version: "8.57.0" },
     });
   });
 });
 
 describe("loadInstalledEslintBoundary", () => {
   it("chooses the boundary of the installed ESLint's major", async () => {
-    const expected = await eslintBoundaryFor({ version: installedEslint.ESLint.version });
+    const expected = await loadEslintBoundary({ version: installedEslint.ESLint.version });
 
     const boundary = await loadInstalledEslintBoundary();
 

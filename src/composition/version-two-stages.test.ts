@@ -553,10 +553,10 @@ describe("createVersionTwoStages", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
-    const toolFailed = { kind: "runner-invalid-output", detail: "stopped" } as const;
+    const onOldNames = { kind: "pieces-on-old-names", pieces: [] } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failures: [toolFailed] },
+      error: { kind: "runner-failed", mechanism: "walker", failures: [onOldNames] },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -587,7 +587,7 @@ describe("createVersionTwoStages", () => {
         outcome: "failed",
         error: {
           context: "engines",
-          failure: { kind: "engine-failed", engine: "walker", failures: [toolFailed] },
+          failure: { kind: "engine-failed", engine: "walker", failures: [onOldNames] },
         },
       },
       otherRuns: [],

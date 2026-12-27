@@ -119,7 +119,7 @@ it.each([
       failures: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("compiler missing"),
+          detail: { kind: "unconverted", text: expect.stringContaining("compiler missing") },
         },
       ],
     },

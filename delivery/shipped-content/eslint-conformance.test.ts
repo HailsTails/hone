@@ -181,7 +181,6 @@ describe.each([
       "$name has no conformance failure over its flag and allow cases",
       async ({ check, flagged, allowed }) => {
         const projectionFiles = createEslintProjectionFiles();
-        assert(projectionFiles.outcome === "ok");
         const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
           installRoot: INSTALL_ROOT,
           ruleSetRoot: INSTALL_ROOT,
@@ -210,7 +209,7 @@ describe.each([
 
         const conformance = await runShippedConformance({
           modules,
-          projectionFiles: projectionFiles.value,
+          projectionFiles,
           check,
           examples,
         });
@@ -238,7 +237,6 @@ describe.each([
       "$name has no conformance failure over its ordinary and conditional skips",
       async ({ edition, expectedLines }) => {
         const projectionFiles = createEslintProjectionFiles();
-        assert(projectionFiles.outcome === "ok");
         const createdEdition = createEdition(edition);
         assert(createdEdition.outcome === "ok");
         const conditionalFile = createRepoPath("conditional.test.ts");
@@ -271,7 +269,7 @@ describe.each([
 
         const conformance = await runShippedConformance({
           modules,
-          projectionFiles: projectionFiles.value,
+          projectionFiles,
           check: "test-switched-off#skipped-tests",
           examples,
         });

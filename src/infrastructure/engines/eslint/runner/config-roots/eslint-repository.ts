@@ -14,7 +14,7 @@ import {
   configLookupDeclaring,
   type FolderConfiguration,
   folderConfigurationOf,
-  teamConfigLookupFor,
+  createConfigLookup,
 } from "./config-lookup.ts";
 
 type SettingsLookupRequest = {
@@ -40,7 +40,7 @@ const createSettingsConfigLookup = (request: SettingsLookupRequest): EslintConfi
 const createSettingsTeamConfigLookup = (
   request: SettingsLookupRequest,
 ): Result<ConfigLookup, RunnerFailure> =>
-  teamConfigLookupFor({
+  createConfigLookup({
     ...request,
     lookup: createSettingsConfigLookup(request),
   });

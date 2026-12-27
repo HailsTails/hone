@@ -127,7 +127,7 @@ export const configLookupDeclaring = (
   request: LookupRequest & { readonly declared: EslintConfigLookup | undefined },
 ): EslintConfigLookup => request.declared ?? detectedLookup(request);
 
-export const teamConfigLookupFor = (
+export const createConfigLookup = (
   request: LookupRequest & { readonly lookup: EslintConfigLookup; readonly settingsFile: string },
 ): Result<ConfigLookup, RunnerFailure> => {
   if (request.lookup === "nearest-to-file") {
@@ -139,7 +139,7 @@ export const teamConfigLookupFor = (
         outcome: "failed",
         error: {
           kind: "team-config-unloadable",
-          detail: `the repository root has no eslint.config.* for a root-only config lookup; add one there, or set eslintConfigLookup to nearest-to-file in ${request.settingsFile} if ESLint runs from each package`,
+          detail: { kind: "root-config-missing", settingsFile: request.settingsFile },
         },
       }
     : { outcome: "ok", value: { kind: "repository-root", configFile } };

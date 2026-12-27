@@ -15,7 +15,7 @@ export const readProjectionState = (request: {
         outcome: "failed",
         error: {
           kind: "tool-failed",
-          detail: { kind: "unconverted", text: `the projection at ${request.file} was not read` },
+          detail: { kind: "projection-unread", file: request.file },
         },
       }
     : { outcome: "ok", value: current };

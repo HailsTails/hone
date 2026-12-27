@@ -14,7 +14,7 @@ import {
   mapFailureToFailures,
   rejectedCall,
   type RunnerFailures,
-  runnerInvalidOutput,
+  createInvalidOutputFailure,
 } from "../../../../domain/runner/runner-failure.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
@@ -72,11 +72,13 @@ const loadSteps = async (request: {
   if (loaded.outcome === "failed") {
     return loaded.error.kind === "runner-failed"
       ? { outcome: "failed", error: loaded.error.failures }
-      : mapFailureToFailures(runnerInvalidOutput({ detail: loaded.error.detail }));
+      : mapFailureToFailures(createInvalidOutputFailure({ detail: loaded.error.detail }));
   }
   const parsed = stepsModuleSchema.safeParse(loaded.value);
   if (!parsed.success) {
-    return mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
+    return mapFailureToFailures(
+      createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }),
+    );
   }
   const platform: ProjectionStepsPlatform = { path, fileText, fileRemoval, moduleExtension };
   return { outcome: "ok", value: parsed.data.projectionSteps(platform) };
@@ -95,7 +97,7 @@ const runStep = async <Value>(request: {
     const parsed = request.output.safeParse(returned);
     return parsed.success
       ? parsed.data
-      : mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
+      : mapFailureToFailures(createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }));
   } catch (thrown) {
     return mapFailureToFailures(rejectedCall({ thrown }));
   }

@@ -55,7 +55,12 @@ describe("createImportsRewriterOf", () => {
         error: {
           kind: "runner-failed",
           mechanism: "walker",
-          failures: [{ kind: "runner-invalid-output", detail: "typescript could not be loaded" }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: { kind: "unconverted", text: "typescript could not be loaded" },
+            },
+          ],
         },
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -68,7 +73,12 @@ describe("createImportsRewriterOf", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failures: [{ kind: "runner-invalid-output", detail: "typescript could not be loaded" }],
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "unconverted", text: "typescript could not be loaded" },
+          },
+        ],
       },
     });
   });

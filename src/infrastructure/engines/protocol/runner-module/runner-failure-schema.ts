@@ -3,12 +3,15 @@ import { z } from "zod";
 import { PEER_KINDS } from "../../../../domain/runner/runner-failure-types.ts";
 import type { PeerKind, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { eslintTextSchema } from "../child-measurement/passed-on-text-schema.ts";
 import { pieceFaultSchema } from "./piece-fault-schema.ts";
+import { runnerOutputFaultSchema } from "./runner-output-fault-schema.ts";
 import {
   settingKindUndeclaredSchema,
   settingKindUnknownSchema,
   settingUndeclaredSchema,
 } from "./setting-read-failure-schema.ts";
+import { teamConfigFaultSchema } from "./team-config-fault-schema.ts";
 import { toolFaultSchema } from "./tool-fault-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
@@ -58,9 +61,11 @@ export const runnerFailureSchema = z.discriminatedUnion("kind", [
   z
     .object({ kind: z.literal("file-unreadable"), file: repoPathSchema, detail: z.string() })
     .readonly(),
-  z.object({ kind: z.literal("plugin-conflict"), detail: z.string() }).readonly(),
-  z.object({ kind: z.literal("team-config-unloadable"), detail: z.string() }).readonly(),
-  z.object({ kind: z.literal("runner-invalid-output"), detail: z.string() }).readonly(),
+  z.object({ kind: z.literal("plugin-conflict"), detail: eslintTextSchema }).readonly(),
+  z.object({ kind: z.literal("team-config-unloadable"), detail: teamConfigFaultSchema }).readonly(),
+  z
+    .object({ kind: z.literal("runner-invalid-output"), detail: runnerOutputFaultSchema })
+    .readonly(),
   z.object({ kind: z.literal("case-alongside-unsupported"), caseName: z.string() }).readonly(),
   z
     .object({ kind: z.literal("file-unparseable"), file: repoPathSchema, detail: z.string() })

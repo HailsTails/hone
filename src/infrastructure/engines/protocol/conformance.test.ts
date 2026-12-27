@@ -374,7 +374,10 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("case no class has no single verdict"),
+          detail: {
+            kind: "unconverted",
+            text: expect.stringContaining("case no class has no single verdict"),
+          },
         },
       ],
     });
@@ -415,7 +418,10 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("case two classes has no single verdict"),
+          detail: {
+            kind: "unconverted",
+            text: expect.stringContaining("case two classes has no single verdict"),
+          },
         },
       ],
     });
@@ -456,7 +462,10 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("a verdict names the unknown case three classes"),
+          detail: {
+            kind: "unconverted",
+            text: expect.stringContaining("a verdict names the unknown case three classes"),
+          },
         },
       ],
     });
@@ -492,7 +501,10 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("→ at value[0].flaggedLines[0]"),
+          detail: {
+            kind: "unconverted",
+            text: expect.stringContaining("→ at value[0].flaggedLines[0]"),
+          },
         },
       ],
     });
@@ -522,7 +534,10 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("the runner call threw or rejected: the runner threw"),
+          detail: {
+            kind: "unconverted",
+            text: expect.stringContaining("the runner call threw or rejected: the runner threw"),
+          },
         },
       ],
     });
@@ -552,7 +567,10 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("the runner call threw or rejected: the runner rejected"),
+          detail: {
+            kind: "unconverted",
+            text: expect.stringContaining("the runner call threw or rejected: the runner rejected"),
+          },
         },
       ],
     });
@@ -658,7 +676,12 @@ describe("runChecksConformance", () => {
       error: [
         {
           checks: ["authored-class-or-this#static-members-only"],
-          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: { kind: "unconverted", text: expect.stringContaining("two classes") },
+            },
+          ],
         },
       ],
     },
@@ -684,11 +707,21 @@ describe("runChecksConformance", () => {
       error: [
         {
           checks: ["authored-class-or-this#class-keyword"],
-          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: { kind: "unconverted", text: expect.stringContaining("two classes") },
+            },
+          ],
         },
         {
           checks: ["authored-class-or-this#static-members-only"],
-          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: { kind: "unconverted", text: expect.stringContaining("two classes") },
+            },
+          ],
         },
       ],
     },

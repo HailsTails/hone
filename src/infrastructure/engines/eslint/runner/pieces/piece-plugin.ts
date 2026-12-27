@@ -15,6 +15,11 @@ export type PiecePluginSources = {
   readonly reusedRules: ReusedRulePort;
 };
 
+export type PiecePluginRequest = PiecePluginSources & {
+  readonly settings: EslintPieceSettings;
+  readonly pieceRoot: string;
+};
+
 export const readPluginModule = async (request: {
   readonly modules: ModuleLoaderPort;
   readonly path: string;
@@ -34,10 +39,7 @@ export const readPluginModule = async (request: {
 };
 
 export const readPiecePlugin = async (
-  request: PiecePluginSources & {
-    readonly settings: EslintPieceSettings;
-    readonly pieceRoot: string;
-  },
+  request: PiecePluginRequest,
 ): Promise<Result<LoadedEslintPlugin, PiecePluginFailure>> => {
   const { settings } = request;
   if (settings.reuses !== undefined) {

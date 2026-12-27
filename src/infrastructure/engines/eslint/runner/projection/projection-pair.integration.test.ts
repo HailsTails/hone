@@ -142,11 +142,11 @@ const resolveRules = async (request: {
   readonly file: string;
 }) => {
   const Eslint = await eslintClassOn({ line: request.line });
-  const resolved = await new Eslint({
+  const resolved: unknown = await new Eslint({
     cwd: request.scratch,
     overrideConfigFile: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
   }).calculateConfigForFile(path.join({ segments: [request.scratch, request.file] }));
-  const { rules } = resolvedConfigSchema.options[1].pick({ rules: true }).strip().parse(resolved);
+  const { rules } = resolvedConfigSchema.pick({ rules: true }).strip().parse(resolved);
   return rules;
 };
 

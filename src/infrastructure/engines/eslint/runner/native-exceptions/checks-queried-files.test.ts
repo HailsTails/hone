@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
-import { DOC_PAGES } from "../../../../../domain/report/doc-page.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
@@ -76,7 +75,10 @@ const BROKEN_CONFIG: ConfigFileSearch = {
 
 const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
   outcome: "failed",
-  error: { kind: "team-config-unloadable", detail: "Unexpected token ';'" },
+  error: {
+    kind: "team-config-unloadable",
+    detail: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+  },
 };
 
 const createLocation = (request: {
@@ -130,7 +132,10 @@ describe("queriedFiles", () => {
     const query: QueryInstance = {
       ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
         outcome: "failed",
-        error: { kind: "team-config-unloadable", detail: "broken" },
+        error: {
+          kind: "team-config-unloadable",
+          detail: { kind: "parser-text", parser: "eslint", text: "broken" },
+        },
       }),
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "unknown" }),
@@ -147,7 +152,11 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail: "the ESLint config for src/a.ts failed to load: broken. Fix that config.",
+        detail: {
+          kind: "file-config-unlocated",
+          file: aPath.value,
+          thrown: { kind: "parser-text", parser: "eslint", text: "broken" },
+        },
       },
     });
   });
@@ -205,8 +214,14 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "fixtures/bad/eslint.config.mjs, the ESLint config for fixtures/bad/b.ts, failed to load: Unexpected token ';'. Fix that config. Only if fixtures/bad holds nothing Hone should check, add it to exclude in hone.config.json instead.",
+        detail: {
+          kind: "folder-config-unloadable",
+          file: brokenFixtureFile.value,
+          configFile: "fixtures/bad/eslint.config.mjs",
+          thrown: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+          folder: "fixtures/bad",
+          settingsFile: "hone.config.json",
+        },
       },
     });
   });
@@ -236,44 +251,15 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+        detail: {
+          kind: "file-config-unloadable",
+          file: aPath.value,
+          configFile: "eslint.config.mjs",
+          thrown: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+        },
       },
     });
     expect(governingIgnoreOf).not.toHaveBeenCalled();
-  });
-
-  it("does not repeat the full stop of an ESLint message that ends in one", async () => {
-    const repoRoot = createAbsoluteRoot(REPO);
-    assert(repoRoot.outcome === "ok");
-    const aPath = createRepoPath(A);
-    assert(aPath.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
-        outcome: "failed",
-        error: { kind: "team-config-unloadable", detail: "Config file is not an array." },
-      }),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi
-        .fn<QueryInstance["configFileOf"]>()
-        .mockResolvedValue({ kind: "found", path: "/repo/eslint.config.mjs" }),
-    };
-
-    const queried = await queriedFiles({
-      query,
-      files: [aPath.value],
-      ruleIds: [EXPLICIT_ANY.ruleId],
-      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
-    });
-
-    expect(queried).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "team-config-unloadable",
-        detail:
-          "eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Config file is not an array. Fix that config.",
-      },
-    });
   });
 
   it("fails naming a config above the repository by its absolute path, offering no exclude", async () => {
@@ -300,8 +286,12 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "/workspace/eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+        detail: {
+          kind: "file-config-unloadable",
+          file: aPath.value,
+          configFile: "/workspace/eslint.config.mjs",
+          thrown: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+        },
       },
     });
   });
@@ -335,8 +325,12 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "D:\\eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+        detail: {
+          kind: "file-config-unloadable",
+          file: aPath.value,
+          configFile: "D:\\eslint.config.mjs",
+          thrown: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+        },
       },
     });
   });
@@ -350,7 +344,10 @@ describe("queriedFiles", () => {
     const query: QueryInstance = {
       ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
         outcome: "failed",
-        error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
+        error: {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: 'Cannot redefine plugin "hone"' },
+        },
       }),
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
       configFileOf,
@@ -365,7 +362,10 @@ describe("queriedFiles", () => {
 
     expect(queried).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
+      error: {
+        kind: "plugin-conflict",
+        detail: { kind: "parser-text", parser: "eslint", text: 'Cannot redefine plugin "hone"' },
+      },
     });
     expect(configFileOf).not.toHaveBeenCalled();
   });
@@ -382,7 +382,10 @@ describe("queriedFiles", () => {
         .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
       ruleState: vi.fn<QueryInstance["ruleState"]>().mockResolvedValueOnce({
         outcome: "failed",
-        error: { kind: "runner-invalid-output", detail: "rules: expected array" },
+        error: {
+          kind: "runner-invalid-output",
+          detail: { kind: "unconverted", text: "rules: expected array" },
+        },
       }),
       configFileOf,
     };
@@ -396,7 +399,10 @@ describe("queriedFiles", () => {
 
     expect(queried).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: "rules: expected array" },
+      error: {
+        kind: "runner-invalid-output",
+        detail: { kind: "unconverted", text: "rules: expected array" },
+      },
     });
     expect(configFileOf).not.toHaveBeenCalled();
   });
@@ -426,14 +432,7 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail: expect.stringMatching(/src\/a\.ts.*hone\.eslint\.ts/),
-      },
-    });
-    expect(queried).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "team-config-unloadable",
-        detail: expect.stringContaining(DOC_PAGES.eslintChecks),
+        detail: { kind: "file-config-missing", file: "src/a.ts", projectionFile: "hone.eslint.ts" },
       },
     });
   });

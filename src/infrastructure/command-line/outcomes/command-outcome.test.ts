@@ -42,7 +42,9 @@ describe("loadFailureOutcome", () => {
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failures: [{ kind: "runner-invalid-output", detail: "run rejected" }],
+        failures: [
+          { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "run rejected" } },
+        ],
       },
     });
 

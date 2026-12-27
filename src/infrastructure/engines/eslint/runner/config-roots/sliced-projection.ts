@@ -85,8 +85,9 @@ const createNamespaceImport = (request: {
           error: {
             kind: "tool-failed",
             detail: {
-              kind: "unconverted",
-              text: `the ${source.reuses} reused rules cannot be imported from ${request.importingDirectory}`,
+              kind: "reused-rules-unimportable",
+              reuses: source.reuses,
+              importingDirectory: request.importingDirectory,
             },
           },
         };
@@ -127,8 +128,8 @@ export const createNamespacePluginSpecifier = (request: {
         error: {
           kind: "tool-failed",
           detail: {
-            kind: "unconverted",
-            text: `the namespace plugin cannot be imported from ${request.importingDirectory}`,
+            kind: "namespace-plugin-unimportable",
+            importingDirectory: request.importingDirectory,
           },
         },
       };
