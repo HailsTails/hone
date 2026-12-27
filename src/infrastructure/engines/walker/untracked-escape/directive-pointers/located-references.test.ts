@@ -91,7 +91,10 @@ describe("createReferenceReader", () => {
     { reference: "(OPS-18)", standing: { kind: "tracked" } },
     { reference: "(ABC-18)", standing: { kind: "untracked" } },
   ])("reads $reference by its shape alone under a tracker outside the repository", (row) => {
-    const readStanding = createReferenceReader({ files: [] });
+    const readStanding = createReferenceReader({
+      repository: { files: [], readPresence: () => "absent" },
+      uncheckedFiles: [],
+    });
 
     const standing = readStanding({
       references: [row.reference],
@@ -144,7 +147,10 @@ describe("createReferenceReader", () => {
   ])("resolves $name", ({ pattern, path, reference }) => {
     const files = { spec: "specs/7.md", adr: "docs/adr/0012-queue.md", intent: "intents/3/a/b.md" };
     assert(areRepoPaths(files));
-    const readStanding = createReferenceReader({ files: [files.spec, files.adr, files.intent] });
+    const readStanding = createReferenceReader({
+      repository: { files: [files.spec, files.adr, files.intent], readPresence: () => "absent" },
+      uncheckedFiles: [],
+    });
 
     const standing = readStanding({
       references: [reference],
@@ -156,6 +162,7 @@ describe("createReferenceReader", () => {
 
   it.each([
     { name: "no tracked file has", reference: "(spec-8)", path: "specs/8.md" },
+    { name: "only a deleted unchecked file has", reference: "(spec-10)", path: "specs/10.md" },
     {
       name: "a wildcard in the reference would match",
       reference: "(spec-*7)",
@@ -164,9 +171,12 @@ describe("createReferenceReader", () => {
     { name: "is a folder", reference: "(spec-archive)", path: "specs/archive.md" },
     { name: "leaves the repository", reference: "(spec-../7)", path: "specs/../7.md" },
   ])("names the path $name as missing", ({ reference, path }) => {
-    const files = { spec: "specs/7.md", archived: "specs/archive.md/7.md" };
+    const files = { deleted: "specs/10.md", spec: "specs/7.md", archived: "specs/archive.md/7.md" };
     assert(areRepoPaths(files));
-    const readStanding = createReferenceReader({ files: [files.spec, files.archived] });
+    const readStanding = createReferenceReader({
+      repository: { files: [files.spec, files.archived], readPresence: () => "absent" },
+      uncheckedFiles: [files.deleted],
+    });
 
     const standing = readStanding({
       references: [reference],
@@ -177,7 +187,10 @@ describe("createReferenceReader", () => {
   });
 
   it("holds a reference to its repository path though a looser outside pattern also matches", () => {
-    const readStanding = createReferenceReader({ files: [] });
+    const readStanding = createReferenceReader({
+      repository: { files: [], readPresence: () => "absent" },
+      uncheckedFiles: [],
+    });
 
     const standing = readStanding({
       references: ["(spec-8)"],
@@ -193,7 +206,10 @@ describe("createReferenceReader", () => {
   it("resolves a reference that any one of several repository paths holds", () => {
     const files = { archived: "archive/8.md" };
     assert(areRepoPaths(files));
-    const readStanding = createReferenceReader({ files: [files.archived] });
+    const readStanding = createReferenceReader({
+      repository: { files: [files.archived], readPresence: () => "absent" },
+      uncheckedFiles: [],
+    });
 
     const standing = readStanding({
       references: ["(spec-8)"],
@@ -213,7 +229,10 @@ describe("createReferenceReader", () => {
   ])("reads $references together as $standing.kind", ({ references, standing }) => {
     const files = { spec: "specs/7.md" };
     assert(areRepoPaths(files));
-    const readStanding = createReferenceReader({ files: [files.spec] });
+    const readStanding = createReferenceReader({
+      repository: { files: [files.spec], readPresence: () => "absent" },
+      uncheckedFiles: [],
+    });
 
     const read = readStanding({
       references,

@@ -147,7 +147,8 @@ export const check: WalkerPiece = {
     const checks = readLocatedChecks({ bindings });
     if (checks.outcome === "failed") return checks;
     const readStanding = createReferenceReader({
-      files: [...repository.files, ...uncheckedFiles],
+      repository,
+      uncheckedFiles,
     });
     return {
       outcome: "ok",
