@@ -116,6 +116,9 @@
     "fixture-outside-a-test#fixture-imports": {
       "edition": "2"
     },
+    "floating-version#version-selector": {
+      "edition": "2"
+    },
     "loop-keyword#loop-statement": {
       "edition": "2"
     },

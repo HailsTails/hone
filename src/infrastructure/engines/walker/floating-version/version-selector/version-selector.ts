@@ -1,6 +1,9 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
   DEPENDENCY_SECTIONS,
@@ -14,6 +17,8 @@ import {
 import type { WalkerFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type Floating = "floating" | "fixed";
+
+const CATALOG_EDITION: WrittenEdition = "2";
 
 type Version = { readonly anchor: Anchor; readonly snippet: string };
 type Versions = Result<readonly Version[] | undefined, PieceFailure>;
@@ -110,16 +115,29 @@ const readFloatingVersions = (file: WalkerFile): Versions => {
   return mapWorkflowToFloatingVersions(file);
 };
 
+const createJudgingBindings = (request: {
+  readonly file: WalkerFile;
+  readonly bindings: readonly CheckBinding[];
+}): readonly CheckBinding[] =>
+  PNPM_WORKSPACE.test(request.file.file)
+    ? request.bindings.filter(
+        ({ edition }) =>
+          mapEditionToReach({ edition, introducedIn: CATALOG_EDITION }) === "reached",
+      )
+    : request.bindings;
+
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {
+        const judging = createJudgingBindings({ file, bindings });
+        if (judging.length === 0) return { outcome: "ok", value: { kind: "skipped" } };
         const versions = readFloatingVersions(file);
         if (versions.outcome === "failed") return versions;
         if (versions.value === undefined) return { outcome: "ok", value: { kind: "skipped" } };
         const hits = versions.value.flatMap(({ anchor, snippet }) =>
-          bindings.map(({ address }) => ({ check: address, anchor, snippet })),
+          judging.map(({ address }) => ({ check: address, anchor, snippet })),
         );
         return { outcome: "ok", value: { kind: "complete", hits } };
       },

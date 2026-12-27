@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { DEPENDENCY_SECTIONS } from "../../runner/pieces/dependency-files.ts";
@@ -24,7 +24,7 @@ const BINDING: CheckBinding = {
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/floating-version/version-selector",
   settingValues: {},
-  edition: FIRST_EDITION,
+  edition: editionSchema.parse("2"),
   settings: { module: "version-selector.ts" },
 };
 
@@ -195,6 +195,53 @@ describe("version-selector", () => {
 
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual(expected);
+  });
+
+  it("leaves a workspace catalog unjudged at edition 1, as inapplicable and without parsing it", () => {
+    assert(loadedParse.outcome === "ok");
+    const firstEditionBinding = { ...BINDING, edition: FIRST_EDITION };
+    const prepared = check.createPreparedCheck({
+      bindings: [firstEditionBinding],
+      repository: {
+        files: [WORKSPACE],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: WORKSPACE,
+        readText: () => ({ outcome: "ok", value: "catalog:\n  moving: [\n" }),
+      },
+      pieces: [
+        {
+          modulePath: "/install/walker/floating-version/version-selector/version-selector.ts",
+          bindings: [firstEditionBinding],
+          check: prepared.value,
+        },
+      ],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        applicable: [],
+        inapplicable: [ADDRESS],
+        nativeExceptions: [],
+      },
+    });
   });
 
   it.each(DEPENDENCY_SECTIONS)(

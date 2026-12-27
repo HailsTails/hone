@@ -22,7 +22,8 @@
       "name": "floating workspace catalog entry",
       "fileName": "pnpm-workspace.yaml",
       "source": "catalog:\n  exact-tool: 1.2.3\ncatalogs:\n  tools:\n    exact-tool: 4.5.6\n    moving-tool: ^2.0.0\n",
-      "expectedLines": [6]
+      "expectedLines": [6],
+      "edition": "2"
     }
   ],
   "allow": [
@@ -60,6 +61,13 @@
       "name": "default and named catalog references",
       "fileName": "package.json",
       "source": "{\"devDependencies\":{\"default-tool\":\"catalog:\",\"named-tool\":\"catalog:tools\"}}",
+      "expectedLines": []
+    },
+    {
+      "name": "edition one leaves a workspace catalog entry unjudged",
+      "fileName": "pnpm-workspace.yaml",
+      "source": "catalog:\n  exact-tool: 1.2.3\ncatalogs:\n  tools:\n    exact-tool: 4.5.6\n    moving-tool: ^2.0.0\n",
+      "edition": "1",
       "expectedLines": []
     }
   ]
