@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
+import type { RuleContext, RuleMeta } from "../../../protocol/plugin-rules/rule-sites.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
 import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
 import { inlineConfigNodeSchema } from "../pieces/eslint-plugin-schema.ts";
-import { type Rule, type SourceCode } from "../toolchain/eslint-instance.ts";
 
 const positionSchema = z.object({ line: z.number(), column: z.number() });
 
@@ -52,8 +52,8 @@ const mapCommentToNaming = (request: {
     ? "names-one"
     : "names-none";
 
-type CommentsContext = Pick<Rule.RuleContext, "report"> & {
-  readonly sourceCode: Pick<SourceCode, "getAllComments">;
+type CommentsContext = Pick<RuleContext, "report"> & {
+  readonly sourceCode: { readonly getAllComments: () => readonly unknown[] };
 };
 
 type MisnamedComment = { readonly comment: LintComment; readonly text: string };
@@ -76,7 +76,7 @@ export const mapCommentsToMisnamed = (request: {
 
 type FileListener = { readonly [WHOLE_FILE_LISTENER]: () => void };
 
-const MISNAMED_DISABLE_META: Rule.RuleMetaData = {
+const MISNAMED_DISABLE_META: RuleMeta = {
   type: "problem",
   docs: {
     description: "Reports a disable comment naming a rule of Hone's namespace that is no check.",

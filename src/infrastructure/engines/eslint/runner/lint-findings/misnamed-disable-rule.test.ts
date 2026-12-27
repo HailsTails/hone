@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { RuleContext } from "../../../protocol/plugin-rules/rule-sites.ts";
 import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
-import { type Rule, type SourceCode } from "../toolchain/eslint-instance.ts";
 import {
   createMisnamedDisableRule,
   MISNAMED_DISABLE_RULE_ID,
@@ -77,8 +77,8 @@ describe("mapCommentsToMisnamed", () => {
 
 describe("createMisnamedDisableRule", () => {
   it("reports each misnamed comment of the file at the comment, with its text", () => {
-    const report = vi.fn<Rule.RuleContext["report"]>();
-    const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValueOnce([
+    const report = vi.fn<RuleContext["report"]>();
+    const getAllComments = vi.fn<() => readonly unknown[]>().mockReturnValueOnce([
       { type: "Line", value: " eslint-disable-next-line hone/no-class-authoring", loc: LOC },
       {
         type: "Line",

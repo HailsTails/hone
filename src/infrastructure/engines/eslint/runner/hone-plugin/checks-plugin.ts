@@ -3,8 +3,8 @@ import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { HonePluginFault } from "../../../../../domain/runner/tool-fault.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import type { PluginRule, PluginRules } from "../eslint-port/plugin-rule.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
-import type { Rule } from "../toolchain/eslint-instance.ts";
 import { type PluginCheck } from "./check-rule-id.ts";
 
 export type PieceSource = {
@@ -16,7 +16,7 @@ export type PieceSource = {
 
 export type ChecksPlugin = {
   readonly meta: { readonly name: string; readonly version: string };
-  readonly rules: Readonly<Record<string, Rule.RuleModule>>;
+  readonly rules: PluginRules;
 };
 
 export type EditionRules = Pick<ChecksPlugin, "rules">;
@@ -47,7 +47,7 @@ const mapMessagesToSymptomWords = (request: {
 const createCheckRule = (request: {
   readonly rule: PieceRule;
   readonly title: string;
-}): Rule.RuleModule => ({
+}): PluginRule => ({
   meta: {
     ...request.rule.meta,
     ...(request.rule.meta.messages === undefined
@@ -64,7 +64,7 @@ const createCheckRule = (request: {
 
 const createNamedRule = (request: {
   readonly source: PieceSource;
-}): Built<readonly [string, Rule.RuleModule]> => {
+}): Built<readonly [string, PluginRule]> => {
   const { check, pieceFile, ruleName } = request.source;
   const { rules } = request.source.plugin;
   const rule = Object.hasOwn(rules, ruleName) ? rules[ruleName] : undefined;
