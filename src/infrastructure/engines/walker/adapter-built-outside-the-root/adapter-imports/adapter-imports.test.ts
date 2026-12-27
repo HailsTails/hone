@@ -181,6 +181,114 @@ describe("adapter-imports", () => {
       applicable: ["adapter-built-outside-the-root#adapter-imports"],
       inapplicable: [],
     },
+    {
+      name: "a parenthesised callee",
+      file: "src/application/place-order.ts",
+      source:
+        'import { createOrdersFile } from "../adapters/orders-file.ts";\n\nexport const orders = (createOrdersFile)();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 3, column: 23 },
+          snippet: "application calls createOrdersFile from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
+    {
+      name: "a non-null callee",
+      file: "src/application/place-order.ts",
+      source:
+        'import { createOrdersFile } from "../adapters/orders-file.ts";\n\nexport const orders = createOrdersFile!();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 3, column: 22 },
+          snippet: "application calls createOrdersFile from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
+    {
+      name: "a new of a parenthesised class",
+      file: "src/application/place-order.ts",
+      source:
+        'import { OrdersStore } from "../adapters/orders-file.ts";\n\nexport const orders = new (OrdersStore)();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 3, column: 27 },
+          snippet: "application calls OrdersStore from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
+    {
+      name: "an element of a namespace import",
+      file: "src/application/place-order.ts",
+      source:
+        'import * as orders from "../adapters/orders-file.ts";\n\nexport const made = orders["createOrdersFile"]();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 3, column: 20 },
+          snippet: "application calls orders from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
+    {
+      name: "a call on what an adapter's factory returns, once",
+      file: "src/application/place-order.ts",
+      source:
+        'import { createOrdersFile } from "../adapters/orders-file.ts";\n\nexport const orders = createOrdersFile().write();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 3, column: 22 },
+          snippet: "application calls createOrdersFile from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
+    {
+      name: "every call of every name of every adapter import",
+      file: "src/application/place-order.ts",
+      source:
+        'import { createOrdersFile, createOrdersCache } from "../adapters/orders-file.ts";\nimport { createClock } from "../adapters/clock.ts";\n\nexport const orders = createOrdersFile();\nexport const clock = createClock();\nexport const cache = createOrdersCache();\n',
+      hits: [
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 4, column: 22 },
+          snippet: "application calls createOrdersFile from adapters: ../adapters/orders-file.ts",
+        },
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 5, column: 21 },
+          snippet: "application calls createClock from adapters: ../adapters/clock.ts",
+        },
+        {
+          file: "src/application/place-order.ts",
+          check: "adapter-built-outside-the-root#adapter-imports",
+          anchor: { line: 6, column: 21 },
+          snippet: "application calls createOrdersCache from adapters: ../adapters/orders-file.ts",
+        },
+      ],
+      applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      inapplicable: [],
+    },
   ] as const)("reads $name", ({ file, source, hits, applicable, inapplicable }) => {
     assert(PARSED.outcome === "ok");
     const filePath = repoPathSchema.parse(file);
@@ -204,6 +312,42 @@ describe("adapter-imports", () => {
     expect(observed).toEqual({
       outcome: "ok",
       value: { hits, nativeExceptions: [], inapplicable, applicable },
+    });
+  });
+
+  it("passes a call of an adapter file that an outside party generates", () => {
+    assert(PARSED.outcome === "ok");
+    const filePath = repoPathSchema.parse("src/application/place-order.ts");
+    const source =
+      'import { createOrdersClient } from "../adapters/orders-client.ts";\n\nexport const orders = createOrdersClient();\n';
+    const prepared = check.createPreparedCheck({
+      bindings: [BINDING],
+      repository: { ...REPOSITORY, files: [filePath] },
+      syntaxApi: PARSED.value.syntaxApi,
+      layers: LAYERS,
+      generated: [
+        { files: ["src/adapters/orders-client.ts"], outsideParty: "an API client generator" },
+      ],
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file: filePath, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        { modulePath: "/install/adapter-imports.ts", bindings: [BINDING], check: prepared.value },
+      ],
+      parse: PARSED.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        inapplicable: [],
+        applicable: ["adapter-built-outside-the-root#adapter-imports"],
+      },
     });
   });
 

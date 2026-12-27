@@ -1,5 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Layer, LayerRole } from "../../../../../domain/settings/conventions.ts";
+import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
 import { createDeclaredTargets, type TargetReach } from "../../runner/declared-import-reach.ts";
 import {
@@ -12,13 +13,9 @@ import {
   mapImportToTarget,
 } from "../../runner/layered-imports.ts";
 import { fileRoleOf } from "../../runner/pieces/source-scope.ts";
+import { calleeRootOf } from "../../runner/pieces/syntax-callee-root.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
-import type {
-  Identifier,
-  SyntaxApi,
-  SyntaxNode,
-  SyntaxTree,
-} from "../../runner/toolchain/typescript-parse.ts";
+import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const JUDGED_ROLES: ReadonlySet<LayerRole> = new Set(["domain", "application"]);
 
@@ -45,29 +42,27 @@ const mapNodeToAdapterImports = (
   return mapNodeToWrittenImports(request).flatMap(
     ({ specifier, form }): readonly AdapterImport[] => {
       if (specifier.site === "computed") return [];
-      const adapters = mapImportToTarget({
+      const imported = mapImportToTarget({
         ...request,
         specifier: specifier.text,
         form,
         reach: ADAPTER_TARGET_REACH,
-      })?.targetLayer;
-      if (adapters === undefined || adapters.role !== "adapters") return [];
+      });
+      const adapters = imported?.targetLayer;
+      if (
+        imported === undefined ||
+        adapters === undefined ||
+        adapters.role !== "adapters" ||
+        mapFileToGeneratedFiles({ generated: request.generated, file: imported.target }) !==
+          undefined
+      ) {
+        return [];
+      }
       return mapLayersToReach({ importer: request.layer, target: adapters }) === "reached"
         ? [{ names, adapters, specifier: specifier.text }]
         : [];
     },
   );
-};
-
-const mapExpressionToRootName = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly expression: SyntaxNode;
-}): Identifier | undefined => {
-  const { syntaxApi, expression } = request;
-  if (syntaxApi.isIdentifier(expression)) return expression;
-  return syntaxApi.isPropertyAccessExpression(expression)
-    ? mapExpressionToRootName({ syntaxApi, expression: expression.expression })
-    : undefined;
 };
 
 const mapNodeToCallee = (request: {
@@ -87,7 +82,7 @@ const mapNodeToCalleeSites = (request: {
   const { syntaxApi, tree, node } = request;
   const callee = mapNodeToCallee({ syntaxApi, node });
   if (callee === undefined) return [];
-  const root = mapExpressionToRootName({ syntaxApi, expression: callee });
+  const root = calleeRootOf({ syntaxApi, node: callee });
   return root === undefined ? [] : [{ name: root.text, position: root.getStart(tree) }];
 };
 
@@ -146,7 +141,8 @@ export const check: WalkerPiece = {
                         ]),
                       ),
                     );
-                    return callees.flatMap((callee): readonly PieceHit[] => {
+                    const calledRoots = new Map(callees.map((callee) => [callee.position, callee]));
+                    return [...calledRoots.values()].flatMap((callee): readonly PieceHit[] => {
                       const imported = byName.get(callee.name);
                       if (imported === undefined) return [];
                       const anchor = createAnchor({ position: callee.position });
