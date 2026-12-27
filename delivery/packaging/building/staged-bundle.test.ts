@@ -38,7 +38,7 @@ describe("mapEntryToStagedDisposition", () => {
 });
 
 describe("createStagedBundle", () => {
-  it("stages core's code and the files the bundler reads in a fresh stage", async () => {
+  it("stages the package's code and the files the bundler reads in a fresh stage", async () => {
     const createStage = vi
       .fn<StagedBundlePorts["createStage"]>()
       .mockReturnValue({ outcome: "ok", value: "/tmp/stage-1" });

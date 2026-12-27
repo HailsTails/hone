@@ -700,7 +700,7 @@ describe("writePublishedPackage", () => {
 
   it.each([
     {
-      failure: "a dependency is pinned to anything but the version core's lock holds",
+      failure: "a dependency is pinned to anything but the version the lock holds",
       dependencies: '{ "zod": ">=4.4.3", "levn": "0.4.0" }',
       error: {
         kind: "pins-unlocked",
@@ -712,7 +712,7 @@ describe("writePublishedPackage", () => {
       },
     },
     {
-      failure: "core depends on a package the lock does not hold",
+      failure: "the package depends on another the lock does not hold",
       dependencies: '{ "zod": "4.4.3", "other": "1.0.0" }',
       error: {
         kind: "lock-unreadable",

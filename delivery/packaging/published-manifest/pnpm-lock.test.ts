@@ -47,7 +47,7 @@ const lockHoldingZodAt = (request: { readonly version: string }): string =>
 const DEPENDENCIES = ["zod", "@eslint/plugin-kit"];
 
 describe("readLockedDependencies", () => {
-  it("reads the version the lock holds for each of core's dependencies, development tools left out", () => {
+  it("reads the version the lock holds for each of the package's dependencies, development tools left out", () => {
     const lockedDependencies = readLockedDependencies({
       lockText: LOCK,
       dependencies: DEPENDENCIES,
@@ -76,7 +76,7 @@ describe("readLockedDependencies", () => {
 });
 
 describe("readLockedDependencies on a lock it does not read", () => {
-  it("fails naming a dependency of core the lock does not hold", () => {
+  it("fails naming a dependency of the package the lock does not hold", () => {
     const lockedDependencies = readLockedDependencies({
       lockText: LOCK,
       dependencies: ["zod", "esbuild"],

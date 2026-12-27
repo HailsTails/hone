@@ -43,7 +43,7 @@ const LOCK_FAULT_FIELDS: FailureFieldsTable<LockFault, unknown> = {
   "importers-missing": () => ["the lock holds no importers section"],
   "root-importer-missing": () => ["the lock holds no importer for the repository root"],
   "dependency-unlocked": ({ failure }) => [
-    `core depends on ${failure.name}, which the lock does not hold`,
+    `the package depends on ${failure.name}, which the lock does not hold`,
   ],
   "version-unreadable": ({ failure }) => [
     `the root importer holds ${LOCK_VERSION_PROBLEM_TEXTS[failure.problem]} for ${failure.name}${failure.value === "" ? "" : `: ${failure.value}`}`,
