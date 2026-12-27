@@ -1,4 +1,5 @@
 import type { ParserText } from "../report/parser-text.ts";
+import type { Result } from "../result.ts";
 import type { PieceFailure } from "./piece-failure-types.ts";
 import type { PieceFault } from "./piece-fault.ts";
 import type { RunnerOutputFault } from "./runner-output-fault.ts";
@@ -51,3 +52,5 @@ export type RunnerFailure =
     };
 
 export type RunnerFailures = readonly [RunnerFailure, ...RunnerFailure[]];
+
+export type RunnerOutcome<Value> = Result<Value, RunnerFailure>;

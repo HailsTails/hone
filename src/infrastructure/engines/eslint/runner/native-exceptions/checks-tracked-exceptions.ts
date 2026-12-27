@@ -1,8 +1,7 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
 import type { ScriptOptionCause } from "../../../../../domain/runner/runner-result-types.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import { filesNamed, repositoryDirectoryOf } from "../config-roots/checks-paths.ts";
@@ -24,7 +23,6 @@ import {
   mapSuppressionsToExceptions,
 } from "./suppressions-scanner.ts";
 
-type Outcome<Value> = Result<Value, RunnerFailure>;
 type TrackedException =
   | SuppressionException
   | (ScriptOptionException & { readonly cause: ScriptOptionCause });
@@ -36,7 +34,7 @@ const readSuppressionsExceptions = (request: {
   readonly location: RepoPath;
   readonly keysRelativeTo: RepoPath | "repo-root";
   readonly selectedRules: readonly ScannedRule<CheckSubject>[];
-}): Outcome<readonly TrackedException[]> => {
+}): RunnerOutcome<readonly TrackedException[]> => {
   const suppressions = request.suppressionsAt({ location: request.location });
   return suppressions.outcome === "failed"
     ? suppressions
@@ -65,7 +63,7 @@ const causeOf = (request: {
 const mapScriptOptionToExceptions = (request: {
   readonly option: ScriptOption;
   readonly judge: ScriptOptionJudge;
-}): Promise<Outcome<readonly TrackedException[]>> =>
+}): Promise<RunnerOutcome<readonly TrackedException[]>> =>
   request.judge({ option: request.option }).then((verdict) => {
     if (verdict.outcome === "failed") {
       return verdict;
@@ -86,7 +84,7 @@ const mapScriptOptionToExceptions = (request: {
 const mapScanToScriptExceptions = (request: {
   readonly scan: PackageJsonScan;
   readonly judge: ScriptOptionJudge;
-}): Promise<Outcome<readonly TrackedException[]>> =>
+}): Promise<RunnerOutcome<readonly TrackedException[]>> =>
   Promise.all(
     request.scan.scriptOptions.map((option) =>
       mapScriptOptionToExceptions({ option, judge: request.judge }),
@@ -99,7 +97,7 @@ const readScannedPackageExceptions = (request: {
   readonly scan: PackageJsonScan;
   readonly selectedRules: readonly ScannedRule<CheckSubject>[];
   readonly judge: ScriptOptionJudge;
-}): Promise<Outcome<readonly TrackedException[]>> =>
+}): Promise<RunnerOutcome<readonly TrackedException[]>> =>
   mapScanToScriptExceptions(request).then((scriptExceptions) =>
     gatheredOutcomes({
       outcomes: [
@@ -123,7 +121,7 @@ const readPackageJsonExceptions = (request: {
   readonly packagePath: RepoPath;
   readonly selectedRules: readonly ScannedRule<CheckSubject>[];
   readonly judge: ScriptOptionJudge;
-}): Promise<Outcome<readonly TrackedException[]>> => {
+}): Promise<RunnerOutcome<readonly TrackedException[]>> => {
   const scripts = request.packageScriptsAt({ packagePath: request.packagePath });
   if (scripts.outcome === "failed") {
     return Promise.resolve(scripts);
@@ -147,7 +145,7 @@ export type TrackedRequest = {
 
 const readTrackedExceptions = (
   request: TrackedRequest & { readonly selectedRules: readonly ScannedRule<CheckSubject>[] },
-): Promise<Outcome<readonly TrackedException[]>> =>
+): Promise<RunnerOutcome<readonly TrackedException[]>> =>
   Promise.all([
     ...filesNamed({ trackedPaths: request.trackedPaths, name: SUPPRESSIONS_FILE_NAME }).map(
       (location) =>
@@ -166,7 +164,7 @@ const readTrackedExceptions = (
 
 export const readTrackedNamedExceptions = (
   request: TrackedRequest & { readonly selected: readonly SelectedNamedCheck[] },
-): Promise<Outcome<readonly CheckNativeException[]>> =>
+): Promise<RunnerOutcome<readonly CheckNativeException[]>> =>
   Promise.all(
     request.selected.map(({ ruleId, address }) =>
       readTrackedExceptions({

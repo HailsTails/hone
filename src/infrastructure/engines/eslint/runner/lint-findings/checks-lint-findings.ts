@@ -2,13 +2,12 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import type {
   CheckHit,
   CheckMeasurement,
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type {
@@ -18,11 +17,10 @@ import type {
 } from "../checks-runner/checks-run-types.ts";
 import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
-import { namedHitsCutFrom, namedMessageReadingOf } from "./lint-hits.ts";
+import { mapRuleHitsToCheckHits } from "./check-hits.ts";
+import { createNamedMessageReading } from "./lint-hits.ts";
 import { misnamedRuleIdsIn } from "./misnamed-rule-ids.ts";
-import { type LinesReader, sourceLinesFor } from "./source-lines.ts";
-
-type Outcome<Value> = Result<Value, RunnerFailure>;
+import type { LinesReader } from "./source-lines.ts";
 
 type FileRequest = {
   readonly linted: LintedFile;
@@ -35,7 +33,9 @@ type FileRequest = {
   readonly versionOneRuleIds: readonly VersionOneRuleId[];
 };
 
-const createOutsideFailure = (request: { readonly linted: LintedFile }): Outcome<RepoPath> => ({
+const createOutsideFailure = (request: {
+  readonly linted: LintedFile;
+}): RunnerOutcome<RepoPath> => ({
   outcome: "failed",
   error: {
     kind: "tool-failed",
@@ -45,7 +45,7 @@ const createOutsideFailure = (request: { readonly linted: LintedFile }): Outcome
 
 const mapLintedToRepoPath = (
   request: Pick<FileRequest, "linted" | "path" | "repoRoot">,
-): Outcome<RepoPath> => {
+): RunnerOutcome<RepoPath> => {
   const location = request.path.relative({ from: request.repoRoot, to: request.linted.filePath });
   if (location.relation === "different-root") {
     return createOutsideFailure(request);
@@ -56,7 +56,7 @@ const mapLintedToRepoPath = (
 
 export const parseableFile = (
   request: Pick<FileRequest, "linted" | "path" | "repoRoot">,
-): Outcome<RepoPath> => {
+): RunnerOutcome<RepoPath> => {
   const file = mapLintedToRepoPath(request);
   if (file.outcome === "failed") {
     return file;
@@ -78,7 +78,9 @@ type NamedFileFindings = {
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
 };
 
-export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFileFindings> => {
+export const createNamedLintedFindings = (
+  request: FileRequest,
+): RunnerOutcome<NamedFileFindings> => {
   const parsed = parseableFile(request);
   if (parsed.outcome === "failed") return parsed;
   const file = parsed.value;
@@ -91,19 +93,20 @@ export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFi
   const reached = new Set(selected.map(({ check }) => check));
   const read = gatheredOutcomes({
     outcomes: selected.map((rule) =>
-      listedOutcome({ outcome: namedMessageReadingOf({ file, messages, selected: [rule] }) }),
+      listedOutcome({ outcome: createNamedMessageReading({ file, messages, selected: [rule] }) }),
     ),
   });
   if (read.outcome === "failed") return read;
   const ruleHits = read.value.flatMap((observed) => observed.ruleHits);
-  const lines = sourceLinesFor({ file, ruleHits, readLines: request.sourceLines });
+  const lines: RunnerOutcome<readonly string[]> =
+    ruleHits.length === 0 ? { outcome: "ok", value: [] } : request.sourceLines({ file });
   if (lines.outcome === "failed") return lines;
   const checked = messages.some(({ ruleId }) => ruleId === null) ? [] : [...reached];
   const outside = new Set(request.selected.map(({ address }) => address)).difference(reached);
   return {
     outcome: "ok",
     value: {
-      hits: namedHitsCutFrom({ file, ruleHits, lines: lines.value }),
+      hits: mapRuleHitsToCheckHits({ file, ruleHits, lines: lines.value }),
       nativeExceptions: read.value.flatMap((observed) => observed.nativeExceptions),
       measured: checked.map((check) => ({ check, file })),
       inapplicable: [...outside].map((check) => ({ check, file })),

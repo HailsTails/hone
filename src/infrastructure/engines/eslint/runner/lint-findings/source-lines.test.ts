@@ -4,68 +4,11 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { type LinesReader, createLinesReader, sourceLinesFor } from "./source-lines.ts";
+import { createLinesReader } from "./source-lines.ts";
 
 const FILE = "src/a.ts";
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
-
-const readerAnswering = (answer: ReturnType<LinesReader>) =>
-  vi.fn<LinesReader>().mockReturnValue(answer);
-
-describe("sourceLinesFor", () => {
-  it("reads no source for a file with no rule hit", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
-    const readLines = readerAnswering({ outcome: "ok", value: ["first;"] });
-
-    const lines = sourceLinesFor({ file: filePath.value, ruleHits: [], readLines });
-
-    expect(lines).toEqual({
-      outcome: "ok",
-      value: [],
-    });
-    expect(readLines).not.toHaveBeenCalled();
-  });
-
-  it("reads a file's source once however many rule hits it has", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
-    const readLines = readerAnswering({ outcome: "ok", value: ["first;", "second;", "third;"] });
-
-    const lines = sourceLinesFor({
-      file: filePath.value,
-      ruleHits: [{ line: 1 }, { line: 2 }, { line: 3 }],
-      readLines,
-    });
-
-    expect(lines).toEqual({
-      outcome: "ok",
-      value: ["first;", "second;", "third;"],
-    });
-    expect(readLines.mock.calls).toEqual([[{ file: filePath.value }]]);
-  });
-
-  it("passes on a source read that fails", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
-    const readLines = readerAnswering({
-      outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
-    });
-
-    const lines = sourceLinesFor({
-      file: filePath.value,
-      ruleHits: [{ line: 1 }],
-      readLines,
-    });
-
-    expect(lines).toEqual({
-      outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
-    });
-  });
-});
 
 describe("createLinesReader", () => {
   it("reads the file under the repository root and splits it on every line break", () => {

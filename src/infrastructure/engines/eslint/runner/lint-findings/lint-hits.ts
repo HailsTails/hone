@@ -1,34 +1,17 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import type {
-  ReportedSpecifics,
-  Specific,
-} from "../../../../../domain/language-layer/specifics.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../../domain/result.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type {
-  CheckHit,
   CheckNativeException,
   DirectiveExtent,
 } from "../../../../../domain/runner/check-observations.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { createSpanSpecifics } from "../../../protocol/reported-span/span-specifics.ts";
-import { CUT_MARK, SNIPPET_LIMIT } from "../../../protocol/runner-module/snippet.ts";
+import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
 import {
   type DisableClosing,
   parseInlineConfigComment,
 } from "../native-exceptions/inline-config-parser.ts";
 import { INLINE_CONFIG_RULE_ID, type LintedMessage } from "../toolchain/eslint-instance.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
-
-export type RuleHit = {
-  readonly clause: ClauseAddress;
-  readonly line: number;
-  readonly column: number;
-};
-
-type Outcome<Value> = Result<Value, RunnerFailure>;
 
 const INLINE_DISABLE = "inline-disable";
 
@@ -41,7 +24,7 @@ type ReportedReach =
   | { readonly kind: "spanned"; readonly endLine: number; readonly endColumn: number }
   | { readonly kind: "point" };
 type MessagePosition = { readonly line: number; readonly column: number };
-type RuleLocation = MessagePosition & { readonly reach: ReportedReach };
+export type RuleLocation = MessagePosition & { readonly reach: ReportedReach };
 type LocatedRule<Identity> = RuleLocation & { readonly identity: Identity };
 
 type InlineLocation<Identity> = {
@@ -154,7 +137,7 @@ const createInlineRule = <Identity>(request: {
     : { kind: request.kind, ...located };
 };
 
-const inlineExceptionKindOf = (request: {
+const mapMessageIdToInlineKind = (request: {
   readonly messageId: string | undefined;
 }): typeof INLINE_DISABLE | typeof INLINE_RULE_CONFIG | "not-inline" =>
   request.messageId === INLINE_DISABLE || request.messageId === INLINE_RULE_CONFIG
@@ -166,9 +149,9 @@ const mapMessageToInlineRules = <Identity>(request: {
   readonly file: RepoPath;
   readonly selected: readonly RuleTarget<Identity>[];
   readonly enables: readonly InlineEnable[];
-}): Outcome<readonly InlineRule<Identity>[]> => {
+}): RunnerOutcome<readonly InlineRule<Identity>[]> => {
   const message = request.message;
-  const kind = inlineExceptionKindOf({ messageId: message.messageId });
+  const kind = mapMessageIdToInlineKind({ messageId: message.messageId });
   if (kind === "not-inline") {
     return {
       outcome: "failed",
@@ -204,7 +187,7 @@ const mapMessageToRuleReadings = <Identity>(request: {
   readonly file: RepoPath;
   readonly selected: readonly RuleTarget<Identity>[];
   readonly enables: readonly InlineEnable[];
-}): Outcome<readonly RuleReading<Identity>[]> => {
+}): RunnerOutcome<readonly RuleReading<Identity>[]> => {
   if (request.message.ruleId === INLINE_CONFIG_RULE_ID) {
     if (request.message.messageId === INLINE_ENABLE) return { outcome: "ok", value: [] };
     const nativeExceptions = mapMessageToInlineRules(request);
@@ -242,7 +225,7 @@ const createRuleReading = <Identity>(request: {
   readonly file: RepoPath;
   readonly messages: readonly LintedMessage[];
   readonly selected: readonly RuleTarget<Identity>[];
-}): Outcome<RuleReading<Identity>> => {
+}): RunnerOutcome<RuleReading<Identity>> => {
   const enables = request.messages.flatMap((message) => mapMessageToEnables({ message }));
   const readings = gatheredOutcomes({
     outcomes: request.messages.map((message) =>
@@ -265,18 +248,18 @@ const createRuleReading = <Identity>(request: {
       };
 };
 
-type NamedRule = { readonly ruleId: string; readonly check: CheckAddressText };
+export type NamedRule = { readonly ruleId: string; readonly check: CheckAddressText };
 
-type NamedMessageReading<Rule extends NamedRule> = {
+export type NamedMessageReading<Rule extends NamedRule> = {
   readonly ruleHits: readonly (RuleLocation & Omit<Rule, "ruleId">)[];
   readonly nativeExceptions: readonly CheckNativeException[];
 };
 
-export const namedMessageReadingOf = <Rule extends NamedRule>(request: {
+export const createNamedMessageReading = <Rule extends NamedRule>(request: {
   readonly file: RepoPath;
   readonly messages: readonly LintedMessage[];
   readonly selected: readonly Rule[];
-}): Outcome<NamedMessageReading<Rule>> => {
+}): RunnerOutcome<NamedMessageReading<Rule>> => {
   const read = createRuleReading({
     ...request,
     selected: request.selected.map(({ ruleId, ...identity }) => ({ ruleId, identity })),
@@ -303,75 +286,3 @@ export const namedMessageReadingOf = <Rule extends NamedRule>(request: {
     },
   };
 };
-
-export const lineSnippet = (request: {
-  readonly line: string;
-  readonly column: number;
-}): string => {
-  const trimmed = request.line.trim();
-  return trimmed.length > SNIPPET_LIMIT
-    ? `${CUT_MARK}${request.line.slice(request.column - 1)}`
-    : trimmed;
-};
-
-const readSpanText = (request: {
-  readonly location: RuleLocation & { readonly reach: { readonly kind: "spanned" } };
-  readonly lines: readonly string[];
-}): string => {
-  const { line, column, reach } = request.location;
-  return request.lines
-    .slice(line - 1, reach.endLine)
-    .map((text, offset) => {
-      const start = offset === 0 ? column - 1 : 0;
-      return line + offset === reach.endLine
-        ? text.slice(start, reach.endColumn - 1)
-        : text.slice(start);
-    })
-    .join("\n");
-};
-
-const mapLocationToSpanSpecifics = (request: {
-  readonly location: RuleLocation;
-  readonly reported: readonly Specific[];
-  readonly lines: readonly string[];
-}): { readonly specifics?: ReportedSpecifics } => {
-  const { location } = request;
-  switch (location.reach.kind) {
-    case "point":
-      return {};
-    case "spanned":
-      return createSpanSpecifics({
-        reported: request.reported,
-        spanText: readSpanText({
-          location: { ...location, reach: location.reach },
-          lines: request.lines,
-        }),
-      });
-  }
-};
-
-const anchoredHit = (request: {
-  readonly file: RepoPath;
-  readonly location: RuleLocation;
-  readonly lines: readonly string[];
-}) => ({
-  file: request.file,
-  anchor: { line: request.location.line, column: request.location.column - 1 },
-  snippet: lineSnippet({
-    line: request.lines[request.location.line - 1] ?? "",
-    column: request.location.column,
-  }),
-});
-
-export const namedHitsCutFrom = (request: {
-  readonly file: RepoPath;
-  readonly ruleHits: NamedMessageReading<
-    NamedRule & { readonly reported: readonly Specific[] }
-  >["ruleHits"];
-  readonly lines: readonly string[];
-}): readonly CheckHit[] =>
-  request.ruleHits.map(({ check, reported, ...location }) => ({
-    ...anchoredHit({ ...request, location }),
-    check,
-    ...mapLocationToSpanSpecifics({ location, reported, lines: request.lines }),
-  }));

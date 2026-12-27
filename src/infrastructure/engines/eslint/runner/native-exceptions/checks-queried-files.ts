@@ -8,10 +8,9 @@ import type { ParserText } from "../../../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
 import type { TeamConfigFault } from "../../../../../domain/runner/team-config-fault.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
@@ -32,8 +31,6 @@ import {
   mapCheckedFileToSetting,
   type ProjectionEffect,
 } from "./checks-rule-effects.ts";
-
-type Outcome<Value> = Result<Value, RunnerFailure>;
 
 export type QueriedFiles = {
   readonly ignored: readonly RepoPath[];
@@ -59,7 +56,7 @@ const fileRuleStates = (request: {
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly ruleId: string;
-}): Promise<Outcome<CheckedFile["states"]>> =>
+}): Promise<RunnerOutcome<CheckedFile["states"]>> =>
   request.query.ruleState({ file: request.file, ruleId: request.ruleId }).then((state) =>
     mappedOutcome({
       outcome: state,
@@ -71,7 +68,7 @@ const checkedQueriedFile = (request: {
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly ruleIds: readonly string[];
-}): Promise<Outcome<readonly QueriedFile[]>> =>
+}): Promise<RunnerOutcome<readonly QueriedFile[]>> =>
   Promise.all(
     request.ruleIds.map((ruleId) =>
       fileRuleStates({ query: request.query, file: request.file, ruleId }),
@@ -84,11 +81,11 @@ const checkedQueriedFile = (request: {
   );
 
 const queriedFileOf = (request: {
-  readonly ignoredState: Outcome<IgnoredState>;
+  readonly ignoredState: RunnerOutcome<IgnoredState>;
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly ruleIds: readonly string[];
-}): Promise<Outcome<readonly QueriedFile[]>> => {
+}): Promise<RunnerOutcome<readonly QueriedFile[]>> => {
   if (request.ignoredState.outcome === "failed") {
     return Promise.resolve(request.ignoredState);
   }
@@ -144,7 +141,7 @@ const mapSearchToConfigFault = (
 
 const createUnloadableConfigFailure = (
   request: Omit<UnloadableConfig, "configFile"> & { readonly search: ConfigFileSearch },
-): Outcome<readonly QueriedFile[]> => ({
+): RunnerOutcome<readonly QueriedFile[]> => ({
   outcome: "failed",
   error: { kind: "team-config-unloadable", detail: mapSearchToConfigFault(request) },
 });
@@ -157,7 +154,7 @@ const mapSearchToQueriedFiles = (request: {
   readonly location: ConfigLocation;
   readonly thrown: ParserText<"eslint">;
   readonly search: ConfigFileSearch;
-}): Promise<Outcome<readonly QueriedFile[]>> => {
+}): Promise<RunnerOutcome<readonly QueriedFile[]>> => {
   if (request.search.kind !== "found") {
     return Promise.resolve(createUnloadableConfigFailure(request));
   }
@@ -170,7 +167,7 @@ const mapSearchToQueriedFiles = (request: {
     },
     brokenConfig: request.search.path,
     file: request.file,
-  }).then((verdict): Outcome<readonly QueriedFile[]> =>
+  }).then((verdict): RunnerOutcome<readonly QueriedFile[]> =>
     verdict === IGNORED_BY_GOVERNING_CONFIG
       ? { outcome: "ok", value: [{ file: request.file, ignored: "ignored" }] }
       : createUnloadableConfigFailure(request),
@@ -181,8 +178,8 @@ const mapFailureToQueriedFiles = (request: {
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly location: ConfigLocation;
-  readonly queried: Outcome<readonly QueriedFile[]>;
-}): Promise<Outcome<readonly QueriedFile[]>> => {
+  readonly queried: RunnerOutcome<readonly QueriedFile[]>;
+}): Promise<RunnerOutcome<readonly QueriedFile[]>> => {
   const queried = request.queried;
   if (
     queried.outcome === "ok" ||
@@ -208,7 +205,7 @@ const readQueriedFiles = (request: {
   readonly file: RepoPath;
   readonly ruleIds: readonly string[];
   readonly location: ConfigLocation;
-}): Promise<Outcome<readonly QueriedFile[]>> =>
+}): Promise<RunnerOutcome<readonly QueriedFile[]>> =>
   request.query
     .ignoredState({ file: request.file })
     .then((ignoredState) => queriedFileOf({ ...request, ignoredState }))
@@ -238,7 +235,7 @@ export const queriedFiles = (request: {
   readonly files: readonly RepoPath[];
   readonly ruleIds: readonly string[];
   readonly location: ConfigLocation;
-}): Promise<Outcome<QueriedFiles>> =>
+}): Promise<RunnerOutcome<QueriedFiles>> =>
   Promise.all(
     request.files.map((file) =>
       readQueriedFiles({

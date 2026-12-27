@@ -8,7 +8,11 @@ import type {
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
-import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type {
+  PieceOnOldNames,
+  RunnerFailure,
+  RunnerOutcome,
+} from "../../../../domain/runner/runner-failure.ts";
 import {
   createPieceFileCheck,
   createTreeAnchor,
@@ -55,8 +59,6 @@ export type ObserveWalkerFileRequest = {
 
 export type ObserveWalkerFileResult = Result<WalkerFileObservations, RunnerFailure>;
 
-type Outcome<Value> = Result<Value, RunnerFailure>;
-
 type PieceFinish = () => unknown;
 
 const functionSchema = <Callable extends (...observedArguments: never[]) => unknown>() =>
@@ -96,7 +98,7 @@ type Gathered<Value> = {
 const createOnOldNamesFailure = (request: {
   readonly onOldNames: readonly PieceOnOldNames[];
   readonly failure: RunnerFailure;
-}): Outcome<never> =>
+}): RunnerOutcome<never> =>
   request.onOldNames.length === 0
     ? { outcome: "failed", error: request.failure }
     : createPiecesOnOldNamesFailure({
@@ -107,10 +109,10 @@ const createOnOldNamesFailure = (request: {
       });
 
 const mapOutcomesToGathered = <Value>(request: {
-  readonly outcomes: readonly Outcome<Value>[];
+  readonly outcomes: readonly RunnerOutcome<Value>[];
   readonly onOldNames: readonly PieceOnOldNames[];
-}): Outcome<Gathered<Value>> =>
-  request.outcomes.reduce<Outcome<Gathered<Value>>>(
+}): RunnerOutcome<Gathered<Value>> =>
+  request.outcomes.reduce<RunnerOutcome<Gathered<Value>>>(
     (gathered, next) => {
       if (gathered.outcome === "failed") return gathered;
       if (next.outcome === "ok") {
@@ -169,7 +171,7 @@ const createFileTextCache = (request: { readonly file: WalkerFile }): FileTextCa
 const parseSource = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
-}): Outcome<SyntaxTree> => {
+}): RunnerOutcome<SyntaxTree> => {
   const source = request.file.readText();
   if (source.outcome === "failed")
     return { outcome: "failed", error: mapPieceFailureToRunnerFailure(source.error) };
@@ -205,7 +207,7 @@ const runCodeLinesCheck = (request: {
   readonly piece: PreparedWalkerPiece;
   readonly finish: PieceCall;
   readonly readCodeLines: () => readonly CodeLine[];
-}): Outcome<ActiveFilePiece> => {
+}): RunnerOutcome<ActiveFilePiece> => {
   const { piece, finish, readCodeLines } = request;
   const hits = runPieceForHits({ piece, run: () => finish({ codeLines: readCodeLines() }) });
   return hits.outcome === "failed"
@@ -217,7 +219,7 @@ const beginFile = (request: {
   readonly selected: FilePiece;
   readonly tree: SyntaxTree;
   readonly readCodeLines: () => readonly CodeLine[];
-}): Outcome<ActiveFilePiece> => {
+}): RunnerOutcome<ActiveFilePiece> => {
   const { piece, check } = request.selected;
   if (check.kind === "complete") return { outcome: "ok", value: { piece, completion: check } };
   if (check.kind === "skipped")
@@ -310,7 +312,7 @@ const observeSource = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
   readonly sources: readonly SyntaxFilePiece[];
-}): Outcome<readonly CommentRange[]> => {
+}): RunnerOutcome<readonly CommentRange[]> => {
   const seenComments = new Set<number>();
   const comments: CommentRange[] = [];
   let failure: RunnerFailure | undefined;
@@ -360,7 +362,7 @@ const finishFile = ({
   active: { piece, completion },
 }: {
   readonly active: ActiveFilePiece;
-}): Outcome<readonly PieceHit[]> =>
+}): RunnerOutcome<readonly PieceHit[]> =>
   runPieceForHits({
     piece,
     run: () => (completion.kind === "complete" ? completion.hits : completion.observers.readHits()),
@@ -436,7 +438,7 @@ const observeParsedFile = (request: {
       ? [{ piece: selected.piece, observers: selected.completion.observers }]
       : [],
   );
-  const observed: Outcome<readonly CommentRange[]> =
+  const observed: RunnerOutcome<readonly CommentRange[]> =
     sources.length === 0
       ? { outcome: "ok", value: [] }
       : observeSource({ tree: request.tree, file: request.file, parse: request.parse, sources });

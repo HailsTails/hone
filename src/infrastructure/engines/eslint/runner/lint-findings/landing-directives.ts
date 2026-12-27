@@ -14,7 +14,7 @@ import {
   type LintedMessage,
 } from "../toolchain/eslint-instance.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
-import { namedMessageReadingOf } from "./lint-hits.ts";
+import { createNamedMessageReading } from "./lint-hits.ts";
 
 const mapCommentToMessages = (request: {
   readonly comment: LandingComment;
@@ -60,7 +60,7 @@ export const mapLandingToEslintDirectives = (
   const read = gatheredOutcomes({
     outcomes: selected.value.map(({ address, ruleId }) =>
       listedOutcome({
-        outcome: namedMessageReadingOf({
+        outcome: createNamedMessageReading({
           file: request.file,
           messages,
           selected: [{ ruleId, check: address }],

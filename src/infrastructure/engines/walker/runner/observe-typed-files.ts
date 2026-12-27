@@ -2,11 +2,10 @@ import { failureDetailOf } from "../../../../domain/failure-detail.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-outcomes.ts";
 import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
 import type { FilesWithoutTypes } from "../../../../domain/runner/checks-run-report.ts";
-import { createToolFailure, type RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import { createToolFailure, type RunnerOutcome } from "../../../../domain/runner/runner-failure.ts";
 import type { AssessingRun } from "../../../../domain/settings/assessment.ts";
 import { createHitsInSourceOrder } from "./hit-order.ts";
 import {
@@ -19,8 +18,6 @@ import type { WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import type { CoveredFiles, ReadTypeCoverage, TypeProgram } from "./toolchain/type-coverage.ts";
 import { createPieceInvalidFailure } from "./walker-piece-failure.ts";
-
-type Outcome<Value> = Result<Value, RunnerFailure>;
 
 export type TypedObservations = {
   readonly hits: readonly CheckHit[];
@@ -58,7 +55,7 @@ const listMeasurements = (request: {
 const createFilePair = (request: {
   readonly file: WalkerFile;
   readonly piece: PreparedWalkerPiece;
-}): Outcome<FilePair> => {
+}): RunnerOutcome<FilePair> => {
   const { piece } = request;
   const { file } = request.file;
   const prepared = createPieceFileCheck(request);
@@ -83,7 +80,7 @@ const createFilePair = (request: {
 const readPairHits = (request: {
   readonly pair: TypedPair;
   readonly typeProgram: TypeProgram;
-}): Outcome<readonly CheckHit[]> => {
+}): RunnerOutcome<readonly CheckHit[]> => {
   const { file, piece, mapTypesToHits } = request.pair;
   const { program, readTree } = request.typeProgram;
   const tree = readTree({ file });
@@ -115,7 +112,7 @@ type ProgramRequest = {
   readonly covered: CoveredFiles;
 };
 
-const observeProgram = (request: ProgramRequest): Outcome<TypedObservations> => {
+const observeProgram = (request: ProgramRequest): RunnerOutcome<TypedObservations> => {
   const { bindings, pairs, covered } = request;
   const typeProgram = covered.createTypeProgram();
   if (typeProgram.outcome === "failed")
@@ -153,7 +150,7 @@ const observePairs = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly pairs: ReadonlyMap<RepoPath, readonly TypedPair[]>;
   readonly readTypeCoverage: ReadTypeCoverage;
-}): Outcome<readonly TypedObservations[]> => {
+}): RunnerOutcome<readonly TypedObservations[]> => {
   const { bindings, pairs } = request;
   if (pairs.size === 0) return { outcome: "ok", value: [] };
   try {
@@ -178,7 +175,7 @@ export const observeTypedFiles = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly readTypeCoverage: ReadTypeCoverage;
   readonly typedChecks: AssessingRun | undefined;
-}): Outcome<TypedObservations> => {
+}): RunnerOutcome<TypedObservations> => {
   const prepared = gatheredOutcomes({
     outcomes: request.files.flatMap((file) =>
       request.pieces.map((piece) => listedOutcome({ outcome: createFilePair({ file, piece }) })),

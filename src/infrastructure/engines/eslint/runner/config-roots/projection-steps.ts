@@ -12,9 +12,12 @@ import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerOutcome,
+} from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { type Outcome, createPieceInvalid } from "../conformance/eslint-conform.ts";
+import { createPieceInvalid } from "../conformance/eslint-conform.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import {
@@ -42,7 +45,9 @@ type SelectedRule = {
   readonly settings: EslintPieceSettings;
 };
 
-const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<SelectedRule> => {
+const parseRule = (request: {
+  readonly input: ProjectionRuleInput;
+}): RunnerOutcome<SelectedRule> => {
   const { input } = request;
   const settings = createEslintPieceSettings({ settings: input.settings, edition: input.edition });
   if (settings.outcome === "failed") {
@@ -57,7 +62,7 @@ const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<Se
 const createImportableRule = (request: {
   readonly input: ProjectionRuleInput;
   readonly origin: SliceOrigin;
-}): Outcome<SelectedRule> => {
+}): RunnerOutcome<SelectedRule> => {
   const parsed = parseRule(request);
   if (parsed.outcome === "failed" || parsed.value.settings.reuses !== undefined) {
     return parsed;
@@ -89,7 +94,7 @@ const mapSelectedToNamespacedRules = (request: {
 const selectRules = (request: {
   readonly rules: readonly ProjectionRuleInput[];
   readonly origin: SliceOrigin;
-}): Outcome<readonly SelectedRule[]> => {
+}): RunnerOutcome<readonly SelectedRule[]> => {
   const selected = gatheredOutcomes({
     outcomes: request.rules.map((input) =>
       listedOutcome({ outcome: createImportableRule({ input, origin: request.origin }) }),
@@ -134,14 +139,16 @@ const mapSelectedToProjectionRule = (request: {
 type StepPorts = {
   readonly path: PathPort;
   readonly platform: ProjectionStepsPlatform;
-  readonly coreInstall: (request: { readonly installRoot: AbsolutePath }) => Outcome<CoreInstall>;
+  readonly coreInstall: (request: {
+    readonly installRoot: AbsolutePath;
+  }) => RunnerOutcome<CoreInstall>;
 };
 
 const createSliceOrigin = (request: {
   readonly ports: StepPorts;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
-}): Outcome<SliceOrigin> => {
+}): RunnerOutcome<SliceOrigin> => {
   const install = request.ports.coreInstall({ installRoot: request.installRoot });
   return install.outcome === "failed"
     ? install
@@ -159,7 +166,7 @@ const createSliceOrigin = (request: {
 const createProjectionPlan = (request: {
   readonly request: ProjectionStepsRequest;
   readonly ports: StepPorts;
-}): Outcome<SlicedProjection> => {
+}): RunnerOutcome<SlicedProjection> => {
   const { request: steps } = request;
   const origin = createSliceOrigin({ ...steps, ports: request.ports });
   if (origin.outcome === "failed") {
@@ -193,7 +200,7 @@ const createProjectionPlan = (request: {
 const readPlannedFiles = (request: {
   readonly request: ProjectionStepsRequest;
   readonly ports: StepPorts;
-}): Outcome<readonly RepoPath[]> => {
+}): RunnerOutcome<readonly RepoPath[]> => {
   const plan = createProjectionPlan(request);
   return plan.outcome === "failed"
     ? plan
@@ -239,7 +246,7 @@ const createFileDirectory = (request: {
 const readNamespacePlugins = (request: {
   readonly request: NamespacePluginsRequest;
   readonly ports: StepPorts;
-}): Outcome<readonly NamespacePluginStatements[]> => {
+}): RunnerOutcome<readonly NamespacePluginStatements[]> => {
   const plan = createProjectionPlan(request);
   if (plan.outcome === "failed") {
     return plan;
