@@ -5,7 +5,7 @@ const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
-const VERSION_ONE_SELECTION_FIELDS: FailureFieldsTable<VersionOneSelectionFailure, object> = {
+const VERSION_ONE_SELECTION_FIELDS: FailureFieldsTable<VersionOneSelectionFailure> = {
   "mechanism-not-allowed": ({ failure }) => [
     ENGINE_NOT_ALLOWED,
     failure.address,

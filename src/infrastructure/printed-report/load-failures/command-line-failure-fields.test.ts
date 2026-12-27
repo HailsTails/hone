@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CommandLineFailure } from "../../../domain/command-line/command-line-failure.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
 
 describe("mapCommandLineFailureToFields", () => {
@@ -31,15 +32,6 @@ describe("mapCommandLineFailureToFields", () => {
       ],
     },
     {
-      name: "not-ready-yet",
-      failure: { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
-      fields: [
-        "not-ready-yet",
-        "prune-debt:",
-        "this release runs prune-debt on version 1 files only, and this repository holds hone.config.json",
-      ],
-    },
-    {
       name: "unexpected-error",
       failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
       fields: ["unexpected-error", "the measurement child stopped"],
@@ -48,5 +40,23 @@ describe("mapCommandLineFailureToFields", () => {
     const worded = mapCommandLineFailureToFields({ failure });
 
     expect(worded).toEqual(fields);
+  });
+
+  it("words not-ready-yet with the settings file the run read", () => {
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const failure: CommandLineFailure = {
+      kind: "not-ready-yet",
+      what: { thing: "command", command: "prune-debt" },
+      settingsFile: settingsFile.value,
+    };
+
+    const worded = mapCommandLineFailureToFields({ failure });
+
+    expect(worded).toEqual([
+      "not-ready-yet",
+      "prune-debt:",
+      "this release runs prune-debt on version 1 files only, and this repository holds config/hone.config.json",
+    ]);
   });
 });

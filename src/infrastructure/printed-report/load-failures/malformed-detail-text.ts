@@ -22,7 +22,7 @@ import { mapRefusedFieldsToLines, mapTextsToLines, WHOLE_FILE } from "./refused-
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 
-const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
+const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault> = {
   "title-missing": () => ["does not start with a title line, # <title>"],
   "fence-unclosed": () => ["has a fenced block that is never closed"],
   "facts-block-missing": () => ["holds no closed json block of facts"],
@@ -69,7 +69,7 @@ const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
 
 const NAMED_BY_MORE_THAN_ONE_CLAUSE = "is named by more than one clause";
 
-const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
+const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "clause-address-malformed": ({ failure }) => [
     JSON.stringify(failure.clause),
@@ -98,7 +98,7 @@ const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
   ],
 };
 
-const EXCEPTIONS_FILE_FAULT_FIELDS: FailureFieldsTable<ExceptionsFileFault, unknown> = {
+const EXCEPTIONS_FILE_FAULT_FIELDS: FailureFieldsTable<ExceptionsFileFault> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "record-misplaced": ({ failure }) => [
     `exceptions.${failure.index}`,
@@ -110,7 +110,7 @@ const EXCEPTIONS_FILE_FAULT_FIELDS: FailureFieldsTable<ExceptionsFileFault, unkn
   ],
 };
 
-const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault, unknown> = {
+const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "case-misnamed": CATALOGUE_FAULT_FIELDS["case-misnamed"],
   "point-unowed": CATALOGUE_FAULT_FIELDS["point-unowed"],
@@ -121,7 +121,7 @@ const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault, u
   "check-named-twice": ({ failure }) => [failure.check, NAMED_BY_MORE_THAN_ONE_CLAUSE],
 };
 
-const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail, unknown> = {
+const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail> = {
   ...PIECE_DECLARATION_FAULT_FIELDS,
   "parser-text": ({ failure }) => [failure.text],
   unconverted: ({ failure }) => [failure.text],

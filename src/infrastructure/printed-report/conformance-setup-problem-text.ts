@@ -5,7 +5,7 @@ import { type FailureFieldsTable, mapFailureToText } from "./load-failures/failu
 import { mapLoadFailureToDetail } from "./load-failures/load-failure-text.ts";
 import { mapTeamRuleSetFaultToText } from "./team-rule-set-fault-text.ts";
 
-const CONFORMANCE_SETUP_PROBLEM_FIELDS: FailureFieldsTable<ConformanceSetupProblem, unknown> = {
+const CONFORMANCE_SETUP_PROBLEM_FIELDS: FailureFieldsTable<ConformanceSetupProblem> = {
   "address-invalid": ({ failure }) => [failure.check],
   "file-invalid": ({ failure }) => [failure.file],
   "rule-set-invalid": ({ failure }) => [mapTeamRuleSetFaultToText({ fault: failure.fault })],

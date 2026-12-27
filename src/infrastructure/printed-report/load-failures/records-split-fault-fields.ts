@@ -2,7 +2,7 @@ import type { RecordsSplitFault } from "../../../domain/records/discipline-excep
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 
-export const RECORDS_SPLIT_FAULT_FIELDS: FailureFieldsTable<RecordsSplitFault, unknown> = {
+export const RECORDS_SPLIT_FAULT_FIELDS: FailureFieldsTable<RecordsSplitFault> = {
   "clause-without-discipline": ({ failure }) => [
     `exceptions.${failure.index}.clause`,
     JSON.stringify(failure.clause),

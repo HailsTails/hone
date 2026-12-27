@@ -71,7 +71,7 @@ const PROJECT_COMMAND = "hone project";
 export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
   "version 1's own project may have changed files before it failed; check version control for what it changed.";
 
-const UNRESTORED_DETAIL_FIELDS: FailureFieldsTable<UnrestoredDetail, unknown> = {
+const UNRESTORED_DETAIL_FIELDS: FailureFieldsTable<UnrestoredDetail> = {
   "undo-failed": ({ failure }) => [failure.detail],
   "path-exists": () => ["it already exists"],
 };

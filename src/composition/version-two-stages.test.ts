@@ -366,8 +366,9 @@ const PROJECT_FILES = [
 const createVersionTwoPorts = (request: {
   readonly git: GitPort;
   readonly recordsFolder: RepoPath;
+  readonly settingsFile: RepoPath;
 }): VersionTwoPorts => {
-  const { recordsFolder } = request;
+  const { recordsFolder, settingsFile } = request;
   return {
     fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -381,7 +382,7 @@ const createVersionTwoPorts = (request: {
     gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
     directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
     recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
-    recordsReader: createRecordsReader({ recordsFolder }),
+    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
     settingsSourcesOf: createSettingsSources,
   };
 };
@@ -554,17 +555,18 @@ describe("createVersionTwoStages", () => {
     assert(firstEdition.outcome === "ok");
     const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
     const onOldNames = { kind: "pieces-on-old-names", pieces: [] } as const;
-    const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
-      outcome: "failed",
-      error: { kind: "engine-failed", engine: "walker", failures: [onOldNames] },
-    });
+    const failure = { kind: "engine-failed", engine: "walker", failures: [onOldNames] } as const;
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "failed", error: failure });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
+    const ports = createVersionTwoPorts({ git: GIT_EMPTY, recordsFolder, settingsFile });
     const stages = createVersionTwoStages({
       settingsFile,
-      ports: { ...createVersionTwoPorts({ git: GIT_EMPTY, recordsFolder }), namedEngine: { load } },
+      ports: { ...ports, namedEngine: { load } },
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     });
 
@@ -585,10 +587,7 @@ describe("createVersionTwoStages", () => {
     expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
       outcome: {
         outcome: "failed",
-        error: {
-          context: "engines",
-          failure: { kind: "engine-failed", engine: "walker", failures: [onOldNames] },
-        },
+        error: { context: "engines", failure },
       },
       otherRuns: [],
       checks: [check],
@@ -661,6 +660,7 @@ describe("createVersionTwoStages", () => {
     const ports = createVersionTwoPorts({
       git: GIT_EMPTY,
       recordsFolder,
+      settingsFile,
     });
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
@@ -720,7 +720,7 @@ describe("createVersionTwoStages", () => {
     const stages = createVersionTwoStages({
       settingsFile,
       ports: {
-        ...createVersionTwoPorts({ git: GIT_EMPTY, recordsFolder }),
+        ...createVersionTwoPorts({ git: GIT_EMPTY, recordsFolder, settingsFile }),
         recordsReader: { recordsReadingOf },
       },
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
@@ -791,6 +791,7 @@ describe("createVersionTwoStages", () => {
     const ports = createVersionTwoPorts({
       git: GIT_EMPTY,
       recordsFolder,
+      settingsFile,
     });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] });
     const stages = createVersionTwoStages({
@@ -949,7 +950,7 @@ describe("createVersionTwoStages", () => {
       conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
     };
 
-    const ports = createVersionTwoPorts({ git, recordsFolder });
+    const ports = createVersionTwoPorts({ git, recordsFolder, settingsFile });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
 
     const notInGit = createVersionTwoStages({
@@ -962,6 +963,38 @@ describe("createVersionTwoStages", () => {
       { kind: "file", path: "src/new.ts" },
       { kind: "unheld", name: "vendor/clone/" },
     ]);
+  });
+
+  it("refuses a config root git tracks nothing under, naming the settings file it is handed", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: ["config/hone.config.json", RECORDS_FOLDER, "packages/gone"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [settingsFile, recordsFolder, gone] = files.value;
+    const settings: NamedSettingsReading = {
+      ...SETTINGS,
+      selection: { ...SETTINGS.selection, eslintConfigRoots: [gone] },
+    };
+
+    const tree = createStages({
+      recordsFolder,
+      git: GIT_EMPTY,
+      repoRoot,
+      installRoot,
+      settingsFile,
+    }).tree({ settings });
+
+    expect(tree).toEqual({
+      outcome: "failed",
+      error: {
+        context: "repository",
+        failure: { kind: "config-root-untracked", root: gone, settingsFile },
+      },
+    });
   });
 
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
@@ -1285,6 +1318,7 @@ describe("createChildMeasuredStagesOver", () => {
     const ports = createVersionTwoPorts({
       git: GIT_EMPTY,
       recordsFolder,
+      settingsFile,
     });
     const childMeasuredStagesOver = createChildMeasuredStagesOver({
       settingsFile,
@@ -1350,7 +1384,7 @@ describe("createChildMeasuredStagesOver", () => {
       createEngines,
     });
     const stages = childMeasuredStagesOver({
-      ports: createVersionTwoPorts({ git, recordsFolder }),
+      ports: createVersionTwoPorts({ git, recordsFolder, settingsFile: settingsFile.value }),
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     });
     const reads = stages.reads({ base });

@@ -10,7 +10,7 @@ const FULL_STOP = ".";
 const mapTextToSentence = (request: { readonly text: string }): string =>
   request.text.endsWith(FULL_STOP) ? request.text : `${request.text}${FULL_STOP}`;
 
-export const TEAM_CONFIG_FAULT_FIELDS: FailureFieldsTable<TeamConfigFault, unknown> = {
+export const TEAM_CONFIG_FAULT_FIELDS: FailureFieldsTable<TeamConfigFault> = {
   "parser-text": ({ failure }) => [failure.text],
   "root-config-missing": ({ failure }) => [
     "the repository root has no eslint.config.* for a root-only config lookup;",

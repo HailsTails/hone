@@ -2,7 +2,7 @@ import type { PieceDeclarationFault } from "../../../domain/rule-set/piece-decla
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 
-export const PIECE_DECLARATION_FAULT_FIELDS: FailureFieldsTable<PieceDeclarationFault, unknown> = {
+export const PIECE_DECLARATION_FAULT_FIELDS: FailureFieldsTable<PieceDeclarationFault> = {
   "piece-declaration-refused": ({ failure }) => [
     `the declaration of ${failure.check} is refused:`,
     mapRefusedFieldsToLines({ fields: failure.fields, whole: "the declaration" }),

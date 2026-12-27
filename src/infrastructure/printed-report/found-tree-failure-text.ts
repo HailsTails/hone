@@ -6,7 +6,7 @@ import {
 import { mapLoadFailureToDetail } from "./load-failures/load-failure-text.ts";
 import { quoted } from "./printed-text.ts";
 
-const FOUND_TREE_FAILURE_FIELDS: FailureFieldsTable<FoundTreeFailure, unknown> = {
+const FOUND_TREE_FAILURE_FIELDS: FailureFieldsTable<FoundTreeFailure> = {
   "found-tree-file-unreadable": ({ failure }) => [
     failure.file,
     "could not be read before the upgrade:",

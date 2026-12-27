@@ -52,6 +52,7 @@ export const createToolPorts = (
   });
   return {
     ...host,
+    settingsFile,
     ...createRunnerEngines({ runnerModuleOf: runnerModuleAt }),
     exceptionRepositoryOf: exceptionRepositories,
     exceptionEntryParser,
@@ -75,7 +76,7 @@ export const createToolPorts = (
         exceptionsFolder: node.exceptionsFolder,
       }),
     }),
-    recordsReader: createRecordsReader({ recordsFolder }),
+    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
     recordsEditor,
     createFoundTreeRecordsSourceFactory: createFoundTreeRecordsSourceFactory({
       recordsFolder,

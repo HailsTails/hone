@@ -140,7 +140,10 @@ const createRecordsStage = (
 };
 
 const readTreeStage = (
-  request: StagesRequest & { readonly settings: NamedSettingsReading },
+  request: StagesRequest & {
+    readonly settings: NamedSettingsReading;
+    readonly settingsFile: RepoPath;
+  },
 ): Result<CheckedTreeReading, RunLoadFailure> => {
   const { git, fileText, path } = request.ports;
   const tree = readCheckedTree({
@@ -151,6 +154,7 @@ const readTreeStage = (
     excluded: request.settings.selection.excluded,
     fixtures: request.settings.conventions.fixtures,
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
+    settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"
     ? { outcome: "failed", error: createRunLoadFailure({ source: tree.error }) }

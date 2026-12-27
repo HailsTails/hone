@@ -12,7 +12,7 @@ const OBSERVED_PAIR_TEXTS: Readonly<Record<ObservedPair, string>> = {
 
 const NOT_REQUESTED = "which the request did not hold";
 
-export const RUNNER_OUTPUT_FAULT_FIELDS: FailureFieldsTable<RunnerOutputFault, unknown> = {
+export const RUNNER_OUTPUT_FAULT_FIELDS: FailureFieldsTable<RunnerOutputFault> = {
   ...RUNNER_MODULE_FAULT_FIELDS,
   "call-threw": ({ failure }) => ["the runner call threw or rejected:", failure.detail],
   "output-refused": ({ failure }) => [

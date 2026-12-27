@@ -26,6 +26,7 @@ describe("recordsFailureSchema", () => {
           kind: "unknown-rule-set",
           file: "hone-records/acme/debt/console-output.json",
           ruleSet: "acme",
+          settingsFile: "config/hone.config.json",
         },
       ],
     };

@@ -47,13 +47,18 @@ type BeforeInput = Pick<
   readonly check: VersionOneCheckInput;
   readonly projection: VersionOneProjectionPort;
   readonly projectionFile: RepoPath;
+  readonly settingsFile: RepoPath;
 };
 
 type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree };
 
 const ESLINT = "eslint";
 
-const readSelectionAndTree = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
+const readSelectionAndTree = (request: {
+  readonly check: VersionOneCheckInput;
+  readonly settingsFile: RepoPath;
+}): Result<Ready, LoadFailure> => {
+  const { check } = request;
   const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
   const tree = readCheckedTree({
@@ -61,6 +66,7 @@ const readSelectionAndTree = (check: VersionOneCheckInput): Result<Ready, LoadFa
     excluded: read.value.excluded,
     fixtures: [],
     eslintConfigRoots: read.value.eslintConfigRoots,
+    settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"
     ? tree
@@ -274,7 +280,7 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
   let readiness: Result<Ready, LoadFailure> | undefined;
   const before: ReadBefore = {
     request,
-    readReady: () => (readiness ??= readSelectionAndTree(request.check)),
+    readReady: () => (readiness ??= readSelectionAndTree(request)),
   };
   return {
     enginePass: createBeforeEnginePass(before),

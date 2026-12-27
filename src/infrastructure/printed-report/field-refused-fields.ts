@@ -40,7 +40,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "oxlint-rule-id": "is not a plugin name and a rule name joined by /, such as eslint/max-params",
 };
 
-const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
+const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
   missing: () => ["is missing"],
   "wrong-type": ({ failure }) => ["must be of type", failure.type],
   "text-too-short": ({ failure }) => [`needs ${failure.minimum} or more characters`],

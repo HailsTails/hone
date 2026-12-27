@@ -6,7 +6,7 @@ import {
 } from "./load-failures/failure-fields-table.ts";
 import { quoted } from "./printed-text.ts";
 
-const GIT_FAULT_FIELDS: FailureFieldsTable<GitFault, unknown> = {
+const GIT_FAULT_FIELDS: FailureFieldsTable<GitFault> = {
   "parser-text": ({ failure }) => [failure.text],
   "run-failed": ({ failure }) => [mapExecutionFailureToText(failure)],
   "path-not-a-repo-path": ({ failure }) => [

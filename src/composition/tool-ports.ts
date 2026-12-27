@@ -62,4 +62,5 @@ export type ToolPorts = VersionOneToolPorts &
     readonly settingsSourcesOf: SettingsSourcesOf;
     readonly checkPieceSourceOf: CheckPieceSourceOf;
     readonly versionOneProjectionOf: VersionOneProjectionPortOf;
+    readonly settingsFile: RepoPath;
   };

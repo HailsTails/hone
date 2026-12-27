@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { FilePresence } from "../domain/repository/file-presence.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import type { CommandHandler } from "./composed-command.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
@@ -301,12 +302,19 @@ describe("createNotReadyCommand", () => {
       moduleUrl: "file:///install/src/hone.ts",
       remedyInvocation: "installed-hone",
     };
-    const handler = createNotReadyCommand({ command: "prune-debt" });
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const handler = createNotReadyCommand({
+      command: "prune-debt",
+      settingsFile: settingsFile.value,
+    });
 
     await handler(command);
 
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: expect.stringMatching(/^load failure: not-ready-yet prune-debt\b[^\n]*\n$/u),
+      text: expect.stringMatching(
+        /^load failure: not-ready-yet prune-debt\b[^\n]*\bconfig\/hone\.config\.json\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

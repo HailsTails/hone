@@ -39,7 +39,7 @@ const mapPeersToRepairsText = (request: { readonly peers: UnavailablePeers }): s
     .map((repair) => mapToolchainRepairToText({ repair }))
     .join("; ");
 
-const RUNNER_FAILURE_FIELDS: FailureFieldsTable<RunnerFailure, unknown> = {
+const RUNNER_FAILURE_FIELDS: FailureFieldsTable<RunnerFailure> = {
   "piece-invalid": ({ failure }) => [
     failure.pieceRoot,
     mapFailureToText({ table: PIECE_FAULT_FIELDS, wording: { failure: failure.detail } }),

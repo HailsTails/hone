@@ -10,7 +10,11 @@ describe("commandLineFailureSchema", () => {
       url: "file:///hone/src/hone.ts",
       cause: { kind: "root-not-absolute", foldersAbove: 2 },
     },
-    { kind: "not-ready-yet", what: { thing: "command", command: "prune-debt" } },
+    {
+      kind: "not-ready-yet",
+      what: { thing: "command", command: "prune-debt" },
+      settingsFile: "config/hone.config.json",
+    },
     { kind: "unexpected-error", detail: "the measurement child stopped" },
   ])("reads a command line failure of kind $kind back whole", (failure) => {
     const parsed = commandLineFailureSchema.safeParse(failure);
@@ -22,6 +26,7 @@ describe("commandLineFailureSchema", () => {
     const parsed = commandLineFailureSchema.safeParse({
       kind: "not-ready-yet",
       what: { thing: "check", command: "prune-debt" },
+      settingsFile: "hone.config.json",
     });
     assert(!parsed.success);
     const [issue] = parsed.error.issues;

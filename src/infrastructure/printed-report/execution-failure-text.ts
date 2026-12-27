@@ -9,7 +9,7 @@ const mapOutputToFields = (request: { readonly output: ExecutionOutput }): reado
   return stderr === "" ? [] : [stderr];
 };
 
-const EXECUTION_FAILURE_FIELDS: FailureFieldsTable<ExecutionFailure, unknown> = {
+const EXECUTION_FAILURE_FIELDS: FailureFieldsTable<ExecutionFailure> = {
   "policy-invalid": ({ failure }) => [failure.parserText.text],
   "launch-failed": ({ failure }) => [
     failure.parserText.text,

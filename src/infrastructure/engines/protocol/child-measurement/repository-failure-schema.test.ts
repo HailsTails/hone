@@ -24,7 +24,11 @@ describe("repositoryFailureSchema", () => {
   });
 
   it("reads an untracked config root back whole", () => {
-    const failure = { kind: "config-root-untracked", root: "packages/gone" };
+    const failure = {
+      kind: "config-root-untracked",
+      root: "packages/gone",
+      settingsFile: "config/hone.config.json",
+    };
 
     const parsed = repositoryFailureSchema.safeParse(failure);
 
@@ -35,6 +39,7 @@ describe("repositoryFailureSchema", () => {
     const parsed = repositoryFailureSchema.safeParse({
       kind: "config-root-untracked",
       root: "/packages/gone",
+      settingsFile: "hone.config.json",
     });
     assert(!parsed.success);
     const [issue] = parsed.error.issues;
