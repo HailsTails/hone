@@ -30,21 +30,15 @@ const mapBindingToClockReads = (request: { readonly binding: CheckBinding }): re
     : FIRST_EDITION_CLOCK_READS;
 
 export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => {
-    const readers = bindings.map((binding) => ({
-      binding,
-      reads: mapBindingToClockReads({ binding }),
-    }));
-    return {
-      outcome: "ok",
-      value: createPreparedConfinement({
-        kind: "code-lines",
-        mapFileToParties: (file) => (sourceEligibility({ file }) === "excluded" ? [] : readers),
-        mapLineToBindings: ({ active, code }) =>
-          active
-            .filter(({ reads }) => reads.some((read) => read.test(code)))
-            .map(({ binding }) => binding),
-      }),
-    };
-  },
+  createPreparedCheck: ({ bindings }) => ({
+    outcome: "ok",
+    value: createPreparedConfinement({
+      kind: "code-lines",
+      sourceEligibility,
+      parties: bindings.map((binding) => ({
+        binding,
+        patterns: mapBindingToClockReads({ binding }),
+      })),
+    }),
+  }),
 };

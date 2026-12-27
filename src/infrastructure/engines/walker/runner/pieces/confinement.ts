@@ -228,6 +228,7 @@ const mapUseToHits = (use: {
 type ConfinementReader<Active> =
   | {
       readonly kind: "syntax";
+      readonly mapFileToParties: (file: string) => readonly Active[];
       readonly createReader: (source: {
         readonly active: readonly Active[];
         readonly sourceFile: SyntaxTree;
@@ -236,28 +237,29 @@ type ConfinementReader<Active> =
     }
   | {
       readonly kind: "code-lines";
-      readonly mapLineToBindings: (request: {
-        readonly active: readonly Active[];
-        readonly code: string;
-      }) => readonly CheckBinding[];
+      readonly sourceEligibility: (request: { readonly file: string }) => "eligible" | "excluded";
+      readonly parties: readonly {
+        readonly binding: CheckBinding;
+        readonly patterns: readonly RegExp[];
+      }[];
     };
 
 export const createPreparedConfinement = <Active>(
-  request: {
-    readonly mapFileToParties: (file: string) => readonly Active[];
-  } & ConfinementReader<Active>,
+  request: ConfinementReader<Active>,
 ): PreparedWalkerCheck => ({
   createFileCheck: ({ file }) => {
-    const active = request.mapFileToParties(file);
-    if (active.length === 0) return { outcome: "ok", value: { kind: "skipped" } };
-    if (request.kind === "code-lines")
+    if (request.kind === "code-lines") {
+      if (request.sourceEligibility({ file }) === "excluded")
+        return { outcome: "ok", value: { kind: "skipped" } };
       return {
         outcome: "ok",
         value: {
           kind: "code-lines",
           mapCodeLinesToHits: ({ codeLines }) =>
             codeLines.flatMap(({ code, source }, index) => {
-              const bindings = request.mapLineToBindings({ active, code });
+              const bindings = request.parties
+                .filter(({ patterns }) => patterns.some((pattern) => pattern.test(code)))
+                .map(({ binding }) => binding);
               if (bindings.length === 0) return [];
               return mapUseToHits({
                 bindings,
@@ -267,6 +269,9 @@ export const createPreparedConfinement = <Active>(
             }),
         },
       };
+    }
+    const active = request.mapFileToParties(file);
+    if (active.length === 0) return { outcome: "ok", value: { kind: "skipped" } };
     return {
       outcome: "ok",
       value: {
