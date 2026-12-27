@@ -513,10 +513,18 @@ describe.each<EslintLineRow>([
     assert(projected.outcome === "ok", "the projection is generated");
     const files = projected.value;
     const applied = applyProjectionEntries({ fileText, fileRemoval, path, repoRoot: repo, files });
-    assert(applied.outcome === "ok", "the projection is written");
 
     const outcome = await runner.run(request);
 
+    expect(applied).toEqual({
+      outcome: "ok",
+      value: [
+        { path: "hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.checks.mjs", effect: "unchanged" },
+        { path: "hone.eslint.d.mts", effect: "unchanged" },
+        { path: "hone.eslint.checks.d.mts", effect: "unchanged" },
+      ],
+    });
     assert(outcome.outcome === "ok");
     expect(outcome.value.hits).toEqual([
       {
@@ -570,10 +578,18 @@ describe.each<EslintLineRow>([
     assert(projected.outcome === "ok", "the projection is generated");
     const files = projected.value;
     const applied = applyProjectionEntries({ fileText, fileRemoval, path, repoRoot: repo, files });
-    assert(applied.outcome === "ok", "the projection is written");
 
     const outcome = await runner.run(request);
 
+    expect(applied).toEqual({
+      outcome: "ok",
+      value: [
+        { path: "hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.checks.mjs", effect: "unchanged" },
+        { path: "hone.eslint.d.mts", effect: "unchanged" },
+        { path: "hone.eslint.checks.d.mts", effect: "unchanged" },
+      ],
+    });
     assert(outcome.outcome === "ok");
     expect(outcome.value.nativeExceptions).toEqual([]);
     expect(outcome.value.projection).toBe("current");

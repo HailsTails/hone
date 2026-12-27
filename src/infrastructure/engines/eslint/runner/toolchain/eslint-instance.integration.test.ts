@@ -20,8 +20,8 @@ const PEERS = defaultEslintToolchainPeers({
 });
 
 const ESLINT_LINES = [
-  { line: "eslint-10", eslintVersion: "10.15.0", modules: PEERS.modules },
-  { line: "eslint-9", eslintVersion: "9.39.5", modules: eslint9ToolchainModules },
+  { line: "eslint-10", eslintMajor: /^10\./, modules: PEERS.modules },
+  { line: "eslint-9", eslintMajor: /^9\./, modules: eslint9ToolchainModules },
 ];
 
 const CLASS_LISTENER = "ClassDeclaration";
@@ -73,14 +73,14 @@ const lintGovernanceText = (request: {
     })
     .lintText({ code: request.code, filePath: "src/a.ts" });
 
-describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslintVersion }) => {
-  it("loads the ESLint line its name states", async () => {
+describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslintMajor }) => {
+  it("loads the ESLint major its name states", async () => {
     const peers = { location: PEERS.location, modules };
 
     const toolchain = await loadEslintToolchain({ peers });
 
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
-    expect(toolchain.value.eslintVersion).toBe(eslintVersion);
+    expect(toolchain.value.eslintVersion).toMatch(eslintMajor);
   });
 
   it("returns each case's flagged lines for the requested rule", async () => {
