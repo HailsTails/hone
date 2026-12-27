@@ -111,6 +111,9 @@
     "failure-shaped-as-success#unread-outcome": {
       "edition": "2"
     },
+    "fixture-outside-a-test#fixture-imports": {
+      "edition": "2"
+    },
     "loop-keyword#loop-statement": {
       "edition": "2"
     },

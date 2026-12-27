@@ -1,4 +1,4 @@
 {
-  "misses": "A fixture read at run time through a path, such as `readFile` or `new URL(..., import.meta.url)`; imports through a package name, a `paths` alias, a `#` subpath import or a computed specifier; and support files in test folders that `testFiles` does not count as tests.",
+  "misses": "A fixture read at run time through a path, such as `readFile` or `new URL(..., import.meta.url)`; imports through a package name, a `paths` alias or a `#` subpath import on edition 1, and a computed specifier; on edition 2, an alias to a file TypeScript doesn't resolve, such as a `.css` file, an import in a file that a solution-style `tsconfig.json`'s referenced configs don't include, a package name nothing resolves that two workspace packages share, a workspace package declared only by a `package.json` below the repository's root or by a `@(a|b)` or `[a-z]` pattern, and an import's `resolution-mode` attribute; and support files in test folders that `testFiles` does not count as tests.",
   "settingsTracedTo": "fixture folders are what `conventions.fixtures` declares, and test files are what `testFiles` declares: the adopter's conventions."
 }
