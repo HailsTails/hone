@@ -342,6 +342,39 @@ describe("inSiteOrder", () => {
   });
 });
 
+describe("inSiteOrder, unrecordable sites", () => {
+  it("keeps two sites at one file and address apart exactly when their reasons differ, in their reasons' order", () => {
+    const paths = { order: "src/order.ts" };
+    assert(areRepoPaths(paths));
+    const address = "process-global-used-in-place#direct-global-use";
+    const weakens = { kind: "command-line-option", cause: { kind: "weakens-run" } } as const;
+    const afterLint = {
+      kind: "command-line-option",
+      cause: { kind: "after-another-command", command: "lint", invocation: "eslint --fix" },
+    } as const;
+    const afterTest = {
+      kind: "command-line-option",
+      cause: { kind: "after-another-command", command: "lint", invocation: "eslint ." },
+    } as const;
+    const sites = [
+      { address, file: paths.order, because: weakens },
+      { address, file: paths.order, because: afterLint },
+      { address, file: paths.order, because: weakens },
+      { address, file: paths.order, because: afterTest },
+      { address, file: paths.order, because: { kind: "no-run" } },
+    ];
+
+    const ordered = inSiteOrder({ sites });
+
+    expect(ordered).toEqual([
+      { address, file: paths.order, because: afterLint },
+      { address, file: paths.order, because: afterTest },
+      { address, file: paths.order, because: weakens },
+      { address, file: paths.order, because: { kind: "no-run" } },
+    ]);
+  });
+});
+
 describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {
     const orderFile = createRepoPath(ORDER_FILE);
