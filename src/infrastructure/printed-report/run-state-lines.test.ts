@@ -1,16 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
-import type {
-  EngineNotRun,
-  RunProjectionProblem,
-  RunUnmeasured,
-} from "../../domain/report/run-report.ts";
+import type { EngineNotRun, RunProjectionProblem } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RecordsBaseAvailability } from "../../domain/repository/records-base-availability.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
-import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
   createAssessmentLine,
   settingsNoteLine,
@@ -65,7 +60,7 @@ const ESLINT_SLICE_PROBLEM = {
 >;
 
 describe("createUnmeasuredLine", () => {
-  it.each<{ readonly name: string; readonly unmeasured: RunUnmeasured; readonly line: RegExp }>([
+  it.each([
     {
       name: "forfeiture with no base revision given",
       unmeasured: { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
@@ -91,7 +86,7 @@ describe("createUnmeasuredLine", () => {
       unmeasured: { kind: "import-unmeasured", base: FOUND_TREE_UNREADABLE },
       line: /^import-unmeasured found-tree-unreadable: .*"file-unreadable discipline-exceptions\.json EACCES", so /u,
     },
-  ])("prints $name", ({ unmeasured, line }) => {
+  ] as const)("prints $name", ({ unmeasured, line }) => {
     const printed = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured,
@@ -381,11 +376,11 @@ it("names the typed checks left to another run and the option that left them", (
 });
 
 describe("settingsNoteLine", () => {
-  it.each<{ readonly key: UnreadConventionKey; readonly line: RegExp }>([
+  it.each([
     { key: "generated", line: /^generated\b./u },
     { key: "layers", line: /^layers\b./u },
     { key: "casing", line: /^casing\b./u },
-  ])("names the declared $key", ({ key, line }) => {
+  ] as const)("names the declared $key", ({ key, line }) => {
     const printed = settingsNoteLine({ note: { kind: "declared-not-read", key } });
 
     expect(printed).toMatch(line);
@@ -393,11 +388,11 @@ describe("settingsNoteLine", () => {
 });
 
 describe("mapSettingsNoteToText", () => {
-  it.each<{ readonly key: UnreadConventionKey; readonly text: RegExp }>([
+  it.each([
     { key: "generated", text: /^generated\b./u },
     { key: "layers", text: /^layers\b./u },
     { key: "casing", text: /^casing\b./u },
-  ])("names the declared $key", ({ key, text }) => {
+  ] as const)("names the declared $key", ({ key, text }) => {
     const written = mapSettingsNoteToText({ note: { kind: "declared-not-read", key } });
 
     expect(written).toMatch(text);
