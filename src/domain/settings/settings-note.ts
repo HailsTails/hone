@@ -1,3 +1,4 @@
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { ConventionKey } from "./conventions.ts";
 
 export type UnreadConventionKey = Exclude<ConventionKey, "testFiles" | "fixtures">;
@@ -5,4 +6,9 @@ export type UnreadConventionKey = Exclude<ConventionKey, "testFiles" | "fixtures
 export type SettingsNote =
   | { readonly kind: "declared-not-read"; readonly key: UnreadConventionKey }
   | { readonly kind: "invalid-confined-package"; readonly name: string }
-  | { readonly kind: "unmatched-fixture"; readonly name: string };
+  | { readonly kind: "unmatched-fixture"; readonly name: string }
+  | {
+      readonly kind: "form-without-a-fix";
+      readonly check: CheckAddressText;
+      readonly form: string;
+    };

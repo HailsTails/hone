@@ -430,6 +430,55 @@ describe("mapCatalogueFileToContent", () => {
     });
   });
 
+  it("holds a team check's form that has no fix sentence as missing its fix", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
+    const file = catalogueFileSchema.parse({
+      ...SYMPTOM_HOLDING_DOCUMENT,
+      clauses: [],
+      checks: [
+        {
+          symptom: "work-inside-a-condition",
+          name: "passed-on",
+          forms: ["a-let-passed-on", "a-ternary"],
+          fixes: { "a-let-passed-on": "Give the double a fixed answer." },
+        },
+      ],
+    });
+    const principle = { ...ONE_PLACE_DECIDES, ruleSet };
+    const checksConditions: Case = {
+      ...CHECKS_CONDITIONS_BEFORE_ITS_WORK,
+      ruleSet,
+      owes: [{ kind: "principle", principle }],
+    };
+    const mayIndicate = [{ case: checksConditions, points: [{ kind: "principle", principle }] }];
+
+    const content = mapCatalogueFileToContent({ ruleSet, file, inheritedRecordKinds: [] });
+
+    expect(content).toEqual({
+      outcome: "ok",
+      value: {
+        ...EMPTY_CATALOGUE_CONTENT,
+        principles: [{ ...NO_HIDDEN_EFFECTS, ruleSet }, principle],
+        cases: [checksConditions],
+        symptoms: [{ ...WORK_INSIDE_A_CONDITION, ruleSet, mayIndicate }],
+        checks: [
+          {
+            name: "passed-on",
+            symptom: { ruleSet, name: "work-inside-a-condition" },
+            page: "work-inside-a-condition/passed-on.md",
+            forms: [
+              { name: "a-let-passed-on", fix: "Give the double a fixed answer." },
+              { name: "a-ternary", missing: "fix" },
+            ],
+            findingSpecifics: [],
+          },
+        ],
+      },
+    });
+  });
+
   it("keeps what an authorised-location correct use binds and the specifics a check's findings report", () => {
     const document = {
       ...EMPTY_DOCUMENT,

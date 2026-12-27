@@ -142,7 +142,10 @@ const mapCheckToFixNote = (request: {
   const home = content.formHome({ check: check.value, form }) ?? check.value;
   const examples = content.examplesOfForm({ check: home, form });
   const declared = home.forms.find(({ name }) => name === form);
-  const fix = declared === undefined ? "" : ` fix: ${onOneLine({ text: declared.fix })}`;
+  const fix =
+    declared === undefined || "missing" in declared
+      ? ""
+      : ` fix: ${onOneLine({ text: declared.fix })}`;
   return ` form: ${form} (${request.showPage({ target: home.page })}#${form})${fix}${mapReasonToText({ remedy })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 

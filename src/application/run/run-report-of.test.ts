@@ -2211,6 +2211,42 @@ describe("createNamedRunReport, the selection and the settings", () => {
     expect(verdict).toBe("pass");
   });
 
+  it("notes each form a team check reports with no fix sentence", () => {
+    const fixtures = createReportFixtures();
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const teamCastCheck = {
+      ...CAST_CHECK,
+      symptom: { ruleSet: acme, name: "claimed-type" },
+      forms: [
+        { name: "a-cast", fix: "Type the value where it is made." },
+        { name: "a-cast-through-unknown", missing: "fix" },
+      ],
+    } satisfies Check;
+    const catalogue = {
+      ...fixtures.reportCatalogue,
+      symptoms: [CLAIMED_TYPE, { ...CLAIMED_TYPE, ruleSet: acme }],
+      checks: [CAST_CHECK, teamCastCheck],
+    };
+
+    const report = createNamedRunReport({
+      ...fixtures.runRequest,
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      "settings-notes": [
+        {
+          kind: "form-without-a-fix",
+          check: "acme/claimed-type#cast-expressions",
+          form: "a-cast-through-unknown",
+        },
+      ],
+    });
+  });
+
   it("notes each fixtures name the checked tree found unmatched", () => {
     const { runRequest } = createReportFixtures();
 

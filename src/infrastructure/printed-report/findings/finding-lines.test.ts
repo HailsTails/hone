@@ -536,6 +536,27 @@ describe("mapFindingToLine", () => {
     );
   });
 
+  it("ends with the form and its check's page and no fix when the check holds the form with no fix sentence", () => {
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+    const unfixedCheck: Check = {
+      ...TEST_BODY_CHECK,
+      forms: [{ name: "branching-with-if", missing: "fix" }],
+    };
+    const catalogue = { ...REPORT_CATALOGUE, checks: [CLOCK_CHECK, unfixedCheck, CAST_CHECK] };
+
+    const line = mapFindingToLine({
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      engines: REPORT_CONTENT.engines,
+      finding: { ...BRANCH_FINDING, file: testFile.value },
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if)",
+    );
+  });
+
   it("names after a Hone finding's fix each Hone example of its form, and no other form's", () => {
     const remedyCheck: CheckAddress = {
       name: "test-body",
