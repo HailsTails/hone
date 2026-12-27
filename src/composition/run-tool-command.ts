@@ -1,17 +1,11 @@
-import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
-import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
-import {
-  VERSION_ONE_EXCEPTIONS_FILE_NAME,
-  VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../domain/settings/upgrade/version-one-file-names.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import {
   createDefaultGitCommitPort,
   createDefaultGitPort,
   createDefaultGitTreePort,
 } from "../infrastructure/git/git-port.ts";
-import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file-path.ts";
+import { RECORDS_FOLDER_PATH } from "../infrastructure/hone-records-folder/folder-layout/records-folder-path.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
@@ -22,6 +16,7 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
+import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-files.ts";
 import { CHECK_COMMAND } from "./check-command.ts";
 import {
   AUTHORISE,
@@ -63,11 +58,11 @@ const NODE_PORTS: NodePorts = {
 };
 
 const TOOL_PATHS = {
-  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
-  recordsFolder: repoPathSchema.parse(RECORDS_FOLDER),
-  versionOneSettingsFile: repoPathSchema.parse(VERSION_ONE_SETTINGS_FILE_NAME),
-  exceptionsFile: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FILE_NAME),
-  exceptionsFolder: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FOLDER_NAME),
+  settingsFile: SETTINGS_FILE,
+  recordsFolder: RECORDS_FOLDER_PATH,
+  versionOneSettingsFile: VERSION_ONE_FILES.versionOneSettingsFile,
+  exceptionsFile: VERSION_ONE_FILES.exceptionsFile,
+  exceptionsFolder: VERSION_ONE_FILES.exceptionsFolder,
 };
 
 export const INSTALLED_PORTS: ToolPorts = createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS });
