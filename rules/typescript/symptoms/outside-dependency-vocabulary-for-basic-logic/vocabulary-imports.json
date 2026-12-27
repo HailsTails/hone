@@ -1,0 +1,4 @@
+{
+  "misses": "The same libraries under another package name, such as `lodash-es`, `lodash.groupby` or an `npm:` alias; other libraries that do the same job, such as `effect` or `ramda`; a computed specifier; a name used outside an import, `require` or the module mocks the page lists, such as `require.resolve`, `jest.requireMock`, `jest.setMock`, `jest.unstable_mockModule`, `mock.module` from `node:test`, a JSDoc type import in JavaScript or `/// <reference types>`; and a package a `tsconfig.json` `paths` alias maps to a local type file, which counts as your own code.",
+  "settingsTracedTo": "none."
+}
