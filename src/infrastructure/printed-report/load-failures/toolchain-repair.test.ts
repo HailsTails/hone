@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { UnavailablePeer, UnavailablePeers } from "../../../domain/runner/runner-failure.ts";
-import { mapPeersToRepairs, type ToolchainRepair } from "./toolchain-repair.ts";
+import type { UnavailablePeer } from "../../../domain/runner/runner-failure.ts";
+import { mapPeersToRepairs } from "./toolchain-repair.ts";
 
 const ESLINT_MISSING: UnavailablePeer = {
   packageName: "eslint",
@@ -25,11 +25,7 @@ const TYPESCRIPT_7: UnavailablePeer = {
 };
 
 describe("mapPeersToRepairs", () => {
-  it.each<{
-    readonly name: string;
-    readonly peers: UnavailablePeers;
-    readonly expected: readonly ToolchainRepair[];
-  }>([
+  it.each([
     {
       name: "a supported version for a missing optional peer",
       peers: [ESLINT_MISSING],
@@ -94,7 +90,7 @@ describe("mapPeersToRepairs", () => {
       peers: [ESLINT_MISSING, PARSER_UNLOADABLE],
       expected: [{ repair: "add-a-supported-version" }, { repair: "reinstall-the-dependencies" }],
     },
-  ])("asks for $name", ({ peers, expected }) => {
+  ] as const)("asks for $name", ({ peers, expected }) => {
     const repairs = mapPeersToRepairs({ peers });
 
     expect(repairs).toEqual(expected);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { type FieldRefusal, TEXT_FORMS } from "../../domain/report/field-refused.ts";
+import { TEXT_FORMS } from "../../domain/report/field-refused.ts";
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "./field-refused-fields.ts";
 
 describe("mapFieldRefusedToFields", () => {
-  it.each<{ readonly refusal: FieldRefusal; readonly given: readonly unknown[] }>([
+  it.each([
     { refusal: { kind: "missing" }, given: [expect.any(String)] },
     { refusal: { kind: "wrong-type", type: "integer" }, given: [expect.any(String), "integer"] },
     { refusal: { kind: "text-too-short", minimum: 7 }, given: [expect.stringMatching(/\b7\b/u)] },
@@ -49,14 +49,17 @@ describe("mapFieldRefusedToFields", () => {
       refusal: { kind: "case-edition-undeclared", edition: "3", sourceCase: "flags-a-cast" },
       given: [expect.stringMatching(/ 3, .*flags-a-cast /u)],
     },
-  ])("gives a field refused as $refusal.kind at its path with its data", ({ refusal, given }) => {
-    const fields = mapFieldRefusedToFields({
-      field: { kind: "field-refused", path: ["records", 3, "file"], refusal },
-      whole: "record",
-    });
+  ] as const)(
+    "gives a field refused as $refusal.kind at its path with its data",
+    ({ refusal, given }) => {
+      const fields = mapFieldRefusedToFields({
+        field: { kind: "field-refused", path: ["records", 3, "file"], refusal },
+        whole: "record",
+      });
 
-    expect(fields).toEqual(["records.3.file", ...given]);
-  });
+      expect(fields).toEqual(["records.3.file", ...given]);
+    },
+  );
 
   it.each(TEXT_FORMS)("gives the form %s its own text", (form) => {
     const fields = mapFieldRefusedToFields({

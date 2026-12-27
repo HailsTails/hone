@@ -6,7 +6,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
+import type { Layer } from "../../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -356,18 +356,7 @@ describe("layer-directions", () => {
     ]);
   });
 
-  it.each<{
-    readonly name: string;
-    readonly source: string;
-    readonly declaredFiles: readonly (
-      | "tsconfig.json"
-      | "src/infrastructure/orders-file.ts"
-      | "src/infrastructure/package.json"
-      | "package.json"
-    )[];
-    readonly texts: Readonly<Record<string, string>>;
-    readonly snippet: string;
-  }>([
+  it.each([
     {
       name: "an alias the governing tsconfig declares",
       source: 'import { readOrders } from "#infrastructure/orders-file.ts";\n',
@@ -392,7 +381,7 @@ describe("layer-directions", () => {
       },
       snippet: "domain imports infrastructure, which it does not reach: @acme/orders-file",
     },
-  ])(
+  ] as const)(
     "finds $name from its second edition, and passes it on its first",
     ({ source, declaredFiles, texts, snippet }) => {
       const firstEdition = createEdition("1");
@@ -453,28 +442,7 @@ describe("layer-directions", () => {
     },
   );
 
-  it.each<{
-    readonly name: string;
-    readonly source: string;
-    readonly tracked: readonly (
-      | "packages/core/package.json"
-      | "packages/core/src/domain/a.ts"
-      | "packages/core/src/infra/b.ts"
-      | "test/fixtures/app/package.json"
-      | "package.json"
-      | "packages/app/package.json"
-      | "packages/app/tsconfig.json"
-    )[];
-    readonly unchecked: readonly "pkg/package.json"[];
-    readonly texts: Readonly<Record<string, string>>;
-    readonly links: Readonly<Record<string, string>>;
-    readonly generated: readonly GeneratedFiles[];
-    readonly hits: readonly {
-      readonly check: string;
-      readonly anchor: Anchor;
-      readonly snippet: string;
-    }[];
-  }>([
+  it.each([
     {
       name: "passes an import of a linked workspace package's file in a layer the importer reaches",
       source: 'import { a } from "@acme/core/domain/a";\n',
@@ -614,7 +582,7 @@ describe("layer-directions", () => {
         },
       ],
     },
-  ])(
+  ] as const)(
     "on its second edition, $name",
     ({ source, tracked, unchecked, texts, links, generated, hits: expected }) => {
       const secondEdition = createEdition("2");

@@ -6,7 +6,7 @@ import { mapFailureToText } from "./failure-fields-table.ts";
 import { TOOL_FAULT_FIELDS } from "./tool-fault-fields.ts";
 
 describe("TOOL_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: ToolFault; readonly carried: RegExp }>([
+  it.each([
     { fault: { kind: "unconverted", text: "ESLint exited 2" }, carried: /^ESLint exited 2$/u },
     {
       fault: { kind: "parser-text", parser: "typescript", text: "Debug Failure" },
@@ -121,7 +121,7 @@ describe("TOOL_FAULT_FIELDS", () => {
       carried: /\/elsewhere\/a\.ts\b/u,
     },
     { fault: { kind: "case-inline-config-unreadable", caseName: "class" }, carried: /\bclass$/u },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({ table: TOOL_FAULT_FIELDS, wording: { failure: fault } });
 
     expect(text).toMatch(carried);

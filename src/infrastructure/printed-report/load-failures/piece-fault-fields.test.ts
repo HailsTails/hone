@@ -6,7 +6,7 @@ import { mapFailureToText } from "./failure-fields-table.ts";
 import { PIECE_FAULT_FIELDS } from "./piece-fault-fields.ts";
 
 describe("PIECE_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: PieceFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: { kind: "piece-text", text: "the banned list is empty" },
       carried: /^the banned list is empty$/u,
@@ -143,7 +143,7 @@ describe("PIECE_FAULT_FIELDS", () => {
       fault: { kind: "hit-outside-bindings", check: "example#second-check" },
       carried: /\bexample#second-check\b/u,
     },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({ table: PIECE_FAULT_FIELDS, wording: { failure: fault } });
 
     expect(text).toMatch(carried);
