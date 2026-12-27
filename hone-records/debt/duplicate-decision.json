@@ -8,22 +8,12 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/application/upgrade/proof/team-config-finder.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.ts",
       "findings": 1
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-target.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/runner/import-specifier-sites.ts",
       "findings": 1
     },
     {

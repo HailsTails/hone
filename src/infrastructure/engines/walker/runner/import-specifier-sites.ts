@@ -5,12 +5,14 @@ import type {
   ImportSpecifierSite,
   WrittenImport,
 } from "../../../../domain/runner/written-import-types.ts";
+import { SCRIPT_FILE } from "../../protocol/check-scope/source-scope.ts";
 import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
   ExportDeclaration,
   ExportSpecifier,
   ImportDeclaration,
   ImportSpecifier,
+  NamedImportBindings,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -26,8 +28,6 @@ export type ParseImportSpecifierSites = (request: {
   readonly file: RepoPath;
   readonly text: string;
 }) => readonly ImportSpecifierSite[];
-
-const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 
 const MOCKING_RECEIVERS: ReadonlySet<string> = new Set(MODULE_MOCK_RECEIVERS);
 
@@ -218,4 +218,36 @@ export const createImportSpecifierSites = (options: {
 }): ParseImportSpecifierSites => {
   const readWrittenImports = createWrittenImportsReader(options);
   return (request) => readWrittenImports(request).map(({ specifier }) => specifier);
+};
+
+const mapNamedBindingsToNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly bindings: NamedImportBindings | undefined;
+}): readonly string[] => {
+  const { syntaxApi, bindings } = request;
+  if (bindings === undefined) return [];
+  if (syntaxApi.isNamespaceImport(bindings)) return [bindings.name.text];
+  return bindings.elements.filter(({ isTypeOnly }) => !isTypeOnly).map(({ name }) => name.text);
+};
+
+const mapImportDeclarationToNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: ImportDeclaration;
+}): readonly string[] => {
+  const clause = request.node.importClause;
+  if (clause === undefined || clause.isTypeOnly) return [];
+  const named = mapNamedBindingsToNames({
+    syntaxApi: request.syntaxApi,
+    bindings: clause.namedBindings,
+  });
+  return clause.name === undefined ? named : [clause.name.text, ...named];
+};
+
+export const mapNodeToImportedValueNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): readonly string[] => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isImportDeclaration(node)) return mapImportDeclarationToNames({ syntaxApi, node });
+  return syntaxApi.isImportEqualsDeclaration(node) && !node.isTypeOnly ? [node.name.text] : [];
 };

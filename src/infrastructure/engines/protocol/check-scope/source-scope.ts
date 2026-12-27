@@ -80,7 +80,7 @@ export const testFileEligibility = (request: TestFilesRequest): "eligible" | "sk
 const mapExtensionsToAlternatives = (extensions: readonly string[]): string =>
   `(?:${extensions.join("|")})`;
 
-const SCRIPT_FILE = new RegExp(
+export const SCRIPT_FILE = new RegExp(
   `\\.${mapExtensionsToAlternatives([...TYPESCRIPT_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS])}$`,
   "u",
 );
