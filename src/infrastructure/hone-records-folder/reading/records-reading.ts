@@ -18,7 +18,7 @@ import type {
 import {
   type IdentityPlace,
   mapRecordToIdentityPlace,
-  sameRecordIdentity,
+  createUniqueRecord,
 } from "../../../domain/records/hone-records/record-identity.ts";
 import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -142,19 +142,17 @@ const duplicateJudged = (request: {
   if (judged.placed === "refused") {
     return judged;
   }
-  const first = request.earlier.find(
-    (candidate) =>
-      candidate.placed === "record" &&
-      sameRecordIdentity({ left: candidate.record.record, right: judged.record.record }) === "same",
-  );
-  return first === undefined || first.placed === "refused"
+  const unique = createUniqueRecord({
+    placed: judged.record,
+    earlier: request.earlier.flatMap((candidate) =>
+      candidate.placed === "record" ? [candidate.record] : [],
+    ),
+  });
+  return unique.outcome === "ok"
     ? judged
     : {
         placed: "refused",
-        refused: {
-          place: judged.record.place,
-          refusals: [{ kind: "duplicate", of: first.record.place }],
-        },
+        refused: { place: judged.record.place, refusals: [unique.error] },
       };
 };
 
