@@ -3,7 +3,12 @@ import {
   mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
 import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
-import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
+import type {
+  ReportedParty,
+  ReportedValues,
+  Specific,
+  ReportedSpecifics,
+} from "../../language-layer/specifics.ts";
 import {
   type Check,
   type CheckAddress,
@@ -113,7 +118,7 @@ const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Hol
   }
   return banStandingOf({
     namedBans: request.content.catalogue.namedBans,
-    dependency: dependencyOf({ specifier }),
+    dependency: typeof specifier === "string" ? dependencyOf({ specifier }) : specifier.dependency,
   }) === "banned"
     ? "does-not-hold"
     : "holds";
@@ -121,14 +126,16 @@ const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Hol
 
 const mapSpecifierToHolding = (request: {
   readonly party: OutsideParty;
-  readonly specifier: string;
+  readonly specifier: ReportedParty;
 }): Holding => {
-  const { party, specifier } = request;
+  const { party } = request;
+  const specifier =
+    typeof request.specifier === "string" ? request.specifier : request.specifier.dependency;
   switch (party.kind) {
     case "package":
       return sameName({ left: dependencyOf({ specifier }), right: party.dependency });
     case "scheme-module":
-      return party.specifier === `node:${specifier}`
+      return typeof request.specifier !== "string" && party.specifier === `node:${specifier}`
         ? "holds"
         : sameName({ left: specifier, right: party.specifier });
     case "scheme":
@@ -139,7 +146,7 @@ const mapSpecifierToHolding = (request: {
 type SpecificMatches = {
   readonly [Bound in Specific]: (request: {
     readonly bound: BoundValues<OutsideParty>[Bound];
-    readonly reported: string;
+    readonly reported: ReportedValues[Bound];
   }) => Holding;
 };
 

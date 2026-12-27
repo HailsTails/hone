@@ -170,7 +170,7 @@ const createOutsideReader = (
       position: written.position,
       evidence: {
         snippet: `outside import: ${specifier} — use its adapter`,
-        specifics: { "outside-party": party },
+        specifics: { "outside-party": { dependency: party } },
       },
     });
   };

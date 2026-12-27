@@ -10,7 +10,7 @@ describe("mapSpecificsToReported", () => {
         "referenced-from": "tsconfig.json",
         "flagged-name": "git_dir",
         "target-type": "RowShape",
-        "outside-party": "zod",
+        "outside-party": { dependency: "zod" },
       },
     });
 

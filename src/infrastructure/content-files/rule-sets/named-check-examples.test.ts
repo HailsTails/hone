@@ -267,7 +267,7 @@ describe("createNamedCheckExamplesRepository", () => {
         .mockReturnValueOnce({
           outcome: "ok",
           value:
-            '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"test-body.ts"},"conventions":["generated"]}',
+            '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"test-body.ts"},"conventions":[{"key":"generated","from":"1"}]}',
         })
         .mockReturnValueOnce({
           outcome: "ok",

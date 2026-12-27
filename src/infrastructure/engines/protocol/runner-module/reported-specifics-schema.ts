@@ -1,7 +1,15 @@
 import { z } from "zod";
 
-import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
-
+const text = z.string().min(1);
+const reportedText = text.exactOptional();
 export const reportedSpecificsSchema = z
-  .partialRecord(z.enum(SPECIFICS), z.string().min(1))
+  .strictObject({
+    "outside-party": z
+      .union([text, z.strictObject({ dependency: text }).readonly()])
+      .exactOptional(),
+    "target-type": reportedText,
+    "flagged-name": reportedText,
+    pattern: reportedText,
+    "referenced-from": reportedText,
+  })
   .readonly();
