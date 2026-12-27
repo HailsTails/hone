@@ -407,7 +407,6 @@ describe("restoredAfterRefusal", () => {
         kind: "oracle-failed",
         failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         unrestored: [],
-        removedByVersionOne: [],
       },
     });
 
@@ -421,7 +420,6 @@ describe("restoredAfterRefusal", () => {
           detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
-      removedByVersionOne: [],
     });
     expect(undo.mock.calls).toEqual([
       [{ writes: [{ kind: "file-created", path: restoreFile.value }] }],
@@ -453,7 +451,6 @@ describe("restoredAfterRefusal", () => {
         failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       },
       unrestored: [earlier],
-      removedByVersionOne: [],
     } satisfies ProofRefusal;
 
     const restored = restoredAfterRefusal({

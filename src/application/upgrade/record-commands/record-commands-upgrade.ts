@@ -184,7 +184,6 @@ const writeCommandChanges = (
           kind: "write-refused",
           failure: applied.failure,
           unrestored: [],
-          removedByVersionOne: [],
         },
       }),
     };
@@ -231,7 +230,6 @@ const runRemainingCommands = async (
           command,
           failure: ran.error,
           unrestored: [],
-          removedByVersionOne: [],
         },
       }),
     };

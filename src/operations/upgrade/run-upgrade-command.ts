@@ -4,7 +4,6 @@ import type { DirectoryRemovalPort } from "../../application/ports/file-system/d
 import type { EntryKindPort } from "../../application/ports/file-system/entry-kind-port.ts";
 import type { FileCreationPort } from "../../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
-import type { ProjectedFileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { moduleExtensionOf } from "../../application/ports/host/module-extension.ts";
 import type { RecordsFormat } from "../../application/ports/records/records-format.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
@@ -52,9 +51,9 @@ import type { VersionOneImportsMapping } from "../../application/upgrade/patchin
 import { createProofEffects } from "../../application/upgrade/proof-writes/applied-effects.ts";
 import type { ProofQueries } from "../../application/upgrade/proof-writes/proof-writes.ts";
 import {
-  createRecordedFileText,
-  type RecordedFileText,
-} from "../../application/upgrade/proof-writes/recorded-file-text.ts";
+  createRecordedFileChanges,
+  type RecordedFileChanges,
+} from "../../application/upgrade/proof-writes/recorded-file-changes.ts";
 import type { ProjectionFilesOf } from "../../application/upgrade/proof/upgrade-plan.ts";
 import type {
   RuleSetLayoutRemoval,
@@ -294,7 +293,7 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
 
 type VersionOneBeforeRequest = PreparedInput &
   Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
-    readonly projectionFileText: ProjectedFileTextPort;
+    readonly projectionFiles: Pick<RecordedFileChanges, "fileText" | "fileRemoval">;
   };
 
 export const createUpgradeBeforeInput = (
@@ -321,7 +320,8 @@ export const createUpgradeBeforeInput = (
     ruleContent: prepared.tool.ruleContent,
     projection: ports.versionOneProjectionOf({
       ...at,
-      fileText: request.projectionFileText,
+      fileText: request.projectionFiles.fileText,
+      fileRemoval: request.projectionFiles.fileRemoval,
       modules: command.modules,
       projectionFile: request.versionOneProjectionFile,
     }),
@@ -336,7 +336,7 @@ const createVersionOneBefore = (request: VersionOneBeforeRequest): UpgradeBefore
 const createVersionOneProjections = (
   request: PreparedInput & {
     readonly before: Pick<UpgradeBefore, "prepareProjections">;
-    readonly writes: RecordedFileText["writes"];
+    readonly writes: RecordedFileChanges["writes"];
   },
 ): VersionOneProjectionsOf => {
   const { command, located, prepared } = request;
@@ -371,8 +371,11 @@ const createProofRequest = (
     foundTreeReach: request.foundTreeReach,
     layout: { files: layoutFiles, removed: ruleSetLayout.removed },
   });
-  const recorded = createRecordedFileText({ fileText: command.fileText });
-  const before = createVersionOneBefore({ ...request, projectionFileText: recorded.fileText });
+  const recorded = createRecordedFileChanges({
+    fileText: command.fileText,
+    fileRemoval: ports.fileRemoval,
+  });
+  const before = createVersionOneBefore({ ...request, projectionFiles: recorded });
   return {
     queries: proofQueriesOf(request),
     effects: createUpgradeEffects(request),
@@ -457,7 +460,6 @@ const createTeamLayoutPlan = async (
             kind: "plan-refused",
             refusal: plan.error,
             unrestored: [],
-            removedByVersionOne: [],
           },
         },
       }

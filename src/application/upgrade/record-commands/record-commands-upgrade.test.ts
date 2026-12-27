@@ -507,7 +507,6 @@ describe("runRecordCommands", () => {
         command: "prune-debt",
         failure: staleRun,
         unrestored,
-        removedByVersionOne: [],
       },
     });
     expect(undone).toEqual([[{ writes: [originalSettings, recordsDirectory] }]]);
@@ -596,7 +595,6 @@ describe("runRecordCommands", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
     });
   });
@@ -633,7 +631,7 @@ describe("runRecordCommands", () => {
 
     expect(commandsDone).toEqual({
       outcome: "failed",
-      error: { kind: "unplaceable-path", file: file.value, unrestored, removedByVersionOne: [] },
+      error: { kind: "unplaceable-path", file: file.value, unrestored },
     });
     expect(apply).not.toHaveBeenCalled();
   });
@@ -685,7 +683,6 @@ describe("runRecordCommands", () => {
         kind: "write-refused",
         failure: { kind: "unwritable", path: debtPath.value, detail: "EPERM" },
         unrestored: [],
-        removedByVersionOne: [],
       },
     });
     expect(undone).toEqual([

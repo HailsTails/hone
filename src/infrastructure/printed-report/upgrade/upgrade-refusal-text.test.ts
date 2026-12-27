@@ -19,7 +19,6 @@ import {
   type UpgradeFailureOutcome,
   mapOracleRunRefusalToHeading,
   mapUpgradeFailureToOutcome,
-  VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
 } from "./upgrade-refusal-text.ts";
 
 const SETTINGS = "/repo/hone.config.json";
@@ -55,7 +54,6 @@ describe("mapUpgradeFailureToOutcome", () => {
     const failure = {
       kind: "oracle-failed",
       failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
-      removedByVersionOne: [],
       unrestored: [
         {
           written: "file-replaced",
@@ -85,7 +83,6 @@ describe("mapUpgradeFailureToOutcome", () => {
     const failure = {
       kind: "oracle-failed",
       failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
-      removedByVersionOne: [],
       unrestored: [{ written: "file-removed", path: oldFile, detail: { kind: "path-exists" } }],
     } satisfies UpgradeFailure;
 
@@ -110,7 +107,6 @@ describe("mapUpgradeFailureToOutcome", () => {
     const failure = {
       kind: "version-one-project-failed",
       failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
-      removedByVersionOne: [],
       unrestored: [
         {
           written: "file-replaced",
@@ -128,7 +124,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(outcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\nload failure: file-unreadable disciplines\.json EACCES\n[^\n]+\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: file-unreadable disciplines\.json EACCES\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });
@@ -143,7 +139,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           failure: { kind: "unknown-check", address: "acme-checks#console-calls" },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -162,7 +157,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           check: "claimed-type#non-null-assertions",
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -180,7 +174,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           check: "rebinding#parameter-reassignment",
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -201,7 +194,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -222,7 +214,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -256,7 +247,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -274,7 +264,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           records: [{ symptom: "loop-keyword#loops", file: "src/b.ts" }],
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -289,7 +278,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         kind: "version-one-project-failed",
         failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -304,7 +292,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         kind: "version-one-run-failed",
         failure: { kind: "run-failed", detail: "disciplines.json is malformed" },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -338,7 +325,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -372,7 +358,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -400,7 +385,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -421,7 +405,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           ],
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -442,7 +425,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           ],
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -470,7 +452,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -491,7 +472,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           ],
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -509,7 +489,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           "claimed-type#cast-expressions eslint ignore hone.eslint.d.mts",
         ],
         unrestored: [],
-        removedByVersionOne: [],
       },
       outcome: {
         code: 1,
@@ -547,7 +526,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
@@ -574,7 +552,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         kind: "version-one-uncovered",
         clauses: clauses.value,
         unrestored: [],
-        removedByVersionOne: [],
       },
       placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
@@ -606,7 +583,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           ],
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
@@ -632,7 +608,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         file: srcA.value,
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -667,7 +642,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -699,7 +673,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -731,7 +704,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -761,7 +733,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         files: [oldProjection.value, olderProjection.value],
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -777,7 +748,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     });
   });
 
-  it("says what to do when a refusal comes after version 1's project removed a slice", () => {
+  it("says what to do when no config imports the root projection", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const rootProjection = createRepoPath("disciplines.eslint.mjs");
@@ -794,7 +765,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -805,7 +775,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bimport projection from "\.\/disciplines\.eslint\.mjs"[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bimport projection from "\.\/disciplines\.eslint\.mjs"[^\n]*\n[^\n]+\n$/u,
       ),
     });
   });
@@ -825,7 +795,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         state: "not-included",
       },
       unrestored: [],
-      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -836,7 +805,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n(?![^\n]* [,.][ \n])[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bnot-included\b[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+        /^upgrade refused:\n(?![^\n]* [,.][ \n])[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bnot-included\b[^\n]*\n[^\n]+\n$/u,
       ),
     });
   });
@@ -854,7 +823,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         state: "not-applied",
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -883,7 +851,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         file: srcA.value,
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -917,7 +884,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -945,7 +911,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         refusal: { kind: "projection-named-elsewhere", file: rootEslintConfig.value },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -976,7 +941,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1001,7 +965,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "unplaceable-path",
       file: oldProjection.value,
       unrestored: [],
-      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1012,7 +975,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bold\/disciplines\.eslint\.mjs\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+        /^upgrade refused:\n[^\n]*\bold\/disciplines\.eslint\.mjs\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
       ),
     });
   });
@@ -1027,7 +990,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       file: rootProjection.value,
       failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1056,7 +1018,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       namespace: "hone-cd2",
       file: config.value,
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1101,7 +1062,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       ],
       unrestored: [],
-      removedByVersionOne: [oldProjection.value],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1112,7 +1072,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\n  src\/b\.ts:7 hone\/no-class-authoring\b[^\n]*\bhone\/authored-class-or-this#class-keyword\n[^\n]+\n[^\n]+\n  src\/a\.ts:3 hone\/no-such-check\n[^\n]+\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+        /^upgrade refused:\n[^\n]+\n  src\/b\.ts:7 hone\/no-class-authoring\b[^\n]*\bhone\/authored-class-or-this#class-keyword\n[^\n]+\n[^\n]+\n  src\/a\.ts:3 hone\/no-such-check\n[^\n]+\n[^\n]+\n$/u,
       ),
     });
   });
@@ -1134,7 +1094,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       ],
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1168,7 +1127,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       ],
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1222,7 +1180,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1257,7 +1214,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1290,7 +1246,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1325,7 +1280,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1374,7 +1328,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           detail: { kind: "undo-failed", detail: "EPERM" },
         },
       ],
-      removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1399,7 +1352,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "write-refused",
       failure: { kind: "removed-file-unreadable", path: settings.value, detail: "EACCES" },
       unrestored: [],
-      removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1415,7 +1367,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     });
   });
 
-  it("says what to do when a file the upgrade wrote cannot be put back after version 1's project removed a slice", () => {
+  it("says what to do when a file the upgrade wrote cannot be put back", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const settings = createAbsoluteRoot(SETTINGS);
@@ -1432,7 +1384,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
-      removedByVersionOne: [oldProjection.value],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1443,7 +1394,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bconfig unreadable\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]*\bconfig unreadable\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });
@@ -1457,7 +1408,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "write-refused",
       failure: { kind: "path-already-exists", path: settings.value },
       unrestored: [],
-      removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1482,7 +1432,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "write-refused",
       failure: { kind: "unremovable", path: oldFile.value, detail: "EBUSY" },
       unrestored: [],
-      removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1532,7 +1481,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           detail: { kind: "undo-failed", detail: "EEXIST" },
         },
       ],
-      removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1655,7 +1603,6 @@ describe("mapUpgradeFailureToOutcome", () => {
           detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
-      removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1681,7 +1628,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         namesFiles: [],
         failure: { kind: "rule-set-not-upgraded", path: "/repo/web" },
         unrestored: [],
-        removedByVersionOne: [],
       },
       placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
@@ -1746,7 +1692,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         ],
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1774,7 +1719,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         refusal: { kind: "several-projection-imports", file: config.value, count: 3 },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1802,7 +1746,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         refusal: { kind: "config-candidate-unreadable", file: config.value, detail: "EACCES" },
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1827,7 +1770,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "plan-refused",
       refusal: { kind: "carve-out-unanswered", clause: "CD-1#types", file: config.value },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1857,7 +1799,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         check: undefined,
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1882,7 +1823,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "plan-refused",
       refusal: { kind: "rule-set-path-unplaceable", path: "../outside" },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1913,7 +1853,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         ],
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -1944,7 +1883,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         ],
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -2067,7 +2005,6 @@ describe("mapUpgradeFailureToOutcome", () => {
       kind: "removal-refused",
       failure: { kind: "records-file-outside-root", path: outside.value, root: repoRoot.value },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -2120,7 +2057,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
-    const refused = { kind: "plan-refused", unrestored: [], removedByVersionOne: [] } as const;
+    const refused = { kind: "plan-refused", unrestored: [] } as const;
     const entry = { clause: "CD-1#types", file: file.value };
 
     const carveOut = mapUpgradeFailureToOutcome({
@@ -2141,7 +2078,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
-    const refused = { kind: "plan-refused", unrestored: [], removedByVersionOne: [] } as const;
+    const refused = { kind: "plan-refused", unrestored: [] } as const;
     const split = { file: file.value, line: 2 };
 
     const expression = mapUpgradeFailureToOutcome({
@@ -2213,7 +2150,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     const settings = createAbsoluteRoot(SETTINGS);
     assert(settings.outcome === "ok");
     const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
-    const refused = { kind: "write-refused", unrestored: [], removedByVersionOne: [] } as const;
+    const refused = { kind: "write-refused", unrestored: [] } as const;
     const at = { path: settings.value, detail: "EBUSY" };
 
     const replacedUnreadable = mapUpgradeFailureToOutcome({
@@ -2247,6 +2184,74 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(texts.size).toBe(5);
   });
 
+  it("lists the files put back by their text alone right after the refusal when nothing needs a repair", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const slice = createAbsoluteRoot("/repo/old/disciplines.eslint.mjs");
+    assert(slice.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: { kind: "carve-out-unanswered", clause: "CD-1#types", file: config.value },
+      unrestored: [
+        { written: "file-removed", path: slice.value, detail: { kind: "text-alone-restored" } },
+      ],
+    };
+
+    const outcome = mapUpgradeFailureToOutcome({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
+    });
+
+    expect(outcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\n[^\n]+\n {2}\/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+      ),
+    });
+  });
+
+  it("lists each file put back by its text alone apart from the ones that could not be put back", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = {
+      executable: "/repo/tools/disciplines.eslint.mjs",
+      linked: "/repo/old/disciplines.eslint.mjs",
+      settings: SETTINGS,
+    } as const;
+    assert(areAbsolutePaths(paths));
+    const failure: UpgradeFailure = {
+      kind: "check-failed",
+      failing: [],
+      unrestored: [
+        {
+          written: "file-removed",
+          path: paths.executable,
+          detail: { kind: "text-alone-restored" },
+        },
+        {
+          written: "file-replaced",
+          path: paths.settings,
+          detail: { kind: "undo-failed", detail: "EPERM" },
+        },
+        { written: "file-removed", path: paths.linked, detail: { kind: "text-alone-restored" } },
+      ],
+    };
+
+    const outcome = mapUpgradeFailureToOutcome({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
+    });
+
+    expect(outcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEPERM\b[^\n]*\n[^\n]+\n {2}\/repo\/tools\/disciplines\.eslint\.mjs\n {2}\/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+      ),
+    });
+  });
+
   it("words the three repairs for a file that could not be put back apart from each other", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -2256,7 +2261,6 @@ describe("mapUpgradeFailureToOutcome", () => {
     const refused = {
       kind: "version-one-run-failed",
       failure: { kind: "run-failed", detail: "disk full" },
-      removedByVersionOne: [],
     } as const;
     const left = {
       path: settings.value,
@@ -2284,7 +2288,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
-    const unchanged = { unrestored: [], removedByVersionOne: [] };
+    const unchanged = { unrestored: [] };
 
     const oracle = mapUpgradeFailureToOutcome({
       failure: {
@@ -2306,7 +2310,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(oracle.text).not.toBe(run.text);
   });
 
-  it("closes a failed version 1 project by saying its files may have changed", () => {
+  it("closes a failed version 1 project that was put back by saying nothing changed", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
@@ -2315,19 +2319,14 @@ describe("mapUpgradeFailureToOutcome", () => {
         kind: "version-one-project-failed",
         failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
         unrestored: [],
-        removedByVersionOne: [],
       },
       placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: expect.stringContaining(VERSION_ONE_PROJECT_MAY_HAVE_CHANGED),
+      text: expect.stringContaining(NOTHING_CHANGED),
     });
-  });
-
-  it("says a repository was left as it was apart from saying its files may have changed", () => {
-    expect(NOTHING_CHANGED).not.toBe(VERSION_ONE_PROJECT_MAY_HAVE_CHANGED);
   });
 
   it("closes a refusal that left the repository as it was by saying so", () => {
@@ -2339,7 +2338,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         kind: "version-one-run-failed",
         failure: { kind: "run-failed", detail: "disk full" },
         unrestored: [],
-        removedByVersionOne: [],
       },
       placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
@@ -2371,7 +2369,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         ],
       },
       unrestored: [],
-      removedByVersionOne: [],
     };
 
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
@@ -2398,7 +2395,6 @@ describe("mapUpgradeFailureToOutcome", () => {
         kind: "write-refused",
         failure: { kind, path: settings.value, detail: "EACCES" },
         unrestored: [],
-        removedByVersionOne: [],
       } satisfies UpgradeFailure;
 
       const upgradeFailureOutcome = mapUpgradeFailureToOutcome({

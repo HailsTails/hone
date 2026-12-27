@@ -331,7 +331,6 @@ describe("createCommandHandler", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       shows: "\nload failure: file-unwritable hone.eslint.mjs EACCES\n",
     },
@@ -360,7 +359,6 @@ describe("createCommandHandler", () => {
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
       shows:
         "resolved from node_modules/@hailstails/hone/node_modules/eslint/lib/api.js inside the core install node_modules/@hailstails/hone:",

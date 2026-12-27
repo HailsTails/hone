@@ -450,7 +450,6 @@ const createRefusedProof = (file: RepoPath) =>
       kind: "unplaceable-path",
       file,
       unrestored: [],
-      removedByVersionOne: [],
     },
   });
 
@@ -813,7 +812,6 @@ describe("runUpgrade", () => {
             ],
           },
           unrestored: [],
-          removedByVersionOne: [],
         },
       },
     });
@@ -893,7 +891,6 @@ describe("runUpgrade", () => {
           kind: "unplaceable-path",
           file: packageJson.value,
           unrestored: [],
-          removedByVersionOne: [],
         },
       });
       const command = commandOver({ git });
@@ -916,7 +913,6 @@ describe("runUpgrade", () => {
             kind: "unplaceable-path",
             file: "package.json",
             unrestored: [],
-            removedByVersionOne: [],
           },
         },
       });
@@ -932,7 +928,6 @@ describe("runUpgrade", () => {
         kind: "oracle-failed",
         failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         unrestored: [],
-        removedByVersionOne: [],
       },
     } as const;
 
@@ -1000,9 +995,13 @@ describe("runUpgrade", () => {
     it("undoes each kind of write through the ports the upgrade was given", async () => {
       const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
       assert(areAbsolutePaths(located));
-      const written = { folder: "/repo/hone-records", file: "/repo/hone.config.json" };
+      const written = {
+        folder: "/repo/hone-records",
+        file: "/repo/hone.config.json",
+        config: "/repo/eslint.config.mjs",
+      };
       assert(areAbsolutePaths(written));
-      const { folder, file } = written;
+      const { folder, file, config } = written;
       assert(areRepoPaths(UPGRADE_PATHS));
       const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
@@ -1025,7 +1024,7 @@ describe("runUpgrade", () => {
 
       const undo = proofRequest.effects.undo({
         writes: [
-          { kind: "file-replaced", path: file, original: "old" },
+          { kind: "file-replaced", path: config, original: "old" },
           { kind: "file-created", path: file },
           { kind: "directory-created", path: folder },
         ],
@@ -1033,7 +1032,7 @@ describe("runUpgrade", () => {
 
       expect(undo).toEqual([]);
       expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
-        [[{ path: file, text: "old" }]],
+        [[{ path: config, text: "old" }]],
         [[{ path: file }]],
         [[{ path: folder }]],
       ]);
@@ -1083,7 +1082,6 @@ describe("runUpgrade", () => {
             kind: "unplaceable-path",
             file: vendor.value,
             unrestored: [],
-            removedByVersionOne: [],
           },
         }),
       }),
@@ -1095,16 +1093,20 @@ describe("runUpgrade", () => {
     expect(handed).toEqual(projectionFile.value);
   });
 
-  it("records what version 1's own project writes through the ports the upgrade was given, for the proof to put back", async () => {
+  it("records what version 1's own project writes and removes through the ports the upgrade was given, for the proof to put back", async () => {
     const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
     assert(areAbsolutePaths(located));
     assert(areRepoPaths(UPGRADE_PATHS));
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
-    const projection = createAbsoluteRoot("/repo/disciplines.eslint.mjs");
-    assert(projection.outcome === "ok");
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
+    const files = {
+      projection: "/repo/disciplines.eslint.mjs",
+      orphan: "/repo/old/disciplines.eslint.mjs",
+    } as const;
+    assert(areAbsolutePaths(files));
+    const done = { outcome: "ok", value: undefined } as const;
+    const remove = vi.fn<UpgradePorts["fileRemoval"]["remove"]>().mockReturnValue(done);
+    const write = vi.fn<FileTextPort["write"]>().mockReturnValue(done);
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "slice" });
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
       .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
@@ -1115,12 +1117,12 @@ describe("runUpgrade", () => {
         paths: UPGRADE_PATHS,
         command: {
           ...command,
-          fileText: { read: vi.fn(), exists: () => "absent", write },
+          fileText: { read, exists: () => "absent", write },
           selectionRepositoryOf: () => ({
             read: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
           }),
         },
-        ports: { ...PORTS, versionOneProjectionOf },
+        ports: { ...PORTS, fileRemoval: { remove }, versionOneProjectionOf },
         proofOf,
       }),
     );
@@ -1131,18 +1133,25 @@ describe("runUpgrade", () => {
     assert.isDefined(proofRequestCall);
     const [proofRequest] = proofRequestCall;
 
-    platform.fileText.write({ path: projection.value, text: "projected" });
+    platform.fileText.write({ path: files.projection, text: "projected" });
+    platform.fileRemoval.remove({ path: files.orphan });
     const reading = await proofRequest.versionOneProjectionsOf();
 
     expect(reading).toEqual({
-      written: [{ kind: "file-created", path: projection.value }],
+      written: [
+        { kind: "file-created", path: files.projection },
+        { kind: "file-removed", path: files.orphan, original: "slice" },
+      ],
       removed: [],
       outcome: {
         outcome: "failed",
         error: { kind: "project-failed", failure: SETTINGS_UNREADABLE },
       },
     });
-    expect(write.mock.calls).toEqual([[{ path: projection.value, text: "projected" }]]);
+    expect([write.mock.calls, remove.mock.calls]).toEqual([
+      [[{ path: files.projection, text: "projected" }]],
+      [[{ path: files.orphan }]],
+    ]);
   });
 
   it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
@@ -1788,7 +1797,7 @@ describe("runUpgrade", () => {
 
     const beforeInput = createUpgradeBeforeInput({
       ...input,
-      projectionFileText: command.fileText,
+      projectionFiles: { fileText: command.fileText, fileRemoval: PORTS.fileRemoval },
       prepared: {
         check: {
           ...command,
@@ -1831,7 +1840,7 @@ describe("runUpgrade", () => {
 
     const beforeInput = createUpgradeBeforeInput({
       ...input,
-      projectionFileText: command.fileText,
+      projectionFiles: { fileText: command.fileText, fileRemoval: PORTS.fileRemoval },
       prepared: {
         check: {
           ...command,
@@ -1873,7 +1882,7 @@ describe("runUpgrade", () => {
 
     const beforeInput = createUpgradeBeforeInput({
       ...input,
-      projectionFileText: command.fileText,
+      projectionFiles: { fileText: command.fileText, fileRemoval: PORTS.fileRemoval },
       prepared: {
         check: {
           ...command,
@@ -2132,7 +2141,6 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           kind: "plan-refused",
           refusal: { kind: "team-names-missing", missing },
           unrestored: [],
-          removedByVersionOne: [],
         },
       },
     });
@@ -2191,7 +2199,6 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           kind: "plan-refused",
           refusal: { kind: "team-names-missing", missing },
           unrestored: [],
-          removedByVersionOne: [],
         },
       },
     });
