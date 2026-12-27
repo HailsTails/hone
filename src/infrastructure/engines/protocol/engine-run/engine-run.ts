@@ -42,7 +42,7 @@ const NAMED_RUNNER_MODULE = z.object({ namedChecksRunner: namedChecksRunnerModul
 type ParsedNamedRunner = z.output<typeof namedChecksRunnerModuleSchema>;
 
 type NamedEngineCall = {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly runner: ParsedNamedRunner;
   readonly request: NamedEngineRunRequest | NamedEslintRunRequest;
 };
@@ -67,11 +67,11 @@ const filesInScope = (scope: ParsedNamedRunner["fileScope"], request: NamedEngin
 
 const mapCallToRunnerRequest = (call: NamedEngineCall): NamedEngineRunRequest => ({
   ...call.request,
-  bindings: call.request.bindings.filter(({ engine }) => engine === call.mechanism),
+  bindings: call.request.bindings.filter(({ engine }) => engine === call.engine),
 });
 
 export type ReportingEngine = {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly fileScope: RunnerFileScope;
   readonly projectedKinds: NamedEngineRun["coverableKinds"];
 };
@@ -88,7 +88,7 @@ export const mapReportToEngineRun = (request: {
     report,
   });
   if (checked.outcome === "failed") {
-    return createRunnerFailed({ mechanism: engine.mechanism, failures: [checked.error] });
+    return createRunnerFailed({ engine: engine.engine, failures: [checked.error] });
   }
   const { withoutTypes: _withoutTypes, inapplicable: _inapplicable, ...found } = report;
   const { inapplicable, ...bound } = checked.value;
@@ -96,7 +96,7 @@ export const mapReportToEngineRun = (request: {
     outcome: "ok",
     value: {
       ...decodeUnscopedChecksReport({ ...found, ...bound }),
-      mechanism: engine.mechanism,
+      engine: engine.engine,
       coverableKinds: engine.projectedKinds,
       coverage: { kind: "scoped", candidateFiles: files, inapplicable },
       comparedOutputs: [],
@@ -107,14 +107,14 @@ export const mapReportToEngineRun = (request: {
 const runNamedEngine = async (call: NamedEngineCall): Promise<NamedOutcome<NamedEngineRun>> => {
   const requested = mapCallToRunnerRequest(call);
   const report = await runRunnerCall({
-    mechanism: call.mechanism,
+    engine: call.engine,
     call: () => call.runner.run(requested),
     schema: namedChecksRunResultSchema,
   });
   if (report.outcome === "failed") return report;
   return mapReportToEngineRun({
     engine: {
-      mechanism: call.mechanism,
+      engine: call.engine,
       fileScope: call.runner.fileScope,
       projectedKinds: call.runner.projectedKinds,
     },
@@ -127,18 +127,18 @@ const projectNamedEngine = async (
   call: NamedEngineCall,
 ): Promise<NamedOutcome<readonly ProjectionEntry[]>> =>
   runRunnerCall({
-    mechanism: call.mechanism,
+    engine: call.engine,
     call: () => call.runner.project(mapCallToRunnerRequest(call)),
     schema: checksProjectResultSchema,
   });
 
 const bindRunner = (location: NamedEngineLocation, runner: ParsedNamedRunner) => {
-  const { mechanism } = location;
+  const { engine } = location;
   const createCall = (request: NamedEngineRunRequest): NamedEngineCall => ({
-    mechanism,
+    engine,
     runner,
     request:
-      location.mechanism === "eslint"
+      location.engine === "eslint"
         ? { ...request, projectionKind: location.projectionKind }
         : request,
   });
@@ -146,7 +146,7 @@ const bindRunner = (location: NamedEngineLocation, runner: ParsedNamedRunner) =>
     run: (request: NamedEngineRunRequest): Promise<NamedOutcome<NamedEngineRun>> =>
       runNamedEngine(
         createCall(
-          mechanism === "walker"
+          engine === "walker"
             ? { ...request, trackedPaths: filesInScope(runner.fileScope, request) }
             : request,
         ),
@@ -159,8 +159,8 @@ export const createNamedEnginePort = (ports: RunnerModulePorts): NamedEnginePort
   const load = createRunnerLoader(ports);
   return {
     load: async (location) => {
-      const { mechanism, installRoot, moduleExtension, modules, path } = location;
-      const runner = await load({ mechanism, installRoot, moduleExtension, modules, path });
+      const { engine, installRoot, moduleExtension, modules, path } = location;
+      const runner = await load({ engine, installRoot, moduleExtension, modules, path });
       if (runner.outcome === "failed") return runner;
       return { outcome: "ok", value: bindRunner(location, runner.value) };
     },

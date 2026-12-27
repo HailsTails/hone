@@ -20,15 +20,15 @@ export const INSTALL_ENGINES_SEGMENTS: readonly string[] = [
 
 export const RUNNER_FOLDER = "runner";
 
-const mapEngineToRunnerFolders = (request: { readonly mechanism: EngineId }): readonly string[] => [
+const mapEngineToRunnerFolders = (request: { readonly engine: EngineId }): readonly string[] => [
   ...INSTALL_ENGINES_SEGMENTS,
-  request.mechanism,
+  request.engine,
   RUNNER_FOLDER,
 ];
 
 export const createRunnerFolderSegments = (request: {
   readonly installRoot: string;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
 }): readonly string[] => [request.installRoot, ...mapEngineToRunnerFolders(request)];
 
 export const createSharedPluginFolderSegments = (request: {
@@ -43,9 +43,7 @@ export const createSharedPluginFolderSegments = (request: {
 export const FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY: Readonly<Record<InstallEntry, number>> = {
   api: 1,
   command: 1,
-  runner: Math.max(
-    ...ENGINE_IDS.map((mechanism) => mapEngineToRunnerFolders({ mechanism }).length),
-  ),
+  runner: Math.max(...ENGINE_IDS.map((engine) => mapEngineToRunnerFolders({ engine }).length)),
 };
 
 export type InstallForm = "package" | "source";
@@ -54,9 +52,9 @@ export const installFormOf = (request: {
   readonly moduleExtension: ModuleExtension;
 }): InstallForm => (request.moduleExtension === BUILT_MODULE_EXTENSION ? "package" : "source");
 
-export const runnerModuleSegmentsOf = (request: {
+export const createRunnerModuleSegments = (request: {
   readonly installRoot: string;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly moduleExtension: ModuleExtension;
 }): readonly string[] => [
   ...createRunnerFolderSegments(request),

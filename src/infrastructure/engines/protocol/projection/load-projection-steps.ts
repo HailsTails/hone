@@ -82,7 +82,7 @@ const loadSteps = async (request: {
   const { modules, installRoot, moduleExtension, path, fileText, fileRemoval } = request.options;
   const loaded = await loadRunnerModule({
     ...request.ports,
-    location: { modules, installRoot, moduleExtension, path, mechanism: "eslint" },
+    location: { modules, installRoot, moduleExtension, path, engine: "eslint" },
     schema: stepsModuleSchema,
   });
   if (loaded.outcome === "failed") {

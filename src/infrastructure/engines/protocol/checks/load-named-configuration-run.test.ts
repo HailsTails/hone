@@ -16,7 +16,7 @@ const INSTALL_ROOT = "/install";
 const REPO_ROOT = "/repo";
 
 const LOCATION = {
-  mechanism: "eslint",
+  engine: "eslint",
   moduleExtension: ".ts",
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -151,7 +151,7 @@ describe("createNamedConfigurationRunLoader", () => {
           slices: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
-          mechanism: "eslint",
+          engine: "eslint",
           coverableKinds: ["inline-disable"],
           coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
           comparedOutputs: [],
@@ -161,7 +161,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
   });
 
-  it("gives the runner's failure as the failure of the located mechanism", async () => {
+  it("gives the runner's failure as the failure of the located engine", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -195,7 +195,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
     const load = createNamedConfigurationRunLoader({
       runnerModuleOf,
-      location: { ...LOCATION, installRoot: installRoot.value, mechanism: "oxlint" },
+      location: { ...LOCATION, installRoot: installRoot.value, engine: "oxlint" },
     });
 
     const loaded = await load();
@@ -359,7 +359,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
   });
 
-  it("gives a runner module that cannot be loaded as an invalid runner of the located mechanism", async () => {
+  it("gives a runner module that cannot be loaded as an invalid runner of the located engine", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
@@ -372,7 +372,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
     const load = createNamedConfigurationRunLoader({
       runnerModuleOf,
-      location: { ...LOCATION, installRoot: installRoot.value, mechanism: "oxlint" },
+      location: { ...LOCATION, installRoot: installRoot.value, engine: "oxlint" },
     });
 
     const loaded = await load();

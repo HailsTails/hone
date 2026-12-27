@@ -117,7 +117,7 @@ describe("an engines stage measured in a child process", () => {
       outcome: "ok",
       value: [
         {
-          mechanism: "eslint",
+          engine: "eslint",
           coverableKinds: ["config-override", "inline-disable"],
           hits: [
             {

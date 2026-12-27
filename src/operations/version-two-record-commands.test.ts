@@ -168,7 +168,7 @@ const CONTENT = createRuleContent({
 });
 
 const createOutOfDateRun = (projectionFile: RepoPath): NamedEngineRun => ({
-  mechanism: "eslint",
+  engine: "eslint",
   hits: [],
   nativeExceptions: [],
   coverableKinds: [],
@@ -389,7 +389,7 @@ const createFileWideLandingReads = (movedBasket: RepoPath): BaseReads => ({
 });
 
 const createCastInMovedBasketRun = (movedBasket: RepoPath): NamedEngineRun => ({
-  mechanism: "walker",
+  engine: "walker",
   hits: [
     {
       ...createMovedCast(movedBasket),

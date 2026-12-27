@@ -58,7 +58,7 @@ const lintLandingSchema = z.union([
   z.object({ outcome: z.literal("failed"), error: z.literal("unattributed") }),
 ]);
 
-type ReadersLocation = Omit<RunnerLocation, "mechanism">;
+type ReadersLocation = Omit<RunnerLocation, "engine">;
 
 const loadWalkerReader = async (request: {
   readonly location: RunnerLocation;
@@ -72,7 +72,7 @@ const loadWalkerReader = async (request: {
   });
   if (loaded.outcome === "failed") return loaded;
   const reader = await runRunnerCall({
-    mechanism: location.mechanism,
+    engine: location.engine,
     call: () => loaded.value.loadLandingDirectives({ bindings: request.bindings }),
     schema: walkerLoadSchema,
   });
@@ -110,6 +110,6 @@ const loadEslintReader = async (
 
 export const createLandingReaders = (location: ReadersLocation): LandingReaders => ({
   loadWalker: ({ bindings }) =>
-    loadWalkerReader({ location: { ...location, mechanism: "walker" }, bindings }),
-  loadEslint: () => loadEslintReader({ ...location, mechanism: "eslint" }),
+    loadWalkerReader({ location: { ...location, engine: "walker" }, bindings }),
+  loadEslint: () => loadEslintReader({ ...location, engine: "eslint" }),
 });

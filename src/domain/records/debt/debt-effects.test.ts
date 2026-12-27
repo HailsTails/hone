@@ -222,7 +222,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const unprojected = {
       folder,
       selectionFolder: srcFolder.value,
-      mechanism: "walker",
+      engine: "walker",
     } satisfies UnprojectedDebtSite;
 
     const debtOutcomes = debtOutcomesOf({

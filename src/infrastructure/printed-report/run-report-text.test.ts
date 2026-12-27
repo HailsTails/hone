@@ -369,7 +369,7 @@ const PROJECTION_FILE = "hone.eslint.mjs";
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  mechanism: AUDIT,
+  engine: AUDIT,
   anchor: { line: 14, column: 0 },
   snippet: "clock.now()",
 } satisfies Omit<CheckFinding, "file">;
@@ -377,7 +377,7 @@ const CLOCK_FINDING = {
 const CAST_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
-  mechanism: ESLINT,
+  engine: ESLINT,
   anchor: { line: 4, column: 9 },
   snippet: "body as Event",
 } satisfies Omit<CheckFinding, "file">;
@@ -412,14 +412,14 @@ const HELD_DISABLE = {
   text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
   reach: "one-check",
   extent: "lines",
-  mechanism: ESLINT,
+  engine: ESLINT,
 } satisfies Omit<Extract<AttributedCheckException, { readonly kind: "inline-disable" }>, "file">;
 
 const UNRECORDED_IGNORE = {
   ruleSet: "hone",
   kind: "ignore",
   check: "claimed-type#cast-expressions",
-  mechanism: ESLINT,
+  engine: ESLINT,
 } satisfies Omit<Extract<AttributedCheckException, { readonly kind: "ignore" }>, "file">;
 
 const MISNAMED_RULE_ID = {

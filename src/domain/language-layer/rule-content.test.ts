@@ -1065,7 +1065,7 @@ describe("createCheckEngines", () => {
     const team = engines.checkOnEngine({
       ruleSet: acme,
       check: "loop-keyword#loops",
-      mechanism: "walker",
+      engine: "walker",
     });
 
     expect(team).toEqual({ outcome: "ok", value: acmeLoops });
@@ -1082,14 +1082,14 @@ describe("createCheckEngines", () => {
     const unheld = engines.checkOnEngine({
       ruleSet: acme,
       check: "loop-keyword#missing",
-      mechanism: "walker",
+      engine: "walker",
     });
 
     expect(unheld).toEqual({
       outcome: "failed",
       error: {
         kind: "observed-check-unheld",
-        observed: { ruleSet: acme, check: "loop-keyword#missing", mechanism: "walker" },
+        observed: { ruleSet: acme, check: "loop-keyword#missing", engine: "walker" },
       },
     });
   });
@@ -1105,24 +1105,24 @@ describe("createCheckEngines", () => {
     const unbound = engines.checkOnEngine({
       ruleSet: TOOL_RULE_SET,
       check: "loop-keyword#loops",
-      mechanism: "eslint",
+      engine: "eslint",
     });
 
     expect(unbound).toEqual({
       outcome: "failed",
       error: {
         kind: "engine-unbound",
-        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "eslint" },
+        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "eslint" },
       },
     });
   });
 
-  it("names only the address and mechanism of a miss, whatever else the observation carries", () => {
+  it("names only the address and engine of a miss, whatever else the observation carries", () => {
     const engines = createCheckEngines({ catalogues: [{ checks: [HONE_LOOPS] }] });
     const finding = {
       ruleSet: TOOL_RULE_SET,
       check: "loop-keyword#missing",
-      mechanism: "walker",
+      engine: "walker",
       file: "src/a.ts",
       anchor: { line: 3, column: 0 },
       snippet: "for (const each of items) {",
@@ -1134,7 +1134,7 @@ describe("createCheckEngines", () => {
       outcome: "failed",
       error: {
         kind: "observed-check-unheld",
-        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#missing", mechanism: "walker" },
+        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#missing", engine: "walker" },
       },
     });
   });
@@ -1166,7 +1166,7 @@ describe("createCheckEngines", () => {
     const team = engines.checkOnEngine({
       ruleSet: acme,
       check: "loop-keyword#loops",
-      mechanism: "walker",
+      engine: "walker",
     });
 
     expect(team).toEqual({ outcome: "ok", value: held });

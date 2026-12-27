@@ -102,7 +102,7 @@ const UNUSED_PATH: Pick<PathPort, "join"> = { join: vi.fn<PathPort["join"]>() };
 const MODULES: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
 const AUDIT_RUN: NamedEngineRun = {
-  mechanism: AUDIT,
+  engine: AUDIT,
   hits: [],
   nativeExceptions: [],
   coverableKinds: [],
@@ -115,7 +115,7 @@ const AUDIT_RUN: NamedEngineRun = {
   misnamedRuleIds: [],
 };
 
-const ESLINT_RUN: NamedEngineRun = { ...AUDIT_RUN, mechanism: ESLINT };
+const ESLINT_RUN: NamedEngineRun = { ...AUDIT_RUN, engine: ESLINT };
 
 const createEngineStub = () => {
   const load = vi.fn<NamedEnginePort["load"]>();
@@ -181,7 +181,7 @@ const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
 };
 
 describe("runNamedEngines", () => {
-  it("runs each mechanism the selection binds once, loading its engine once", async () => {
+  it("runs each engine the selection binds once, loading its engine once", async () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const install = createAbsoluteRoot(INSTALL);
@@ -233,13 +233,13 @@ describe("runNamedEngines", () => {
     expect({ run, loaded: load.mock.calls }).toEqual({
       run: { outcome: "ok", value: [AUDIT_RUN, ESLINT_RUN] },
       loaded: [
-        [{ ...location, mechanism: AUDIT }],
-        [{ ...location, mechanism: ESLINT, projectionKind: "mjs" }],
+        [{ ...location, engine: AUDIT }],
+        [{ ...location, engine: ESLINT, projectionKind: "mjs" }],
       ],
     });
   });
 
-  it("loads a mechanism's engine from the install", async () => {
+  it("loads an engine from the install", async () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const install = createAbsoluteRoot(INSTALL);
@@ -266,7 +266,7 @@ describe("runNamedEngines", () => {
     );
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
-      mechanism: ESLINT,
+      engine: ESLINT,
       projectionKind: "mjs",
       installRoot: install.value,
       moduleExtension: ".ts",
@@ -275,7 +275,7 @@ describe("runNamedEngines", () => {
     });
   });
 
-  it("loads a walker mechanism's engine from the install, with no projection kind", async () => {
+  it("loads a walker engine from the install, with no projection kind", async () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const install = createAbsoluteRoot(INSTALL);
@@ -302,7 +302,7 @@ describe("runNamedEngines", () => {
     );
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
-      mechanism: AUDIT,
+      engine: AUDIT,
       installRoot: install.value,
       moduleExtension: ".ts",
       modules: MODULES,
@@ -462,7 +462,7 @@ describe("runNamedEngines", () => {
     ]);
   });
 
-  it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
+  it("fails as an invalid runner, naming the engine whose runner cannot be loaded", async () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
@@ -540,7 +540,7 @@ describe("runNamedEngines", () => {
     });
   });
 
-  it("runs nothing when the selection binds no mechanism", async () => {
+  it("runs nothing when the selection binds no engine", async () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
@@ -626,7 +626,7 @@ describe("projectNamedEngines", () => {
     });
   });
 
-  it("writes nothing when the selection binds no mechanism", async () => {
+  it("writes nothing when the selection binds no engine", async () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
@@ -647,7 +647,7 @@ describe("projectNamedEngines", () => {
     expect({ projected, loaded }).toEqual({ projected: { outcome: "ok", value: [] }, loaded: [] });
   });
 
-  it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
+  it("fails as an invalid runner, naming the engine whose runner cannot be loaded", async () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);

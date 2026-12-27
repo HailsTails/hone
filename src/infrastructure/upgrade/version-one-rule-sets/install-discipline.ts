@@ -113,7 +113,7 @@ const readClauseDefinition = (
         value: {
           kind: "mechanical",
           id: named.clause.clause,
-          mechanisms: running.value.map((piece) => piece.mechanism),
+          mechanisms: running.value.map((piece) => piece.engine),
           anchor: named.anchor,
           exceptions: "allowed",
           cases: cases.value,

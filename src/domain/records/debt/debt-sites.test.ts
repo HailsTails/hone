@@ -293,7 +293,7 @@ const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  mechanism: AUDIT,
+  engine: AUDIT,
   anchor: { line: 14, column: 0 },
   snippet: "chargedAt",
 } satisfies Omit<CheckFinding, "file">;
@@ -301,7 +301,7 @@ const CLOCK_FINDING = {
 const CAST_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
-  mechanism: ESLINT,
+  engine: ESLINT,
   anchor: { line: 4, column: 9 },
   snippet: "body as Event",
 } satisfies Omit<CheckFinding, "file">;
@@ -309,19 +309,19 @@ const CAST_FINDING = {
 const UNCATALOGUED_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "unknown-symptom#nowhere",
-  mechanism: AUDIT,
+  engine: AUDIT,
   anchor: { line: 1, column: 0 },
   snippet: "x",
 } satisfies Omit<CheckFinding, "file">;
 
 const WALKER_RUN = {
-  mechanism: AUDIT,
+  engine: AUDIT,
   nativeExceptions: [],
   coverableKinds: [],
   unprojectedFolders: [],
 };
 
-const ESLINT_RUN = { ...WALKER_RUN, mechanism: ESLINT };
+const ESLINT_RUN = { ...WALKER_RUN, engine: ESLINT };
 
 describe("inSiteOrder", () => {
   it("orders sites by file in code-unit order, so an upper-case path sorts before a lower-case one", () => {
@@ -401,7 +401,7 @@ describe("the findings no debt can be written for", () => {
         {
           ...CLOCK_FINDING,
           file: orderFile.value,
-          mechanism: ESLINT,
+          engine: ESLINT,
           check: "date-used-directly#clock-sources",
         },
       ],
@@ -540,7 +540,7 @@ describe("the debt a run's unanswered findings call for", () => {
       runs: [
         WALKER_RUN,
         {
-          mechanism: CAST_FINDING.mechanism,
+          engine: CAST_FINDING.engine,
           nativeExceptions: [],
           coverableKinds: [],
           unprojectedFolders: [unprojected],
@@ -556,7 +556,7 @@ describe("the debt a run's unanswered findings call for", () => {
         file: webhookFile.value,
         origin: "finding",
         findings: 1,
-        unprojected: { ...unprojected, mechanism: CAST_FINDING.mechanism },
+        unprojected: { ...unprojected, engine: CAST_FINDING.engine },
       },
       {
         ruleSet: TOOL_RULE_SET,

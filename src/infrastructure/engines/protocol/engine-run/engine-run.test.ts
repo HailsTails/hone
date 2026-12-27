@@ -33,7 +33,7 @@ const namedRunner = () => ({
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
 const LOCATION = {
-  mechanism: "walker",
+  engine: "walker",
   moduleExtension: ".ts",
   path: POSIX_PATH,
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
@@ -259,7 +259,7 @@ describe("createNamedEnginePort", () => {
       outcome: "ok",
       value: {
         ...MEASURED_REPORT,
-        mechanism: "walker",
+        engine: "walker",
         coverableKinds: [],
         coverage: {
           kind: "scoped",
@@ -277,7 +277,7 @@ describe("createNamedEnginePort", () => {
     expect(run).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
   });
 
-  it("honors the runner's TypeScript scope even when the mechanism is walker", async () => {
+  it("honors the runner's TypeScript scope even when the engine is walker", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL);
@@ -372,7 +372,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
       installRoot: roots.installRoot,
-      mechanism: "eslint",
+      engine: "eslint",
       projectionKind: "mjs",
     });
     assert(engine.outcome === "ok");
@@ -719,7 +719,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
       installRoot: installRoot.value,
-      mechanism: "eslint",
+      engine: "eslint",
       projectionKind: "ts",
     });
     assert(engine.outcome === "ok");
@@ -730,7 +730,7 @@ describe("createNamedEnginePort", () => {
       outcome: "ok",
       value: {
         ...observed,
-        mechanism: "eslint",
+        engine: "eslint",
         coverableKinds: [],
         coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] },
         comparedOutputs: [],
@@ -768,7 +768,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
       ...LOCATION,
       installRoot: installRoot.value,
-      mechanism: "eslint",
+      engine: "eslint",
       projectionKind: "ts",
     });
     assert(engine.outcome === "ok");
@@ -779,7 +779,7 @@ describe("createNamedEnginePort", () => {
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       ...LOCATION,
       installRoot: installRoot.value,
-      mechanism: "eslint",
+      engine: "eslint",
     });
     expect(project).toHaveBeenCalledExactlyOnceWith({
       ...runRequest,
@@ -864,7 +864,7 @@ describe("mapReportToEngineRun", () => {
     };
 
     const run = mapReportToEngineRun({
-      engine: { mechanism: "eslint", fileScope: "typescript", projectedKinds: ["inline-disable"] },
+      engine: { engine: "eslint", fileScope: "typescript", projectedKinds: ["inline-disable"] },
       requested,
       report: {
         hits: [],
@@ -890,7 +890,7 @@ describe("mapReportToEngineRun", () => {
         slices: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
-        mechanism: "eslint",
+        engine: "eslint",
         coverableKinds: ["inline-disable"],
         coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
         comparedOutputs: [],
@@ -915,7 +915,7 @@ describe("mapReportToEngineRun", () => {
     } as const;
 
     const run = mapReportToEngineRun({
-      engine: { mechanism: "walker", fileScope: "typescript", projectedKinds: [] },
+      engine: { engine: "walker", fileScope: "typescript", projectedKinds: [] },
       requested: {
         repoRoot,
         installRoot,

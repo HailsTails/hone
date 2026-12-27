@@ -137,7 +137,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
     loadNamedConfigurationRun: createNamedConfigurationRunLoader({
       runnerModuleOf: runnerModuleAt,
       location: {
-        mechanism: "eslint",
+        engine: "eslint",
         installRoot: located.installRoot,
         moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
         modules: ports.modules,
@@ -181,7 +181,7 @@ const createUpgradeImportsRewriter = (request: Placed) =>
     loadSites: createImportSpecifierSitesLoader({
       runnerModuleOf: runnerModuleAt,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules: request.ports.modules,
         path: request.ports.path,
         installRoot: request.located.installRoot,

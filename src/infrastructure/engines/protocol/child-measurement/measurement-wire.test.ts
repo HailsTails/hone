@@ -74,7 +74,7 @@ describe("runEnginesMeasurement", () => {
     assert(declarations.outcome === "ok");
     const check = "claimed-type#non-null-assertions";
     const measuredRun: NamedEngineRun = {
-      mechanism: "eslint",
+      engine: "eslint",
       coverableKinds: ["inline-disable"],
       projection: "current",
       ...NOTHING_FOUND,
@@ -118,7 +118,7 @@ describe("runEnginesMeasurement", () => {
       replied: [
         [
           {
-            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
+            text: '{"outcome":"measured","runs":[{"engine":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
           },
         ],
       ],
@@ -266,14 +266,14 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
+        '{"outcome":"measured","runs":[{"engine":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
     });
 
     expect(runs).toEqual({
       outcome: "ok",
       value: [
         {
-          mechanism: "eslint",
+          engine: "eslint",
           coverableKinds: ["config-override", "inline-disable"],
           slices: [],
           unprojectedFolders: [],
@@ -305,7 +305,7 @@ describe("decodeMeasuredRuns", () => {
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
     const eslintRun: NamedEngineRun = {
-      mechanism: "eslint",
+      engine: "eslint",
       coverableKinds: ["inline-disable"],
       projection: "current-with-file",
       projectionFile: projectionFile.value,
@@ -315,7 +315,7 @@ describe("decodeMeasuredRuns", () => {
       measured: [],
     };
     const walkerRun: NamedEngineRun = {
-      mechanism: "walker",
+      engine: "walker",
       coverableKinds: [],
       projection: "none",
       ...NOTHING_FOUND,
@@ -341,7 +341,7 @@ describe("decodeMeasuredRuns", () => {
     expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
+          text: '{"outcome":"measured","runs":[{"engine":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"engine":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
         },
       ],
     ]);
@@ -352,14 +352,14 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"engine":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"engine":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toEqual({
       outcome: "ok",
       value: [
         {
-          mechanism: "eslint",
+          engine: "eslint",
           coverableKinds: ["inline-disable"],
           projection: "current-with-file",
           projectionFile: "hone.eslint.mjs",
@@ -373,7 +373,7 @@ describe("decodeMeasuredRuns", () => {
           measured: [],
         },
         {
-          mechanism: "walker",
+          engine: "walker",
           coverableKinds: [],
           projection: "none",
           coverage: { kind: "scope-unavailable" },
@@ -396,7 +396,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"oxlint","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[],"withoutTypes":[{"reason":"options-off","check":"condition#one-way","ruleSet":{"name":"acme"},"tsconfig":"web/tsconfig.json","options":["strictNullChecks"],"files":3}]},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"engine":"oxlint","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[],"withoutTypes":[{"reason":"options-off","check":"condition#one-way","ruleSet":{"name":"acme"},"tsconfig":"web/tsconfig.json","options":["strictNullChecks"],"files":3}]},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toHaveProperty("value.0.withoutTypes", [
@@ -433,7 +433,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":{"kind":"parser-text","parser":"eslint","text":"eslint.config.mjs threw"}}},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"engine":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":{"kind":"parser-text","parser":"eslint","text":"eslint.config.mjs threw"}}},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toEqual({

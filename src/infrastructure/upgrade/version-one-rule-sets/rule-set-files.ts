@@ -10,7 +10,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
-import { runnerModuleSegmentsOf } from "../../node/modules/install-layout.ts";
+import { createRunnerModuleSegments } from "../../node/modules/install-layout.ts";
 import { readHeldDiscipline } from "./held-discipline.ts";
 import { readInstallChecks } from "./install-checks.ts";
 import { readLocatedPieceFile } from "./located-piece-file.ts";
@@ -89,7 +89,7 @@ export const createRuleSetFiles = (options: {
   runner: ({ installRoot, mechanism, moduleExtension }) =>
     options.fileText.exists({
       path: options.path.join({
-        segments: runnerModuleSegmentsOf({ installRoot, mechanism, moduleExtension }),
+        segments: createRunnerModuleSegments({ installRoot, engine: mechanism, moduleExtension }),
       }),
     }),
 });

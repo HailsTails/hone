@@ -224,7 +224,7 @@ export const namedChecksRunReportSchema = namedReport
 type ReportObservations<Hit, Exception, Measurement, Unread> = Omit<
   NamedEngineRun,
   | keyof NamedEngineProjection
-  | "mechanism"
+  | "engine"
   | "coverableKinds"
   | "coverage"
   | "comparedOutputs"

@@ -81,7 +81,7 @@ const createEslintRun = (paths: {
   readonly projectionFile: RepoPath;
   readonly source: RepoPath;
 }): NamedEngineRun => ({
-  mechanism: "eslint",
+  engine: "eslint",
   coverableKinds: ["config-override", "inline-disable"],
   projection: "current-with-file",
   projectionFile: paths.projectionFile,

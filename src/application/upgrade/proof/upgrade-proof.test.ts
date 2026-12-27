@@ -283,7 +283,7 @@ const createNamedLoopFinding = (request: { readonly file: RepoPath }): CheckFind
   file: request.file,
   anchor: { line: 3, column: 1 },
   snippet: "the loop line",
-  mechanism: AUDIT,
+  engine: AUDIT,
   check: "loop-keyword#loops",
 });
 

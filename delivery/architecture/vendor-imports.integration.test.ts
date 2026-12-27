@@ -13,7 +13,7 @@ import { readRepositoryImports } from "./source-imports.ts";
 import { VENDOR_BOUNDARIES } from "./vendor-boundaries.ts";
 
 describe("what this repository's source files import", () => {
-  it("is read from the known files of the first vendor boundaries, and no mechanism sits outside a runner or piece folder", async () => {
+  it("is read from the known files of the first vendor boundaries, and no engine sits outside a runner or piece folder", async () => {
     const path = createDefaultPathPort({});
     const repoRoot = absolutePathSchema.parse(
       path.join({ segments: [import.meta.dirname, "..", ".."] }),
@@ -29,7 +29,7 @@ describe("what this repository's source files import", () => {
         files: expect.arrayContaining(["src/application/run/version-two-run.ts"]),
       },
       {
-        boundary: "outside mechanisms",
+        boundary: "outside engines",
         files: expect.arrayContaining([
           "src/application/run/version-two-run.ts",
           "delivery/install-proof/install-proof.ts",
@@ -42,7 +42,7 @@ describe("what this repository's source files import", () => {
           "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.ts",
         ],
       },
-      { boundary: "unlisted mechanisms", files: [] },
+      { boundary: "unlisted engines", files: [] },
       {
         boundary: "runners",
         files: expect.arrayContaining([

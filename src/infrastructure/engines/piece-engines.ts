@@ -47,7 +47,7 @@ const bindingsByAddress = (bindings: readonly Binding[]): EngineBindings => {
   return byAddress;
 };
 
-const namedBindingOf = (request: {
+const readNamedBinding = (request: {
   readonly source: PieceSource;
   readonly engine: Engine;
   readonly check: AddressedCheck;
@@ -57,7 +57,7 @@ const namedBindingOf = (request: {
   if (names === undefined) {
     return { outcome: "ok", value: [] };
   }
-  const piece = readNamedPiece({ ...request.source, ...names, mechanism: request.engine.name });
+  const piece = readNamedPiece({ ...request.source, ...names, engine: request.engine.name });
   if (piece.outcome === "ok") {
     return { outcome: "ok", value: [{ address, engine: request.engine }] };
   }
@@ -73,7 +73,7 @@ const readEngineBindings = (
 ): Result<EngineBindings, CatalogueReadFailure> => {
   const bound = allBound(
     ENGINE_REGISTRY.flatMap((engine) =>
-      checks.map((check) => namedBindingOf({ source, engine, check })),
+      checks.map((check) => readNamedBinding({ source, engine, check })),
     ),
   );
   return bound.outcome === "failed"

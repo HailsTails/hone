@@ -177,7 +177,7 @@ it("counts findings by qualified check in first appearance order", () => {
   const finding: CheckFinding = {
     check: "claimed-type#cast-expressions",
     ruleSet: TOOL_RULE_SET,
-    mechanism: "eslint",
+    engine: "eslint",
     file: aFile.value,
     anchor: { line: 1, column: 0 },
     snippet: "record as Person",

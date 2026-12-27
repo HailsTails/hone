@@ -125,7 +125,7 @@ export const readCheckUnderTest = (
 
 export const runCheckConformance = async (
   request: ExamplesRequest &
-    Omit<RunnerLocation, "mechanism" | "path"> & {
+    Omit<RunnerLocation, "engine" | "path"> & {
       readonly path: Pick<PathPort, "join" | "resolve">;
       readonly enginePort: NamedConformancePort;
     },
@@ -133,8 +133,8 @@ export const runCheckConformance = async (
   const read = readExamples(request);
   if (read.outcome === "failed") return read;
 
-  const mechanism = request.engine;
-  const runner = await request.enginePort.load({ ...request, mechanism });
+  const engine = request.engine;
+  const runner = await request.enginePort.load({ ...request, engine });
   if (runner.outcome === "failed") {
     return {
       outcome: "failed",
@@ -150,7 +150,7 @@ export const runCheckConformance = async (
             binding: createCheckBinding({
               check: request.check,
               ruleSet,
-              engine: mechanism,
+              engine: engine,
               piece,
               edition,
             }),
@@ -164,7 +164,7 @@ export const runCheckConformance = async (
     ? conformed
     : {
         outcome: "failed",
-        error: { kind: "runner-refused", engine: mechanism, failures: conformed.error },
+        error: { kind: "runner-refused", engine: engine, failures: conformed.error },
       };
 };
 

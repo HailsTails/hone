@@ -30,7 +30,7 @@ describe("createNamedPieceFolderSegments", () => {
     const piece = {
       ruleSetRoot: "/install",
       installRoot: "/install",
-      mechanism: "walker" as const,
+      engine: "walker" as const,
       symptom: ambientRandomness.value,
       check: directCall.value,
     };
@@ -56,7 +56,7 @@ describe("createNamedPieceFolderSegments", () => {
     const piece = {
       ruleSetRoot: "/team",
       installRoot: "/install",
-      mechanism: "walker" as const,
+      engine: "walker" as const,
       symptom: scratchFile.value,
       check: scratchFiles.value,
     };

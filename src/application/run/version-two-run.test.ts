@@ -457,7 +457,7 @@ const STAGE_CHECKS: readonly EngineCheck[] = [
 ];
 
 const RUN: NamedEngineRun = {
-  mechanism: ESLINT,
+  engine: ESLINT,
   hits: [],
   nativeExceptions: [],
   coverableKinds: [],
@@ -664,7 +664,7 @@ describe("runVersionTwo", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const hit: BoundCheckHit = { ...HIT, file: source.value };
-    const finding = { ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
+    const finding = { ...hit, engine: ESLINT, ruleSet: TOOL_RULE_SET };
     const settings = createSettings({ edition: firstEdition.value });
     const stages = createStubStages({
       baseCommit: baseCommit.value,
@@ -788,7 +788,7 @@ describe("runVersionTwo", () => {
     const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
     assert(debtFile.outcome === "ok");
     const hit: BoundCheckHit = { ...HIT, file: source.value };
-    const finding = { ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
+    const finding = { ...hit, engine: ESLINT, ruleSet: TOOL_RULE_SET };
     const debt = createClaimedTypeDebt({ debtFile: debtFile.value, sourceFile: source.value });
     const engines = vi
       .fn<VersionTwoStages["engines"]>()

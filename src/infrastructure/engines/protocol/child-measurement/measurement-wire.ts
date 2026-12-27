@@ -57,7 +57,7 @@ export const isCheckedTreeSchemaEqual: Equal<
 > = true;
 
 const engineReplySchema = z.strictObject({
-  mechanism: engineIdSchema,
+  engine: engineIdSchema,
   coverableKinds: z.array(nativeExceptionKindSchema).readonly(),
   report: boundChecksRunReportSchema,
   comparedOutputs: z.array(repoPathSchema).readonly(),
@@ -81,15 +81,9 @@ export const createMeasurementInput = (request: { readonly tree: CheckedTree }):
 const mapRunToEngineReply = (request: {
   readonly run: NamedEngineRun;
 }): z.input<typeof engineReplySchema> => {
-  const {
-    mechanism,
-    coverableKinds,
-    comparedOutputs,
-    coverage: _coverage,
-    ...report
-  } = request.run;
+  const { engine, coverableKinds, comparedOutputs, coverage: _coverage, ...report } = request.run;
   return {
-    mechanism,
+    engine,
     coverableKinds,
     report:
       report.projection === "current-with-file" ? { ...report, projection: "current" } : report,
@@ -201,9 +195,9 @@ const mapReplyToRuns = (reply: MeasurementReply): MeasuredRuns =>
     ? { outcome: "failed", error: reply.failure }
     : {
         outcome: "ok",
-        value: reply.runs.map(({ mechanism, coverableKinds, report, comparedOutputs }) => ({
+        value: reply.runs.map(({ engine, coverableKinds, report, comparedOutputs }) => ({
           ...decodeUnscopedChecksReport(report),
-          mechanism,
+          engine,
           coverableKinds,
           coverage: { kind: "scope-unavailable" },
           comparedOutputs,

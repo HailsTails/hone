@@ -287,7 +287,7 @@ const fileOfNative = (request: {
   }
 };
 
-export const nativeSitesOf = <Held extends Check>(request: {
+export const mapExceptionToNativeSites = <Held extends Check>(request: {
   readonly exception: BoundCheckException;
   readonly run: NamedGovernedRun;
   readonly engines: Pick<CheckEngines<Held>, "checkOnEngine">;
@@ -297,7 +297,7 @@ export const nativeSitesOf = <Held extends Check>(request: {
   }
   const resolved = request.engines.checkOnEngine({
     ...request.exception,
-    mechanism: request.run.mechanism,
+    engine: request.run.engine,
   });
   if (resolved.outcome === "failed") return [];
   const check = resolved.value;
@@ -309,12 +309,12 @@ export const nativeSitesOf = <Held extends Check>(request: {
   }));
 };
 
-const attributed = (request: {
+const createAttributedException = (request: {
   readonly exception: BoundCheckException;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
 }): AttributedCheckException => ({
   ...request.exception,
-  mechanism: request.mechanism,
+  engine: request.engine,
 });
 
 type NativeHolding = {
@@ -322,7 +322,7 @@ type NativeHolding = {
   readonly holders: readonly PlacedRecord[];
 };
 
-const nativeHoldings = (
+const mapRunsToNativeHoldings = (
   request: Catalogued & {
     readonly runs: readonly NamedGovernedRun[];
     readonly byPlace: RecordsByPlace;
@@ -330,10 +330,10 @@ const nativeHoldings = (
 ): readonly NativeHolding[] =>
   request.runs.flatMap((run) =>
     run.nativeExceptions.map((exception) => ({
-      exception: attributed({ exception, mechanism: run.mechanism }),
+      exception: createAttributedException({ exception, engine: run.engine }),
       holders: mapSitesToHolders({
         byPlace: request.byPlace,
-        sites: nativeSitesOf({ exception, run, engines: request.engines }),
+        sites: mapExceptionToNativeSites({ exception, run, engines: request.engines }),
         content: request.content,
       }).holders,
     })),
@@ -587,7 +587,7 @@ const createCredit = (
   },
 ): Credit => {
   const held = findingHoldings(request);
-  const natives = nativeHoldings(request);
+  const natives = mapRunsToNativeHoldings(request);
   const answers = held.map((holding) => ({
     holding,
     by: mapHoldersToAnswerers({ holders: holding.holders }),

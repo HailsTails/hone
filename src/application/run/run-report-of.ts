@@ -287,12 +287,12 @@ const createComparisonCoverage = (request: {
   readonly selected: readonly ComparedCheck[];
 }): DebtComparisonEvidence["coverage"] => {
   const outputs = new Set(request.runs.flatMap(({ comparedOutputs }) => comparedOutputs));
-  const scoped = request.runs.flatMap(({ mechanism, coverage }) =>
-    coverage.kind === "scoped" ? [{ mechanism, ...coverage }] : [],
+  const scoped = request.runs.flatMap(({ engine, coverage }) =>
+    coverage.kind === "scoped" ? [{ engine, ...coverage }] : [],
   );
   const candidates = new Map(
-    scoped.map(({ mechanism, candidateFiles }) => [
-      mechanism,
+    scoped.map(({ engine, candidateFiles }) => [
+      engine,
       excludeProjectionOutputs({ files: candidateFiles, outputs }),
     ]),
   );
@@ -357,8 +357,8 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
     forfeitures: createCheckForfeitures({ selected: selection.selected, touched: request.touched }),
     "projection-problems": engineProblemsOf({ runs }),
   };
-  const findings = runs.flatMap(({ hits, mechanism }) =>
-    hits.map((hit): CheckFinding => ({ ...hit, mechanism })),
+  const findings = runs.flatMap(({ hits, engine }) =>
+    hits.map((hit): CheckFinding => ({ ...hit, engine })),
   );
   const measurements = createRunMeasurements({ ...request, selected });
   const unmeasured = [

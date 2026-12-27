@@ -17,13 +17,13 @@ const TEAM_PIECE_FOLDER = "tools/acme/engines/walker/scratch-file/scratch-files"
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 describe("pieceFilesOf", () => {
-  it("lists a non-test TypeScript file in an install piece folder with its rule set, mechanism and discipline", () => {
+  it("lists a non-test TypeScript file in an install piece folder with its rule set, engine and discipline", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = {
       file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
       ruleSetRoot: INSTALL_ROOT,
-      mechanism: "walker",
+      engine: "walker",
       discipline: classDiscipline.value,
     };
 
@@ -53,7 +53,7 @@ describe("pieceFilesOf", () => {
         {
           file: "tools/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
           ruleSetRoot: "tools/acme",
-          mechanism: "walker",
+          engine: "walker",
           symptom: "scratch-file",
           check: "scratch-files",
         },
@@ -139,7 +139,7 @@ describe("pieceFilesOf", () => {
       folder: "cd-14",
     },
   ])(
-    "refuses the folder $folder under the audit mechanism, which is no discipline id",
+    "refuses the folder $folder under the audit engine, which is no discipline id",
     ({ file, folder }) => {
       const files = pieceFilesOf({
         trackedPaths: [file],
@@ -154,7 +154,7 @@ describe("pieceFilesOf", () => {
     },
   );
 
-  it("refuses a piece folder under an unknown mechanism", () => {
+  it("refuses a piece folder under an unknown engine", () => {
     const file = "packages/hone/src/infrastructure/engines/biome/CD-14/class-syntax.ts";
 
     const files = pieceFilesOf({
@@ -165,7 +165,7 @@ describe("pieceFilesOf", () => {
 
     expect(files).toEqual({
       outcome: "failed",
-      error: { kind: "unknown-mechanism", file, mechanism: "biome" },
+      error: { kind: "unknown-engine", file, engine: "biome" },
     });
   });
 });
@@ -178,7 +178,7 @@ describe("mapImportsToPieceRefusals", () => {
       text: "./nested/helper.ts",
     },
     {
-      name: "a relative import of the piece's own mechanism runner",
+      name: "a relative import of the piece's own engine runner",
       form: { form: "import-from", binding: "type-only" },
       text: "../runner/walker-piece.ts",
     },
@@ -218,7 +218,7 @@ describe("mapImportsToPieceRefusals", () => {
       piece: {
         file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
         ruleSetRoot: INSTALL_ROOT,
-        mechanism: "walker",
+        engine: "walker",
         discipline: classDiscipline.value,
       },
       imports: [
@@ -232,13 +232,13 @@ describe("mapImportsToPieceRefusals", () => {
 
   it.each([
     {
-      name: "a relative import of another mechanism's piece for the same discipline",
+      name: "a relative import of another engine's piece for the same discipline",
       form: { form: "import-from", binding: "value" },
       text: "../../eslint/CD-14/cd14.ts",
       reason: "outside-piece-reach",
     },
     {
-      name: "a type import of another discipline's piece in the same mechanism",
+      name: "a type import of another discipline's piece in the same engine",
       form: { form: "import-from", binding: "type-only" },
       text: "../CD-15/no-for-of.ts",
       reason: "outside-piece-reach",
@@ -250,7 +250,7 @@ describe("mapImportsToPieceRefusals", () => {
       reason: "outside-piece-reach",
     },
     {
-      name: "a re-export of another mechanism's runner",
+      name: "a re-export of another engine's runner",
       form: { form: "export-from", binding: "value" },
       text: "../../eslint/runner/eslint-instance.ts",
       reason: "outside-piece-reach",
@@ -331,7 +331,7 @@ describe("mapImportsToPieceRefusals", () => {
       piece: {
         file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
         ruleSetRoot: INSTALL_ROOT,
-        mechanism: "walker",
+        engine: "walker",
         discipline: classDiscipline.value,
       },
       imports: [
@@ -353,7 +353,7 @@ describe("mapImportsToPieceRefusals", () => {
       piece: {
         file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
         ruleSetRoot: INSTALL_ROOT,
-        mechanism: "walker",
+        engine: "walker",
         discipline: classDiscipline.value,
       },
       imports: [
@@ -379,7 +379,7 @@ describe("mapImportsToPieceRefusals", () => {
       piece: {
         file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
         ruleSetRoot: INSTALL_ROOT,
-        mechanism: "walker",
+        engine: "walker",
         discipline: classDiscipline.value,
       },
       imports: [
@@ -407,7 +407,7 @@ describe("mapImportsToPieceRefusals", () => {
       piece: {
         file: `${TEAM_PIECE_FOLDER}/scratch-files.ts`,
         ruleSetRoot: TEAM_ROOT,
-        mechanism: "walker",
+        engine: "walker",
         symptom: scratchFile.value,
         check: scratchFiles.value,
       },
@@ -481,19 +481,19 @@ describe("mapImportsToPieceFindings", () => {
           {
             file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
             ruleSetRoot: "../..",
-            mechanism: "walker",
+            engine: "walker",
             discipline: "CD-14",
           },
           {
             file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
             ruleSetRoot: "../..",
-            mechanism: "walker",
+            engine: "walker",
             discipline: "CD-14",
           },
           {
             file: "../../tests/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
             ruleSetRoot: "../../tests/probe-rule-set",
-            mechanism: "walker",
+            engine: "walker",
             discipline: "PD-1",
           },
         ],

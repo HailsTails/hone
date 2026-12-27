@@ -20,7 +20,7 @@ import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
-import { runnerModuleSegmentsOf } from "../node/modules/install-layout.ts";
+import { createRunnerModuleSegments } from "../node/modules/install-layout.ts";
 import { mapRuleSetToRoot } from "./rule-set-root.ts";
 
 type SourcesOptions = {
@@ -106,24 +106,24 @@ export const createCheckPieceSource =
   ): CheckPieceSource =>
   (request) => {
     const runnerPath = options.path.join({
-      segments: runnerModuleSegmentsOf({
+      segments: createRunnerModuleSegments({
         installRoot: options.installRoot,
-        mechanism: request.mechanism,
+        engine: request.engine,
         moduleExtension: options.moduleExtension,
       }),
     });
     if (options.fileText.exists({ path: runnerPath }) === "absent") {
-      return { outcome: "failed", error: { kind: "engine-missing", engine: request.mechanism } };
+      return { outcome: "failed", error: { kind: "engine-missing", engine: request.engine } };
     }
     const piece = readNamedPiece({
       ...options,
       ...request.names,
       ruleSetRoot: request.ruleSetRoot,
-      mechanism: request.mechanism,
+      engine: request.engine,
     });
     if (piece.outcome === "failed") return piece;
     return {
       outcome: "ok",
-      value: mapNamedPieceToCheckPiece({ mechanism: request.mechanism, piece: piece.value }),
+      value: mapNamedPieceToCheckPiece({ engine: request.engine, piece: piece.value }),
     };
   };

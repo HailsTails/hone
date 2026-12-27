@@ -56,7 +56,7 @@ const ESLINT_BINDING = {
   checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 const EMPTY_RUN: NamedEngineRun = {
-  mechanism: "walker",
+  engine: "walker",
   coverableKinds: [],
   projection: "none",
   coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
@@ -391,12 +391,12 @@ describe("runNamedEngines", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...row, edition: firstEdition.value };
-    const mechanism = binding.engine;
+    const engine = binding.engine;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
       error: {
         kind: "engine-failed",
-        engine: mechanism,
+        engine: engine,
         failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "stopped" } }],
       },
     });
@@ -415,7 +415,7 @@ describe("runNamedEngines", () => {
     });
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
-      mechanism,
+      engine,
       installRoot: install,
       moduleExtension: ".ts",
       path: TYPESCRIPT_RUN_INPUTS.path,
@@ -664,7 +664,7 @@ describe("runProjectedEngines", () => {
     assert(unapplied.outcome === "ok");
     const eslintReport: NamedEngineRun = {
       ...EMPTY_RUN,
-      mechanism: "eslint",
+      engine: "eslint",
       projection: "current",
     };
     const firstEdition = createEdition("1");
@@ -746,7 +746,7 @@ describe("runProjectedEngines", () => {
     });
 
     expect(runEngine).toHaveBeenCalledExactlyOnceWith({
-      mechanism: "eslint",
+      name: "eslint",
       engine: loaded,
       run: {
         repoRoot: repo,
@@ -906,7 +906,7 @@ describe("runLoadedEngine", () => {
       readChangedFiles: READ_CHANGED_FILES,
     });
 
-    const measured = await runLoadedEngine({ mechanism: "walker", engine, run });
+    const measured = await runLoadedEngine({ name: "walker", engine, run });
 
     expect(measured).toEqual({ outcome: "ok", value: { report: EMPTY_RUN, unappliedSlices: [] } });
   });

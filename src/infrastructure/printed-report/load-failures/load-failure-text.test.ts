@@ -220,7 +220,7 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe('load failure: unsupported-version /repo/disciplines.json "1"\n');
   });
 
-  it("prints runner-failed with its mechanism and the runner failure's kind and fields", () => {
+  it("prints runner-failed with its engine and the runner failure's kind and fields", () => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
 

@@ -13,7 +13,7 @@ import { mapPairToGeneratedScope } from "../../settings/generated.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 
 export type RunMeasurement = {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly selected: readonly CheckAddressText[];
   readonly generatedReaders: readonly CheckAddressText[];
   readonly measured: readonly CheckMeasurement[];
@@ -43,7 +43,7 @@ export type Measurement =
 type FilesByCheck = ReadonlyMap<CheckAddressText, ReadonlySet<string>>;
 
 type IndexedRun = {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly selected: ReadonlySet<CheckAddressText>;
   readonly generatedReaders: ReadonlySet<CheckAddressText>;
   readonly measured: FilesByCheck;
@@ -69,7 +69,7 @@ const mapPairsToFilesByCheck = (pairs: readonly CheckMeasurement[]): FilesByChec
   );
 
 const createIndexedRun = (request: { readonly run: RunMeasurement }): IndexedRun => ({
-  mechanism: request.run.mechanism,
+  engine: request.run.engine,
   selected: new Set(request.run.selected),
   generatedReaders: new Set(request.run.generatedReaders),
   measured: mapPairsToFilesByCheck(request.run.measured),
@@ -104,7 +104,7 @@ export const mapPlaceToMeasurement = (request: {
       measurements.engines.checkOnEngine({
         ruleSet: check.symptom.ruleSet,
         check: named,
-        mechanism: run.mechanism,
+        engine: run.engine,
       }).outcome === "ok",
   );
   if (exclusionOf({ path: file, excluded: measurements.excluded }) === "excluded") {

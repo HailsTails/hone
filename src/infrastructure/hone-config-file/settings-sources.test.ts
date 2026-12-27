@@ -113,7 +113,7 @@ describe("createCheckPieceSource", () => {
     const piece = source({
       names,
       ruleSetRoot: ruleSetRoot.value,
-      mechanism: "walker",
+      engine: "walker",
     });
 
     expect(piece).toEqual({
@@ -152,7 +152,7 @@ describe("createCheckPieceSource", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     });
 
-    const piece = source({ names, ruleSetRoot, mechanism: "oxlint" });
+    const piece = source({ names, ruleSetRoot, engine: "oxlint" });
 
     expect(piece).toEqual({
       outcome: "ok",
@@ -192,7 +192,7 @@ describe("createCheckPieceSource", () => {
     const piece = source({
       names,
       ruleSetRoot: ruleSetRoot.value,
-      mechanism: "walker",
+      engine: "walker",
     });
 
     expect(piece).toEqual({

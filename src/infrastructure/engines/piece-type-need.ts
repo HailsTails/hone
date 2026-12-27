@@ -4,12 +4,12 @@ import type { TypeNeed } from "../../domain/runner/type-need.ts";
 import { mapRuleToTypeNeed } from "./oxlint/runner/rule-type-need.ts";
 
 export const mapPieceToTypeNeed = (request: {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly settings: PieceSettings;
 }): TypeNeed => {
   const { rule, pluginNamespace, types } = request.settings;
-  if (request.mechanism === "walker") return types === "read" ? "needs-types" : "needs-no-types";
-  return request.mechanism === "oxlint" && pluginNamespace === undefined && typeof rule === "string"
+  if (request.engine === "walker") return types === "read" ? "needs-types" : "needs-no-types";
+  return request.engine === "oxlint" && pluginNamespace === undefined && typeof rule === "string"
     ? mapRuleToTypeNeed(rule)
     : "needs-no-types";
 };

@@ -27,7 +27,7 @@ export type CheckOfRuleId<Checked> =
 
 export const CHECKS_PLUGIN_NAMESPACE = TOOL_IDENTITY.ownRuleSet;
 
-export const ESLINT_MECHANISM: Extract<EngineId, "eslint"> = "eslint";
+export const ESLINT_ENGINE: Extract<EngineId, "eslint"> = "eslint";
 
 const RULE_ID_PREFIX = `${CHECKS_PLUGIN_NAMESPACE}/`;
 
@@ -37,7 +37,7 @@ export const checkRuleIdOf = (request: { readonly check: AddressedCheck }): stri
 export const mapCheckToEslintRun = (request: {
   readonly check: Pick<PluginCheck, "engines">;
 }): "eslint" | "elsewhere" =>
-  mapCheckToEngineBinding({ check: request.check, engine: ESLINT_MECHANISM }) === "bound"
+  mapCheckToEngineBinding({ check: request.check, engine: ESLINT_ENGINE }) === "bound"
     ? "eslint"
     : "elsewhere";
 

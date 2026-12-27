@@ -272,7 +272,7 @@ const RECORDS_FOLDER = "hone-records";
 const createClockFinding = (request: { readonly orderFile: RepoPath }): CheckFinding => ({
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  mechanism: AUDIT,
+  engine: AUDIT,
   file: request.orderFile,
   anchor: { line: 14, column: 0 },
   snippet: "chargedAt",
@@ -521,7 +521,7 @@ const RECORD_FILES = { orderFile: ORDER_FILE, debtFile: DEBT_FILE, recordsFolder
 
 describe("hone record-debt over a run's unanswered findings", () => {
   const walkerRun: NamedGovernedRun = {
-    mechanism: AUDIT,
+    engine: AUDIT,
     nativeExceptions: [],
     coverableKinds: [],
     unprojectedFolders: [],
@@ -537,7 +537,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       debtCounts: [],
       debtFindingCounts: createFindingCounts({ findings: [input.finding] }),
     },
-    runs: [walkerRun, { ...walkerRun, mechanism: ESLINT }],
+    runs: [walkerRun, { ...walkerRun, engine: ESLINT }],
     records: [],
     touched: NOTHING_CHANGED,
     totals: [],
@@ -601,7 +601,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const disable: AttributedCheckException = {
       ruleSet: TOOL_RULE_SET,
       kind: "inline-disable",
-      mechanism: AUDIT,
+      engine: AUDIT,
       check: "date-used-directly#clock-sources",
       file: orderFile,
       line: 20,
@@ -1246,7 +1246,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         ...request,
         runs: [
           {
-            mechanism: clockFinding.mechanism,
+            engine: clockFinding.engine,
             nativeExceptions: [],
             coverableKinds: [],
             unprojectedFolders: [unprojected],
@@ -1264,7 +1264,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
             address: clockFinding.check,
             file: ORDER_FILE,
             effect: "nested-configuration",
-            mechanism: clockFinding.mechanism,
+            engine: clockFinding.engine,
             ...unprojected,
           },
         ],
@@ -1473,7 +1473,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       const touchedFinding: CheckFinding = {
         ruleSet: TOOL_RULE_SET,
         check: "claimed-type#cast-expressions",
-        mechanism: ESLINT,
+        engine: ESLINT,
         file: changes.touchedFile,
         anchor: { line: 4, column: 9 },
         snippet: "body as Event",

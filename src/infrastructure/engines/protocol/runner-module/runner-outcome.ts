@@ -19,19 +19,19 @@ import { readDocumentFields } from "../../../content-files/document-fields.ts";
 export type RunnerFailed = Extract<NamedEngineFailure, { readonly kind: "engine-failed" }>;
 
 export const createRunnerInvalid = (request: {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly fault: RunnerModuleFault;
 }): Result<never, RunnerInvalid> => ({
   outcome: "failed",
-  error: { kind: "engine-invalid", engine: request.mechanism, fault: request.fault },
+  error: { kind: "engine-invalid", engine: request.engine, fault: request.fault },
 });
 
 export const createRunnerFailed = (request: {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly failures: RunnerFailures;
 }): Result<never, RunnerFailed> => ({
   outcome: "failed",
-  error: { kind: "engine-failed", engine: request.mechanism, failures: request.failures },
+  error: { kind: "engine-failed", engine: request.engine, failures: request.failures },
 });
 
 export const loadRunnerModule = async <Module>(request: {
@@ -39,25 +39,25 @@ export const loadRunnerModule = async <Module>(request: {
   readonly location: RunnerLocation;
   readonly schema: z.ZodType<Module>;
 }): Promise<Result<Module, RunnerInvalid | RunnerFailed>> => {
-  const { mechanism } = request.location;
+  const { engine } = request.location;
   const loaded = await request.runnerModuleOf(request.location);
   if (loaded.outcome === "failed") {
     return loaded.error.kind === "engine-failed"
       ? { outcome: "failed", error: loaded.error }
-      : createRunnerInvalid({ mechanism, fault: loaded.error });
+      : createRunnerInvalid({ engine, fault: loaded.error });
   }
   const read = readDocumentFields({ schema: request.schema, document: loaded.value });
   return read.outcome === "ok"
     ? read
-    : createRunnerInvalid({ mechanism, fault: { kind: "module-refused", fields: read.error } });
+    : createRunnerInvalid({ engine, fault: { kind: "module-refused", fields: read.error } });
 };
 
 export const runRunnerCall = async <Value>(request: {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly call: () => unknown;
   readonly schema: z.ZodType<Result<Value, RunnerFailures>>;
 }): Promise<Result<Value, RunnerFailed>> => {
-  const { mechanism } = request;
+  const { engine } = request;
   const returned = await Promise.resolve()
     .then(() => request.call())
     .catch((thrown: unknown) => ({
@@ -69,9 +69,9 @@ export const runRunnerCall = async <Value>(request: {
     const failure = createInvalidOutputFailure({
       fault: { kind: "output-refused", fields: read.error },
     });
-    return createRunnerFailed({ mechanism, failures: [failure.error] });
+    return createRunnerFailed({ engine, failures: [failure.error] });
   }
   return read.value.outcome === "failed"
-    ? createRunnerFailed({ mechanism, failures: read.value.error })
+    ? createRunnerFailed({ engine, failures: read.value.error })
     : read.value;
 };

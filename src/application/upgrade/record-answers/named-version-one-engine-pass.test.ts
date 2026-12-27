@@ -83,7 +83,7 @@ const PROJECTION = {
 
 const WALKER_MEASURED = {
   report: {
-    mechanism: "walker",
+    engine: "walker",
     coverableKinds: [],
     hits: [],
     measured: [],
@@ -123,7 +123,7 @@ const LOOP_BINDING = {
 
 const ESLINT_REPORT: NamedEngineRun = {
   ...WALKER_MEASURED.report,
-  mechanism: "eslint",
+  engine: "eslint",
   projection: "current",
 };
 
@@ -211,7 +211,7 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
   } satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
 
   const walkerLocation = {
-    mechanism: "walker",
+    engine: "walker",
     moduleExtension: ".ts",
     path: input.path,
     modules: input.modules,

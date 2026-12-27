@@ -179,7 +179,7 @@ const createSelectedCheck = (
   if (chosen.choice.state !== "run") {
     return { outcome: "ok", value: [] };
   }
-  const { mechanism, settings, forfeiture } = chosen.choice;
+  const { engine, settings, forfeiture } = chosen.choice;
   const names = mapTextToCheckNames({ text: chosen.address.check });
   if (names === undefined) {
     return {
@@ -192,7 +192,7 @@ const createSelectedCheck = (
     ruleSets: request.file.ruleSets,
   });
   if (ruleSetRoot.outcome === "failed") return ruleSetRoot;
-  const piece = request.readPiece({ names, ruleSetRoot: ruleSetRoot.value, mechanism });
+  const piece = request.readPiece({ names, ruleSetRoot: ruleSetRoot.value, engine });
   if (piece.outcome === "failed") return piece;
   const settled = createSettledCheckSettings({
     given: settings,
@@ -217,7 +217,7 @@ const createSelectedCheck = (
         binding: bindCheck({
           address: chosen.address.check,
           ruleSet: chosen.address.ruleSet,
-          engine: mechanism,
+          engine: engine,
           anchor: piece.value.anchor,
           pieceRoot: piece.value.pieceRoot,
           settings: piece.value.settings,

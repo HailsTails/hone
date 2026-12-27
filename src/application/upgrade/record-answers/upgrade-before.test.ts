@@ -116,7 +116,7 @@ const createPiece = (edition: Edition) =>
 
 const ESLINT_MEASURED = {
   report: {
-    mechanism: "eslint",
+    engine: "eslint",
     coverableKinds: [],
     hits: [],
     measured: [],

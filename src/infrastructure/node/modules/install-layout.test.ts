@@ -7,7 +7,7 @@ import {
   FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY,
   INSTALL_ENGINES_SEGMENTS,
   installFormOf,
-  runnerModuleSegmentsOf,
+  createRunnerModuleSegments,
 } from "./install-layout.ts";
 
 describe("INSTALL_ENGINES_SEGMENTS", () => {
@@ -37,7 +37,7 @@ describe("createSharedPluginFolderSegments", () => {
 
 describe("createRunnerFolderSegments", () => {
   it("locates an engine's own bindings from the install", () => {
-    const runner = { installRoot: "/install", mechanism: "oxlint" as const };
+    const runner = { installRoot: "/install", engine: "oxlint" as const };
 
     const segments = createRunnerFolderSegments(runner);
 
@@ -46,7 +46,7 @@ describe("createRunnerFolderSegments", () => {
 });
 
 describe("FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY", () => {
-  it("counts src/ above a command or public entry and src/infrastructure/engines/<mechanism>/runner/ above a runner entry", () => {
+  it("counts src/ above a command or public entry and src/infrastructure/engines/<engine>/runner/ above a runner entry", () => {
     const folders = FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY;
 
     expect(folders).toEqual({ api: 1, command: 1, runner: 5 });
@@ -55,33 +55,53 @@ describe("FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY", () => {
 
 describe("installFormOf", () => {
   it("is a package for built modules", () => {
-    expect(installFormOf({ moduleExtension: ".js" })).toBe("package");
+    const form = installFormOf({ moduleExtension: ".js" });
+
+    expect(form).toBe("package");
   });
 
   it("is a source checkout for modules run from source", () => {
-    expect(installFormOf({ moduleExtension: ".ts" })).toBe("source");
+    const form = installFormOf({ moduleExtension: ".ts" });
+
+    expect(form).toBe("source");
   });
 });
 
-describe("runnerModuleSegmentsOf", () => {
+describe("createRunnerModuleSegments", () => {
   it("names the built runner module in a built install", () => {
-    expect(
-      runnerModuleSegmentsOf({
-        installRoot: "/install",
-        mechanism: "eslint",
-        moduleExtension: ".js",
-      }),
-    ).toEqual(["/install", "src", "infrastructure", "engines", "eslint", "runner", "runner.js"]);
+    const segments = createRunnerModuleSegments({
+      installRoot: "/install",
+      engine: "eslint",
+      moduleExtension: ".js",
+    });
+
+    expect(segments).toEqual([
+      "/install",
+      "src",
+      "infrastructure",
+      "engines",
+      "eslint",
+      "runner",
+      "runner.js",
+    ]);
   });
 
   it("names the source runner module in a source install", () => {
-    expect(
-      runnerModuleSegmentsOf({
-        installRoot: "/install",
-        mechanism: "walker",
-        moduleExtension: ".ts",
-      }),
-    ).toEqual(["/install", "src", "infrastructure", "engines", "walker", "runner", "runner.ts"]);
+    const segments = createRunnerModuleSegments({
+      installRoot: "/install",
+      engine: "walker",
+      moduleExtension: ".ts",
+    });
+
+    expect(segments).toEqual([
+      "/install",
+      "src",
+      "infrastructure",
+      "engines",
+      "walker",
+      "runner",
+      "runner.ts",
+    ]);
   });
 });
 

@@ -15,7 +15,7 @@ const TEST_FILE = /\.test\.[^/]+$/;
 
 const PLACED_TEST_FILE = /^(?:(?:src|rules|delivery)\/.*)?[^/]*\.test\.[^/]+$/;
 
-const MECHANISM = /^src\/infrastructure\/engines\/(?:walker|eslint\/[^/]+)\//;
+const ENGINE = /^src\/infrastructure\/engines\/(?:walker|eslint\/[^/]+)\//;
 
 const RUNNER = /^src\/infrastructure\/engines\/[^/]+\/runner\//;
 
@@ -75,7 +75,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     leavesOut: [
       TEST_FILE,
       /^src\/(?:walker|eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing)\.ts$/,
-      MECHANISM,
+      ENGINE,
       /^src\/infrastructure\/upgrade\/version-one-rule-sets\/(?:probe|team)-rule-set\//,
     ],
     allowed: [
@@ -88,12 +88,12 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     ],
   },
   {
-    name: "outside mechanisms",
+    name: "outside engines",
     holds: [EVERY_FILE],
     leavesOut: [
       PLACED_TEST_FILE,
       CONSUMER_PROOF,
-      MECHANISM,
+      ENGINE,
       /^vitest\.config\.ts$/,
       INSTALL_PROOF_PORTS,
       BUNDLER_PORT,
@@ -117,7 +117,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     ],
   },
   {
-    name: "unlisted mechanisms",
+    name: "unlisted engines",
     holds: [/^src\/infrastructure\/engines\/(?:walker|eslint)\/[^/]+$/],
     leavesOut: [TEST_FILE, /^src\/infrastructure\/engines\/eslint\/eslint-config-lookup\.ts$/],
     allowed: [],

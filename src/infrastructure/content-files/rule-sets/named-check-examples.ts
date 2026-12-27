@@ -184,7 +184,7 @@ const mapDocumentToCheckExamples = (request: {
     : {
         outcome: "ok",
         value: {
-          piece: mapNamedPieceToCheckPiece({ mechanism: request.engine, piece }),
+          piece: mapNamedPieceToCheckPiece({ engine: request.engine, piece }),
           examples: examples.map(({ check: _check, ...example }) => example),
         },
       };
@@ -192,7 +192,7 @@ const mapDocumentToCheckExamples = (request: {
 
 const readExamples = (request: FilePorts & Lookup): Result<NamedCheckExamples, ExamplesFailure> => {
   const check = mapCheckNamesToAddressText(request.check);
-  const piece = readNamedPiece({ ...request, ...request.check, mechanism: request.engine });
+  const piece = readNamedPiece({ ...request, ...request.check, engine: request.engine });
   if (piece.outcome === "failed") {
     return piece;
   }

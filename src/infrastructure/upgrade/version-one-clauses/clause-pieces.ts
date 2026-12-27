@@ -46,7 +46,7 @@ const readFirstCheckPiece = (
   if (check === undefined) {
     return { outcome: "ok", value: undefined };
   }
-  const held = readCheckPiece({ ...request, ...check });
+  const held = readCheckPiece({ ...request, ...check, engine: request.mechanism });
   return held.outcome === "failed" || held.value !== undefined
     ? held
     : readFirstCheckPiece({ ...request, checks: remaining });
@@ -85,7 +85,7 @@ const refuseUnpointedForm = (
     readonly declarationPath: string;
   },
 ): Result<undefined, CatalogueReadFailure> => {
-  const pointer = readCheckPiece({ ...request, ...request.check, mechanism: "walker" });
+  const pointer = readCheckPiece({ ...request, ...request.check, engine: "walker" });
   if (pointer.outcome === "failed") {
     return pointer;
   }

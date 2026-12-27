@@ -27,7 +27,7 @@ import { pieceTypePackagesSchema } from "./piece-type-packages-schema.ts";
 export type PieceLocation = {
   readonly file: string;
   readonly ruleSetRoot: string;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
 } & ({ readonly discipline: DisciplineId } | CheckNames);
 
 export type PieceImportRefusal =
@@ -56,9 +56,8 @@ export type PieceImportFindings = {
 export type PieceImportFindingsFailure =
   | { readonly kind: "type-packages-missing"; readonly path: string }
   | { readonly kind: "type-packages-malformed"; readonly path: string; readonly detail: string }
-  | { readonly kind: "unknown-mechanism"; readonly file: string; readonly mechanism: string }
-  | { readonly kind: "not-a-discipline"; readonly file: string; readonly folder: string }
   | { readonly kind: "unknown-engine"; readonly file: string; readonly engine: string }
+  | { readonly kind: "not-a-discipline"; readonly file: string; readonly folder: string }
   | { readonly kind: "not-a-named-piece"; readonly file: string; readonly folder: string };
 
 const normalisedOf = (request: { readonly text: string }): string =>
@@ -86,7 +85,7 @@ const pieceSegmentsUnder = (request: {
     : undefined;
 };
 
-const namedLocationOf = (request: {
+const mapSegmentsToNamedLocation = (request: {
   readonly file: string;
   readonly ruleSetRoot: string;
   readonly segments: readonly string[];
@@ -103,7 +102,7 @@ const namedLocationOf = (request: {
     ? {
         file: request.file,
         ruleSetRoot: request.ruleSetRoot,
-        mechanism: engine.data,
+        engine: engine.data,
         symptom,
         check,
       }
@@ -133,15 +132,15 @@ const teamEngineFileRefusal = (request: {
       };
 };
 
-const versionOneLocationOf = (request: {
+const mapSegmentsToVersionOneLocations = (request: {
   readonly file: string;
   readonly ruleSetRoot: string;
   readonly installRoot: string;
   readonly segments: readonly string[];
 }): PieceLocations => {
-  const [mechanismText, discipline, ...rest] = request.segments;
+  const [engineText, discipline, ...rest] = request.segments;
   if (
-    mechanismText === undefined ||
+    engineText === undefined ||
     discipline === undefined ||
     rest.length === 0 ||
     discipline === RUNNER_FOLDER
@@ -150,30 +149,30 @@ const versionOneLocationOf = (request: {
   }
   const engineSchema =
     request.ruleSetRoot === request.installRoot ? engineIdSchema : versionOneEngineIdSchema;
-  const mechanism = engineSchema.safeParse(mechanismText);
+  const engine = engineSchema.safeParse(engineText);
   if (!isDisciplineId(discipline)) {
-    return mechanism.success
+    return engine.success
       ? {
           outcome: "failed",
           error: { kind: "not-a-discipline", file: request.file, folder: discipline },
         }
       : NO_PIECES;
   }
-  return mechanism.success
+  return engine.success
     ? {
         outcome: "ok",
         value: [
           {
             file: request.file,
             ruleSetRoot: request.ruleSetRoot,
-            mechanism: mechanism.data,
+            engine: engine.data,
             discipline,
           },
         ],
       }
     : {
         outcome: "failed",
-        error: { kind: "unknown-mechanism", file: request.file, mechanism: mechanismText },
+        error: { kind: "unknown-engine", file: request.file, engine: engineText },
       };
 };
 
@@ -195,7 +194,7 @@ const pieceLocationOf = (request: {
   const named =
     namedSegments === undefined
       ? undefined
-      : namedLocationOf({ ...request, segments: namedSegments });
+      : mapSegmentsToNamedLocation({ ...request, segments: namedSegments });
   if (named !== undefined) {
     return { outcome: "ok", value: [named] };
   }
@@ -209,7 +208,7 @@ const pieceLocationOf = (request: {
   });
   return versionOneSegments === undefined
     ? NO_PIECES
-    : versionOneLocationOf({ ...request, segments: versionOneSegments });
+    : mapSegmentsToVersionOneLocations({ ...request, segments: versionOneSegments });
 };
 
 export const pieceFilesOf = (request: {
@@ -263,12 +262,15 @@ const findRelativeRefusals = (request: {
   const localReach =
     "symptom" in location
       ? [createNamedPieceFolderSegments(location)]
-      : [createPieceFolderSegments(location), [location.ruleSetRoot, "rules", location.discipline]];
+      : [
+          createPieceFolderSegments({ ...location, mechanism: location.engine }),
+          [location.ruleSetRoot, "rules", location.discipline],
+        ];
   const reach = [
     ...localReach,
     createRunnerFolderSegments({
       installRoot: request.installRoot,
-      mechanism: request.piece.mechanism,
+      engine: request.piece.engine,
     }),
     [request.installRoot, INSTALL_SOURCE_FOLDER, "domain"],
     [request.installRoot, INSTALL_SOURCE_FOLDER, "application", "ports"],
@@ -334,12 +336,12 @@ export const mapImportsToPieceRefusals = (
 ): readonly PieceImportRefusal[] =>
   request.imports.flatMap((written) => mapWrittenImportToRefusals({ ...request, written }));
 
-type TypePackagesByMechanism = Readonly<Record<string, readonly string[]>>;
+type TypePackagesByEngine = Readonly<Record<string, readonly string[]>>;
 
 const readTypePackages = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly typePackageTexts: Readonly<Record<string, string>>;
 }): Result<readonly string[], PieceImportFindingsFailure> => {
   const listPath = request.path.joinRepository({
@@ -368,26 +370,26 @@ const readTypePackages = (request: {
   return { outcome: "ok", value: parsed.data };
 };
 
-const typePackagesByMechanism = (request: {
+const readTypePackagesByEngine = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
   readonly pieces: readonly PieceLocation[];
   readonly typePackageTexts: Readonly<Record<string, string>>;
-}): Result<TypePackagesByMechanism, PieceImportFindingsFailure> =>
-  [...new Set(request.pieces.map((piece) => piece.mechanism))].reduce<
-    Result<TypePackagesByMechanism, PieceImportFindingsFailure>
-  >((collected, mechanism) => withTypePackages({ ...request, collected, mechanism }), {
+}): Result<TypePackagesByEngine, PieceImportFindingsFailure> =>
+  [...new Set(request.pieces.map((piece) => piece.engine))].reduce<
+    Result<TypePackagesByEngine, PieceImportFindingsFailure>
+  >((collected, engine) => readTypePackagesForEngine({ ...request, collected, engine }), {
     outcome: "ok",
     value: {},
   });
 
-const withTypePackages = (request: {
+const readTypePackagesForEngine = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
   readonly typePackageTexts: Readonly<Record<string, string>>;
-  readonly collected: Result<TypePackagesByMechanism, PieceImportFindingsFailure>;
-  readonly mechanism: EngineId;
-}): Result<TypePackagesByMechanism, PieceImportFindingsFailure> => {
+  readonly collected: Result<TypePackagesByEngine, PieceImportFindingsFailure>;
+  readonly engine: EngineId;
+}): Result<TypePackagesByEngine, PieceImportFindingsFailure> => {
   if (request.collected.outcome === "failed") {
     return request.collected;
   }
@@ -397,7 +399,7 @@ const withTypePackages = (request: {
   }
   return {
     outcome: "ok",
-    value: { ...request.collected.value, [request.mechanism]: listed.value },
+    value: { ...request.collected.value, [request.engine]: listed.value },
   };
 };
 
@@ -406,7 +408,7 @@ const mapFileToImportRefusals = (
     readonly path: PathPort;
     readonly installRoot: string;
     readonly pieces: readonly PieceLocation[];
-    readonly packages: TypePackagesByMechanism;
+    readonly packages: TypePackagesByEngine;
   },
 ): readonly FileImportRefusal[] =>
   request.pieces
@@ -415,7 +417,7 @@ const mapFileToImportRefusals = (
       mapImportsToPieceRefusals({
         ...request,
         piece,
-        typePackages: request.packages[piece.mechanism] ?? [],
+        typePackages: request.packages[piece.engine] ?? [],
       }).map((refusal) => ({
         file: request.file,
         ...refusal,
@@ -438,7 +440,7 @@ export const mapImportsToPieceFindings = (request: {
     return located;
   }
   const pieces = located.value;
-  const packages = typePackagesByMechanism({ ...request, pieces });
+  const packages = readTypePackagesByEngine({ ...request, pieces });
   if (packages.outcome === "failed") {
     return packages;
   }

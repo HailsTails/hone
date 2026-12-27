@@ -59,7 +59,7 @@ const unrecordableDetailOf = (request: { readonly because: UnrecordableBecause }
     : UNRECORDABLE_DETAIL[because.kind];
 };
 
-const detailOf = (request: { readonly outcome: DebtOutcome }): string => {
+const mapOutcomeToDetail = (request: { readonly outcome: DebtOutcome }): string => {
   const { outcome } = request;
   switch (outcome.effect) {
     case "recorded":
@@ -69,7 +69,7 @@ const detailOf = (request: { readonly outcome: DebtOutcome }): string => {
     case "left":
       return `under --leave ${outcome.under}; record it as an authorised location with a why chain, or fix it`;
     case "nested-configuration":
-      return `the file loads the ${outcome.mechanism} configuration in ${outcome.folder}, and ${outcome.selectionFolder} holds its own ${SETTINGS_FILE_NAME}. The parent projection cannot apply debt there (${NESTED_CONFIGURATION_ISSUE}). Fix the finding or govern the folder from this repository`;
+      return `the file loads the ${outcome.engine} configuration in ${outcome.folder}, and ${outcome.selectionFolder} holds its own ${SETTINGS_FILE_NAME}. The parent projection cannot apply debt there (${NESTED_CONFIGURATION_ISSUE}). Fix the finding or govern the folder from this repository`;
     case "unrecordable":
       return unrecordableDetailOf({ because: outcome.because });
   }
@@ -81,7 +81,7 @@ const withDetail = (request: { readonly head: string; readonly detail: string })
 export const debtOutcomeLine = (request: { readonly outcome: DebtOutcome }): string =>
   withDetail({
     head: `${siteAddressText({ site: request.outcome })} ${request.outcome.effect} ${request.outcome.file}`,
-    detail: detailOf(request),
+    detail: mapOutcomeToDetail(request),
   });
 
 export const movedRecordLine = (request: { readonly moved: RecordRepointing }): string =>

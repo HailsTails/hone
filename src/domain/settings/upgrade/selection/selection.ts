@@ -2,7 +2,7 @@ import type { AnchorKind } from "../../../finding/anchor.ts";
 import type { AddressedCheck } from "../../../language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../repository/repo-path-types.ts";
-import type { ClauseEditionReading, Edition } from "../../../rule-set/edition-types.ts";
+import type { Edition } from "../../../rule-set/edition-types.ts";
 import type { EngineId } from "../../../rule-set/identifier-types.ts";
 import type { ClauseExceptions } from "../../../rule-set/rule-set-types.ts";
 import type { ClauseAddress } from "../../../rule-set/upgrade/clause-address-types.ts";
@@ -15,7 +15,12 @@ export type SelectedClause = {
   readonly exceptions: ClauseExceptions;
 };
 
-export type { ClauseEditionReading } from "../../../rule-set/edition-types.ts";
+export type ClauseEditionReading = {
+  readonly address: ClauseAddress;
+  readonly mechanism: EngineId;
+  readonly edition: Edition;
+  readonly latest: Edition;
+};
 
 export type Selection = {
   readonly selected: readonly SelectedClause[];

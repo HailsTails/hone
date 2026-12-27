@@ -33,7 +33,7 @@ export type NamedChecksRunReport = ChecksRunProjection & {
   readonly withoutTypes?: readonly FilesWithoutTypes[];
 } & Omit<
     NamedEngineRun,
-    | "mechanism"
+    | "engine"
     | "coverableKinds"
     | "comparedOutputs"
     | "coverage"

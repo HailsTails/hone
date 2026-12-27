@@ -93,7 +93,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       moduleExtension: ".js",
       modules: options.modules,
       path: options.path,
-      mechanism: "eslint",
+      engine: "eslint",
     });
     expect(projectionSteps).toHaveBeenCalledExactlyOnceWith({
       fileText: options.fileText,

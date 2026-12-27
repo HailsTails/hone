@@ -23,7 +23,7 @@ import type { GivenCheckSettings, GivenForfeitureOverride, ListedCheck } from ".
 export type CheckChoice =
   | {
       readonly state: "run";
-      readonly mechanism: EngineId;
+      readonly engine: EngineId;
       readonly settings: GivenCheckSettings | undefined;
       readonly forfeiture?: OverrideForfeiture;
     }
@@ -144,7 +144,7 @@ const mapListedCheckToChoice = (
           engines: engine.error.engines,
         },
       }
-    : { outcome: "ok", value: { state: "run", mechanism: engine.value, settings: undefined } };
+    : { outcome: "ok", value: { state: "run", engine: engine.value, settings: undefined } };
 };
 
 const mapListedCheckToResolvedCheck = (

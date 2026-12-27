@@ -53,14 +53,14 @@ describe("what this repository's pieces import", () => {
           {
             file: "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
             ruleSetRoot: ".",
-            mechanism: "walker",
+            engine: "walker",
             symptom: "authored-class-or-this",
             check: "class-keyword",
           },
           {
             file: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
             ruleSetRoot: "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set",
-            mechanism: "walker",
+            engine: "walker",
             discipline: "PD-1",
           },
         ]),
