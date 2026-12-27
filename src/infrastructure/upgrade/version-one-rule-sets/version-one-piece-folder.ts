@@ -1,4 +1,5 @@
-import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import type { RuleSetPlace } from "../../content-files/rule-sets/piece-folder.ts";
 import { INSTALL_ENGINES_SEGMENTS } from "../../node/modules/install-layout.ts";
 import { versionOneEngineNameOf } from "./version-one-engine-id.ts";

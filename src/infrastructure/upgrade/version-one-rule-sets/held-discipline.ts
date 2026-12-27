@@ -5,7 +5,7 @@ import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import { readInstallDiscipline } from "./install-discipline.ts";
 import { disciplineFilePath, readDisciplineFile } from "./version-one-rule-set-reader.ts";
 

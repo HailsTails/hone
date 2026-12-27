@@ -1,9 +1,7 @@
 import type { OutdatedForm } from "../../../domain/settings/settings-file-failure.ts";
-import {
-  SETTINGS_FILE_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../../../domain/settings/settings-file.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.ts";
+import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../domain/settings/upgrade/version-one-file-names.ts";
 import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { type ListingRepair, mapListingToRepair } from "./listing-repair.ts";

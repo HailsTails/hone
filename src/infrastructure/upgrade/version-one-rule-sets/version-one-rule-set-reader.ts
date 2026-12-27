@@ -11,25 +11,24 @@ import type {
 import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import {
-  type ClauseId,
-  type DisciplineId,
-  type EngineId,
-  VERSION_ONE_ENGINE_IDS,
-} from "../../../domain/rule-set/identifier-types.ts";
+import { type EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
+import type {
+  ClauseId,
+  DisciplineId,
+} from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
+import { VERSION_ONE_ENGINE_IDS } from "../../../domain/rule-set/upgrade/version-one-identifiers.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { declaredEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";
 import {
   anchorKindSchema,
   checkSettingDeclarationsSchema,
   mapSettingDeclarationsToRefusedFields,
-  readClauseCases,
-  readVersionOneJson,
-  SUPPORTED_VERSION,
 } from "../../content-files/rule-sets/rule-set-documents.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
-import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { readClauseCases } from "./clause-cases.ts";
+import { clauseIdSchema, disciplineIdSchema } from "./version-one-identifier-schemas.ts";
+import { readVersionOneJson, SUPPORTED_VERSION } from "./version-one-json.ts";
 import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
 
 const ruleSetMechanismSchema = z

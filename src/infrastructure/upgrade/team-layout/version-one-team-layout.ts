@@ -22,14 +22,11 @@ import { createAbsolutePath } from "../../../domain/repository/create-absolute-p
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import type {
-  DisciplineId,
-  EngineId,
-  RuleSetName,
-} from "../../../domain/rule-set/identifier-types.ts";
+import type { EngineId, RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import { readClauseEntries } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
@@ -38,11 +35,11 @@ import type {
 import { createItemRoot } from "../../content-files/item-folders/item-root.ts";
 import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/read-symptom-catalogue.ts";
-import { disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { readVersionOneAdditions } from "../version-one-clauses/version-one-additions.ts";
 import { versionOneEngineNameOf } from "../version-one-rule-sets/version-one-engine-id.ts";
+import { disciplineIdSchema } from "../version-one-rule-sets/version-one-identifier-schemas.ts";
 import {
   pieceFilePath,
   readPieceFile,

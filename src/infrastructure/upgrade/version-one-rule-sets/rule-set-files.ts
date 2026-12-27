@@ -7,9 +7,10 @@ import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import { createRunnerModuleSegments } from "../../node/modules/install-layout.ts";
 import { readHeldDiscipline } from "./held-discipline.ts";
 import { readInstallChecks } from "./install-checks.ts";

@@ -1,174 +1,29 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import {
-  mapImportsToPieceFindings,
-  mapImportsToPieceRefusals,
-  type PieceLocation,
-  pieceFilesOf,
-} from "./piece-import-rules.ts";
+import { mapImportsToPieceFindings, mapImportsToPieceRefusals } from "./piece-import-rules.ts";
+import { mapFileToNamedPieceLocations, type PieceLocation } from "./piece-location.ts";
 
 const INSTALL_ROOT = "packages/hone";
-const TEAM_ROOT = "tools/acme";
-const TEAM_PIECE_FOLDER = "tools/acme/engines/walker/scratch-file/scratch-files";
+
+const WALKER_PIECE: PieceLocation = {
+  file: "packages/hone/src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
+  ruleSetRoot: INSTALL_ROOT,
+  engine: "walker",
+  ownFolders: [
+    [
+      INSTALL_ROOT,
+      "src",
+      "infrastructure",
+      "engines",
+      "walker",
+      "authored-class-or-this",
+      "class-keyword",
+    ],
+  ],
+};
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
-
-describe("pieceFilesOf", () => {
-  it("lists a non-test TypeScript file in an install piece folder with its rule set, engine and discipline", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = {
-      file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
-      ruleSetRoot: INSTALL_ROOT,
-      engine: "walker",
-      discipline: classDiscipline.value,
-    };
-
-    const files = pieceFilesOf({
-      trackedPaths: [
-        "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
-        "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.test.ts",
-        "packages/hone/src/infrastructure/engines/walker/CD-14/piece.json",
-      ],
-      ruleSetRoots: [INSTALL_ROOT, "packages/hone/tests/probe-rule-set"],
-      installRoot: INSTALL_ROOT,
-    });
-
-    expect(files).toEqual({ outcome: "ok", value: [walkerPiece] });
-  });
-
-  it("lists a team's piece file under its engines folder with its engine, symptom and check", () => {
-    const files = pieceFilesOf({
-      trackedPaths: [`${TEAM_PIECE_FOLDER}/scratch-files.ts`],
-      ruleSetRoots: [INSTALL_ROOT, TEAM_ROOT],
-      installRoot: INSTALL_ROOT,
-    });
-
-    expect(files).toEqual({
-      outcome: "ok",
-      value: [
-        {
-          file: "tools/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
-          ruleSetRoot: "tools/acme",
-          engine: "walker",
-          symptom: "scratch-file",
-          check: "scratch-files",
-        },
-      ],
-    });
-  });
-
-  it("refuses a team's named piece left in the version 1 mechanisms folder, which holds discipline pieces only", () => {
-    const file = "tools/acme/mechanisms/walker/scratch-file/scratch-files/scratch-files.ts";
-
-    const files = pieceFilesOf({
-      trackedPaths: [file],
-      ruleSetRoots: [TEAM_ROOT],
-      installRoot: INSTALL_ROOT,
-    });
-
-    expect(files).toEqual({
-      outcome: "failed",
-      error: { kind: "not-a-discipline", file, folder: "scratch-file" },
-    });
-  });
-
-  it.each([
-    {
-      file: "tools/acme/engines/walker/Scratch_File/scratch-files/scratch-files.ts",
-      folder: "walker/Scratch_File/scratch-files",
-    },
-    {
-      file: "tools/acme/engines/walker/scratch-file/scratch-files.ts",
-      folder: "walker/scratch-file",
-    },
-  ])(
-    "refuses $file under a team's engines folder, which sits in no symptom and check folder",
-    ({ file, folder }) => {
-      const files = pieceFilesOf({
-        trackedPaths: [file],
-        ruleSetRoots: [TEAM_ROOT],
-        installRoot: INSTALL_ROOT,
-      });
-
-      expect(files).toEqual({
-        outcome: "failed",
-        error: { kind: "not-a-named-piece", file, folder },
-      });
-    },
-  );
-
-  it("refuses a file under a team's engines folder for an engine Hone does not have", () => {
-    const file = "tools/acme/engines/biome/scratch-file/scratch-files/scratch-files.ts";
-
-    const files = pieceFilesOf({
-      trackedPaths: [file],
-      ruleSetRoots: [TEAM_ROOT],
-      installRoot: INSTALL_ROOT,
-    });
-
-    expect(files).toEqual({
-      outcome: "failed",
-      error: { kind: "unknown-engine", file, engine: "biome" },
-    });
-  });
-
-  it.each([
-    "packages/hone/src/infrastructure/engines/protocol/checks/checks-runner.ts",
-    "packages/hone/src/infrastructure/engines/walker/runner/runner.ts",
-  ])("does not list %s, which is no piece's file", (file) => {
-    const files = pieceFilesOf({
-      trackedPaths: [file],
-      ruleSetRoots: [INSTALL_ROOT],
-      installRoot: INSTALL_ROOT,
-    });
-
-    expect(files).toEqual({ outcome: "ok", value: [] });
-  });
-
-  it.each([
-    {
-      file: "packages/hone/src/infrastructure/engines/walker/not-a-discipline/class-syntax.ts",
-      folder: "not-a-discipline",
-    },
-    {
-      file: "packages/hone/src/infrastructure/engines/walker/cd-14/class-syntax.ts",
-      folder: "cd-14",
-    },
-  ])(
-    "refuses the folder $folder under the audit engine, which is no discipline id",
-    ({ file, folder }) => {
-      const files = pieceFilesOf({
-        trackedPaths: [file],
-        ruleSetRoots: [INSTALL_ROOT],
-        installRoot: INSTALL_ROOT,
-      });
-
-      expect(files).toEqual({
-        outcome: "failed",
-        error: { kind: "not-a-discipline", file, folder },
-      });
-    },
-  );
-
-  it("refuses a piece folder under an unknown engine", () => {
-    const file = "packages/hone/src/infrastructure/engines/biome/CD-14/class-syntax.ts";
-
-    const files = pieceFilesOf({
-      trackedPaths: [file],
-      ruleSetRoots: [INSTALL_ROOT],
-      installRoot: INSTALL_ROOT,
-    });
-
-    expect(files).toEqual({
-      outcome: "failed",
-      error: { kind: "unknown-engine", file, engine: "biome" },
-    });
-  });
-});
 
 describe("mapImportsToPieceRefusals", () => {
   it.each([
@@ -180,22 +35,17 @@ describe("mapImportsToPieceRefusals", () => {
     {
       name: "a relative import of the piece's own engine runner",
       form: { form: "import-from", binding: "type-only" },
-      text: "../runner/walker-piece.ts",
+      text: "../../runner/walker-piece.ts",
     },
     {
       name: "a relative import of the domain",
       form: { form: "import-from", binding: "type-only" },
-      text: "../../../../../src/domain/values/result.ts",
-    },
-    {
-      name: "a relative import of its own discipline's rule files",
-      form: { form: "import-from", binding: "value" },
-      text: "../../../../../rules/CD-14/discipline.json",
+      text: "../../../../../../src/domain/values/result.ts",
     },
     {
       name: "a relative import of the infrastructure's shared kernel",
       form: { form: "import-from", binding: "value" },
-      text: "../../../kernel/jsonc-parse.ts",
+      text: "../../../../kernel/jsonc-parse.ts",
     },
     {
       name: "a type import of a package its runner lists",
@@ -209,18 +59,10 @@ describe("mapImportsToPieceRefusals", () => {
     },
     { name: "a module mock", form: { form: "module-mock" }, text: "typescript" },
   ] as const)("allows $name", ({ form, text }) => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-
     const refusals = mapImportsToPieceRefusals({
       path,
       installRoot: INSTALL_ROOT,
-      piece: {
-        file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
-        ruleSetRoot: INSTALL_ROOT,
-        engine: "walker",
-        discipline: classDiscipline.value,
-      },
+      piece: WALKER_PIECE,
       imports: [
         { ...form, position: 0, specifier: { site: "literal", text, start: 1, end: 2, line: 1 } },
       ],
@@ -232,33 +74,33 @@ describe("mapImportsToPieceRefusals", () => {
 
   it.each([
     {
-      name: "a relative import of another engine's piece for the same discipline",
+      name: "a relative import of another engine's piece for the same check",
       form: { form: "import-from", binding: "value" },
-      text: "../../eslint/CD-14/cd14.ts",
+      text: "../../../eslint/authored-class-or-this/class-keyword/class-keyword.ts",
       reason: "outside-piece-reach",
     },
     {
-      name: "a type import of another discipline's piece in the same engine",
+      name: "a type import of another symptom's piece in the same engine",
       form: { form: "import-from", binding: "type-only" },
-      text: "../CD-15/no-for-of.ts",
+      text: "../../loop-keyword/loops/no-for-of.ts",
       reason: "outside-piece-reach",
     },
     {
       name: "a type import of the records folder only the upgrade reads",
       form: { form: "import-from", binding: "type-only" },
-      text: "../../../upgrade/discipline-exceptions-folder/clause-address.ts",
+      text: "../../../../upgrade/discipline-exceptions-folder/clause-address.ts",
       reason: "outside-piece-reach",
     },
     {
       name: "a re-export of another engine's runner",
       form: { form: "export-from", binding: "value" },
-      text: "../../eslint/runner/eslint-instance.ts",
+      text: "../../../eslint/runner/eslint-instance.ts",
       reason: "outside-piece-reach",
     },
     {
       name: "a side-effect import outside its reach",
       form: { form: "side-effect-import" },
-      text: "../CD-15/register.ts",
+      text: "../../loop-keyword/loops/register.ts",
       reason: "outside-piece-reach",
     },
     {
@@ -322,18 +164,10 @@ describe("mapImportsToPieceRefusals", () => {
       reason: "dynamic-import",
     },
   ] as const)("refuses $name as $reason", ({ form, text, reason }) => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-
     const refusals = mapImportsToPieceRefusals({
       path,
       installRoot: INSTALL_ROOT,
-      piece: {
-        file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
-        ruleSetRoot: INSTALL_ROOT,
-        engine: "walker",
-        discipline: classDiscipline.value,
-      },
+      piece: WALKER_PIECE,
       imports: [
         { ...form, position: 0, specifier: { site: "literal", text, start: 1, end: 2, line: 1 } },
       ],
@@ -344,18 +178,10 @@ describe("mapImportsToPieceRefusals", () => {
   });
 
   it("allows a module mock whose module is computed", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-
     const refusals = mapImportsToPieceRefusals({
       path,
       installRoot: INSTALL_ROOT,
-      piece: {
-        file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
-        ruleSetRoot: INSTALL_ROOT,
-        engine: "walker",
-        discipline: classDiscipline.value,
-      },
+      piece: WALKER_PIECE,
       imports: [
         {
           form: "module-mock",
@@ -370,18 +196,10 @@ describe("mapImportsToPieceRefusals", () => {
   });
 
   it("refuses a load whose module is computed, at its line", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-
     const refusals = mapImportsToPieceRefusals({
       path,
       installRoot: INSTALL_ROOT,
-      piece: {
-        file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
-        ruleSetRoot: INSTALL_ROOT,
-        engine: "walker",
-        discipline: classDiscipline.value,
-      },
+      piece: WALKER_PIECE,
       imports: [
         {
           form: "import-call",
@@ -395,21 +213,48 @@ describe("mapImportsToPieceRefusals", () => {
     expect(refusals).toEqual([{ line: 7, reason: "computed-import" }]);
   });
 
-  it("refuses a named piece's import of its symptom's page, which is no part of its reach", () => {
-    const scratchFile = createCatalogueName("scratch-file");
-    assert(scratchFile.outcome === "ok");
-    const scratchFiles = createCatalogueName("scratch-files");
-    assert(scratchFiles.outcome === "ok");
-
+  it("allows a piece to import from each of its own folders", () => {
     const refusals = mapImportsToPieceRefusals({
       path,
       installRoot: INSTALL_ROOT,
       piece: {
-        file: `${TEAM_PIECE_FOLDER}/scratch-files.ts`,
-        ruleSetRoot: TEAM_ROOT,
+        file: "tools/acme/pieces/scratch-files.ts",
+        ruleSetRoot: "tools/acme",
         engine: "walker",
-        symptom: scratchFile.value,
-        check: scratchFiles.value,
+        ownFolders: [
+          ["tools/acme", "pieces"],
+          ["tools/acme", "shared-rules"],
+        ],
+      },
+      imports: [
+        {
+          form: "import-from",
+          binding: "value",
+          position: 0,
+          specifier: {
+            site: "literal",
+            text: "../shared-rules/names.ts",
+            start: 1,
+            end: 2,
+            line: 1,
+          },
+        },
+      ],
+      typePackages: [],
+    });
+
+    expect(refusals).toEqual([]);
+  });
+
+  it("refuses a named piece's import of its symptom's page, which is no part of its reach", () => {
+    const refusals = mapImportsToPieceRefusals({
+      path,
+      installRoot: INSTALL_ROOT,
+      piece: {
+        file: "tools/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
+        ruleSetRoot: "tools/acme",
+        engine: "walker",
+        ownFolders: [["tools/acme", "engines", "walker", "scratch-file", "scratch-files"]],
       },
       imports: [
         {
@@ -442,10 +287,13 @@ describe("mapImportsToPieceFindings", () => {
     const findings = mapImportsToPieceFindings({
       path,
       installRoot: "../..",
-      ruleSetRoots: ["../..", "../../tests/probe-rule-set"],
+      ruleSets: [
+        { root: "../..", mapFileToLocations: mapFileToNamedPieceLocations },
+        { root: "../../tools/acme", mapFileToLocations: mapFileToNamedPieceLocations },
+      ],
       files: [
         {
-          file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
+          file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
           imports: [
             {
               form: "import-from",
@@ -456,17 +304,9 @@ describe("mapImportsToPieceFindings", () => {
           ],
         },
         {
-          file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
-          imports: [
-            {
-              form: "import-from",
-              binding: "type-only",
-              position: 0,
-              specifier: { site: "literal", text: "typescript", start: 1, end: 2, line: 1 },
-            },
-          ],
+          file: "../../tools/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
+          imports: [],
         },
-        { file: "../../tests/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts", imports: [] },
       ],
       typePackageTexts: {
         "../../src/infrastructure/engines/oxlint/runner/piece-type-packages.json": "invalid JSON",
@@ -479,27 +319,33 @@ describe("mapImportsToPieceFindings", () => {
       value: {
         pieces: [
           {
-            file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
+            file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
             ruleSetRoot: "../..",
             engine: "walker",
-            discipline: "CD-14",
+            ownFolders: [
+              [
+                "../..",
+                "src",
+                "infrastructure",
+                "engines",
+                "walker",
+                "authored-class-or-this",
+                "class-keyword",
+              ],
+            ],
           },
           {
-            file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
-            ruleSetRoot: "../..",
+            file: "../../tools/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
+            ruleSetRoot: "../../tools/acme",
             engine: "walker",
-            discipline: "CD-14",
-          },
-          {
-            file: "../../tests/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
-            ruleSetRoot: "../../tests/probe-rule-set",
-            engine: "walker",
-            discipline: "PD-1",
+            ownFolders: [
+              ["../../tools/acme", "engines", "walker", "scratch-file", "scratch-files"],
+            ],
           },
         ],
         refusals: [
           {
-            file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
+            file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
             specifier: "acorn",
             reason: "package-not-listed",
           },
@@ -512,10 +358,10 @@ describe("mapImportsToPieceFindings", () => {
     const findings = mapImportsToPieceFindings({
       path,
       installRoot: "../..",
-      ruleSetRoots: ["../.."],
+      ruleSets: [{ root: "../..", mapFileToLocations: mapFileToNamedPieceLocations }],
       files: [
         {
-          file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
+          file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
           imports: [
             {
               form: "import-call",
@@ -530,7 +376,7 @@ describe("mapImportsToPieceFindings", () => {
           ],
         },
         {
-          file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
+          file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/helper.ts",
           imports: [
             {
               form: "import-call",
@@ -548,17 +394,17 @@ describe("mapImportsToPieceFindings", () => {
     assert(findings.outcome === "ok");
     expect(findings.value.refusals).toEqual([
       {
-        file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
+        file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
         line: 1,
         reason: "computed-import",
       },
       {
-        file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
+        file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
         line: 2,
         reason: "computed-import",
       },
       {
-        file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
+        file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/helper.ts",
         line: 3,
         reason: "computed-import",
       },
@@ -569,8 +415,13 @@ describe("mapImportsToPieceFindings", () => {
     const findings = mapImportsToPieceFindings({
       path,
       installRoot: "../..",
-      ruleSetRoots: ["../.."],
-      files: [{ file: "../../src/infrastructure/engines/walker/CD-14/helper.ts", imports: [] }],
+      ruleSets: [{ root: "../..", mapFileToLocations: mapFileToNamedPieceLocations }],
+      files: [
+        {
+          file: "../../src/infrastructure/engines/walker/authored-class-or-this/class-keyword/helper.ts",
+          imports: [],
+        },
+      ],
       typePackageTexts: {},
     });
 
@@ -580,6 +431,23 @@ describe("mapImportsToPieceFindings", () => {
         kind: "type-packages-missing",
         path: "../../src/infrastructure/engines/walker/runner/piece-type-packages.json",
       },
+    });
+  });
+
+  it("fails with a file its rule set refuses to place", () => {
+    const file = "../../tools/acme/engines/biome/scratch-file/scratch-files/scratch-files.ts";
+
+    const findings = mapImportsToPieceFindings({
+      path,
+      installRoot: "../..",
+      ruleSets: [{ root: "../../tools/acme", mapFileToLocations: mapFileToNamedPieceLocations }],
+      files: [{ file, imports: [] }],
+      typePackageTexts: {},
+    });
+
+    expect(findings).toEqual({
+      outcome: "failed",
+      error: { kind: "unknown-engine", file, engine: "biome" },
     });
   });
 });

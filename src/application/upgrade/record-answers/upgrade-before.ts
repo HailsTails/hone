@@ -13,11 +13,9 @@ import {
 import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import {
-  SETTINGS_FILE_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../../../domain/settings/settings-file.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { SelectionReading } from "../../../domain/settings/upgrade/selection/selection.ts";
+import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../domain/settings/upgrade/version-one-file-names.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";

@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
-import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
@@ -15,57 +12,7 @@ import type {
 } from "../../engines/protocol/runner-module/type-equality.ts";
 import { layersWireSchema, mapLayersToFaults } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
-import { readDocumentFields } from "../document-fields.ts";
 import { editionSchema } from "../edition.ts";
-import { mapTextToJson } from "../parsed-json.ts";
-
-export const SUPPORTED_VERSION = 1;
-
-export type VersionOneJsonText = {
-  readonly text: string;
-  readonly document: unknown;
-};
-
-export const readVersionOneJsonText = (request: {
-  readonly fileText: Pick<FileTextPort, "exists" | "read">;
-  readonly path: string;
-}): Result<VersionOneJsonText, CatalogueReadFailure> => {
-  const text = request.fileText.read({ path: request.path });
-  if (text.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
-    };
-  }
-  const parsed = mapTextToJson({ text: text.value });
-  if (parsed.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-malformed", path: request.path, detail: parsed.error },
-    };
-  }
-  const document = parsed.value;
-  if (
-    typeof document === "object" &&
-    document !== null &&
-    "version" in document &&
-    document.version !== SUPPORTED_VERSION
-  ) {
-    return {
-      outcome: "failed",
-      error: { kind: "unsupported-version", path: request.path, found: document.version },
-    };
-  }
-  return { outcome: "ok", value: { text: text.value, document } };
-};
-
-export const readVersionOneJson = (request: {
-  readonly fileText: Pick<FileTextPort, "exists" | "read">;
-  readonly path: string;
-}): Result<unknown, CatalogueReadFailure> => {
-  const read = readVersionOneJsonText(request);
-  return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.document };
-};
 
 const alongsideFileSchema = z.object({ fileName: repoPathSchema, source: z.string() });
 
@@ -104,11 +51,6 @@ export const anchorKindSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("file") }),
 ]);
 
-const clauseCasesSchema = z.object({
-  flag: z.array(flagCaseSchema).min(1),
-  allow: z.array(allowCaseSchema).min(1),
-});
-
 const layeredCasesSchema = z
   .array(z.object({ name: z.string(), layers: layersWireSchema }).nullable().catch(null))
   .catch([]);
@@ -130,17 +72,6 @@ export const mapDocumentToLayersFaults = (request: {
         fault,
       })),
     );
-};
-
-export const readClauseCases = (request: {
-  readonly document: unknown;
-}): Result<z.output<typeof clauseCasesSchema>, readonly SourceCaseFault[]> => {
-  const layersFaults = mapDocumentToLayersFaults(request);
-  const cases = readDocumentFields({ schema: clauseCasesSchema, document: request.document });
-  if (cases.outcome === "failed") {
-    return { outcome: "failed", error: [...cases.error, ...layersFaults] };
-  }
-  return layersFaults.length > 0 ? { outcome: "failed", error: layersFaults } : cases;
 };
 
 export const isSourceCaseSchemaEqual: Equal<

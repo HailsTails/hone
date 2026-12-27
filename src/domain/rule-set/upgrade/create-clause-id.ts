@@ -1,7 +1,7 @@
 import type { Result } from "../../result.ts";
-import type { ClauseId } from "../identifier-types.ts";
-import { isClauseId } from "../identifiers.ts";
 import type { StaticName } from "../name-grammar-types.ts";
+import type { ClauseId } from "./version-one-identifier-types.ts";
+import { isClauseId } from "./version-one-identifiers.ts";
 
 export type StaticClauseId<Text extends string> = StaticName<Text>;
 

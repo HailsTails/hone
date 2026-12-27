@@ -26,8 +26,8 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
-import { readVersionOneJson } from "../../content-files/rule-sets/rule-set-documents.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { readVersionOneJson } from "../version-one-rule-sets/version-one-json.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import { sortInTextOrder, RECORDS_FILE_EXTENSION } from "./exception-layout-files.ts";
 import {

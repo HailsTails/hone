@@ -25,7 +25,10 @@ import {
   mapWireToOwedPoint,
   symptomWireSchema,
 } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
-import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
+import {
+  clauseIdSchema,
+  disciplineIdSchema,
+} from "../version-one-rule-sets/version-one-identifier-schemas.ts";
 import { CLAUSE_SEPARATOR } from "./clause-names-key.ts";
 
 export const VERSION_TWO_NAMES_FILE = "version-two-names.json";

@@ -1,10 +1,10 @@
 import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
+import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
 import {
-  SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../domain/settings/settings-file.ts";
+} from "../domain/settings/upgrade/version-one-file-names.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import {
   createDefaultGitCommitPort,

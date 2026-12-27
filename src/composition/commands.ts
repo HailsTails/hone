@@ -28,10 +28,8 @@ import type { Result } from "../domain/result.ts";
 import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";
 import type { ProjectionStep } from "../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../domain/runner/runner-result-types.ts";
-import {
-  SETTINGS_FILE_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../domain/settings/settings-file.ts";
+import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
+import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/upgrade/version-one-file-names.ts";
 import { readAuthoriseRequest } from "../infrastructure/command-line/arguments/authorise-options.ts";
 import {
   parseAuthoriseArguments,
