@@ -14,9 +14,9 @@ import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-recor
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
+import { createDiskSelectionRepository } from "../infrastructure/upgrade/version-one-settings/disk-selection-repository.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
-import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const RUNNER_ENGINES = createRunnerEngines({ runnerModuleOf: runnerModuleAt });
