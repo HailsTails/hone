@@ -1,12 +1,17 @@
-import { z } from "zod";
-
 import type { ExecutionFailure } from "../../src/domain/process/execution-failure.ts";
 import type { ParserText } from "../../src/domain/report/parser-text.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { TOOL_IDENTITY, type ToolIdentity } from "../../src/domain/rule-set/tool-identity.ts";
 import type { UnavailablePeer, UnavailablePeers } from "../../src/domain/runner/runner-failure.ts";
-import { mapTextToJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapDocumentToSettingsText } from "../../src/infrastructure/hone-config-file/settings-file.ts";
+import {
+  type DependencySections,
+  readDependencySections,
+  readManifestField,
+} from "../../src/infrastructure/package-manifest/manifest-reading.ts";
+import { mapManifestToText } from "../../src/infrastructure/package-manifest/manifest-text.ts";
 import { mapRunLoadFailureToLines } from "../../src/infrastructure/printed-report/load-failures/load-failure-lines.ts";
+import { mapEntriesToRecordsText } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exceptions-text.ts";
 
 export type EntryKind = "folder" | "file";
 
@@ -98,12 +103,19 @@ export type ManifestFault =
 const V2_CONFIG = "hone.config.json";
 const V2_PROJECTION = "hone.eslint.mjs";
 
-const namedSettings = (request: {
-  readonly checks: Readonly<Record<string, "walker" | "eslint">>;
+const NEW_SETTINGS_LAYOUT = "{}\n";
+
+const createSettingsText = (request: {
+  readonly checks: Readonly<Record<string, "walker" | "eslint" | "oxlint">>;
   readonly forfeiture?: "elsewhere";
   readonly eslintConfigLookup?: "nearest-to-file";
   readonly eslintProjectionKind?: "ts";
-}): string => `${JSON.stringify({ version: 2, ruleSets: {}, ...request }, null, 2)}\n`;
+  readonly reportOutput?: "counts";
+}): string =>
+  mapDocumentToSettingsText({
+    document: { version: 2, ruleSets: {}, ...request },
+    layoutText: NEW_SETTINGS_LAYOUT,
+  });
 
 const CONFIG_WITH_HONE =
   'import projection from "./hone.eslint.mjs";\nexport default [{ files: ["**/*.{ts,tsx,mts,cts}"] }, ...projection];\n';
@@ -113,7 +125,7 @@ const WALKER_SETUP: ConsumerSetup = {
   files: [
     {
       name: V2_CONFIG,
-      text: namedSettings({
+      text: createSettingsText({
         checks: {
           "branch-in-a-test#test-body": "walker",
           "unit-without-a-running-test#companion-test-file": "walker",
@@ -137,7 +149,7 @@ const ESLINT_SETUP: ConsumerSetup = {
   files: [
     {
       name: V2_CONFIG,
-      text: namedSettings({
+      text: createSettingsText({
         checks: {
           "authored-class-or-this#class-keyword": "eslint",
           "authored-class-or-this#static-members-only": "eslint",
@@ -153,7 +165,7 @@ const WORKSPACE_SETUP: ConsumerSetup = {
   files: [
     {
       name: V2_CONFIG,
-      text: namedSettings({
+      text: createSettingsText({
         checks: { "authored-class-or-this#class-keyword": "eslint" },
         forfeiture: "elsewhere",
       }),
@@ -175,7 +187,7 @@ const WORKSPACE_PACKAGE_CONFIG_SETUP: ConsumerSetup = {
   files: [
     {
       name: V2_CONFIG,
-      text: namedSettings({
+      text: createSettingsText({
         checks: { "authored-class-or-this#class-keyword": "eslint" },
         forfeiture: "elsewhere",
         eslintConfigLookup: "nearest-to-file",
@@ -261,7 +273,7 @@ const TYPESCRIPT_CONFIG_SETUP: ConsumerSetup = {
   files: [
     {
       name: V2_CONFIG,
-      text: namedSettings({
+      text: createSettingsText({
         checks: {
           "authored-class-or-this#class-keyword": "eslint",
           "authored-class-or-this#static-members-only": "eslint",
@@ -404,7 +416,7 @@ const CLASS_KEYWORD_SETUP: ConsumerSetup = {
   files: [
     {
       name: V2_CONFIG,
-      text: namedSettings({ checks: { "authored-class-or-this#class-keyword": "eslint" } }),
+      text: createSettingsText({ checks: { "authored-class-or-this#class-keyword": "eslint" } }),
     },
     { name: "eslint.config.mjs", text: CONFIG_WITH_HONE },
   ],
@@ -711,9 +723,8 @@ const TEAM_SETUP: ConsumerSetup = {
   files: [
     {
       name: "discipline-exceptions.json",
-      text: `${JSON.stringify({
-        version: 1,
-        exceptions: [
+      text: mapEntriesToRecordsText({
+        entries: [
           {
             kind: "authorised-location",
             clause: "acme/ACME-2#scratch-files",
@@ -729,7 +740,7 @@ const TEAM_SETUP: ConsumerSetup = {
             whyChain: LEGACY_WHY_CHAIN,
           },
         ],
-      })}\n`,
+      }),
     },
     { name: "plan.scratch.md", text: "plan\n" },
     { name: "legacy.scratch.md", text: "legacy\n" },
@@ -1001,16 +1012,14 @@ export const PROOF_CASES: readonly ProofCase[] = [
       files: [
         {
           name: V2_CONFIG,
-          text: `${JSON.stringify({
-            version: 2,
-            ruleSets: {},
+          text: createSettingsText({
             forfeiture: "elsewhere",
             reportOutput: "counts",
             checks: {
               "authored-class-or-this#static-members-only": "oxlint",
               "name-off-its-casing#naming-convention": "oxlint",
             },
-          })}\n`,
+          }),
         },
         { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
         {
@@ -1070,8 +1079,8 @@ export const packagedConsumerManifest = (request: {
   readonly devDependencies: Readonly<Record<string, string>>;
   readonly packageManager: string;
 }): string =>
-  `${JSON.stringify(
-    {
+  mapManifestToText({
+    manifest: {
       private: true,
       type: "commonjs",
       packageManager: request.packageManager,
@@ -1082,9 +1091,7 @@ export const packagedConsumerManifest = (request: {
       },
       devDependencies: request.devDependencies,
     },
-    null,
-    2,
-  )}\n`;
+  });
 
 export const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string => {
   switch (request.line.kind) {
@@ -1147,12 +1154,6 @@ export const judgeStep = (request: {
   matchOutput({ expected: request.expectation.output, output: request.run.output }) === "matches"
     ? { outcome: "ok", value: null }
     : { outcome: "failed", error: { kind: "not-as-expected", ...request } };
-const toolchainManifestSchema = z.object({
-  peerDependencies: z.record(z.string(), z.string()),
-  devDependencies: z.record(z.string(), z.string()),
-});
-
-type ToolchainManifest = z.output<typeof toolchainManifestSchema>;
 
 type FloorPins = Readonly<Record<string, string>>;
 
@@ -1194,7 +1195,7 @@ const createManifestFailure = (fault: ManifestFault): Result<never, ManifestFaul
 });
 
 const readFloorVersion = (request: {
-  readonly manifest: ToolchainManifest;
+  readonly manifest: DependencySections;
   readonly peer: string;
   readonly pinName: string;
 }): Result<string, ManifestFault> => {
@@ -1227,7 +1228,7 @@ const readFloorVersion = (request: {
 };
 
 const readFloorVersions = (request: {
-  readonly manifest: ToolchainManifest;
+  readonly manifest: DependencySections;
   readonly toolchain: ProofToolchain;
 }): Result<FloorPins, ManifestFault> =>
   Object.entries(FLOOR_PINS[request.toolchain]).reduce<Result<FloorPins, ManifestFault>>(
@@ -1247,33 +1248,32 @@ export const readToolchainPins = (request: {
   readonly developmentManifest: string;
   readonly toolchain: ProofToolchain;
 }): Result<FloorPins, ManifestFault> => {
-  const parsed = mapTextToJson({ text: request.developmentManifest });
-  if (parsed.outcome === "failed") {
-    return createManifestFailure(parsed.error);
-  }
-  const manifest = toolchainManifestSchema.safeParse(parsed.value);
-  return manifest.success
-    ? readFloorVersions({ manifest: manifest.data, toolchain: request.toolchain })
-    : createManifestFailure({
-        kind: "pin-sections-unread",
-        fields: manifest.error.issues.map(({ path }) => path.join(".")),
-      });
+  const manifest = readDependencySections({ manifestText: request.developmentManifest });
+  return manifest.outcome === "failed"
+    ? manifest
+    : readFloorVersions({ manifest: manifest.value, toolchain: request.toolchain });
 };
 
-const packageManagerPinSchema = z.object({ [PACKAGE_MANAGER_KEY]: z.string().min(1) });
+const readNamedField = (request: {
+  readonly manifestText: string;
+  readonly field: string;
+  readonly unnamed: ManifestFault;
+}): Result<string, ManifestFault> => {
+  const { manifestText, field, unnamed } = request;
+  const named = readManifestField({ manifestText, field });
+  return named.outcome === "ok"
+    ? named
+    : createManifestFailure(named.error.kind === "field-unnamed" ? unnamed : named.error);
+};
 
 export const readPackageManagerPin = (request: {
   readonly developmentManifest: string;
-}): Result<string, ManifestFault> => {
-  const parsed = mapTextToJson({ text: request.developmentManifest });
-  if (parsed.outcome === "failed") {
-    return createManifestFailure(parsed.error);
-  }
-  const manifest = packageManagerPinSchema.safeParse(parsed.value);
-  return manifest.success
-    ? { outcome: "ok", value: manifest.data[PACKAGE_MANAGER_KEY] }
-    : createManifestFailure({ kind: "package-manager-unpinned", key: PACKAGE_MANAGER_KEY });
-};
+}): Result<string, ManifestFault> =>
+  readNamedField({
+    manifestText: request.developmentManifest,
+    field: PACKAGE_MANAGER_KEY,
+    unnamed: { kind: "package-manager-unpinned", key: PACKAGE_MANAGER_KEY },
+  });
 
 const MINIMUM_RELEASE_AGE_SETTING = new RegExp(`^${MINIMUM_RELEASE_AGE_KEY}: (\\d+)$`, "m");
 
@@ -1286,17 +1286,11 @@ export const readMinimumReleaseAge = (request: {
     : { outcome: "ok", value: Number(setting[1]) };
 };
 
-const installedManifestSchema = z.object({ [VERSION_KEY]: z.string().min(1) });
-
 export const readInstalledVersion = (request: {
   readonly manifestText: string;
-}): Result<string, ManifestFault> => {
-  const parsed = mapTextToJson({ text: request.manifestText });
-  if (parsed.outcome === "failed") {
-    return createManifestFailure(parsed.error);
-  }
-  const manifest = installedManifestSchema.safeParse(parsed.value);
-  return manifest.success
-    ? { outcome: "ok", value: manifest.data[VERSION_KEY] }
-    : createManifestFailure({ kind: "version-unnamed", key: VERSION_KEY });
-};
+}): Result<string, ManifestFault> =>
+  readNamedField({
+    manifestText: request.manifestText,
+    field: VERSION_KEY,
+    unnamed: { kind: "version-unnamed", key: VERSION_KEY },
+  });

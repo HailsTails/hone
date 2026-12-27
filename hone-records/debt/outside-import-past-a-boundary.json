@@ -28,11 +28,6 @@
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "delivery/install-proof/install-proof-plan.ts",
-      "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
       "file": "delivery/packaging/building/esbuild-bundler-port.ts",
       "findings": 1
     },
