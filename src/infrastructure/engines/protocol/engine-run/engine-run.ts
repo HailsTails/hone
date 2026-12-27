@@ -9,6 +9,7 @@ import type {
   NamedEngineRun,
   NamedEngineRunRequest,
   NamedEslintRunRequest,
+  NamedWalkerRunRequest,
 } from "../../../../application/ports/engine/engine-run.ts";
 import type {
   RunnerInvalid,
@@ -44,7 +45,7 @@ type ParsedNamedRunner = z.output<typeof namedChecksRunnerModuleSchema>;
 type NamedEngineCall = {
   readonly engine: EngineId;
   readonly runner: ParsedNamedRunner;
-  readonly request: NamedEngineRunRequest | NamedEslintRunRequest;
+  readonly request: NamedEngineRunRequest | NamedEslintRunRequest | NamedWalkerRunRequest;
 };
 
 export const createRunnerLoader =
@@ -132,15 +133,27 @@ const projectNamedEngine = async (
     schema: checksProjectResultSchema,
   });
 
+const mapRunToLocated = (request: {
+  readonly location: NamedEngineLocation;
+  readonly run: NamedEngineRunRequest;
+}): NamedEngineCall["request"] => {
+  const { location, run } = request;
+  switch (location.engine) {
+    case "eslint":
+      return { ...run, projectionKind: location.projectionKind };
+    case "walker":
+      return { ...run, readVendoredChanges: location.readVendoredChanges };
+    case "oxlint":
+      return run;
+  }
+};
+
 const bindRunner = (location: NamedEngineLocation, runner: ParsedNamedRunner) => {
   const { engine } = location;
   const createCall = (request: NamedEngineRunRequest): NamedEngineCall => ({
     engine,
     runner,
-    request:
-      location.engine === "eslint"
-        ? { ...request, projectionKind: location.projectionKind }
-        : request,
+    request: mapRunToLocated({ location, run: request }),
   });
   return {
     run: (request: NamedEngineRunRequest): Promise<NamedOutcome<NamedEngineRun>> =>

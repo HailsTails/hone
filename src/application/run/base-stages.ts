@@ -5,6 +5,7 @@ import type { GitCommitPort } from "../ports/git-commit-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import { createBaseReads } from "./base/base-reads.ts";
 import { createResolvedBase } from "./base/resolved-base.ts";
+import type { MapSettingsTextToVendored } from "./touched-set/vendored-changes.ts";
 import type { VersionTwoStages } from "./version-two-run.ts";
 
 export const createBaseStage =
@@ -21,6 +22,7 @@ export const createReadsStage =
     readonly directives: LandingDirectivesPort;
     readonly repoRoot: AbsolutePath;
     readonly settingsFile: RepoPath;
+    readonly mapSettingsTextToVendored: MapSettingsTextToVendored;
   }): VersionTwoStages["reads"] =>
   (stage) =>
     createBaseReads({ base: stage.base, ...reading });

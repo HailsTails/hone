@@ -1,12 +1,15 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { NamedWalkerRunRequest } from "../../../../../application/ports/engine/engine-run.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createDefaultEntryKindPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
@@ -127,7 +130,9 @@ describe("edition 2 over a real extends chain on disk, through the shipped audit
   const install = path.resolve({ path: DEVELOPMENT_ROOT });
   const repository = path.resolve({ path: `${import.meta.dirname}/cd3-extends` });
 
-  const createFixtureRunner = (toolchain: ToolchainLoad<TypeScriptParsePort>): NamedChecksRunner =>
+  const createFixtureRunner = (
+    toolchain: ToolchainLoad<TypeScriptParsePort>,
+  ): NamedChecksRunner<NamedWalkerRunRequest> =>
     toolchainBoundNamedChecksRunner({
       fileScope: "tracked",
       projectedKinds: [],
@@ -293,26 +298,24 @@ describe("edition 2 over a real extends chain on disk, through the shipped audit
       assert(repository.outcome === "ok", "the fixture root resolves");
 
       const installRoot = install.value;
+      const files = [inherits.value, broken.value, layered.value];
 
       const report = await createFixtureRunner(parsing).run({
         repoRoot: repository.value,
         installRoot,
-        files: [inherits.value, broken.value, layered.value],
-        trackedPaths: [inherits.value, broken.value, layered.value],
+        files,
+        trackedPaths: files,
         uncheckedPaths: [],
         bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         layers: [],
         generated: [],
         fixtures: [],
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
       });
 
       expect(report).toEqual({

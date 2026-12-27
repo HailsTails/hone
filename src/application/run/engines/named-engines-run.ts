@@ -3,6 +3,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { type CheckedTree, typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -13,6 +14,7 @@ import type { EslintConfigLookupChoice } from "../../../domain/settings/settings
 import type {
   LoadedEngine,
   NamedEngineFailure,
+  NamedEngineLocation,
   NamedEnginePort,
 } from "../../ports/engine/engine-port.ts";
 import type {
@@ -20,6 +22,7 @@ import type {
   NamedEngineMeasurement,
   NamedEngineRun,
   NamedEngineRunRequest,
+  NamedWalkerRunRequest,
 } from "../../ports/engine/engine-run.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import type { ProjectionKind } from "../../ports/settings/settings-file-format.ts";
@@ -46,6 +49,7 @@ type EnginesRequest = Omit<RunnerLocation, "engine"> & {
 export type NamedEnginesRequest = EnginesRequest & {
   readonly engine: NamedEnginePort;
   readonly settings: EngineSettings & { readonly eslintProjectionKind: ProjectionKind };
+  readonly readVendoredChanges: NamedWalkerRunRequest["readVendoredChanges"];
 };
 
 export const mapEnginesRequestToRunRequest = (
@@ -122,6 +126,30 @@ export type RunLoadedEngine = (
   request: NamedLoadedEngine & { readonly run: NamedEngineRunRequest },
 ) => Promise<Result<NamedEngineMeasurement, NamedEngineFailure>>;
 
+const mapLocationToEngineLocation = (
+  request: Pick<NamedEnginesRequest, "settings" | "readVendoredChanges"> & {
+    readonly location: RunnerLocation;
+  },
+): NamedEngineLocation => {
+  const { location } = request;
+  switch (location.engine) {
+    case "eslint":
+      return {
+        ...location,
+        engine: "eslint",
+        projectionKind: request.settings.eslintProjectionKind,
+      };
+    case "walker":
+      return {
+        ...location,
+        engine: "walker",
+        readVendoredChanges: request.readVendoredChanges,
+      };
+    case "oxlint":
+      return { ...location, engine: "oxlint" };
+  }
+};
+
 const loadNamedEngines = async (
   request: NamedEnginesRequest,
 ): Promise<Result<LoadedEngines, NamedEngineFailure>> => {
@@ -131,13 +159,7 @@ const loadNamedEngines = async (
     engineRequest,
     call: async (location): Promise<Result<NamedLoadedEngine, NamedEngineFailure>> => {
       const loaded = await request.engine.load(
-        location.engine === "eslint"
-          ? {
-              ...location,
-              engine: "eslint",
-              projectionKind: request.settings.eslintProjectionKind,
-            }
-          : { ...location, engine: location.engine },
+        mapLocationToEngineLocation({ location, ...request }),
       );
       return loaded.outcome === "failed"
         ? loaded
@@ -235,7 +257,10 @@ export const runNamedEngines = async (
       };
 };
 
-export type NamedProjectionRequest = Omit<NamedEnginesRequest, "readChangedFiles">;
+export type NamedProjectionRequest = Omit<
+  NamedEnginesRequest,
+  "readChangedFiles" | "readVendoredChanges"
+>;
 
 export const projectNamedEngines = async (
   request: NamedProjectionRequest,
@@ -243,6 +268,7 @@ export const projectNamedEngines = async (
   const loaded = await loadNamedEngines({
     ...request,
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
   });
   if (loaded.outcome === "failed") return loaded;
   const projected = await projectLoadedEngines(loaded.value);

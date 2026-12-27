@@ -4,6 +4,7 @@ import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -44,6 +45,7 @@ const BINDING = {
   settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 const READ_CHANGED_FILES = () => CHANGED_FILES_WITHOUT_BASE;
+const READ_VENDORED_CHANGES = () => VENDORED_CHANGES_WITHOUT_BASE;
 const TEST_SUFFIX_FILES: TestFiles = {
   suffixes: ["test"],
   folders: [],
@@ -77,6 +79,7 @@ const TYPESCRIPT_RUN_INPUTS = {
   checks: [CHECK],
   answered: [],
   readChangedFiles: READ_CHANGED_FILES,
+  readVendoredChanges: READ_VENDORED_CHANGES,
 } satisfies Partial<NamedEnginesRequest>;
 
 const DETECTED_MJS_SETTINGS = {
@@ -385,9 +388,17 @@ describe("mapEnginesRequestToRunRequest", () => {
 
 describe("runNamedEngines", () => {
   it.each([
-    BINDING,
-    { ...BINDING, ruleSet: "hone", engine: "oxlint", checkOptions: { kind: "piece" } } as const,
-  ])("loads $engine and runs it over the mapped request", async (row) => {
+    { row: BINDING, handed: { readVendoredChanges: READ_VENDORED_CHANGES } },
+    {
+      row: {
+        ...BINDING,
+        ruleSet: "hone",
+        engine: "oxlint",
+        checkOptions: { kind: "piece" },
+      } as const,
+      handed: {},
+    },
+  ])("loads $row.engine and runs it over the mapped request", async ({ row, handed }) => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));
     const { repo, install } = absolutePaths;
@@ -422,6 +433,7 @@ describe("runNamedEngines", () => {
     });
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
+      ...handed,
       engine,
       installRoot: install,
       moduleExtension: ".ts",
@@ -945,7 +957,7 @@ describe("projectNamedEngines", () => {
     });
   });
 
-  it("projects each engine with the changed files unavailable, since a projection compares against no base revision", async () => {
+  it("projects each engine with the changed files and the vendored changes unavailable, since a projection compares against no base revision", async () => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));
     const { repo, install } = absolutePaths;
@@ -990,8 +1002,14 @@ describe("projectNamedEngines", () => {
     assert.isDefined(requestCall);
     const [request] = requestCall;
     const changed = request.readChangedFiles();
+    const [loadCall] = load.mock.calls;
+    assert.isDefined(loadCall);
+    const [location] = loadCall;
+    assert(location.engine === "walker");
+    const vendored = location.readVendoredChanges();
 
-    expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
+    const unavailable = { measured: "no", base: { state: "not-given" } };
+    expect({ changed, vendored }).toEqual({ changed: unavailable, vendored: unavailable });
   });
 });
 

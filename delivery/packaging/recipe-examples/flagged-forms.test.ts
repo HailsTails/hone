@@ -102,11 +102,10 @@ describe("createFlaggedFormsPort", () => {
       outcome: "failed",
       error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
-    const path = { join: () => "/repo/recipe-example.test.ts" };
 
     await createFlaggedFormsPort({
       createRunner: () => ({ run }),
-      path,
+      path: { join: () => "/repo/recipe-example.test.ts" },
       repoRoot: REPO,
       blockFile: blockFile.value,
     }).read({
@@ -135,6 +134,7 @@ describe("createFlaggedFormsPort", () => {
       generated: [],
       fixtures: [],
       readChangedFiles: expect.any(Function),
+      readVendoredChanges: expect.any(Function),
     });
   });
 
@@ -190,6 +190,7 @@ describe("createFlaggedFormsPort", () => {
       generated: [],
       fixtures: [],
       readChangedFiles: expect.any(Function),
+      readVendoredChanges: expect.any(Function),
     });
   });
 
@@ -365,6 +366,7 @@ describe("createFlaggedFormsPort", () => {
       generated: [],
       fixtures: [],
       readChangedFiles: expect.any(Function),
+      readVendoredChanges: expect.any(Function),
     });
   });
 });
@@ -472,6 +474,7 @@ describe("createConfigFlagsPort", () => {
       generated: [],
       fixtures: [],
       readChangedFiles: expect.any(Function),
+      readVendoredChanges: expect.any(Function),
     });
   });
 });

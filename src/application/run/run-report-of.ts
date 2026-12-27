@@ -33,7 +33,9 @@ import type {
   RunAssessment,
   RunReport,
   StaleEntry,
+  VendoredChangesUnmeasured,
 } from "../../domain/report/run-report.ts";
+import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import {
   mapFixtureFilesToFolders,
   type UnmatchedFixture,
@@ -45,6 +47,7 @@ import {
   mapTouchedSetToBaseJudgement,
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
+import type { VendoredChanges } from "../../domain/repository/vendored-changes.ts";
 import { mapVendoredFilesToFolders } from "../../domain/repository/vendored-files.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
@@ -86,6 +89,8 @@ type ReportInputs = {
   readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly CheckAddress[];
   readonly leftElsewhere: readonly CheckAddress[];
+  readonly vendoredReaders: readonly CheckAddress[];
+  readonly readVendoredChanges: () => VendoredChanges;
 };
 
 const mapFindingsToSymptoms = (request: {
@@ -129,10 +134,41 @@ const createTypedChecksAssessment = (request: ReportInputs): readonly Assessment
     ? []
     : [{ concern: "typed-checks", assessedBy: "elsewhere", checks: request.leftElsewhere }];
 
+const readVendoredBase = (
+  request: Pick<ReportInputs, "vendoredReaders" | "readVendoredChanges">,
+): BaseRevisionAvailability | undefined => {
+  if (request.vendoredReaders.length === 0) return undefined;
+  const changes = request.readVendoredChanges();
+  return changes.measured === "yes" ? undefined : changes.base;
+};
+
+const createVendoredChangesAssessment = (
+  request: ReportInputs,
+): readonly AssessmentLeftElsewhere[] =>
+  readVendoredBase(request)?.state === "not-given"
+    ? [
+        {
+          concern: "vendored-changes",
+          assessedBy: "elsewhere",
+          checks: request.vendoredReaders,
+        },
+      ]
+    : [];
+
+const listUnmeasuredVendoredChanges = (
+  request: Pick<ReportInputs, "vendoredReaders" | "readVendoredChanges">,
+): readonly VendoredChangesUnmeasured[] => {
+  const base = readVendoredBase(request);
+  return base === undefined || base.state === "not-given"
+    ? []
+    : [{ kind: "vendored-changes-unmeasured", base }];
+};
+
 const createRunAssessments = (request: ReportInputs): readonly RunAssessment[] => [
   ...createForfeitureAssessment(request),
   ...createCarriedStandingAssessment(request),
   ...createTypedChecksAssessment(request),
+  ...createVendoredChangesAssessment(request),
 ];
 
 type ReportStatus = Pick<
@@ -268,7 +304,7 @@ const createCheckForfeitures = (request: {
   });
 };
 
-export type RunReportRequest = Omit<ReportInputs, "leftElsewhere"> & {
+export type RunReportRequest = Omit<ReportInputs, "leftElsewhere" | "vendoredReaders"> & {
   readonly typedChecks: AssessingRun | undefined;
   readonly selection: NamedSettingsReading["selection"];
   readonly answer: FindingAssessment;
@@ -302,6 +338,13 @@ const listChecksLeftElsewhere = (request: {
   request.typedChecks === "elsewhere"
     ? request.selected.filter(({ binding }) => binding.typeNeed === "needs-types")
     : [];
+
+const listVendoredReaders = (
+  request: Pick<RunReportRequest["selection"], "selected">,
+): readonly CheckAddress[] =>
+  request.selected
+    .filter(({ binding }) => binding.conventions?.includes("vendored"))
+    .map(mapListedAddressToCheckAddress);
 
 type ComparedCheck = SelectedEngineCheck & Pick<CheckBinding, "ruleSet">;
 
@@ -358,15 +401,9 @@ const createComparisonEvidence = (
   };
 };
 
-export const createNamedRunReport = (request: RunReportRequest): RunReport => {
-  const { records, runs, selection } = request;
-  const selected = selection.selected.map(({ binding }) => binding);
-  const left = listChecksLeftElsewhere({ ...request, selected: selection.selected });
-  const leftElsewhere = left.map(mapListedAddressToCheckAddress);
-  const runHere = selection.selected
-    .filter((check) => !left.includes(check))
-    .map(({ binding }) => binding);
-  const status = {
+const createReportStatus = (request: RunReportRequest): ReportStatus => {
+  const { runs, selection } = request;
+  return {
     "not-adopted": selection.notAdopted.map(mapListedAddressToCheckAddress),
     "not-run": selection.notRun.map(mapListedAddressToCheckAddress),
     editions: selection.selected
@@ -380,16 +417,29 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
     forfeitures: createCheckForfeitures({ selected: selection.selected, touched: request.touched }),
     "projection-problems": engineProblemsOf({ runs }),
   };
+};
+
+export const createNamedRunReport = (request: RunReportRequest): RunReport => {
+  const { records, runs, selection } = request;
+  const selected = selection.selected.map(({ binding }) => binding);
+  const left = listChecksLeftElsewhere({ ...request, selected: selection.selected });
+  const leftElsewhere = left.map(mapListedAddressToCheckAddress);
+  const runHere = selection.selected
+    .filter((check) => !left.includes(check))
+    .map(({ binding }) => binding);
+  const status = createReportStatus(request);
   const findings = runs.flatMap(({ hits, engine }) =>
     hits.map((hit): CheckFinding => ({ ...hit, engine })),
   );
   const measurements = createRunMeasurements({ ...request, selected });
+  const vendoredReaders = listVendoredReaders(selection);
   const unmeasured = [
     ...unmeasuredCarriedRecords({
       records: records.records,
       base: records.base,
       touched: request.touched,
     }),
+    ...listUnmeasuredVendoredChanges({ ...request, vendoredReaders }),
     ...listUnmeasuredEngines({ runs, selected: runHere, tracked: request.tracked }),
   ];
   const answering = request.answer({
@@ -412,6 +462,7 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
     status,
     unmeasured,
     leftElsewhere,
+    vendoredReaders,
     bindings: selected,
   });
 };
