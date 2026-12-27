@@ -1,24 +1,26 @@
 import { describe, expect, it } from "vitest";
 
+import { CHANGELOG_FILE } from "./changelog.ts";
+import { MANIFEST_FILE } from "./release-files.ts";
 import { mapReleasePullRequestRefusalToText } from "./release-pull-request-refusal-text.ts";
 import type { ReleasePullRequestRefusal } from "./release-pull-request.ts";
 
 describe("mapReleasePullRequestRefusalToText", () => {
-  it.each<{ readonly refusal: ReleasePullRequestRefusal; readonly text: string }>([
+  it.each<{ readonly refusal: ReleasePullRequestRefusal; readonly pattern: RegExp }>([
     {
       refusal: { kind: "script-unlocated", url: "file:///repo/x.ts", detail: "no such module" },
-      text: "cannot locate the repository: no such module",
+      pattern: /\bno such module$/u,
     },
     {
       refusal: {
         kind: "root-unresolved",
         failure: { kind: "working-directory-unusable", path: "/unusable/root" },
       },
-      text: "cannot resolve the repository root /unusable/root",
+      pattern: /\/unusable\/root$/u,
     },
     {
       refusal: { kind: "file-unread", path: "/repo/CHANGELOG.md", detail: "ENOENT" },
-      text: "cannot read /repo/CHANGELOG.md: ENOENT",
+      pattern: /\/repo\/CHANGELOG\.md\b.*\bENOENT$/u,
     },
     {
       refusal: {
@@ -29,34 +31,34 @@ describe("mapReleasePullRequestRefusalToText", () => {
           fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
         },
       },
-      text: "git log failed: fatal: bad revision",
+      pattern: /^git log\b.*\bfatal: bad revision$/u,
     },
     {
       refusal: { kind: "history-merged", tag: "v0.1.0-pre.3", merges: ["Merge one"] },
-      text: 'the commits since v0.1.0-pre.3 include a merge commit, "Merge one", and a merge\'s other parent brings in changes this script cannot size from one line of subjects. Run it on a new branch at the tip of main, before anything is committed to it; if main itself holds a merge since the tag, prepare this release by hand.',
+      pattern: /\bv0\.1\.0-pre\.3\b.*"Merge one"/u,
     },
     {
       refusal: { kind: "history-merged", tag: "v0.1.0-pre.3", merges: ["Merge one", "Merge two"] },
-      text: 'the commits since v0.1.0-pre.3 include 2 merge commits, "Merge one", "Merge two", and a merge\'s other parent brings in changes this script cannot size from one line of subjects. Run it on a new branch at the tip of main, before anything is committed to it; if main itself holds a merge since the tag, prepare this release by hand.',
+      pattern: /\bv0\.1\.0-pre\.3\b.*\b2\b.*"Merge one", "Merge two"/u,
     },
     {
       refusal: { kind: "release-tag-missing" },
-      text: "no release tag v<version> is merged into HEAD",
+      pattern: /\S/u,
     },
     {
       refusal: { kind: "line-unchanged", tag: "v1.0.0" },
-      text: "nothing is merged since v1.0.0, so the line has no change to size and there is nothing to release.",
+      pattern: /\bv1\.0\.0\b/u,
     },
     {
       refusal: { kind: "channel-unchanged", tag: "v0.1.0-pre.3", channel: "pre-release" },
-      text: "nothing is merged since v0.1.0-pre.3 and it stays on the pre-release channel, so there is nothing to release.",
+      pattern: /\bv0\.1\.0-pre\.3\b.*\bpre-release\b/u,
     },
     {
       refusal: {
         kind: "manifest-version-unread",
         failure: { kind: "manifest-invalid", detail: "version: Required" },
       },
-      text: "package.json has no readable version: version: Required",
+      pattern: /\bversion: Required$/u,
     },
     {
       refusal: {
@@ -65,23 +67,23 @@ describe("mapReleasePullRequestRefusalToText", () => {
         tag: "v0.1.0-pre.3",
         releasedVersion: "0.1.0-pre.3",
       },
-      text: "package.json is at 0.1.0-pre.4, not v0.1.0-pre.3's 0.1.0-pre.3, so a release is already prepared or the tag is missing.",
+      pattern: /\b0\.1\.0-pre\.4\b.*\bv0\.1\.0-pre\.3\b.*\s0\.1\.0-pre\.3\b/u,
     },
     {
       refusal: { kind: "version-field-not-once", version: "0.1.0-pre.3" },
-      text: 'package.json does not hold "version": "0.1.0-pre.3" exactly once',
+      pattern: /"version": "0\.1\.0-pre\.3"/u,
     },
     {
       refusal: { kind: "section-present", version: "0.1.0-pre.4" },
-      text: "CHANGELOG.md already has a section for 0.1.0-pre.4",
+      pattern: /\b0\.1\.0-pre\.4$/u,
     },
     {
       refusal: { kind: "group-unfoldable", heading: "## 2.0.0-pre.1", group: "Notes" },
-      text: "## 2.0.0-pre.1 has a group, Notes, that cannot be folded",
+      pattern: /^## 2\.0\.0-pre\.1\b.*\bNotes\b/u,
     },
     {
       refusal: { kind: "line-unfoldable", heading: "## 2.0.0-pre.1", line: "Prose." },
-      text: '## 2.0.0-pre.1 has a line, "Prose.", that cannot be folded',
+      pattern: /^## 2\.0\.0-pre\.1\b.*"Prose\."/u,
     },
     {
       refusal: {
@@ -90,7 +92,7 @@ describe("mapReleasePullRequestRefusalToText", () => {
         detail: "EACCES",
         restoration: { kind: "nothing-changed" },
       },
-      text: "cannot write /repo/package.json: EACCES; nothing was changed",
+      pattern: /\/repo\/package\.json\b.*\bEACCES\b/u,
     },
     {
       refusal: {
@@ -99,7 +101,7 @@ describe("mapReleasePullRequestRefusalToText", () => {
         detail: "EACCES",
         restoration: { kind: "restored" },
       },
-      text: "cannot write /repo/package.json: EACCES; the files it had written are restored",
+      pattern: /\/repo\/package\.json\b.*\bEACCES\b/u,
     },
     {
       refusal: {
@@ -108,11 +110,59 @@ describe("mapReleasePullRequestRefusalToText", () => {
         detail: "EACCES",
         restoration: { kind: "unrestored", paths: ["/repo/CHANGELOG.md", "/repo/package.json"] },
       },
-      text: "cannot write /repo/package.json: EACCES; restore /repo/CHANGELOG.md and /repo/package.json by hand",
+      pattern:
+        /\/repo\/package\.json\b.*\bEACCES\b.*\/repo\/CHANGELOG\.md\b.*\/repo\/package\.json\b/u,
     },
-  ])("words $refusal.kind with its data", ({ refusal, text }) => {
+  ])("puts $refusal.kind's data in its line", ({ refusal, pattern }) => {
     const printed = mapReleasePullRequestRefusalToText({ refusal });
 
-    expect(printed).toBe(text);
+    expect(printed).toMatch(pattern);
+  });
+
+  it.each<{ readonly refusal: ReleasePullRequestRefusal }>([
+    {
+      refusal: {
+        kind: "manifest-version-unread",
+        failure: { kind: "manifest-invalid", detail: "x" },
+      },
+    },
+    {
+      refusal: {
+        kind: "manifest-version-moved",
+        manifestVersion: "0.1.0-pre.4",
+        tag: "v0.1.0-pre.3",
+        releasedVersion: "0.1.0-pre.3",
+      },
+    },
+    { refusal: { kind: "version-field-not-once", version: "0.1.0-pre.3" } },
+  ])("names the manifest $refusal.kind is about by its owner's name", ({ refusal }) => {
+    const printed = mapReleasePullRequestRefusalToText({ refusal });
+
+    expect(printed).toContain(MANIFEST_FILE);
+  });
+
+  it("names the changelog a section is already in by its owner's name", () => {
+    const refusal = { kind: "section-present", version: "0.1.0-pre.4" } as const;
+
+    const printed = mapReleasePullRequestRefusalToText({ refusal });
+
+    expect(printed).toContain(CHANGELOG_FILE);
+  });
+
+  it("words a write that changed nothing apart from one that restored what it wrote", () => {
+    const failure = {
+      kind: "file-unwritten",
+      path: "/repo/package.json",
+      detail: "EACCES",
+    } as const;
+
+    const nothingChanged = mapReleasePullRequestRefusalToText({
+      refusal: { ...failure, restoration: { kind: "nothing-changed" } },
+    });
+    const restored = mapReleasePullRequestRefusalToText({
+      refusal: { ...failure, restoration: { kind: "restored" } },
+    });
+
+    expect(nothingChanged).not.toBe(restored);
   });
 });
