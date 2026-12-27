@@ -5,6 +5,7 @@
   },
   "scope": "production",
   "conventions": ["fixtures"],
+  "editions": ["1", "2"],
   "settings": {
     "module": "fixture-imports.ts"
   }

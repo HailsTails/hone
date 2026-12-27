@@ -1,40 +1,83 @@
 import { mapPathToFixturePlace } from "../../../../../domain/repository/fixture-files.ts";
 import { mapImportToRepoPath } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { ImportForm } from "../../../../../domain/runner/written-import-types.ts";
+import {
+  createDeclaredTargets,
+  createImportReach,
+  type DeclaredTargets,
+  mapBindingToReach,
+  type ReachingBinding,
+  type TargetReach,
+} from "../../runner/declared-import-reach.ts";
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
-const mapNodeToHits = (request: {
-  readonly bindings: readonly CheckBinding[];
-  readonly syntaxApi: SyntaxApi;
-  readonly tree: SyntaxTree;
-  readonly node: SyntaxNode;
-  readonly file: RepoPath;
+const DECLARED_TARGETS_EDITION: WrittenEdition = "2";
+
+type FixtureReading = {
   readonly fixtures: readonly string[];
   readonly files: ReadonlySet<string>;
-  readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
-}): readonly PieceHit[] =>
-  mapNodeToWrittenImports(request).flatMap(({ specifier: site }) => {
+  readonly declaredTargets: DeclaredTargets;
+};
+
+const mapImportToFixtureTarget = (
+  request: FixtureReading & {
+    readonly file: RepoPath;
+    readonly specifier: string;
+    readonly form: ImportForm["form"];
+    readonly reach: TargetReach;
+  },
+): "fixture" | "other" => {
+  const target = mapImportToRepoPath({
+    importer: request.file,
+    specifier: request.specifier,
+    files: request.files,
+    reach: createImportReach({
+      ...request,
+      mapFileToHolding: ({ file }) =>
+        mapPathToFixturePlace({ path: file, fixtures: request.fixtures }) === "fixture"
+          ? "held"
+          : "unheld",
+    }),
+  });
+  return target !== undefined &&
+    mapPathToFixturePlace({ path: target, fixtures: request.fixtures }) === "fixture"
+    ? "fixture"
+    : "other";
+};
+
+const mapNodeToHits = (
+  request: FixtureReading & {
+    readonly reaching: readonly ReachingBinding[];
+    readonly syntaxApi: SyntaxApi;
+    readonly tree: SyntaxTree;
+    readonly node: SyntaxNode;
+    readonly file: RepoPath;
+    readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
+  },
+): readonly PieceHit[] =>
+  mapNodeToWrittenImports(request).flatMap(({ specifier: site, form }) => {
     if (site.site === "computed") return [];
-    const target = mapImportToRepoPath({
-      importer: request.file,
-      specifier: site.text,
-      files: request.files,
-      reach: { reach: "relative" },
-    });
-    if (
-      target === undefined ||
-      mapPathToFixturePlace({ path: target, fixtures: request.fixtures }) === "checked"
-    ) {
-      return [];
-    }
-    return request.bindings.map((binding) => ({
-      check: binding.address,
-      anchor: request.createAnchor({ position: site.start }),
-      snippet: `imports a fixture: ${site.text}`,
-    }));
+    const targets = new Map(
+      [...new Set(request.reaching.map(({ reach }) => reach))].map((reach) => [
+        reach,
+        mapImportToFixtureTarget({ ...request, specifier: site.text, form, reach }),
+      ]),
+    );
+    return request.reaching.flatMap(({ binding, reach }) =>
+      targets.get(reach) === "fixture"
+        ? [
+            {
+              check: binding.address,
+              anchor: request.createAnchor({ position: site.start }),
+              snippet: `imports a fixture: ${site.text}`,
+            },
+          ]
+        : [],
+    );
   });
 
 export const check: WalkerPiece = {
@@ -46,6 +89,10 @@ export const check: WalkerPiece = {
     uncheckedFiles = [],
   }) => {
     const files: ReadonlySet<string> = new Set([...repository.files, ...uncheckedFiles]);
+    const reaching = bindings.map((binding) =>
+      mapBindingToReach({ binding, introducedIn: DECLARED_TARGETS_EDITION }),
+    );
+    const declaredTargets = createDeclaredTargets({ repository, syntaxApi, uncheckedFiles });
     return {
       outcome: "ok",
       value: {
@@ -63,7 +110,8 @@ export const check: WalkerPiece = {
                   readNode: ({ node }) => {
                     hits.push(
                       ...mapNodeToHits({
-                        bindings,
+                        reaching,
+                        declaredTargets,
                         syntaxApi,
                         tree: sourceFile,
                         node,

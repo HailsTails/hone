@@ -23,6 +23,57 @@
       "fileName": "src/basket/order.cts",
       "source": "const largeOrder = require(\"./fixtures/large-order.json\");\n\nmodule.exports = { largeOrder };\n",
       "expectedLines": [1]
+    },
+    {
+      "name": "production code imports a fixture through a paths alias",
+      "fileName": "src/basket/order.ts",
+      "source": "import { largeOrder } from \"@fixtures/large-order\";\n\nexport const defaultOrder = largeOrder;\n",
+      "expectedLines": [1],
+      "edition": "2",
+      "alongside": [
+        {
+          "fileName": "tsconfig.json",
+          "source": "{ \"compilerOptions\": { \"paths\": { \"@fixtures/*\": [\"./src/basket/fixtures/*\"] } } }\n"
+        },
+        {
+          "fileName": "src/basket/fixtures/large-order.ts",
+          "source": "export const largeOrder = [];\n"
+        }
+      ]
+    },
+    {
+      "name": "production code imports a fixture through a # subpath import",
+      "fileName": "src/basket/order.ts",
+      "source": "import { largeOrder } from \"#fixtures/large-order.ts\";\n\nexport const defaultOrder = largeOrder;\n",
+      "expectedLines": [1],
+      "edition": "2",
+      "alongside": [
+        {
+          "fileName": "package.json",
+          "source": "{ \"name\": \"basket\", \"type\": \"module\", \"imports\": { \"#fixtures/*\": \"./src/basket/fixtures/*\" } }\n"
+        },
+        {
+          "fileName": "tsconfig.json",
+          "source": "{ \"compilerOptions\": { \"module\": \"nodenext\", \"allowImportingTsExtensions\": true } }\n"
+        },
+        {
+          "fileName": "src/basket/fixtures/large-order.ts",
+          "source": "export const largeOrder = [];\n"
+        }
+      ]
+    },
+    {
+      "name": "production code imports a workspace package kept in a fixture folder",
+      "fileName": "src/basket/order.ts",
+      "source": "import { largeOrder } from \"@acme/order-fixtures\";\n\nexport const defaultOrder = largeOrder;\n",
+      "expectedLines": [1],
+      "edition": "2",
+      "alongside": [
+        {
+          "fileName": "src/basket/fixtures/package.json",
+          "source": "{ \"name\": \"@acme/order-fixtures\" }\n"
+        }
+      ]
     }
   ],
   "allow": [
@@ -43,6 +94,39 @@
       "fileName": "src/basket/order.ts",
       "source": "import { createOrder } from \"./fixtures-reader.ts\";\n\nexport const order = createOrder();\n",
       "expectedLines": []
+    },
+    {
+      "name": "production code imports a fixture through a paths alias before edition 2",
+      "fileName": "src/basket/order.ts",
+      "source": "import { largeOrder } from \"@fixtures/large-order\";\n\nexport const defaultOrder = largeOrder;\n",
+      "expectedLines": [],
+      "alongside": [
+        {
+          "fileName": "tsconfig.json",
+          "source": "{ \"compilerOptions\": { \"paths\": { \"@fixtures/*\": [\"./src/basket/fixtures/*\"] } } }\n"
+        },
+        {
+          "fileName": "src/basket/fixtures/large-order.ts",
+          "source": "export const largeOrder = [];\n"
+        }
+      ]
+    },
+    {
+      "name": "production code imports an own module through a paths alias",
+      "fileName": "src/basket/order.ts",
+      "source": "import { createOrder } from \"@basket/order-reader\";\n\nexport const order = createOrder();\n",
+      "expectedLines": [],
+      "edition": "2",
+      "alongside": [
+        {
+          "fileName": "tsconfig.json",
+          "source": "{ \"compilerOptions\": { \"paths\": { \"@basket/*\": [\"./src/basket/*\"] } } }\n"
+        },
+        {
+          "fileName": "src/basket/order-reader.ts",
+          "source": "export const createOrder = () => [];\n"
+        }
+      ]
     }
   ]
 }
