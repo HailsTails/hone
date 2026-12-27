@@ -151,8 +151,10 @@ describe("fixture-imports", () => {
     readonly tracked: readonly (
       | "tsconfig.json"
       | "package.json"
+      | "pnpm-workspace.yaml"
       | "src/basket/testdata/package.json"
     )[];
+    readonly unchecked: readonly "src/basket/testdata/package.json"[];
     readonly texts: Readonly<Record<string, string>>;
     readonly snippet: string;
   }>([
@@ -160,6 +162,7 @@ describe("fixture-imports", () => {
       name: "an import of a fixture the repository leaves untracked, through a paths alias",
       source: 'import { largeOrder } from "@testdata/large-order";\n',
       tracked: ["tsconfig.json", "package.json"],
+      unchecked: [],
       texts: {
         "package.json": '{ "name": "@acme/basket" }',
         "tsconfig.json":
@@ -171,20 +174,52 @@ describe("fixture-imports", () => {
     {
       name: "an import of a workspace package kept in a fixture folder",
       source: 'import { largeOrder } from "@acme/order-fixtures";\n',
-      tracked: ["src/basket/testdata/package.json"],
-      texts: { "src/basket/testdata/package.json": '{ "name": "@acme/order-fixtures" }' },
+      tracked: ["pnpm-workspace.yaml", "src/basket/testdata/package.json"],
+      unchecked: [],
+      texts: {
+        "pnpm-workspace.yaml": "packages:\n  - src/basket/testdata\n",
+        "src/basket/testdata/package.json": '{ "name": "@acme/order-fixtures" }',
+      },
       snippet: "imports a fixture: @acme/order-fixtures",
+    },
+    {
+      name: "an import of a workspace package kept in a fixture folder, whose manifest the run holds unchecked",
+      source: 'import { largeOrder } from "@acme/order-fixtures";\n',
+      tracked: ["pnpm-workspace.yaml"],
+      unchecked: ["src/basket/testdata/package.json"],
+      texts: {
+        "pnpm-workspace.yaml": "packages:\n  - src/basket/testdata\n",
+        "src/basket/testdata/package.json": '{ "name": "@acme/order-fixtures" }',
+      },
+      snippet: "imports a fixture: @acme/order-fixtures",
+    },
+    {
+      name: "an import that a package's import condition sends to a fixture",
+      source: 'import { largeOrder } from "#order";\n',
+      tracked: ["tsconfig.json", "package.json"],
+      unchecked: [],
+      texts: {
+        "package.json":
+          '{ "type": "module", "imports": { "#order": { "import": "./src/basket/testdata/large-order.ts", "default": "./src/basket/order-reader.ts" } } }',
+        "tsconfig.json":
+          '{ "compilerOptions": { "module": "nodenext", "allowImportingTsExtensions": true } }',
+        "src/basket/testdata/large-order.ts": "export const largeOrder = [];\n",
+        "src/basket/order-reader.ts": "export const largeOrder = [];\n",
+      },
+      snippet: "imports a fixture: #order",
     },
   ])(
     "finds $name from its second edition, and passes it on its first",
-    ({ source, tracked, texts, snippet }) => {
+    ({ source, tracked, unchecked, texts, snippet }) => {
       const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
       assert(editions.outcome === "ok");
       const [firstEdition, secondEdition] = editions.value;
       const orderFile = createRepoPath("src/basket/order.ts");
       assert(orderFile.outcome === "ok");
       const declared = everyOk({ entries: tracked, resolve: createRepoPath });
+      const held = everyOk({ entries: unchecked, resolve: createRepoPath });
       assert(declared.outcome === "ok");
+      assert(held.outcome === "ok");
       const prepared = check.createPreparedCheck({
         bindings: [
           { ...BINDING, address: "team#fixture-imports", edition: firstEdition },
@@ -199,6 +234,7 @@ describe("fixture-imports", () => {
         },
         syntaxApi: SYNTAX_API,
         fixtures: ["testdata"],
+        uncheckedFiles: held.value,
       });
       assert(prepared.outcome === "ok");
       const fileCheck = prepared.value.createFileCheck({

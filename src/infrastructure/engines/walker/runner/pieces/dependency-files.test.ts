@@ -7,6 +7,7 @@ import {
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
   readPnpmCatalogSpecifiers,
+  readPnpmWorkspacePackages,
   WORKFLOW,
 } from "./dependency-files.ts";
 import type { WalkerFile } from "./walker-piece.ts";
@@ -216,6 +217,52 @@ describe("readPnpmCatalogSpecifiers", () => {
     expect(catalog).toEqual({
       outcome: "failed",
       error: { kind: "file-unparseable", file, detail },
+    });
+  });
+});
+
+describe("readPnpmWorkspacePackages", () => {
+  it.each([
+    {
+      name: "the string entries of a pnpm-workspace.yaml's packages list",
+      file: "pnpm-workspace.yaml",
+      text: "packages:\n  - packages/*\n  - '!packages/legacy'\n  - 4\n",
+      read: { outcome: "ok", value: ["packages/*", "!packages/legacy"] },
+    },
+    {
+      name: "no packages from a pnpm-workspace.yaml that lists none",
+      file: "pnpm-workspace.yaml",
+      text: "catalog:\n  zod: 4.0.0\n",
+      read: { outcome: "ok", value: [] },
+    },
+    {
+      name: "nothing from a file that is not a pnpm-workspace.yaml",
+      file: "package.json",
+      text: "packages:\n  - packages/*\n",
+      read: { outcome: "ok", value: undefined },
+    },
+  ] as const)("reads $name", ({ file, text, read: expected }) => {
+    const path = repoPathSchema.parse(file);
+
+    const read = readPnpmWorkspacePackages({
+      file: path,
+      readText: () => ({ outcome: "ok", value: text }),
+    });
+
+    expect(read).toEqual(expected);
+  });
+
+  it("fails on a pnpm-workspace.yaml it cannot parse", () => {
+    const file = repoPathSchema.parse("pnpm-workspace.yaml");
+
+    const read = readPnpmWorkspacePackages({
+      file,
+      readText: () => ({ outcome: "ok", value: "packages:\n  - a/*\n  - 'b\n" }),
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unparseable", file, detail: expect.any(String) },
     });
   });
 });

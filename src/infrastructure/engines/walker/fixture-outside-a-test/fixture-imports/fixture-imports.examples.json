@@ -70,6 +70,10 @@
       "edition": "2",
       "alongside": [
         {
+          "fileName": "pnpm-workspace.yaml",
+          "source": "packages:\n  - src/basket/fixtures\n"
+        },
+        {
           "fileName": "src/basket/fixtures/package.json",
           "source": "{ \"name\": \"@acme/order-fixtures\" }\n"
         }
@@ -125,6 +129,19 @@
         {
           "fileName": "src/basket/order-reader.ts",
           "source": "export const createOrder = () => [];\n"
+        }
+      ]
+    },
+    {
+      "name": "production code imports a package only a fake manifest in a fixture folder names",
+      "fileName": "src/basket/order.ts",
+      "source": "import { mount } from \"vue\";\n\nexport const view = mount;\n",
+      "expectedLines": [],
+      "edition": "2",
+      "alongside": [
+        {
+          "fileName": "src/basket/fixtures/vue/package.json",
+          "source": "{ \"name\": \"vue\" }\n"
         }
       ]
     }

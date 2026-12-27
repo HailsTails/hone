@@ -1,6 +1,6 @@
+import { GLOB_WILDCARD } from "../../../../../domain/glob-expression.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
-import { GLOB_WILDCARD } from "../../../../../domain/settings/generated.ts";
 import {
   createTsconfigReader,
   type Tsconfig,

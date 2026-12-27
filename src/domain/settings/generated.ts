@@ -1,31 +1,14 @@
+import { createGlobExpression } from "../glob-expression.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import { mapTextToPattern } from "../pattern-text.ts";
 import type { CheckBinding } from "../runner/check-binding.ts";
 import type { GeneratedFiles } from "./conventions.ts";
-
-const GLOB_TOKEN = /\*\*\/|\*\*|\*|\?|[^*?]+/g;
-
-const mapTokenToPattern = (token: string): string => {
-  if (token === "**/") return "(?:[^/]+/)*";
-  if (token === "**") return ".*";
-  if (token === "*") return "[^/]*";
-  if (token === "?") return "[^/]";
-  return mapTextToPattern(token);
-};
-
-export const GLOB_WILDCARD = /[*?]/;
-
-const mapGlobToExpression = (glob: string): RegExp => {
-  const pattern = (glob.match(GLOB_TOKEN) ?? []).map(mapTokenToPattern).join("");
-  return new RegExp(GLOB_WILDCARD.test(glob) ? `^${pattern}$` : `^${pattern}(?:/.*)?$`);
-};
 
 export const mapFileToGeneratedFiles = (request: {
   readonly generated: readonly GeneratedFiles[];
   readonly file: string;
 }): GeneratedFiles | undefined =>
   request.generated.find(({ files }) =>
-    files.some((glob) => mapGlobToExpression(glob).test(request.file)),
+    files.some((glob) => createGlobExpression(glob).test(request.file)),
   );
 
 export const createGeneratedReaders = (request: {

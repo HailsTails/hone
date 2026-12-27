@@ -4,6 +4,7 @@ import type {
   ImportsRewrittenOf,
   SpecifierRefusal,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import { TRAILING_SEPARATORS } from "../../../domain/repository/path-separator.ts";
 import { RELATIVE_SPECIFIER } from "../../../domain/repository/relative-specifier.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -50,8 +51,6 @@ const RESOLUTION_CANDIDATES: readonly ResolutionCandidate[] = [
 ];
 
 const anchored = (path: string): string => `${ANCHOR}${path}`;
-
-const TRAILING_SEPARATORS = /\/+$/;
 
 const unanchored = (path: string): string =>
   path.slice(ANCHOR.length).replace(TRAILING_SEPARATORS, "");
