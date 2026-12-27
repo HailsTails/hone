@@ -84,7 +84,7 @@ describe("readCheckBindings", () => {
     });
   });
 
-  it("fails naming the check and engine whose piece is missing", () => {
+  it("fails with the check and engine whose piece is missing", () => {
     const bindings = readCheckBindings({
       checks: [
         { name: "test-body", symptom: { name: "rebinding" }, engines: [{ name: "eslint" }] },
@@ -99,7 +99,28 @@ describe("readCheckBindings", () => {
 
     expect(bindings).toEqual({
       outcome: "failed",
-      error: "rebinding#test-body on eslint: piece-missing",
+      error: {
+        kind: "piece-unread",
+        check: "rebinding#test-body",
+        engine: "eslint",
+        failure: { kind: "piece-missing", address: "rebinding#test-body", mechanism: "eslint" },
+      },
+    });
+  });
+
+  it("fails with a check whose name is not a catalogue name", () => {
+    const bindings = readCheckBindings({
+      checks: [
+        { name: "Test Body", symptom: { name: "rebinding" }, engines: [{ name: "eslint" }] },
+      ],
+      repoRoot: "/repo",
+      fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
+      path: PATH,
+    });
+
+    expect(bindings).toEqual({
+      outcome: "failed",
+      error: { kind: "not-a-check-address", check: "rebinding#Test Body" },
     });
   });
 });
