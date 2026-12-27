@@ -160,7 +160,7 @@ describe("createChecksModuleText", () => {
     });
 
     expect(text).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_create from "@hailstails/hone/namespace-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { hone, "team": plugin0_create({ namespace: \"team\", rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } }) }, rules: { "team/no-skips": "error" } }];\n',
+      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_create from "@hailstails/hone/namespace-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { hone, "team": plugin0_create({ namespace: \"team\", plugins: [plugin0_0, plugin0_1], selected: {\"no-for-of\":1,\"no-skips\":0} }) }, rules: { "team/no-skips": "error" } }];\n',
     );
   });
 

@@ -18,7 +18,7 @@ describe("createNamespacePluginText", () => {
     });
   });
 
-  it("imports each module a namespace draws on and gives the namespace plugin created from each selected rule of its own module", () => {
+  it("imports each module a namespace draws on and gives the namespace plugin combining them, with the module each rule is selected from", () => {
     const text = createNamespacePluginText({
       namespace: "hone",
       importName: "plugin1",
@@ -37,7 +37,7 @@ describe("createNamespacePluginText", () => {
         'import plugin1_1 from "./tools/loops.ts";',
       ],
       plugin:
-        'plugin1_create({ namespace: "hone", rules: { "no-class-authoring": plugin1_0.rules["no-class-authoring"], "no-for-of": plugin1_1.rules["no-for-of"] } })',
+        'plugin1_create({ namespace: "hone", plugins: [plugin1_0, plugin1_1], selected: {"no-class-authoring":0,"no-for-of":1} })',
     });
   });
 });

@@ -185,7 +185,7 @@ export default [
   {
     name: "hone-core/piece/hone",
     files: ["**/*.{ts,tsx,mts,cts}"],
-    plugins: { "hone": piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } }) },
+    plugins: { "hone": piece0_create({ namespace: "hone", plugins: [piece0_0, piece0_1], selected: {"no-class-authoring":0,"no-for-of":1} }) },
     rules: { "hone/no-class-authoring": "error" },
   },
 ];

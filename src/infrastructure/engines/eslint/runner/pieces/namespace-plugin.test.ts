@@ -20,7 +20,7 @@ describe("mergeNamespacePlugins", () => {
     expect(merged).toBe(plugin);
   });
 
-  it("holds only each selected rule, taken from the plugin it is selected from", () => {
+  it("holds every rule of its plugins, each selected rule taken from the plugin it is selected from", () => {
     const classPlugin: LoadedEslintPlugin = {
       rules: {
         "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor },
@@ -29,6 +29,7 @@ describe("mergeNamespacePlugins", () => {
     };
     const loopsPlugin: LoadedEslintPlugin = {
       rules: {
+        "no-while": { meta: { type: "problem" }, create: createsNoVisitor },
         "no-class-authoring": { meta: { type: "layout" }, create: createsNoVisitor },
         "no-for-of": { meta: { type: "suggestion" }, create: createsNoVisitor },
       },
@@ -46,6 +47,7 @@ describe("mergeNamespacePlugins", () => {
       rules: {
         "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor },
         "no-for-of": { meta: { type: "suggestion" }, create: createsNoVisitor },
+        "no-while": { meta: { type: "problem" }, create: createsNoVisitor },
       },
     });
   });

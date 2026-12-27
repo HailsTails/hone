@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { findRepeatedRule, mapRulesToNamespaceSources } from "./namespace-sources.ts";
+import {
+  createNamespaceComposition,
+  findRepeatedRule,
+  mapRulesToNamespaceSources,
+} from "./namespace-sources.ts";
 
 describe("findRepeatedRule", () => {
   it("finds the second selection of one rule of one namespace", () => {
@@ -57,5 +61,32 @@ describe("mapRulesToNamespaceSources", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("createNamespaceComposition", () => {
+  it("is the module itself when a namespace has one source", () => {
+    const composition = createNamespaceComposition({
+      sources: ["class.ts"],
+      rules: [{ rule: "no-class-authoring", source: 0 }],
+    });
+
+    expect(composition).toStrictEqual({ kind: "module", source: "class.ts" });
+  });
+
+  it("combines several sources, with the source each rule is selected from", () => {
+    const composition = createNamespaceComposition({
+      sources: ["class.ts", "loops.ts"],
+      rules: [
+        { rule: "no-class-authoring", source: 0 },
+        { rule: "no-for-of", source: 1 },
+      ],
+    });
+
+    expect(composition).toStrictEqual({
+      kind: "combined",
+      sources: ["class.ts", "loops.ts"],
+      selected: { "no-class-authoring": 0, "no-for-of": 1 },
+    });
   });
 });

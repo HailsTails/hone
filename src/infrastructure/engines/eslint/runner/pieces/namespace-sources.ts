@@ -14,6 +14,29 @@ export type NamespaceSources<Source> = {
   readonly rules: readonly NamespaceRule[];
 };
 
+export type NamespaceComposition<Source> =
+  | { readonly kind: "module"; readonly source: Source }
+  | {
+      readonly kind: "combined";
+      readonly sources: readonly Source[];
+      readonly selected: Readonly<Record<string, number>>;
+    };
+
+export const createNamespaceComposition = <Source>(request: {
+  readonly sources: readonly Source[];
+  readonly rules: readonly NamespaceRule[];
+}): NamespaceComposition<Source> => {
+  const { sources } = request;
+  const [source, ...others] = sources;
+  return source !== undefined && others.length === 0
+    ? { kind: "module", source }
+    : {
+        kind: "combined",
+        sources,
+        selected: Object.fromEntries(request.rules.map(({ rule, source: from }) => [rule, from])),
+      };
+};
+
 export const findRepeatedRule = <Source>(
   rules: readonly NamespacedRule<Source>[],
 ): NamespacedRule<Source> | undefined =>
