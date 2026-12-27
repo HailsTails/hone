@@ -34,6 +34,7 @@ import type { NamedFolderKind } from "../../../domain/records/hone-records/named
 import { createUnbannedDependency } from "../../../domain/records/hone-records/outside-dependency.ts";
 import {
   createDebtReach,
+  mapRecordedToReach,
   createDeviationRecipe,
   createFiledSymptom,
   type FiledSymptom,
@@ -187,7 +188,7 @@ const createPlacedFile = (request: {
   return placed.outcome === "failed" ? refusedWith(placed.error) : placed;
 };
 
-const notBanned = (request: {
+const createDependencyResolution = (request: {
   readonly namedBans: readonly NamedBan[];
   readonly dependency: string;
 }): Resolution<string> => {
@@ -202,37 +203,6 @@ const mapTextToOutsideParty = (request: { readonly text: string }): OutsideParty
   return request.text.includes(SCHEME_SEPARATOR)
     ? { kind: "scheme-module", specifier: request.text }
     : { kind: "package", dependency: request.text };
-};
-
-const mapCheckNameToReach = (
-  request: Pick<RecordLookups, "content"> & {
-    readonly symptom: SymptomAddress;
-    readonly check: string;
-  },
-): RecordReach => {
-  const check = { name: request.check, symptom: request.symptom };
-  return request.content.check(check).outcome === "failed"
-    ? { reaches: "unknown-check", check: request.check }
-    : { reaches: "one-check", check };
-};
-
-const mapRecordedToReach = (
-  request: Pick<RecordLookups, "content"> & {
-    readonly symptom: SymptomAddress;
-    readonly recorded: RecordedReach;
-  },
-): RecordReach => {
-  const { recorded } = request;
-  switch (recorded.reaches) {
-    case "whole-symptom":
-      return { reaches: "whole-symptom" };
-    case "one-check":
-      return mapCheckNameToReach({
-        content: request.content,
-        symptom: request.symptom,
-        check: recorded.check,
-      });
-  }
 };
 
 const createRecordedSymptom = (
@@ -565,7 +535,10 @@ const readDependencyRecord = (request: Resolving): Resolution<DependencyRecord> 
     return form;
   }
   const { nativeWay, whyNotEnough, peerRisk } = form.value;
-  const dependency = notBanned({ namedBans: request.namedBans, dependency: form.value.dependency });
+  const dependency = createDependencyResolution({
+    namedBans: request.namedBans,
+    dependency: form.value.dependency,
+  });
   return dependency.outcome === "failed"
     ? dependency
     : resolved({
