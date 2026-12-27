@@ -226,5 +226,13 @@ export const projectNamedEngines = async (
     ...request,
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   });
-  return loaded.outcome === "failed" ? loaded : projectLoadedEngines(loaded.value);
+  if (loaded.outcome === "failed") return loaded;
+  const projected = await projectLoadedEngines(loaded.value);
+  if (projected.outcome === "failed") return projected;
+  const { engines, engineRequest } = loaded.value;
+  const outputs = projected.value.map(({ file }) => file);
+  const judged = mapRequestToJudgedRequest({ engineRequest, outputs });
+  return judged.files.length === engineRequest.files.length
+    ? projected
+    : projectLoadedEngines({ engines, engineRequest: judged });
 };
