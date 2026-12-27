@@ -11,7 +11,7 @@ import type { Result } from "../../../src/domain/result.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/rule-set-facts.ts";
 import { bindCheck, type CheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { createDefaultCheckSettings } from "../../../src/domain/settings/clause-settings/check-setting-declarations.ts";
+import { createDefaultCheckSettings } from "../../../src/domain/settings/check-settings/typed-setting-declarations.ts";
 import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import { readNamedPiece } from "../../../src/infrastructure/engines/named-piece.ts";
 import type { RecipeExampleFailure } from "./recipe-example-failure.ts";

@@ -18,7 +18,7 @@ const importFile = repoPathSchema.parse("src/import/rows.ts");
 
 const ADDRESS: CheckAddressText = "duplicate-decision#regular-expression-restated";
 
-const CLAUSE = {
+const BINDING = {
   edition: FIRST_EDITION,
   address: ADDRESS,
   ruleSet: "hone",
@@ -40,7 +40,7 @@ describe("regular expressions restated across files", () => {
   it("skips JavaScript source without reading it", () => {
     const file = repoPathSchema.parse("src/rows.js");
     const prepared = check.createPreparedCheck({
-      bindings: [CLAUSE],
+      bindings: [BINDING],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -121,7 +121,7 @@ describe("regular expressions restated across files", () => {
   ])("$name", ({ importSource, exportSource, expected }) => {
     const exportFile = repoPathSchema.parse("src/export/rows.ts");
     const prepared = check.createPreparedCheck({
-      bindings: [CLAUSE],
+      bindings: [BINDING],
       repository: { ...REPOSITORY, files: [importFile, exportFile] },
       syntaxApi,
     });
@@ -175,7 +175,7 @@ describe("regular expressions restated across files", () => {
 
   it("leaves a pattern its own file writes twice", () => {
     const prepared = check.createPreparedCheck({
-      bindings: [CLAUSE],
+      bindings: [BINDING],
       repository: { ...REPOSITORY, files: [importFile] },
       syntaxApi,
     });

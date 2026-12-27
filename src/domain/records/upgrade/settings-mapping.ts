@@ -10,7 +10,7 @@ import {
   readClauseEntries,
   readClauseEntry,
 } from "../../rule-set/upgrade/clause-address.ts";
-import type { JsonSettingValues } from "../../settings/clause-settings/json-setting-values.ts";
+import type { JsonSettingValues } from "../../settings/check-settings/json-setting-values.ts";
 import { DEFAULT_CONVENTIONS } from "../../settings/conventions.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
 import { reportOutputOfVersionOne } from "../../settings/report-output.ts";

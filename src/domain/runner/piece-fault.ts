@@ -3,7 +3,7 @@ import type { ParserText } from "../report/parser-text.ts";
 import type { UnconvertedText } from "../report/unconverted-text.ts";
 import type { EngineId, RuleSetName } from "../rule-set/identifier-types.ts";
 import type { PieceDeclarationFault } from "../rule-set/piece-declaration-fault.ts";
-import type { SettingDeclarationRefused } from "../settings/clause-settings/check-setting-refusal.ts";
+import type { SettingDeclarationRefused } from "../settings/check-settings/check-setting-refusal.ts";
 import type { WalkerPieceFault } from "./walker-piece-fault.ts";
 
 export type PluginModuleFault =

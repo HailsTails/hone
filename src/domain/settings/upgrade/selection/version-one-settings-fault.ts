@@ -1,12 +1,12 @@
 import type { FieldRefused } from "../../../report/field-refused.ts";
 import type { ClauseAddress } from "../../../rule-set/upgrade/clause-address-types.ts";
 import type { CheckSettingsListing } from "../../check-choices.ts";
-import type { ClauseSettingRefusal } from "../../clause-settings/check-setting-refusal.ts";
+import type { DeclaredSettingRefusal } from "../../check-settings/check-setting-refusal.ts";
 
 export type ClauseSettingRefused = {
   readonly kind: "clause-setting-refused";
   readonly clause: ClauseAddress;
-  readonly refusal: ClauseSettingRefusal;
+  readonly refusal: DeclaredSettingRefusal;
 };
 
 export type VersionOneSettingsFault =

@@ -83,7 +83,7 @@ const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail> = {
   "check-setting-refused": ({ failure }) => mapCheckSettingRefusedToFields({ refused: failure }),
   "setting-declaration-refused": ({ failure }) =>
     mapSettingDeclarationRefusedToFields({ refused: failure }),
-  "checks-unrun": ({ failure }) => ["no piece runs the clause of", failure.checks.join(", ")],
+  "checks-unrun": ({ failure }) => ["no piece runs", failure.checks.join(", ")],
   "form-check-unregistered": ({ failure }) => [
     `form ${failure.form} names ${failure.check},`,
     "and no piece of that check points back here",

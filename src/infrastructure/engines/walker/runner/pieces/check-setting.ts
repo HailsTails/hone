@@ -9,7 +9,7 @@ import {
   type CheckSettingValue,
   readCheckSettingValue,
   type SettingValueOfKind,
-} from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
+} from "../../../../../domain/settings/check-settings/check-setting-values.ts";
 
 export const mapTextToCheckSettingKind = (request: {
   readonly text: string;

@@ -426,7 +426,7 @@ describe("engineMeasurementOf", () => {
     expect(engineMeasurement).toBe("nothing-to-measure");
   });
 
-  it("says nothing-selected for a run with no selected clause", () => {
+  it("says nothing-selected for a run with no selected check", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath(FILE_B);

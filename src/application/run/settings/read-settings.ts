@@ -10,11 +10,11 @@ import type {
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
+import type { DeclaredEditions } from "../../../domain/rule-set/edition-types.ts";
 import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
+import type { CheckExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import type { RuleSetsFailure } from "../../../domain/rule-set/rule-sets-failure.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
@@ -27,7 +27,7 @@ import {
   type ChosenCheck,
   createNamedCheckChoices,
 } from "../../../domain/settings/check-choices.ts";
-import { createSettledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
+import { createSettledCheckSettings } from "../../../domain/settings/check-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import { mapEditionToConventions } from "../../../domain/settings/conventions.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
@@ -60,9 +60,9 @@ export type SettingsFailure =
 
 type SourcesRequest = { readonly sources: SettingsSources; readonly file: SettingsFile };
 
-const ruleSetsListed = (request: {
+const findListedRuleSets = (request: {
   readonly file: SettingsFile;
-}): readonly ClauseAddress["ruleSet"][] => {
+}): readonly RuleSetIdentity[] => {
   const ruleSets = [
     ...request.file.checks.map((listed) => listed.address),
     ...request.file.checkSettings.map((given) => given.address),
@@ -79,7 +79,7 @@ const readHeldCatalogues = (
   request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
   const held = everyOk({
-    entries: ruleSetsListed(request),
+    entries: findListedRuleSets(request),
     resolve: (ruleSet): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
       if (createRuleSetFacts({ ruleSet }).filesRoot === "install-root") {
         return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
@@ -137,9 +137,9 @@ const readVersionTwoSettingsFile = (
 
 type SelectedCheck = {
   readonly address: ListedAddress;
-  readonly exceptions: ClauseExceptions;
+  readonly exceptions: CheckExceptions;
   readonly binding: CheckBinding;
-  readonly editions: ClauseEditions;
+  readonly editions: DeclaredEditions;
   readonly forfeiture?: OverrideForfeiture;
   readonly replaced?: ReplacedForfeiture;
 };

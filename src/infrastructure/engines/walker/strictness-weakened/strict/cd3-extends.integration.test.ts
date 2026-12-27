@@ -170,7 +170,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
     createCheckBinding({ address: CATCH, ...request }),
   ];
 
-  const EVERY_CLAUSE_ON_EVERY_TSCONFIG = [
+  const EVERY_CHECK_ON_EVERY_TSCONFIG = [
     { check: STRICT, file: INHERITS },
     { check: UNCHECKED, file: INHERITS },
     { check: EXACT, file: INHERITS },
@@ -320,7 +320,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         value: {
           hits,
           nativeExceptions: [],
-          measured: EVERY_CLAUSE_ON_EVERY_TSCONFIG,
+          measured: EVERY_CHECK_ON_EVERY_TSCONFIG,
           inapplicable: [],
           projection: "none",
           slices: [],

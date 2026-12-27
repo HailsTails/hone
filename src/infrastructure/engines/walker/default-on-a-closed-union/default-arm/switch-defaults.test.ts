@@ -31,7 +31,7 @@ const loadedParsePort = await loadParsePort({
 
 const FILE = "src/state.ts";
 const ADDRESS: CheckAddressText = "default-on-a-closed-union#default-arm";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -58,7 +58,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -106,7 +106,7 @@ describe("CD-8 switch default arms on code text", () => {
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -160,7 +160,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -216,7 +216,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -258,7 +258,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -300,7 +300,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -336,7 +336,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -372,7 +372,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -408,7 +408,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -452,7 +452,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -500,7 +500,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -531,7 +531,7 @@ describe("CD-8 switch default arms on code text", () => {
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi, parse } = loadedParsePort.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -593,8 +593,8 @@ describe("CD-8 switch default arms on code text", () => {
     const { syntaxApi, parse } = loadedParsePort.value;
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: first.value },
-        { ...CLAUSE, address: "acme/switches#default-arm", edition: second.value },
+        { ...BINDING, edition: first.value },
+        { ...BINDING, address: "acme/switches#default-arm", edition: second.value },
       ],
       repository: {
         files: [filePath.value],
@@ -669,7 +669,7 @@ describe("CD-8 switch default arms on code text", () => {
     assert(written.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: written.value }],
+      bindings: [{ ...BINDING, edition: written.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -754,7 +754,7 @@ describe("CD-8 switch default arms on code text", () => {
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),

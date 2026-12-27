@@ -17,7 +17,7 @@ const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "tests/git.test.ts";
 const ADDRESS: CheckAddressText = "inherited-environment-in-a-subprocess#git-spawn-environment";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -34,7 +34,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -83,7 +83,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -152,7 +152,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -185,7 +185,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -229,7 +229,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -264,7 +264,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -298,7 +298,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: () => "present",
@@ -368,7 +368,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: () => "present",
@@ -396,7 +396,7 @@ describe("the repository's declared test files", () => {
       assert(firstEdition.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: () => "present",
@@ -432,7 +432,7 @@ describe("the repository's declared test files", () => {
       assert(firstEdition.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: () => "present",

@@ -23,7 +23,7 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#unlisted-cast-site";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -73,7 +73,7 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -106,7 +106,7 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -131,7 +131,7 @@ describe("CD-2 existing cast capability", () => {
     expect(readText).not.toHaveBeenCalled();
   });
 
-  it("emits an arbitrary cast with its owned clause, supplied anchor and eighty-character snippet", () => {
+  it("emits an arbitrary cast with its owned check, supplied anchor and eighty-character snippet", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -139,7 +139,7 @@ describe("CD-2 existing cast capability", () => {
     const source =
       "rawText as Category;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -181,7 +181,7 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const source = "rawText as Category;\n<Category>other;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -228,7 +228,7 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const source = "<Category>rawText;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -265,7 +265,7 @@ describe("CD-2 existing cast capability", () => {
     const source =
       "candidate as unknown;\n'permitted' as const;\nschema as Schema;\njsonSchema as Tool['inputSchema'];\nallResult.value as ReadonlyArray<RowShape>;\nimport type { ZodObject as Schema } from 'zod/v4';\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -310,7 +310,7 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -353,7 +353,7 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -386,7 +386,7 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -433,7 +433,7 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const source = "candidate as any;\ncandidate as Map<string, any>;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -474,7 +474,7 @@ describe("unlisted-cast-site edition 2", () => {
     const prepared = check.createPreparedCheck({
       bindings: [
         {
-          ...CLAUSE,
+          ...BINDING,
           edition: secondEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
@@ -518,7 +518,7 @@ describe("unlisted-cast-site edition 2", () => {
     assert(secondEdition.outcome === "ok");
     const source = "rows as RowShape;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -555,7 +555,7 @@ describe("unlisted-cast-site edition 2", () => {
     const prepared = check.createPreparedCheck({
       bindings: [
         {
-          ...CLAUSE,
+          ...BINDING,
           edition: secondEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
@@ -604,7 +604,7 @@ describe("unlisted-cast-site edition 2", () => {
     const prepared = check.createPreparedCheck({
       bindings: [
         {
-          ...CLAUSE,
+          ...BINDING,
           edition: secondEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
@@ -644,7 +644,7 @@ describe("unlisted-cast-site edition 2", () => {
     const prepared = check.createPreparedCheck({
       bindings: [
         {
-          ...CLAUSE,
+          ...BINDING,
           edition: secondEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
@@ -692,12 +692,12 @@ describe("unlisted-cast-site edition 2", () => {
     const prepared = check.createPreparedCheck({
       bindings: [
         {
-          ...CLAUSE,
+          ...BINDING,
           edition: firstEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
         {
-          ...CLAUSE,
+          ...BINDING,
           edition: secondEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },

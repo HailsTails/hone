@@ -45,7 +45,7 @@ const CONFIG = "tsconfig.json";
 const FIRST: CheckAddressText = "example#first-check";
 const SECOND: CheckAddressText = "example#second-check";
 
-const clauseFor = (request: {
+const createBinding = (request: {
   readonly address: CheckAddressText;
   readonly module: string;
   readonly edition: Edition;
@@ -122,7 +122,7 @@ const NOTHING_PROJECTED = {
 };
 
 const createTypedBinding = (edition: Edition): CheckBinding => ({
-  ...clauseFor({ address: FIRST, module: "typed.ts", edition }),
+  ...createBinding({ address: FIRST, module: "typed.ts", edition }),
   settings: { module: "typed.ts", types: "read" },
   typeNeed: "needs-types",
 });
@@ -237,7 +237,7 @@ it("loads TypeScript 6 from the development install", async () => {
 });
 
 describe("createWalkerRunner run", () => {
-  it("walks every tracked path and reports each file's hits in source then clause order, then each piece's finishing hits", async () => {
+  it("walks every tracked path and reports each file's hits in source then check order, then each piece's finishing hits", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -248,12 +248,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -272,7 +272,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(runOutcome).toEqual({
@@ -516,12 +516,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -537,7 +537,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(runOutcome).toEqual({
@@ -571,12 +571,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -593,7 +593,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(read.mock.calls).toEqual([[{ path: "/repo/src/alpha.ts" }]]);
@@ -610,12 +610,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -630,7 +630,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
@@ -639,7 +639,7 @@ describe("createWalkerRunner run", () => {
     expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause, secondClause],
+          bindings: [firstBinding, secondBinding],
           repository: { ...RUN_REPOSITORY, files: [ALPHA, CONFIG] },
           syntaxApi,
           uncheckedFiles: [],
@@ -659,12 +659,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -681,13 +681,13 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause, secondClause],
+          bindings: [firstBinding, secondBinding],
           repository: { ...RUN_REPOSITORY, files: [ALPHA, CONFIG] },
           syntaxApi,
           uncheckedFiles: [],
@@ -732,7 +732,9 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value],
       uncheckedPaths: [],
-      bindings: [clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value })],
+      bindings: [
+        createBinding({ address: FIRST, module: "shared.ts", edition: firstEdition.value }),
+      ],
     });
     const [call] = createPreparedCheck.mock.calls;
     assert(call !== undefined);
@@ -752,7 +754,7 @@ describe("createWalkerRunner run", () => {
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -774,13 +776,13 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value],
       testFiles,
-      bindings: [firstClause],
+      bindings: [firstBinding],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause],
+          bindings: [firstBinding],
           repository: { ...RUN_REPOSITORY, files: [ALPHA], testFiles },
           syntaxApi,
           uncheckedFiles: [],
@@ -798,7 +800,7 @@ describe("createWalkerRunner run", () => {
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -816,13 +818,13 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value],
       readChangedFiles,
-      bindings: [firstClause],
+      bindings: [firstBinding],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause],
+          bindings: [firstBinding],
           repository: { ...RUN_REPOSITORY, files: [ALPHA], readChangedFiles },
           syntaxApi,
           uncheckedFiles: [],
@@ -850,10 +852,14 @@ describe("createWalkerRunner run", () => {
     ];
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
     const reading = {
-      ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
+      ...createBinding({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
       conventions: ["generated", "layers"],
     } satisfies CheckBinding;
-    const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
+    const other = createBinding({
+      address: SECOND,
+      module: "other.ts",
+      edition: firstEdition.value,
+    });
     const createPreparedCheck = createSkippingCheck();
 
     const report = await runnerWith({
@@ -898,10 +904,14 @@ describe("createWalkerRunner run", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const reading = {
-      ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
+      ...createBinding({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
       conventions: ["fixtures"],
     } satisfies CheckBinding;
-    const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
+    const other = createBinding({
+      address: SECOND,
+      module: "other.ts",
+      edition: firstEdition.value,
+    });
     const createPreparedCheck = createSkippingCheck();
 
     const report = await runnerWith({
@@ -932,7 +942,7 @@ describe("createWalkerRunner run", () => {
     ]);
   });
 
-  it("is piece-invalid without loading anything when a clause's settings name a module outside its piece folder", async () => {
+  it("is piece-invalid without loading anything when a check's settings name a module outside its piece folder", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -944,7 +954,7 @@ describe("createWalkerRunner run", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const modules = modulesOf({ check: createLetKeywordPiece(config.value) });
-    const escaping = clauseFor({
+    const escaping = createBinding({
       address: FIRST,
       module: "../escape.ts",
       edition: firstEdition.value,
@@ -995,12 +1005,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1020,7 +1030,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(runOutcome).toEqual({
@@ -1040,12 +1050,12 @@ describe("createWalkerRunner run", () => {
     assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1070,7 +1080,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
     });
 
     expect(runOutcome).toEqual({
@@ -1091,11 +1101,13 @@ describe("createWalkerRunner run", () => {
     assert(installRoot.outcome === "ok");
     const alpha = createRepoPath(ALPHA);
     assert(alpha.outcome === "ok");
-    const config = createRepoPath(CONFIG);
-    assert(config.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause = clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value });
+    const binding = createBinding({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const hit = {
       check: FIRST,
       file: alpha.value,
@@ -1123,9 +1135,8 @@ describe("createWalkerRunner run", () => {
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
       files: [alpha.value],
-      trackedPaths: [alpha.value, config.value],
-      uncheckedPaths: [],
-      bindings: [clause],
+      trackedPaths: [alpha.value],
+      bindings: [binding],
     });
 
     expect(runOutcome).toEqual({
@@ -1172,8 +1183,16 @@ describe("createWalkerRunner run", () => {
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValueOnce({ outcome: "ok", value: { check: createPiece(() => oldFileCheck) } })
       .mockResolvedValueOnce({ outcome: "ok", value: { check: createPiece(skippingFirst) } });
-    const first = clauseFor({ address: FIRST, module: "first.ts", edition: firstEdition.value });
-    const second = clauseFor({ address: SECOND, module: "second.ts", edition: firstEdition.value });
+    const first = createBinding({
+      address: FIRST,
+      module: "first.ts",
+      edition: firstEdition.value,
+    });
+    const second = createBinding({
+      address: SECOND,
+      module: "second.ts",
+      edition: firstEdition.value,
+    });
     const runner = runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules: { load } });
 
     const outcome = await runner.run({
@@ -1234,12 +1253,12 @@ const pieceReadingAlphaThenBeta = (): WalkerPiece => ({
   }),
 });
 
-const escapingClause = (request: {
+const createEscapingBinding = (request: {
   readonly address: CheckAddressText;
   readonly escapingDirectives: readonly string[];
   readonly edition: Edition;
 }): CheckBinding => ({
-  ...clauseFor({ address: request.address, module: "shared.ts", edition: request.edition }),
+  ...createBinding({ address: request.address, module: "shared.ts", edition: request.edition }),
   settings: { module: "shared.ts", escapingDirectives: request.escapingDirectives },
 });
 
@@ -1288,21 +1307,21 @@ const createDisable = (request: {
   extent: "lines",
 });
 
-const BOTH_CLAUSES_ON_ALPHA_AND_BETA = [
+const BOTH_CHECKS_ON_ALPHA_AND_BETA = [
   { check: FIRST, file: ALPHA },
   { check: SECOND, file: ALPHA },
   { check: FIRST, file: BETA },
   { check: SECOND, file: BETA },
 ];
-const BOTH_CLAUSES_ON_SKIPPED_PATHS = [
+const BOTH_CHECKS_ON_SKIPPED_PATHS = [
   { check: FIRST, file: SKIPPED },
   { check: SECOND, file: SKIPPED },
   { check: FIRST, file: CONFIG },
   { check: SECOND, file: CONFIG },
 ];
 
-describe("createWalkerRunner run, type directives a clause declares as its escapes", () => {
-  it("reports each declared directive, tracked reference or not, as an inline disable of that clause in every file its piece reads", async () => {
+describe("createWalkerRunner run, type directives a check declares as its escapes", () => {
+  it("reports each declared directive, tracked reference or not, as an inline disable of that check in every file its piece reads", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -1318,7 +1337,7 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
       files: files.value,
       config: config.value,
       bindings: [
-        escapingClause({
+        createEscapingBinding({
           address: FIRST,
           escapingDirectives: [EXPECTATION, IGNORE, NOCHECK],
           edition: firstEdition.value,
@@ -1358,7 +1377,7 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
     });
   });
 
-  it("reports only the directives each clause declares, and none for a clause that declares none", async () => {
+  it("reports only the directives each check declares, and none for a check that declares none", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -1374,12 +1393,12 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
       files: files.value,
       config: config.value,
       bindings: [
-        escapingClause({
+        createEscapingBinding({
           address: FIRST,
           escapingDirectives: [IGNORE],
           edition: firstEdition.value,
         }),
-        clauseFor({ address: SECOND, module: "shared.ts", edition: firstEdition.value }),
+        createBinding({ address: SECOND, module: "shared.ts", edition: firstEdition.value }),
       ],
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
@@ -1397,15 +1416,15 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
           createDisable({ check: FIRST, file: ALPHA, line: 4, text: `// ${IGNORE} reason (#42)` }),
           createDisable({ check: FIRST, file: BETA, line: 4, text: `// ${IGNORE} reason (#42)` }),
         ],
-        measured: BOTH_CLAUSES_ON_ALPHA_AND_BETA,
-        inapplicable: BOTH_CLAUSES_ON_SKIPPED_PATHS,
+        measured: BOTH_CHECKS_ON_ALPHA_AND_BETA,
+        inapplicable: BOTH_CHECKS_ON_SKIPPED_PATHS,
       },
     });
   });
 });
 
 describe("createWalkerRunner run, type directives several bindings or conform meet", () => {
-  it("reports one inline disable per declaring clause, in clause order, for a directive two bindings declare", async () => {
+  it("reports one inline disable per declaring check, in check order, for a directive two bindings declare", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -1421,12 +1440,12 @@ describe("createWalkerRunner run, type directives several bindings or conform me
       files: files.value,
       config: config.value,
       bindings: [
-        escapingClause({
+        createEscapingBinding({
           address: FIRST,
           escapingDirectives: [EXPECTATION],
           edition: firstEdition.value,
         }),
-        escapingClause({
+        createEscapingBinding({
           address: SECOND,
           escapingDirectives: [EXPECTATION],
           edition: firstEdition.value,
@@ -1446,8 +1465,8 @@ describe("createWalkerRunner run, type directives several bindings or conform me
           createDisable({ check: FIRST, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
           createDisable({ check: SECOND, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
         ],
-        measured: BOTH_CLAUSES_ON_ALPHA_AND_BETA,
-        inapplicable: BOTH_CLAUSES_ON_SKIPPED_PATHS,
+        measured: BOTH_CHECKS_ON_ALPHA_AND_BETA,
+        inapplicable: BOTH_CHECKS_ON_SKIPPED_PATHS,
       },
     });
   });
@@ -1464,7 +1483,7 @@ describe("createWalkerRunner run, type directives several bindings or conform me
 
     const conformance = await runner.conform({
       bindings: [
-        escapingClause({
+        createEscapingBinding({
           address: FIRST,
           escapingDirectives: [IGNORE],
           edition: firstEdition.value,
@@ -1481,7 +1500,7 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     });
   });
 
-  it("is piece-invalid when a clause declares an escape the compiler does not honour", async () => {
+  it("is piece-invalid when a check declares an escape the compiler does not honour", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -1497,7 +1516,7 @@ describe("createWalkerRunner run, type directives several bindings or conform me
       files: files.value,
       config: config.value,
       bindings: [
-        escapingClause({
+        createEscapingBinding({
           address: FIRST,
           escapingDirectives: ["@ts-check"],
           edition: firstEdition.value,
@@ -1540,7 +1559,7 @@ describe("createWalkerRunner conform", () => {
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1584,7 +1603,7 @@ describe("createWalkerRunner conform", () => {
     });
 
     const conformance = await runner.conform({
-      bindings: [firstClause],
+      bindings: [firstBinding],
       cases: [
         { name: "let on line two", fileName: alpha.value, source: SOURCE, expectedLines: [1, 2] },
         {
@@ -1611,7 +1630,7 @@ describe("createWalkerRunner conform", () => {
     assert(config.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const binding = clauseFor({ address: FIRST, module: "shared.ts", edition: edition.value });
+    const binding = createBinding({ address: FIRST, module: "shared.ts", edition: edition.value });
     const createPreparedCheck: WalkerPiece["createPreparedCheck"] = () => ({
       outcome: "ok",
       value: {
@@ -1662,12 +1681,12 @@ describe("createWalkerRunner conform", () => {
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const secondClause = clauseFor({
+    const secondBinding = createBinding({
       address: SECOND,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1699,7 +1718,7 @@ describe("createWalkerRunner conform", () => {
     });
 
     const conformance = await runner.conform({
-      bindings: [firstClause, secondClause],
+      bindings: [firstBinding, secondBinding],
       cases: [
         { name: "let on line two", fileName: alpha.value, source: SOURCE, expectedLines: [2] },
       ],
@@ -1721,7 +1740,7 @@ describe("createWalkerRunner conform", () => {
     const { alpha, beta } = paths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1746,7 +1765,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      bindings: [firstClause],
+      bindings: [firstBinding],
       cases: [
         {
           name: "a copy in another file",
@@ -1765,7 +1784,7 @@ describe("createWalkerRunner conform", () => {
     expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause],
+          bindings: [firstBinding],
           repository: { ...CASE_REPOSITORY, files: [ALPHA, BETA] },
           syntaxApi,
           uncheckedFiles: [],
@@ -1785,7 +1804,9 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      bindings: [clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value })],
+      bindings: [
+        createBinding({ address: FIRST, module: "shared.ts", edition: firstEdition.value }),
+      ],
       cases: [
         {
           name: "a copy in another file",
@@ -1846,7 +1867,7 @@ describe("createWalkerRunner conform", () => {
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1857,12 +1878,12 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      bindings: [firstClause],
+      bindings: [firstBinding],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
-      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi, uncheckedFiles: [] }],
+      [{ bindings: [firstBinding], repository: CASE_REPOSITORY, syntaxApi, uncheckedFiles: [] }],
     ]);
   });
 
@@ -1873,7 +1894,7 @@ describe("createWalkerRunner conform", () => {
     assert(domainFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1883,7 +1904,7 @@ describe("createWalkerRunner conform", () => {
     ];
     const createPreparedCheck = createSkippingCheck();
 
-    const binding: CheckBinding = { ...firstClause, conventions: ["layers"] };
+    const binding: CheckBinding = { ...firstBinding, conventions: ["layers"] };
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
@@ -1905,14 +1926,14 @@ describe("createWalkerRunner conform", () => {
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
     });
     const createPreparedCheck = createSkippingCheck();
 
-    const binding: CheckBinding = { ...firstClause, conventions: ["fixtures"] };
+    const binding: CheckBinding = { ...firstBinding, conventions: ["fixtures"] };
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
@@ -1940,7 +1961,7 @@ describe("createWalkerRunner conform", () => {
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1951,14 +1972,14 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      bindings: [firstClause],
+      bindings: [firstBinding],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause],
+          bindings: [firstBinding],
           repository: {
             ...CASE_REPOSITORY,
             testFiles: {
@@ -1979,7 +2000,7 @@ describe("createWalkerRunner conform", () => {
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -1990,7 +2011,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      bindings: [firstClause],
+      bindings: [firstBinding],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
     const [checkCall] = createPreparedCheck.mock.calls;
@@ -2006,7 +2027,7 @@ describe("createWalkerRunner conform", () => {
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause = clauseFor({
+    const firstBinding = createBinding({
       address: FIRST,
       module: "shared.ts",
       edition: firstEdition.value,
@@ -2017,12 +2038,12 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      bindings: [firstClause],
+      bindings: [firstBinding],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
-      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi, uncheckedFiles: [] }],
+      [{ bindings: [firstBinding], repository: CASE_REPOSITORY, syntaxApi, uncheckedFiles: [] }],
     ]);
   });
 });

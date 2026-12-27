@@ -10,11 +10,11 @@ export type { CheckBinding } from "./domain/runner/check-binding.ts";
 export type {
   CheckSettingValue,
   CheckSettingValues,
-} from "./domain/settings/clause-settings/check-setting-values.ts";
+} from "./domain/settings/check-settings/check-setting-values.ts";
 export type {
   LocatedPattern,
   SettingValueOfKind,
-} from "./domain/settings/clause-settings/check-setting-values.ts";
+} from "./domain/settings/check-settings/check-setting-values.ts";
 export type { CheckAddressText } from "./domain/language-layer/check-address-text.ts";
 export type { ReportedSpecifics, Specific } from "./domain/language-layer/specifics.ts";
 export type { PieceFailure } from "./domain/runner/piece-failure-types.ts";

@@ -6,7 +6,7 @@ import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-addre
 import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
-import { CLAUSE_SETTING_FIELDS } from "../load-failures/check-setting-refusal-fields.ts";
+import { DECLARED_SETTING_FIELDS } from "../load-failures/check-setting-refusal-fields.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
@@ -47,7 +47,7 @@ export const VERSION_ONE_SETTINGS_FAULT_FIELDS: FailureFieldsTable<
   "clause-setting-refused": ({ failure }) => [
     mapClauseToSettingsField(failure),
     ...mapFailureToFields({
-      table: CLAUSE_SETTING_FIELDS,
+      table: DECLARED_SETTING_FIELDS,
       wording: { failure: failure.refusal },
     }),
   ],

@@ -1,14 +1,13 @@
-import { z } from "zod";
-
 import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-name.ts";
 import { DOC_PAGES } from "../../../src/domain/report/doc-page.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
-import { mapZodErrorToText } from "../../../src/infrastructure/content-files/zod-text.ts";
 import {
-  namedPieceImplementationSchema,
-  namedPieceModuleScopeSchema,
-} from "../../../src/infrastructure/engines/named-piece.ts";
+  PIECE_MODULE_KEYS,
+  type PieceModules,
+  type PieceModuleSettings,
+  readPieceModules,
+} from "../../../src/infrastructure/engines/piece-modules.ts";
 import { engineIdSchema } from "../../../src/infrastructure/hone-config-file/identifiers.ts";
 import {
   createRunnerFolderSegments,
@@ -53,9 +52,7 @@ const TOP_LEVEL_PROCESS_ENTRY = new RegExp(`^${INSTALL_SOURCE_FOLDER}/[^/]+\\.pr
 
 const PROCESS_ENTRY_SHAPES = [RUNNER_ENTRY, TOP_LEVEL_PROCESS_ENTRY] as const;
 
-const PIECE_FILE = new RegExp(`^${ENGINES_FOLDER}/([^/]+)/([^/]+)/piece\\.json$`);
-
-const NAMED_PIECE_FILE = new RegExp(
+const PIECE_FILE = new RegExp(
   `^${ENGINES_FOLDER}/([^/]+)/(${CATALOGUE_NAME})/(${CATALOGUE_NAME})/piece\\.json$`,
 );
 
@@ -101,33 +98,6 @@ export const TEST_FOLDERS: ReadonlySet<string> = new Set([
 
 const TEST_FILE_SUFFIX = ".test.ts";
 
-const pieceModuleSettingsSchema = z.looseObject({
-  module: z.string().optional(),
-  pluginModule: z.string().optional(),
-});
-
-const legacyPieceFileSchema = z.looseObject({
-  clauses: z.array(z.looseObject({ settings: pieceModuleSettingsSchema })),
-});
-
-const namedPieceFileSchema = z.looseObject({
-  version: z.literal(2),
-  implementation: namedPieceImplementationSchema.optional(),
-  moduleScope: namedPieceModuleScopeSchema,
-  settings: pieceModuleSettingsSchema.optional(),
-});
-
-const pieceFileSchema = z.union([
-  namedPieceFileSchema.transform((file) => ({ kind: "named" as const, file })),
-  legacyPieceFileSchema.transform((file) => ({ kind: "legacy" as const, file })),
-]);
-
-const PIECE_MODULE_KEYS: ReadonlySet<string> = new Set(pieceModuleSettingsSchema.keyof().options);
-
-type PieceFile = z.infer<typeof pieceFileSchema>;
-
-type PieceModuleSettings = z.infer<typeof pieceModuleSettingsSchema>;
-
 type SourceForm = "shipped" | "test-only";
 
 const sourceFormOf = (request: { readonly path: string }): SourceForm =>
@@ -144,22 +114,18 @@ export const builtModulePath = (request: { readonly path: string }): string =>
     ? `${request.path.slice(0, -SOURCE_MODULE_EXTENSION.length)}${BUILT_MODULE_EXTENSION}`
     : request.path;
 
-export const piecePathsIn = (request: {
+export const findPiecePaths = (request: {
   readonly sourcePaths: readonly string[];
 }): readonly string[] =>
   shippedPaths(request).filter((path) => {
     const match = PIECE_FILE.exec(path);
-    const named = NAMED_PIECE_FILE.exec(path);
-    return (
-      (named !== null && named[2] !== RUNNER_FOLDER) ||
-      (match !== null && match[2] !== RUNNER_FOLDER)
-    );
+    return match !== null && match[2] !== RUNNER_FOLDER;
   });
 
 type ParsedPiece = {
   readonly piece: PieceText;
   readonly document: unknown;
-  readonly file: PieceFile;
+  readonly file: PieceModules;
 };
 
 const readPiece = (request: { readonly piece: PieceText }): Result<ParsedPiece, PlanFailure> => {
@@ -170,19 +136,15 @@ const readPiece = (request: { readonly piece: PieceText }): Result<ParsedPiece, 
       error: { kind: "piece-invalid", path: request.piece.path, detail: document.error },
     };
   }
-  const parsed = pieceFileSchema.safeParse(document.value);
-  return parsed.success
+  const modules = readPieceModules({ document: document.value });
+  return modules.outcome === "ok"
     ? {
         outcome: "ok",
-        value: { piece: request.piece, document: document.value, file: parsed.data },
+        value: { piece: request.piece, document: document.value, file: modules.value },
       }
     : {
         outcome: "failed",
-        error: {
-          kind: "piece-invalid",
-          path: request.piece.path,
-          detail: mapZodErrorToText({ error: parsed.error }),
-        },
+        error: { kind: "piece-invalid", path: request.piece.path, detail: modules.error },
       };
 };
 
@@ -194,18 +156,16 @@ const modulesNamedIn = (request: { readonly settings: PieceModuleSettings }): re
 const pieceFolderOf = (request: { readonly path: string }): string =>
   request.path.slice(0, request.path.lastIndexOf("/"));
 
-type NamedPieceFile = Extract<PieceFile, { readonly kind: "named" }>["file"];
-
 const createModuleFolder = (request: {
   readonly path: string;
   readonly folder: string;
-  readonly file: NamedPieceFile;
+  readonly file: PieceModules;
 }): string => {
   const { implementation, moduleScope } = request.file;
   if (moduleScope === "shared") {
     return createSharedPluginFolderSegments({ installRoot: "" }).slice(1).join("/");
   }
-  const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.path)?.[1]);
+  const engine = engineIdSchema.safeParse(PIECE_FILE.exec(request.path)?.[1]);
   if (moduleScope === "runner" && engine.success) {
     return createRunnerFolderSegments({ installRoot: "", engine: engine.data }).slice(1).join("/");
   }
@@ -217,12 +177,7 @@ const createModuleFolder = (request: {
 const mapPieceToModules = (request: ParsedPiece): readonly string[] => {
   const { path } = request.piece;
   const folder = pieceFolderOf({ path });
-  const { kind, file } = request.file;
-  if (kind === "legacy") {
-    return file.clauses.flatMap(({ settings }) =>
-      modulesNamedIn({ settings }).map((module) => `${folder}/${module}`),
-    );
-  }
+  const { file } = request;
   if (file.settings === undefined) return [];
   const moduleFolder = createModuleFolder({ path, folder, file });
   return modulesNamedIn({ settings: file.settings }).map((module) => `${moduleFolder}/${module}`);
@@ -231,15 +186,13 @@ const mapPieceToModules = (request: ParsedPiece): readonly string[] => {
 type EngineImport = "by-package-name" | "by-path";
 
 const mapPieceToImport = (request: ParsedPiece): EngineImport =>
-  PACKAGE_IMPORTED_ENGINES.has(
-    (NAMED_PIECE_FILE.exec(request.piece.path) ?? PIECE_FILE.exec(request.piece.path))?.[1] ?? "",
-  )
+  PACKAGE_IMPORTED_ENGINES.has(PIECE_FILE.exec(request.piece.path)?.[1] ?? "")
     ? "by-package-name"
     : "by-path";
 
-const sharedEslintExport = (request: ParsedPiece): readonly ModuleExport[] => {
-  if (request.file.kind !== "named" || request.file.file.moduleScope !== "shared") return [];
-  const plugin = request.file.file.settings?.pluginModule;
+const findSharedPluginExports = (request: ParsedPiece): readonly ModuleExport[] => {
+  if (request.file.moduleScope !== "shared") return [];
+  const plugin = request.file.settings?.pluginModule;
   if (plugin === undefined) return [];
   const folder = pieceFolderOf(request.piece);
   return [
@@ -258,7 +211,7 @@ const mapPiecesToExports = (request: {
   const pieces = request.pieces.filter((piece) => mapPieceToImport(piece) === "by-package-name");
   return [
     ...new Set(pieces.flatMap(mapPieceToModules).map((path) => builtModulePath({ path }))),
-    ...pieces.flatMap(sharedEslintExport),
+    ...pieces.flatMap(findSharedPluginExports),
   ];
 };
 
@@ -279,36 +232,12 @@ const builtSettingsOf = (request: { readonly settings: unknown }): unknown =>
       )
     : request.settings;
 
-const builtClauseOf = (request: { readonly clause: unknown }): unknown =>
-  isRecord(request.clause)
-    ? Object.fromEntries(
-        Object.entries(request.clause).map(([key, field]) => [
-          key,
-          key === "settings" ? builtSettingsOf({ settings: field }) : field,
-        ]),
-      )
-    : request.clause;
-
-const mapFieldToBuiltField = (request: {
-  readonly document: JsonRecord;
-  readonly key: string;
-  readonly field: unknown;
-}): unknown => {
-  const { document, key, field } = request;
-  if (key === "clauses" && Array.isArray(field)) {
-    return field.map((clause: unknown) => builtClauseOf({ clause }));
-  }
-  return key === "settings" && document["version"] === 2
-    ? builtSettingsOf({ settings: field })
-    : field;
-};
-
 const mapPieceToBuiltPiece = ({ document }: { readonly document: unknown }): unknown =>
   isRecord(document)
     ? Object.fromEntries(
         Object.entries(document).map(([key, field]) => [
           key,
-          mapFieldToBuiltField({ document, key, field }),
+          key === "settings" ? builtSettingsOf({ settings: field }) : field,
         ]),
       )
     : document;

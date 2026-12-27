@@ -5,7 +5,7 @@ import {
   documentAuthorOf,
   externalPackagesOf,
   packagePlanOf,
-  piecePathsIn,
+  findPiecePaths,
 } from "./package-plan.ts";
 
 const SOURCE_PATHS = [
@@ -26,12 +26,12 @@ const SOURCE_PATHS = [
   "src/infrastructure/engines/typescript-compiler/runner/runner.test.ts",
   "src/infrastructure/engines/typescript-compiler/runner/piece-type-packages.json",
   "src/infrastructure/engines/typescript-compiler/runner/README.md",
-  "src/infrastructure/engines/typescript-compiler/CD-23/piece.json",
-  "src/infrastructure/engines/typescript-compiler/CD-23/export-test-sibling.ts",
+  "src/infrastructure/engines/typescript-compiler/unit-without-a-running-test/companion-test-file/piece.json",
+  "src/infrastructure/engines/typescript-compiler/unit-without-a-running-test/companion-test-file/export-test-sibling.ts",
   "src/infrastructure/engines/eslint/runner/runner.ts",
-  "src/infrastructure/engines/eslint/CD-14/piece.json",
-  "src/infrastructure/engines/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
-  "src/infrastructure/engines/eslint/CD-14/README.md",
+  "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
+  "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.ts",
+  "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/README.md",
   "src/infrastructure/engines/eslint/runner/test-fixtures/x/piece.json",
   "rules/README.md",
   "rules/CD-14/README.md",
@@ -42,18 +42,18 @@ const SOURCE_PATHS = [
   "src/composition/walkthrough.integration.test.ts",
 ];
 
-const AUDIT_PIECE = {
-  path: "src/infrastructure/engines/typescript-compiler/CD-23/piece.json",
-  text: '{ "version": 1, "discipline": "CD-23", "mechanism": "audit", "clauses": [ { "clause": "export-test-sibling", "settings": { "module": "export-test-sibling.ts" } } ] }',
+const WALKER_PIECE = {
+  path: "src/infrastructure/engines/typescript-compiler/unit-without-a-running-test/companion-test-file/piece.json",
+  text: '{ "version": 2, "settings": { "module": "export-test-sibling.ts" } }',
 };
 
-describe("piecePathsIn", () => {
+describe("findPiecePaths", () => {
   it("lists the shipped pieces' piece.json files, never a runner folder, a test fixture or the probe rule set", () => {
-    const piecePaths = piecePathsIn({ sourcePaths: SOURCE_PATHS });
+    const piecePaths = findPiecePaths({ sourcePaths: SOURCE_PATHS });
 
     expect(piecePaths).toEqual([
-      "src/infrastructure/engines/typescript-compiler/CD-23/piece.json",
-      "src/infrastructure/engines/eslint/CD-14/piece.json",
+      "src/infrastructure/engines/typescript-compiler/unit-without-a-running-test/companion-test-file/piece.json",
+      "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
     ]);
   });
 });
@@ -257,13 +257,8 @@ describe("packagePlanOf", () => {
     });
   });
 
-  it("builds the one command, each public entry, each runner and each piece module a shipped piece names, copies the documents and pages a check reads, rewrites each piece's module paths and exports the built plugin modules", () => {
-    const eslintPiece = {
-      path: "src/infrastructure/engines/eslint/CD-14/piece.json",
-      text: '{ "version": 1, "discipline": "CD-14", "mechanism": "eslint", "clauses": [ { "clause": "class-syntax", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "no-class" } }, { "clause": "static-only-class", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "static" } } ] }',
-    };
-
-    const plan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [AUDIT_PIECE, eslintPiece] });
+  it("builds the one command, each public entry, each runner and each piece module a shipped piece names, copies the documents and pages a check reads and rewrites each piece's module path", () => {
+    const plan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [WALKER_PIECE] });
 
     expect(plan).toEqual({
       outcome: "ok",
@@ -280,8 +275,7 @@ describe("packagePlanOf", () => {
           "src/walker.ts",
           "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
           "src/infrastructure/engines/eslint/runner/runner.ts",
-          "src/infrastructure/engines/typescript-compiler/CD-23/export-test-sibling.ts",
-          "src/infrastructure/engines/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+          "src/infrastructure/engines/typescript-compiler/unit-without-a-running-test/companion-test-file/export-test-sibling.ts",
         ],
         command: "src/hone.js",
         copied: [
@@ -295,7 +289,7 @@ describe("packagePlanOf", () => {
           "docs/extending.md",
           "docs/typescript-7.md",
           "src/infrastructure/engines/typescript-compiler/runner/README.md",
-          "src/infrastructure/engines/eslint/CD-14/README.md",
+          "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/README.md",
           "rules/README.md",
           "rules/CD-14/README.md",
           "rules/CD-14/discipline.json",
@@ -304,15 +298,54 @@ describe("packagePlanOf", () => {
         ],
         pieces: [
           {
-            path: "src/infrastructure/engines/typescript-compiler/CD-23/piece.json",
-            text: '{\n  "version": 1,\n  "discipline": "CD-23",\n  "mechanism": "audit",\n  "clauses": [\n    {\n      "clause": "export-test-sibling",\n      "settings": {\n        "module": "export-test-sibling.js"\n      }\n    }\n  ]\n}\n',
-          },
-          {
-            path: "src/infrastructure/engines/eslint/CD-14/piece.json",
-            text: '{\n  "version": 1,\n  "discipline": "CD-14",\n  "mechanism": "eslint",\n  "clauses": [\n    {\n      "clause": "class-syntax",\n      "settings": {\n        "pluginNamespace": "hone",\n        "pluginModule": "cd14/cd14.eslint-plugin.js",\n        "rule": "no-class"\n      }\n    },\n    {\n      "clause": "static-only-class",\n      "settings": {\n        "pluginNamespace": "hone",\n        "pluginModule": "cd14/cd14.eslint-plugin.js",\n        "rule": "static"\n      }\n    }\n  ]\n}\n',
+            path: "src/infrastructure/engines/typescript-compiler/unit-without-a-running-test/companion-test-file/piece.json",
+            text: '{\n  "version": 2,\n  "settings": {\n    "module": "export-test-sibling.js"\n  }\n}\n',
           },
         ],
-        exported: ["src/infrastructure/engines/eslint/CD-14/cd14/cd14.eslint-plugin.js"],
+        exported: [],
+      },
+    });
+  });
+
+  it("builds an ESLint piece's plugin module, rewrites the piece's path to it and exports the built module", () => {
+    const eslintPiece = {
+      path: "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
+      text: '{ "version": 2, "settings": { "pluginNamespace": "hone", "pluginModule": "class-keyword.ts", "rule": "class-keyword" } }',
+    };
+
+    const plan = packagePlanOf({
+      sourcePaths: [
+        "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.ts",
+      ],
+      pieces: [eslintPiece],
+    });
+
+    expect(plan).toEqual({
+      outcome: "ok",
+      value: {
+        entryPoints: [
+          "src/hone.ts",
+          "src/eslint-plugin.ts",
+          "src/namespace-plugin.ts",
+          "src/reused-eslint-rules.ts",
+          "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
+          "src/rule-set.ts",
+          "src/testing.ts",
+          "src/walker.ts",
+          "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.ts",
+        ],
+        command: "src/hone.js",
+        copied: [],
+        pieces: [
+          {
+            path: "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
+            text: '{\n  "version": 2,\n  "settings": {\n    "pluginNamespace": "hone",\n    "pluginModule": "class-keyword.js",\n    "rule": "class-keyword"\n  }\n}\n',
+          },
+        ],
+        exported: [
+          "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.js",
+        ],
       },
     });
   });
@@ -387,10 +420,10 @@ describe("packagePlanOf", () => {
     });
   });
 
-  it("rewrites only the module keys of each clause's settings, leaving a rule option or top-level field of that name alone", () => {
+  it("rewrites only the module keys of a piece's settings, leaving a rule option or top-level field of that name alone", () => {
     const piece = {
-      path: "src/infrastructure/engines/eslint/CD-14/piece.json",
-      text: '{ "version": 1, "module": "top.ts", "settings": { "module": "top-setting.ts" }, "clauses": [ { "clause": "class-syntax", "module": "clause.ts", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "no-class", "options": [ { "module": "option.ts" } ] } } ] }',
+      path: "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
+      text: '{"version": 2, "module": "top.ts", "settings": {"pluginNamespace": "hone", "pluginModule": "class-keyword.ts", "rule": "class-keyword", "options": [{"module": "option.ts"}]}}',
     };
 
     const packagePlan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [piece] });
@@ -410,7 +443,7 @@ describe("packagePlanOf", () => {
           "src/walker.ts",
           "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
           "src/infrastructure/engines/eslint/runner/runner.ts",
-          "src/infrastructure/engines/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+          "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.ts",
         ],
         command: "src/hone.js",
         copied: [
@@ -424,7 +457,7 @@ describe("packagePlanOf", () => {
           "docs/extending.md",
           "docs/typescript-7.md",
           "src/infrastructure/engines/typescript-compiler/runner/README.md",
-          "src/infrastructure/engines/eslint/CD-14/README.md",
+          "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/README.md",
           "rules/README.md",
           "rules/CD-14/README.md",
           "rules/CD-14/discipline.json",
@@ -433,11 +466,13 @@ describe("packagePlanOf", () => {
         ],
         pieces: [
           {
-            path: "src/infrastructure/engines/eslint/CD-14/piece.json",
-            text: '{\n  "version": 1,\n  "module": "top.ts",\n  "settings": {\n    "module": "top-setting.ts"\n  },\n  "clauses": [\n    {\n      "clause": "class-syntax",\n      "module": "clause.ts",\n      "settings": {\n        "pluginNamespace": "hone",\n        "pluginModule": "cd14/cd14.eslint-plugin.js",\n        "rule": "no-class",\n        "options": [\n          {\n            "module": "option.ts"\n          }\n        ]\n      }\n    }\n  ]\n}\n',
+            path: "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
+            text: '{\n  "version": 2,\n  "module": "top.ts",\n  "settings": {\n    "pluginNamespace": "hone",\n    "pluginModule": "class-keyword.js",\n    "rule": "class-keyword",\n    "options": [\n      {\n        "module": "option.ts"\n      }\n    ]\n  }\n}\n',
           },
         ],
-        exported: ["src/infrastructure/engines/eslint/CD-14/cd14/cd14.eslint-plugin.js"],
+        exported: [
+          "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.js",
+        ],
       },
     });
   });
@@ -445,30 +480,36 @@ describe("packagePlanOf", () => {
   it("is piece-invalid naming the piece when a piece.json is not JSON", () => {
     const packagePlan = packagePlanOf({
       sourcePaths: SOURCE_PATHS,
-      pieces: [{ path: AUDIT_PIECE.path, text: "{ clauses" }],
+      pieces: [{ path: WALKER_PIECE.path, text: "{ settings" }],
     });
 
     expect(packagePlan).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
-        path: AUDIT_PIECE.path,
+        path: WALKER_PIECE.path,
         detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });
 
-  it("is piece-invalid naming the piece when a piece.json has no clauses", () => {
+  it.each([
+    { written: "no version", text: "{}" },
+    {
+      written: "version 1",
+      text: '{ "version": 1, "settings": { "module": "export-test-sibling.ts" } }',
+    },
+  ])("is piece-invalid naming the piece when a piece.json gives $written", ({ text }) => {
     const packagePlan = packagePlanOf({
       sourcePaths: SOURCE_PATHS,
-      pieces: [{ path: AUDIT_PIECE.path, text: "{}" }],
+      pieces: [{ path: WALKER_PIECE.path, text }],
     });
 
     expect(packagePlan).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
-        path: AUDIT_PIECE.path,
+        path: WALKER_PIECE.path,
         detail: { kind: "parser-text", parser: "zod", text: expect.any(String) },
       },
     });
@@ -477,9 +518,9 @@ describe("packagePlanOf", () => {
 
 describe("builtModulePath", () => {
   it("swaps a source module's .ts for the built .js", () => {
-    const path = builtModulePath({ path: "cd1/cd1.eslint-plugin.ts" });
+    const path = builtModulePath({ path: "casts/casts.eslint-plugin.ts" });
 
-    expect(path).toBe("cd1/cd1.eslint-plugin.js");
+    expect(path).toBe("casts/casts.eslint-plugin.js");
   });
 
   it("keeps a path that names no source module", () => {

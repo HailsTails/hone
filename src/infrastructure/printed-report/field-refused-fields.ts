@@ -63,7 +63,7 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
   ],
   "default-not-a-choice": () => ["must be one of the choices"],
   "setting-reserved-for-editions": () => [
-    "is reserved for the clause's editions; declare them under editions",
+    "is reserved for the check's editions; declare them under editions",
   ],
   "setting-held-by-implementation": () => ["belongs to the referenced declaration"],
   "left-out-when-types-read": () => [

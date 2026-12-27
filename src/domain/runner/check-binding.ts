@@ -13,7 +13,7 @@ import type { EngineId } from "../rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../rule-set/rule-set-facts.ts";
 import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import type { FolderCasing } from "../settings/casing.ts";
-import type { CheckSettingValues } from "../settings/clause-settings/check-setting-values.ts";
+import type { CheckSettingValues } from "../settings/check-settings/check-setting-values.ts";
 import type { ConventionKey } from "../settings/conventions.ts";
 import type { TypeNeed } from "./type-need.ts";
 

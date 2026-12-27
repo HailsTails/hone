@@ -9,7 +9,7 @@ describe("ruleSetFaultSchema", () => {
       fields: [
         {
           kind: "field-refused",
-          path: ["clauses", 0, "editions", 1],
+          path: ["checks", 0, "editions", 1],
           refusal: { kind: "entry-out-of-order", previous: "2" },
         },
       ],

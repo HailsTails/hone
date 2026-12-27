@@ -7,11 +7,11 @@ import type { AddressedCheck } from "../../../domain/language-layer/check-addres
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
+import type { DeclaredEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type {
-  ClauseExceptions,
-  ClauseSettingDeclarations,
+  CheckExceptions,
+  CheckSettingDeclarations,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
@@ -21,12 +21,12 @@ import {
   readClauseEntries,
   readClauseEntry,
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
-import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
-import { editionPinOf } from "../../../domain/settings/clause-settings/edition-pin.ts";
-import type { JsonSettingValues } from "../../../domain/settings/clause-settings/json-setting-values.ts";
-import { createSettledEdition } from "../../../domain/settings/clause-settings/settled-edition.ts";
+import type { DeclaredSettingRefusal } from "../../../domain/settings/check-settings/check-setting-refusal.ts";
+import { editionPinOf } from "../../../domain/settings/check-settings/edition-pin.ts";
+import type { JsonSettingValues } from "../../../domain/settings/check-settings/json-setting-values.ts";
+import { createSettledEdition } from "../../../domain/settings/check-settings/settled-edition.ts";
 import { RENAMED_SETTINGS } from "../../../domain/settings/settings-file.ts";
+import { createDefaultClauseSettings } from "../../../domain/settings/upgrade/default-clause-settings.ts";
 import type {
   ConsumerSelectionFile,
   ListedClause,
@@ -46,9 +46,9 @@ type ResolvedClause = {
   readonly discipline: DisciplineFile;
   readonly piece: LocatedPieceFile;
   readonly binding: ClauseBinding;
-  readonly exceptions: ClauseExceptions;
-  readonly declarations: ClauseSettingDeclarations;
-  readonly editions: ClauseEditions;
+  readonly exceptions: CheckExceptions;
+  readonly declarations: CheckSettingDeclarations;
+  readonly editions: DeclaredEditions;
   readonly checks: readonly AddressedCheck[];
 };
 
@@ -162,8 +162,8 @@ type PieceEntry = {
   readonly piece: LocatedPieceFile;
   readonly pieceRoot: string;
   readonly settings: unknown;
-  readonly declarations: ClauseSettingDeclarations;
-  readonly editions: ClauseEditions;
+  readonly declarations: CheckSettingDeclarations;
+  readonly editions: DeclaredEditions;
 };
 
 const pieceEntry = (request: PieceRequest): Result<PieceEntry, LoadFailure> => {
@@ -197,7 +197,7 @@ const pieceEntry = (request: PieceRequest): Result<PieceEntry, LoadFailure> => {
   };
 };
 
-const resolvedClauseOf = (request: {
+const createResolvedClause = (request: {
   readonly clauseRequest: ClauseRequest;
   readonly defined: DefinedClause;
   readonly entry: PieceEntry;
@@ -219,7 +219,7 @@ const resolvedClauseOf = (request: {
         anchor: defined.definition.anchor,
         pieceRoot: entry.pieceRoot,
         settings: entry.settings,
-        clauseSettings: defaultClauseSettings({ declarations: entry.declarations }),
+        clauseSettings: createDefaultClauseSettings({ declarations: entry.declarations }),
         edition: entry.editions.default,
       },
     },
@@ -262,7 +262,7 @@ const resolveClause = (request: {
   }
   return {
     outcome: "ok",
-    value: resolvedClauseOf({
+    value: createResolvedClause({
       clauseRequest,
       defined: defined.value,
       entry: entry.value,
@@ -449,9 +449,9 @@ const createGivenClauseSettings = (request: {
 }): JsonSettingValues | undefined =>
   readClauseEntry({ index: request.file.clauseSettings, clause: request.address })?.values;
 
-const currentClauseSettingNames = (request: {
+const mapGivenToCurrentNames = (request: {
   readonly given: JsonSettingValues;
-  readonly declarations: ClauseSettingDeclarations;
+  readonly declarations: CheckSettingDeclarations;
 }): JsonSettingValues =>
   Object.fromEntries(
     Object.entries(request.given).map(([settingName, settingValue]) => {
@@ -468,7 +468,7 @@ const currentClauseSettingNames = (request: {
 const createClauseSettingRefusal = (request: {
   readonly path: string;
   readonly clause: ClauseAddress;
-  readonly refusal: ClauseSettingRefusal;
+  readonly refusal: DeclaredSettingRefusal;
 }): Result<never, LoadFailure> => {
   const { clause, refusal } = request;
   return failed({
@@ -507,7 +507,7 @@ const createSettledClause = (request: {
     given:
       rest === undefined
         ? undefined
-        : currentClauseSettingNames({ given: rest, declarations: request.clause.declarations }),
+        : mapGivenToCurrentNames({ given: rest, declarations: request.clause.declarations }),
   });
   if (clauseSettings.outcome === "failed") {
     return createClauseSettingRefusal({

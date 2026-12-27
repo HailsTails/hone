@@ -43,7 +43,7 @@ const REPOSITORY = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 } satisfies Omit<WalkerRepository, "files">;
 
-const FIRST_CLAUSE = {
+const FIRST_BINDING = {
   address: "example#first-check",
   ruleSet: "hone",
   engine: "walker",
@@ -53,7 +53,7 @@ const FIRST_CLAUSE = {
   settings: { module: "first.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-const SECOND_CLAUSE = {
+const SECOND_BINDING = {
   address: "example#second-check",
   ruleSet: "hone",
   engine: "walker",
@@ -63,7 +63,7 @@ const SECOND_CLAUSE = {
   settings: { module: "second.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-const THIRD_CLAUSE = {
+const THIRD_BINDING = {
   address: "example#third-check",
   ruleSet: "hone",
   engine: "walker",
@@ -101,9 +101,9 @@ describe("prepareWalkerPieces", () => {
     assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
-    const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
-    const thirdClause: CheckBinding = { ...THIRD_CLAUSE, edition: firstEdition.value };
+    const firstBinding: CheckBinding = { ...FIRST_BINDING, edition: firstEdition.value };
+    const secondBinding: CheckBinding = { ...SECOND_BINDING, edition: firstEdition.value };
+    const thirdBinding: CheckBinding = { ...THIRD_BINDING, edition: firstEdition.value };
     assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
@@ -128,9 +128,9 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: firstClause },
-        { modulePath: SECOND_MODULE, binding: secondClause },
-        { modulePath: FIRST_MODULE, binding: thirdClause },
+        { modulePath: FIRST_MODULE, binding: firstBinding },
+        { modulePath: SECOND_MODULE, binding: secondBinding },
+        { modulePath: FIRST_MODULE, binding: thirdBinding },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -143,7 +143,7 @@ describe("prepareWalkerPieces", () => {
       value: [
         {
           modulePath: FIRST_MODULE,
-          bindings: [firstClause, thirdClause],
+          bindings: [firstBinding, thirdBinding],
           check: {
             createFileCheck: expect.any(Function),
             readHits: expect.any(Function),
@@ -151,7 +151,7 @@ describe("prepareWalkerPieces", () => {
         },
         {
           modulePath: SECOND_MODULE,
-          bindings: [secondClause],
+          bindings: [secondBinding],
           check: {
             createFileCheck: expect.any(Function),
             readHits: expect.any(Function),
@@ -192,9 +192,9 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
-        { modulePath: SECOND_MODULE, binding: { ...SECOND_CLAUSE, edition: firstEdition.value } },
-        { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
+        { modulePath: SECOND_MODULE, binding: { ...SECOND_BINDING, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...THIRD_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -215,9 +215,9 @@ describe("prepareWalkerPieces", () => {
     assert(beta.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
-    const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
-    const thirdClause: CheckBinding = { ...THIRD_CLAUSE, edition: firstEdition.value };
+    const firstBinding: CheckBinding = { ...FIRST_BINDING, edition: firstEdition.value };
+    const secondBinding: CheckBinding = { ...SECOND_BINDING, edition: firstEdition.value };
+    const thirdBinding: CheckBinding = { ...THIRD_BINDING, edition: firstEdition.value };
     assert(loadedParsePort.outcome === "ok");
     const firstPreparation = vi
       .fn<WalkerPiece["createPreparedCheck"]>()
@@ -238,9 +238,9 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: firstClause },
-        { modulePath: SECOND_MODULE, binding: secondClause },
-        { modulePath: FIRST_MODULE, binding: thirdClause },
+        { modulePath: FIRST_MODULE, binding: firstBinding },
+        { modulePath: SECOND_MODULE, binding: secondBinding },
+        { modulePath: FIRST_MODULE, binding: thirdBinding },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -252,7 +252,7 @@ describe("prepareWalkerPieces", () => {
     expect(firstPreparation.mock.calls).toEqual([
       [
         {
-          bindings: [firstClause, thirdClause],
+          bindings: [firstBinding, thirdBinding],
           repository: { ...REPOSITORY, files: [ALPHA, BETA] },
           syntaxApi: loadedParsePort.value.syntaxApi,
         },
@@ -261,7 +261,7 @@ describe("prepareWalkerPieces", () => {
     expect(secondPreparation.mock.calls).toEqual([
       [
         {
-          bindings: [secondClause],
+          bindings: [secondBinding],
           repository: { ...REPOSITORY, files: [ALPHA, BETA] },
           syntaxApi: loadedParsePort.value.syntaxApi,
         },
@@ -273,7 +273,7 @@ describe("prepareWalkerPieces", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const binding: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...FIRST_BINDING, edition: firstEdition.value };
     const typed: CheckBinding = { ...binding, typeNeed: "needs-types" };
     const createPreparedCheck = () => ({ outcome: "ok", value: preparedCheck() });
     const load = vi
@@ -307,8 +307,8 @@ describe("prepareWalkerPieces", () => {
     assert(paths.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const everywhere: CheckBinding = { ...FIRST_CLAUSE, edition: edition.value };
-    const inTests: CheckBinding = { ...THIRD_CLAUSE, scope: "tests", edition: edition.value };
+    const everywhere: CheckBinding = { ...FIRST_BINDING, edition: edition.value };
+    const inTests: CheckBinding = { ...THIRD_BINDING, scope: "tests", edition: edition.value };
     assert(loadedParsePort.outcome === "ok");
     const createPreparedCheck = vi
       .fn<WalkerPiece["createPreparedCheck"]>()
@@ -354,7 +354,7 @@ describe("prepareWalkerPieces", () => {
     assert(test.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
+    const binding: CheckBinding = { ...FIRST_BINDING, scope: "tests", edition: edition.value };
     assert(loadedParsePort.outcome === "ok");
     const createFileCheck = vi
       .fn<PreparedWalkerCheck["createFileCheck"]>()
@@ -406,7 +406,7 @@ describe("prepareWalkerPieces", () => {
     assert(declaredSuffixed.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
+    const binding: CheckBinding = { ...FIRST_BINDING, scope: "tests", edition: edition.value };
     assert(loadedParsePort.outcome === "ok");
     const createFileCheck = vi
       .fn<PreparedWalkerCheck["createFileCheck"]>()
@@ -475,7 +475,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -523,7 +523,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -567,7 +567,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -607,7 +607,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -645,11 +645,11 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
         {
           modulePath: "/team/banned-forms/index.ts",
           binding: {
-            ...SECOND_CLAUSE,
+            ...SECOND_BINDING,
             pieceRoot: "/team/banned-forms",
             edition: firstEdition.value,
           },
@@ -695,7 +695,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [] },
       mapBindingsToConventions: () => ({}),
@@ -729,7 +729,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [] },
       mapBindingsToConventions: () => ({}),
@@ -754,11 +754,11 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
         {
           modulePath: "/team/banned-forms/index.ts",
           binding: {
-            ...SECOND_CLAUSE,
+            ...SECOND_BINDING,
             pieceRoot: "/team/banned-forms",
             edition: firstEdition.value,
           },
@@ -787,11 +787,11 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
         {
           modulePath: "/team/banned-forms/index.ts",
           binding: {
-            ...SECOND_CLAUSE,
+            ...SECOND_BINDING,
             pieceRoot: "/team/banned-forms",
             edition: firstEdition.value,
           },
@@ -835,7 +835,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [] },
       mapBindingsToConventions: () => ({}),
@@ -872,7 +872,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [] },
       mapBindingsToConventions: () => ({}),
@@ -917,7 +917,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: paths.value },
       mapBindingsToConventions: () => ({}),
@@ -950,7 +950,7 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha.value, beta.value] },
       mapBindingsToConventions: () => ({}),
@@ -977,7 +977,7 @@ describe("prepareWalkerPieces", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const binding: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...FIRST_BINDING, edition: firstEdition.value };
     const createPreparedCheck = vi
       .fn<WalkerPiece["createPreparedCheck"]>()
       .mockReturnValue({ outcome: "ok", value: preparedCheck() });
@@ -1026,7 +1026,7 @@ describe("createConventionsByReaders", () => {
     });
 
     const pieceConventions = mapBindingsToConventions({
-      bindings: [{ ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value }],
+      bindings: [{ ...FIRST_BINDING, conventions: ["layers"], edition: firstEdition.value }],
     });
 
     expect(pieceConventions).toEqual({ layers, uncheckedFiles: [proof.value] });
@@ -1045,8 +1045,8 @@ describe("createConventionsByReaders", () => {
 
     const pieceConventions = mapBindingsToConventions({
       bindings: [
-        { ...FIRST_CLAUSE, edition: firstEdition.value },
-        { ...SECOND_CLAUSE, conventions: ["generated"], edition: firstEdition.value },
+        { ...FIRST_BINDING, edition: firstEdition.value },
+        { ...SECOND_BINDING, conventions: ["generated"], edition: firstEdition.value },
       ],
     });
 
@@ -1066,7 +1066,7 @@ describe("createConventionsByReaders", () => {
     });
 
     const pieceConventions = mapBindingsToConventions({
-      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...FIRST_BINDING, edition: firstEdition.value }],
     });
 
     expect(pieceConventions).toEqual({ uncheckedFiles: [proof.value] });
@@ -1085,7 +1085,7 @@ describe("createConventionsByReaders", () => {
     });
 
     const pieceConventions = mapBindingsToConventions({
-      bindings: [{ ...FIRST_CLAUSE, conventions: ["fixtures"], edition: firstEdition.value }],
+      bindings: [{ ...FIRST_BINDING, conventions: ["fixtures"], edition: firstEdition.value }],
     });
 
     expect(pieceConventions).toEqual({
@@ -1101,7 +1101,7 @@ describe("mapPieceToRoot", () => {
     assert(firstEdition.outcome === "ok");
     const piece = {
       modulePath: FIRST_MODULE,
-      bindings: [{ ...FIRST_CLAUSE, pieceRoot: "/team/no-let", edition: firstEdition.value }],
+      bindings: [{ ...FIRST_BINDING, pieceRoot: "/team/no-let", edition: firstEdition.value }],
       check: { createFileCheck: vi.fn(), readHits: vi.fn() },
     };
 

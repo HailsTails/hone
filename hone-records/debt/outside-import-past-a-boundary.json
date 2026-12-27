@@ -38,11 +38,6 @@
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "delivery/packaging/building/package-plan.ts",
-      "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
       "file": "delivery/packaging/published-manifest/published-manifest.ts",
       "findings": 1
     },

@@ -21,7 +21,7 @@ import { mapEditionToReachedEdition } from "../../../protocol/plugin-settings/ru
 import {
   checkRuleIdOf,
   createEslintRunChecks,
-  type RuledCheck,
+  type PluginCheck,
 } from "../hone-plugin/check-rule-id.ts";
 import { readEslintCheckOptions, readEslintFolderOptions } from "../pieces/check-options.ts";
 import { createBindingFailure, type EslintBinding } from "../pieces/eslint-binding.ts";
@@ -79,7 +79,7 @@ const createPluginSource = (request: {
 
 const createProjectedCheck = (request: {
   readonly eslintBinding: EslintBinding;
-  readonly registered: ReadonlyMap<string, CheckAddress & Pick<RuledCheck, "engines">>;
+  readonly registered: ReadonlyMap<string, CheckAddress & Pick<PluginCheck, "engines">>;
 }): Result<readonly ProjectedCheck[], ProjectionFailure> => {
   const { binding, settings } = request.eslintBinding;
   const check = request.registered.get(
@@ -124,7 +124,7 @@ const createProjectedCheck = (request: {
 };
 
 export const createProjectedNamedChecks = (request: {
-  readonly checks: readonly (CheckAddress & Pick<RuledCheck, "engines">)[];
+  readonly checks: readonly (CheckAddress & Pick<PluginCheck, "engines">)[];
   readonly eslintBindings: readonly EslintBinding[];
 }): Result<readonly ProjectedCheck[], ProjectionFailure> => {
   const registered = createEslintRunChecks({ checks: request.checks });

@@ -26,7 +26,7 @@ const ADDRESS: CheckAddressText = "branch-in-a-test#test-body";
 
 const PIECE_ROOT = "/install/walker/branch-in-a-test/test-body";
 
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -704,7 +704,7 @@ describe("the walker inside a function the test passes on", () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
-        ...CLAUSE,
+        ...BINDING,
         edition: firstEdition.value,
       };
       const loaded = await loadParsePort({
@@ -770,7 +770,7 @@ describe("the walker inside a function the test passes on", () => {
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const secondEditionBinding: CheckBinding = {
-        ...CLAUSE,
+        ...BINDING,
         edition: secondEdition.value,
       };
       const loaded = await loadParsePort({
@@ -836,7 +836,7 @@ describe("the walker inside a function the test passes on", () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
-        ...CLAUSE,
+        ...BINDING,
         edition: firstEdition.value,
       };
       const loaded = await loadParsePort({
@@ -889,7 +889,7 @@ describe("the walker inside a function the test passes on", () => {
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const secondEditionBinding: CheckBinding = {
-        ...CLAUSE,
+        ...BINDING,
         edition: secondEdition.value,
       };
       const loaded = await loadParsePort({
@@ -1261,7 +1261,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const secondEditionBinding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       edition: secondEdition.value,
     };
     const loaded = await loadParsePort({
@@ -1309,7 +1309,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
-        ...CLAUSE,
+        ...BINDING,
         edition: firstEdition.value,
       };
       const loaded = await loadParsePort({
@@ -1431,7 +1431,7 @@ describe("the walker on a call passed to expect", () => {
       const thirdEdition = createEdition("3");
       assert(thirdEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
-        ...CLAUSE,
+        ...BINDING,
         edition: firstEdition.value,
       };
       const loaded = await loadParsePort({
@@ -1499,7 +1499,7 @@ describe("the walker on a call passed to expect", () => {
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     const firstEditionBinding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       edition: firstEdition.value,
     };
     const loaded = await loadParsePort({
@@ -1614,7 +1614,7 @@ describe("the walker on a call inside a literal passed to expect", () => {
     assert(loaded.outcome === "ok");
     const bindings: readonly CheckBinding[] = [
       {
-        ...CLAUSE,
+        ...BINDING,
         address: ASSERTION_ADDRESS,
         forms: ASSERTION_FORMS,
         edition: bindingEdition.value,

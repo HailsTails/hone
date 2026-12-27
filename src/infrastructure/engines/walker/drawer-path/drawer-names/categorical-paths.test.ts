@@ -23,7 +23,7 @@ const loadedParsePort = await loadParsePort({
 });
 
 const ADDRESS: CheckAddressText = "drawer-path#drawer-names";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -51,7 +51,7 @@ describe("CD-7 existing categorical path checks", () => {
     assert(loadedParsePort.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -112,7 +112,7 @@ describe("CD-7 existing categorical path checks", () => {
       assert(loadedParsePort.outcome === "ok");
 
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),
@@ -300,7 +300,7 @@ describe("CD-7 existing categorical path checks", () => {
     assert(loadedParsePort.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -356,7 +356,7 @@ describe("drawer-names edition 2", () => {
     assert(loadedParsePort.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: bindingEdition.value }],
+      bindings: [{ ...BINDING, edition: bindingEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -388,8 +388,8 @@ describe("drawer-names edition 2", () => {
 
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, address: "drawer-path#first", edition: firstEdition.value },
-        { ...CLAUSE, address: "drawer-path#second", edition: secondEdition.value },
+        { ...BINDING, address: "drawer-path#first", edition: firstEdition.value },
+        { ...BINDING, address: "drawer-path#second", edition: secondEdition.value },
       ],
       repository: {
         files: [file.value],

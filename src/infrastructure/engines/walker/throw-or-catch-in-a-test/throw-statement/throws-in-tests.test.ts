@@ -23,7 +23,7 @@ const parsed = await loadParsePort({
 });
 
 const ADDRESS: CheckAddressText = "throw-or-catch-in-a-test#throw-statement";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -48,7 +48,7 @@ describe("CD-10 existing test throw observation", () => {
     assert(file.outcome === "ok");
     const source = "throw first;\nthrow second;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -106,7 +106,7 @@ describe("CD-10 existing test throw observation", () => {
     assert(file.outcome === "ok");
     const source = "assert.fail('failure');\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -161,7 +161,7 @@ describe("CD-10 existing test throw observation", () => {
     const file = repoPathSchema.parse(fileName);
     const source = "throw failure;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -205,7 +205,7 @@ describe("CD-10 existing test throw observation", () => {
     const file = createRepoPath("src/vendor/example.test.ts");
     assert(file.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),

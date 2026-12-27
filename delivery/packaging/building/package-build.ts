@@ -47,7 +47,7 @@ export const createPublishedPackagePorts = (request: {
         ruleSetRoot: root,
         installRoot: root,
       }),
-      clauses: {
+      versionOneSights: {
         read: ({ names }) =>
           readPieceSights({ fileText, path, installRoot: root, ruleSetRoot: root, names }),
         readCheckForms: (check) =>

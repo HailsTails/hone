@@ -8,7 +8,7 @@ import {
   createFileStepFailure,
   readBuildText,
 } from "./build-result.ts";
-import { type PackagePlan, type PieceText, packagePlanOf, piecePathsIn } from "./package-plan.ts";
+import { type PackagePlan, type PieceText, packagePlanOf, findPiecePaths } from "./package-plan.ts";
 
 export type ShippedSourcesPorts = {
   readonly path: PathPort;
@@ -85,7 +85,7 @@ const readPieceTexts = (request: {
   readonly sourcePaths: readonly string[];
 }): Built<readonly PieceText[]> =>
   createBuiltList({
-    results: piecePathsIn({ sourcePaths: request.sourcePaths }).map((path): Built<PieceText> => {
+    results: findPiecePaths({ sourcePaths: request.sourcePaths }).map((path): Built<PieceText> => {
       const text = readBuildText({
         read: request.context.readPiece,
         path: createSourceFilePath({ context: request.context, path }),

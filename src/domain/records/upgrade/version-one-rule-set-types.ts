@@ -1,9 +1,9 @@
 import type { AnchorKind } from "../../finding/anchor.ts";
 import type {
-  ClauseExceptions,
-  ClauseSettingDeclarations,
+  CheckExceptions,
+  CheckSettingDeclarations,
 } from "../../rule-set/authored-rule-set-types.ts";
-import type { ClauseEditions } from "../../rule-set/edition-types.ts";
+import type { DeclaredEditions } from "../../rule-set/edition-types.ts";
 import type { ClauseId, DisciplineId, EngineId } from "../../rule-set/identifier-types.ts";
 import type { SourceCase } from "../../rule-set/rule-set-types.ts";
 
@@ -13,7 +13,7 @@ export type ClauseDefinition =
       readonly id: ClauseId;
       readonly mechanisms: readonly EngineId[];
       readonly anchor: AnchorKind;
-      readonly exceptions: ClauseExceptions;
+      readonly exceptions: CheckExceptions;
       readonly cases: {
         readonly flag: readonly SourceCase[];
         readonly allow: readonly SourceCase[];
@@ -38,7 +38,7 @@ export type PieceFile = {
   readonly clauses: readonly {
     readonly clause: ClauseId;
     readonly settings: unknown;
-    readonly clauseSettings: ClauseSettingDeclarations;
-    readonly editions: ClauseEditions;
+    readonly clauseSettings: CheckSettingDeclarations;
+    readonly editions: DeclaredEditions;
   }[];
 };

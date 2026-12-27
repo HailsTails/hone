@@ -1,12 +1,7 @@
 import type { Result } from "../../result.ts";
-import type { ClauseEditions, Edition } from "../../rule-set/edition-types.ts";
+import type { DeclaredEditions, Edition } from "../../rule-set/edition-types.ts";
 import { listedAddressText } from "../listed-address.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
-import {
-  type CheckSettingDeclaration,
-  type CheckSettingDeclarations,
-  createDefaultCheckSettings,
-} from "./check-setting-declarations.ts";
 import type { CheckSettingRefusal, CheckSettingRefused } from "./check-setting-refusal.ts";
 import {
   type CheckSettingValue,
@@ -24,6 +19,11 @@ import {
   createSettledEdition,
   createUnpinnedEdition,
 } from "./settled-edition.ts";
+import {
+  type TypedSettingDeclaration,
+  type TypedSettingDeclarations,
+  createDefaultCheckSettings,
+} from "./typed-setting-declarations.ts";
 
 export type SettledCheckSettings = {
   readonly checkSettings: CheckSettingValues;
@@ -31,7 +31,7 @@ export type SettledCheckSettings = {
 };
 
 const createSettledValue = (
-  request: GivenSetting<CheckSettingDeclaration>,
+  request: GivenSetting<TypedSettingDeclaration>,
 ): Result<CheckSettingValue, CheckSettingRefusal> => {
   const { setting, given, declaration } = request;
   const { kind } = declaration.default;
@@ -46,7 +46,7 @@ const createSettledValue = (
 
 const createPieceSettings = (request: {
   readonly given: GivenCheckSettings["values"] | undefined;
-  readonly declarations: CheckSettingDeclarations;
+  readonly declarations: TypedSettingDeclarations;
 }): Result<CheckSettingValues, CheckSettingRefusal> => {
   const defaults = createDefaultCheckSettings(request);
   if (request.given === undefined) {
@@ -76,8 +76,8 @@ const createSettingsRefusal = (request: {
 
 export const createSettledCheckSettings = (request: {
   readonly given: GivenCheckSettings | undefined;
-  readonly declarations: CheckSettingDeclarations;
-  readonly editions: ClauseEditions;
+  readonly declarations: TypedSettingDeclarations;
+  readonly editions: DeclaredEditions;
   readonly checkEditions: CheckEditions;
 }): Result<SettledCheckSettings, CheckSettingRefused> => {
   const { given, declarations } = request;

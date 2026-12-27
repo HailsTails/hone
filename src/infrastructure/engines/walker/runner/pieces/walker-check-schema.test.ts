@@ -31,7 +31,7 @@ describe("walkerPieceSettingsSchema", () => {
     },
   );
 
-  it("accepts and keeps the type directives a clause declares as escapes of itself", () => {
+  it("accepts and keeps the type directives a check declares as escapes of itself", () => {
     const settings = {
       module: "cast-expressions.ts",
       escapingDirectives: ["@ts-expect-" + "error", "@ts-ignore", "@ts-nocheck"],

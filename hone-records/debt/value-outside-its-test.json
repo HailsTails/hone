@@ -18,11 +18,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/settings/clause-settings/default-clause-settings.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
       "findings": 1
     },

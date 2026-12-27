@@ -8,7 +8,6 @@ import type { CheckAddress } from "../../../../../domain/language-layer/symptom-
 import type { EngineId } from "../../../../../domain/rule-set/identifier-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/upgrade/clause-address-types.ts";
 
 export type PluginCheck = AddressedCheck & {
   readonly symptom: {
@@ -18,8 +17,6 @@ export type PluginCheck = AddressedCheck & {
   };
   readonly engines: readonly { readonly name: EngineId }[];
 };
-
-export type RuledCheck = PluginCheck & { readonly clause?: ClauseAddress };
 
 export type CheckOfRuleId<Checked> =
   | { readonly found: "check"; readonly check: Checked }

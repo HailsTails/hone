@@ -12,9 +12,9 @@ export type {
   AuthoredExample as Example,
   AuthoredExamples as Examples,
   AuthoredPieceDeclaration as PieceDeclaration,
-  ClauseExceptions as CheckExceptions,
-  ClauseSettingDeclaration as CheckSettingDeclaration,
-  ClauseSettingDeclarations as CheckSettingDeclarations,
+  CheckExceptions,
+  CheckSettingDeclaration,
+  CheckSettingDeclarations,
   ImplementingCheck,
   PieceSettings,
 } from "./domain/rule-set/authored-rule-set-types.ts";

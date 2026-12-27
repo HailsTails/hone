@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { FieldPath, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import { mapEditionsToOrderBreaks, isEdition } from "../../domain/rule-set/edition-reach.ts";
-import type { ClauseEditions, Edition } from "../../domain/rule-set/edition-types.ts";
+import type { DeclaredEditions, Edition } from "../../domain/rule-set/edition-types.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { createBrandedTextSchema } from "./branded-schema.ts";
 
@@ -14,17 +14,17 @@ export const editionSchema = createBrandedTextSchema({
 
 export const FIRST_EDITION: Edition = editionSchema.parse("1");
 
-export const clauseEditionsSchema = z
+export const declaredEditionsSchema = z
   .tuple([editionSchema], editionSchema)
   .default([FIRST_EDITION])
-  .transform(([first, ...later]): ClauseEditions => ({
+  .transform(([first, ...later]): DeclaredEditions => ({
     declared: [first, ...later],
     default: first,
     latest: later.at(-1) ?? first,
   }));
 
 export const mapEditionsToRefusedFields = (request: {
-  readonly editions: ClauseEditions;
+  readonly editions: DeclaredEditions;
   readonly path: FieldPath;
 }): readonly FieldRefused[] =>
   mapEditionsToOrderBreaks({ editions: request.editions.declared }).map(
@@ -36,7 +36,7 @@ export const mapEditionsToRefusedFields = (request: {
   );
 
 export const isEditionSchemaEqual: Equal<z.output<typeof editionSchema>, Edition> = true;
-export const isClauseEditionsSchemaEqual: Equal<
-  z.output<typeof clauseEditionsSchema>,
-  ClauseEditions
+export const isDeclaredEditionsSchemaEqual: Equal<
+  z.output<typeof declaredEditionsSchema>,
+  DeclaredEditions
 > = true;

@@ -15,8 +15,8 @@ import {
   OVERRIDE_FORFEITURES,
   type OverrideForfeiture,
 } from "../../domain/settings/assessment.ts";
-import type { JsonSettingValues } from "../../domain/settings/clause-settings/json-setting-values.ts";
-import type { CheckEditions } from "../../domain/settings/clause-settings/settled-edition.ts";
+import type { JsonSettingValues } from "../../domain/settings/check-settings/json-setting-values.ts";
+import type { CheckEditions } from "../../domain/settings/check-settings/settled-edition.ts";
 import type { ConventionsReading } from "../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../domain/settings/eslint-config-lookup.ts";
 import { listedAddressText } from "../../domain/settings/listed-address.ts";

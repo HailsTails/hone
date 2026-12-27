@@ -2,24 +2,24 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "../../rule-set/create-edition.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
-import type { CheckSettingDeclarations } from "./check-setting-declarations.ts";
 import { type SettledCheckSettings, createSettledCheckSettings } from "./check-settings.ts";
+import type { TypedSettingDeclarations } from "./typed-setting-declarations.ts";
 
-const CONFINED: CheckSettingDeclarations = {
+const CONFINED: TypedSettingDeclarations = {
   confinedOutsideDependencies: {
     declared: { kind: "text-list", default: [] },
     default: { kind: "text-list", value: [] },
   },
 };
 
-const TRACKERS: CheckSettingDeclarations = {
+const TRACKERS: TypedSettingDeclarations = {
   trackerPatterns: {
     declared: { kind: "pattern-list", default: [] },
     default: { kind: "pattern-list", value: [] },
   },
 };
 
-const MODE: CheckSettingDeclarations = {
+const MODE: TypedSettingDeclarations = {
   mode: {
     declared: { default: "strict", choices: ["strict", "loose"] },
     default: { kind: "value", value: "strict" },

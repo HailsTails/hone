@@ -4,7 +4,7 @@ import type { EngineBindingsRepository } from "../../../src/application/ports/en
 import type { Result } from "../../../src/domain/result.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { ListedEntry } from "../../install-proof/install-proof-ports.ts";
-import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-port.ts";
+import type { VersionOneSightsPort } from "../catalogue-pages/version-one-sights-port.ts";
 import type {
   DeclarationPort,
   EmittedDeclaration,
@@ -31,8 +31,7 @@ snapshots:
   zod@4.4.3: {}
 `;
 
-const PIECE =
-  '{ "version": 1, "clauses": [ { "clause": "loops", "settings": { "module": "loops.ts" } } ] }';
+const PIECE = '{ "version": 2, "settings": { "module": "loops.ts" } }';
 
 const VERSION_ONE_NAMES = '{ "version": 1, "clauses": [], "recordKinds": {} }';
 
@@ -55,12 +54,12 @@ const SOURCE_LISTING: readonly ListedEntry[] = [
     entryKind: "file",
   },
   {
-    path: "infrastructure/engines/typescript-compiler/CD-15/loops.ts",
+    path: "infrastructure/engines/walker/loop-keyword/loop-statement/loops.ts",
     name: "loops.ts",
     entryKind: "file",
   },
   {
-    path: "infrastructure/engines/typescript-compiler/CD-15/piece.json",
+    path: "infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
     name: "piece.json",
     entryKind: "file",
   },
@@ -224,10 +223,10 @@ const RUNNER: BundledOutput = {
 };
 
 const LOOPS: BundledOutput = {
-  path: "src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
+  path: "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.js",
   text: "export const check = {};\n",
-  entryPoint: "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
-  inputs: ["src/infrastructure/engines/typescript-compiler/CD-15/loops.ts"],
+  entryPoint: "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.ts",
+  inputs: ["src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.ts"],
   externalImports: ["node:fs"],
 };
 
@@ -267,9 +266,9 @@ const SHIPPED_FILES = [
   "src/eslint-plugin.d.ts",
   "src/eslint-plugin.js",
   "src/hone.js",
-  "src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
-  "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
   "src/infrastructure/engines/typescript-compiler/runner/runner.js",
+  "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.js",
+  "src/infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
   "src/infrastructure/upgrade/version-one-names/version-one-names.json",
   "src/namespace-plugin.d.ts",
   "src/namespace-plugin.js",
@@ -288,15 +287,10 @@ const SHIPPED_FILES = [
 ];
 
 const BUILT_PIECE = `{
-  "version": 1,
-  "clauses": [
-    {
-      "clause": "loops",
-      "settings": {
-        "module": "loops.js"
-      }
-    }
-  ]
+  "version": 2,
+  "settings": {
+    "module": "loops.js"
+  }
 }
 `;
 
@@ -391,7 +385,7 @@ const WRITTEN_BUNDLE = [
   ],
   [
     {
-      path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
+      path: "/out/src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.js",
       text: "export const check = {};\n",
     },
   ],
@@ -416,7 +410,7 @@ const WRITTEN_CONTENT = [
   [{ path: "/out/rules/typescript/checks.md", text: "# Checks in TypeScript\n" }],
   [
     {
-      path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
+      path: "/out/src/infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
       text: BUILT_PIECE,
     },
   ],
@@ -480,8 +474,8 @@ const createCatalogueSourcesStub = (): PublishedPackagePorts["createCatalogueSou
         .fn<EngineBindingsRepository["read"]>()
         .mockReturnValue({ outcome: "ok", value: new Map() }),
     },
-    clauses: {
-      read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+    versionOneSights: {
+      read: vi.fn<VersionOneSightsPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
       readCheckForms: () => ({ outcome: "ok", value: [] }),
     },
   });
@@ -564,7 +558,7 @@ describe("writePublishedPackage", () => {
               "src/testing.ts",
               "src/walker.ts",
               "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
-              "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
+              "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.ts",
             ],
             external: ["eslint", "eslint/*", "typescript", "typescript/*", "zod", "zod/*"],
             target: "node22.18",
@@ -798,8 +792,8 @@ describe("writePublishedPackage", () => {
               .fn<EngineBindingsRepository["read"]>()
               .mockReturnValue({ outcome: "ok", value: new Map() }),
           },
-          clauses: {
-            read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
+          versionOneSights: {
+            read: vi.fn<VersionOneSightsPort["read"]>().mockReturnValue({
               outcome: "failed",
               error: {
                 kind: "file-malformed",
@@ -899,7 +893,7 @@ describe("writePublishedPackage", () => {
     const ports = createPorts({
       readPiece: vi
         .fn<PublishedPackagePorts["readPiece"]>()
-        .mockReturnValue({ outcome: "ok", value: "{ clauses" }),
+        .mockReturnValue({ outcome: "ok", value: "{ settings" }),
     });
 
     const packaged = await writePublishedPackage({
@@ -917,7 +911,7 @@ describe("writePublishedPackage", () => {
         outcome: "failed",
         error: {
           kind: "piece-invalid",
-          path: "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
+          path: "src/infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
           detail: {
             kind: "parser-text",
             parser: "json",

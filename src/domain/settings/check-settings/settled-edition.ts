@@ -1,5 +1,5 @@
 import type { Result } from "../../result.ts";
-import type { ClauseEditions, Edition } from "../../rule-set/edition-types.ts";
+import type { DeclaredEditions, Edition } from "../../rule-set/edition-types.ts";
 import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { EditionUndeclared } from "./check-setting-refusal.ts";
 
@@ -7,13 +7,14 @@ export const CHECK_EDITIONS = ["pinned", "latest"] as const;
 
 export type CheckEditions = (typeof CHECK_EDITIONS)[number];
 
-const UNPINNED_EDITIONS: Readonly<Record<CheckEditions, (editions: ClauseEditions) => Edition>> = {
-  pinned: (editions) => editions.default,
-  latest: (editions) => editions.latest,
-};
+const UNPINNED_EDITIONS: Readonly<Record<CheckEditions, (editions: DeclaredEditions) => Edition>> =
+  {
+    pinned: (editions) => editions.default,
+    latest: (editions) => editions.latest,
+  };
 
 type EditionsRequest = {
-  readonly editions: ClauseEditions;
+  readonly editions: DeclaredEditions;
   readonly checkEditions: CheckEditions;
 };
 
