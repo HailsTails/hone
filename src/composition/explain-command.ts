@@ -73,7 +73,7 @@ export const EXPLAIN: ToolCommand<ExplainArguments, Explained, CataloguePorts> =
   print: ({ ports, parsed, produced }) =>
     mapExplainedToOutcome({
       ...createReportPages({ ports, located: produced.located }),
-      catalogue: produced.catalogue,
+      content: produced.content,
       parsed,
       explained: produced,
     }),

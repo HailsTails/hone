@@ -3,12 +3,14 @@ import { assert, describe, expect, it } from "vitest";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
+import type { OwnedName } from "../rule-set/rule-set-identity.ts";
 import {
   createCheckEngines,
   createHeldCheckContent,
   mapChecksToHeldChecks,
   createRuleContent,
   type HeldCheck,
+  type IndicatedAddress,
   listOtherChecksOfSymptoms,
   mapCheckToBoundEngines,
   mapCheckToEngineBinding,
@@ -1294,6 +1296,203 @@ describe("listOtherChecksOfSymptoms", () => {
     expect(others).toEqual([
       { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
       { name: "reassignment", symptom: { ruleSet: acme, name: "rebinding" } },
+    ]);
+  });
+});
+
+const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "one-place-decides",
+  title: "One place decides",
+};
+
+const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
+  name: "doer-or-orchestrator",
+  title: "Doer or orchestrator",
+  principle: ONE_PLACE_DECIDES,
+  standing: "accepted",
+};
+
+const DOES_ONE_JOB: Case = {
+  ruleSet: TOOL_RULE_SET,
+  name: "does-one-job",
+  title: "Does one job",
+  standing: "accepted",
+  owes: [{ kind: "rule", rule: DOER_OR_ORCHESTRATOR }],
+};
+
+const createChainContent = () =>
+  createRuleContent({
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: {
+          ...NO_CONTENT,
+          principles: [ONE_PLACE_DECIDES],
+          rules: [DOER_OR_ORCHESTRATOR],
+          cases: [DOES_ONE_JOB],
+          symptoms: [
+            {
+              ...HONE_LOOP_KEYWORD,
+              mayIndicate: [
+                { case: DOES_ONE_JOB, points: [{ kind: "rule", rule: DOER_OR_ORCHESTRATOR }] },
+              ],
+            },
+          ],
+          checks: [HONE_LOOPS],
+        },
+      },
+    ],
+  });
+
+describe("rule", () => {
+  it("gives a held rule, and names a rule it does not hold unheld", () => {
+    const content = createChainContent();
+    const missing = { ruleSet: TOOL_RULE_SET, name: "guard-first" };
+
+    const held = content.rule({ ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" });
+    const unheld = content.rule(missing);
+
+    expect([held, unheld]).toEqual([
+      { outcome: "ok", value: DOER_OR_ORCHESTRATOR },
+      { outcome: "failed", error: { kind: "rule-unheld", rule: missing } },
+    ]);
+  });
+});
+
+describe("principle", () => {
+  it("gives a held principle, and names a principle it does not hold unheld", () => {
+    const content = createChainContent();
+    const missing = { ruleSet: TOOL_RULE_SET, name: "no-hidden-effects" };
+
+    const held = content.principle({ ruleSet: TOOL_RULE_SET, name: "one-place-decides" });
+    const unheld = content.principle(missing);
+
+    expect([held, unheld]).toEqual([
+      { outcome: "ok", value: ONE_PLACE_DECIDES },
+      { outcome: "failed", error: { kind: "principle-unheld", principle: missing } },
+    ]);
+  });
+});
+
+describe("symptomLinks", () => {
+  it("gives the addresses a held symptom's cases, points and recipes name, and names a symptom it does not hold unheld", () => {
+    const content = createChainContent();
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
+    const missing = { ruleSet: TOOL_RULE_SET, name: "tangled-function" };
+
+    const held = content.symptomLinks(symptom);
+    const unheld = content.symptomLinks(missing);
+
+    expect([held, unheld]).toEqual([
+      {
+        outcome: "ok",
+        value: {
+          symptom,
+          indications: [
+            {
+              case: { ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+              points: [{ kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" }],
+            },
+          ],
+          recipes: [],
+        },
+      },
+      { outcome: "failed", error: { kind: "symptom-unheld", symptom: missing } },
+    ]);
+  });
+});
+
+describe("caseOwes", () => {
+  it("gives the addresses a held case owes, and names a case it does not hold unheld", () => {
+    const content = createChainContent();
+    const missing = { ruleSet: TOOL_RULE_SET, name: "keeps-state" };
+
+    const held = content.caseOwes({ ruleSet: TOOL_RULE_SET, name: "does-one-job" });
+    const unheld = content.caseOwes(missing);
+
+    expect([held, unheld]).toEqual([
+      {
+        outcome: "ok",
+        value: [{ kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" }],
+      },
+      { outcome: "failed", error: { kind: "case-unheld", case: missing } },
+    ]);
+  });
+});
+
+describe("indicatingSymptoms", () => {
+  it.each<{ readonly indicated: IndicatedAddress; readonly indicating: readonly OwnedName[] }>([
+    {
+      indicated: { kind: "case", ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+      indicating: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
+    },
+    {
+      indicated: { kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" },
+      indicating: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
+    },
+    {
+      indicated: { kind: "principle", ruleSet: TOOL_RULE_SET, name: "one-place-decides" },
+      indicating: [],
+    },
+  ])(
+    "gives the symptoms that may indicate $indicated.kind $indicated.name",
+    ({ indicated, indicating }) => {
+      const content = createChainContent();
+
+      const symptoms = content.indicatingSymptoms(indicated);
+
+      expect(symptoms).toEqual(indicating);
+    },
+  );
+});
+
+describe("owingCases", () => {
+  it("gives the cases that owe a point, and none for a point no case owes", () => {
+    const content = createChainContent();
+
+    const owing = content.owingCases({
+      kind: "rule",
+      ruleSet: TOOL_RULE_SET,
+      name: "doer-or-orchestrator",
+    });
+    const none = content.owingCases({
+      kind: "principle",
+      ruleSet: TOOL_RULE_SET,
+      name: "one-place-decides",
+    });
+
+    expect([owing, none]).toEqual([[{ ruleSet: TOOL_RULE_SET, name: "does-one-job" }], []]);
+  });
+});
+
+describe("principleRules", () => {
+  it("gives the rules a principle holds, and none for a principle that holds none", () => {
+    const content = createChainContent();
+
+    const rules = content.principleRules({ ruleSet: TOOL_RULE_SET, name: "one-place-decides" });
+    const none = content.principleRules({ ruleSet: TOOL_RULE_SET, name: "no-hidden-effects" });
+
+    expect([rules, none]).toEqual([[{ ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" }], []]);
+  });
+});
+
+describe("itemAddresses", () => {
+  it("gives the address of every check, symptom, rule, case and principle held", () => {
+    const content = createChainContent();
+
+    const addresses = content.itemAddresses;
+
+    expect(addresses).toEqual([
+      {
+        kind: "check",
+        check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      },
+      { kind: "symptom", ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      { kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" },
+      { kind: "case", ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+      { kind: "principle", ruleSet: TOOL_RULE_SET, name: "one-place-decides" },
     ]);
   });
 });
