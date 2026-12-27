@@ -741,6 +741,53 @@ export default [
     });
   });
 
+  it("writes nothing when a tracked package.json cannot be read while choosing the config lookup", async () => {
+    assert(areAbsolutePaths(ROOTS));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = {
+      projectionFile: "disciplines.eslint.mjs",
+      packageAManifest: "packages/a/package.json",
+    } as const;
+    assert(areRepoPaths(built));
+    const { projectionFile, packageAManifest } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileText = createFileText();
+    fileText.read
+      .mockReturnValueOnce(ABSENT_SETTINGS_READ)
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "version": "9.39.5" }' })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/packages/a/package.json", detail: "EACCES" },
+      });
+    const steps = createStepsReading({ fileText });
+    const rule = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: firstEdition.value,
+      settings: CLASS_SETTINGS,
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile,
+      trackedPaths: [packageAManifest],
+      declaredConfigRoots: [],
+      rules: [rule],
+    });
+
+    const written = await steps.write({ ...request, offBlocks: [] });
+
+    const writes = fileText.write.mock.calls;
+
+    expect({ written, writes }).toEqual({
+      written: {
+        outcome: "failed",
+        error: [{ kind: "file-unreadable", file: "packages/a/package.json", detail: "EACCES" }],
+      },
+      writes: [],
+    });
+  });
+
   it("still projects the slice of a root disciplines.json declares when ESLint resolves every file from the root config", async () => {
     assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
