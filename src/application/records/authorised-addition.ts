@@ -1,12 +1,17 @@
 import type { RecordRefusal } from "../../domain/records/hone-records/hone-record.ts";
-import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
+import type {
+  NewAuthorisedLocation,
+  RecordAddition,
+} from "../../domain/records/hone-records/records-edit.ts";
 import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 
-const createEntry = (request: { readonly request: AuthoriseRequest }): RecordAddition["entry"] => {
+const createNewLocation = (request: {
+  readonly request: AuthoriseRequest;
+}): NewAuthorisedLocation => {
   const {
     answers,
     file,
@@ -23,6 +28,7 @@ const createEntry = (request: { readonly request: AuthoriseRequest }): RecordAdd
     owner,
   } = request.request;
   return {
+    kind: "authorised-location",
     answers: answers.name,
     file,
     ...(outsideParty === undefined ? {} : { outsideParty }),
@@ -48,5 +54,5 @@ export const createAuthorisedAddition = (request: {
   });
   return file.outcome === "failed"
     ? file
-    : { outcome: "ok", value: { file: file.value, entry: createEntry(request) } };
+    : { outcome: "ok", value: { file: file.value, record: createNewLocation(request) } };
 };

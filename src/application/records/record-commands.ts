@@ -156,7 +156,8 @@ const createAddition = (request: {
         value: [
           {
             file: file.value,
-            entry: {
+            record: {
+              kind: "debt",
               answers: request.outcome.address,
               file: request.outcome.file,
               findings: request.outcome.findings,
@@ -200,7 +201,8 @@ const mapRecountedToCheckRecords = (request: {
     additions: replaced.flatMap(({ place, debt, checks }) =>
       checks.map(({ check, findings }) => ({
         file: place.file,
-        entry: {
+        record: {
+          kind: "debt",
           answers: check,
           file: debt.file,
           findings,
