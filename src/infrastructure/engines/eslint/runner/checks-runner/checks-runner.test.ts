@@ -2571,7 +2571,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[kept, CLASS_RULE_ON]],
       governance: lintingNothing(),
       fileText,
     });
