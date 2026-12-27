@@ -13,7 +13,6 @@ import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-t
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
-import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
@@ -333,9 +332,8 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
       },
       repoRoot,
     });
-    if (upgraded.outcome === "ok") return Promise.resolve(upgraded);
     return Promise.resolve(
-      createCommandRunFailure({ failure: createRunLoadFailure({ source: upgraded.error }) }),
+      upgraded.outcome === "ok" ? upgraded : createCommandRunFailure({ failure: upgraded.error }),
     );
   },
   print: ({ ports, produced }) =>
