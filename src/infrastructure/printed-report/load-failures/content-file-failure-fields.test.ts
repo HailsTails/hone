@@ -45,6 +45,11 @@ describe("mapContentFileFailureToFields", () => {
       fields: ["file-unwritable", "hone.eslint.mjs", "EROFS"],
     },
     {
+      name: "symptom-catalogue-absent",
+      failure: { kind: "symptom-catalogue-absent", path: "/install/rules" },
+      fields: ["file-unreadable", "/install/rules", "the install holds no symptom catalogue"],
+    },
+    {
       name: "unsupported-version",
       failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],

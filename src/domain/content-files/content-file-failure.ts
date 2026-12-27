@@ -8,4 +8,5 @@ export type FileReadFailure =
 
 export type ContentFileFailure =
   | FileReadFailure
-  | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string };
+  | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }
+  | { readonly kind: "symptom-catalogue-absent"; readonly path: string };

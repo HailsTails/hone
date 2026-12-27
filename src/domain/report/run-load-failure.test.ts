@@ -156,6 +156,14 @@ describe("createRunLoadFailure, a failure of a content file", () => {
       },
     },
     {
+      name: "an install without its symptom catalogue",
+      source: { kind: "symptom-catalogue-absent", path: "/install/rules" },
+      failure: {
+        context: "files",
+        failure: { kind: "symptom-catalogue-absent", path: "/install/rules" },
+      },
+    },
+    {
       name: "an unsupported version",
       source: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
       failure: {

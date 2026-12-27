@@ -21,6 +21,7 @@ export const fileReadFailureSchema = z.discriminatedUnion("kind", [
 export const contentFileFailureSchema = z.discriminatedUnion("kind", [
   ...fileReadFailureSchema.options,
   z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
+  z.strictObject({ kind: z.literal("symptom-catalogue-absent"), path: z.string() }),
 ]);
 
 export const isFileReadFailureSchemaEqual: Equal<

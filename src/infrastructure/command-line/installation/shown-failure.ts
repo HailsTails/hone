@@ -164,6 +164,7 @@ export const mapFailureToShown = (
     case "file-unreadable":
     case "file-malformed":
     case "file-unwritable":
+    case "symptom-catalogue-absent":
     case "unsupported-version":
     case "item-facts-in-page":
       return mapFileFailureToShown({ ...request, failure });

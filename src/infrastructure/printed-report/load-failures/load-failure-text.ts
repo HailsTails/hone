@@ -173,6 +173,7 @@ const FRONT_DOOR_DETAILS: FrontDoorDetails = {
   "file-unreadable": mapContextFailureToDetails,
   "file-malformed": mapContextFailureToDetails,
   "file-unwritable": mapContextFailureToDetails,
+  "symptom-catalogue-absent": mapContextFailureToDetails,
   "unsupported-version": mapContextFailureToDetails,
   "item-facts-in-page": ({ failure }) => [mapFieldsToDetail([failure.kind, failure.path])],
   "rule-sets-share-a-check": ({ failure }) => [

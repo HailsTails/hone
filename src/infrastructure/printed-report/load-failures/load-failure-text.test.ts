@@ -95,6 +95,16 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: file-unreadable /repo/disciplines.json EACCES\n");
   });
 
+  it("prints an install without its symptom catalogue under the file-unreadable kind it has always printed", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "symptom-catalogue-absent", path: "/install/rules" },
+    });
+
+    expect(failureText).toBe(
+      "load failure: file-unreadable /install/rules the install holds no symptom catalogue\n",
+    );
+  });
+
   it("prints a duplicate-clause failure's bare then prefixed address", () => {
     const failureText = mapLoadFailureToText({
       failure: {

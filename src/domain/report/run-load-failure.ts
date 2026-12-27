@@ -149,6 +149,7 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "file-unreadable": createFilesFailure,
   "file-malformed": createFilesFailure,
   "file-unwritable": createFilesFailure,
+  "symptom-catalogue-absent": createFilesFailure,
   "unsupported-version": createFilesFailure,
   "reserved-rule-set-name": createSettingsFailure,
   "rule-set-name-collision": createSettingsFailure,

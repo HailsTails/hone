@@ -292,6 +292,13 @@ describe("mapRunLoadFailureToShown", () => {
     },
     {
       failure: {
+        context: "files",
+        failure: { kind: "symptom-catalogue-absent", path: "C:\\work\\my repo\\rules" },
+      },
+      shown: { context: "files", failure: { kind: "symptom-catalogue-absent", path: "rules" } },
+    },
+    {
+      failure: {
         context: "catalogue",
         failure: {
           kind: "catalogue-not-read",
