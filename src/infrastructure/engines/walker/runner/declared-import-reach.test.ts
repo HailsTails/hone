@@ -100,28 +100,30 @@ describe("createImportReach", () => {
 });
 
 describe("createDeclaredTargets", () => {
-  it("keeps the workspace's own packages, read from tracked and unchecked files, for every later import", () => {
+  it("keeps the workspace's own packages, read from tracked and unchecked files and no other manifest, for every later import", () => {
     const paths = everyOk({
       entries: [
         "package.json",
         "packages/orders/package.json",
         "packages/fixtures/package.json",
+        "test/fixtures/vue/package.json",
       ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [root, orders, fixtures] = paths.value;
+    const [root, orders, fixtures, fakeVue] = paths.value;
     const disk = textsDisk({
       root: "/repo",
       texts: {
         "package.json": '{ "workspaces": ["packages/*"] }',
         "packages/orders/package.json": '{ "name": "@acme/orders" }',
         "packages/fixtures/package.json": '{ "name": "@acme/fixtures" }',
+        "test/fixtures/vue/package.json": '{ "name": "vue" }',
       },
     });
     const targets = createDeclaredTargets({
       repository: {
-        files: [orders],
+        files: [orders, fakeVue],
         readPresence: () => "present",
         disk,
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },

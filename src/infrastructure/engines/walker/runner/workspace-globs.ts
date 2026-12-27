@@ -1,5 +1,6 @@
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createDefaultJsoncTreePort, type JsoncTree } from "../../../kernel/jsonc-parse.ts";
+import { createDiskFile } from "./disk-file.ts";
 import { readPnpmWorkspacePackages } from "./pieces/dependency-files.ts";
 import type { WalkerDisk, WalkerFile } from "./pieces/walker-piece.ts";
 
@@ -49,16 +50,5 @@ export const readWorkspaceGlobs = (request: {
   WORKSPACE_DECLARATIONS.flatMap(({ file, readGlobs }) => {
     const declaration = request.files.find((path) => path === file);
     if (declaration === undefined) return [];
-    return readGlobs({
-      file: declaration,
-      readText: () => {
-        const text = request.disk.readText({ path: `${request.disk.root}/${declaration}` });
-        return text.outcome === "ok"
-          ? text
-          : {
-              outcome: "failed",
-              error: { kind: "file-unreadable", file: declaration, detail: text.error.detail },
-            };
-      },
-    });
+    return readGlobs(createDiskFile({ disk: request.disk, file: declaration }));
   });
