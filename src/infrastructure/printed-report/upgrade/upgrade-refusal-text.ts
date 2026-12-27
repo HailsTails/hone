@@ -13,6 +13,7 @@ import type {
   ProofRefusalBeforeRemoval,
   ProofWriteFailure,
   Unrestored,
+  UnrestoredDetail,
 } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunFailure } from "../../../application/ports/upgrade/proof-runs.ts";
 import type { OracleFailure } from "../../../application/ports/upgrade/record-answer-oracle.ts";
@@ -31,6 +32,10 @@ import type { ClauseAddress } from "../../../domain/rule-set/clause-address-type
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
+import {
+  type FailureFieldsTable,
+  mapFailureToText,
+} from "../load-failures/failure-fields-table.ts";
 import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
 import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
@@ -61,8 +66,17 @@ const PROJECT_COMMAND = "hone project";
 export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
   "version 1's own project may have changed files before it failed; check version control for what it changed.";
 
+const UNRESTORED_DETAIL_FIELDS: FailureFieldsTable<UnrestoredDetail, unknown> = {
+  unconverted: ({ failure }) => [failure.text],
+  "path-exists": () => ["it already exists"],
+};
+
 const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): string => {
-  const { written, path, detail } = request.unrestored;
+  const { written, path } = request.unrestored;
+  const detail = mapFailureToText({
+    table: UNRESTORED_DETAIL_FIELDS,
+    wording: { failure: request.unrestored.detail },
+  });
   switch (mapUnrestoredToRepair({ written })) {
     case "delete-file":
       return `  delete ${path} (${detail})`;
@@ -362,7 +376,7 @@ const teamConfigLinesOf = (request: { readonly refusal: TeamConfigRefusal }): re
   }
 };
 
-const removalLineOf = (request: {
+const mapRemovalFailureToLine = (request: {
   readonly failure: Extract<ProofRefusal, { readonly kind: "removal-failed" }>["failure"];
 }): string =>
   request.failure.kind === "unremovable"
@@ -599,7 +613,7 @@ const mapProofRefusalToLines = (request: {
     ? {
         code: 3,
         lines: [
-          `this version is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${removalLineOf({ failure: failure.failure })}.`,
+          `this version is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${mapRemovalFailureToLine({ failure: failure.failure })}.`,
           "Delete these version 1 files by hand, then commit:",
           ...failure.remaining.map((remaining) => `  ${remaining}`),
           ...failure.drops.map((drop) => mapDropToLine({ drop })),

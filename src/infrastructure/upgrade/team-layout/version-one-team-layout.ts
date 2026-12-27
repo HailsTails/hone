@@ -9,11 +9,11 @@ import type {
   VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
-import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure, VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
+import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -24,16 +24,19 @@ import type {
   RuleSetName,
 } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import type { DisciplineFile, PieceFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   RuleSetLocation,
 } from "../../../domain/settings/selection/selection-file.ts";
+import { createItemRoot } from "../../content-files/item-folders/item-root.ts";
 import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/read-symptom-catalogue.ts";
 import { disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
-import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
+import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { versionOneEngineNameOf } from "../version-one-rule-sets/version-one-engine-id.ts";
 import {
   pieceFilePath,
@@ -81,22 +84,23 @@ const PIECE_FILE = "piece.json";
 
 const PATH_SEPARATOR = "/";
 
-const invalid = (request: { readonly path: string; readonly detail: string }): Read<never> => ({
+const createRuleSetInvalid = (request: {
+  readonly path: string;
+  readonly fault: RuleSetFault;
+}): Read<never> => ({
   outcome: "failed",
-  error: { kind: "rule-set-invalid", path: request.path, detail: request.detail },
+  error: { kind: "rule-set-invalid", path: request.path, fault: request.fault },
 });
 
-const repoPathIn = (
+const createTeamRepoPath = (
   request: PlacedTeamRuleSet & { readonly segments: readonly string[] },
-): Read<RepoPath> => {
+): RepoPath => {
   const { location } = request.ruleSet;
-  const path = [
-    ...(location.location === "repo-root" ? [] : [location.path]),
-    ...request.segments,
-  ].join(PATH_SEPARATOR);
-  return isRepoPath(path)
-    ? { outcome: "ok", value: path }
-    : invalid({ path: request.root, detail: `${path} is not a path inside the repository` });
+  return repoPathSchema.parse(
+    [...(location.location === "repo-root" ? [] : [location.path]), ...request.segments].join(
+      PATH_SEPARATOR,
+    ),
+  );
 };
 
 const disciplineIdsOf = (request: PlacedTeamRuleSet): Read<readonly DisciplineId[]> => {
@@ -156,34 +160,37 @@ const heldPiecesOf = (
   return held.outcome === "failed" ? held : { outcome: "ok", value: held.value.flat() };
 };
 
-const folderFileOf = (
-  request: PlacedTeamRuleSet & {
-    readonly folder: AbsolutePath;
-    readonly within: readonly string[];
-  },
-): Read<readonly FolderFile[]> => {
-  const path = request.path.join({ segments: [request.folder, ...request.within] });
+type WithinFolder = { readonly folder: AbsolutePath; readonly within: readonly string[] };
+
+const mapNamesToFolderPath = (
+  request: WithinFolder,
+): Read<{ readonly file: RepoPath; readonly path: AbsolutePath }> => {
   const file = request.within.join(PATH_SEPARATOR);
-  if (!isRepoPath(file)) {
-    return invalid({ path, detail: `${file} is not a path inside the piece folder` });
-  }
+  return isRepoPath(file)
+    ? {
+        outcome: "ok",
+        value: { file, path: createAbsolutePath({ root: request.folder, file }) },
+      }
+    : createRuleSetInvalid({
+        path: request.folder,
+        fault: { kind: "path-not-in-repository", file },
+      });
+};
+
+const readFolderFile = (
+  request: PlacedTeamRuleSet & { readonly file: RepoPath; readonly placed: AbsolutePath },
+): Read<readonly FolderFile[]> => {
+  const { file, placed: path } = request;
   const text = request.fileText.read({ path });
   return text.outcome === "failed"
     ? { outcome: "failed", error: { kind: "file-unreadable", path, detail: text.error.detail } }
     : { outcome: "ok", value: [{ file, text: text.value }] };
 };
 
-const folderFilesOf = (
-  request: PlacedTeamRuleSet & {
-    readonly folder: AbsolutePath;
-    readonly within: readonly string[];
-  },
+const readFolderFiles = (
+  request: PlacedTeamRuleSet & WithinFolder & { readonly listed: AbsolutePath },
 ): Read<readonly FolderFile[]> => {
-  const path = request.path.join({ segments: [request.folder, ...request.within] });
-  if (!isAbsolutePath(path)) {
-    return invalid({ path, detail: `${path} is not an absolute path` });
-  }
-  const entries = request.directory.list({ path });
+  const entries = request.directory.list({ path: request.listed });
   if (entries.outcome === "failed") {
     return {
       outcome: "failed",
@@ -194,10 +201,14 @@ const folderFilesOf = (
     entries: entries.value.filter(
       (entry) => request.within.length > 0 || entry.name !== PIECE_FILE,
     ),
-    resolve: (entry): Read<readonly FolderFile[]> =>
-      entry.kind === "directory"
-        ? folderFilesOf({ ...request, within: [...request.within, entry.name] })
-        : folderFileOf({ ...request, within: [...request.within, entry.name] }),
+    resolve: (entry): Read<readonly FolderFile[]> => {
+      const within = [...request.within, entry.name];
+      const placed = mapNamesToFolderPath({ ...request, within });
+      if (placed.outcome === "failed") return placed;
+      return entry.kind === "directory"
+        ? readFolderFiles({ ...request, within, listed: placed.value.path })
+        : readFolderFile({ ...request, file: placed.value.file, placed: placed.value.path });
+    },
   });
   return files.outcome === "failed" ? files : { outcome: "ok", value: files.value.flat() };
 };
@@ -216,7 +227,7 @@ const moduleOf = (request: {
   return module !== undefined && isRepoPath(module) ? module : undefined;
 };
 
-const versionOnePieceOf = (
+const readVersionOnePiece = (
   request: PlacedTeamRuleSet & {
     readonly discipline: DisciplineId;
     readonly held: HeldPiece;
@@ -229,20 +240,21 @@ const versionOnePieceOf = (
     versionOneEngineNameOf(held.mechanism),
     request.discipline,
   ];
-  const folder = repoPathIn({ ...request, segments });
-  if (folder.outcome === "failed") return folder;
-  const absolute = request.path.join({ segments: [request.root, ...segments] });
-  if (!isAbsolutePath(absolute)) {
-    return invalid({ path: absolute, detail: `${absolute} is not an absolute path` });
-  }
+  const folder = createTeamRepoPath({ ...request, segments });
+  const absolute = createAbsolutePath({ root: request.repoRoot, file: folder });
   const module = moduleOf({ mechanism: held.mechanism, settings: entry.settings });
   if (module === undefined) {
-    return invalid({
+    return createRuleSetInvalid({
       path: request.path.join({ segments: [absolute, PIECE_FILE] }),
-      detail: `the settings of ${entry.clause} name no piece module`,
+      fault: { kind: "piece-module-missing", clause: entry.clause },
     });
   }
-  const files = folderFilesOf({ ...request, folder: absolute, within: [] });
+  const files = readFolderFiles({
+    ...request,
+    folder: absolute,
+    within: [],
+    listed: absolute,
+  });
   return files.outcome === "failed"
     ? files
     : {
@@ -252,7 +264,7 @@ const versionOnePieceOf = (
           settings: entry.settings,
           checkSettings: entry.clauseSettings,
           editions: entry.editions,
-          folder: folder.value,
+          folder,
           module,
           files: files.value,
         },
@@ -274,7 +286,7 @@ const createTeamClause = (
       const entry = held.file.clauses.find(({ clause }) => clause === definition.id);
       return entry === undefined ? [] : [{ held, entry }];
     }),
-    resolve: ({ held, entry }) => versionOnePieceOf({ ...request, discipline, held, entry }),
+    resolve: ({ held, entry }) => readVersionOnePiece({ ...request, discipline, held, entry }),
   });
   return pieces.outcome === "failed"
     ? pieces
@@ -299,7 +311,7 @@ type DisciplineLayout = {
   readonly files: readonly RepoPath[];
 };
 
-const disciplineLayoutOf = (
+const readDisciplineLayout = (
   request: PlacedTeamRuleSet & {
     readonly discipline: DisciplineId;
     readonly names: ReadonlyMap<string, ClauseNaming>;
@@ -327,21 +339,17 @@ const disciplineLayoutOf = (
         definition,
       }),
   });
-  const files = everyOk({
-    entries: [
-      [RULES_FOLDER, request.discipline, VERSION_ONE_RULE_FILE],
-      ...pieces.value.map(({ mechanism }) => [
-        VERSION_ONE_ENGINES_FOLDER,
-        versionOneEngineNameOf(mechanism),
-        request.discipline,
-        PIECE_FILE,
-      ]),
-    ],
-    resolve: (segments) => repoPathIn({ ...request, segments }),
-  });
+  const files = [
+    [RULES_FOLDER, request.discipline, VERSION_ONE_RULE_FILE],
+    ...pieces.value.map(({ mechanism }) => [
+      VERSION_ONE_ENGINES_FOLDER,
+      versionOneEngineNameOf(mechanism),
+      request.discipline,
+      PIECE_FILE,
+    ]),
+  ].map((segments) => createTeamRepoPath({ ...request, segments }));
   if (clauses.outcome === "failed") return clauses;
-  if (files.outcome === "failed") return files;
-  return { outcome: "ok", value: { clauses: clauses.value, files: files.value } };
+  return { outcome: "ok", value: { clauses: clauses.value, files } };
 };
 
 const findUnclaimedName = (request: {
@@ -356,8 +364,7 @@ export const readVersionOneTeamLayout = (
   request: PlacedTeamRuleSet,
 ): Read<VersionOneTeamLayout> => {
   const namesPath = request.path.join({ segments: [request.root, VERSION_TWO_NAMES_FILE] });
-  const namesFile = repoPathIn({ ...request, segments: [VERSION_TWO_NAMES_FILE] });
-  if (namesFile.outcome === "failed") return namesFile;
+  const namesFile = createTeamRepoPath({ ...request, segments: [VERSION_TWO_NAMES_FILE] });
   const read = readVersionTwoNames({ fileText: request.fileText, path: namesPath });
   if (read.outcome === "failed") return read;
   const names = new Map(
@@ -370,7 +377,7 @@ export const readVersionOneTeamLayout = (
   if (disciplines.outcome === "failed") return disciplines;
   const layouts = everyOk({
     entries: disciplines.value,
-    resolve: (discipline) => disciplineLayoutOf({ ...request, discipline, names }),
+    resolve: (discipline) => readDisciplineLayout({ ...request, discipline, names }),
   });
   if (layouts.outcome === "failed") return layouts;
   const clauses = layouts.value.flatMap((layout) => layout.clauses);
@@ -381,15 +388,15 @@ export const readVersionOneTeamLayout = (
         value: {
           ruleSet: { name: request.ruleSet.name },
           location: request.ruleSet.location,
-          namesFile: namesFile.value,
+          namesFile,
           clauses,
           definitions: read.value.definitions,
           versionOneFiles: layouts.value.flatMap((layout) => layout.files),
         },
       }
-    : invalid({
+    : createRuleSetInvalid({
         path: namesPath,
-        detail: `${unclaimed} names no mechanical clause of rule set ${request.ruleSet.name}`,
+        fault: { kind: "name-without-clause", name: unclaimed, ruleSet: request.ruleSet.name },
       });
 };
 
@@ -405,10 +412,10 @@ export const findUsedTeamRuleSets = (selection: ConsumerSelectionFile): readonly
   );
 };
 
-const placedOf = (
+const mapRuleSetToPlaced = (
   request: TeamLayoutSources & { readonly ruleSet: TeamRuleSet },
 ): Read<PlacedTeamRuleSet> => {
-  const root = ruleSetRootOf({
+  const root = mapRuleSetToRoot({
     ...request,
     ruleSet: { name: request.ruleSet.name },
     ruleSets: [request.ruleSet],
@@ -418,17 +425,11 @@ const placedOf = (
     : { outcome: "ok", value: { ...request, root: root.value } };
 };
 
-const refusedWhenHalfUpgraded = (
-  request: PlacedTeamRuleSet,
-): Read<readonly VersionOneTeamLayout[]> => {
-  const itemRoot = request.path.join({ segments: [request.root, ...SYMPTOM_CATALOGUE_SEGMENTS] });
-  if (!isAbsolutePath(itemRoot)) {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path: itemRoot, detail: "is not an absolute path" },
-    };
-  }
-  const files = versionOneRuleFilesOf({ ...request, itemRoot });
+const refuseHalfUpgraded = (request: PlacedTeamRuleSet): Read<readonly VersionOneTeamLayout[]> => {
+  const files = versionOneRuleFilesOf({
+    ...request,
+    itemRoot: createItemRoot({ ruleSetRoot: request.root }),
+  });
   if (files.outcome === "failed") {
     return files;
   }
@@ -440,7 +441,7 @@ const refusedWhenHalfUpgraded = (
     : { outcome: "ok", value: [] };
 };
 
-const layoutsNeededOf = (request: PlacedTeamRuleSet): Read<readonly VersionOneTeamLayout[]> => {
+const readNeededLayouts = (request: PlacedTeamRuleSet): Read<readonly VersionOneTeamLayout[]> => {
   const held = readBoundCatalogue({
     ...request,
     ruleSetRoot: request.root,
@@ -449,7 +450,7 @@ const layoutsNeededOf = (request: PlacedTeamRuleSet): Read<readonly VersionOneTe
   });
   if (held.outcome === "ok") {
     return held.value.held === "catalogue"
-      ? refusedWhenHalfUpgraded(request)
+      ? refuseHalfUpgraded(request)
       : { outcome: "ok", value: [] };
   }
   if (held.error.kind !== "rule-set-not-upgraded") {
@@ -465,8 +466,8 @@ export const versionOneTeamLayoutsOf = (
   const layouts = everyOk({
     entries: findUsedTeamRuleSets(request.selection),
     resolve: (ruleSet): Read<readonly VersionOneTeamLayout[]> => {
-      const placed = placedOf({ ...request, ruleSet });
-      return placed.outcome === "failed" ? placed : layoutsNeededOf(placed.value);
+      const placed = mapRuleSetToPlaced({ ...request, ruleSet });
+      return placed.outcome === "failed" ? placed : readNeededLayouts(placed.value);
     },
   });
   return layouts.outcome === "failed" ? layouts : { outcome: "ok", value: layouts.value.flat() };

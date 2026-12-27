@@ -8,7 +8,11 @@ import {
 import { createClauseId } from "../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../domain/rule-set/create-discipline-id.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
-import { clauseAddressObjectSchema, clauseAddressSchema } from "./clause-address.ts";
+import {
+  clauseAddressObjectSchema,
+  clauseAddressSchema,
+  clauseAddressTextSchema,
+} from "./clause-address.ts";
 
 describe("clauseAddressSchema", () => {
   it("reads a text with no rule-set prefix as the shared rule set", () => {
@@ -98,6 +102,33 @@ describe("clauseAddressSchema", () => {
     });
 
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe("clauseAddressTextSchema", () => {
+  it("takes the text of a clause address as it is", () => {
+    const text = "hone/CD-14#no-class-syntax";
+
+    const read = clauseAddressTextSchema.parse(text);
+
+    expect(read).toBe("hone/CD-14#no-class-syntax");
+  });
+
+  it("refuses text that is not a clause address", () => {
+    const text = "CD-14";
+
+    const read = readDocumentFields({ schema: clauseAddressTextSchema, document: text });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [],
+          refusal: { kind: "text-misformed", form: "clause-address" },
+        },
+      ],
+    });
   });
 });
 

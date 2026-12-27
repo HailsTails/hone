@@ -343,6 +343,20 @@ describe("mapMalformedDetailToText", () => {
     expect(text).toMatch(/^✖ the whole file\b[^\n]*\n✖ [^\n]*\bcore\b[^\n]*$/u);
   });
 
+  it("gives each fault of the version 1 settings a line of its own, in order", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-settings",
+        faults: [
+          { kind: "field-refused", path: [], refusal: { kind: "missing" } },
+          { kind: "assessment-unknown", concern: "lint", taken: ["forfeiture"] },
+        ],
+      },
+    });
+
+    expect(text).toMatch(/^✖ the whole file\b[^\n]*\n✖ [^\n]*\blint\b[^\n]*$/u);
+  });
+
   it.each<{ readonly fault: ItemFault; readonly carried: RegExp }>([
     { fault: { kind: "title-missing" }, carried: /^\w[^\n]*$/u },
     { fault: { kind: "fence-unclosed" }, carried: /^\w[^\n]*$/u },

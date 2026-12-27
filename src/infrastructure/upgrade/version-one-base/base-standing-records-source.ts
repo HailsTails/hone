@@ -22,7 +22,7 @@ import {
   createMemberClauseIndex,
 } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
-import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { type TeamRuleSet, findUsedTeamRuleSets } from "../team-layout/version-one-team-layout.ts";
 import { readVersionOneClauses } from "../version-one-clauses/read-version-one-clauses.ts";
@@ -85,7 +85,7 @@ const readRuleSetClauses = (request: {
 }): Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure> => {
   const { folder } = request;
   const ruleSet = { name: request.ruleSet.name };
-  const root = ruleSetRootOf({ ...folder, ruleSet, ruleSets: [request.ruleSet] });
+  const root = mapRuleSetToRoot({ ...folder, ruleSet, ruleSets: [request.ruleSet] });
   return root.outcome === "failed"
     ? root
     : readVersionOneClauses({ ...folder, ruleSetRoot: root.value, ruleSet });

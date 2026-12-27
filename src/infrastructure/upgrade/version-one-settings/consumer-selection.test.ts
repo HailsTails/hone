@@ -1,10 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -21,13 +19,13 @@ import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   GivenClauseSettings,
-  RuleSetLocation,
 } from "../../../domain/settings/selection/selection-file.ts";
+import type { ClauseSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
 import { clauseEditionsSchema } from "../../content-files/edition.ts";
 import type { HeldResult, RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { createSelectionRepository, ruleSetRootOf, selectionFrom } from "./consumer-selection.ts";
+import { createSelectionRepository, selectionFrom } from "./consumer-selection.ts";
 
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
@@ -1059,7 +1057,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/install/rules/CD-14/discipline.json",
-        detail: "the file names discipline CD-15, not CD-14",
+        fault: { kind: "unconverted", text: "the file names discipline CD-15, not CD-14" },
       },
     });
     const file: ConsumerSelectionFile = {
@@ -1085,7 +1083,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/install/rules/CD-14/discipline.json",
-        detail: "the file names discipline CD-15, not CD-14",
+        fault: { kind: "unconverted", text: "the file names discipline CD-15, not CD-14" },
       },
     });
   });
@@ -1273,39 +1271,53 @@ describe("selectionFrom with clauseSettings", () => {
     readonly name: string;
     readonly address: "CD-14#class-syntax" | "CD-14#abstract-syntax";
     readonly settings: GivenClauseSettings["values"];
-    readonly detail: string;
+    readonly createFault: (place: { readonly clause: ClauseAddress }) => ClauseSettingsFault;
   }>([
     {
       name: "a key the piece does not declare",
       address: "CD-14#class-syntax",
       settings: { module: "elsewhere.ts" },
-      detail:
-        "clauseSettings for CD-14#class-syntax: its piece takes no module; it takes allowedNames, style",
+      createFault: (place) => ({
+        kind: "setting-not-taken",
+        ...place,
+        setting: "module",
+        taken: ["allowedNames", "style"],
+      }),
     },
     {
       name: "a value of another JSON kind than the default",
       address: "CD-14#class-syntax",
       settings: { allowedNames: "Widget" },
-      detail:
-        "clauseSettings for CD-14#class-syntax: allowedNames must be an array, as its default is",
+      createFault: (place) => ({
+        kind: "setting-of-another-kind",
+        ...place,
+        setting: "allowedNames",
+        expected: "array",
+      }),
     },
     {
       name: "a value outside the declared choices",
       address: "CD-14#class-syntax",
       settings: { style: "loose" },
-      detail: 'clauseSettings for CD-14#class-syntax: style must be one of "plain", "strict"',
+      createFault: (place) => ({
+        kind: "setting-not-a-choice",
+        ...place,
+        setting: "style",
+        choices: ["plain", "strict"],
+      }),
     },
     {
       name: "settings for a clause whose piece declares none",
       address: "CD-14#abstract-syntax",
       settings: { limit: 1 },
-      detail: "clauseSettings for CD-14#abstract-syntax: its piece takes no settings",
+      createFault: (place) => ({ kind: "clause-takes-no-settings", ...place }),
     },
   ])(
     "is file-malformed for $name, naming the clause, the key and what is accepted",
-    ({ address, settings, detail }) => {
+    ({ address, settings, createFault }) => {
       const listed = createClauseAddress(address);
       assert(listed.outcome === "ok");
+      const fault = createFault({ clause: listed.value });
       const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [classSyntax, abstractSyntax] = addresses.value;
@@ -1342,7 +1354,7 @@ describe("selectionFrom with clauseSettings", () => {
         error: {
           kind: "file-malformed",
           path: SELECTION_PATH,
-          detail: { kind: "unconverted", text: detail },
+          detail: { kind: "version-one-settings", faults: [fault] },
         },
       });
     },
@@ -1405,8 +1417,8 @@ describe("selectionFrom with clauseSettings", () => {
         kind: "file-malformed",
         path: SELECTION_PATH,
         detail: {
-          kind: "unconverted",
-          text: "clauseSettings for CD-6#naming-convention: its piece takes no settings",
+          kind: "version-one-settings",
+          faults: [{ kind: "clause-takes-no-settings", clause: namingConvention.value }],
         },
       },
     });
@@ -2188,106 +2200,6 @@ describe("selectionFrom with clauses adopted but not run", () => {
     });
 
     expect(reading).toEqual({ outcome: "failed", error });
-  });
-});
-
-const TEAM_FOLDER = "rules/team";
-
-const createTeamRuleSets = (path: RepoPath): Readonly<Record<string, RuleSetLocation>> => ({
-  team: { location: "folder", path },
-});
-
-describe("ruleSetRootOf", () => {
-  it("roots the hone rule set at the install root", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const teamFolder = createRepoPath(TEAM_FOLDER);
-    assert(teamFolder.outcome === "ok");
-
-    const root = ruleSetRootOf({
-      ruleSet: "hone",
-      ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot,
-      installRoot,
-      path: POSIX_PATH,
-    });
-
-    expect(root).toEqual({ outcome: "ok", value: "/install" });
-  });
-
-  it("roots a named rule set at the resolved join of the repo root and its declared directory", () => {
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const teamFolder = createRepoPath(TEAM_FOLDER);
-    assert(teamFolder.outcome === "ok");
-
-    const root = ruleSetRootOf({
-      ruleSet: { name: teamRuleSet.value },
-      ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot,
-      installRoot,
-      path: POSIX_PATH,
-    });
-
-    expect(root).toEqual({ outcome: "ok", value: "/repo/rules/team" });
-  });
-
-  it("is unknown-rule-set for a named rule set the consumer file does not declare", () => {
-    const ghostRuleSet = createRuleSetName("ghost");
-    assert(ghostRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const teamFolder = createRepoPath(TEAM_FOLDER);
-    assert(teamFolder.outcome === "ok");
-
-    const root = ruleSetRootOf({
-      ruleSet: { name: ghostRuleSet.value },
-      ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot,
-      installRoot,
-      path: POSIX_PATH,
-    });
-
-    expect(root).toEqual({ outcome: "failed", error: { kind: "unknown-rule-set", name: "ghost" } });
-  });
-
-  it("is rule-set-invalid at the joined directory when a named rule set's directory resolves to no absolute path", () => {
-    const unresolvablePath: PathPort = {
-      ...POSIX_PATH,
-      resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
-        outcome: "failed",
-        error: { kind: "working-directory-unusable", path: "/repo/rules/team" },
-      }),
-    };
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const teamFolder = createRepoPath(TEAM_FOLDER);
-    assert(teamFolder.outcome === "ok");
-
-    const root = ruleSetRootOf({
-      ruleSet: { name: teamRuleSet.value },
-      ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot,
-      installRoot,
-      path: unresolvablePath,
-    });
-
-    expect(root).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "rule-set-invalid",
-        path: "/repo/rules/team",
-        detail: "the directory of rule set team resolves to no absolute path",
-      },
-    });
   });
 });
 

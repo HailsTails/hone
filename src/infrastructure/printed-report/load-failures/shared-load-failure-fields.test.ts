@@ -89,6 +89,15 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["file-malformed", "hone.config.json", "checks: expected an array"],
     },
     {
+      name: "rule-set-invalid",
+      failure: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/names.json",
+        fault: { kind: "unconverted", text: "two clauses share an id" },
+      },
+      fields: ["rule-set-invalid", "/repo/acme/names.json", "two clauses share an id"],
+    },
+    {
       name: "unsupported-version",
       failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],

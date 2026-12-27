@@ -128,9 +128,13 @@ describe("mapFailureToShown", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
-        detail: "x",
+        fault: { kind: "unconverted", text: "x" },
       },
-      shown: { kind: "rule-set-invalid", path: "team/rules/TM-1/discipline.json", detail: "x" },
+      shown: {
+        kind: "rule-set-invalid",
+        path: "team/rules/TM-1/discipline.json",
+        fault: { kind: "unconverted", text: "x" },
+      },
     },
     {
       failure: { kind: "rule-set-not-upgraded", path: "C:\\work\\my repo\\team\\rules" },

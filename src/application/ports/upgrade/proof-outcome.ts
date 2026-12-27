@@ -6,6 +6,7 @@ import type { PlacedRecord } from "../../../domain/records/hone-records/hone-rec
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { UpgradeDrop } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UnconvertedText } from "../../../domain/report/unconverted-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -37,10 +38,12 @@ export type ProofWriteFailure =
   | { readonly kind: "unwritable"; readonly path: AbsolutePath; readonly detail: string }
   | { readonly kind: "unremovable"; readonly path: AbsolutePath; readonly detail: string };
 
+export type UnrestoredDetail = UnconvertedText | { readonly kind: "path-exists" };
+
 export type Unrestored = {
   readonly written: ProofWrite["kind"];
   readonly path: AbsolutePath;
-  readonly detail: string;
+  readonly detail: UnrestoredDetail;
 };
 
 export type ProofWriteRefusal = {

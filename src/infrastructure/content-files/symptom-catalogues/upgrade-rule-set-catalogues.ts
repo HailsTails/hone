@@ -8,7 +8,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
-import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import {
   type TeamRuleSet,
   findUsedTeamRuleSets,
@@ -30,7 +30,7 @@ const readTeamUpgradeCatalogue = (
   request: Sources & { readonly ruleSet: TeamRuleSet },
 ): Result<readonly UpgradeCatalogue[], LoadFailure> => {
   const ruleSet = { name: request.ruleSet.name };
-  const root = ruleSetRootOf({ ...request, ruleSet, ruleSets: [request.ruleSet] });
+  const root = mapRuleSetToRoot({ ...request, ruleSet, ruleSets: [request.ruleSet] });
   if (root.outcome === "failed") return root;
   const held = readBoundCatalogue({
     ...request,

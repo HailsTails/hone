@@ -96,6 +96,58 @@ describe("readPieceSights", () => {
     });
   });
 
+  it("refuses a clause that claims its piece's forms when the piece declares none", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(BRANCH_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER)
+        .mockReturnValueOnce("/install/version-two-names.json"),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+        outcome: "ok",
+        value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}',
+      }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const sights = readPieceSights({
+      installRoot: installRoot.value,
+      path,
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [testBodyLogic.value],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+            },
+          ],
+        }),
+      },
+    });
+
+    expect(sights).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: "/install/version-two-names.json",
+        fault: { kind: "clause-without-forms", clause: testBodyLogic.value },
+      },
+    });
+  });
+
   it("accepts a form whose check points at this piece and leaves it out of the clause's forms", () => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");

@@ -78,12 +78,6 @@
       "rules": {
         "typescript/no-unsafe-assignment": "off"
       }
-    },
-    {
-      "files": ["./src/infrastructure/upgrade/version-one-settings/selection-file.test.ts"],
-      "rules": {
-        "typescript/no-unsafe-assignment": "off"
-      }
     }
   ]
 }

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type {
   ClauseSettingDeclaration,
   ClauseSettingDeclarations,
@@ -10,35 +9,23 @@ import type {
 import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
 import type { ClauseSettings } from "../../../domain/settings/clause-settings/clause-settings.ts";
 import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
-import {
-  JSON_KIND_NAMES,
-  jsonKindOf,
-  sameJsonValue,
-} from "../../../domain/settings/json-values/json-kind.ts";
+import { jsonKindOf, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import type { ClauseSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
+import {
+  clauseAddressSchema,
+  clauseAddressTextSchema,
+} from "../../discipline-exceptions-folder/clause-address.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
+import { settingValuesSchema } from "../../hone-config-file/check-settings-wire.ts";
 
 export const clauseSettingsSchema = z
-  .record(z.string(), z.record(z.string(), z.json()))
-  .transform((settings, context) =>
-    Object.entries(settings).flatMap(
-      ([key, values]): readonly (readonly [ClauseAddress, typeof values])[] => {
-        const address = clauseAddressSchema.safeParse(key);
-        if (address.success) return [[address.data, values]];
-        context.addIssue({
-          code: "custom",
-          input: key,
-          path: [key],
-          message: `clauseSettings for ${key}: not a clause address`,
-        });
-        return [];
-      },
-    ),
-  );
+  .record(clauseAddressTextSchema, settingValuesSchema)
+  .transform((settings) => Object.entries(settings))
+  .pipe(z.array(z.tuple([clauseAddressSchema, settingValuesSchema])));
 
 export const isClauseSettingsEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof clauseSettingsSchema>>,
@@ -47,59 +34,55 @@ export const isClauseSettingsEqual: Equal<
 
 type GivenSetting = { readonly key: string; readonly value: ReadonlyJsonValue };
 
-const refusal = (request: {
+type TakenSettings = {
   readonly address: ClauseAddress;
-  readonly detail: string;
-}): Result<never, string> => ({
-  outcome: "failed",
-  error: `clauseSettings for ${clauseAddressText({ address: request.address })}: ${request.detail}`,
-});
-
-const listed = (request: { readonly values: readonly ReadonlyJsonValue[] }): string =>
-  request.values.map((choice) => JSON.stringify(choice)).join(", ");
-
-const settingRefusalOf = (request: {
-  readonly given: GivenSetting;
-  readonly declaration: ClauseSettingDeclaration | undefined;
   readonly declarations: ClauseSettingDeclarations;
-}): string | undefined => {
-  const { given, declaration } = request;
-  if (declaration === undefined) {
-    return `its piece takes no ${given.key}; it takes ${Object.keys(request.declarations).join(", ")}`;
-  }
-  const kind = jsonKindOf({ value: declaration.default });
-  if (jsonKindOf({ value: given.value }) !== kind)
-    return `${given.key} must be ${JSON_KIND_NAMES[kind]}, as its default is`;
-  const choices = declaration.choices;
-  if (
-    choices !== undefined &&
-    !choices.some((choice) => sameJsonValue({ left: choice, right: given.value }) === "same")
-  ) {
-    return `${given.key} must be one of ${listed({ values: choices })}`;
-  }
-  return undefined;
 };
 
-export const settledClauseSettings = (request: {
-  readonly address: ClauseAddress;
-  readonly declarations: ClauseSettingDeclarations;
-  readonly given: ClauseSettingValues | undefined;
-}): Result<ClauseSettingValues, string> => {
+const mapSettingToFault = (
+  request: TakenSettings & {
+    readonly given: GivenSetting;
+    readonly declaration: ClauseSettingDeclaration | undefined;
+  },
+): ClauseSettingsFault | undefined => {
+  const { given, declaration } = request;
+  const place = { clause: request.address, setting: given.key };
+  if (declaration === undefined) {
+    return { kind: "setting-not-taken", ...place, taken: Object.keys(request.declarations) };
+  }
+  const expected = jsonKindOf({ value: declaration.default });
+  if (jsonKindOf({ value: given.value }) !== expected) {
+    return { kind: "setting-of-another-kind", ...place, expected };
+  }
+  const { choices } = declaration;
+  return choices === undefined ||
+    choices.some((choice) => sameJsonValue({ left: choice, right: given.value }) === "same")
+    ? undefined
+    : { kind: "setting-not-a-choice", ...place, choices };
+};
+
+export const mapGivenToClauseSettings = (
+  request: TakenSettings & { readonly given: ClauseSettingValues | undefined },
+): Result<ClauseSettingValues, ClauseSettingsFault> => {
+  const { address, declarations } = request;
   const defaults = defaultClauseSettings(request);
   if (request.given === undefined) return { outcome: "ok", value: defaults };
-  if (Object.keys(request.declarations).length === 0)
-    return refusal({ address: request.address, detail: "its piece takes no settings" });
-  const detail = Object.entries(request.given)
-    .map(([key, settingValue]) =>
-      settingRefusalOf({
-        given: { key, value: settingValue },
-        declaration: Object.hasOwn(request.declarations, key)
-          ? request.declarations[key]
+  if (Object.keys(declarations).length === 0) {
+    return { outcome: "failed", error: { kind: "clause-takes-no-settings", clause: address } };
+  }
+  const fault = Object.entries(request.given)
+    .map(([settingName, settingValue]) =>
+      mapSettingToFault({
+        address,
+        declarations,
+        given: { key: settingName, value: settingValue },
+        declaration: Object.hasOwn(declarations, settingName)
+          ? declarations[settingName]
           : undefined,
-        declarations: request.declarations,
       }),
     )
     .find((found) => found !== undefined);
-  if (detail !== undefined) return refusal({ address: request.address, detail });
-  return { outcome: "ok", value: { ...defaults, ...request.given } };
+  return fault === undefined
+    ? { outcome: "ok", value: { ...defaults, ...request.given } }
+    : { outcome: "failed", error: fault };
 };

@@ -6,7 +6,7 @@ import type { VersionTwoLoadFailure } from "../domain/report/load-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
-import { ruleSetRootOf } from "../infrastructure/hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../infrastructure/hone-config-file/rule-set-root.ts";
 import {
   type MovedFile,
   readItemMoves,
@@ -49,7 +49,7 @@ export const runRuleSetItemsUpgrade = (request: {
   const moves = everyOk({
     entries: request.ruleSets,
     resolve: (ruleSet): Moved => {
-      const root = ruleSetRootOf({
+      const root = mapRuleSetToRoot({
         ruleSet: { name: ruleSet.name },
         ruleSets: request.ruleSets,
         repoRoot: located.repoRoot,

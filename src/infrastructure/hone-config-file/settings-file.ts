@@ -33,7 +33,7 @@ import {
 } from "../../domain/settings/settings-file.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import { eslintConfigLookupSchema } from "../engines/eslint/eslint-config-lookup.ts";
-import { literalRepoPathSchema, repoPathSchema } from "../hone-records-folder/repo-path.ts";
+import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { forfeitureAssessmentSchema } from "./assessment.ts";
 import { checkEditionsSchema } from "./check-editions.ts";
 import { checkSettingsWireSchema, settingValuesSchema } from "./check-settings-wire.ts";
@@ -46,8 +46,7 @@ import { declaredRuleSetNamesSchema, ruleSetNameSchema } from "./identifiers.ts"
 import { mapLayersToDocument, readLayersObjectForm } from "./layers-object-form.ts";
 import { listedAddressSchema, listedAddressTextSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
-
-const LEADING_CURRENT_DIRECTORY = "./";
+import { ruleSetLocationSchema, ruleSetLocationTextSchema } from "./rule-set-location.ts";
 
 const SETTINGS_FILE_VERSION = 2;
 
@@ -62,26 +61,6 @@ const DEFAULT_REPORT_OUTPUT: VersionTwoReportOutput = "full";
 const DEFAULT_CHECK_EDITIONS: CheckEditions = "pinned";
 
 const JSON_INDENT = 2;
-
-const ruleSetLocationSchema = z.union([
-  z
-    .enum([".", LEADING_CURRENT_DIRECTORY])
-    .transform((): RuleSetLocation => ({ location: "repo-root" })),
-  z
-    .string()
-    .transform((text) =>
-      text.startsWith(LEADING_CURRENT_DIRECTORY)
-        ? text.slice(LEADING_CURRENT_DIRECTORY.length)
-        : text,
-    )
-    .pipe(repoPathSchema)
-    .transform((path): RuleSetLocation => ({ location: "folder", path })),
-]);
-
-const ruleSetLocationTextSchema = z.stringFormat<TextForm>(
-  "rule-set-location",
-  (text) => ruleSetLocationSchema.safeParse(text).success,
-);
 
 const checkStateTextSchema = z.stringFormat<TextForm>("check-state", LOWERCASE_NAME);
 

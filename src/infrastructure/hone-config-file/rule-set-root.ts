@@ -6,7 +6,7 @@ import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.t
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 
-export const ruleSetRootOf = (request: {
+export const mapRuleSetToRoot = (request: {
   readonly ruleSet: ClauseAddress["ruleSet"];
   readonly ruleSets: readonly DeclaredRuleSet[];
   readonly repoRoot: AbsolutePath;
@@ -32,7 +32,7 @@ export const ruleSetRootOf = (request: {
         error: {
           kind: "rule-set-invalid",
           path: directory,
-          detail: `the directory of rule set ${owner} resolves to no absolute path`,
+          fault: { kind: "folder-unresolvable", ruleSet: declared.name },
         },
       }
     : { outcome: "ok", value: resolved.value };

@@ -15,6 +15,7 @@ import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-ta
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
+import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
 
@@ -84,7 +85,11 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     mapMalformedDetailToText(failure),
   ],
   "file-unwritable": mapPathAndDetailToFields,
-  "rule-set-invalid": mapPathAndDetailToFields,
+  "rule-set-invalid": ({ failure }) => [
+    failure.kind,
+    failure.path,
+    ...mapFailureToFields({ table: RULE_SET_FAULT_FIELDS, wording: { failure: failure.fault } }),
+  ],
   "file-unremovable": ({ failure }) => [
     failure.kind,
     failure.file,

@@ -9,7 +9,7 @@ import type { CatalogueReadFailure } from "../../../domain/report/load-failure.t
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
@@ -176,7 +176,7 @@ export const readPieceSights = (
           error: {
             kind: "rule-set-invalid",
             path: installedNamesPathOf(request),
-            detail: `no piece declares the forms of ${clauseAddressText({ address: clause })}`,
+            fault: { kind: "clause-without-forms", clause },
           },
         };
       }

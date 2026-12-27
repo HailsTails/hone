@@ -7,13 +7,13 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
-import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
+import type { RemovalEffects } from "../../ports/upgrade/proof-effect.ts";
 import {
   filesStillPresentOf,
   projectionDeclarationsOf,
-  removalEffectsOf,
-  removalOutcomeOf,
-  removedVersionOneFiles,
+  createRemovalEffects,
+  mapAppliedToRemoval,
+  removeVersionOneFiles,
   type VersionOneRemoval,
 } from "./version-one-removal.ts";
 
@@ -35,34 +35,15 @@ const TEAM_RULE = "/repo/tools/acme/rules/ACME-1/discipline.json";
 
 const TEAM_MODULE = "/repo/tools/acme/mechanisms/audit/ACME-1/scratch.ts";
 
-const TEAM_RULE_FOLDER = "/repo/tools/acme/rules/ACME-1";
-
-const TEAM_MECHANISMS_FOLDER = "/repo/tools/acme/mechanisms";
-
 const DECLARATION = "/repo/disciplines.eslint.d.mts";
-
-const SLICE_DECLARATION = "/repo/packages/a/disciplines.eslint.d.mts";
 
 const SLICE = "/repo/packages/a/disciplines.eslint.mjs";
 
 const DIRECT = "/repo/discipline-exceptions/records.json";
 
-const SINGLE = "/repo/discipline-exceptions.json";
-
-const REPOSITORY = "/repo";
-
-const OUTSIDE = "/repo/tools/x.json";
-
-const OTHER_CASE = "/repo/Discipline-Exceptions/file-carve-outs/cd-15.json";
-
 const IN_CARVE_OUT_FOLDER: RelativeLocation = {
   relation: "within-root",
   path: "file-carve-outs/cd-15.json",
-};
-
-const IN_AUTHORISED_FOLDER: RelativeLocation = {
-  relation: "within-root",
-  path: "authorised-locations/cd-15.json",
 };
 
 const createRemoval = (paths: {
@@ -82,7 +63,7 @@ const createRemoval = (paths: {
   ruleSetFolders: [],
 });
 
-describe("removalEffectsOf", () => {
+describe("createRemovalEffects", () => {
   it("removes the records files, then tries the folders deepest first, the records folder last of them, then the projection, and the settings file last", () => {
     const built = everyOk({
       entries: [
@@ -114,10 +95,10 @@ describe("removalEffectsOf", () => {
       relative: vi
         .fn<PathPort["relative"]>()
         .mockReturnValueOnce(IN_CARVE_OUT_FOLDER)
-        .mockReturnValueOnce(IN_AUTHORISED_FOLDER),
+        .mockReturnValueOnce({ relation: "within-root", path: "authorised-locations/cd-15.json" }),
     };
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path,
       removal: createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
     });
@@ -148,7 +129,7 @@ describe("removalEffectsOf", () => {
     assert(built.outcome === "ok");
     const [root, carveOutFile, carveOutFolder, authorisedFile, projection, settings] = built.value;
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path: { join: vi.fn<PathPort["join"]>(), relative: vi.fn<PathPort["relative"]>() },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
@@ -179,7 +160,7 @@ describe("removalEffectsOf", () => {
         .mockReturnValue({ relation: "within-root", path: "records.json" }),
     };
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path,
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
@@ -203,8 +184,8 @@ describe("removalEffectsOf", () => {
         AUTHORISED_FILE,
         PROJECTION,
         SETTINGS,
-        SINGLE,
-        REPOSITORY,
+        "/repo/discipline-exceptions.json",
+        "/repo",
       ] as const,
       resolve: createAbsoluteRoot,
     });
@@ -218,7 +199,7 @@ describe("removalEffectsOf", () => {
         .mockReturnValue({ relation: "within-root", path: "discipline-exceptions.json" }),
     };
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path,
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
@@ -251,7 +232,7 @@ describe("removalEffectsOf", () => {
     const [root, carveOutFile, authorisedFile, projection, settings, declaration, slice] =
       built.value;
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path: { join: vi.fn<PathPort["join"]>(), relative: vi.fn<PathPort["relative"]>() },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
@@ -293,7 +274,7 @@ describe("removalEffectsOf", () => {
         .mockReturnValueOnce({ relation: "within-root", path: "file-carve-outs\\cd-15.json" }),
     };
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path,
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
@@ -321,8 +302,8 @@ describe("removalEffectsOf", () => {
         SETTINGS,
         TEAM_RULE,
         TEAM_MODULE,
-        TEAM_RULE_FOLDER,
-        TEAM_MECHANISMS_FOLDER,
+        "/repo/tools/acme/rules/ACME-1",
+        "/repo/tools/acme/mechanisms",
       ] as const,
       resolve: createAbsoluteRoot,
     });
@@ -339,7 +320,7 @@ describe("removalEffectsOf", () => {
       teamMechanismsFolder,
     ] = built.value;
 
-    const effects = removalEffectsOf({
+    const effects = createRemovalEffects({
       path: { join: vi.fn<PathPort["join"]>(), relative: vi.fn<PathPort["relative"]>() },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
@@ -360,7 +341,7 @@ describe("removalEffectsOf", () => {
   });
 });
 
-describe("removalOutcomeOf", () => {
+describe("mapAppliedToRemoval", () => {
   it("names each file and folder it removed, leaving out a folder it kept", () => {
     const built = everyOk({
       entries: [ROOT, CARVE_OUT_FILE, CARVE_OUT_FOLDER] as const,
@@ -369,7 +350,7 @@ describe("removalOutcomeOf", () => {
     assert(built.outcome === "ok");
     const [root, carveOutFile, carveOutFolder] = built.value;
 
-    const outcome = removalOutcomeOf({
+    const outcome = mapAppliedToRemoval({
       applied: {
         outcome: "all-applied",
         settled: [
@@ -400,7 +381,7 @@ describe("removalOutcomeOf", () => {
     assert(built.outcome === "ok");
     const [authorisedFolder, carveOutFile] = built.value;
 
-    const outcome = removalOutcomeOf({
+    const outcome = mapAppliedToRemoval({
       applied: {
         outcome: "stopped",
         settled: [
@@ -429,7 +410,7 @@ describe("removalOutcomeOf", () => {
   });
 });
 
-describe("removedVersionOneFiles", () => {
+describe("removeVersionOneFiles", () => {
   it("applies the removal and names what it removed", () => {
     const built = everyOk({
       entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, DIRECT] as const,
@@ -437,7 +418,7 @@ describe("removedVersionOneFiles", () => {
     });
     assert(built.outcome === "ok");
     const [root, carveOutFile, authorisedFile, projection, settings, direct] = built.value;
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
+    const remove = vi.fn<RemovalEffects["remove"]>().mockReturnValueOnce({
       outcome: "all-applied",
       settled: [
         { effect: { kind: "remove-file", path: direct }, outcome: "applied" },
@@ -452,9 +433,9 @@ describe("removedVersionOneFiles", () => {
         .mockReturnValue({ relation: "within-root", path: "records.json" }),
     };
 
-    const removed = removedVersionOneFiles({
+    const removed = removeVersionOneFiles({
       path,
-      effects: { apply },
+      effects: { remove },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [direct],
@@ -466,7 +447,7 @@ describe("removedVersionOneFiles", () => {
       outcome: "ok",
       value: { files: [direct, settings], folders: [root] },
     });
-    expect(apply.mock.calls).toEqual([
+    expect(remove.mock.calls).toEqual([
       [
         {
           effects: [
@@ -481,12 +462,19 @@ describe("removedVersionOneFiles", () => {
 
   it("refuses, before removing anything, a records file that is not under the records folder", () => {
     const built = everyOk({
-      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, OUTSIDE] as const,
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+        "/repo/tools/x.json",
+      ] as const,
       resolve: createAbsoluteRoot,
     });
     assert(built.outcome === "ok");
     const [root, carveOutFile, authorisedFile, projection, settings, outside] = built.value;
-    const apply = vi.fn<ProofEffects["apply"]>();
+    const remove = vi.fn<RemovalEffects["remove"]>();
     const path = {
       join: vi.fn<PathPort["join"]>(),
       relative: vi
@@ -495,9 +483,9 @@ describe("removedVersionOneFiles", () => {
         .mockReturnValueOnce({ relation: "within-root", path: "../tools/x.json" }),
     };
 
-    const removed = removedVersionOneFiles({
+    const removed = removeVersionOneFiles({
       path,
-      effects: { apply },
+      effects: { remove },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [carveOutFile, outside],
@@ -508,17 +496,24 @@ describe("removedVersionOneFiles", () => {
       outcome: "failed",
       error: { kind: "records-file-outside-root", path: outside, root: root },
     });
-    expect(apply).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("refuses a records file whose path differs from the records folder's only in case", () => {
     const built = everyOk({
-      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, OTHER_CASE] as const,
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+        "/repo/Discipline-Exceptions/file-carve-outs/cd-15.json",
+      ] as const,
       resolve: createAbsoluteRoot,
     });
     assert(built.outcome === "ok");
     const [root, carveOutFile, authorisedFile, projection, settings, otherCase] = built.value;
-    const apply = vi.fn<ProofEffects["apply"]>();
+    const remove = vi.fn<RemovalEffects["remove"]>();
     const path = {
       join: vi.fn<PathPort["join"]>(),
       relative: vi.fn<PathPort["relative"]>().mockReturnValue({
@@ -527,9 +522,9 @@ describe("removedVersionOneFiles", () => {
       }),
     };
 
-    const removed = removedVersionOneFiles({
+    const removed = removeVersionOneFiles({
       path,
-      effects: { apply },
+      effects: { remove },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [otherCase],
@@ -540,7 +535,7 @@ describe("removedVersionOneFiles", () => {
       outcome: "failed",
       error: { kind: "records-file-outside-root", path: otherCase, root: root },
     });
-    expect(apply).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("refuses the records folder itself listed as a records file", () => {
@@ -550,7 +545,7 @@ describe("removedVersionOneFiles", () => {
     });
     assert(built.outcome === "ok");
     const [root, carveOutFile, authorisedFile, projection, settings] = built.value;
-    const apply = vi.fn<ProofEffects["apply"]>();
+    const remove = vi.fn<RemovalEffects["remove"]>();
     const path = {
       join: vi.fn<PathPort["join"]>(),
       relative: vi
@@ -558,9 +553,9 @@ describe("removedVersionOneFiles", () => {
         .mockReturnValue({ relation: "within-root", path: "" }),
     };
 
-    const removed = removedVersionOneFiles({
+    const removed = removeVersionOneFiles({
       path,
-      effects: { apply },
+      effects: { remove },
       removal: {
         ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [root],
@@ -571,14 +566,19 @@ describe("removedVersionOneFiles", () => {
       outcome: "failed",
       error: { kind: "records-file-outside-root", path: root, root: root },
     });
-    expect(apply).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 });
 
 describe("projectionDeclarationsOf", () => {
   it("names the declaration file beside each projection that has one, and skips those that do not", () => {
     const built = everyOk({
-      entries: [PROJECTION, DECLARATION, SLICE_DECLARATION, SLICE] as const,
+      entries: [
+        PROJECTION,
+        DECLARATION,
+        "/repo/packages/a/disciplines.eslint.d.mts",
+        SLICE,
+      ] as const,
       resolve: createAbsoluteRoot,
     });
     assert(built.outcome === "ok");

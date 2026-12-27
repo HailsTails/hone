@@ -16,7 +16,6 @@ import {
 } from "../../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type {
   ClauseExceptions,
   ClauseSettingDeclarations,
@@ -29,7 +28,6 @@ import { editionPinOf } from "../../../domain/settings/clause-settings/edition-p
 import type {
   ConsumerSelectionFile,
   ListedClause,
-  RuleSetLocation,
   UnrunState,
 } from "../../../domain/settings/selection/selection-file.ts";
 import type {
@@ -39,7 +37,8 @@ import type {
 } from "../../../domain/settings/selection/selection.ts";
 import { RENAMED_SETTINGS } from "../../../domain/settings/settings-file.ts";
 import type { RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
-import { settledClauseSettings } from "./clause-settings.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
+import { mapGivenToClauseSettings } from "./clause-settings.ts";
 
 type ResolvedClause = {
   readonly ruleSetRoot: AbsolutePath;
@@ -58,38 +57,6 @@ const failed = (
   outcome: "failed",
   error,
 });
-
-export const ruleSetRootOf = (request: {
-  readonly ruleSet: ClauseAddress["ruleSet"];
-  readonly ruleSets: Readonly<Record<string, RuleSetLocation>>;
-  readonly repoRoot: AbsolutePath;
-  readonly installRoot: AbsolutePath;
-  readonly path: PathPort;
-}): Result<AbsolutePath, LoadFailure> => {
-  const facts = createRuleSetFacts({ ruleSet: request.ruleSet });
-  if (facts.filesRoot === "install-root") {
-    return { outcome: "ok", value: request.installRoot };
-  }
-  const ruleSet = facts.ruleSet;
-  const declared = Object.entries(request.ruleSets).find(([name]) => name === ruleSet.name);
-  if (declared === undefined) {
-    return failed({ kind: "unknown-rule-set", name: ruleSet.name });
-  }
-  const location = declared[1];
-  if (location.location === "repo-root") {
-    return { outcome: "ok", value: request.repoRoot };
-  }
-  const directory = request.path.join({ segments: [request.repoRoot, location.path] });
-  const resolved = request.path.resolve({ path: directory });
-  if (resolved.outcome === "failed") {
-    return failed({
-      kind: "rule-set-invalid",
-      path: directory,
-      detail: `the directory of rule set ${ruleSet.name} resolves to no absolute path`,
-    });
-  }
-  return { outcome: "ok", value: resolved.value };
-};
 
 type ClauseRequest = {
   readonly ruleSetFiles: RuleSetFiles;
@@ -268,10 +235,10 @@ const resolveClause = (request: {
   readonly address: ClauseAddress;
   readonly mechanism: EngineId;
 }): Result<ResolvedClause, LoadFailure> => {
-  const root = ruleSetRootOf({
+  const root = mapRuleSetToRoot({
     ...request,
     ruleSet: request.address.ruleSet,
-    ruleSets: Object.fromEntries(request.ruleSets),
+    ruleSets: request.ruleSets.map(([name, location]) => ({ name, location })),
   });
   if (root.outcome === "failed") {
     return root;
@@ -372,13 +339,13 @@ const resolvedClauses = (
 
 type UnrunClause = DisciplineClause & { readonly state: UnrunState };
 
-const unrunClause = (
+const readUnrunClause = (
   request: SelectionRequest & { readonly address: ClauseAddress; readonly state: UnrunState },
 ): Result<UnrunClause, LoadFailure> => {
-  const root = ruleSetRootOf({
+  const root = mapRuleSetToRoot({
     ...request,
     ruleSet: request.address.ruleSet,
-    ruleSets: Object.fromEntries(request.file.ruleSets),
+    ruleSets: request.file.ruleSets.map(([name, location]) => ({ name, location })),
   });
   if (root.outcome === "failed") {
     return root;
@@ -403,7 +370,7 @@ const unrunClause = (
 const unrunClauses = (request: SelectionRequest): Result<readonly UnrunClause[], LoadFailure> =>
   createUnrunEntries(request).reduce<Result<readonly UnrunClause[], LoadFailure>>(
     (sofar, [address, state]) =>
-      appendedClause({ sofar, resolve: () => unrunClause({ ...request, address, state }) }),
+      appendedClause({ sofar, resolve: () => readUnrunClause({ ...request, address, state }) }),
     { outcome: "ok", value: [] },
   );
 
@@ -497,7 +464,7 @@ const currentClauseSettingNames = (request: {
     }),
   );
 
-const settledClause = (request: {
+const createSettledClause = (request: {
   readonly clause: ResolvedClause;
   readonly file: ConsumerSelectionFile;
   readonly path: string;
@@ -519,7 +486,7 @@ const settledClause = (request: {
       detail: { kind: "unconverted", text: edition.error },
     });
   }
-  const clauseSettings = settledClauseSettings({
+  const clauseSettings = mapGivenToClauseSettings({
     address,
     declarations: request.clause.declarations,
     given:
@@ -531,7 +498,7 @@ const settledClause = (request: {
     return failed({
       kind: "file-malformed",
       path: request.path,
-      detail: { kind: "unconverted", text: clauseSettings.error },
+      detail: { kind: "version-one-settings", faults: [clauseSettings.error] },
     });
   }
   const { binding } = request.clause;
@@ -547,7 +514,7 @@ const settledClause = (request: {
   };
 };
 
-const withClauseSettings = (request: {
+const applyClauseSettings = (request: {
   readonly resolved: readonly ResolvedClause[];
   readonly file: ConsumerSelectionFile;
   readonly path: string;
@@ -556,7 +523,7 @@ const withClauseSettings = (request: {
     (sofar, clause) =>
       appendedClause({
         sofar,
-        resolve: () => settledClause({ clause, file: request.file, path: request.path }),
+        resolve: () => createSettledClause({ clause, file: request.file, path: request.path }),
       }),
     { outcome: "ok", value: [] },
   );
@@ -566,7 +533,7 @@ export const selectionFrom = (request: SelectionRequest): Result<SelectionReadin
   if (resolved.outcome === "failed") {
     return resolved;
   }
-  const settled = withClauseSettings({
+  const settled = applyClauseSettings({
     resolved: resolved.value,
     file: request.file,
     path: request.filePath,

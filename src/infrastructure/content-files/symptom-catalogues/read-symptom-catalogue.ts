@@ -3,7 +3,6 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { SymptomCatalogueRepository } from "../../../application/ports/symptom-catalogue-repository.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
-import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import type {
   ContentHolding,
   RecordKind,
@@ -14,7 +13,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { readRuleSetVersionOneNames } from "../../disciplines-file/version-one-names.ts";
 import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
-import { absolutePathSchema } from "../absolute-path.ts";
+import { createItemRoot } from "../item-folders/item-root.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
 import { readCheckForms, readPieceSights } from "../rule-sets/installed-pieces.ts";
 
@@ -77,17 +76,8 @@ const refusedWhenVersionOne = (
 const readSymptomCatalogue = (
   request: CatalogueSource,
 ): Result<ContentHolding, CatalogueReadFailure> => {
-  const itemRoot = request.path.join({
-    segments: [request.ruleSetRoot, ...SYMPTOM_CATALOGUE_SEGMENTS],
-  });
-  const root = absolutePathSchema.safeParse(itemRoot);
-  if (!root.success) {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path: itemRoot, detail: "is not an absolute path" },
-    };
-  }
-  if (request.fileText.exists({ path: root.data }) === "absent") {
+  const itemRoot = createItemRoot(request);
+  if (request.fileText.exists({ path: itemRoot }) === "absent") {
     return { outcome: "ok", value: { held: "none" } };
   }
   const names = readRuleSetVersionOneNames(request);
@@ -113,7 +103,7 @@ const readSymptomCatalogue = (
     fileText: request.fileText,
     directory: request.directory,
     path: request.path,
-    root: root.data,
+    root: itemRoot,
     ruleSet: request.ruleSet,
     beside,
     mapRecipeToSplit,
@@ -121,7 +111,7 @@ const readSymptomCatalogue = (
   }).read();
   return holding.outcome === "failed"
     ? holding
-    : refusedWhenVersionOne({ ...request, itemRoot: root.data, holding: holding.value });
+    : refusedWhenVersionOne({ ...request, itemRoot, holding: holding.value });
 };
 
 export const createSymptomCatalogueRepository = (

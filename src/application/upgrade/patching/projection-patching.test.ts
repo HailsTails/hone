@@ -416,7 +416,11 @@ describe("restoredOriginalProjections", () => {
     assert(roots.outcome === "ok");
     const [repo, projectionPath] = roots.value;
     const unrestored = [
-      { written: "file-replaced", path: projectionPath, detail: "EBUSY" },
+      {
+        written: "file-replaced",
+        path: projectionPath,
+        detail: { kind: "unconverted", text: "EBUSY" },
+      },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const refusal = {

@@ -18,7 +18,7 @@ import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
 import { runnerModuleSegmentsOf } from "../node/modules/install-layout.ts";
-import { ruleSetRootOf } from "./rule-set-root.ts";
+import { mapRuleSetToRoot } from "./rule-set-root.ts";
 
 type SourcesOptions = {
   readonly fileText: FileTextPort;
@@ -66,7 +66,7 @@ export const readSettingsDocument = (
 export const createSettingsSources = (options: SourcesOptions): SettingsSources => ({
   settingsFile: () => readSettingsDocument(options),
   ruleSetRoot: (request) =>
-    ruleSetRootOf({
+    mapRuleSetToRoot({
       ruleSet: request.ruleSet,
       ruleSets: request.ruleSets,
       repoRoot: options.repoRoot,
