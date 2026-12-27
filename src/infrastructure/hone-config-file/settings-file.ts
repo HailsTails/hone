@@ -29,11 +29,12 @@ import {
   createSettingsReservedRuleSetNameFault,
   RENAMED_SETTINGS,
   type RuleSetLocation,
+  SETTINGS_FILE_NAME,
   type SettingsFileFault,
 } from "../../domain/settings/settings-file.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import { eslintConfigLookupSchema } from "../engines/eslint/eslint-config-lookup.ts";
-import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";
+import { literalRepoPathSchema, repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { forfeitureAssessmentSchema } from "./assessment.ts";
 import { checkEditionsSchema } from "./check-editions.ts";
 import { checkSettingsWireSchema, settingValuesSchema } from "./check-settings-wire.ts";
@@ -371,3 +372,5 @@ export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {
   readLayersObjectForm,
   mapLayersToDocument,
 };
+
+export const SETTINGS_FILE = repoPathSchema.parse(SETTINGS_FILE_NAME);
