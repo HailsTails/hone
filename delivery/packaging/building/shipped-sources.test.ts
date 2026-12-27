@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
-import { packagePlanOf } from "./package-plan.ts";
+import { createPackagePlan } from "./package-plan.ts";
 import {
   createSourceFilePath,
   readPackagePlan,
@@ -24,7 +24,7 @@ describe("createSourceFilePath", () => {
 
 describe("readPackagePlan", () => {
   it("plans from the root files present and each shipped source folder's files, in that order, leaving out folders", () => {
-    const expected = packagePlanOf({
+    const expected = createPackagePlan({
       sourcePaths: ["README.md", "LICENSE", "src/hone.ts", "docs/why-chain-contract.md"],
       pieces: [],
     });

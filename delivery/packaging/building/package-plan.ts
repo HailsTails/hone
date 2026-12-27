@@ -2,8 +2,8 @@ import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-nam
 import { DOC_PAGES } from "../../../src/domain/report/doc-page.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapPieceToBuiltText } from "../../../src/infrastructure/engines/built-piece-text.ts";
 import {
-  PIECE_MODULE_KEYS,
   type PieceModules,
   type PieceModuleSettings,
   readPieceModules,
@@ -215,36 +215,6 @@ const mapPiecesToExports = (request: {
   ];
 };
 
-type JsonRecord = Readonly<Record<string, unknown>>;
-
-const isRecord = (candidate: unknown): candidate is JsonRecord =>
-  typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-
-const builtSettingsOf = (request: { readonly settings: unknown }): unknown =>
-  isRecord(request.settings)
-    ? Object.fromEntries(
-        Object.entries(request.settings).map(([key, setting]) => [
-          key,
-          PIECE_MODULE_KEYS.has(key) && typeof setting === "string"
-            ? builtModulePath({ path: setting })
-            : setting,
-        ]),
-      )
-    : request.settings;
-
-const mapPieceToBuiltPiece = ({ document }: { readonly document: unknown }): unknown =>
-  isRecord(document)
-    ? Object.fromEntries(
-        Object.entries(document).map(([key, field]) => [
-          key,
-          key === "settings" ? builtSettingsOf({ settings: field }) : field,
-        ]),
-      )
-    : document;
-
-const builtPieceText = (request: { readonly document: unknown }): string =>
-  `${JSON.stringify(mapPieceToBuiltPiece({ document: request.document }), null, 2)}\n`;
-
 const mapPieceTextsToParsedPieces = (request: {
   readonly pieces: readonly PieceText[];
 }): Result<readonly ParsedPiece[], PlanFailure> =>
@@ -269,7 +239,7 @@ const copiedPathsIn = (request: { readonly sourcePaths: readonly string[] }): re
       mapPathToDataShipping({ path }) === "shipped",
   );
 
-export const packagePlanOf = (request: {
+export const createPackagePlan = (request: {
   readonly sourcePaths: readonly string[];
   readonly pieces: readonly PieceText[];
 }): Result<PackagePlan, PlanFailure> => {
@@ -296,7 +266,7 @@ export const packagePlanOf = (request: {
       copied: copiedPathsIn(request),
       pieces: pieces.value.map(({ piece, document }) => ({
         path: piece.path,
-        text: builtPieceText({ document }),
+        text: mapPieceToBuiltText({ document, mapModuleToBuilt: builtModulePath }),
       })),
       exported: mapPiecesToExports({ pieces: pieces.value }),
     },

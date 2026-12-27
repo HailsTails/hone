@@ -3,6 +3,8 @@ import {
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
 import { mapLoadFailureToText } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
+import { mapRunToText } from "../install-proof/step-run-text.ts";
 import type { BuildFailure, BuildFileStep, PinLockProblem } from "./building/build-failure.ts";
 import type { CataloguePageFailure } from "./catalogue-pages/catalogue-page-failure.ts";
 import type { PackageCommandFailure } from "./packing/packing-failure.ts";
@@ -101,16 +103,16 @@ const mapModuleToText = (request: { readonly from: ModuleNamed }): string =>
 
 const DECLARATION_REFUSAL_FIELDS: FailureFieldsTable<DeclarationRefusal, unknown> = {
   "value-exported": ({ failure }) => [
-    `"${failure.name}" is exported but is not a type declared or imported as a type here`,
+    `${quoted({ text: failure.name })} is exported but is not a type declared or imported as a type here`,
   ],
   "value-re-exported": ({ failure }) => [`a value re-export from ${mapModuleToText(failure)}`],
   "value-imported": ({ failure }) => [`a value import from ${mapModuleToText(failure)}`],
-  "module-declared": ({ failure }) => [`the module declaration "${failure.name}"`],
-  "import-equals": ({ failure }) => [`the import-equals "${failure.name}"`],
-  "namespace-exported": ({ failure }) => [`"export as namespace ${failure.name}"`],
+  "module-declared": ({ failure }) => [`the module declaration ${quoted({ text: failure.name })}`],
+  "import-equals": ({ failure }) => [`the import-equals ${quoted({ text: failure.name })}`],
+  "namespace-exported": ({ failure }) => [`the namespace export ${quoted({ text: failure.name })}`],
   "statement-unpublishable": ({ failure }) => [`a statement of kind ${failure.syntaxKind}`],
   "dropped-value-queried": ({ failure }) => [
-    `a type query names local value "${failure.name}" dropped from this file`,
+    `a type query names local value ${quoted({ text: failure.name })} dropped from this file`,
   ],
 };
 
@@ -219,10 +221,7 @@ const mapBuildFailureToFields = (request: { readonly failure: BuildFailure }): r
 const PACKAGE_COMMAND_FAILURE_FIELDS: FailureFieldsTable<PackageCommandFailure, unknown> = {
   "build-failed": ({ failure }) => mapBuildFailureToFields({ failure: failure.failure }),
   "pack-destination-uncreatable": ({ failure }) => [`create ${failure.path}:`, failure.detail],
-  "npm-pack-failed": ({ failure }) => [
-    `npm pack ${failure.outputRoot}:`,
-    JSON.stringify(failure.run),
-  ],
+  "npm-pack-failed": ({ failure }) => [`npm pack ${failure.outputRoot}:`, mapRunToText(failure)],
   "tarballs-not-one": ({ failure }) => [
     `npm pack left ${failure.count} tarballs in ${failure.destination}, not one`,
   ],
