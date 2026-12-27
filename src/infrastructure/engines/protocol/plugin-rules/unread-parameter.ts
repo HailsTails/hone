@@ -35,16 +35,29 @@ type FunctionSite = SyntaxNode & {
 };
 
 type SourceCode<ScopeReference = Reference> = {
-  readonly getDeclaredVariables: (site: FunctionSite) => readonly ScopedVariable<ScopeReference>[];
+  readonly getDeclaredVariables: (site: SyntaxNode) => readonly ScopedVariable<ScopeReference>[];
   readonly getAncestors: (site: SyntaxNode) => readonly SyntaxNode[];
   readonly getScope: (site: FunctionSite) => {
     readonly variables: readonly ScopedVariable<ScopeReference>[];
   };
 };
 
-type UnreadRuleContext = Pick<RuleContext, "report"> & { readonly sourceCode: SourceCode };
+type UnreadRuleContext = Pick<RuleContext, "report"> & {
+  readonly sourceCode: SourceCode;
+  readonly leading: LeadingParameters;
+};
 
-type PluginContext = Pick<RuleContext, "report"> & { readonly sourceCode: SourceCode<unknown> };
+type PluginContext = Pick<RuleContext, "report" | "options"> & {
+  readonly sourceCode: SourceCode<unknown>;
+};
+
+const LEADING_PARAMETERS = ["callers-may-set", "own-signatures"] as const;
+
+type LeadingParameters = (typeof LEADING_PARAMETERS)[number];
+
+const leadingOptionSchema = z.strictObject({ leading: z.enum(LEADING_PARAMETERS) });
+
+const leadingOptionsSchema = z.tuple([leadingOptionSchema]).or(z.tuple([]));
 
 const referenceSchema = z.object({
   isRead: z.function({ input: [], output: z.boolean() }),
@@ -72,8 +85,14 @@ const mapVariable = (variable: ScopedVariable<unknown>): ScopedVariable<Referenc
   references: variable.references.map(mapReference),
 });
 
+const mapOptionsToLeading = (options: readonly unknown[]): LeadingParameters => {
+  const [chosen] = leadingOptionsSchema.parse(options);
+  return chosen?.leading ?? "callers-may-set";
+};
+
 const createRuleContext = (context: PluginContext): UnreadRuleContext => ({
   report: (finding) => context.report(finding),
+  leading: mapOptionsToLeading(context.options),
   sourceCode: {
     getDeclaredVariables: (site) => context.sourceCode.getDeclaredVariables(site).map(mapVariable),
     getAncestors: (site) => context.sourceCode.getAncestors(site),
@@ -170,6 +189,52 @@ const parameterBindingsOf = (request: {
         ];
   });
 
+const mapClassToOwnership = (classSite: SyntaxNode | undefined): "owned" | "shared" =>
+  classSite !== undefined &&
+  readNode(classSite.superClass) === undefined &&
+  readNodes(classSite.implements).length === 0
+    ? "owned"
+    : "shared";
+
+const mapReferenceToHandOver = (reference: Reference): "argument" | "other" => {
+  const { identifier } = reference;
+  const call = identifier.parent;
+  return (call.type === "CallExpression" || call.type === "NewExpression") &&
+    readNodes(call.arguments).includes(identifier)
+    ? "argument"
+    : "other";
+};
+
+const mapBindingToOwnership = (request: {
+  readonly holder: SyntaxNode;
+  readonly sourceCode: SourceCode;
+}): "owned" | "shared" =>
+  request.sourceCode
+    .getDeclaredVariables(request.holder)
+    .some(
+      ({ defs, references }) =>
+        defs.every(({ type }) => type !== "Parameter") &&
+        references.some((reference) => mapReferenceToHandOver(reference) === "argument"),
+    )
+    ? "shared"
+    : "owned";
+
+const mapSiteToOwnership = (request: {
+  readonly site: FunctionSite;
+  readonly sourceCode: SourceCode;
+}): "owned" | "shared" => {
+  const { site, sourceCode } = request;
+  const { parent } = site;
+  if (site.type === "FunctionDeclaration")
+    return mapBindingToOwnership({ holder: site, sourceCode });
+  if (parent.type === "MethodDefinition")
+    return mapClassToOwnership(readNode(readNode(parent.parent)?.parent));
+  if (parent.type !== "VariableDeclarator") return "shared";
+  return readNode(readNode(parent.id)?.typeAnnotation) === undefined
+    ? mapBindingToOwnership({ holder: parent, sourceCode })
+    : "shared";
+};
+
 const observeParameters = (request: {
   readonly context: UnreadRuleContext;
   readonly site: FunctionSite;
@@ -195,8 +260,11 @@ const observeParameters = (request: {
     (latest, binding) => (binding.read ? Math.max(latest, binding.index) : latest),
     site.params.findLastIndex((parameter) => parameter.type === "TSParameterProperty"),
   );
+  const leadingJudged =
+    context.leading === "own-signatures" &&
+    mapSiteToOwnership({ site, sourceCode: context.sourceCode }) === "owned";
   parameterBindings.forEach(({ index, kind, identifier, read }) => {
-    if (!read && (kind === "destructured" || index >= lastRead)) {
+    if (!read && (kind === "destructured" || index >= lastRead || leadingJudged)) {
       context.report({ node: identifier, messageId: "unread", data: { name: identifier.name } });
     }
   });
@@ -219,7 +287,7 @@ const unreadParameter: {
   meta: {
     type: "problem",
     docs: { description: "Find unread function parameters and destructured fields" },
-    schema: [],
+    schema: [z.toJSONSchema(leadingOptionSchema, { target: "draft-07" })],
     messages: {
       unread:
         "The signature asks callers to supply {{name}}, but the unit never reads it. Callers build input that does not affect the result.",

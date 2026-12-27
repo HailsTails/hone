@@ -153,6 +153,9 @@
     },
     "throw-or-catch-in-a-test#try-block": {
       "edition": "2"
+    },
+    "wide-input#unread-parameter": {
+      "edition": "2"
     }
   },
   "fixtures": ["fixtures", "__fixtures__", "test-fixtures", "consumer-proof", "cd3-extends"],
