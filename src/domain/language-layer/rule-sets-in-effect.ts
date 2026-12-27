@@ -2,7 +2,12 @@ import type { Result } from "../result.ts";
 import { createRuleSetFacts } from "../rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../rule-set/tool-identity.ts";
 import { mapCheckToAddressText } from "./check-address-text.ts";
-import { createRuleContent, type RuleContent, type RuleSetContent } from "./rule-content.ts";
+import {
+  createRuleContent,
+  listOwnedChecks,
+  type RuleContent,
+  type RuleSetContent,
+} from "./rule-content.ts";
 import type { Check, Symptom, SymptomCatalogue } from "./symptom-catalogue.ts";
 
 export type RuleSetCatalogue = RuleSetContent<Check>;
@@ -18,12 +23,10 @@ export type SharedCheck = {
 const findSharedCheck = (request: {
   readonly listed: readonly RuleSetCatalogue[];
 }): SharedCheck | undefined => {
-  const held = request.listed.flatMap(({ ruleSet, catalogue }) =>
-    catalogue.checks.map((check) => ({
-      address: mapCheckToAddressText({ check }),
-      owner: createRuleSetFacts({ ruleSet }).owner,
-    })),
-  );
+  const held = listOwnedChecks({ catalogues: request.listed }).map(({ ruleSet, check }) => ({
+    address: mapCheckToAddressText({ check }),
+    owner: createRuleSetFacts({ ruleSet }).owner,
+  }));
   const [shared] = held.flatMap((each) =>
     held
       .filter((other) => other.address === each.address && other.owner !== each.owner)

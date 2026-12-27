@@ -182,6 +182,16 @@ const mapCataloguesToOwnedContents = <Content>(request: {
     request.contents(catalogue).map((content) => ({ ruleSet, content })),
   );
 
+export type OwnedCheck = { readonly ruleSet: RuleSetIdentity; readonly check: CheckAddress };
+
+export const listOwnedChecks = (request: {
+  readonly catalogues: readonly RuleSetContent[];
+}): readonly OwnedCheck[] =>
+  mapCataloguesToOwnedContents({
+    catalogues: request.catalogues,
+    contents: ({ checks }) => checks,
+  }).map(({ ruleSet, content }) => ({ ruleSet, check: mapCheckToAddress({ check: content }) }));
+
 export const mapSymptomToPoints = (request: {
   readonly symptom: Pick<Symptom, "mayIndicate">;
 }): readonly Pointed[] => request.symptom.mayIndicate.flatMap(({ points }) => points);
