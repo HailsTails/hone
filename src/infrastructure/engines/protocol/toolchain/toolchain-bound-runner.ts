@@ -1,7 +1,7 @@
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
-import type { NativeException } from "../../../../domain/runner/runner-result-types.ts";
 import type { RunnerFileScope } from "../checks/checks-runner-module-schema.ts";
 import type { NamedChecksRunner } from "../checks/checks-runner-types.ts";
 import type { ToolchainLoad } from "./toolchain-load.ts";
@@ -26,11 +26,11 @@ export const toolchainBoundNamedChecksRunner = <
 >(request: {
   readonly toolchain: ToolchainLoad<Toolchain>;
   readonly fileScope: RunnerFileScope;
-  readonly projectedKinds: readonly NativeException["kind"][];
+  readonly projectedKinds: readonly CheckNativeException["kind"][];
   readonly runnerOf: (toolchain: Toolchain) => NamedChecksRunner<Request>;
 }): NamedChecksRunner<Request> & {
   readonly fileScope: RunnerFileScope;
-  readonly projectedKinds: readonly NativeException["kind"][];
+  readonly projectedKinds: readonly CheckNativeException["kind"][];
 } => {
   const runner = buildOnceOnToolchain(request);
   return {

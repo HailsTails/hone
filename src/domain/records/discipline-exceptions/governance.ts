@@ -1,4 +1,3 @@
-import type { AttributedNativeException, Finding, GovernedRun } from "../../finding/governance.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
@@ -8,7 +7,12 @@ import {
   readClauseEntry,
 } from "../../rule-set/clause-address.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import type { NativeException } from "../../runner/runner-result-types.ts";
+import type {
+  AttributedNativeException,
+  Finding,
+  GovernedRun,
+} from "../upgrade/version-one-observation-types.ts";
+import type { NativeException } from "../upgrade/version-one-observation-types.ts";
 import { createDebtPairs, readDebtPair } from "./debt-pair.ts";
 import type { ExceptionRecord } from "./exception-record.ts";
 

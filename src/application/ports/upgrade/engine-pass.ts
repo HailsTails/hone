@@ -1,5 +1,8 @@
-import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type {
+  Finding,
+  GovernedRun,
+} from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { OracleFailure } from "./record-answer-oracle.ts";
 

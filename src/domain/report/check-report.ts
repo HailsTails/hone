@@ -1,9 +1,12 @@
-import type { AttributedNativeException, Finding } from "../finding/governance.ts";
 import type {
   ExceptionRecord,
   InvalidRecord,
 } from "../records/discipline-exceptions/exception-record.ts";
 import type { DoublyHeld, ExemptedFinding } from "../records/discipline-exceptions/governance.ts";
+import type {
+  AttributedNativeException,
+  Finding,
+} from "../records/upgrade/version-one-observation-types.ts";
 import type { RecordsBaseAvailability } from "../repository/records-base-availability.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";

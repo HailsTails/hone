@@ -1,9 +1,6 @@
-import type { Anchor } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { ReportedSpecifics } from "../language-layer/specifics.ts";
 import type { ParserText } from "../report/parser-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
-import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 
 export type ConfigDiagnostic = {
   readonly code: number;
@@ -26,23 +23,6 @@ export type UnresolvedReference =
 export type ReferenceFault = Exclude<UnresolvedReference, { readonly kind: "config-diagnostic" }>;
 
 export type Remedy = { readonly form: string } | { readonly unresolved: UnresolvedReference };
-
-export type MeasuredPair = {
-  readonly clause: ClauseAddress;
-  readonly file: RepoPath;
-};
-
-export type Hit = {
-  readonly clause: ClauseAddress;
-  readonly file: RepoPath;
-  readonly anchor: Anchor;
-  readonly snippet: string;
-  readonly remedy?: Remedy;
-  readonly specifics?: ReportedSpecifics;
-  readonly check?: string;
-};
-
-export type InlineReach = "one-clause" | "every-selected-clause";
 
 type UnreadableScriptForms = readonly ["here-document", "command-substitution"];
 
@@ -68,61 +48,7 @@ export type ScriptOptionCause =
       readonly form: UnreadableScriptForm;
     };
 
-export type NativeException =
-  | {
-      readonly kind: "ignore";
-      readonly check?: string;
-      readonly clause: ClauseAddress;
-      readonly file: RepoPath;
-    }
-  | {
-      readonly kind: "config-override";
-      readonly check?: string;
-      readonly clause: ClauseAddress;
-      readonly file: RepoPath;
-    }
-  | {
-      readonly kind: "suppression-entry";
-      readonly check?: string;
-      readonly clause: ClauseAddress;
-      readonly file: RepoPath;
-      readonly location: RepoPath;
-    }
-  | {
-      readonly kind: "inline-disable";
-      readonly check?: string;
-      readonly clause: ClauseAddress;
-      readonly file: RepoPath;
-      readonly line: number;
-      readonly text: string;
-      readonly reach: InlineReach;
-    }
-  | {
-      readonly kind: "inline-rule-config";
-      readonly check?: string;
-      readonly clause: ClauseAddress;
-      readonly file: RepoPath;
-      readonly line: number;
-      readonly text: string;
-    }
-  | {
-      readonly kind: "command-line-option";
-      readonly check?: string;
-      readonly clause: ClauseAddress;
-      readonly location: RepoPath;
-      readonly script: string;
-      readonly option: string;
-      readonly cause: ScriptOptionCause;
-    };
-
-export type InlineDisable = Extract<NativeException, { readonly kind: "inline-disable" }>;
-
-export type ProjectionState = "current" | "out-of-date" | "missing" | "not-included";
-
-type StaleProjectionStates = readonly [
-  Extract<ProjectionState, "missing">,
-  Extract<ProjectionState, "out-of-date">,
-];
+type StaleProjectionStates = readonly ["missing", "out-of-date"];
 
 export type StaleProjectionState = StaleProjectionStates[number];
 

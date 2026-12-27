@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { Finding } from "../../../domain/finding/governance.ts";
 import type {
   Check,
   Engine,
@@ -16,6 +15,7 @@ import {
   createVersionOneContent,
   type ToolUpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { Finding } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
