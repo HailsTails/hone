@@ -31,7 +31,10 @@ import {
   findOwedPoint,
   type OwedPoint,
 } from "../../../domain/language-layer/owed-points.ts";
-import { findExampleFaults } from "../../../domain/language-layer/recipe-examples.ts";
+import {
+  findExampleFaults,
+  listUndeclaredForms,
+} from "../../../domain/language-layer/recipe-examples.ts";
 import {
   findRecipeFaults,
   type ServingRecipe,
@@ -717,6 +720,20 @@ const listExampleFaults = (request: {
   });
 };
 
+const listFormFaults = (request: {
+  readonly ruleSet: RuleSetIdentity;
+  readonly content: Pick<RuleContent, "recipes" | "check">;
+}): readonly CatalogueFault[] =>
+  request.ruleSet === TOOL_RULE_SET
+    ? listUndeclaredForms(request).map(({ recipe, example, answered }) => ({
+        kind: "example-form-undeclared",
+        recipe: recipe.name,
+        example,
+        check: mapCheckToAddressText({ check: answered.check }),
+        form: answered.form,
+      }))
+    : [];
+
 const createCatalogue = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
@@ -761,6 +778,7 @@ const createCatalogue = (request: {
     ...listBindingFaults(chain),
     ...listRecipeFaults(chain),
     ...listExampleFaults(chain),
+    ...listFormFaults(chain),
   ];
   return chainFaults.length > 0 ? { outcome: "failed", error: chainFaults } : resolved(catalogue);
 };

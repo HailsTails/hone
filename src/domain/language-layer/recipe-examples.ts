@@ -3,6 +3,7 @@ import { type CheckAddressText, mapCheckToAddressText } from "./check-address-te
 import { mapServesToIndicated } from "./recipe-reach.ts";
 import type { RuleContent } from "./rule-content.ts";
 import {
+  type AnsweredForm,
   type CheckAddress,
   type Pointed,
   mapPointToName,
@@ -23,6 +24,13 @@ export type ExampleFault =
       readonly check: CheckAddressText;
       readonly symptom: string;
       readonly serves: readonly string[];
+    }
+  | {
+      readonly kind: "example-form-undeclared";
+      readonly recipe: string;
+      readonly example: string;
+      readonly check: CheckAddressText;
+      readonly form: string;
     };
 
 type CheckedExamples = {
@@ -61,3 +69,37 @@ export const findExampleFaults = (request: CheckedExamples): readonly ExampleFau
   request.examples.flatMap(({ name, answers }) =>
     answers.flatMap(({ check }) => findCheckFaults({ ...request, example: name, check })),
   );
+
+export type UndeclaredForm = {
+  readonly recipe: OwnedName;
+  readonly example: string;
+  readonly answered: AnsweredForm;
+};
+
+type DeclaredForms = Pick<RuleContent, "recipes" | "check">;
+
+const mapFormToStanding = (request: {
+  readonly content: Pick<DeclaredForms, "check">;
+  readonly answered: AnsweredForm;
+}): "declared" | "undeclared" | "check-unheld" => {
+  const check = request.content.check(request.answered.check);
+  if (check.outcome === "failed") {
+    return "check-unheld";
+  }
+  return check.value.forms.some(({ name }) => name === request.answered.form)
+    ? "declared"
+    : "undeclared";
+};
+
+export const listUndeclaredForms = (request: {
+  readonly content: DeclaredForms;
+}): readonly UndeclaredForm[] => {
+  const { content } = request;
+  return content.recipes.flatMap(({ ruleSet, name, examples = [] }) =>
+    examples.flatMap((example) =>
+      example.answers
+        .filter((answered) => mapFormToStanding({ content, answered }) === "undeclared")
+        .map((answered) => ({ recipe: { ruleSet, name }, example: example.name, answered })),
+    ),
+  );
+};

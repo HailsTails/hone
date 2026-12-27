@@ -112,6 +112,13 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
     serves: z.array(z.string()).readonly(),
   }),
   z.strictObject({
+    kind: z.literal("example-form-undeclared"),
+    recipe: z.string(),
+    example: z.string(),
+    check: checkAddressSchema,
+    form: z.string(),
+  }),
+  z.strictObject({
     kind: z.literal("recipe-not-indicated"),
     symptom: z.string(),
     recipe: z.string(),

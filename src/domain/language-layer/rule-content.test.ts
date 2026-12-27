@@ -622,6 +622,29 @@ describe("createRuleContent", () => {
     });
   });
 
+  it("gives the tool's recipes, then a team's, whichever catalogue comes first", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const toolRecipe = {
+      ruleSet: TOOL_RULE_SET,
+      name: "guard-clauses",
+      title: "Guard clauses",
+      standing: "accepted",
+      reason: { text: "it reads flat", standing: "accepted" },
+    } as const;
+    const teamRecipe = { ...toolRecipe, ruleSet: acme, title: "Acme's guard clauses" };
+
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: acme, catalogue: { ...NO_CONTENT, recipes: [teamRecipe] } },
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, recipes: [toolRecipe] } },
+      ],
+    });
+
+    expect(content.recipes).toEqual([toolRecipe, teamRecipe]);
+  });
+
   it("gives the tool's named bans only, whatever a team catalogue holds", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");

@@ -42,6 +42,10 @@ export const CATALOGUE_FAULT_FIELDS: FailureFieldsTable<CatalogueFault> = {
     `the example ${failure.example} of ${failure.recipe} answers ${failure.check},`,
     `but ${failure.recipe} serves ${failure.serves.join(", ")}, none of which ${failure.symptom} indicates`,
   ],
+  "example-form-undeclared": ({ failure }) => [
+    `the example ${failure.example} of ${failure.recipe} answers the form ${failure.form},`,
+    `but ${failure.check} has no form of its own by that name`,
+  ],
   "recipe-not-indicated": ({ failure }) => [
     `${failure.symptom} lists the recipe ${failure.recipe},`,
     `but ${failure.recipe} serves ${failure.serves.join(", ")}, none of which ${failure.symptom} indicates`,

@@ -15,4 +15,11 @@ export type SettingsNote =
       readonly kind: "form-without-a-fix";
       readonly check: CheckAddressText;
       readonly form: string;
+    }
+  | {
+      readonly kind: "example-form-undeclared";
+      readonly recipe: string;
+      readonly example: string;
+      readonly check: CheckAddressText;
+      readonly form: string;
     };

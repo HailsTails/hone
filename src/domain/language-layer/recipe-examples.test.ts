@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
-import { findExampleFaults } from "./recipe-examples.ts";
+import { findExampleFaults, listUndeclaredForms } from "./recipe-examples.ts";
 import { createRuleContent } from "./rule-content.ts";
 import type {
   Case,
@@ -260,5 +260,46 @@ describe("findExampleFaults", () => {
     });
 
     expect(found).toEqual([]);
+  });
+});
+
+describe("listUndeclaredForms", () => {
+  it("lists each answer whose check does not declare its form, and none for a check the rule sets lack", () => {
+    const rebinding = { ruleSet: TOOL_RULE_SET, name: "rebinding" };
+    const [declared] = RECORDED_LET.answers;
+    assert.isDefined(declared);
+    const undeclared = { check: { name: "test-body", symptom: rebinding }, form: "a-var" };
+    const unheld = { check: { name: "retired", symptom: rebinding }, form: "a-let" };
+
+    const listed = listUndeclaredForms({
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [REBINDING],
+              checks: [TEST_BODY],
+              recipes: [
+                {
+                  ...STUB,
+                  title: "Stub with vi.fn",
+                  standing: "accepted",
+                  reason: { text: "it records its calls", standing: "accepted" },
+                  examples: [{ ...RECORDED_LET, answers: [declared, undeclared, unheld] }],
+                },
+              ],
+              cases: [],
+              namedBans: [],
+              principles: [],
+              rules: [],
+              recordKinds: [],
+              reviewOnlyChecks: [],
+            },
+          },
+        ],
+      }),
+    });
+
+    expect(listed).toEqual([{ recipe: STUB, example: "a-recorded-let", answered: undeclared }]);
   });
 });
