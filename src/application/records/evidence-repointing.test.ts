@@ -101,7 +101,8 @@ const STATED: StatedIdentity = {
 
 const ADDITION = {
   file: FILE,
-  entry: {
+  record: {
+    kind: "authorised-location",
     answers: "claimed-type",
     file: WEBHOOK,
     case: "gives-a-value-its-type",

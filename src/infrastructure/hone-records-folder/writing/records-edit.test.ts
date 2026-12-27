@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import {
@@ -30,64 +31,251 @@ const HELD = {
 
 describe("adding records to the documents hone-records holds", () => {
   it("starts a version 2 document for a file no document holds", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const additions = [{ file: debtFile.value, entry: FIRST }];
+    const paths = { debtFile: DEBT_FILE, aFile: "src/a.ts" };
+    assert(areRepoPaths(paths));
+    const additions = [
+      {
+        file: paths.debtFile,
+        record: { kind: "debt", answers: "claimed-type", file: paths.aFile, findings: 1 },
+      },
+    ] as const;
 
     const added = documentsWithAdded({ documents: [], additions });
 
     expect(added).toEqual({
       outcome: "ok",
-      value: [{ file: debtFile.value, document: { version: 2, records: [FIRST] } }],
+      value: [
+        {
+          file: paths.debtFile,
+          document: {
+            version: 2,
+            records: [{ answers: "claimed-type", file: "src/a.ts", findings: 1 }],
+          },
+        },
+      ],
     });
   });
 
   it("appends to a document, keeping the records it holds as they are", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const held = { ...HELD, file: debtFile.value };
-    const additions = [{ file: debtFile.value, entry: THIRD }];
+    const paths = { debtFile: DEBT_FILE, cFile: "src/c.ts" };
+    assert(areRepoPaths(paths));
+    const held = { ...HELD, file: paths.debtFile };
+    const additions = [
+      {
+        file: paths.debtFile,
+        record: { kind: "debt", answers: "claimed-type", file: paths.cFile, findings: 2 },
+      },
+    ] as const;
 
     const added = documentsWithAdded({ documents: [held], additions });
 
     expect(added).toEqual({
       outcome: "ok",
-      value: [{ file: debtFile.value, document: { version: 2, records: [FIRST, SECOND, THIRD] } }],
+      value: [
+        {
+          file: paths.debtFile,
+          document: {
+            version: 2,
+            records: [FIRST, SECOND, { answers: "claimed-type", file: "src/c.ts", findings: 2 }],
+          },
+        },
+      ],
     });
   });
 
   it("returns only the documents it changed, in the order it first adds to them", () => {
-    const files = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    const files = {
+      debtFile: DEBT_FILE,
+      otherFile: OTHER_FILE,
+      aFile: "src/a.ts",
+      cFile: "src/c.ts",
+    };
     assert(areRepoPaths(files));
-    const { debtFile, otherFile } = files;
+    const { debtFile, otherFile, aFile, cFile } = files;
     const held = { ...HELD, file: debtFile };
 
     const added = documentsWithAdded({
       documents: [held],
       additions: [
-        { file: otherFile, entry: FIRST },
-        { file: debtFile, entry: THIRD },
-        { file: otherFile, entry: SECOND },
+        {
+          file: otherFile,
+          record: { kind: "debt", answers: "date-used-directly", file: aFile, findings: 1 },
+        },
+        {
+          file: debtFile,
+          record: { kind: "debt", answers: "claimed-type", file: cFile, findings: 1 },
+        },
+        {
+          file: otherFile,
+          record: { kind: "debt", answers: "date-used-directly", file: cFile, findings: 3 },
+        },
       ],
     });
 
     expect(added).toEqual({
       outcome: "ok",
       value: [
-        { file: otherFile, document: { version: 2, records: [FIRST, SECOND] } },
-        { file: debtFile, document: { version: 2, records: [FIRST, SECOND, THIRD] } },
+        {
+          file: otherFile,
+          document: {
+            version: 2,
+            records: [
+              { answers: "date-used-directly", file: "src/a.ts", findings: 1 },
+              { answers: "date-used-directly", file: "src/c.ts", findings: 3 },
+            ],
+          },
+        },
+        {
+          file: debtFile,
+          document: {
+            version: 2,
+            records: [FIRST, SECOND, { answers: "claimed-type", file: "src/c.ts", findings: 1 }],
+          },
+        },
       ],
     });
   });
 
+  it("writes a new debt and a new authorised location as the records files have always held them", () => {
+    const paths = {
+      debtFile: DEBT_FILE,
+      locationFile: "hone-records/authorised-locations/claimed-type.json",
+      aFile: "src/a.ts",
+    };
+    assert(areRepoPaths(paths));
+    const whys = [
+      { why: "Why one?", because: "Because one.", evidence: "src/a.ts:3" },
+      { why: "Why two?", because: "Because two.", evidence: "src/a.ts:3" },
+      { why: "Why three?", because: "Because three.", evidence: "src/a.ts:5" },
+      { why: "Why four?", because: "Because four.", evidence: "src/a.ts:4" },
+      { why: "Why five?", because: "Because five.", evidence: "src/a.ts:4" },
+    ];
+
+    const added = documentsWithAdded({
+      documents: [],
+      additions: [
+        {
+          file: paths.debtFile,
+          record: {
+            kind: "debt",
+            answers: "claimed-type#cast-expressions",
+            file: paths.aFile,
+            findings: 2,
+            note: "held while the client is generated",
+          },
+        },
+        {
+          file: paths.locationFile,
+          record: {
+            kind: "authorised-location",
+            answers: "claimed-type",
+            file: paths.aFile,
+            outsideParty: "zod",
+            targetType: "Order",
+            flaggedNames: ["order"],
+            pattern: "as Order",
+            case: "parsed-at-a-boundary",
+            owes: "the schema owns the type",
+            whyChain: {
+              whys,
+              rootCause: "The client is generated.",
+              rootEvidence: "openapi.yaml:1",
+              readback: "The client is generated, therefore the cast.",
+              owner: "capture 01a0b421",
+            },
+          },
+        },
+      ],
+    });
+    assert(added.outcome === "ok");
+    const [debt, location] = added.value;
+    assert(debt !== undefined);
+    assert(location !== undefined);
+    const texts = [
+      recordsTextOf({ document: debt.document }),
+      recordsTextOf({ document: location.document }),
+    ];
+
+    expect(texts).toEqual([
+      `{
+  "version": 2,
+  "records": [
+    {
+      "answers": "claimed-type#cast-expressions",
+      "file": "src/a.ts",
+      "findings": 2,
+      "note": "held while the client is generated"
+    }
+  ]
+}
+`,
+      `{
+  "version": 2,
+  "records": [
+    {
+      "answers": "claimed-type",
+      "file": "src/a.ts",
+      "outsideParty": "zod",
+      "targetType": "Order",
+      "flaggedNames": [
+        "order"
+      ],
+      "pattern": "as Order",
+      "case": "parsed-at-a-boundary",
+      "owes": "the schema owns the type",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why one?",
+            "because": "Because one.",
+            "evidence": "src/a.ts:3"
+          },
+          {
+            "why": "Why two?",
+            "because": "Because two.",
+            "evidence": "src/a.ts:3"
+          },
+          {
+            "why": "Why three?",
+            "because": "Because three.",
+            "evidence": "src/a.ts:5"
+          },
+          {
+            "why": "Why four?",
+            "because": "Because four.",
+            "evidence": "src/a.ts:4"
+          },
+          {
+            "why": "Why five?",
+            "because": "Because five.",
+            "evidence": "src/a.ts:4"
+          }
+        ],
+        "rootCause": "The client is generated.",
+        "rootEvidence": "openapi.yaml:1",
+        "readback": "The client is generated, therefore the cast.",
+        "owner": "capture 01a0b421"
+      }
+    }
+  ]
+}
+`,
+    ]);
+  });
+
   it("refuses to add to a document that is not a records document, so it never rewrites what it cannot read", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const documents = [{ file: debtFile.value, document: { records: [] } }];
+    const paths = { debtFile: DEBT_FILE, cFile: "src/c.ts" };
+    assert(areRepoPaths(paths));
+    const documents = [{ file: paths.debtFile, document: { records: [] } }];
 
     const added = documentsWithAdded({
       documents,
-      additions: [{ file: debtFile.value, entry: THIRD }],
+      additions: [
+        {
+          file: paths.debtFile,
+          record: { kind: "debt", answers: "claimed-type", file: paths.cFile, findings: 1 },
+        },
+      ],
     });
 
     expect(added).toEqual({
@@ -97,7 +285,7 @@ describe("adding records to the documents hone-records holds", () => {
         refusals: [
           {
             kind: "document-refused",
-            file: debtFile.value,
+            file: paths.debtFile,
             fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
           },
         ],
@@ -108,24 +296,30 @@ describe("adding records to the documents hone-records holds", () => {
 
 describe("where an added record would sit", () => {
   it("is the first place of a file no document holds", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const addition = { file: debtFile.value, entry: FIRST };
+    const paths = { debtFile: DEBT_FILE, aFile: "src/a.ts" };
+    assert(areRepoPaths(paths));
+    const addition = {
+      file: paths.debtFile,
+      record: { kind: "debt", answers: "claimed-type", file: paths.aFile, findings: 1 },
+    } as const;
 
     const place = placeOfAddition({ documents: [], addition });
 
-    expect(place).toEqual({ file: debtFile.value, index: 0 });
+    expect(place).toEqual({ file: paths.debtFile, index: 0 });
   });
 
   it("is the place after the records a document holds", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const held = { ...HELD, file: debtFile.value };
-    const addition = { file: debtFile.value, entry: THIRD };
+    const paths = { debtFile: DEBT_FILE, cFile: "src/c.ts" };
+    assert(areRepoPaths(paths));
+    const held = { ...HELD, file: paths.debtFile };
+    const addition = {
+      file: paths.debtFile,
+      record: { kind: "debt", answers: "claimed-type", file: paths.cFile, findings: 1 },
+    } as const;
 
     const place = placeOfAddition({ documents: [held], addition });
 
-    expect(place).toEqual({ file: debtFile.value, index: 2 });
+    expect(place).toEqual({ file: paths.debtFile, index: 2 });
   });
 });
 

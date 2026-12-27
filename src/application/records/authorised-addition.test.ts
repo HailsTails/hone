@@ -16,7 +16,7 @@ const WHYS: AuthoriseRequest["whys"] = [
 ];
 
 describe("the record a person's authorise arguments state", () => {
-  it("states the entry for the symptom's authorised-locations file, its why chain as given", () => {
+  it("states the record for the symptom's authorised-locations file, its why chain as given", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
     const file = createRepoPath("src/adapters/webhook.ts");
@@ -39,7 +39,8 @@ describe("the record a person's authorise arguments state", () => {
       outcome: "ok",
       value: {
         file: "hone-records/authorised-locations/claimed-type.json",
-        entry: {
+        record: {
+          kind: "authorised-location",
           answers: "claimed-type#cast-expressions",
           file: "src/adapters/webhook.ts",
           case: "gives-a-value-its-type",
@@ -56,7 +57,7 @@ describe("the record a person's authorise arguments state", () => {
     });
   });
 
-  it("files the entry under the records folder it is given", () => {
+  it("files the record under the records folder it is given", () => {
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const webhook = createRepoPath("src/adapters/webhook.ts");
@@ -105,7 +106,8 @@ describe("the record a person's authorise arguments state", () => {
       outcome: "ok",
       value: {
         file: "hone-records/acme/authorised-locations/outside-import.json",
-        entry: {
+        record: {
+          kind: "authorised-location",
           answers: "outside-import",
           file: "src/adapters/schemas.ts",
           outsideParty: "zod",
@@ -147,7 +149,8 @@ describe("the record a person's authorise arguments state", () => {
       outcome: "ok",
       value: {
         file: "hone-records/authorised-locations/claimed-type.json",
-        entry: {
+        record: {
+          kind: "authorised-location",
           answers: "claimed-type#unlisted-cast-site",
           file: "src/adapters/webhook.ts",
           targetType: "Event",
@@ -189,7 +192,8 @@ describe("the record a person's authorise arguments state", () => {
       outcome: "ok",
       value: {
         file: "hone-records/authorised-locations/claimed-type.json",
-        entry: {
+        record: {
+          kind: "authorised-location",
           answers: "claimed-type#unlisted-cast-site",
           file: "src/adapters/webhook.ts",
           flaggedNames: ["GIT_DIR", "PATH"],
@@ -230,7 +234,8 @@ describe("the record a person's authorise arguments state", () => {
       outcome: "ok",
       value: {
         file: "hone-records/authorised-locations/duplicate-decision.json",
-        entry: {
+        record: {
+          kind: "authorised-location",
           answers: "duplicate-decision#regular-expression-restated",
           file: "src/import/rows.ts",
           pattern: "/^\\d+$/u",

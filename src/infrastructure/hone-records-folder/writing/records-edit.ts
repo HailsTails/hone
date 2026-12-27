@@ -13,6 +13,7 @@ import type {
 import {
   createRecordsDocument,
   type EvidenceReplacement,
+  type NewRecord,
   type RecordAddition,
   type RecordRecount,
   type RecordRepointing,
@@ -41,6 +42,38 @@ const entriesHeldBy = (request: {
     : { outcome: "failed", error: { kind: "records-documents", refusals: [entries.error] } };
 };
 
+const mapNewRecordToEntry = (record: NewRecord): ReadonlyJsonValue => {
+  switch (record.kind) {
+    case "debt":
+      return {
+        answers: record.answers,
+        file: record.file,
+        findings: record.findings,
+        ...(record.note === undefined ? {} : { note: record.note }),
+      };
+    case "authorised-location": {
+      const { whys, rootCause, rootEvidence, readback, owner } = record.whyChain;
+      return {
+        answers: record.answers,
+        file: record.file,
+        ...(record.outsideParty === undefined ? {} : { outsideParty: record.outsideParty }),
+        ...(record.targetType === undefined ? {} : { targetType: record.targetType }),
+        ...(record.flaggedNames === undefined ? {} : { flaggedNames: record.flaggedNames }),
+        ...(record.pattern === undefined ? {} : { pattern: record.pattern }),
+        case: record.case,
+        owes: record.owes,
+        whyChain: {
+          whys: whys.map(({ why, because, evidence }) => ({ why, because, evidence })),
+          rootCause,
+          rootEvidence,
+          readback,
+          owner,
+        },
+      };
+    }
+  }
+};
+
 const filesInOrderOf = (request: {
   readonly additions: readonly RecordAddition[];
 }): readonly RepoPath[] => [...new Set(request.additions.map((addition) => addition.file))];
@@ -60,7 +93,7 @@ export const documentsWithAdded = (request: {
       }
       const added = request.additions
         .filter((addition) => addition.file === file)
-        .map((addition) => addition.entry);
+        .map((addition) => mapNewRecordToEntry(addition.record));
       return {
         outcome: "ok",
         value: [
