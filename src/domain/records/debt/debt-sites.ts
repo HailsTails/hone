@@ -68,25 +68,42 @@ const mapBecauseToKeyParts = (because: UnrecordableBecause): readonly string[] =
     ? [because.kind, ...mapCauseToKeyParts(because.cause)]
     : [because.kind];
 
-const siteKey = (request: { readonly site: SitePlace | UnrecordableSite }): string => {
+const mapSiteToKeyParts = (request: {
+  readonly site: SitePlace | UnrecordableSite;
+}): readonly string[] => {
   const { site } = request;
   return [
     site.file,
     siteAddressText({ site }),
     ...("because" in site ? mapBecauseToKeyParts(site.because) : []),
-  ].join("\n");
+  ];
+};
+
+const compareSiteKeyParts = (request: {
+  readonly left: readonly string[];
+  readonly right: readonly string[];
+}): number => {
+  const { left, right } = request;
+  const difference = left.findIndex((part, index) => part !== right[index]);
+  const leftPart = left[difference];
+  const rightPart = right[difference];
+  return leftPart === undefined || rightPart === undefined
+    ? left.length - right.length
+    : compareCodeUnits({ left: leftPart, right: rightPart });
 };
 
 export const inSiteOrder = <Placed extends SitePlace>(request: {
   readonly sites: readonly Placed[];
 }): readonly Placed[] => {
-  const distinct = [...new Map(request.sites.map((site) => [siteKey({ site }), site])).values()];
-  return distinct.toSorted((left, right) =>
-    compareCodeUnits({
-      left: siteKey({ site: left }),
-      right: siteKey({ site: right }),
-    }),
-  );
+  const ordered = request.sites
+    .map((site) => ({ site, parts: mapSiteToKeyParts({ site }) }))
+    .toSorted((left, right) => compareSiteKeyParts({ left: left.parts, right: right.parts }));
+  return ordered.flatMap(({ site, parts }, index) => {
+    const next = ordered[index + 1];
+    return next === undefined || compareSiteKeyParts({ left: parts, right: next.parts }) !== 0
+      ? [site]
+      : [];
+  });
 };
 
 const mapSiteToFindingCount = (request: {

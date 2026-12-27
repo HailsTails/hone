@@ -375,7 +375,7 @@ describe("inSiteOrder, unrecordable sites", () => {
   });
 });
 
-describe("inSiteOrder, one cause field apart", () => {
+describe("inSiteOrder, typed cause fields", () => {
   it.each([
     {
       name: "a wrapped command",
@@ -386,6 +386,11 @@ describe("inSiteOrder, one cause field apart", () => {
       name: "a command's wrapper",
       first: { kind: "wrapped", command: "lint", wrapper: "cross-env" },
       second: { kind: "wrapped", command: "lint", wrapper: "dotenv" },
+    },
+    {
+      name: "a newline in different fields of a wrapped command",
+      first: { kind: "wrapped", command: "eslint", wrapper: "bin/eslint\nenv" },
+      second: { kind: "wrapped", command: "eslint\nbin/eslint", wrapper: "env" },
     },
     {
       name: "an unreadable command",
