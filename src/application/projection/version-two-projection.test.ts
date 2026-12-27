@@ -207,7 +207,7 @@ describe("createVersionTwoProjection", () => {
     assert(paths.outcome === "ok");
     const [tracked, written] = paths.value;
     const catalogueUnread: RunLoadFailure = {
-      context: "shared",
+      context: "catalogue",
       failure: {
         kind: "catalogue-not-read",
         path: "/install/rules/typescript/symptoms.json",

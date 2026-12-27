@@ -95,7 +95,7 @@ describe("mapToolCatalogueToEngineChecks", () => {
     expect(checks).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: {
           kind: "catalogue-not-read",
           path: "/install/rules",
@@ -123,7 +123,7 @@ describe("mapToolCatalogueToEngineChecks", () => {
     expect(checks).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
       },
     });

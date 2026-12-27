@@ -1,4 +1,4 @@
-import type { SymptomUnheld } from "../language-layer/rule-content.ts";
+import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
@@ -6,7 +6,7 @@ import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
-import type { CatalogueReadFailure, LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
+import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
 import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
@@ -29,16 +29,6 @@ type KeptKind =
 
 export type NotReadyYet = { readonly thing: "command"; readonly command: string };
 
-export type CatalogueUnread =
-  | { readonly reason: "absent" }
-  | { readonly reason: "unreadable"; readonly failure: CatalogueReadFailure };
-
-export type CatalogueNotRead = {
-  readonly kind: "catalogue-not-read";
-  readonly path: string;
-  readonly reason: CatalogueUnread;
-};
-
 type OutdatedForms = readonly ["version-one-file", "layers-object-form"];
 
 export type OutdatedForm = OutdatedForms[number];
@@ -56,9 +46,8 @@ export type RunLoadFailureSource =
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure
-  | CatalogueNotRead
-  | UpgradeNeeded
-  | SymptomUnheld;
+  | CatalogueFailure
+  | UpgradeNeeded;
 
 export type SharedLoadFailure =
   | Extract<LoadFailure, { readonly kind: KeptKind }>
@@ -75,9 +64,7 @@ export type SharedLoadFailure =
       readonly problem: RunProjectionProblem | MissingProjection;
       readonly projectCommand: string;
     }
-  | CatalogueNotRead
   | UpgradeNeeded
-  | SymptomUnheld
   | MeasurementFault;
 
 export type RunLoadFailure =
@@ -86,60 +73,102 @@ export type RunLoadFailure =
   | { readonly context: "engines"; readonly failure: EngineFailure }
   | { readonly context: "change"; readonly failure: BaseRefusal }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
+  | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };
 
-export const createRunLoadFailure = (request: {
-  readonly source: RunLoadFailureSource;
+type SourceKind = RunLoadFailureSource["kind"];
+
+type SourceOfKind<Kind extends SourceKind> = Extract<RunLoadFailureSource, { readonly kind: Kind }>;
+
+type RunLoadFailureCreators = {
+  readonly [Kind in SourceKind]: (request: {
+    readonly source: SourceOfKind<Kind>;
+  }) => RunLoadFailure;
+};
+
+const createChangeFailure = (request: { readonly source: BaseRefusal }): RunLoadFailure => ({
+  context: "change",
+  failure: request.source,
+});
+
+const createSettingsFailure = (request: { readonly source: SettingsRefusal }): RunLoadFailure => ({
+  context: "settings",
+  failure: request.source,
+});
+
+const createRecordsFailure = (request: {
+  readonly source: HoneRecordsFailure;
+}): RunLoadFailure => ({
+  context: "records",
+  failure: request.source,
+});
+
+const createRuleSetsFailure = (request: { readonly source: RuleSetsFailure }): RunLoadFailure => ({
+  context: "rule-sets",
+  failure: request.source,
+});
+
+const createCatalogueFailure = (request: {
+  readonly source: CatalogueFailure;
+}): RunLoadFailure => ({
+  context: "catalogue",
+  failure: request.source,
+});
+
+const createSharedFailure = (request: { readonly source: SharedLoadFailure }): RunLoadFailure => ({
+  context: "shared",
+  failure: request.source,
+});
+
+const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
+  "revision-without-merge-base": createChangeFailure,
+  "selection-absent": mapVersionOneSourceToFailure,
+  "unknown-discipline": mapVersionOneSourceToFailure,
+  "unknown-clause": mapVersionOneSourceToFailure,
+  "judgement-clause-selected": mapVersionOneSourceToFailure,
+  "judgement-clause-listed": mapVersionOneSourceToFailure,
+  "duplicate-clause": mapVersionOneSourceToFailure,
+  "runner-missing": mapVersionOneSourceToFailure,
+  "runner-invalid": mapVersionOneSourceToFailure,
+  "runner-failed": mapVersionOneSourceToFailure,
+  "unknown-check": createSettingsFailure,
+  "review-only-listed": createSettingsFailure,
+  "engine-not-allowed": createSettingsFailure,
+  "duplicate-check": createSettingsFailure,
+  "checks-run-together": createSettingsFailure,
+  "check-settings-refused": createSettingsFailure,
+  "forfeiture-override-refused": createSettingsFailure,
+  "check-settings-differ": createSettingsFailure,
+  "convention-undeclared": createSettingsFailure,
+  "records-folder": createRecordsFailure,
+  "records-documents": createRecordsFailure,
+  "rule-sets-share-a-check": createRuleSetsFailure,
+  "unknown-rule-set": createRuleSetsFailure,
+  "rule-set-invalid": createRuleSetsFailure,
+  "rule-set-not-upgraded": createRuleSetsFailure,
+  "rule-set-half-upgraded": createRuleSetsFailure,
+  "arguments-invalid": createSharedFailure,
+  "install-root-unresolvable": createSharedFailure,
+  "file-unreadable": createSharedFailure,
+  "file-malformed": createSharedFailure,
+  "file-unwritable": createSharedFailure,
+  "unsupported-version": createSharedFailure,
+  "reserved-rule-set-name": createSharedFailure,
+  "rule-set-name-collision": createSharedFailure,
+  "item-facts-in-page": createSharedFailure,
+  "mechanism-not-allowed": createSharedFailure,
+  "piece-missing": createSharedFailure,
+  "git-failed": createSharedFailure,
+  "config-root-untracked": createSharedFailure,
+  "unexpected-error": createSharedFailure,
+  "upgrade-needed": createSharedFailure,
+  "catalogue-not-read": createCatalogueFailure,
+  "symptom-unheld": createCatalogueFailure,
+};
+
+export const createRunLoadFailure = <Kind extends SourceKind>(request: {
+  readonly source: SourceOfKind<Kind> & { readonly kind: Kind };
 }): RunLoadFailure => {
-  switch (request.source.kind) {
-    case "revision-without-merge-base":
-      return { context: "change", failure: request.source };
-    case "selection-absent":
-    case "unknown-discipline":
-    case "unknown-clause":
-    case "judgement-clause-selected":
-    case "judgement-clause-listed":
-    case "duplicate-clause":
-    case "runner-missing":
-    case "runner-invalid":
-    case "runner-failed":
-      return mapVersionOneSourceToFailure({ source: request.source });
-    case "unknown-check":
-    case "review-only-listed":
-    case "engine-not-allowed":
-    case "duplicate-check":
-    case "checks-run-together":
-    case "check-settings-refused":
-    case "forfeiture-override-refused":
-    case "check-settings-differ":
-    case "convention-undeclared":
-      return { context: "settings", failure: request.source };
-    case "records-folder":
-    case "records-documents":
-      return { context: "records", failure: request.source };
-    case "rule-sets-share-a-check":
-    case "unknown-rule-set":
-    case "rule-set-invalid":
-    case "rule-set-not-upgraded":
-    case "rule-set-half-upgraded":
-      return { context: "rule-sets", failure: request.source };
-    case "arguments-invalid":
-    case "install-root-unresolvable":
-    case "file-unreadable":
-    case "file-malformed":
-    case "file-unwritable":
-    case "unsupported-version":
-    case "reserved-rule-set-name":
-    case "rule-set-name-collision":
-    case "item-facts-in-page":
-    case "mechanism-not-allowed":
-    case "piece-missing":
-    case "git-failed":
-    case "config-root-untracked":
-    case "unexpected-error":
-    case "catalogue-not-read":
-    case "upgrade-needed":
-    case "symptom-unheld":
-      return { context: "shared", failure: request.source };
-  }
+  const create: RunLoadFailureCreators[Kind] = RUN_LOAD_FAILURE_CREATORS[request.source.kind];
+  return create(request);
 };

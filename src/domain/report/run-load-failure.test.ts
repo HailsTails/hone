@@ -165,35 +165,11 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
       },
     },
     {
-      name: "catalogue-not-read",
-      source: {
-        kind: "catalogue-not-read",
-        path: "rules/typescript/symptoms.json",
-        reason: { reason: "absent" },
-      },
-      failure: {
-        context: "shared",
-        failure: {
-          kind: "catalogue-not-read",
-          path: "rules/typescript/symptoms.json",
-          reason: { reason: "absent" },
-        },
-      },
-    },
-    {
       name: "upgrade-needed",
       source: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       failure: {
         context: "shared",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
-      },
-    },
-    {
-      name: "symptom-unheld",
-      source: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
-      failure: {
-        context: "shared",
-        failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
       },
     },
   ])("tags $name as shared", ({ source, failure }) => {
@@ -364,4 +340,37 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
 
 it("lists the outdated settings forms that need an upgrade", () => {
   expect(OUTDATED_FORMS).toEqual(["version-one-file", "layers-object-form"]);
+});
+
+describe("createRunLoadFailure, a failure the catalogue owns", () => {
+  it.each<TaggedRow>([
+    {
+      name: "catalogue-not-read",
+      source: {
+        kind: "catalogue-not-read",
+        path: "rules/typescript/symptoms.json",
+        reason: { reason: "absent" },
+      },
+      failure: {
+        context: "catalogue",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "rules/typescript/symptoms.json",
+          reason: { reason: "absent" },
+        },
+      },
+    },
+    {
+      name: "symptom-unheld",
+      source: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+      failure: {
+        context: "catalogue",
+        failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+      },
+    },
+  ])("tags $name as the catalogue's", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
 });

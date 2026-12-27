@@ -18,7 +18,7 @@ describe("mapEntryLoadFailureToDetail", () => {
       failure: {
         kind: "run-load-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
         },
       },
@@ -64,7 +64,7 @@ describe("mapPluginBuildFailureToMessage", () => {
       failure: {
         kind: "run-load-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
         },
       },
