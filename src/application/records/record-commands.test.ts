@@ -432,16 +432,16 @@ const createAddingEditor = (request: {
 }): Pick<
   RecordsEditor,
   | "documentsWithAdded"
-  | "documentsWithRepointed"
+  | "mapRepointingsToDocuments"
   | "mapRecountsToDocuments"
   | "documentsWithRemoved"
-  | "replaceRecord"
+  | "replaceEvidence"
 > => ({
   documentsWithAdded: vi
     .fn<RecordsEditor["documentsWithAdded"]>()
     .mockReturnValue({ outcome: "ok", value: request.added }),
-  documentsWithRepointed: vi
-    .fn<RecordsEditor["documentsWithRepointed"]>()
+  mapRepointingsToDocuments: vi
+    .fn<RecordsEditor["mapRepointingsToDocuments"]>()
     .mockReturnValue({ outcome: "ok", value: [] }),
   mapRecountsToDocuments: vi
     .fn<RecordsEditor["mapRecountsToDocuments"]>()
@@ -449,8 +449,8 @@ const createAddingEditor = (request: {
   documentsWithRemoved: vi
     .fn<RecordsEditor["documentsWithRemoved"]>()
     .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } }),
-  replaceRecord: vi
-    .fn<RecordsEditor["replaceRecord"]>()
+  replaceEvidence: vi
+    .fn<RecordsEditor["replaceEvidence"]>()
     .mockReturnValue({ outcome: "ok", value: request.added }),
 });
 
@@ -564,8 +564,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
     const recordsEditor = {
       ...createAddingEditor({ added: [] }),
-      documentsWithRepointed: vi
-        .fn<RecordsEditor["documentsWithRepointed"]>()
+      mapRepointingsToDocuments: vi
+        .fn<RecordsEditor["mapRepointingsToDocuments"]>()
         .mockReturnValue({ outcome: "ok", value: [repointedDoc] }),
     };
     const debtRequest = {
@@ -776,7 +776,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     expect({
       recorded,
-      repointed: recordsEditor.documentsWithRepointed.mock.calls,
+      repointed: recordsEditor.mapRepointingsToDocuments.mock.calls,
     }).toEqual({
       recorded: {
         outcome: "ok",
@@ -2547,7 +2547,7 @@ describe("hone authorise over the person's arguments", () => {
       whyChain: { ...CAUSAL_WHY_CHAIN, rootEvidence: "an earlier grep" },
     });
     const givenLocation = createAuthorisedLocation({
-      place: heldPlace,
+      place: additionPlace,
       touchedFile,
       whyChain: CAUSAL_WHY_CHAIN,
     });

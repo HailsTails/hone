@@ -9,7 +9,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
-import { documentsWithRepointed } from "./records-edit.ts";
+import { mapRepointingsToDocuments } from "./records-edit.ts";
 import { createRecordsStore } from "./records-store.ts";
 
 const REPO_ROOT = "/work/shop";
@@ -70,7 +70,7 @@ describe("the store that writes and removes the files of hone-records", () => {
     const keptFile = createRepoPath("src/kept.ts");
     assert(keptFile.outcome === "ok");
     const { write, ports } = createPorts({ repoRoot: repoRoot.value });
-    const repointed = documentsWithRepointed({
+    const repointed = mapRepointingsToDocuments({
       documents: [
         {
           file: debtFile.value,

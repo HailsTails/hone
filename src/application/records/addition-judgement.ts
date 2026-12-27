@@ -27,7 +27,12 @@ type HeldRecords = {
 };
 
 export type AdditionJudgement =
-  | { readonly judged: "new"; readonly written: readonly RecordsDocument[] }
+  | {
+      readonly judged: "new";
+      readonly written: readonly RecordsDocument[];
+      readonly reading: RecordsReading;
+      readonly addition: RecordAddition;
+    }
   | {
       readonly judged: "held";
       readonly place: RecordPlace;
@@ -61,13 +66,14 @@ const mapRefusalsToJudgement = (request: {
   readonly reading: RecordsReading;
   readonly addition: RecordAddition;
 }): AdditionJudgement => {
-  const [first] = request.refusals;
+  const { refusals, written, reading, addition } = request;
+  const [first] = refusals;
   if (first === undefined) {
-    return { judged: "new", written: request.written };
+    return { judged: "new", written, reading, addition };
   }
-  return request.refusals.length === 1 && first.kind === "duplicate"
-    ? { judged: "held", place: first.of, reading: request.reading, addition: request.addition }
-    : { judged: "refused", refusals: request.refusals };
+  return refusals.length === 1 && first.kind === "duplicate"
+    ? { judged: "held", place: first.of, reading, addition }
+    : { judged: "refused", refusals };
 };
 
 export const createAdditionJudgement = (

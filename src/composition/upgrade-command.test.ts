@@ -54,10 +54,10 @@ const PORTS = {
   recordsEditor: {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
-    documentsWithRepointed: vi.fn(),
+    mapRepointingsToDocuments: vi.fn(),
     mapRecountsToDocuments: vi.fn(),
     documentsWithRemoved: vi.fn(),
-    replaceRecord: vi.fn(),
+    replaceEvidence: vi.fn(),
   },
   boundCatalogueOf: vi.fn(),
   settingsFormat: {

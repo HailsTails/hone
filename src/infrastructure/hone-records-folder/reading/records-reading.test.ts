@@ -335,6 +335,57 @@ describe("readRecords", () => {
     });
   });
 
+  it("carries what a refused authorised location states of its place", () => {
+    const paths = {
+      file: "hone-records/authorised-locations/claimed-type.json",
+      recordsFolder: "hone-records",
+      settingsFile: "hone.config.json",
+    };
+    assert(areRepoPaths(paths));
+    const { file, recordsFolder, settingsFile } = paths;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
+
+    const records = readRecords({
+      settingsFile,
+      documents: [
+        {
+          file,
+          document: { version: 2, records: [{ answers: "claimed-type", file: "src/b.ts" }] },
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+    assert(records.outcome === "ok");
+
+    expect(records.value.refused).toEqual([
+      {
+        place: { file, index: 0 },
+        refusals: [
+          {
+            kind: "form-refused",
+            faults: [
+              { kind: "field-refused", path: ["case"], refusal: { kind: "missing" } },
+              { kind: "field-refused", path: ["owes"], refusal: { kind: "missing" } },
+              { kind: "field-refused", path: ["whyChain"], refusal: { kind: "missing" } },
+            ],
+          },
+        ],
+        stated: {
+          answers: { reaches: "whole-symptom", symptom: "claimed-type" },
+          file: "src/b.ts",
+        },
+      },
+    ]);
+  });
+
   it("refuses a record whose own text names no file it could be filed in, and still reads the records beside it", () => {
     const paths = { ...DEBT_PATHS };
     assert(areRepoPaths(paths));

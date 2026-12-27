@@ -58,20 +58,20 @@ const JOINED_VALUE_MARKER = "=";
 
 const END_OF_OPTIONS = "--";
 
-const optionNamed = (request: {
+const mapNameToOption = (request: {
   readonly subcommand: Subcommand;
   readonly given: string;
 }): CommandOption | undefined =>
   COMMANDS[request.subcommand].options.find((option) => option.name === request.given);
 
-const unknownArgumentProblem = (request: {
+const createUnknownArgumentProblem = (request: {
   readonly subcommand: Subcommand;
   readonly given: string;
 }): ArgumentProblem => {
   if (!request.given.startsWith(FLAG_MARKER)) {
     return { kind: "argument-unexpected", ...request };
   }
-  const joined = optionNamed({
+  const joined = mapNameToOption({
     subcommand: request.subcommand,
     given: request.given.split(JOINED_VALUE_MARKER)[0] ?? request.given,
   });
@@ -89,7 +89,7 @@ type GivenOptions = {
 
 const NO_OPTIONS: GivenOptions = { values: new Map(), switches: new Set() };
 
-const readGivenOptions = (request: {
+const mapWordsToOptions = (request: {
   readonly subcommand: Subcommand;
   readonly remaining: readonly string[];
 }): readonly GivenOption[] => {
@@ -98,16 +98,16 @@ const readGivenOptions = (request: {
     return [];
   }
   if (name === END_OF_OPTIONS) {
-    return readGivenOptions({ ...request, remaining: rest });
+    return mapWordsToOptions({ ...request, remaining: rest });
   }
-  if (optionNamed({ subcommand: request.subcommand, given: name })?.takes === "nothing") {
-    return [{ name, given: undefined }, ...readGivenOptions({ ...request, remaining: rest })];
+  if (mapNameToOption({ subcommand: request.subcommand, given: name })?.takes === "nothing") {
+    return [{ name, given: undefined }, ...mapWordsToOptions({ ...request, remaining: rest })];
   }
   const [given, ...beyond] = rest;
-  return [{ name, given }, ...readGivenOptions({ ...request, remaining: beyond })];
+  return [{ name, given }, ...mapWordsToOptions({ ...request, remaining: beyond })];
 };
 
-const readSwitch = (request: {
+const mapSwitchToGivenOptions = (request: {
   readonly option: SwitchOption;
   readonly read: GivenOptions;
 }): Result<GivenOptions, CommandLineFailure> =>
@@ -121,7 +121,7 @@ const readSwitch = (request: {
         },
       };
 
-const readValue = (request: {
+const mapValueToGivenOptions = (request: {
   readonly option: ValueOption;
   readonly given: string | undefined;
   readonly read: GivenOptions;
@@ -140,7 +140,7 @@ const readValue = (request: {
   };
 };
 
-const readOptions = (request: {
+const mapOptionsToGivenOptions = (request: {
   readonly subcommand: Subcommand;
   readonly remaining: readonly GivenOption[];
   readonly read: GivenOptions;
@@ -149,32 +149,32 @@ const readOptions = (request: {
   if (first === undefined) {
     return { outcome: "ok", value: request.read };
   }
-  const option = optionNamed({ subcommand: request.subcommand, given: first.name });
+  const option = mapNameToOption({ subcommand: request.subcommand, given: first.name });
   if (option === undefined) {
     return createArgumentsInvalid({
-      problem: unknownArgumentProblem({ subcommand: request.subcommand, given: first.name }),
+      problem: createUnknownArgumentProblem({ subcommand: request.subcommand, given: first.name }),
     });
   }
   const read =
     option.takes === "nothing"
-      ? readSwitch({ option, read: request.read })
-      : readValue({ option, given: first.given, read: request.read });
+      ? mapSwitchToGivenOptions({ option, read: request.read })
+      : mapValueToGivenOptions({ option, given: first.given, read: request.read });
   return read.outcome === "failed"
     ? read
-    : readOptions({ ...request, remaining: rest, read: read.value });
+    : mapOptionsToGivenOptions({ ...request, remaining: rest, read: read.value });
 };
 
 const mapArgumentsToGivenOptions = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
 }): Result<GivenOptions, CommandLineFailure> =>
-  readOptions({
+  mapOptionsToGivenOptions({
     subcommand: request.subcommand,
-    remaining: readGivenOptions({ subcommand: request.subcommand, remaining: request.arguments }),
+    remaining: mapWordsToOptions({ subcommand: request.subcommand, remaining: request.arguments }),
     read: NO_OPTIONS,
   });
 
-const readGivenOptionValues = (request: {
+const mapArgumentsToOptionValues = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
 }): Result<OptionValues, CommandLineFailure> => {
@@ -182,22 +182,22 @@ const readGivenOptionValues = (request: {
   return given.outcome === "failed" ? given : { outcome: "ok", value: given.value.values };
 };
 
-const singleValue = (request: {
+const mapOptionToValue = (request: {
   readonly option: ValueOption;
   readonly values: OptionValues;
 }): string | undefined => request.values.get(request.option.name)?.[0];
 
-const readRepoValue = (request: {
+const mapOptionToRepoValue = (request: {
   readonly option: ValueOption;
   readonly values: OptionValues;
-}): string => singleValue(request) ?? CURRENT_FOLDER;
+}): string => mapOptionToValue(request) ?? CURRENT_FOLDER;
 
-const readRequiredValue = (request: {
+const mapOptionToRequiredValue = (request: {
   readonly subcommand: Subcommand;
   readonly option: ValueOption;
   readonly values: OptionValues;
 }): Result<string, CommandLineFailure> => {
-  const given = singleValue(request);
+  const given = mapOptionToValue(request);
   return given === undefined
     ? createArgumentsInvalid({
         problem: {
@@ -209,12 +209,12 @@ const readRequiredValue = (request: {
     : { outcome: "ok", value: given };
 };
 
-const readChosenValue = <Choice extends string>(request: {
+const mapOptionToChosenValue = <Choice extends string>(request: {
   readonly option: ValueOption;
   readonly choices: readonly Choice[];
   readonly values: OptionValues;
 }): Result<Choice | undefined, CommandLineFailure> => {
-  const given = singleValue(request);
+  const given = mapOptionToValue(request);
   const chosen = request.choices.find((choice) => choice === given);
   if (given !== undefined && chosen === undefined) {
     return createArgumentsInvalid({
@@ -227,8 +227,8 @@ const readChosenValue = <Choice extends string>(request: {
 const mapOptionValuesToBaseOptions = (request: {
   readonly values: OptionValues;
 }): Result<BaseOptions, CommandLineFailure> => {
-  const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
-  const target = singleValue({ option: TARGET_OPTION, values: request.values });
+  const baseRevision = mapOptionToValue({ option: BASE_REVISION_OPTION, values: request.values });
+  const target = mapOptionToValue({ option: TARGET_OPTION, values: request.values });
   return baseRevision !== undefined && target !== undefined
     ? createArgumentsInvalid({ problem: { kind: "target-with-base-revision" } })
     : { outcome: "ok", value: { baseRevision, target } };
@@ -251,7 +251,7 @@ const mapValuesToCheckChoices = <Output extends string>(request: {
   readonly reportOutputs: readonly Output[];
 }): Result<CheckChoices<Output>, CommandLineFailure> => {
   const { values } = request;
-  const reportOutput = readChosenValue({
+  const reportOutput = mapOptionToChosenValue({
     option: REPORT_OUTPUT_OPTION,
     choices: request.reportOutputs,
     values,
@@ -259,7 +259,7 @@ const mapValuesToCheckChoices = <Output extends string>(request: {
   if (reportOutput.outcome === "failed") {
     return reportOutput;
   }
-  const forfeiture = readChosenValue({
+  const forfeiture = mapOptionToChosenValue({
     option: FORFEITURE_OPTION,
     choices: FORFEITURE_ASSESSMENTS,
     values,
@@ -267,7 +267,7 @@ const mapValuesToCheckChoices = <Output extends string>(request: {
   if (forfeiture.outcome === "failed") {
     return forfeiture;
   }
-  const typedChecks = readChosenValue({
+  const typedChecks = mapOptionToChosenValue({
     option: TYPED_CHECKS_OPTION,
     choices: ASSESSING_RUNS,
     values,
@@ -288,7 +288,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   readonly values: OptionValues;
   readonly reportOutputs: readonly Output[];
 }): Result<ParsedCheckArguments<Output>, CommandLineFailure> => {
-  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
+  const repo = mapOptionToRepoValue({ values: request.values, option: REPO_OPTION });
   const choices = mapValuesToCheckChoices(request);
   if (choices.outcome === "failed") {
     return choices;
@@ -297,7 +297,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   if (base.outcome === "failed") {
     return base;
   }
-  const prePushRemote = singleValue({ option: PRE_PUSH_OPTION, values: request.values });
+  const prePushRemote = mapOptionToValue({ option: PRE_PUSH_OPTION, values: request.values });
   if (prePushRemote !== undefined) {
     return base.value.baseRevision === undefined
       ? {
@@ -319,7 +319,7 @@ export const parseCheckArguments = <Output extends string>(request: {
   readonly arguments: readonly string[];
   readonly reportOutputs: readonly Output[];
 }): Result<ParsedCheckArguments<Output>, CommandLineFailure> => {
-  const values = readGivenOptionValues({ subcommand: "check", arguments: request.arguments });
+  const values = mapArgumentsToOptionValues({ subcommand: "check", arguments: request.arguments });
   return values.outcome === "failed"
     ? values
     : mapWordsToCheckArguments({ values: values.value, reportOutputs: request.reportOutputs });
@@ -328,8 +328,8 @@ export const parseCheckArguments = <Output extends string>(request: {
 const mapWordsToPruneDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<PruneDebtArguments, CommandLineFailure> => {
-  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
-  const forfeiture = readChosenValue({
+  const repo = mapOptionToRepoValue({ values: request.values, option: REPO_OPTION });
+  const forfeiture = mapOptionToChosenValue({
     option: FORFEITURE_OPTION,
     choices: FORFEITURE_ASSESSMENTS,
     values: request.values,
@@ -346,7 +346,10 @@ const mapWordsToPruneDebtArguments = (request: {
 export const parsePruneDebtArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<PruneDebtArguments, CommandLineFailure> => {
-  const values = readGivenOptionValues({ subcommand: "prune-debt", arguments: request.arguments });
+  const values = mapArgumentsToOptionValues({
+    subcommand: "prune-debt",
+    arguments: request.arguments,
+  });
   return values.outcome === "failed"
     ? values
     : mapWordsToPruneDebtArguments({ values: values.value });
@@ -355,36 +358,42 @@ export const parsePruneDebtArguments = (request: {
 export const parseProjectArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<ProjectArguments, CommandLineFailure> => {
-  const values = readGivenOptionValues({ subcommand: "project", arguments: request.arguments });
+  const values = mapArgumentsToOptionValues({
+    subcommand: "project",
+    arguments: request.arguments,
+  });
   if (values.outcome === "failed") {
     return values;
   }
-  const repo = readRepoValue({ values: values.value, option: REPO_OPTION });
+  const repo = mapOptionToRepoValue({ values: values.value, option: REPO_OPTION });
   return { outcome: "ok", value: { repo } };
 };
 
 export const parseSplitRecordsArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<SplitRecordsArguments, CommandLineFailure> => {
-  const values = readGivenOptionValues({
+  const values = mapArgumentsToOptionValues({
     subcommand: "split-records",
     arguments: request.arguments,
   });
   if (values.outcome === "failed") {
     return values;
   }
-  const repo = readRepoValue({ values: values.value, option: VERSION_ONE_REPO_OPTION });
+  const repo = mapOptionToRepoValue({ values: values.value, option: VERSION_ONE_REPO_OPTION });
   return { outcome: "ok", value: { repo } };
 };
 
 export const parseUpgradeArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<UpgradeArguments, CommandLineFailure> => {
-  const values = readGivenOptionValues({ subcommand: "upgrade", arguments: request.arguments });
+  const values = mapArgumentsToOptionValues({
+    subcommand: "upgrade",
+    arguments: request.arguments,
+  });
   if (values.outcome === "failed") {
     return values;
   }
-  const repo = readRepoValue({ values: values.value, option: VERSION_ONE_REPO_OPTION });
+  const repo = mapOptionToRepoValue({ values: values.value, option: VERSION_ONE_REPO_OPTION });
   return { outcome: "ok", value: { repo } };
 };
 
@@ -398,7 +407,7 @@ export const parseAuthoriseArguments = (request: {
   if (given.outcome === "failed") {
     return given;
   }
-  const repo = readRepoValue({ values: given.value.values, option: REPO_OPTION });
+  const repo = mapOptionToRepoValue({ values: given.value.values, option: REPO_OPTION });
   return {
     outcome: "ok",
     value: {
@@ -417,8 +426,8 @@ export const parseExplainArguments = (request: {
     return given;
   }
   const { values, switches } = given.value;
-  const repo = readRepoValue({ values, option: REPO_OPTION });
-  const name = readRequiredValue({ subcommand: "explain", values, option: NAME_OPTION });
+  const repo = mapOptionToRepoValue({ values, option: REPO_OPTION });
+  const name = mapOptionToRequiredValue({ subcommand: "explain", values, option: NAME_OPTION });
   return name.outcome === "failed"
     ? name
     : {
@@ -433,7 +442,7 @@ export const parseExplainArguments = (request: {
 
 const GLOB_MARKER = "*";
 
-const readLeavePaths = (request: {
+const mapValuesToLeavePaths = (request: {
   readonly values: OptionValues;
 }): Result<readonly RepoPath[], CommandLineFailure> => {
   const given = request.values.get(LEAVE_OPTION.name) ?? [];
@@ -453,12 +462,12 @@ const readLeavePaths = (request: {
 const mapWordsToRecordDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<RecordDebtArguments, CommandLineFailure> => {
-  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
+  const repo = mapOptionToRepoValue({ values: request.values, option: REPO_OPTION });
   const base = mapOptionValuesToBaseOptions(request);
   if (base.outcome === "failed") {
     return base;
   }
-  const leave = readLeavePaths(request);
+  const leave = mapValuesToLeavePaths(request);
   return leave.outcome === "failed"
     ? leave
     : { outcome: "ok", value: { repo, ...base.value, leave: leave.value } };
@@ -467,23 +476,26 @@ const mapWordsToRecordDebtArguments = (request: {
 export const parseRecordDebtArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<RecordDebtArguments, CommandLineFailure> => {
-  const values = readGivenOptionValues({ subcommand: "record-debt", arguments: request.arguments });
+  const values = mapArgumentsToOptionValues({
+    subcommand: "record-debt",
+    arguments: request.arguments,
+  });
   return values.outcome === "failed"
     ? values
     : mapWordsToRecordDebtArguments({ values: values.value });
 };
 
-const asksForHelp = (request: {
+const mapArgumentsToHelpAsked = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
 }): "help" | "no-help" =>
-  readGivenOptions({ subcommand: request.subcommand, remaining: request.arguments }).some(
+  mapWordsToOptions({ subcommand: request.subcommand, remaining: request.arguments }).some(
     (option) => HELP_FLAGS.includes(option.name),
   )
     ? "help"
     : "no-help";
 
-const toolFlagOf = (request: {
+const mapWordToToolFlag = (request: {
   readonly given: string | undefined;
 }): "help" | "version" | undefined => {
   if (request.given !== undefined && HELP_FLAGS.includes(request.given)) {
@@ -515,7 +527,7 @@ export const parseInvocation = (request: {
   readonly arguments: readonly string[];
 }): Result<Invocation, CommandLineFailure> => {
   const [given, ...rest] = request.arguments;
-  const flag = toolFlagOf({ given });
+  const flag = mapWordToToolFlag({ given });
   if (flag !== undefined && given !== undefined) {
     return mapToolFlagToInvocation({ flag, given, rest });
   }
@@ -529,7 +541,7 @@ export const parseInvocation = (request: {
   return {
     outcome: "ok",
     value:
-      asksForHelp({ subcommand, arguments: rest }) === "help"
+      mapArgumentsToHelpAsked({ subcommand, arguments: rest }) === "help"
         ? { kind: "help", topic: subcommand }
         : { kind: "run", subcommand, arguments: rest },
   };

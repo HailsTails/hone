@@ -2,9 +2,13 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
+import type {
+  RecordsDocument,
+  RecordsReading,
+} from "../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditor } from "../ports/records/records-editor.ts";
@@ -75,38 +79,34 @@ const ENTRY = {
 
 describe("judging a stated location against the records held", () => {
   it("judges it new when the reading refuses nothing at its place, giving the documents to write", () => {
-    const file = createRepoPath(FILE);
-    assert(file.outcome === "ok");
-    const otherFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(otherFile.outcome === "ok");
-    const webhook = createRepoPath(WEBHOOK);
-    assert(webhook.outcome === "ok");
-    const heldDocument = createDocument({ file: file.value, records: ["held"] });
-    const otherDocument = createDocument({ file: otherFile.value, records: ["debt"] });
-    const addedDocument = createDocument({ file: file.value, records: ["held", "added"] });
+    const paths = {
+      file: FILE,
+      otherFile: "hone-records/debt/claimed-type.json",
+      webhook: WEBHOOK,
+    };
+    assert(areRepoPaths(paths));
+    const { file, otherFile, webhook } = paths;
+    const heldDocument = createDocument({ file, records: ["held"] });
+    const otherDocument = createDocument({ file: otherFile, records: ["debt"] });
+    const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
         .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
       placeOfAddition: vi
         .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: file.value, index: 1 }),
+        .mockReturnValue({ file, index: 1 }),
+    };
+    const reading: RecordsReading = {
+      records: [],
+      refused: [{ place: { file, index: 0 }, refusals: [{ kind: "carried-changed-since-base" }] }],
+      notes: [],
+      base: { measured: "no", base: { state: "not-given" } },
     };
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-        outcome: "ok",
-        value: {
-          records: [],
-          refused: [
-            {
-              place: { file: file.value, index: 0 },
-              refusals: [{ kind: "carried-changed-since-base" }],
-            },
-          ],
-          notes: [],
-          base: { measured: "no", base: { state: "not-given" } },
-        },
-      }),
+      recordsReadingOf: vi
+        .fn<RecordsReader["recordsReadingOf"]>()
+        .mockReturnValue({ outcome: "ok", value: reading }),
     };
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
@@ -115,14 +115,19 @@ describe("judging a stated location against the records held", () => {
       recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
-      request: createRequest(webhook.value),
+      request: createRequest(webhook),
       documents: [heldDocument, otherDocument],
       content: CONTENT,
     });
 
     expect(judgement).toEqual({
       outcome: "ok",
-      value: { judged: "new", written: [addedDocument] },
+      value: {
+        judged: "new",
+        written: [addedDocument],
+        reading,
+        addition: { file, entry: ENTRY },
+      },
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
       documents: [otherDocument, addedDocument],
@@ -132,26 +137,25 @@ describe("judging a stated location against the records held", () => {
   });
 
   it("judges it held when the reading refuses it only as a duplicate, naming the held place", () => {
-    const file = createRepoPath(FILE);
-    assert(file.outcome === "ok");
-    const webhook = createRepoPath(WEBHOOK);
-    assert(webhook.outcome === "ok");
-    const heldDocument = createDocument({ file: file.value, records: ["held"] });
-    const addedDocument = createDocument({ file: file.value, records: ["held", "added"] });
+    const paths = { file: FILE, webhook: WEBHOOK };
+    assert(areRepoPaths(paths));
+    const { file, webhook } = paths;
+    const heldDocument = createDocument({ file, records: ["held"] });
+    const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
         .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
       placeOfAddition: vi
         .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: file.value, index: 1 }),
+        .mockReturnValue({ file, index: 1 }),
     };
     const reading = {
       records: [],
       refused: [
         {
-          place: { file: file.value, index: 1 },
-          refusals: [{ kind: "duplicate" as const, of: { file: file.value, index: 0 } }],
+          place: { file, index: 1 },
+          refusals: [{ kind: "duplicate" as const, of: { file, index: 0 } }],
         },
       ],
       notes: [],
@@ -169,7 +173,7 @@ describe("judging a stated location against the records held", () => {
       recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
-      request: createRequest(webhook.value),
+      request: createRequest(webhook),
       documents: [heldDocument],
       content: CONTENT,
     });
@@ -178,27 +182,26 @@ describe("judging a stated location against the records held", () => {
       outcome: "ok",
       value: {
         judged: "held",
-        place: { file: file.value, index: 0 },
+        place: { file, index: 0 },
         reading,
-        addition: { file: file.value, entry: ENTRY },
+        addition: { file, entry: ENTRY },
       },
     });
   });
 
   it("judges it refused with every refusal at its place, a duplicate among them included", () => {
-    const file = createRepoPath(FILE);
-    assert(file.outcome === "ok");
-    const webhook = createRepoPath(WEBHOOK);
-    assert(webhook.outcome === "ok");
-    const heldDocument = createDocument({ file: file.value, records: ["held"] });
-    const addedDocument = createDocument({ file: file.value, records: ["held", "added"] });
+    const paths = { file: FILE, webhook: WEBHOOK };
+    assert(areRepoPaths(paths));
+    const { file, webhook } = paths;
+    const heldDocument = createDocument({ file, records: ["held"] });
+    const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
         .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
       placeOfAddition: vi
         .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: file.value, index: 1 }),
+        .mockReturnValue({ file, index: 1 }),
     };
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
@@ -207,9 +210,9 @@ describe("judging a stated location against the records held", () => {
           records: [],
           refused: [
             {
-              place: { file: file.value, index: 1 },
+              place: { file, index: 1 },
               refusals: [
-                { kind: "duplicate", of: { file: file.value, index: 0 } },
+                { kind: "duplicate", of: { file, index: 0 } },
                 { kind: "unknown-symptom", symptom: "claimed-type" },
               ],
             },
@@ -226,7 +229,7 @@ describe("judging a stated location against the records held", () => {
       recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
-      request: createRequest(webhook.value),
+      request: createRequest(webhook),
       documents: [heldDocument],
       content: CONTENT,
     });
@@ -236,7 +239,7 @@ describe("judging a stated location against the records held", () => {
       value: {
         judged: "refused",
         refusals: [
-          { kind: "duplicate", of: { file: file.value, index: 0 } },
+          { kind: "duplicate", of: { file, index: 0 } },
           { kind: "unknown-symptom", symptom: "claimed-type" },
         ],
       },
@@ -244,19 +247,18 @@ describe("judging a stated location against the records held", () => {
   });
 
   it("files the addition under the records folder it is given", () => {
-    const file = createRepoPath(FILE);
-    assert(file.outcome === "ok");
-    const webhook = createRepoPath(WEBHOOK);
-    assert(webhook.outcome === "ok");
-    const heldDocument = createDocument({ file: file.value, records: ["held"] });
-    const addedDocument = createDocument({ file: file.value, records: ["held", "added"] });
+    const paths = { file: FILE, webhook: WEBHOOK };
+    assert(areRepoPaths(paths));
+    const { file, webhook } = paths;
+    const heldDocument = createDocument({ file, records: ["held"] });
+    const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
         .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
       placeOfAddition: vi
         .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: file.value, index: 1 }),
+        .mockReturnValue({ file, index: 1 }),
     };
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
@@ -276,7 +278,7 @@ describe("judging a stated location against the records held", () => {
       recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
-      request: createRequest(webhook.value),
+      request: createRequest(webhook),
       documents: [heldDocument],
       content: CONTENT,
     });

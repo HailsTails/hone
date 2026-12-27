@@ -1,5 +1,6 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
+import type { Why, WhyChain } from "../why-chain.ts";
 import type { RecordPlace, RecordsDocument, WrittenCount } from "./hone-record.ts";
 import { RECORDS_VERSION } from "./records-layout.ts";
 
@@ -8,7 +9,15 @@ export type RecordAddition = { readonly file: RepoPath; readonly entry: Readonly
 export type RecordRepointing = { readonly place: RecordPlace; readonly file: RepoPath };
 
 export type RecordRecount = WrittenCount & { readonly place: RecordPlace };
-export type RecordReplacement = { readonly place: RecordPlace; readonly entry: ReadonlyJsonValue };
+
+export type WrittenEvidence = Pick<WhyChain, "rootEvidence"> & {
+  readonly whys: readonly Pick<Why, "evidence">[];
+};
+
+export type EvidenceReplacement = {
+  readonly place: RecordPlace;
+  readonly evidence: WrittenEvidence;
+};
 
 export type RecordsEdit = {
   readonly write: readonly RecordsDocument[];

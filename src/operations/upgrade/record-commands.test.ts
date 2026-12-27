@@ -129,9 +129,9 @@ const UNEDITED_SETTINGS = {
 const UNUSED_RECORDS_EDITOR: RecordsEditor = {
   documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
   placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-  documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+  mapRepointingsToDocuments: vi.fn<RecordsEditor["mapRepointingsToDocuments"]>(),
   mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-  replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+  replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
   documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
 };
 
@@ -566,10 +566,10 @@ describe("createRecordCommands", () => {
       recordsEditor: {
         documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
         placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        mapRepointingsToDocuments: vi.fn<RecordsEditor["mapRepointingsToDocuments"]>(),
         mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+        replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
       },
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
@@ -864,7 +864,7 @@ describe("createRecordCommands", () => {
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
         .mockReturnValue({ outcome: "ok", value: [] }),
-      documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+      mapRepointingsToDocuments: () => ({ outcome: "ok", value: [] }),
       mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
     };
     const commands = createRecordCommands({

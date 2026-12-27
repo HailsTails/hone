@@ -66,6 +66,17 @@ export const statedAuthorisedLocationWireSchema = z.strictObject({
   whyChain: whyChainDraftSchema.strict(),
 });
 
+const locationFields = statedAuthorisedLocationWireSchema.shape;
+
+export const statedIdentitySchema = z.object({
+  answers: locationFields.answers.optional().catch(undefined),
+  file: locationFields.file.optional().catch(undefined),
+  outsideParty: outsidePartySchema.optional().catch(undefined),
+  targetType: locationFields.targetType.catch(undefined),
+  flaggedNames: locationFields.flaggedNames.catch(undefined),
+  pattern: locationFields.pattern.catch(undefined),
+});
+
 export const carriedAuthorisedLocationWireSchema = z.strictObject({
   answers: recordedReachSchema,
   file: repoPathSchema,

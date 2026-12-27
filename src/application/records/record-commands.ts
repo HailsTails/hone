@@ -60,7 +60,7 @@ export type RecordDebtPorts = {
   readonly recordsEditor: Pick<
     RecordsEditor,
     | "documentsWithAdded"
-    | "documentsWithRepointed"
+    | "mapRepointingsToDocuments"
     | "mapRecountsToDocuments"
     | "documentsWithRemoved"
   >;
@@ -220,12 +220,12 @@ const mapDocumentsToEdit = (request: {
 
 const createRepointStep =
   (request: {
-    readonly editor: Pick<RecordsEditor, "documentsWithRepointed">;
+    readonly editor: Pick<RecordsEditor, "mapRepointingsToDocuments">;
     readonly repointings: readonly RecordRepointing[];
   }): RecordsEditStep =>
   ({ documents }) =>
     mapDocumentsToEdit({
-      edited: request.editor.documentsWithRepointed({
+      edited: request.editor.mapRepointingsToDocuments({
         documents,
         repointings: request.repointings,
       }),

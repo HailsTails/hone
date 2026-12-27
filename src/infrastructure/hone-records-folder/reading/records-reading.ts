@@ -28,6 +28,7 @@ import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/jso
 import { type CarriedBase, createCarriedBase } from "./carried-standing.ts";
 import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
 import { readEntries } from "./records-entries.ts";
+import { readStatedIdentity } from "./stated-identity.ts";
 
 type PlacedEntry = {
   readonly place: RecordPlace;
@@ -125,6 +126,9 @@ const createJudgedEntry = (request: {
           place,
           refusals: record.error,
           ...createWrittenRecord(request),
+          ...(filedUnder.kind === "authorised-locations"
+            ? { stated: readStatedIdentity({ entry }) }
+            : {}),
         },
       }
     : { placed: "record", record: { place, record: record.value } };

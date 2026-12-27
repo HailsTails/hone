@@ -2,6 +2,7 @@ import type {
   FlaggedNames,
   RecordPlace,
   RecordRefusal,
+  RefusedRecord,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsEdit } from "../../domain/records/hone-records/records-edit.ts";
 import type { Why } from "../../domain/records/why-chain.ts";
@@ -36,6 +37,8 @@ export type EvidenceRepointing =
   | { readonly judged: "repointed"; readonly edit: RecordsEdit; readonly place: RecordPlace }
   | { readonly judged: "already-held"; readonly heldIn: RepoPath }
   | { readonly judged: "not-held" }
+  | { readonly judged: "held-refused"; readonly refused: readonly RefusedRecord[] }
+  | { readonly judged: "held-carried"; readonly place: RecordPlace }
   | { readonly judged: "not-repointable"; readonly differing: readonly FieldPath[] }
   | { readonly judged: "refused"; readonly refusals: readonly RecordRefusal[] };
 

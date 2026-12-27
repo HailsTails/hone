@@ -13,6 +13,7 @@ import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts
 import type { WhyChainFault } from "../why-chain-fault.ts";
 import type { WhyChain } from "../why-chain.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
+import type { RecordedReach } from "./recorded-reach.ts";
 import type { Unjudged } from "./unjudged.ts";
 
 export type RecordFault = FieldRefused | WhyChainFault;
@@ -65,14 +66,17 @@ export type AuthorisedLocationLack = AuthorisedLocationLacks[number];
 
 export const AUTHORISED_LOCATION_LACKS: AuthorisedLocationLacks = ["case", "owes", "whyChain"];
 
-export type CatalogueNote =
-  | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }
+export type OwingNote =
   | { readonly kind: "unknown-case"; readonly case: string; readonly owes: string }
   | { readonly kind: "owes-not-owed"; readonly case: OwnedName; readonly owes: string };
 
+export type CatalogueNote =
+  | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }
+  | OwingNote;
+
 export type Owing =
   | { readonly matches: "the-catalogue"; readonly case: OwnedName; readonly owes: PointAddress }
-  | { readonly matches: "not-the-catalogue"; readonly note: CatalogueNote };
+  | { readonly matches: "not-the-catalogue"; readonly note: OwingNote };
 
 export type StatedOutsideParty = Exclude<OutsideParty, { readonly kind: "scheme" }>;
 
@@ -90,12 +94,14 @@ export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Parti
   Pick<BoundValues<Party>, Specific>
 >;
 
+export type StatedHolding = Stated & {
+  readonly binding: AuthorisedBinding<StatedOutsideParty>;
+  readonly owing: Owing;
+  readonly whyChain: WhyChain;
+};
+
 export type AuthorisedHolding =
-  | (Stated & {
-      readonly binding: AuthorisedBinding<StatedOutsideParty>;
-      readonly owing: Owing;
-      readonly whyChain: WhyChain;
-    })
+  | StatedHolding
   | (Carried<AuthorisedLocationLack> & { readonly binding: AuthorisedBinding });
 
 export type AuthorisedLocation = {
@@ -154,10 +160,20 @@ export type RecordRefusal =
   | { readonly kind: "held-at-moved-path"; readonly movedTo: RepoPath }
   | { readonly kind: "duplicate"; readonly of: RecordPlace };
 
+export type StatedIdentity = {
+  readonly answers?: RecordedReach | undefined;
+  readonly file?: RepoPath | undefined;
+  readonly outsideParty?: string | undefined;
+  readonly targetType?: string | undefined;
+  readonly flaggedNames?: readonly string[] | undefined;
+  readonly pattern?: string | undefined;
+};
+
 export type RefusedRecord = {
   readonly place: RecordPlace;
   readonly refusals: readonly RecordRefusal[];
   readonly written?: HoneRecord;
+  readonly stated?: StatedIdentity;
 };
 
 export type RecordsDocument = { readonly file: RepoPath; readonly document: unknown };

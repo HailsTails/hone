@@ -31,6 +31,15 @@ const isSameOutsideParty = (request: {
   }
 };
 
+export const mapFlaggedNamesToSameness = (request: {
+  readonly left: readonly string[];
+  readonly right: readonly string[];
+}): Sameness =>
+  request.left.every((name) => request.right.includes(name)) &&
+  request.right.every((name) => request.left.includes(name))
+    ? "same"
+    : "different";
+
 type SpecificSameness = {
   readonly [Bound in Specific]: (request: {
     readonly left: BoundValues<OutsideParty>[Bound];
@@ -41,10 +50,7 @@ type SpecificSameness = {
 const SPECIFIC_SAMENESS: SpecificSameness = {
   "outside-party": isSameOutsideParty,
   "target-type": ({ left, right }) => (left === right ? "same" : "different"),
-  "flagged-name": ({ left, right }) =>
-    left.every((name) => right.includes(name)) && right.every((name) => left.includes(name))
-      ? "same"
-      : "different",
+  "flagged-name": mapFlaggedNamesToSameness,
   pattern: ({ left, right }) => (left === right ? "same" : "different"),
   "referenced-from": ({ left, right }) => (left === right ? "same" : "different"),
 };
