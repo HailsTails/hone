@@ -257,7 +257,10 @@ describe("runVersionTwoUpgrade", () => {
 
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/first.json", detail: "EACCES" },
+      error: {
+        context: "files",
+        failure: { kind: "file-unreadable", path: "/repo/first.json", detail: "EACCES" },
+      },
     });
   });
 
@@ -294,7 +297,10 @@ describe("runVersionTwoUpgrade", () => {
     expect(moveRuleSetItems).not.toHaveBeenCalled();
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/second.json", detail: "EACCES" },
+      error: {
+        context: "files",
+        failure: { kind: "file-unreadable", path: "/repo/second.json", detail: "EACCES" },
+      },
     });
   });
 
@@ -348,7 +354,10 @@ describe("runVersionTwoUpgrade", () => {
     expect(moveRuleSetItems).not.toHaveBeenCalled();
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/refused.json", detail: "EROFS" },
+      error: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "/repo/refused.json", detail: "EROFS" },
+      },
     });
   });
 
@@ -393,17 +402,20 @@ describe("runVersionTwoUpgrade", () => {
     expect(upgraded).toEqual({
       outcome: "failed",
       error: {
-        kind: "file-malformed",
-        path: "/repo/team.json",
-        detail: {
-          kind: "settings-file",
-          faults: [
-            {
-              kind: "field-refused",
-              path: ["layers"],
-              refusal: { kind: "wrong-type", type: "array" },
-            },
-          ],
+        context: "files",
+        failure: {
+          kind: "file-malformed",
+          path: "/repo/team.json",
+          detail: {
+            kind: "settings-file",
+            faults: [
+              {
+                kind: "field-refused",
+                path: ["layers"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
         },
       },
     });
@@ -454,7 +466,10 @@ describe("runVersionTwoUpgrade", () => {
 
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/rules/cases/a.json", detail: "ENOSPC" },
+      error: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "/repo/rules/cases/a.json", detail: "ENOSPC" },
+      },
     });
   });
   it.each([
@@ -470,31 +485,44 @@ describe("runVersionTwoUpgrade", () => {
         ],
       },
       stop: {
-        kind: "file-malformed",
-        path: "/repo/second.json",
-        detail: {
-          kind: "settings-file",
-          faults: [
-            {
-              kind: "field-refused",
-              path: ["checks"],
-              refusal: { kind: "wrong-type", type: "object" },
-            },
-          ],
+        context: "files",
+        failure: {
+          kind: "file-malformed",
+          path: "/repo/second.json",
+          detail: {
+            kind: "settings-file",
+            faults: [
+              {
+                kind: "field-refused",
+                path: ["checks"],
+                refusal: { kind: "wrong-type", type: "object" },
+              },
+            ],
+          },
         },
       },
     },
     {
       fault: { kind: "reserved-rule-set-name", name: "hone" },
-      stop: { kind: "reserved-rule-set-name", name: "hone" },
+      stop: { context: "settings", failure: { kind: "reserved-rule-set-name", name: "hone" } },
     },
     {
       fault: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
-      stop: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      stop: {
+        context: "settings",
+        failure: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      },
     },
     {
       fault: { kind: "layers-object-form" },
-      stop: { kind: "upgrade-needed", path: "/repo/second.json", outdated: "layers-object-form" },
+      stop: {
+        context: "settings",
+        failure: {
+          kind: "upgrade-needed",
+          path: "/repo/second.json",
+          outdated: "layers-object-form",
+        },
+      },
     },
   ] as const)("stops on a settings file refused as $fault.kind", ({ fault, stop }) => {
     const repoRoot = createAbsoluteRoot("/repo");
