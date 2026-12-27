@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { createClauseIndex } from "../../rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
@@ -362,14 +363,17 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
 
 describe("mapStandingsToHeldDocuments", () => {
   it("files the records of each held entry, with or without parties, under their file in the order held, leaving out what is not held at base", () => {
-    const bFile = createRepoPath("src/b.ts");
-    assert(bFile.outcome === "ok");
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
-    const rebindingFile = createRepoPath("hone-records/authorised-locations/rebinding.json");
-    assert(rebindingFile.outcome === "ok");
-    const loopKeywordFile = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
-    assert(loopKeywordFile.outcome === "ok");
+    const paths = {
+      aFile: "src/a.ts",
+      bFile: "src/b.ts",
+      rebindingFile: "hone-records/authorised-locations/rebinding.json",
+      loopKeywordFile: "hone-records/authorised-locations/loop-keyword.json",
+    };
+    assert(areRepoPaths(paths));
+    const { aFile, bFile, rebindingFile, loopKeywordFile } = paths;
+    const loops = { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts" };
+    const later = { kind: "authorised-location", clause: "CD-15#loops", file: "src/b.ts" };
+    const rebinding = { kind: "authorised-location", clause: "CD-27#test-body-logic" };
 
     const documents = mapStandingsToHeldDocuments({
       standings: [
@@ -377,14 +381,23 @@ describe("mapStandingsToHeldDocuments", () => {
           standing: "held-at-base",
           documents: [
             {
-              file: rebindingFile.value,
+              file: rebindingFile,
               version: 2,
-              records: [{ kind: "stated-debt", answers: "rebinding#test-body", file: aFile.value }],
+              records: [
+                {
+                  kind: "carried",
+                  answers: "rebinding#test-body",
+                  file: aFile,
+                  carried: rebinding,
+                },
+              ],
             },
             {
-              file: loopKeywordFile.value,
+              file: loopKeywordFile,
               version: 2,
-              records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: aFile.value }],
+              records: [
+                { kind: "carried", answers: "loop-keyword#loops", file: aFile, carried: loops },
+              ],
             },
           ],
         },
@@ -396,9 +409,11 @@ describe("mapStandingsToHeldDocuments", () => {
           standing: "held-without-parties-at-base",
           documents: [
             {
-              file: loopKeywordFile.value,
+              file: loopKeywordFile,
               version: 2,
-              records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: bFile.value }],
+              records: [
+                { kind: "carried", answers: "loop-keyword#loops", file: bFile, carried: later },
+              ],
             },
           ],
         },
@@ -410,14 +425,16 @@ describe("mapStandingsToHeldDocuments", () => {
         file: "hone-records/authorised-locations/loop-keyword.json",
         version: 2,
         records: [
-          { kind: "stated-debt", answers: "loop-keyword#loops", file: "src/a.ts" },
-          { kind: "stated-debt", answers: "loop-keyword#loops", file: "src/b.ts" },
+          { kind: "carried", answers: "loop-keyword#loops", file: "src/a.ts", carried: loops },
+          { kind: "carried", answers: "loop-keyword#loops", file: "src/b.ts", carried: later },
         ],
       },
       {
         file: "hone-records/authorised-locations/rebinding.json",
         version: 2,
-        records: [{ kind: "stated-debt", answers: "rebinding#test-body", file: "src/a.ts" }],
+        records: [
+          { kind: "carried", answers: "rebinding#test-body", file: "src/a.ts", carried: rebinding },
+        ],
       },
     ]);
   });
