@@ -2240,7 +2240,7 @@ describe("createNamedRunReport, the selection and the settings", () => {
       "settings-notes": [
         {
           kind: "form-without-a-fix",
-          check: "claimed-type#cast-expressions",
+          check: "acme/claimed-type#cast-expressions",
           form: "a-cast-through-unknown",
         },
       ],

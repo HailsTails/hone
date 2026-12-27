@@ -1,5 +1,6 @@
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import { mapCheckToAddressText } from "../../domain/language-layer/check-address-text.ts";
+import { qualifiedAddressOf } from "../../domain/language-layer/check-address.ts";
 import type {
   CheckEngines,
   HeldCheck,
@@ -148,7 +149,16 @@ const mapCatalogueToFormNotes = (
   catalogue.checks.flatMap((check) =>
     check.forms.flatMap((form): readonly SettingsNote[] =>
       "missing" in form
-        ? [{ kind: "form-without-a-fix", check: mapCheckToAddressText({ check }), form: form.name }]
+        ? [
+            {
+              kind: "form-without-a-fix",
+              check: qualifiedAddressOf({
+                ruleSet: check.symptom.ruleSet,
+                address: mapCheckToAddressText({ check }),
+              }),
+              form: form.name,
+            },
+          ]
         : [],
     ),
   );
