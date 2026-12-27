@@ -22,9 +22,168 @@ const binding: CheckBinding = {
   settingValues: {},
 };
 
-it("reports JSON and an outside library's parse or stringify, and leaves a parse of our own", () => {
-  const source =
-    'import * as YAML from "yaml";\nimport type { parse as p } from "zod";\nimport { stringify as write } from "toml";\nimport { parse } from "./own.ts";\nJSON.parse(a);\nYAML.parse(b);\nwrite(c);\nparse(d);\nYAML.load(e);\n';
+it.each([
+  {
+    found: "JSON's parse and stringify",
+    source: "JSON.parse(a);\nJSON.stringify(b);\n",
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 0,
+          evidence: { snippet: "text parsed or built outside its adapter: JSON.parse" },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 15,
+          evidence: { snippet: "text parsed or built outside its adapter: JSON.stringify" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "JSON reached by a string member, a passed reference and globalThis",
+    source: 'JSON["parse"](a);\nitems.map(JSON.stringify);\nglobalThis.JSON.parse(c);\n',
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 0,
+          evidence: { snippet: 'text parsed or built outside its adapter: JSON["parse"]' },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 28,
+          evidence: { snippet: "text parsed or built outside its adapter: JSON.stringify" },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 45,
+          evidence: { snippet: "text parsed or built outside its adapter: globalThis.JSON.parse" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "parse and stringify taken out of JSON",
+    source: "const { parse, stringify: write } = JSON;\n",
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 8,
+          evidence: { snippet: "text parsed or built outside its adapter: parse" },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 15,
+          evidence: { snippet: "text parsed or built outside its adapter: stringify: write" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "Node's path module",
+    source: 'import path from "node:path";\npath.parse(p);\n',
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 30,
+          evidence: { snippet: "text parsed or built outside its adapter: path.parse" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "a default, namespace, default-as and require import",
+    source:
+      'import Y from "yaml";\nimport * as T from "toml";\nimport { default as J } from "json5";\nimport R = require("ini");\nY.parse(a);\nT.stringify(b);\nJ.parse(c);\nR.parse(d);\n',
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 114,
+          evidence: { snippet: "text parsed or built outside its adapter: Y.parse" },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 126,
+          evidence: { snippet: "text parsed or built outside its adapter: T.stringify" },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 142,
+          evidence: { snippet: "text parsed or built outside its adapter: J.parse" },
+        },
+      ],
+      [
+        {
+          bindings: [binding],
+          position: 154,
+          evidence: { snippet: "text parsed or built outside its adapter: R.parse" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "a named verb called above its import, beside another named import",
+    source:
+      'write(a);\nimport { stringify as write, parseDocument } from "yaml";\nparseDocument(b);\n',
+    side: "outside",
+    expected: [
+      [
+        {
+          bindings: [binding],
+          position: 0,
+          evidence: { snippet: "text parsed or built outside its adapter: write" },
+        },
+      ],
+    ],
+  },
+  {
+    found: "a parameter that shadows an outside import",
+    source: 'import path from "node:path";\nexport const f = (path: Paths) => path.parse("a");\n',
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "a receiver of our own that is not JSON",
+    source: "items.parse(a);\nvalue.stringify(b);\n",
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "an inline type import",
+    source: 'import { type parse } from "yaml";\nparse(a);\n',
+    side: "outside",
+    expected: [],
+  },
+  {
+    found: "our own module's JSON and parse",
+    source:
+      'import { JSON } from "./own-json.ts";\nimport { parse } from "./own.ts";\nJSON.parse(a);\nparse(b);\n',
+    side: "ours",
+    expected: [],
+  },
+] as const)("reports $expected.length uses for $found", ({ source, side, expected }) => {
   const sourceFile = syntaxApi.createSourceFile(
     "src/domain/order.ts",
     source,
@@ -32,11 +191,6 @@ it("reports JSON and an outside library's parse or stringify, and leaves a parse
     true,
   );
   const report = vi.fn<ReportConfinedUse>();
-  const mapSpecifierToSide = vi
-    .fn<(specifier: string) => ImportSide>()
-    .mockReturnValueOnce("outside")
-    .mockReturnValueOnce("outside")
-    .mockReturnValueOnce("ours");
   const { readNode } = createTextReader({
     parties: [{ binding, packageNames: [], reading: "every-form" }],
     role: "domain",
@@ -44,7 +198,7 @@ it("reports JSON and an outside library's parse or stringify, and leaves a parse
     syntaxApi,
     sourceFile,
     report,
-    mapSpecifierToSide,
+    mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>().mockReturnValue(side),
   });
   const read = (node: SyntaxNode): void => {
     readNode(node);
@@ -53,29 +207,7 @@ it("reports JSON and an outside library's parse or stringify, and leaves a parse
 
   read(sourceFile);
 
-  expect(report.mock.calls).toEqual([
-    [
-      {
-        bindings: [binding],
-        position: 146,
-        evidence: { snippet: "text parsed or built outside its adapter: JSON.parse" },
-      },
-    ],
-    [
-      {
-        bindings: [binding],
-        position: 161,
-        evidence: { snippet: "text parsed or built outside its adapter: YAML.parse" },
-      },
-    ],
-    [
-      {
-        bindings: [binding],
-        position: 176,
-        evidence: { snippet: "text parsed or built outside its adapter: write" },
-      },
-    ],
-  ]);
+  expect(report.mock.calls).toEqual(expected);
 });
 
 it.each([

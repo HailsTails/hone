@@ -964,3 +964,49 @@ it("hands the text check its own binding and judges a parse of our own by the re
     },
   ]);
 });
+
+it.each([
+  { place: "an adapter", file: "src/order.ts", role: "adapters" },
+  { place: "a domain test", file: "src/order.test.ts", role: "domain" },
+] as const)("hands the text check the layer and test reading of $place", ({ file, role }) => {
+  const edition = createEdition("4");
+  assert(edition.outcome === "ok");
+  const text = {
+    ...BINDING_WITH_NO_SETTINGS,
+    address: "text-past-its-reader#parse-or-stringify",
+    edition: edition.value,
+  } satisfies CheckBinding;
+  const path = repoPathSchema.parse(file);
+  const prepared = check.createPreparedCheck({
+    bindings: [text],
+    repository: {
+      files: [path],
+      readPresence: () => "present",
+      disk: EMPTY_DISK,
+      testFiles: DEFAULT_TEST_FILES,
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    },
+    layers: [{ name: role, role, folders: [repoPathSchema.parse("src")], reaches: [] }],
+    syntaxApi: SYNTAX_API,
+  });
+  assert(prepared.outcome === "ok");
+  const selected = prepared.value.createFileCheck({
+    file: path,
+    readText: createUnreadableText(path),
+  });
+  assert(selected.outcome === "ok");
+  assert(selected.value.kind === "syntax");
+  const sourceFile = parseSource("JSON.parse(a);\n");
+  const observers = selected.value.createObservers({ sourceFile, createAnchor: createAnchorAt() });
+  const { readNode } = observers;
+  assert.isDefined(readNode);
+  const read = (node: SyntaxNode): void => {
+    readNode({ node });
+    node.forEachChild(read);
+  };
+
+  read(sourceFile);
+  const hits = observers.readHits();
+
+  expect(hits).toEqual([]);
+});

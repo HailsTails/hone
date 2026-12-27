@@ -1,11 +1,14 @@
 # parse-or-stringify
 
-`JSON.parse`, `JSON.stringify`, or a `parse` or `stringify` call on an outside text library, in a production file outside a layer with the adapters or root role.
+`JSON.parse`, `JSON.stringify`, or a `parse` or `stringify` of an outside text library, in a production file outside a layer with the adapters or root role.
 
 ## Flags
 
-- Every call, whatever the text is for. A message built with `JSON.stringify` is a finding too.
-- An outside text library is any import that does not resolve to a repository file, as edition 4 of `outside-import-past-a-boundary#import-or-require` reads it. Its `parse` or `stringify` is seen through a default or namespace import, or a named import of either name. No library list is kept.
+- Every use, whatever the text is for. A message built with `JSON.stringify` is a finding too.
+- A use is a call, a reference passed on, such as `items.map(JSON.parse)`, or the verb taken out by destructuring, such as `const { parse } = JSON`. `JSON["parse"]` and `globalThis.JSON` count.
+- An outside text library is any import that does not resolve to a repository file, as edition 4 of `outside-import-past-a-boundary#import-or-require` reads it. Its `parse` or `stringify` is seen through a default, namespace, `default as` or `import x = require(...)` import, or a named import of either verb. No library list is kept.
+- Node's built-in modules count too: `path.parse` in a domain file is a finding, beside the import finding, because the fix for each is different.
+- Names resolve to their declarations, so our own `JSON` or a parameter that shadows an import is not found.
 - Test files are left to [test-body](test-body.md).
 - Selecting the check without `layers` is refused.
 
@@ -15,7 +18,7 @@ A wrapper that only parses, such as one module holding `JSON.parse` for the whol
 
 ## Margin
 
-- Not seen: `JSON` reached through `globalThis`, a library loaded with `require`, and a library's other verbs, such as `load` and `dump`.
+- Not seen: a library loaded with `const x = require(...)`, a computed member such as `JSON[verb]`, a library's other verbs, such as `load`, `dump` or `parseDocument`, and an outside `parse` that one of our own modules re-exports.
 
 ## Example
 
