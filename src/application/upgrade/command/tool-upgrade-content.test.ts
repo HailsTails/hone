@@ -40,7 +40,15 @@ const CATALOGUE: SymptomCatalogue = {
     },
   ],
   recipes: [],
-  recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+  recordKinds: [
+    { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
+    {
+      name: "authorised-location",
+      title: "Authorised location",
+      phrase: "authorised location",
+      todaysFormat: "none-yet",
+    },
+  ],
   symptoms: [],
   reviewOnlyChecks: [],
   namedBans: [],
@@ -91,7 +99,15 @@ describe("readToolUpgradeContent", () => {
 
     assert(content.outcome === "ok");
     expect([content.value.toolRecordKinds, content.value.toolChecks]).toEqual([
-      [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+      [
+        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
+        {
+          name: "authorised-location",
+          title: "Authorised location",
+          phrase: "authorised location",
+          todaysFormat: "none-yet",
+        },
+      ],
       ["direct-console#console-calls"],
     ]);
   });
@@ -163,9 +179,7 @@ describe("readToolUpgradeContent", () => {
       ruleSetRoot: install.value,
       ruleSet: { name: acme.value },
       installRoot: install.value,
-      inheritedRecordKinds: [
-        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
-      ],
+      inheritedRecordKinds: CATALOGUE.recordKinds,
     });
   });
 
@@ -216,7 +230,7 @@ describe("readToolUpgradeContent", () => {
     expect(versionOne.outcome).toBe("ok");
     expect(readTeamCatalogues).toHaveBeenCalledExactlyOnceWith({
       selection: SELECTION,
-      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+      toolRecordKinds: CATALOGUE.recordKinds,
     });
   });
 
