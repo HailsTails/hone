@@ -1,5 +1,6 @@
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { createModuleOriginReader, type ReadModuleOrigin } from "../../runner/own-modules.ts";
+import { mapMemberToConfinement } from "../../runner/pieces/confinement.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
@@ -244,9 +245,9 @@ const MUTATING_METHODS: readonly string[] = [
   "unshift",
 ];
 
+const JSON_METHODS = { receiver: "JSON", members: ["stringify", "parse"] };
+
 const NAMESPACE_CALLS: ReadonlyMap<string, TestBodyForm> = new Map([
-  ["JSON.stringify", JSON_CALL],
-  ["JSON.parse", JSON_CALL],
   ["Object.assign", OBJECT_ASSIGN],
   ["Object.fromEntries", OBJECT_FROM_ENTRIES],
   ["Array.from", ARRAY_FROM],
@@ -309,6 +310,14 @@ const namespaceForm = (
 ): TestBodyForm | undefined => {
   if (!request.syntaxApi.isIdentifier(request.node)) return undefined;
   if (request.node.text === "Math") return MATH_CALL;
+  if (
+    mapMemberToConfinement({
+      receiver: request.node.text,
+      name: request.name,
+      party: JSON_METHODS,
+    }) === "confined"
+  )
+    return JSON_CALL;
   return NAMESPACE_CALLS.get(`${request.node.text}.${request.name}`);
 };
 

@@ -67,6 +67,18 @@ const readGlobal = (
   return declarationsOf(node).length > 0 ? undefined : node;
 };
 
+export const mapMemberToConfinement = (request: {
+  readonly receiver: string;
+  readonly name: string | undefined;
+  readonly party: { readonly receiver: string; readonly members: "all" | readonly string[] };
+}): "confined" | "free" => {
+  const { receiver, name, party } = request;
+  if (receiver !== party.receiver) return "free";
+  return party.members === "all" || (name !== undefined && party.members.includes(name))
+    ? "confined"
+    : "free";
+};
+
 const readMemberUse = (
   site: Site,
   party: Extract<Party, { kind: "member" }>,
@@ -75,9 +87,8 @@ const readMemberUse = (
   if (member === undefined) return undefined;
   const { receiver, name } = member;
   const { syntaxApi, declarationsOf } = site;
-  if (!syntaxApi.isIdentifier(receiver) || receiver.text !== party.receiver) return undefined;
-  if (party.members !== "all" && (name === undefined || !party.members.includes(name)))
-    return undefined;
+  if (!syntaxApi.isIdentifier(receiver)) return undefined;
+  if (mapMemberToConfinement({ receiver: receiver.text, name, party }) === "free") return undefined;
   if (declarationsOf(receiver).length === 0) return site.node;
   const imported = builtInImportOf({
     syntaxApi,
