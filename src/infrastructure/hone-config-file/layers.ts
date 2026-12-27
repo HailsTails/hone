@@ -10,7 +10,7 @@ const layerWireSchema = z.strictObject({
   name: z.stringFormat<TextForm>("layer-name", NAME_PART),
   role: z.enum(LAYER_ROLES),
   folders: z.array(literalRepoPathSchema).min(1),
-  reaches: z.array(z.string()).optional(),
+  reaches: z.array(z.string()).exactOptional(),
 });
 
 type LayerWire = z.infer<typeof layerWireSchema>;

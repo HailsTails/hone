@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
 import { mapModuleFaultToShown, mapRunnerFailuresToShown } from "./shown-runner-failure.ts";
@@ -202,6 +202,10 @@ describe("mapRunnerFailuresToShown", () => {
       },
     },
     {
+      failure: { kind: "tool-failed", detail: { kind: "oxlint-finding-unrequested" } },
+      shown: { kind: "tool-failed", detail: { kind: "oxlint-finding-unrequested" } },
+    },
+    {
       failure: {
         kind: "tool-failed",
         detail: { kind: "oxlint-config-not-tracked", file: "team/.oxlintrc.json" },
@@ -383,12 +387,12 @@ describe("mapRunnerFailuresToShown", () => {
   });
 
   it("shows a piece folder inside the running package through the repository's link", () => {
-    const roots = everyOk({
-      entries: ["/repo", "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = {
+      repoRoot: "/repo",
+      installRoot: "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone",
+    };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
 
     const shownFailures = mapRunnerFailuresToShown({
       failures: [

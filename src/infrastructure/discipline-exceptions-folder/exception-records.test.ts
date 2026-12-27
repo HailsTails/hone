@@ -19,12 +19,12 @@ import type {
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createClauseId } from "../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../domain/rule-set/create-discipline-id.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { Selection } from "../../domain/settings/selection/selection.ts";
 import {
   mapDocumentToExceptionEntries,
@@ -96,8 +96,6 @@ const MOVED_PROOF = "tools/install-proof.ts";
 const PROOF_AT_BASE = "scripts/install-proof.ts";
 
 const RECORDS_FILE = "discipline-exceptions.json";
-
-const SELECTED_ADDRESSES = ["CD-14#class-syntax", "team/TM-1#no-tmp-files"] as const;
 
 const createSelection = (request: {
   readonly classSyntax: ClauseAddress;
@@ -215,16 +213,17 @@ describe("authorisationStandingOf, from the same judgement that accepted the rec
       standing: "established",
     },
   ] as const)("is $standing for $name", ({ entry, baseline, standing }) => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "optional",
       baseline,
     });
@@ -242,16 +241,17 @@ describe("authorisationStandingOf, from the same judgement that accepted the rec
 
 describe("parseExceptionEntries records", () => {
   it("parses an authorised location with the mechanism copied from the selection", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LOCATION }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -272,16 +272,17 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("parses a file carve-out with its why-chain", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: FILE_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -302,16 +303,17 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("parses a clause-wide carve-out in a named rule set with that clause's mechanism", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: CLAUSE_WIDE }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -331,9 +333,10 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("keeps two entries of different kinds for the same clause and file as two records", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -345,7 +348,7 @@ describe("parseExceptionEntries records", () => {
         { place: at0, entry: LOCATION },
         { place: at1, entry: carveOut },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -354,9 +357,10 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("keeps two entries of the same kind and clause for different files as two records", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -368,7 +372,7 @@ describe("parseExceptionEntries records", () => {
         { place: at0, entry: LOCATION },
         { place: at1, entry: other },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).records;
@@ -379,16 +383,17 @@ describe("parseExceptionEntries records", () => {
 
 describe("parseExceptionEntries invalid records", () => {
   it("is clause-unparseable for a clause that is not a clause address", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14 class-syntax" } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -405,16 +410,17 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is clause-not-selected for a clause the selection does not hold", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -434,9 +440,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is clause-not-run for a clause the selection adopts with its mechanism not run", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const cd14 = createDisciplineId("CD-14");
     assert(cd14.outcome === "ok");
     const abstractSyntax = createClauseId("abstract-syntax");
@@ -448,7 +455,7 @@ describe("parseExceptionEntries invalid records", () => {
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
       selection: {
-        ...createSelection({ classSyntax, noTmpFiles }),
+        ...createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
         notRun: [
           {
             ruleSet: TOOL_RULE_SET,
@@ -476,9 +483,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is clause-not-adopted for a clause the selection declares not adopted", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const cd14 = createDisciplineId("CD-14");
     assert(cd14.outcome === "ok");
     const abstractSyntax = createClauseId("abstract-syntax");
@@ -490,7 +498,7 @@ describe("parseExceptionEntries invalid records", () => {
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
       selection: {
-        ...createSelection({ classSyntax, noTmpFiles }),
+        ...createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
         notAdopted: [
           {
             ruleSet: TOOL_RULE_SET,
@@ -518,16 +526,17 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is file-not-repo-path for a file that is not a RepoPath", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, file: "../factory.ts" } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -544,16 +553,17 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is why-chain-refused for a file carve-out whose chain is refused", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -574,16 +584,17 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is why-chain-refused for a clause-wide carve-out whose chain is refused", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...CLAUSE_WIDE, whyChain: "because" } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -610,9 +621,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a duplicate of the earlier valid entry with the same kind, clause and file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -623,7 +635,7 @@ describe("parseExceptionEntries invalid records", () => {
         { place: at0, entry: LOCATION },
         { place: at1, entry: { ...LOCATION, reason: "said again" } },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -652,9 +664,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a duplicate of an earlier bare entry when written with the hone prefix", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -665,7 +678,7 @@ describe("parseExceptionEntries invalid records", () => {
         { place: at0, entry: LOCATION },
         { place: at1, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -682,16 +695,17 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a record for the bare clause when written with the hone prefix", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).records;
@@ -709,9 +723,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a duplicate of an earlier clause-wide carve-out for the same clause", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -722,7 +737,7 @@ describe("parseExceptionEntries invalid records", () => {
         { place: at0, entry: CLAUSE_WIDE },
         { place: at1, entry: CLAUSE_WIDE },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -739,9 +754,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is not a duplicate of an earlier entry that was itself invalid", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -752,7 +768,7 @@ describe("parseExceptionEntries invalid records", () => {
         { place: at0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } },
         { place: at1, entry: FILE_CARVE_OUT },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -782,9 +798,10 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("gives each invalid entry its position in the entries", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -797,7 +814,7 @@ describe("parseExceptionEntries invalid records", () => {
         { place: at1, entry: FILE_CARVE_OUT },
         { place: at2, entry: { ...LOCATION, file: "/abs/factory.ts" } },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -913,19 +930,20 @@ describe("canonical exception evidence", () => {
       }),
     },
   ] as const)("preserves the evidence of $name", ({ entry, file, createRecord }) => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const recordFile = createRepoPath(file);
     assert(recordFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
-    const record = createRecord(classSyntax, recordFile.value);
+    const record = createRecord(classSyntax.value, recordFile.value);
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -934,9 +952,10 @@ describe("canonical exception evidence", () => {
   });
 
   it("refuses authorisation with neither evidence form at its original index, and holds file debt with neither as debt", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -955,7 +974,7 @@ describe("canonical exception evidence", () => {
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -1110,16 +1129,17 @@ describe("canonical exception evidence", () => {
       },
     },
   ] as const)("refuses $name, holding no record", ({ entry, problem }) => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -1136,9 +1156,10 @@ describe("canonical exception evidence", () => {
   });
 
   it("refuses a later authorisation of the same identity as a duplicate of the first valid one, whatever its evidence", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -1161,7 +1182,7 @@ describe("canonical exception evidence", () => {
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -1185,9 +1206,10 @@ describe("canonical exception evidence", () => {
   });
 
   it("refuses later file debt of the same identity as a duplicate of the first, whatever its evidence", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -1214,7 +1236,7 @@ describe("canonical exception evidence", () => {
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -1231,9 +1253,10 @@ describe("canonical exception evidence", () => {
   });
 
   it("keeps an authorisation and file debt on the same file apart", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -1256,7 +1279,7 @@ describe("canonical exception evidence", () => {
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -1386,16 +1409,17 @@ const NOTHING_AT_BASE = baselineHolding({ entriesAtBase: [], sourceTextsAtBase: 
 
 describe("parseExceptionEntries imported records against the base revision", () => {
   it("accepts an imported record without a why-chain when base holds the same entry", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [IMPORTED_CARVE_OUT],
@@ -1407,25 +1431,24 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("accepts an imported record without a why-chain when its provenance source lists the file at base", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [],
         sourceTextsAtBase: new Map([
-          [importSource, '[{ "files": ["src/legacy.ts"], "reason": "inherited" }]'],
+          [importSource.value, '[{ "files": ["src/legacy.ts"], "reason": "inherited" }]'],
         ]),
       }),
     });
@@ -1434,9 +1457,10 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record without a why-chain whose provenance source is not at base", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -1453,7 +1477,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: NOTHING_AT_BASE,
     });
@@ -1475,9 +1499,10 @@ describe("parseExceptionEntries imported records against the base revision", () 
   ])(
     "refuses a new $entry.kind naming the version 1 file its kind is listed in, and its kind's way out",
     ({ entry, listing }) => {
-      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, noTmpFiles] = addresses.value;
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+      assert(noTmpFiles.outcome === "ok");
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
       const place = createPlace({ file: recordsFile.value, index: 0 });
@@ -1494,7 +1519,10 @@ describe("parseExceptionEntries imported records against the base revision", () 
 
       const reading = parseExceptionEntries({
         entries: [{ place, entry }],
-        selection: createSelection({ classSyntax, noTmpFiles }),
+        selection: createSelection({
+          classSyntax: classSyntax.value,
+          noTmpFiles: noTmpFiles.value,
+        }),
         fileExceptionWhyChains: "required",
         baseline: NOTHING_AT_BASE,
       });
@@ -1512,16 +1540,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
   );
 
   it("refuses a new record without a why-chain whose provenance source at base does not list the file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: {
@@ -1535,11 +1562,11 @@ describe("parseExceptionEntries imported records against the base revision", () 
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/other.ts"] }]']]),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/other.ts"] }]']]),
       }),
     });
 
@@ -1555,9 +1582,10 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses an imported record edited since base until it carries a why-chain", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -1574,13 +1602,13 @@ describe("parseExceptionEntries imported records against the base revision", () 
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: edited }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline,
     });
     const chainedReading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...edited, whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline,
     });
@@ -1600,16 +1628,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record whose provenance source mentions the file outside any entry's files", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: {
@@ -1623,13 +1650,13 @@ describe("parseExceptionEntries imported records against the base revision", () 
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [],
         sourceTextsAtBase: new Map([
           [
-            importSource,
+            importSource.value,
             '[{ "files": ["src/other.ts"], "reason": "src/legacy.ts was paid down" }]',
           ],
         ]),
@@ -1648,16 +1675,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record whose provenance source entry index lists a different file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: {
@@ -1679,12 +1705,12 @@ describe("parseExceptionEntries imported records against the base revision", () 
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [],
         sourceTextsAtBase: new Map([
-          [importSource, '[{ "files": ["src/legacy.ts"] }, { "files": ["src/other.ts"] }]'],
+          [importSource.value, '[{ "files": ["src/legacy.ts"] }, { "files": ["src/other.ts"] }]'],
         ]),
       }),
     });
@@ -1701,16 +1727,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record whose provenance source belongs to a different discipline", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, ".constitution-carve-outs/cd-15.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, otherDisciplineSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const otherDisciplineSource = createRepoPath(".constitution-carve-outs/cd-15.json");
+    assert(otherDisciplineSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: {
@@ -1730,16 +1755,18 @@ describe("parseExceptionEntries imported records against the base revision", () 
             ...IMPORTED_CARVE_OUT,
             provenance: {
               ...IMPORTED_CARVE_OUT.provenance,
-              source: `${otherDisciplineSource}#0`,
+              source: `${otherDisciplineSource.value}#0`,
             },
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [],
-        sourceTextsAtBase: new Map([[otherDisciplineSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        sourceTextsAtBase: new Map([
+          [otherDisciplineSource.value, '[{ "files": ["src/legacy.ts"] }]'],
+        ]),
       }),
     });
 
@@ -1755,16 +1782,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a carve-out imported from an authorised-locations source", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, ".constitution-authorised-locations/cd-14.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, authorisationSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const authorisationSource = createRepoPath(".constitution-authorised-locations/cd-14.json");
+    assert(authorisationSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: {
@@ -1784,16 +1810,18 @@ describe("parseExceptionEntries imported records against the base revision", () 
             ...IMPORTED_CARVE_OUT,
             provenance: {
               ...IMPORTED_CARVE_OUT.provenance,
-              source: `${authorisationSource}#0`,
+              source: `${authorisationSource.value}#0`,
             },
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [],
-        sourceTextsAtBase: new Map([[authorisationSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        sourceTextsAtBase: new Map([
+          [authorisationSource.value, '[{ "files": ["src/legacy.ts"] }]'],
+        ]),
       }),
     });
 
@@ -1809,16 +1837,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses an imported record edited since base even while its provenance source still lists the file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: { kind: "edited" },
@@ -1832,11 +1859,11 @@ describe("parseExceptionEntries imported records against the base revision", () 
           entry: { ...IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [IMPORTED_CARVE_OUT],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
       }),
     });
 
@@ -1901,16 +1928,17 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("accepts an imported record without a why-chain while the base is unmeasured", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -1968,26 +1996,30 @@ const createLegacyFileMoved = (paths: {
 
 describe("parseExceptionEntries follows a file renamed since the base revision", () => {
   it("accepts an imported carve-out the base holds unchanged at the file's old path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [IMPORTED_CARVE_OUT],
         sourceTextsAtBase: new Map(),
-        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        basePathOfRenamed: createLegacyFileMoved({
+          movedLegacy: movedLegacy.value,
+          legacyAtBase: legacyAtBase.value,
+        }),
       },
     });
 
@@ -1995,26 +2027,32 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a new imported carve-out whose provenance source at base lists the file's old path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: createLegacyFileMoved({
+          movedLegacy: movedLegacy.value,
+          legacyAtBase: legacyAtBase.value,
+        }),
       },
     });
 
@@ -2022,21 +2060,19 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a new imported authorised location whose provenance source at base lists the file's old path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [
-        RECORDS_FILE,
-        ".constitution-authorised-locations/cd-14.json",
-        MOVED_LEGACY,
-        LEGACY_AT_BASE,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, authorisationSource, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const authorisationSource = createRepoPath(".constitution-authorised-locations/cd-14.json");
+    assert(authorisationSource.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const movedImportedLocation = {
       kind: "authorised-location",
       clause: "CD-14#class-syntax",
@@ -2050,13 +2086,18 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: movedImportedLocation }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [],
-        sourceTextsAtBase: new Map([[authorisationSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        sourceTextsAtBase: new Map([
+          [authorisationSource.value, '[{ "files": ["src/legacy.ts"] }]'],
+        ]),
+        basePathOfRenamed: createLegacyFileMoved({
+          movedLegacy: movedLegacy.value,
+          legacyAtBase: legacyAtBase.value,
+        }),
       },
     });
 
@@ -2079,26 +2120,30 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a legacy chain the base holds unchanged at the file's old path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_LEGACY_CHAIN_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [LEGACY_CHAIN_CARVE_OUT_AT_BASE],
         sourceTextsAtBase: new Map(),
-        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        basePathOfRenamed: createLegacyFileMoved({
+          movedLegacy: movedLegacy.value,
+          legacyAtBase: legacyAtBase.value,
+        }),
       },
     });
 
@@ -2118,16 +2163,19 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses an imported record whose file moved and whose reason was also edited, though its provenance source lists the old path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: { kind: "edited" },
@@ -2141,13 +2189,16 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           entry: { ...MOVED_IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [IMPORTED_CARVE_OUT],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: createLegacyFileMoved({
+          movedLegacy: movedLegacy.value,
+          legacyAtBase: legacyAtBase.value,
+        }),
       },
     });
 
@@ -2163,16 +2214,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses a legacy chain whose file moved and whose reason was also edited", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2184,13 +2236,16 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [LEGACY_CHAIN_CARVE_OUT_AT_BASE],
         sourceTextsAtBase: new Map(),
-        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        basePathOfRenamed: createLegacyFileMoved({
+          movedLegacy: movedLegacy.value,
+          legacyAtBase: legacyAtBase.value,
+        }),
       },
     });
 
@@ -2215,22 +2270,25 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   ])(
     "refuses a new imported record whose file moved when its provenance source at base lists $name",
     ({ listing }) => {
-      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, noTmpFiles] = addresses.value;
-      const built = everyOk({
-        entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-        resolve: createRepoPath,
-      });
-      assert(built.outcome === "ok");
-      const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-      const at0 = createPlace({ file: recordsFile, index: 0 });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+      assert(noTmpFiles.outcome === "ok");
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const importSource = createRepoPath(IMPORT_SOURCE);
+      assert(importSource.outcome === "ok");
+      const movedLegacy = createRepoPath(MOVED_LEGACY);
+      assert(movedLegacy.outcome === "ok");
+      const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+      assert(legacyAtBase.outcome === "ok");
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
       const problem = {
         kind: "import-unverified",
         refusal: {
           kind: "source-not-listing",
           source: IMPORTED_CARVE_OUT.provenance.source,
-          file: legacyAtBase,
+          file: legacyAtBase.value,
           listing: IMPORT_SOURCE,
         },
         imported: "file-carve-out",
@@ -2238,13 +2296,19 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
 
       const reading = parseExceptionEntries({
         entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
-        selection: createSelection({ classSyntax, noTmpFiles }),
+        selection: createSelection({
+          classSyntax: classSyntax.value,
+          noTmpFiles: noTmpFiles.value,
+        }),
         fileExceptionWhyChains: "required",
         baseline: {
           measured: "yes",
           entriesAtBase: [],
-          sourceTextsAtBase: new Map([[importSource, listing]]),
-          basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+          sourceTextsAtBase: new Map([[importSource.value, listing]]),
+          basePathOfRenamed: createLegacyFileMoved({
+            movedLegacy: movedLegacy.value,
+            legacyAtBase: legacyAtBase.value,
+          }),
         },
       });
 
@@ -2261,16 +2325,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   );
 
   it("accepts a moved record whose reason names another renamed file, repointed to its new path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE, MOVED_PROOF, PROOF_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const legacy = { moved: MOVED_LEGACY, base: LEGACY_AT_BASE };
+    assert(areRepoPaths(legacy));
+    const proof = { moved: MOVED_PROOF, base: PROOF_AT_BASE };
+    assert(areRepoPaths(proof));
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2285,7 +2350,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
@@ -2300,8 +2365,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
         ],
         sourceTextsAtBase: new Map(),
         basePathOfRenamed: new Map([
-          [movedLegacy, { basePath: legacyAtBase, content: "edited" }],
-          [movedProof, { basePath: proofAtBase, content: "edited" }],
+          [legacy.moved, { basePath: legacy.base, content: "edited" }],
+          [proof.moved, { basePath: proof.base, content: "edited" }],
         ]),
       },
     });
@@ -2333,16 +2398,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       reason: "paid down once tools/install-proof.tsx stops importing it",
     },
   ])("refuses as edited a moved record whose reason holds $name", ({ baseReason, reason }) => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE, MOVED_PROOF, PROOF_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const legacy = { moved: MOVED_LEGACY, base: LEGACY_AT_BASE };
+    assert(areRepoPaths(legacy));
+    const proof = { moved: MOVED_PROOF, base: PROOF_AT_BASE };
+    assert(areRepoPaths(proof));
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: { kind: "edited" },
@@ -2362,7 +2428,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
@@ -2377,8 +2443,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
         ],
         sourceTextsAtBase: new Map(),
         basePathOfRenamed: new Map([
-          [movedLegacy, { basePath: legacyAtBase, content: "edited" }],
-          [movedProof, { basePath: proofAtBase, content: "edited" }],
+          [legacy.moved, { basePath: legacy.base, content: "edited" }],
+          [proof.moved, { basePath: proof.base, content: "edited" }],
         ]),
       },
     });
@@ -2395,16 +2461,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a record left as the base holds it, though git renamed the file it names", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2419,7 +2486,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
@@ -2433,7 +2500,9 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         ],
         sourceTextsAtBase: new Map(),
-        basePathOfRenamed: new Map([[movedLegacy, { basePath: legacyAtBase, content: "edited" }]]),
+        basePathOfRenamed: new Map([
+          [movedLegacy.value, { basePath: legacyAtBase.value, content: "edited" }],
+        ]),
       },
     });
 
@@ -2453,16 +2522,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a legacy chain for an unmoved file, left as the base holds it, whose reason names a renamed file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const movedLegacy = createRepoPath(MOVED_LEGACY);
+    assert(movedLegacy.outcome === "ok");
+    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
+    assert(legacyAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2477,7 +2547,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
@@ -2491,7 +2561,9 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         ],
         sourceTextsAtBase: new Map(),
-        basePathOfRenamed: new Map([[movedLegacy, { basePath: legacyAtBase, content: "edited" }]]),
+        basePathOfRenamed: new Map([
+          [movedLegacy.value, { basePath: legacyAtBase.value, content: "edited" }],
+        ]),
       },
     });
 
@@ -2511,16 +2583,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses as edited an imported record that keeps its renamed file's old path and changes its reason, though its provenance source lists that path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const legacy = { moved: MOVED_LEGACY, base: LEGACY_AT_BASE };
+    assert(areRepoPaths(legacy));
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: { kind: "edited" },
@@ -2540,7 +2613,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
@@ -2553,8 +2626,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             provenance: IMPORTED_CARVE_OUT.provenance,
           },
         ],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        basePathOfRenamed: new Map([[movedLegacy, { basePath: legacyAtBase, content: "edited" }]]),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: new Map([[legacy.moved, { basePath: legacy.base, content: "edited" }]]),
       },
     });
 
@@ -2588,16 +2661,15 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   ])(
     "refuses as edited a record whose reason repoints a renamed path found inside a longer path after $name",
     ({ baseReason, reason }) => {
-      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, noTmpFiles] = addresses.value;
-      const built = everyOk({
-        entries: [RECORDS_FILE, "y/a.ts", "x/a.ts"] as const,
-        resolve: createRepoPath,
-      });
-      assert(built.outcome === "ok");
-      const [recordsFile, renamedTo, renamedFrom] = built.value;
-      const at0 = createPlace({ file: recordsFile, index: 0 });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+      assert(noTmpFiles.outcome === "ok");
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const renamed = { moved: "y/a.ts", base: "x/a.ts" };
+      assert(areRepoPaths(renamed));
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
       const problem = {
         kind: "import-unverified",
         refusal: { kind: "edited" },
@@ -2617,7 +2689,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             },
           },
         ],
-        selection: createSelection({ classSyntax, noTmpFiles }),
+        selection: createSelection({
+          classSyntax: classSyntax.value,
+          noTmpFiles: noTmpFiles.value,
+        }),
         fileExceptionWhyChains: "required",
         baseline: {
           measured: "yes",
@@ -2631,7 +2706,9 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             },
           ],
           sourceTextsAtBase: new Map(),
-          basePathOfRenamed: new Map([[renamedTo, { basePath: renamedFrom, content: "edited" }]]),
+          basePathOfRenamed: new Map([
+            [renamed.moved, { basePath: renamed.base, content: "edited" }],
+          ]),
         },
       });
 
@@ -2648,16 +2725,17 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   );
 
   it("accepts a record whose reason repoints a renamed path that ends a sentence", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, "y/a.ts", "x/a.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, renamedTo, renamedFrom] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const renamedTo = createRepoPath("y/a.ts");
+    assert(renamedTo.outcome === "ok");
+    const renamedFrom = createRepoPath("x/a.ts");
+    assert(renamedFrom.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2672,7 +2750,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
@@ -2686,7 +2764,9 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         ],
         sourceTextsAtBase: new Map(),
-        basePathOfRenamed: new Map([[renamedTo, { basePath: renamedFrom, content: "edited" }]]),
+        basePathOfRenamed: new Map([
+          [renamedTo.value, { basePath: renamedFrom.value, content: "edited" }],
+        ]),
       },
     });
 
@@ -2706,26 +2786,31 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("judges a record whose file was not renamed by its own path, whatever else moved", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE, "src/moved/other.ts", "src/other.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource, movedOther, otherAtBase] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const movedOther = createRepoPath("src/moved/other.ts");
+    assert(movedOther.outcome === "ok");
+    const otherAtBase = createRepoPath("src/other.ts");
+    assert(otherAtBase.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        basePathOfRenamed: new Map([[movedOther, { basePath: otherAtBase, content: "edited" }]]),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: new Map([
+          [movedOther.value, { basePath: otherAtBase.value, content: "edited" }],
+        ]),
       },
     });
 
@@ -2733,16 +2818,15 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses a record at a new path that git did not see renamed, though the provenance source lists another path", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const built = everyOk({
-      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFile, importSource] = built.value;
-    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const importSource = createRepoPath(IMPORT_SOURCE);
+    assert(importSource.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const problem = {
       kind: "import-unverified",
       refusal: {
@@ -2756,12 +2840,12 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: {
         measured: "yes",
         entriesAtBase: [IMPORTED_CARVE_OUT],
-        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
         basePathOfRenamed: new Map(),
       },
     });
@@ -2800,16 +2884,17 @@ const parseWithOptionalWhyChains = (request: {
 
 describe("parseExceptionEntries when file exception why-chains are optional", () => {
   it("accepts an authorised location and a file carve-out that give only a reason", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseWithOptionalWhyChains({
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       entries: [
         { place: at0, entry: REASONED_LOCATION },
         { place: at1, entry: REASONED_CARVE_OUT },
@@ -2827,16 +2912,17 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("accepts a reason-only record that is new since a base revision holding no exceptions", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseWithOptionalWhyChains({
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       entries: [
         { place: at0, entry: REASONED_LOCATION },
         { place: at1, entry: REASONED_CARVE_OUT },
@@ -2848,16 +2934,17 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("refuses a reason-only authorised location whose reason is blank", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseWithOptionalWhyChains({
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       entries: [
         { place: at0, entry: { ...REASONED_LOCATION, reason: "" } },
         { place: at1, entry: { ...REASONED_LOCATION, file: "src/blank.ts", reason: " \t " } },
@@ -2904,16 +2991,20 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   ] as const)(
     "judges a reason-only-shaped %s that also carries a why-chain on that chain",
     (_label, entry) => {
-      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, noTmpFiles] = addresses.value;
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+      assert(noTmpFiles.outcome === "ok");
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
       const at0 = createPlace({ file: recordsFile.value, index: 0 });
       const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
       const reading = parseWithOptionalWhyChains({
-        selection: createSelection({ classSyntax, noTmpFiles }),
+        selection: createSelection({
+          classSyntax: classSyntax.value,
+          noTmpFiles: noTmpFiles.value,
+        }),
         entries: [
           { place: at0, entry: { ...entry, whyChain: SHORT_CHAIN } },
           {
@@ -2949,16 +3040,17 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   );
 
   it("keeps a blank reason beside a why-chain as it is while file exception why-chains are required", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...FILE_CARVE_OUT, reason: "" } }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -2967,9 +3059,10 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("still verifies provenance a file record supplies against the base revision", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -2985,7 +3078,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     } as const;
 
     const reading = parseWithOptionalWhyChains({
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
       baseline: NOTHING_AT_BASE,
     });
@@ -3002,15 +3095,16 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("still refuses malformed provenance a file record supplies", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseWithOptionalWhyChains({
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       entries: [
         {
           place: at0,
@@ -3044,9 +3138,10 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("still judges a clause-wide carve-out's why-chain", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3057,7 +3152,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     } as const;
 
     const reading = parseWithOptionalWhyChains({
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       entries: [{ place: at0, entry: { ...reasonedClauseWide, whyChain: "because" } }],
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -3127,16 +3222,17 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("refuses a reason-only authorised location as evidence-refused while file exception why-chains are required", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: REASONED_LOCATION }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: NOTHING_AT_BASE,
     });
@@ -3160,16 +3256,20 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   it.each(["required", "optional"] as const)(
     "accepts a reason-only file carve-out while file exception why-chains are %s",
     (fileExceptionWhyChains) => {
-      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, noTmpFiles] = addresses.value;
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+      assert(noTmpFiles.outcome === "ok");
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
       const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
       const reading = parseExceptionEntries({
         entries: [{ place: at0, entry: REASONED_CARVE_OUT }],
-        selection: createSelection({ classSyntax, noTmpFiles }),
+        selection: createSelection({
+          classSyntax: classSyntax.value,
+          noTmpFiles: noTmpFiles.value,
+        }),
         fileExceptionWhyChains,
         baseline: NOTHING_AT_BASE,
       });
@@ -3184,9 +3284,10 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   it.each(["required", "optional"] as const)(
     "accepts a file carve-out that gives no reason, or a blank one, while file exception why-chains are %s",
     (fileExceptionWhyChains) => {
-      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, noTmpFiles] = addresses.value;
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+      assert(noTmpFiles.outcome === "ok");
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
       const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3202,7 +3303,10 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
           { place: at0, entry: bare },
           { place: at1, entry: { ...bare, file: "src/blank.ts", reason: " " } },
         ],
-        selection: createSelection({ classSyntax, noTmpFiles }),
+        selection: createSelection({
+          classSyntax: classSyntax.value,
+          noTmpFiles: noTmpFiles.value,
+        }),
         fileExceptionWhyChains,
         baseline: NOTHING_AT_BASE,
       });
@@ -3218,9 +3322,10 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   );
 
   it("accepts a file carve-out with a why-chain and no reason", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3237,7 +3342,7 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     }).invalid;
@@ -3287,9 +3392,10 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   });
 
   it("still judges the why-chain and provenance a file carve-out supplies while file exception why-chains are required", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3310,7 +3416,7 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
         { place: at0, entry: { ...REASONED_CARVE_OUT, whyChain: SHORT_CHAIN } },
         { place: at1, entry: IMPORTED_CARVE_OUT },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: NOTHING_AT_BASE,
     });
@@ -3345,16 +3451,17 @@ const LEGACY_RECORD = {
 
 describe("parseExceptionEntries judges a chain without rootCheck and readback by the legacy contract only while base holds it", () => {
   it("accepts a legacy chain whose entry base holds unchanged", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [LEGACY_CARVE_OUT],
@@ -3366,16 +3473,17 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("accepts a legacy chain whose entry base holds unchanged at another position", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [LOCATION, LEGACY_CARVE_OUT],
@@ -3387,16 +3495,17 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("accepts a legacy chain when no base revision was measured, for the run to report as unmeasured", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });
@@ -3405,9 +3514,10 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain on an entry edited since base, as one judged new or edited", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3415,7 +3525,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: edited }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [LEGACY_CARVE_OUT],
@@ -3439,9 +3549,10 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain whose keys were reordered since base, as an edit", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3456,7 +3567,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: reordered }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [LEGACY_CARVE_OUT],
@@ -3480,16 +3591,17 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain on a new entry when base holds no exceptions file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: NOTHING_AT_BASE,
     });
@@ -3510,16 +3622,17 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain when the base exceptions file does not parse, since base then holds no entries", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: mapTextToExceptionEntries({ text: "{ not json" }),
@@ -3543,9 +3656,10 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain unchanged since base that fails the earlier floor", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3553,7 +3667,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: ownerless }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({ entriesAtBase: [ownerless], sourceTextsAtBase: new Map() }),
     });
@@ -3574,9 +3688,10 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("judges a clause-wide carve-out's legacy chain against base too", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3584,7 +3699,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: legacyClauseWide }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [legacyClauseWide],
@@ -3594,7 +3709,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
 
     const readingWithoutBase = parseExceptionEntries({
       entries: [{ place: at0, entry: legacyClauseWide }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: NOTHING_AT_BASE,
     });
@@ -3616,9 +3731,10 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a chain that adds only rootCheck, naming readback as its missing partner", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -3633,7 +3749,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
           },
         },
       ],
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
         entriesAtBase: [LEGACY_CARVE_OUT],
@@ -3753,9 +3869,10 @@ describe("recordImportOf names the provenance source of an imported record, and 
 
 describe("parseExceptionEntries over the entries of a discipline-exceptions.json text placed in that file", () => {
   it("reads the entries of a discipline-exceptions.json text as records, placing each invalid one by its position in that file", () => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const singleFile = createRepoPath("discipline-exceptions.json");
     assert(singleFile.outcome === "ok");
     const singleFileText = `{
@@ -3783,7 +3900,7 @@ describe("parseExceptionEntries over the entries of a discipline-exceptions.json
 
     const reading = parseExceptionEntries({
       entries,
-      selection: createSelection({ classSyntax, noTmpFiles }),
+      selection: createSelection({ classSyntax: classSyntax.value, noTmpFiles: noTmpFiles.value }),
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
     });

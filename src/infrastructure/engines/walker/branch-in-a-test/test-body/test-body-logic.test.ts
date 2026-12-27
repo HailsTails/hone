@@ -4,11 +4,11 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -25,7 +25,7 @@ import { check } from "./test-body-logic.ts";
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "src/logic.test.ts";
 const INSTALL_ROOT = `${import.meta.dirname}/../../../../../..`;
-const PACKAGE_PATHS = [FILE, "package.json", "packages/paths/package.json"] as const;
+
 const ADDRESS: CheckAddressText = "test-body-forms#all";
 const CLAUSE = {
   address: ADDRESS,
@@ -1327,9 +1327,12 @@ describe("CD-27 second-edition logic observations", () => {
 
 describe("own API imported through a package of the repository", () => {
   it("names no form for a port imported from a package the repository holds", async () => {
-    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const [filePath, packageManifest, pathsPackageManifest] = paths.value;
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const packageManifest = createRepoPath("package.json");
+    assert(packageManifest.outcome === "ok");
+    const pathsPackageManifest = createRepoPath("packages/paths/package.json");
+    assert(pathsPackageManifest.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1341,7 +1344,7 @@ describe("own API imported through a package of the repository", () => {
     const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [packageManifest, pathsPackageManifest, filePath],
+        files: [packageManifest.value, pathsPackageManifest.value, filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
@@ -1357,7 +1360,7 @@ describe("own API imported through a package of the repository", () => {
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.createFileCheck({
-      file: filePath,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -1382,12 +1385,10 @@ describe("own API imported through a package of the repository", () => {
   });
 
   it("names no form for a port imported through a subpath import", async () => {
-    const paths = everyOk({
-      entries: ["package.json", FILE] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [packageManifest, filePath] = paths.value;
+    const packageManifest = createRepoPath("package.json");
+    assert(packageManifest.outcome === "ok");
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1399,7 +1400,7 @@ describe("own API imported through a package of the repository", () => {
     const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [packageManifest, filePath],
+        files: [packageManifest.value, filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: { "package.json": '{ "name": "app" }' } }),
         testFiles: TEST_FILES,
@@ -1409,7 +1410,7 @@ describe("own API imported through a package of the repository", () => {
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.createFileCheck({
-      file: filePath,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -1434,12 +1435,8 @@ describe("own API imported through a package of the repository", () => {
   });
 
   it("allows a receiver imported through a tsconfig paths alias into the repository and flags one into node_modules", async () => {
-    const tracked = everyOk({
-      entries: ["tsconfig.json", "src/paths.ts", FILE] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(tracked.outcome === "ok");
-    const [tsconfigPath, srcPaths, filePath] = tracked.value;
+    const files = { config: "tsconfig.json", module: "src/paths.ts", test: FILE };
+    assert(areRepoPaths(files));
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -1462,20 +1459,17 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
     });
     const prepared = check.createPreparedCheck({
       bindings: [clause],
-      repository: { ...REPOSITORY, files: [tsconfigPath, srcPaths, filePath], disk },
+      repository: { ...REPOSITORY, files: [files.config, files.module, files.test], disk },
       syntaxApi: {
         ...loaded.value.syntaxApi,
-        sys: {
-          ...loaded.value.syntaxApi.sys,
-          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
-        },
+        sys: { ...loaded.value.syntaxApi.sys, readDirectory: () => [] },
       },
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: filePath,
+        file: files.test,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
@@ -1503,9 +1497,12 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
   });
 
   it("flags the package receiver while allowing its name on a test-local port and parameter", async () => {
-    const tracked = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(tracked.outcome === "ok");
-    const [filePath, packageManifest, pathsPackageManifest] = tracked.value;
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const packageManifest = createRepoPath("package.json");
+    assert(packageManifest.outcome === "ok");
+    const pathsPackageManifest = createRepoPath("packages/paths/package.json");
+    assert(pathsPackageManifest.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -1528,7 +1525,7 @@ it("package receiver", () => {
     const prepared = check.createPreparedCheck({
       bindings: [clause],
       repository: {
-        files: [packageManifest, pathsPackageManifest, filePath],
+        files: [packageManifest.value, pathsPackageManifest.value, filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
@@ -1546,7 +1543,7 @@ it("package receiver", () => {
 
     const observed = observeWalkerFile({
       file: {
-        file: filePath,
+        file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],

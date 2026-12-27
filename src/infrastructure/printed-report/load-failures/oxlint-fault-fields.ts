@@ -37,6 +37,7 @@ export const OXLINT_FAULT_FIELDS: FailureFieldsTable<OxlintFault> = {
     `${failure.file}:`,
     "Oxlint reported an unknown directive",
   ],
+  "oxlint-finding-unrequested": () => ["Oxlint reported a finding in an unrequested file"],
   "oxlint-disable-unrequested": ({ failure }) => [
     `Oxlint reported a disable in an unrequested file: ${failure.files.join(", ")}`,
   ],

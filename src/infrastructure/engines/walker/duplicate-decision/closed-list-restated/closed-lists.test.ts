@@ -415,8 +415,12 @@ describe("closed lists restating a union", () => {
     assert(listObservers.readNode !== undefined);
     const [union] = unionTree.statements;
     const [imported, listed] = listTree.statements;
+    assert.isDefined(union);
+    assert.isDefined(imported);
+    assert.isDefined(listed);
     assert(syntaxApi.isVariableStatement(listed));
     const [listedDeclaration] = listed.declarationList.declarations;
+    assert.isDefined(listedDeclaration);
     const list = listedDeclaration.initializer;
     assert(list !== undefined);
     listObservers.readNode({ node: imported });

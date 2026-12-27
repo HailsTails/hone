@@ -26,21 +26,22 @@ const createProbepiece = (): ProjectedPiece => ({
 describe("createProjectionText", () => {
   it("writes the piece blocks, then each off block in the order given", () => {
     const cd14piece = createCd14piece();
-    const files = everyOk({ entries: ["src/b.ts", "src/a.ts"] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [b, a] = files.value;
+    const b = createRepoPath("src/b.ts");
+    assert(b.outcome === "ok");
+    const a = createRepoPath("src/a.ts");
+    assert(a.outcome === "ok");
     const offBlocks: readonly OffBlock[] = [
       {
         category: "file-records",
         label: "CD-14#second",
         ruleIds: ["hone/no-class-authoring"],
-        scope: { kind: "files", files: [b] },
+        scope: { kind: "files", files: [b.value] },
       },
       {
         category: "file-records",
         label: "CD-14#first",
         ruleIds: ["hone/no-class-authoring"],
-        scope: { kind: "files", files: [a] },
+        scope: { kind: "files", files: [a.value] },
       },
     ];
 

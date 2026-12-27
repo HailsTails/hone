@@ -45,6 +45,7 @@ describe("OXLINT_FAULT_FIELDS", () => {
       },
       carried: /^src\/a\.ts: Failed to open file$/u,
     },
+    { fault: { kind: "oxlint-finding-unrequested" }, carried: /finding in an unrequested file$/u },
     { fault: { kind: "oxlint-directive-unknown", file: "src/a.ts" }, carried: /^src\/a\.ts:/u },
     {
       fault: { kind: "oxlint-disable-unrequested", files: ["src/b.ts", "src/c.ts"] },

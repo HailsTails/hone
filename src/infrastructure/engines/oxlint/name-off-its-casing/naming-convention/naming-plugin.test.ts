@@ -11,6 +11,8 @@ describe("Oxlint naming convention adapter", () => {
     const reused = reusedTypescriptEslintRules.rules["naming-convention"];
 
     const rule = plugin.rules["naming-convention"];
+    assert.isDefined(rule);
+    assert.isDefined(reused);
 
     expect(rule.meta).toBe(reused.meta);
   });

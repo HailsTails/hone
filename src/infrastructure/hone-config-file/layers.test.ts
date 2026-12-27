@@ -1,12 +1,19 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { Layer } from "../../domain/settings/conventions.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 
 describe("layersWireSchema", () => {
+  it("refuses an explicitly undefined reach list", () => {
+    const wire = [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: undefined }];
+
+    const parsed = layersWireSchema.safeParse(wire);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("gives a layer with no reaches every earlier layer, and keeps a declared reaches as written", () => {
     const wire = [
       { name: "domain", role: "domain", folders: ["src/domain"] },
@@ -188,12 +195,13 @@ describe("mapLayersToFaults", () => {
 
 describe("mapLayersToWire", () => {
   it("writes reaches only where a layer leaves an earlier layer out", () => {
-    const folders = everyOk({
-      entries: ["src/domain", "src/application", "src/adapters"] as const,
-      resolve: createRepoPath,
-    });
-    assert(folders.outcome === "ok");
-    const [domain, application, adapters] = folders.value;
+    const folders = {
+      domain: "src/domain",
+      application: "src/application",
+      adapters: "src/adapters",
+    };
+    assert(areRepoPaths(folders));
+    const { domain, application, adapters } = folders;
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domain], reaches: [] },
       { name: "application", role: "application", folders: [application], reaches: ["domain"] },

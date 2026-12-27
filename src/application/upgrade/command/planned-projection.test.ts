@@ -5,16 +5,21 @@ import type {
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
 import type { VersionOneCommandRequest } from "../../ports/version-one-command-request.ts";
-import { createPlannedProjection, planProjectionEntries } from "./planned-projection.ts";
+import {
+  type PlannedProjectionPorts,
+  createPlannedProjection,
+  planProjectionEntries,
+} from "./planned-projection.ts";
 
 const SETTINGS: VersionTwoSettingsFile = {
   exclude: [],
@@ -107,49 +112,63 @@ const NOTHING_CATALOGUED: SymptomCatalogue = {
 
 describe("planProjectionEntries", () => {
   it("preserves writes and removal alongside the replacement configuration", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.mjs", "hone.eslint.d.mts", "hone.eslint.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, declaration, removed] = paths.value;
+    const projection = createRepoPath("hone.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const declaration = createRepoPath("hone.eslint.d.mts");
+    assert(declaration.outcome === "ok");
+    const removed = createRepoPath("hone.eslint.ts");
+    assert(removed.outcome === "ok");
 
     const planned = planProjectionEntries([
-      { kind: "write", file: projection, text: "export default [];" },
-      { kind: "write", file: declaration, text: "export {};" },
-      { kind: "remove", file: removed },
+      { kind: "write", file: projection.value, text: "export default [];" },
+      { kind: "write", file: declaration.value, text: "export {};" },
+      { kind: "remove", file: removed.value },
     ]);
 
     expect(planned).toEqual({
       entries: [
-        { kind: "write", file: projection, text: "export default [];" },
-        { kind: "write", file: declaration, text: "export {};" },
+        { kind: "write", file: projection.value, text: "export default [];" },
+        { kind: "write", file: declaration.value, text: "export {};" },
         { kind: "remove", file: "hone.eslint.ts" },
       ],
-      projections: [{ file: projection, text: "export default [];" }],
+      projections: [{ file: projection.value, text: "export default [];" }],
     });
   });
 });
 
+const createProjectionPorts = (): Pick<
+  PlannedProjectionPorts,
+  "directory" | "settingsFormat" | "checkPieceSourceOf"
+> => ({
+  directory: { list: vi.fn(), create: vi.fn() },
+  settingsFormat: UNUSED_SETTINGS_FORMAT,
+  checkPieceSourceOf: vi.fn(),
+});
+
+const createEmptySettingsSources = (): SettingsSources => ({
+  settingsFile: vi.fn(),
+  ruleSetRoot: vi.fn(),
+  catalogue: vi.fn(),
+});
+
 describe("createPlannedProjection", () => {
   it("fails with the load failure itself when the tool's own symptom catalogue cannot be read", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const command = EMPTY_REPOSITORY_COMMAND;
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const plan = createPlannedProjection({
       settingsFile: settingsFile.value,
       command,
-      repoRoot: repoRoot,
-      installRoot: installRoot,
-      directory: { list: vi.fn(), create: vi.fn() },
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      ...createProjectionPorts(),
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({ outcome: "ok", value: { held: "none" } }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
       settingsSourcesOf: vi.fn(),
-      checkPieceSourceOf: vi.fn(),
       namedEngine: { load: vi.fn() },
     });
 
@@ -173,18 +192,19 @@ describe("createPlannedProjection", () => {
   });
 
   it("fails naming the symptom a check names and no catalogue holds, and loads no engine", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const load = vi.fn();
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const plan = createPlannedProjection({
       settingsFile: settingsFile.value,
       command: EMPTY_REPOSITORY_COMMAND,
-      repoRoot: repoRoot,
-      installRoot: installRoot,
-      directory: { list: vi.fn(), create: vi.fn() },
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      ...createProjectionPorts(),
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({
         outcome: "ok",
@@ -205,13 +225,7 @@ describe("createPlannedProjection", () => {
           },
         },
       }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
-      settingsSourcesOf: vi.fn().mockReturnValue({
-        settingsFile: vi.fn(),
-        ruleSetRoot: vi.fn(),
-        catalogue: vi.fn(),
-      }),
-      checkPieceSourceOf: vi.fn(),
+      settingsSourcesOf: createEmptySettingsSources,
       namedEngine: { load },
     });
 
@@ -231,36 +245,37 @@ describe("createPlannedProjection", () => {
   });
 
   it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file, naming the settings file it is handed", async () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["src/testdata", "src/testdata/order.ts", "config/hone.config.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [testdataFolder, orderFixture, settingsFile] = paths.value;
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    const paths = {
+      testdataFolder: "src/testdata",
+      orderFixture: "src/testdata/order.ts",
+      settingsFile: "config/hone.config.json",
+    };
+    assert(areRepoPaths(paths));
     const settings: VersionTwoSettingsFile = {
       ...SETTINGS,
-      eslintConfigRoots: [testdataFolder],
+      eslintConfigRoots: [paths.testdataFolder],
       conventions: {
         conventions: { ...SETTINGS.conventions.conventions, fixtures: ["testdata"] },
         declared: ["fixtures"],
       },
     };
     const plan = createPlannedProjection({
-      settingsFile,
+      settingsFile: paths.settingsFile,
       command: {
         ...EMPTY_REPOSITORY_COMMAND,
         fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
         git: {
           ...EMPTY_REPOSITORY_COMMAND.git,
-          trackedEntries: () => ({ outcome: "ok", value: [{ kind: "file", path: orderFixture }] }),
+          trackedEntries: () => ({
+            outcome: "ok",
+            value: [{ kind: "file", path: paths.orderFixture }],
+          }),
         },
       },
-      repoRoot,
-      installRoot,
-      directory: { list: vi.fn(), create: vi.fn() },
+      ...located,
+      ...createProjectionPorts(),
       recordsReader: {
         recordsReadingOf: () => ({
           outcome: "ok",
@@ -271,13 +286,7 @@ describe("createPlannedProjection", () => {
         outcome: "ok",
         value: { held: "catalogue", catalogue: NOTHING_CATALOGUED },
       }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
-      settingsSourcesOf: vi.fn().mockReturnValue({
-        settingsFile: vi.fn(),
-        ruleSetRoot: vi.fn(),
-        catalogue: vi.fn(),
-      }),
-      checkPieceSourceOf: vi.fn(),
+      settingsSourcesOf: createEmptySettingsSources,
       namedEngine: { load: vi.fn() },
     });
 
@@ -289,7 +298,11 @@ describe("createPlannedProjection", () => {
         kind: "projection-failed",
         failure: {
           context: "repository",
-          failure: { kind: "config-root-untracked", root: testdataFolder, settingsFile },
+          failure: {
+            kind: "config-root-untracked",
+            root: paths.testdataFolder,
+            settingsFile: paths.settingsFile,
+          },
         },
       },
     });
@@ -327,10 +340,9 @@ describe("createPlannedProjection", () => {
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: root.value,
       installRoot: root.value,
-      directory: { list: vi.fn(), create: vi.fn() },
+      ...createProjectionPorts(),
       recordsReader: { recordsReadingOf },
       boundCatalogueOf: () => ({ outcome: "ok", value: held(hone) }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
       settingsSourcesOf: () => ({
         settingsFile: vi.fn(),
         ruleSetRoot: () => ({ outcome: "ok", value: root.value }),
@@ -338,7 +350,6 @@ describe("createPlannedProjection", () => {
           .fn<SettingsSources["catalogue"]>()
           .mockReturnValue({ outcome: "ok", value: held(team) }),
       }),
-      checkPieceSourceOf: vi.fn(),
       namedEngine: { load: vi.fn() },
     });
     const state = { state: "not-adopted" } as const;
@@ -349,7 +360,9 @@ describe("createPlannedProjection", () => {
 
     await plan({ settings, documents: [] });
 
-    const [[request]] = recordsReadingOf.mock.calls;
+    const [requestCall] = recordsReadingOf.mock.calls;
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     expect(request.content.catalogue.symptoms).toEqual([hone, team]);
   });
 });

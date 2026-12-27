@@ -17,6 +17,7 @@ it("lists each tracked manifest that names its package, and leaves out the other
   });
   assert(files.outcome === "ok");
   const [orders] = files.value;
+  assert.isDefined(orders);
   const disk = textsDisk({
     root: "/repo",
     texts: {

@@ -15,7 +15,6 @@ import type { Subcommand } from "../domain/command-line/command-options.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import type { HelpTopic } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -660,8 +659,8 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
   );
 });
 
-function createRecordKindsDirectory(): DirectoryPort {
-  return {
+describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
+  const createRecordKindsDirectory = (): DirectoryPort => ({
     list: vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce({
@@ -678,10 +677,8 @@ function createRecordKindsDirectory(): DirectoryPort {
         ],
       }),
     create: vi.fn<DirectoryPort["create"]>(),
-  };
-}
+  });
 
-describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   it.each([
     { subcommand: "check", given: ["--repo", "/repo"] },
     { subcommand: "project", given: ["--repo", "/repo"] },
@@ -712,10 +709,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
               outcome: "ok",
               value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
             })
-            .mockReturnValueOnce({
-              outcome: "ok",
-              value: "# Authorised location\n",
-            })
+            .mockReturnValueOnce({ outcome: "ok", value: "# Authorised location\n" })
             .mockReturnValueOnce({
               outcome: "ok",
               value: '{ "phrase": "an authorised location" }\n',
@@ -844,9 +838,10 @@ describe("INSTALLED_PORTS", () => {
   });
 
   it("reads whether the base holds hone.config.json through the stages it binds", () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const textInBase = vi
@@ -855,7 +850,11 @@ describe("INSTALLED_PORTS", () => {
     const git = { ...INSTALLED_PORTS.git, textInBase };
     const stages = INSTALLED_PORTS.stagesOver({
       ports: { ...INSTALLED_PORTS, git },
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
     });
     const reads = stages.reads({
       base: { measured: "yes", commit: commit.value, provenance: "in-history" },

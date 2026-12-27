@@ -3,8 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { GitPort, GitTreePort } from "../../application/ports/git-port.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { createExceptionBaseReader } from "./exception-base-reader.ts";
 
 const SOURCE_A = "src/a.ts";
@@ -64,12 +63,14 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [SOURCE_A, DEFAULT_FILE, CONFIG_FILE, CONFIG_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [sourceA, defaultFile, configFile, configFolder] = paths.value;
+    const paths = {
+      sourceA: SOURCE_A,
+      defaultFile: DEFAULT_FILE,
+      configFile: CONFIG_FILE,
+      configFolder: CONFIG_FOLDER,
+    };
+    assert(areRepoPaths(paths));
+    const { sourceA, defaultFile, configFile, configFolder } = paths;
 
     const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
       outcome: "ok",
@@ -125,19 +126,15 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "config/exceptions/file-carve-outs/cd-19.json",
-        DEFAULT_CARVE_OUTS,
-        "config/exceptions/authorised-locations/cd-19.json",
-        CONFIG_FILE,
-        CONFIG_FOLDER,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configCarveOuts, defaultCarveOuts, configLocations, configFile, configFolder] =
-      paths.value;
+    const paths = {
+      configCarveOuts: "config/exceptions/file-carve-outs/cd-19.json",
+      defaultCarveOuts: DEFAULT_CARVE_OUTS,
+      configLocations: "config/exceptions/authorised-locations/cd-19.json",
+      configFile: CONFIG_FILE,
+      configFolder: CONFIG_FOLDER,
+    };
+    assert(areRepoPaths(paths));
+    const { configCarveOuts, defaultCarveOuts, configLocations, configFile, configFolder } = paths;
 
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
@@ -187,17 +184,14 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        DEFAULT_CARVE_OUTS,
-        "discipline-exceptions/authorised-locations/cd-19.json",
-        DEFAULT_FILE,
-        DEFAULT_FOLDER,
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [defaultCarveOuts, defaultLocations, defaultFile, defaultFolder] = paths.value;
+    const paths = {
+      defaultCarveOuts: DEFAULT_CARVE_OUTS,
+      defaultLocations: "discipline-exceptions/authorised-locations/cd-19.json",
+      defaultFile: DEFAULT_FILE,
+      defaultFolder: DEFAULT_FOLDER,
+    };
+    assert(areRepoPaths(paths));
+    const { defaultCarveOuts, defaultLocations, defaultFile, defaultFolder } = paths;
 
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
@@ -246,12 +240,9 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [SOURCE_A, DEFAULT_FILE, DEFAULT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [sourceA, defaultFile, defaultFolder] = paths.value;
+    const paths = { sourceA: SOURCE_A, defaultFile: DEFAULT_FILE, defaultFolder: DEFAULT_FOLDER };
+    assert(areRepoPaths(paths));
+    const { sourceA, defaultFile, defaultFolder } = paths;
 
     const textInBase = vi.fn<GitPort["textInBase"]>();
     const pathsAt = vi
@@ -278,12 +269,9 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const paths = everyOk({
-      entries: [DEFAULT_FILE, DEFAULT_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [defaultFile, defaultFolder] = paths.value;
+    const paths = { defaultFile: DEFAULT_FILE, defaultFolder: DEFAULT_FOLDER };
+    assert(areRepoPaths(paths));
+    const { defaultFile, defaultFolder } = paths;
 
     const createReader = createExceptionBaseReader({
       exceptionsFile: defaultFile,

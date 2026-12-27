@@ -51,17 +51,17 @@ describe("mapPathToRecordsFileStanding", () => {
     { path: "discipline-exceptions/notes.md", standing: "other-file" },
     { path: "src/a.json", standing: "other-file" },
   ] as const)("finds $path to be a $standing", ({ path, standing }) => {
-    const paths = everyOk({
-      entries: [path, "discipline-exceptions.json", "discipline-exceptions"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [pathUnderTest, exceptionsFile, exceptionsFolder] = paths.value;
+    const pathUnderTest = createRepoPath(path);
+    assert(pathUnderTest.outcome === "ok");
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
+    assert(exceptionsFile.outcome === "ok");
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
+    assert(exceptionsFolder.outcome === "ok");
 
     const found = mapPathToRecordsFileStanding({
-      path: pathUnderTest,
-      exceptionsFile,
-      exceptionsFolder,
+      path: pathUnderTest.value,
+      exceptionsFile: exceptionsFile.value,
+      exceptionsFolder: exceptionsFolder.value,
     });
 
     expect(found).toBe(standing);
@@ -76,17 +76,17 @@ describe("mapPathToRecordsFileStanding", () => {
   ] as const)(
     "finds $path to be a $standing under the paths it is handed",
     ({ path, standing }) => {
-      const paths = everyOk({
-        entries: [path, "config/exceptions.json", "config/exceptions"] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [pathUnderTest, exceptionsFile, exceptionsFolder] = paths.value;
+      const pathUnderTest = createRepoPath(path);
+      assert(pathUnderTest.outcome === "ok");
+      const exceptionsFile = createRepoPath("config/exceptions.json");
+      assert(exceptionsFile.outcome === "ok");
+      const exceptionsFolder = createRepoPath("config/exceptions");
+      assert(exceptionsFolder.outcome === "ok");
 
       const found = mapPathToRecordsFileStanding({
-        path: pathUnderTest,
-        exceptionsFile,
-        exceptionsFolder,
+        path: pathUnderTest.value,
+        exceptionsFile: exceptionsFile.value,
+        exceptionsFolder: exceptionsFolder.value,
       });
 
       expect(found).toBe(standing);

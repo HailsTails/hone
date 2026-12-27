@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -12,12 +12,15 @@ describe("readFilesNotInGit", () => {
   it("lists each TypeScript file, unless the settings exclude it or a fixture folder holds it", () => {
     const repo = createAbsoluteRoot("/repo");
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/a.ts", "notes.md", "dist/b.ts", "src/fixtures/order.ts", "dist"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, notes, distB, orderFixture, dist] = paths.value;
+    const paths = {
+      a: "src/a.ts",
+      notes: "notes.md",
+      distB: "dist/b.ts",
+      orderFixture: "src/fixtures/order.ts",
+      dist: "dist",
+    };
+    assert(areRepoPaths(paths));
+    const { a, notes, distB, orderFixture, dist } = paths;
 
     const files = readFilesNotInGit({
       git: {
@@ -45,18 +48,15 @@ describe("readFilesNotInGit", () => {
   it("leaves out a folder with its own hone.config.json, whether git tracks that file or not", () => {
     const repo = createAbsoluteRoot("/repo");
     assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "src/a.ts",
-        "packages/new/hone.config.json",
-        "packages/new/x.ts",
-        "packages/web/y.ts",
-        "packages/web",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [a, newConfig, newX, webY, web] = paths.value;
+    const paths = {
+      a: "src/a.ts",
+      newConfig: "packages/new/hone.config.json",
+      newX: "packages/new/x.ts",
+      webY: "packages/web/y.ts",
+      web: "packages/web",
+    };
+    assert(areRepoPaths(paths));
+    const { a, newConfig, newX, webY, web } = paths;
 
     const files = readFilesNotInGit({
       git: {
@@ -109,9 +109,9 @@ describe("readFilesNotInGit", () => {
   it("lists each name Hone can't hold as a path after the files, whatever the settings leave out", () => {
     const repo = createAbsoluteRoot("/repo");
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: ["src/a.ts", "vendor"] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [a, vendor] = paths.value;
+    const paths = { a: "src/a.ts", vendor: "vendor" };
+    assert(areRepoPaths(paths));
+    const { a, vendor } = paths;
 
     const files = readFilesNotInGit({
       git: {

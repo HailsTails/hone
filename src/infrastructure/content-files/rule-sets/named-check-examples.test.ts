@@ -4,8 +4,8 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples-fault.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createNamedCheckExamplesRepository } from "./named-check-examples.ts";
 
 const INSTALL_ROOT = "/install";
@@ -401,12 +401,9 @@ describe("createNamedCheckExamplesRepository", () => {
   });
 
   it("reads a team's check from the engines folder under its rule set root", () => {
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, "/repo/acme"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, acme] = roots.value;
+    const roots = { installRoot: INSTALL_ROOT, acme: "/repo/acme" };
+    assert(areAbsolutePaths(roots));
+    const { installRoot, acme } = roots;
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi

@@ -135,7 +135,7 @@ const createSiteListener = (observers: SiteObservers) =>
   );
 
 export const isFunctionSite = (node: SyntaxNode): node is FunctionSite => {
-  return FUNCTION_SITE_TYPES.some((type) => type === node.type) && isSyntaxNode(node.body);
+  return FUNCTION_SITE_TYPES.some((type) => type === node.type) && isSyntaxNode(node["body"]);
 };
 
 export const siteRule = (definition: SiteRuleDefinition) => ({

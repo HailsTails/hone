@@ -120,6 +120,13 @@ describe("createSelectionFile reading the selection", () => {
 describe("createSelectionFile refusing a malformed selection", () => {
   it.each([
     {
+      name: "an explicit undefined lookup",
+      document: { version: 1, ruleSets: {}, clauses: {}, eslintConfigLookup: undefined },
+      faults: [
+        { kind: "field-refused", path: ["eslintConfigLookup"], refusal: { kind: "missing" } },
+      ],
+    },
+    {
       name: "an extra top-level key",
       document: {
         version: 1,

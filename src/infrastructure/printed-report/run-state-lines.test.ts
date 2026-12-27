@@ -10,7 +10,6 @@ import type { BaseRevisionAvailability } from "../../domain/repository/base-revi
 import type { RecordsBaseAvailability } from "../../domain/repository/records-base-availability.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
   createAssessmentLine,
@@ -157,17 +156,15 @@ describe("createUnmeasuredLine", () => {
   });
 
   it("points at the engine's slice problems when projection-problems names any", () => {
-    const paths = everyOk({
-      entries: [PROJECTION_FILE, SLICE_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projectionFile, sliceFile] = paths.value;
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const sliceFile = createRepoPath(SLICE_FILE);
+    assert(sliceFile.outcome === "ok");
 
     const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: projectionFile },
-      problems: [{ ...ESLINT_SLICE_PROBLEM, file: sliceFile }],
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile.value },
+      problems: [{ ...ESLINT_SLICE_PROBLEM, file: sliceFile.value }],
     });
 
     expect(line).toEqual(
@@ -178,17 +175,17 @@ describe("createUnmeasuredLine", () => {
   });
 
   it("does not point at another engine's slice problems", () => {
-    const paths = everyOk({
-      entries: [PROJECTION_FILE, SLICE_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projectionFile, sliceFile] = paths.value;
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const sliceFile = createRepoPath(SLICE_FILE);
+    assert(sliceFile.outcome === "ok");
 
     const line = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: projectionFile },
-      problems: [{ scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile }],
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile.value },
+      problems: [
+        { scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile.value },
+      ],
     });
 
     expect(line).toMatch(/^engine-not-run eslint not-included: .*\bhone\.eslint\.mjs\b/u);

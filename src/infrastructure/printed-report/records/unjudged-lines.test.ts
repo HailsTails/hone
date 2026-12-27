@@ -4,22 +4,18 @@ import type { UnjudgedRecord } from "../../../domain/records/answering/answering
 import type { Debt, PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapUnjudgedToLines } from "./unjudged-lines.ts";
 
 describe("mapUnjudgedToLines", () => {
   it("groups the unjudged records by the address they answer, then by cause, counting those unjudged for the base and naming each other record's place", () => {
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/claimed-type.json",
-        "src/adapters/stripe-webhook.ts",
-        "hone-records/ui/debt/inline-script.json",
-        "src/page.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [castFile, webhookFile, debtFile, pageFile] = paths.value;
+    const castFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(castFile.outcome === "ok");
+    const webhookFile = createRepoPath("src/adapters/stripe-webhook.ts");
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/ui/debt/inline-script.json");
+    assert(debtFile.outcome === "ok");
+    const pageFile = createRepoPath("src/page.ts");
+    assert(pageFile.outcome === "ok");
     const ui = createRuleSetName("ui");
     assert(ui.outcome === "ok");
     const createCarriedHolding = (request: {
@@ -38,30 +34,30 @@ describe("mapUnjudgedToLines", () => {
         check: { name: "cast-expressions", symptom: { ruleSet: "hone", name: "claimed-type" } },
       },
       holding: createCarriedHolding({ cause: "base-not-measured" }),
-      file: webhookFile,
+      file: webhookFile.value,
     };
     const scriptDebt: PlacedRecord = {
-      place: { file: debtFile, index: 3 },
+      place: { file: debtFile.value, index: 3 },
       record: {
         kind: "debt",
         symptom: { ruleSet: { name: ui.value }, name: "inline-script" },
         reach: { reaches: "whole-symptom" },
-        file: pageFile,
+        file: pageFile.value,
         holding: createCarriedHolding({ cause: "base-entry-unmapped" }),
       },
     };
     const unjudged: readonly UnjudgedRecord[] = [
       {
-        placed: { place: { file: castFile, index: 0 }, record: castDebt },
+        placed: { place: { file: castFile.value, index: 0 }, record: castDebt },
         cause: "base-not-measured",
       },
       { placed: scriptDebt, cause: "base-entry-unmapped" },
       {
-        placed: { place: { file: castFile, index: 1 }, record: castDebt },
+        placed: { place: { file: castFile.value, index: 1 }, record: castDebt },
         cause: "file-not-measured",
       },
       {
-        placed: { place: { file: castFile, index: 1 }, record: castDebt },
+        placed: { place: { file: castFile.value, index: 1 }, record: castDebt },
         cause: "base-not-measured",
       },
     ];
@@ -76,16 +72,12 @@ describe("mapUnjudgedToLines", () => {
   });
 
   it("counts the same symptom separately in Hone and a team rule set when the base was not measured", () => {
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/claimed-type.json",
-        "hone-records/ui/debt/claimed-type.json",
-        "src/page.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [honeFile, teamFile, file] = paths.value;
+    const honeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(honeFile.outcome === "ok");
+    const teamFile = createRepoPath("hone-records/ui/debt/claimed-type.json");
+    assert(teamFile.outcome === "ok");
+    const file = createRepoPath("src/page.ts");
+    assert(file.outcome === "ok");
     const ui = createRuleSetName("ui");
     assert(ui.outcome === "ok");
     const cause = "base-not-measured";
@@ -99,16 +91,16 @@ describe("mapUnjudgedToLines", () => {
         lacks: [],
         standing: { judgement: "unjudged", cause },
       },
-      file,
+      file: file.value,
     };
     const teamDebt: Debt = {
       ...debt,
       symptom: { ruleSet: { name: ui.value }, name: "claimed-type" },
     };
     const unjudged: readonly UnjudgedRecord[] = [
-      { placed: { place: { file: honeFile, index: 0 }, record: debt }, cause },
-      { placed: { place: { file: teamFile, index: 0 }, record: teamDebt }, cause },
-      { placed: { place: { file: honeFile, index: 1 }, record: debt }, cause },
+      { placed: { place: { file: honeFile.value, index: 0 }, record: debt }, cause },
+      { placed: { place: { file: teamFile.value, index: 0 }, record: teamDebt }, cause },
+      { placed: { place: { file: honeFile.value, index: 1 }, record: debt }, cause },
     ];
 
     const lines = mapUnjudgedToLines({ unjudged });

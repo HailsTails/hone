@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import {
   loadFailureOutcome,
   mapProjectionWritesToOutcome,
@@ -63,12 +62,12 @@ describe("mapProjectionWritesToOutcome", () => {
   });
 
   it("exits 0 and prints one <path> <effect> line per projection write", () => {
-    const paths = everyOk({
-      entries: ["eslint.discipline.config.mjs", "config/eslint.discipline.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [written, unchanged] = paths.value;
+    const paths = {
+      written: "eslint.discipline.config.mjs",
+      unchanged: "config/eslint.discipline.mjs",
+    };
+    assert(areRepoPaths(paths));
+    const { written, unchanged } = paths;
 
     const outcome = mapProjectionWritesToOutcome({
       writes: [

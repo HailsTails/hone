@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createMemberClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import { mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
 describe("mapSelectionToConfinedPackages", () => {
@@ -66,19 +65,21 @@ describe("mapSelectionToConfinedPackages", () => {
   });
 
   it("reads every confinedPackages that is not a list of package names as unreadable, naming each clause and carrying the readable packages", () => {
-    const addresses = everyOk({
-      entries: ["CD-19#import-boundaries", "CD-15#loops", "CD-1#names"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [importBoundaries, loops, names] = addresses.value;
+    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+    assert(importBoundaries.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const names = createClauseAddress("CD-1#names");
+    assert(names.outcome === "ok");
 
     const confined = mapSelectionToConfinedPackages({
       selection: {
         version: 1,
         ruleSets: [],
         clauses: createMemberClauseIndex({
-          members: [{ clause: importBoundaries, choice: { state: "run", mechanism: "walker" } }],
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
         }),
         exclude: [],
         eslintConfigRoots: [],
@@ -87,9 +88,9 @@ describe("mapSelectionToConfinedPackages", () => {
         assessment: { forfeiture: "this-run" },
         clauseSettings: createMemberClauseIndex({
           members: [
-            { clause: importBoundaries, values: { confinedPackages: ["uuid", 3] } },
-            { clause: loops, values: { confinedPackages: "zod" } },
-            { clause: names, values: { confinedPackages: ["eslint"] } },
+            { clause: importBoundaries.value, values: { confinedPackages: ["uuid", 3] } },
+            { clause: loops.value, values: { confinedPackages: "zod" } },
+            { clause: names.value, values: { confinedPackages: ["eslint"] } },
           ],
         }),
         checkEditions: "pinned",
@@ -98,7 +99,7 @@ describe("mapSelectionToConfinedPackages", () => {
 
     expect(confined).toEqual({
       confined: "unreadable",
-      clauses: [importBoundaries, loops],
+      clauses: [importBoundaries.value, loops.value],
       packages: ["eslint"],
     });
   });

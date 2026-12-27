@@ -45,10 +45,10 @@ export const carriedFormSchema = z.looseObject({ carried: z.json() });
 export const debtWireSchema = z.strictObject({
   answers: recordedReachSchema,
   file: repoPathSchema,
-  note: textSchema.optional(),
+  note: textSchema.exactOptional(),
   findings: z.int().nonnegative().optional(),
   held: z.int().min(1).optional(),
-  carried: carriedEntrySchema.optional(),
+  carried: carriedEntrySchema.exactOptional(),
 });
 
 export const whyChainHolderSchema = z.object({ whyChain: whyChainDraftSchema });
@@ -56,7 +56,7 @@ export const whyChainHolderSchema = z.object({ whyChain: whyChainDraftSchema });
 export const statedAuthorisedLocationWireSchema = z.strictObject({
   answers: recordedReachSchema,
   file: repoPathSchema,
-  outsideParty: outsidePartySchema.optional(),
+  outsideParty: outsidePartySchema.exactOptional(),
   targetType: textSchema.optional(),
   flaggedNames: z.tuple([textSchema], textSchema).readonly().optional(),
   pattern: textSchema.optional(),
@@ -69,7 +69,7 @@ export const statedAuthorisedLocationWireSchema = z.strictObject({
 export const carriedAuthorisedLocationWireSchema = z.strictObject({
   answers: recordedReachSchema,
   file: repoPathSchema,
-  outsideParty: outsidePartySchema.optional(),
+  outsideParty: outsidePartySchema.exactOptional(),
   carried: carriedEntrySchema,
 });
 

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
 import { mapTargetToShown, createShownPath } from "./shown-path.ts";
@@ -55,12 +55,9 @@ describe("createShownPath", () => {
   ])(
     "shows $target through the repository's link to the running package as $shown",
     ({ target, shown }) => {
-      const roots = everyOk({
-        entries: [REPO_ROOT, STORE_ROOT] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const roots = { repoRoot: REPO_ROOT, installRoot: STORE_ROOT };
+      assert(areAbsolutePaths(roots));
+      const { repoRoot, installRoot } = roots;
       const link = {
         kind: "linked",
         linkRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",

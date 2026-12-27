@@ -25,6 +25,7 @@ describe("oxlintFaultSchema", () => {
     },
     { kind: "oxlint-directive-unknown", file: "src/a.ts" },
     { kind: "oxlint-disable-unrequested", files: ["src/b.ts", "src/c.ts"] },
+    { kind: "oxlint-finding-unrequested" },
     { kind: "oxlint-request-unmeasured" },
     { kind: "oxlint-listed-files-unlinted" },
     { kind: "oxlint-selected-rules-unmeasured" },

@@ -48,11 +48,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/every-ok.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/json-values/json-kind.test.ts",
       "findings": 4
     },
@@ -70,11 +65,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",

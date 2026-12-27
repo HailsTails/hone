@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
@@ -76,19 +75,19 @@ const lintGovernanceText = (request: {
 
 describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslintVersion }) => {
   it("loads the ESLint line its name states", async () => {
-    const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
+    const peers = { location: PEERS.location, modules };
+
+    const toolchain = await loadEslintToolchain({ peers });
 
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
     expect(toolchain.value.eslintVersion).toBe(eslintVersion);
   });
 
   it("returns each case's flagged lines for the requested rule", async () => {
-    const paths = everyOk({
-      entries: ["cases/class.ts", "cases/no-class.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [casesClass, noClass] = paths.value;
+    const casesClass = createRepoPath("cases/class.ts");
+    assert(casesClass.outcome === "ok");
+    const noClass = createRepoPath("cases/no-class.ts");
+    assert(noClass.outcome === "ok");
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
@@ -106,9 +105,14 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
           name: "class",
           source: "const a = 1;\nclass A {}\n",
           expectedLines: [2],
-          fileName: casesClass,
+          fileName: casesClass.value,
         },
-        { name: "no-class", source: "const a = 1;\n", expectedLines: [], fileName: noClass },
+        {
+          name: "no-class",
+          source: "const a = 1;\n",
+          expectedLines: [],
+          fileName: noClass.value,
+        },
       ],
     });
 

@@ -66,19 +66,16 @@ const readFive = <Draft, Value>(request: {
   if (drafts === undefined || drafts.length !== WHYS_IN_A_CHAIN) {
     return createFaulted({ kind: "whys-not-five" });
   }
-  const first = read({ draft: drafts[0], position: 0 });
-  const second = read({ draft: drafts[1], position: 1 });
-  const third = read({ draft: drafts[2], position: 2 });
-  const fourth = read({ draft: drafts[3], position: 3 });
-  const fifth = read({ draft: drafts[4], position: 4 });
+  const readings = drafts.map((draft, position) => read({ draft, position }));
+  const [first, second, third, fourth, fifth] = readings;
   if (
-    first.outcome === "failed" ||
-    second.outcome === "failed" ||
-    third.outcome === "failed" ||
-    fourth.outcome === "failed" ||
-    fifth.outcome === "failed"
+    first?.outcome !== "ok" ||
+    second?.outcome !== "ok" ||
+    third?.outcome !== "ok" ||
+    fourth?.outcome !== "ok" ||
+    fifth?.outcome !== "ok"
   ) {
-    return { outcome: "failed", error: listFaults([first, second, third, fourth, fifth]) };
+    return { outcome: "failed", error: listFaults(readings) };
   }
   return createRead([first.value, second.value, third.value, fourth.value, fifth.value]);
 };

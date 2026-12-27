@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { Layer } from "../../../domain/settings/conventions.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { EngineCheck, NamedEngineRun } from "../../ports/engine/engine-run.ts";
@@ -96,19 +96,22 @@ const UNDECLARED_RUN_FIELDS = {
   readChangedFiles: READ_CHANGED_FILES,
 } as const;
 
+const ENGINE_ROOTS = { repo: REPO, install: INSTALL };
+
 describe("mapEnginesRequestToRunRequest", () => {
   it("judges the TypeScript among the tracked files, leaving the config lookup to the engine when none is declared", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
-    const paths = everyOk({ entries: [TYPESCRIPT, MANIFEST] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [typescript, manifest] = paths.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
+    const typescript = createRepoPath(TYPESCRIPT);
+    assert(typescript.outcome === "ok");
+    const manifest = createRepoPath(MANIFEST);
+    assert(manifest.outcome === "ok");
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { unchecked: [], tracked: [typescript, manifest], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [typescript.value, manifest.value], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
@@ -122,8 +125,8 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [typescript],
-      trackedPaths: [typescript, manifest],
+      files: [typescript.value],
+      trackedPaths: [typescript.value, manifest.value],
       uncheckedPaths: [],
       checks: [CHECK],
       bindings: [],
@@ -139,9 +142,9 @@ describe("mapEnginesRequestToRunRequest", () => {
   });
 
   it("hands on the declared config lookup", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
@@ -177,20 +180,18 @@ describe("mapEnginesRequestToRunRequest", () => {
   });
 
   it("passes on the tracked files that exclude leaves out", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
-    const paths = everyOk({
-      entries: [TYPESCRIPT, "delivery/proof.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [typescript, proof] = paths.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
+    const typescript = createRepoPath(TYPESCRIPT);
+    assert(typescript.outcome === "ok");
+    const proof = createRepoPath("delivery/proof.ts");
+    assert(proof.outcome === "ok");
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [typescript], unchecked: [proof], declaredConfigRoots: [] },
+      tree: { tracked: [typescript.value], unchecked: [proof.value], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
@@ -204,9 +205,9 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [typescript],
-      trackedPaths: [typescript],
-      uncheckedPaths: [proof],
+      files: [typescript.value],
+      trackedPaths: [typescript.value],
+      uncheckedPaths: [proof.value],
       checks: [],
       bindings: [],
       answered: [],
@@ -221,9 +222,9 @@ describe("mapEnginesRequestToRunRequest", () => {
   });
 
   it("passes on the selected bindings, the declared test files and config roots, and the read of the changed files", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const testFiles: TestFiles = {
@@ -274,9 +275,9 @@ describe("mapEnginesRequestToRunRequest", () => {
   });
 
   it("passes on the run that runs the typed checks", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const roots = ENGINE_ROOTS;
+    assert(areAbsolutePaths(roots));
+    const { repo, install } = roots;
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
@@ -297,9 +298,9 @@ describe("mapEnginesRequestToRunRequest", () => {
   });
 
   it("passes on the declared layers and generated files", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const domainFolder = createRepoPath("src/domain");
     assert(domainFolder.outcome === "ok");
     const domain: Layer = {
@@ -354,12 +355,13 @@ describe("runNamedEngines", () => {
     BINDING,
     { ...BINDING, ruleSet: "hone", engine: "oxlint", checkOptions: { kind: "piece" } } as const,
   ])("loads $engine and runs it over the mapped request", async (row) => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
-    const paths = everyOk({ entries: [TYPESCRIPT, MANIFEST] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [typescript, manifest] = paths.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
+    const typescript = createRepoPath(TYPESCRIPT);
+    assert(typescript.outcome === "ok");
+    const manifest = createRepoPath(MANIFEST);
+    assert(manifest.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...row, edition: firstEdition.value };
@@ -383,7 +385,7 @@ describe("runNamedEngines", () => {
       installRoot: install,
       ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      tree: { unchecked: [], tracked: [typescript, manifest], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [typescript.value, manifest.value], declaredConfigRoots: [] },
     });
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
@@ -397,23 +399,24 @@ describe("runNamedEngines", () => {
       ...UNDECLARED_RUN_FIELDS,
       repoRoot: repo,
       installRoot: install,
-      files: [typescript],
-      trackedPaths: [typescript, manifest],
+      files: [typescript.value],
+      trackedPaths: [typescript.value, manifest.value],
       checks: [CHECK],
       bindings: [binding],
     });
   });
 
   it("omits the paths every engine writes or removes from all runs", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
-    const paths = everyOk({
-      entries: [TYPESCRIPT, "hone.eslint.ts", "hone.eslint.d.mts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [typescript, added, gone] = paths.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
+    const repoPaths = {
+      typescript: TYPESCRIPT,
+      added: "hone.eslint.ts",
+      gone: "hone.eslint.d.mts",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { typescript, added, gone } = repoPaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
@@ -465,9 +468,9 @@ describe("runNamedEngines", () => {
   });
 
   it("returns a failed projection without running any engine", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const typescript = createRepoPath(TYPESCRIPT);
     assert(typescript.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -511,9 +514,9 @@ describe("runNamedEngines", () => {
   });
 
   it("gives back each engine's run", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const typescript = createRepoPath(TYPESCRIPT);
     assert(typescript.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -558,9 +561,9 @@ describe("runNamedEngines", () => {
   });
 
   it("leaves a generated file out of each check that reads generated", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const typescript = createRepoPath(TYPESCRIPT);
     assert(typescript.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -621,15 +624,15 @@ describe("runNamedEngines", () => {
 
 describe("runProjectedEngines", () => {
   it("stamps the projection's outputs on each loaded engine's measurement", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
-    const paths = everyOk({
-      entries: [TYPESCRIPT, PROJECTION, "packages/a"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [typescript, projectionWritten, unapplied] = paths.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
+    const typescript = createRepoPath(TYPESCRIPT);
+    assert(typescript.outcome === "ok");
+    const projectionWritten = createRepoPath(PROJECTION);
+    assert(projectionWritten.outcome === "ok");
+    const unapplied = createRepoPath("packages/a");
+    assert(unapplied.outcome === "ok");
     const eslintReport: NamedEngineRun = {
       ...EMPTY_RUN,
       mechanism: "eslint",
@@ -642,12 +645,12 @@ describe("runProjectedEngines", () => {
       run: vi.fn<LoadedEngine["run"]>(),
       project: async () => ({
         outcome: "ok",
-        value: [{ kind: "write", file: projectionWritten, text: "export {};" }],
+        value: [{ kind: "write", file: projectionWritten.value, text: "export {};" }],
       }),
     };
     const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
       outcome: "ok",
-      value: { report: eslintReport, unappliedSlices: [unapplied] },
+      value: { report: eslintReport, unappliedSlices: [unapplied.value] },
     });
 
     const measured = await runProjectedEngines({
@@ -658,7 +661,11 @@ describe("runProjectedEngines", () => {
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
       },
-      tree: { unchecked: [], tracked: [typescript, projectionWritten], declaredConfigRoots: [] },
+      tree: {
+        unchecked: [],
+        tracked: [typescript.value, projectionWritten.value],
+        declaredConfigRoots: [],
+      },
       runEngine,
     });
 
@@ -666,20 +673,20 @@ describe("runProjectedEngines", () => {
       outcome: "ok",
       value: [
         {
-          report: { ...eslintReport, comparedOutputs: [projectionWritten] },
-          unappliedSlices: [unapplied],
+          report: { ...eslintReport, comparedOutputs: [projectionWritten.value] },
+          unappliedSlices: [unapplied.value],
         },
       ],
     });
   });
 
   it("hands each loaded engine the run without the projection's outputs", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
-    const paths = everyOk({ entries: [TYPESCRIPT, PROJECTION] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [typescript, projectionWritten] = paths.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
+    const repoPaths = { typescript: TYPESCRIPT, projectionWritten: PROJECTION };
+    assert(areRepoPaths(repoPaths));
+    const { typescript, projectionWritten } = repoPaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -701,7 +708,11 @@ describe("runProjectedEngines", () => {
       installRoot: install,
       ...TYPESCRIPT_RUN_INPUTS,
       engine: { load: async () => ({ outcome: "ok", value: loaded }) },
-      tree: { unchecked: [], tracked: [typescript, projectionWritten], declaredConfigRoots: [] },
+      tree: {
+        unchecked: [],
+        tracked: [typescript, projectionWritten],
+        declaredConfigRoots: [],
+      },
       runEngine,
     });
 
@@ -731,9 +742,9 @@ describe("runProjectedEngines", () => {
 
 describe("projectNamedEngines", () => {
   it("projects each engine with the changed files unavailable, since a projection compares against no base revision", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const typescript = createRepoPath(TYPESCRIPT);
     assert(typescript.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -764,7 +775,9 @@ describe("projectNamedEngines", () => {
       engine: { load },
       tree: { unchecked: [], tracked: [typescript.value], declaredConfigRoots: [] },
     });
-    const [[request]] = project.mock.calls;
+    const [requestCall] = project.mock.calls;
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     const changed = request.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
@@ -773,9 +786,9 @@ describe("projectNamedEngines", () => {
 
 describe("runLoadedEngine", () => {
   it("measures the engine's run with no unapplied slices", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const absolutePaths = ENGINE_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, install } = absolutePaths;
     const typescript = createRepoPath(TYPESCRIPT);
     assert(typescript.outcome === "ok");
     const engine: LoadedEngine = {

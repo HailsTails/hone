@@ -5,7 +5,13 @@ const rule = namingPlugin.rules["naming-convention"];
 
 export default {
   meta: { name: "hone-oxlint-extended-naming", version: "0.0.0-local" },
-  rules: {
-    "naming-convention": { ...rule, create: createExtendedNamingCreate({ create: rule.create }) },
-  },
+  rules:
+    rule === undefined
+      ? {}
+      : {
+          "naming-convention": {
+            ...rule,
+            create: createExtendedNamingCreate({ create: rule.create }),
+          },
+        },
 };

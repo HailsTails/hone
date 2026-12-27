@@ -19,9 +19,9 @@ import type {
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import type { CarriedBase } from "./carried-standing.ts";
 import { createOwing, createRecord } from "./record-resolution.ts";
@@ -280,12 +280,10 @@ type HeldEntryRow = { readonly held: HeldAs; readonly entry: ReadonlyJsonValue }
 
 describe("createRecord, under the records folder it is handed", () => {
   it("reads a debt record filed under the records folder it is handed", () => {
-    const paths = everyOk({
-      entries: ["config/records", "config/records/debt/text-past-its-reader.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath("config/records/debt/text-past-its-reader.json");
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
@@ -293,11 +291,11 @@ describe("createRecord, under the records folder it is handed", () => {
     });
 
     const record = createRecord({
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       content,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
@@ -317,12 +315,10 @@ describe("createRecord, under the records folder it is handed", () => {
 
 describe("createRecord, a deviation under the records folder it is handed", () => {
   it("reads a deviation filed under the records folder it is handed", () => {
-    const paths = everyOk({
-      entries: ["config/records", "config/records/deviations/stub-with-vi-fn.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, deviationsFile] = paths.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const deviationsFile = createRepoPath("config/records/deviations/stub-with-vi-fn.json");
+    assert(deviationsFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
@@ -330,11 +326,11 @@ describe("createRecord, a deviation under the records folder it is handed", () =
     });
 
     const record = createRecord({
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       content,
       namedBans: [],
       base: UNMEASURED,
-      file: deviationsFile,
+      file: deviationsFile.value,
       filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
       entry: DEVIATION,
     });
@@ -363,21 +359,19 @@ describe("createRecord, a team's records in its rule set's folder", () => {
       ...TEXT_PAST_ITS_READER,
       ruleSet: { name: acme.value },
     };
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, TEAM_DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, teamDebtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const teamDebtFile = createRepoPath(TEAM_DEBT_FILE);
+    assert(teamDebtFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER, teamTextPastItsReader] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: teamDebtFile,
+      file: teamDebtFile.value,
       filedUnder: { kind: "debt", ruleSet: { name: acme.value } },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
@@ -397,12 +391,10 @@ describe("createRecord, a team's records in its rule set's folder", () => {
   it("refuses a team's debt on a symptom only Hone has, naming it unknown", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, TEAM_DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, teamDebtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const teamDebtFile = createRepoPath(TEAM_DEBT_FILE);
+    assert(teamDebtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
@@ -411,10 +403,10 @@ describe("createRecord, a team's records in its rule set's folder", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: teamDebtFile,
+      file: teamDebtFile.value,
       filedUnder: { kind: "debt", ruleSet: { name: acme.value } },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
@@ -428,12 +420,10 @@ describe("createRecord, a team's records in its rule set's folder", () => {
 
 describe("createRecord, debt", () => {
   it("reads the plan's debt record, which states the symptom and the site and nothing more", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
@@ -442,10 +432,10 @@ describe("createRecord, debt", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
@@ -463,12 +453,10 @@ describe("createRecord, debt", () => {
   });
 
   it("keeps a debt record's optional note", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
@@ -477,10 +465,10 @@ describe("createRecord, debt", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "text-past-its-reader",
@@ -522,12 +510,10 @@ describe("createRecord, debt", () => {
   ] as const)(
     "accepts debt on $symptom.name, since every symptom accepts debt",
     ({ symptom, filePath }) => {
-      const paths = everyOk({
-        entries: [filePath, RECORDS_FOLDER] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [file, recordsFolder] = paths.value;
+      const file = createRepoPath(filePath);
+      assert(file.outcome === "ok");
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
       const doubleWithABody: Symptom = {
         ruleSet: TOOL_RULE_SET,
         name: "double-with-a-body",
@@ -551,10 +537,10 @@ describe("createRecord, debt", () => {
 
       const record = createRecord({
         content,
-        recordsFolder,
+        recordsFolder: recordsFolder.value,
         namedBans: [],
         base: UNMEASURED,
-        file,
+        file: file.value,
         filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
         entry: { answers: symptom.name, file: "src/held.ts" },
       });
@@ -573,12 +559,10 @@ describe("createRecord, debt", () => {
   );
 
   it("refuses debt on a symptom the catalogue does not hold", () => {
-    const paths = everyOk({
-      entries: ["hone-records/debt/unheard-of.json", RECORDS_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, recordsFolder] = paths.value;
+    const file = createRepoPath("hone-records/debt/unheard-of.json");
+    assert(file.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
@@ -587,10 +571,10 @@ describe("createRecord, debt", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file,
+      file: file.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "unheard-of", file: "src/held.ts" },
     });
@@ -602,12 +586,10 @@ describe("createRecord, debt", () => {
   });
 
   it("refuses debt filed under another symptom's file, naming the file it belongs in", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
@@ -616,10 +598,10 @@ describe("createRecord, debt", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "claimed-type", file: "src/held.ts" },
     });
@@ -631,22 +613,20 @@ describe("createRecord, debt", () => {
   });
 
   it("refuses debt that names no site, with the form's faults as values", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "text-past-its-reader" },
     });
@@ -665,12 +645,10 @@ describe("createRecord, debt", () => {
 
 describe("createRecord, authorised locations", () => {
   it("reads the plan's authorised location, resolving its case and the rule that case owes", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
@@ -681,10 +659,10 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: STATED_AUTHORISED_LOCATION,
     });
@@ -717,21 +695,21 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses a stated authorised location on a symptom the catalogue gives no authorised-location correct use", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/authorised-locations/branch-in-a-test.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, branchInATestFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const branchInATestFile = createRepoPath(
+      "hone-records/authorised-locations/branch-in-a-test.json",
+    );
+    assert(branchInATestFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [BRANCH_IN_A_TEST], checks: [TEST_BODY_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: branchInATestFile,
+      file: branchInATestFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -748,21 +726,21 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads a carried authorised location on a symptom the catalogue gives no authorised-location correct use as bound to its check and file", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/authorised-locations/branch-in-a-test.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, branchInATestFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const branchInATestFile = createRepoPath(
+      "hone-records/authorised-locations/branch-in-a-test.json",
+    );
+    assert(branchInATestFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [BRANCH_IN_A_TEST], checks: [TEST_BODY_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const resolved = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: branchInATestFile,
+      file: branchInATestFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "branch-in-a-test#test-body" },
     });
@@ -797,12 +775,10 @@ describe("createRecord, authorised locations", () => {
   ])(
     "refuses an authorised location that names its symptom and no check, as a $held record",
     ({ entry }) => {
-      const paths = everyOk({
-        entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [recordsFolder, authorisedFile] = paths.value;
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+      const authorisedFile = createRepoPath(AUTHORISED_FILE);
+      assert(authorisedFile.outcome === "ok");
       const content = createRuleContent({
         catalogues: [
           { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
@@ -811,10 +787,10 @@ describe("createRecord, authorised locations", () => {
 
       const resolved = createRecord({
         content,
-        recordsFolder,
+        recordsFolder: recordsFolder.value,
         namedBans: [],
         base: UNMEASURED,
-        file: authorisedFile,
+        file: authorisedFile.value,
         filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
         entry,
       });
@@ -827,12 +803,10 @@ describe("createRecord, authorised locations", () => {
   );
 
   it("refuses an authorised location naming an outside party on a symptom that binds none", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
@@ -841,10 +815,10 @@ describe("createRecord, authorised locations", () => {
 
     const resolved = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, outsideParty: "zod" },
     });
@@ -856,12 +830,10 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads the target type an authorised location names on a symptom that binds it, at a check that reports it", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -882,10 +854,10 @@ describe("createRecord, authorised locations", () => {
 
     const resolved = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, targetType: "ReadonlyArray<RowShape>" },
     });
@@ -918,12 +890,10 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads the flagged names an authorised location states on a symptom that binds it, at a check that reports it", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -944,10 +914,10 @@ describe("createRecord, authorised locations", () => {
 
     const resolved = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, flaggedNames: ["GIT_DIR", "PATH"] },
     });
@@ -980,12 +950,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads the pattern an authorised location states on a symptom that binds it, at a check that reports it", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const paths = { recordsFolder: RECORDS_FOLDER, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, authorisedFile } = paths;
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -1042,12 +1009,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads the config an authorised location states its finding referenced from, on a symptom that binds it, at a check that reports it", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const paths = { recordsFolder: RECORDS_FOLDER, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, authorisedFile } = paths;
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -1104,22 +1068,20 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses an authorised location whose flaggedNames list is empty", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, flaggedNames: [] },
     });
@@ -1138,12 +1100,10 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses a target type an authorised location names at a check whose findings do not report it", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -1164,10 +1124,10 @@ describe("createRecord, authorised locations", () => {
 
     const resolved = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, targetType: "RowShape" },
     });
@@ -1181,12 +1141,10 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("accepts an authorised location naming a case the catalogue does not hold, noting the case for the report", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
@@ -1197,10 +1155,10 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, case: "needs-it-here" },
     });
@@ -1232,12 +1190,10 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("accepts an authorised location whose owes is not a rule or principle its case owes, noting the owes for the report", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
@@ -1248,10 +1204,10 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, owes: "written-out-answers" },
     });
@@ -1302,12 +1258,10 @@ describe("createRecord, authorised locations", () => {
   ])(
     "accepts an authorised location whose case or owes is spelt $written, noting it however it is spelt",
     ({ written, note }) => {
-      const paths = everyOk({
-        entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [recordsFolder, authorisedFile] = paths.value;
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+      const authorisedFile = createRepoPath(AUTHORISED_FILE);
+      assert(authorisedFile.outcome === "ok");
       const content = createRuleContent({
         catalogues: [
           {
@@ -1324,10 +1278,10 @@ describe("createRecord, authorised locations", () => {
 
       const record = createRecord({
         content,
-        recordsFolder,
+        recordsFolder: recordsFolder.value,
         namedBans: [],
         base: UNMEASURED,
-        file: authorisedFile,
+        file: authorisedFile.value,
         filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
         entry: { ...STATED_AUTHORISED_LOCATION, ...written },
       });
@@ -1357,15 +1311,12 @@ describe("createRecord, authorised locations", () => {
   );
 
   it("OPEN TABLE, hone#206: accepts Text past its reader at one test site owing Written-out answers, which its indication points at but its case does not owe, with the note", () => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/authorised-locations/text-past-its-reader.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, textPastItsReaderFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const textPastItsReaderFile = createRepoPath(
+      "hone-records/authorised-locations/text-past-its-reader.json",
+    );
+    assert(textPastItsReaderFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         {
@@ -1381,10 +1332,10 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: textPastItsReaderFile,
+      file: textPastItsReaderFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -1423,22 +1374,20 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses an authorised location whose why-chain does not hold, with the chain's faults as values", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -1478,12 +1427,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses an authorised location for a wrong field and for its why-chain's faults together", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const paths = { recordsFolder: RECORDS_FOLDER, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, authorisedFile } = paths;
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
@@ -1533,12 +1479,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses an authorised location with no why-chain for that alone", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const paths = { recordsFolder: RECORDS_FOLDER, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, authorisedFile } = paths;
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
@@ -1575,21 +1518,19 @@ describe("createRecord, a record naming one check of its symptom", () => {
   const DEBT_ON_CLAIMED_TYPE_FILE = "hone-records/debt/claimed-type.json";
 
   it("reads a counted debt on <symptom>#<check> in its symptom's file", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_ON_CLAIMED_TYPE_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtOnClaimedTypeFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
+    assert(debtOnClaimedTypeFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtOnClaimedTypeFile,
+      file: debtOnClaimedTypeFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "claimed-type#cast-expressions",
@@ -1618,21 +1559,19 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("reads a counted debt on <symptom>#<check> carrying a held key an earlier Hone wrote, leaving held off the record", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_ON_CLAIMED_TYPE_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtOnClaimedTypeFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
+    assert(debtOnClaimedTypeFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtOnClaimedTypeFile,
+      file: debtOnClaimedTypeFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "claimed-type#cast-expressions",
@@ -1662,12 +1601,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("reads an authorised location on <symptom>#<check> as reaching that check, filed in its symptom's file", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
@@ -1678,10 +1615,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, answers: "claimed-type#cast-expressions" },
     });
@@ -1714,21 +1651,19 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("reads a carried authorised location on <symptom>#<check> as reaching that check", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "claimed-type#cast-expressions" },
     });
@@ -1765,12 +1700,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
     },
     { name: "another symptom's check", answers: "claimed-type#test-body", check: "test-body" },
   ])("refuses debt naming $name for its symptom", ({ answers, check }) => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_ON_CLAIMED_TYPE_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtOnClaimedTypeFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
+    assert(debtOnClaimedTypeFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         {
@@ -1786,10 +1719,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtOnClaimedTypeFile,
+      file: debtOnClaimedTypeFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers, file: "src/adapters/stripe-webhook.ts" },
     });
@@ -1801,12 +1734,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("accepts an authorised location naming a check its symptom does not have, reaching that unknown check and no other", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
@@ -1817,10 +1748,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, answers: "claimed-type#non-null-assertions" },
     });
@@ -1847,21 +1778,19 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("accepts a carried authorised location naming another symptom's check, reaching that unknown check and no other", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [TEST_BODY_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "claimed-type#test-body" },
     });
@@ -1885,12 +1814,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("refuses debt naming a check filed in another symptom's file, naming its symptom's file", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
@@ -1899,10 +1826,10 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "claimed-type#cast-expressions", file: "src/adapters/stripe-webhook.ts" },
     });
@@ -1914,21 +1841,19 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("refuses debt naming a check of a symptom the catalogue does not hold by its symptom alone", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/debt/unheard-of.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, unheardOfFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const unheardOfFile = createRepoPath("hone-records/debt/unheard-of.json");
+    assert(unheardOfFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: unheardOfFile,
+      file: unheardOfFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "unheard-of#cast-expressions", file: "src/held.ts" },
     });
@@ -2068,21 +1993,19 @@ describe("createOwing", () => {
 
 describe("createRecord, carried records", () => {
   it("lists a carried authorised location with what it lacks, unjudged when the base revision is not measured", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: CARRIED_AUTHORISED_LOCATION,
     });
@@ -2112,25 +2035,23 @@ describe("createRecord, carried records", () => {
   });
 
   it("holds a carried record established when the base revision holds it word for word", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: {
         measured: "yes",
-        entriesByFile: new Map([[authorisedFile, [CARRIED_AUTHORISED_LOCATION]]]),
+        entriesByFile: new Map([[authorisedFile.value, [CARRIED_AUTHORISED_LOCATION]]]),
         unmapped: [],
       },
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: CARRIED_AUTHORISED_LOCATION,
     });
@@ -2160,25 +2081,23 @@ describe("createRecord, carried records", () => {
   });
 
   it("refuses a carried record whose words changed since the base revision", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: {
         measured: "yes",
-        entriesByFile: new Map([[authorisedFile, [CARRIED_AUTHORISED_LOCATION]]]),
+        entriesByFile: new Map([[authorisedFile.value, [CARRIED_AUTHORISED_LOCATION]]]),
         unmapped: [],
       },
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...CARRIED_AUTHORISED_LOCATION,
@@ -2190,21 +2109,19 @@ describe("createRecord, carried records", () => {
   });
 
   it("leaves a carried authorised location unjudged when the entry it carries is one the base could not map", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: { measured: "yes", entriesByFile: new Map(), unmapped: [CARRIED_ENTRY] },
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: CARRIED_AUTHORISED_LOCATION,
     });
@@ -2234,12 +2151,10 @@ describe("createRecord, carried records", () => {
   });
 
   it("leaves a carried debt record unjudged when the entry it carries is one the base could not map", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const entry = {
       kind: "file-carve-out",
       clause: "CD-27#test-body-logic",
@@ -2254,10 +2169,10 @@ describe("createRecord, carried records", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: { measured: "yes", entriesByFile: new Map(), unmapped: [entry] },
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "text-past-its-reader",
@@ -2284,12 +2199,10 @@ describe("createRecord, carried records", () => {
   });
 
   it("reads counted carried debt and preserves its unchanged provenance", () => {
-    const paths = everyOk({
-      entries: [DEBT_FILE, RECORDS_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtFile, recordsFolder] = paths.value;
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const entry = {
       kind: "file-carve-out",
       clause: "CD-27#test-body-logic",
@@ -2304,7 +2217,7 @@ describe("createRecord, carried records", () => {
     };
     const base: CarriedBase = {
       measured: "yes",
-      entriesByFile: new Map([[debtFile, [carriedDebt]]]),
+      entriesByFile: new Map([[debtFile.value, [carriedDebt]]]),
       unmapped: [],
     };
     const content = createRuleContent({
@@ -2315,10 +2228,10 @@ describe("createRecord, carried records", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { ...carriedDebt, findings: 2 },
     });
@@ -2373,15 +2286,12 @@ describe("createRecord, an authorised location's outside party", () => {
     { outsideParty: "@scope/pkg", party: { kind: "package", dependency: "@scope/pkg" } },
     { outsideParty: "node:fs", party: { kind: "scheme-module", specifier: "node:fs" } },
   ])("reads a stated record bound to $outsideParty", ({ outsideParty, party }) => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         {
@@ -2397,10 +2307,10 @@ describe("createRecord, an authorised location's outside party", () => {
     });
     const request: Parameters<typeof createRecord>[0] = {
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: outsideImportPastABoundaryFile,
+      file: outsideImportPastABoundaryFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -2439,15 +2349,12 @@ describe("createRecord, an authorised location's outside party", () => {
   });
 
   it("reads a carried record bound to a whole scheme", () => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
@@ -2456,10 +2363,10 @@ describe("createRecord, an authorised location's outside party", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
     const request: Parameters<typeof createRecord>[0] = {
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: outsideImportPastABoundaryFile,
+      file: outsideImportPastABoundaryFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...CARRIED_AUTHORISED_LOCATION,
@@ -2495,15 +2402,12 @@ describe("createRecord, an authorised location's outside party", () => {
   });
 
   it("refuses a stated record bound to a whole scheme", () => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
     const outsideImportPastABoundary: Symptom = {
       ruleSet: TOOL_RULE_SET,
       name: "outside-import-past-a-boundary",
@@ -2537,10 +2441,10 @@ describe("createRecord, an authorised location's outside party", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: outsideImportPastABoundaryFile,
+      file: outsideImportPastABoundaryFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -2556,15 +2460,12 @@ describe("createRecord, an authorised location's outside party", () => {
   });
 
   it("refuses an outside party that is no package, module or scheme", () => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
@@ -2574,10 +2475,10 @@ describe("createRecord, an authorised location's outside party", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: outsideImportPastABoundaryFile,
+      file: outsideImportPastABoundaryFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -2629,15 +2530,12 @@ describe("createRecord, an authorised location's outside party", () => {
   };
 
   it("reads Hone's own record on git-port.test.ts as bound to its check and file", () => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/authorised-locations/name-off-its-casing.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, nameOffItsCasingFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const nameOffItsCasingFile = createRepoPath(
+      "hone-records/authorised-locations/name-off-its-casing.json",
+    );
+    assert(nameOffItsCasingFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [NAMING_SYMPTOM],
@@ -2647,10 +2545,10 @@ describe("createRecord, an authorised location's outside party", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
     const request: Parameters<typeof createRecord>[0] = {
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: nameOffItsCasingFile,
+      file: nameOffItsCasingFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "name-off-its-casing#naming-convention",
@@ -2698,22 +2596,20 @@ describe("createRecord, a record's own text never stops the reader", () => {
     { answers: "claimed type" },
     { answers: "Claimed-Type" },
   ])("refuses debt whose address is written $answers as a form refusal", ({ answers }) => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, debtFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: debtFile,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers, file: "src/held.ts" },
     });
@@ -2736,22 +2632,20 @@ describe("createRecord, a record's own text never stops the reader", () => {
   });
 
   it("refuses a deviation whose recipe holds a line break as a form refusal", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEVIATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, deviationsFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: deviationsFile,
+      file: deviationsFile.value,
       filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
       entry: { ...DEVIATION, recipe: "stub-with-vi-fn\n" },
     });
@@ -2776,12 +2670,10 @@ describe("createRecord, a record's own text never stops the reader", () => {
 
 describe("createRecord, deviations", () => {
   it("reads the plan's deviation, whose recipe reason is the catalogue's sentence exactly", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEVIATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, deviationsFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
@@ -2790,10 +2682,10 @@ describe("createRecord, deviations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: deviationsFile,
+      file: deviationsFile.value,
       filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
       entry: DEVIATION,
     });
@@ -2814,22 +2706,20 @@ describe("createRecord, deviations", () => {
   it("reads a team's deviation as from the team's recipe, not Hone's of the same name", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/acme/deviations/stub-with-vi-fn.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, stubWithViFnFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const stubWithViFnFile = createRepoPath("hone-records/acme/deviations/stub-with-vi-fn.json");
+    assert(stubWithViFnFile.outcome === "ok");
     const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: { name: acme.value } };
     const catalogue = { ...NO_ITEMS, recipes: [STUB_WITH_VIFN, teamRecipe] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: stubWithViFnFile,
+      file: stubWithViFnFile.value,
       filedUnder: { kind: "deviations", ruleSet: { name: acme.value } },
       entry: DEVIATION,
     });
@@ -2850,12 +2740,10 @@ describe("createRecord, deviations", () => {
   it("refuses a team's deviation from a recipe only Hone has", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/acme/deviations/stub-with-vi-fn.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, stubWithViFnFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const stubWithViFnFile = createRepoPath("hone-records/acme/deviations/stub-with-vi-fn.json");
+    assert(stubWithViFnFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
@@ -2864,10 +2752,10 @@ describe("createRecord, deviations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: stubWithViFnFile,
+      file: stubWithViFnFile.value,
       filedUnder: { kind: "deviations", ruleSet: { name: acme.value } },
       entry: DEVIATION,
     });
@@ -2879,12 +2767,10 @@ describe("createRecord, deviations", () => {
   });
 
   it("refuses a deviation whose recipe reason is not the catalogue's sentence", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEVIATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, deviationsFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
@@ -2893,10 +2779,10 @@ describe("createRecord, deviations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: deviationsFile,
+      file: deviationsFile.value,
       filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
       entry: { ...DEVIATION, recipeReason: "Stubs are simpler." },
     });
@@ -2915,12 +2801,10 @@ describe("createRecord, deviations", () => {
   });
 
   it("refuses a deviation from a recipe the catalogue does not hold", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/deviations/hand-rolled-fakes.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, handRolledFakesFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const handRolledFakesFile = createRepoPath("hone-records/deviations/hand-rolled-fakes.json");
+    assert(handRolledFakesFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
@@ -2929,10 +2813,10 @@ describe("createRecord, deviations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: handRolledFakesFile,
+      file: handRolledFakesFile.value,
       filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
       entry: { ...DEVIATION, recipe: "hand-rolled-fakes" },
     });
@@ -2944,15 +2828,12 @@ describe("createRecord, deviations", () => {
   });
 
   it("refuses a deviation filed under another recipe's file", () => {
-    const paths = everyOk({
-      entries: [
-        RECORDS_FOLDER,
-        "hone-records/deviations/whole-written-out-expectation.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, wholeWrittenOutExpectationFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const wholeWrittenOutExpectationFile = createRepoPath(
+      "hone-records/deviations/whole-written-out-expectation.json",
+    );
+    assert(wholeWrittenOutExpectationFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
@@ -2961,10 +2842,10 @@ describe("createRecord, deviations", () => {
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [],
       base: UNMEASURED,
-      file: wholeWrittenOutExpectationFile,
+      file: wholeWrittenOutExpectationFile.value,
       filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
       entry: DEVIATION,
     });
@@ -2978,22 +2859,20 @@ describe("createRecord, deviations", () => {
 
 describe("createRecord, dependency records", () => {
   it("reads the plan's dependency record", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, dependenciesFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: dependenciesFile,
+      file: dependenciesFile.value,
       filedUnder: { kind: "dependency-records" },
       entry: {
         dependency: "zod",
@@ -3014,22 +2893,20 @@ describe("createRecord, dependency records", () => {
   });
 
   it("keeps a peer dependency's risk to whoever runs it", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, dependenciesFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: dependenciesFile,
+      file: dependenciesFile.value,
       filedUnder: { kind: "dependency-records" },
       entry: {
         dependency: "eslint",
@@ -3052,22 +2929,20 @@ describe("createRecord, dependency records", () => {
   });
 
   it("refuses a dependency record that would make a named ban correct", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, dependenciesFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: dependenciesFile,
+      file: dependenciesFile.value,
       filedUnder: { kind: "dependency-records" },
       entry: {
         dependency: "lodash",
@@ -3085,22 +2960,20 @@ describe("createRecord, dependency records", () => {
   it.each([{ dependency: "Lodash" }, { dependency: "LODASH" }])(
     "refuses a dependency record on $dependency, since a ban is not beaten by case",
     ({ dependency }) => {
-      const paths = everyOk({
-        entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [recordsFolder, dependenciesFile] = paths.value;
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+      const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+      assert(dependenciesFile.outcome === "ok");
       const content = createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
       });
 
       const record = createRecord({
         content,
-        recordsFolder,
+        recordsFolder: recordsFolder.value,
         namedBans: [{ outsideDependency: "lodash" }],
         base: UNMEASURED,
-        file: dependenciesFile,
+        file: dependenciesFile.value,
         filedUnder: { kind: "dependency-records" },
         entry: { dependency, nativeWay: "Array methods", whyNotEnough: "groupBy was missing." },
       });
@@ -3110,22 +2983,20 @@ describe("createRecord, dependency records", () => {
   );
 
   it("reads a dependency record on a legacy package name with capitals", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, dependenciesFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: dependenciesFile,
+      file: dependenciesFile.value,
       filedUnder: { kind: "dependency-records" },
       entry: {
         dependency: "JSONStream",
@@ -3153,22 +3024,20 @@ describe("createRecord, dependency records", () => {
   ])(
     "refuses a dependency written $dependency, which is not the name of one direct outside dependency",
     ({ dependency }) => {
-      const paths = everyOk({
-        entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [recordsFolder, dependenciesFile] = paths.value;
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+      const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+      assert(dependenciesFile.outcome === "ok");
       const content = createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
       });
 
       const record = createRecord({
         content,
-        recordsFolder,
+        recordsFolder: recordsFolder.value,
         namedBans: [{ outsideDependency: "lodash" }],
         base: UNMEASURED,
-        file: dependenciesFile,
+        file: dependenciesFile.value,
         filedUnder: { kind: "dependency-records" },
         entry: { dependency, nativeWay: "Array methods", whyNotEnough: "groupBy was missing." },
       });
@@ -3192,22 +3061,20 @@ describe("createRecord, dependency records", () => {
   );
 
   it("reads a scoped dependency by its full name", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, DEPENDENCIES_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, dependenciesFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
     });
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: dependenciesFile,
+      file: dependenciesFile.value,
       filedUnder: { kind: "dependency-records" },
       entry: {
         dependency: "@typescript-eslint/parser",
@@ -3230,12 +3097,10 @@ describe("createRecord, dependency records", () => {
 
 describe("createRecord, a named ban refuses no debt and no authorised location", () => {
   it("accepts debt at a site that uses a named ban", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, "hone-records/debt/claimed-type.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, claimedTypeFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
@@ -3244,10 +3109,10 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: claimedTypeFile,
+      file: claimedTypeFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: { answers: "claimed-type", file: "src/collections/lodash-grouping.ts" },
     });
@@ -3265,12 +3130,10 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
   });
 
   it("accepts an authorised location at a site that uses a named ban", () => {
-    const paths = everyOk({
-      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, authorisedFile] = paths.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const catalogue = {
       ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
@@ -3281,10 +3144,10 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
 
     const record = createRecord({
       content,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
-      file: authorisedFile,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, file: "src/collections/lodash-grouping.ts" },
     });

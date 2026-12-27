@@ -124,6 +124,7 @@ describe("findOneTestConstantForm", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);
@@ -153,6 +154,7 @@ describe("findOneTestConstantForm", () => {
       true,
     );
     const [statement] = declaredIn.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);
@@ -176,6 +178,7 @@ describe("findOneTestConstantForm", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
     assert(syntaxApi.isCallExpression(statement.expression));
     const [, callback] = statement.expression.arguments;
@@ -183,6 +186,7 @@ describe("findOneTestConstantForm", () => {
     assert(syntaxApi.isArrowFunction(callback));
     assert(syntaxApi.isBlock(callback.body));
     const [inner] = callback.body.statements;
+    assert.isDefined(inner);
     assert(syntaxApi.isVariableStatement(inner));
     const [declaration] = inner.declarationList.declarations;
     assert.isDefined(declaration);
@@ -206,6 +210,7 @@ describe("findOneTestConstantForm", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isForStatement(statement));
     assert.isDefined(statement.initializer);
     assert(syntaxApi.isVariableDeclarationList(statement.initializer));

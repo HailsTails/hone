@@ -81,7 +81,7 @@ describe("resolvedConfigSchema", () => {
     const { plugins } = resolvedConfigSchema.parse({ plugins: { p: plugin } });
 
     assert(plugins !== undefined);
-    expect(plugins.p).toBe(plugin);
+    expect(plugins["p"]).toBe(plugin);
   });
 });
 

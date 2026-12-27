@@ -75,7 +75,7 @@ const selectionWireSchema = z.strictObject({
     .transform((clauses) => Object.entries(clauses))
     .pipe(z.array(z.tuple([clauseAddressSchema, clauseChoiceSchema]))),
   exclude: z.array(literalRepoPathSchema).default([]),
-  eslintConfigLookup: eslintConfigLookupSchema.optional(),
+  eslintConfigLookup: eslintConfigLookupSchema.exactOptional(),
   eslintConfigRoots: z.array(literalRepoPathSchema).default([]),
   fileExceptionWhyChains: fileExceptionWhyChainsSchema.default("required"),
   reportOutput: reportOutputSchema.default("full"),

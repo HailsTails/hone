@@ -43,7 +43,7 @@ const mapPageToLinked = (request: {
   );
   const headings = lines
     .filter((_line, at) => prose.has(at))
-    .flatMap((line) => HEADING.exec(line)?.groups?.title ?? [])
+    .flatMap((line) => HEADING.exec(line)?.groups?.["title"] ?? [])
     .map((title) => mapTitleToAnchor({ title }));
   return lines
     .map((line, at) =>

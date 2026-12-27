@@ -15,9 +15,9 @@ import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 const sharedSettings = {
   pluginNamespace: pluginNamespaceSchema,
   rule: z.string(),
-  authoredCheck: checkAddressSchema.optional(),
-  options: ruleOptionsSchema.optional(),
-  optionsByEdition: optionsByEditionSchema.optional(),
+  authoredCheck: checkAddressSchema.exactOptional(),
+  options: ruleOptionsSchema.exactOptional(),
+  optionsByEdition: optionsByEditionSchema.exactOptional(),
 };
 
 const reusedRuleSourceSchema = z.enum(REUSED_RULE_SOURCES);
@@ -35,7 +35,7 @@ export const eslintPieceSettingsSchema = z
     z.strictObject({
       ...sharedSettings,
       reuses: reusedRuleSourceSchema,
-      reusesByEdition: createByEditionSchema({ setting: reusedRuleSourceSchema }).optional(),
+      reusesByEdition: createByEditionSchema({ setting: reusedRuleSourceSchema }).exactOptional(),
     }),
   ])
   .readonly();

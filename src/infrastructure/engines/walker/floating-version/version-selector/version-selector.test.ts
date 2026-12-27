@@ -149,6 +149,12 @@ describe("version-selector", () => {
       ],
     },
     {
+      name: "passes a pinned workflow action with a trailing comment on a CRLF line",
+      file: WORKFLOW,
+      source: "- uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # pinned\r\n",
+      expected: [],
+    },
+    {
       name: "passes an action commit and exact runtime while leaving matrix interpolation to review",
       file: WORKFLOW,
       source:

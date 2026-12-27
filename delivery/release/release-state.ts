@@ -45,14 +45,14 @@ export const remoteTagsOf = (request: {
           return soFar;
         }
         const groups = REMOTE_TAG_LINE.exec(line)?.groups;
-        return groups?.commit === undefined || groups.name === undefined
+        return groups?.["commit"] === undefined || groups["name"] === undefined
           ? {
               outcome: "failed",
               error: `cannot read the remote's tags: ${JSON.stringify(line)} is not a git ls-remote tag line`,
             }
           : {
               outcome: "ok",
-              value: [...soFar.value, { commit: groups.commit, name: groups.name }],
+              value: [...soFar.value, { commit: groups["commit"], name: groups["name"] }],
             };
       },
       { outcome: "ok", value: [] },

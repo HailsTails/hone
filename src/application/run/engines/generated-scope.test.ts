@@ -1,10 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import type { BoundCheckMeasurement } from "../../../domain/runner/check-observations.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import { mapRunToGeneratedScope } from "./generated-scope.ts";
 
@@ -36,12 +37,9 @@ describe("mapRunToGeneratedScope", () => {
   it("makes a generated file inapplicable to a check that reads generated, keeping authored files and other checks", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/generated/client.ts", "src/order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [client, order] = paths.value;
+    const repoPaths = { client: "src/generated/client.ts", order: "src/order.ts" };
+    assert(areRepoPaths(repoPaths));
+    const { client, order } = repoPaths;
     const reading: CheckBinding = {
       ...NAMING_BINDING,
       conventions: ["generated"],
@@ -54,18 +52,22 @@ describe("mapRunToGeneratedScope", () => {
       edition: firstEdition.value,
     };
     const anchor = { line: 1, column: 0 };
+    const ruleSet = TOOL_RULE_SET;
+    const generatedNaming: BoundCheckMeasurement = {
+      check: reading.address,
+      file: client,
+      ruleSet,
+    };
+    const authoredNaming: BoundCheckMeasurement = { check: reading.address, file: order, ruleSet };
+    const otherCheck: BoundCheckMeasurement = { check: other.address, file: client, ruleSet };
     const run: NamedEngineRun = {
       ...EMPTY_RUN,
       hits: [
-        { check: reading.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "a_b" },
-        { check: reading.address, ruleSet: TOOL_RULE_SET, file: order, anchor, snippet: "c_d" },
-        { check: other.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "any" },
+        { ...generatedNaming, anchor, snippet: "a_b" },
+        { ...authoredNaming, anchor, snippet: "c_d" },
+        { ...otherCheck, anchor, snippet: "any" },
       ],
-      measured: [
-        { check: reading.address, file: client, ruleSet: TOOL_RULE_SET },
-        { check: reading.address, file: order, ruleSet: TOOL_RULE_SET },
-        { check: other.address, file: client, ruleSet: TOOL_RULE_SET },
-      ],
+      measured: [generatedNaming, authoredNaming, otherCheck],
     };
 
     const scoped = mapRunToGeneratedScope({
@@ -79,8 +81,8 @@ describe("mapRunToGeneratedScope", () => {
     expect(scoped).toEqual({
       ...EMPTY_RUN,
       hits: [
-        { check: reading.address, ruleSet: TOOL_RULE_SET, file: order, anchor, snippet: "c_d" },
-        { check: other.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "any" },
+        { check: reading.address, ruleSet, file: order, anchor, snippet: "c_d" },
+        { check: other.address, ruleSet, file: client, anchor, snippet: "any" },
       ],
       measured: [
         { check: reading.address, file: order, ruleSet: TOOL_RULE_SET },
@@ -97,12 +99,12 @@ describe("mapRunToGeneratedScope", () => {
   it("drops a reading check's native exceptions in a generated file, keeping the rest", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/generated/client.ts", "src/order.ts", "package.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [client, order, manifest] = paths.value;
+    const client = createRepoPath("src/generated/client.ts");
+    assert(client.outcome === "ok");
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
+    const manifest = createRepoPath("package.json");
+    assert(manifest.outcome === "ok");
     const reading: CheckBinding = {
       ...NAMING_BINDING,
       conventions: ["generated"],
@@ -112,7 +114,7 @@ describe("mapRunToGeneratedScope", () => {
       kind: "command-line-option",
       check: reading.address,
       ruleSet: TOOL_RULE_SET,
-      location: manifest,
+      location: manifest.value,
       script: "lint",
       option: "--quiet",
       cause: { kind: "weakens-run" },
@@ -121,12 +123,12 @@ describe("mapRunToGeneratedScope", () => {
       kind: "ignore",
       check: reading.address,
       ruleSet: TOOL_RULE_SET,
-      file: order,
+      file: order.value,
     } as const;
     const run: NamedEngineRun = {
       ...EMPTY_RUN,
       nativeExceptions: [
-        { kind: "ignore", check: reading.address, ruleSet: TOOL_RULE_SET, file: client },
+        { kind: "ignore", check: reading.address, ruleSet: TOOL_RULE_SET, file: client.value },
         kept,
         option,
       ],

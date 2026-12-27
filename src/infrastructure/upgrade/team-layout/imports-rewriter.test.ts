@@ -1,24 +1,21 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createImportsRewriterOf } from "./imports-rewriter.ts";
 
 describe("createImportsRewriterOf", () => {
   it("hands back an import rewriter over the import specifier sites it loads", async () => {
-    const paths = everyOk({
-      entries: [
-        "acme/mechanisms/audit/ACME-1/scratch.ts",
-        "acme/engines/walker/scratch-file/scratch-files/scratch.ts",
-        "acme/mechanisms/audit/ACME-1",
-        "acme/mechanisms/audit/ACME-1/names.ts",
-        "acme/engines/walker/scratch-file/draft-files/names.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, movedTo, folder, namesFile, movedNamesFile] = paths.value;
+    const file = createRepoPath("acme/mechanisms/audit/ACME-1/scratch.ts");
+    assert(file.outcome === "ok");
+    const movedTo = createRepoPath("acme/engines/walker/scratch-file/scratch-files/scratch.ts");
+    assert(movedTo.outcome === "ok");
+    const folder = createRepoPath("acme/mechanisms/audit/ACME-1");
+    assert(folder.outcome === "ok");
+    const namesFile = createRepoPath("acme/mechanisms/audit/ACME-1/names.ts");
+    assert(namesFile.outcome === "ok");
+    const movedNamesFile = createRepoPath("acme/engines/walker/scratch-file/draft-files/names.ts");
+    assert(movedNamesFile.outcome === "ok");
     const importsRewriterOf = createImportsRewriterOf({
       loadSites: async () => ({
         outcome: "ok",
@@ -36,10 +33,10 @@ describe("createImportsRewriterOf", () => {
 
     const rewritten = rewriter.value({
       text: 'import { names } from "./names.ts";\n',
-      file,
-      movedTo,
-      folder,
-      moved: new Map([[namesFile, movedNamesFile]]),
+      file: file.value,
+      movedTo: movedTo.value,
+      folder: folder.value,
+      moved: new Map([[namesFile.value, movedNamesFile.value]]),
     });
 
     expect(rewritten).toStrictEqual({

@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../repository/repo-path.ts";
 import { createEdition } from "../rule-set/create-edition.ts";
 import type { SourceCase } from "../rule-set/rule-set-types.ts";
-import { everyOk } from "../settings/every-ok.ts";
 import { casesByEdition } from "./edition-runs.ts";
 
 const UNSTATED = {
@@ -24,16 +23,14 @@ const LATER = {
 
 describe("casesByEdition", () => {
   it("runs every case under the default edition when no case names another", () => {
-    const paths = everyOk({
-      entries: ["a.test.ts", "b.test.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [unstatedFile, firstFile] = paths.value;
+    const unstatedFile = createRepoPath("a.test.ts");
+    assert(unstatedFile.outcome === "ok");
+    const firstFile = createRepoPath("b.test.ts");
+    assert(firstFile.outcome === "ok");
     const first = createEdition("1");
     assert(first.outcome === "ok");
-    const unstated: SourceCase = { ...UNSTATED, fileName: unstatedFile };
-    const firstCase: SourceCase = { ...FIRST, fileName: firstFile, edition: first.value };
+    const unstated: SourceCase = { ...UNSTATED, fileName: unstatedFile.value };
+    const firstCase: SourceCase = { ...FIRST, fileName: firstFile.value, edition: first.value };
 
     const runs = casesByEdition({ defaultEdition: first.value, cases: [unstated, firstCase] });
 
@@ -41,19 +38,19 @@ describe("casesByEdition", () => {
   });
 
   it("runs each named edition's cases apart, the default edition first", () => {
-    const paths = everyOk({
-      entries: ["a.test.ts", "b.test.ts", "c.test.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [unstatedFile, firstFile, laterFile] = paths.value;
+    const unstatedFile = createRepoPath("a.test.ts");
+    assert(unstatedFile.outcome === "ok");
+    const firstFile = createRepoPath("b.test.ts");
+    assert(firstFile.outcome === "ok");
+    const laterFile = createRepoPath("c.test.ts");
+    assert(laterFile.outcome === "ok");
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
     assert(second.outcome === "ok");
-    const unstated: SourceCase = { ...UNSTATED, fileName: unstatedFile };
-    const firstCase: SourceCase = { ...FIRST, fileName: firstFile, edition: first.value };
-    const laterCase: SourceCase = { ...LATER, fileName: laterFile, edition: second.value };
+    const unstated: SourceCase = { ...UNSTATED, fileName: unstatedFile.value };
+    const firstCase: SourceCase = { ...FIRST, fileName: firstFile.value, edition: first.value };
+    const laterCase: SourceCase = { ...LATER, fileName: laterFile.value, edition: second.value };
 
     const runs = casesByEdition({
       defaultEdition: first.value,

@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { DirectoryRemovalPort } from "./directory-removal-port.ts";
 import type { HoneCommandPort } from "./hone-command-port.ts";
 import type { SampleSettingsPort } from "./sample-settings-port.ts";
@@ -17,12 +16,14 @@ describe("writeSideTree", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/x", "/i", "/h", "/b"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [indexFolder, installRoot, installedEntry, baselineRoot] = roots.value;
+    const indexFolder = createAbsoluteRoot("/x");
+    assert(indexFolder.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/i");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/h");
+    assert(installedEntry.outcome === "ok");
+    const baselineRoot = createAbsoluteRoot("/b");
+    assert(baselineRoot.outcome === "ok");
     const settingsWrite = vi
       .fn<SampleSettingsPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: null });
@@ -35,7 +36,7 @@ describe("writeSideTree", () => {
         temporaryFolders: {
           write: vi
             .fn<TemporaryFolderPort["write"]>()
-            .mockReturnValue({ outcome: "ok", value: indexFolder }),
+            .mockReturnValue({ outcome: "ok", value: indexFolder.value }),
         },
         trees: {
           read: vi.fn<TargetTreePort["read"]>().mockReturnValue({ outcome: "ok", value: "5d1e" }),
@@ -47,11 +48,11 @@ describe("writeSideTree", () => {
         },
       },
       install: {
-        directory: installRoot,
-        command: installedEntry,
+        directory: installRoot.value,
+        command: installedEntry.value,
         resolvedHone: "/i/node_modules/hone",
       },
-      settingsRoot: baselineRoot,
+      settingsRoot: baselineRoot.value,
       sample,
     });
 
@@ -71,20 +72,17 @@ describe("writeSideTree", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: [
-        "/tmp/hone-i7",
-        "/work/install",
-        "/work/install/hone.js",
-        "/work/baseline",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [indexFolder, installRoot, installedEntry, baselineRoot] = roots.value;
+    const indexFolder = createAbsoluteRoot("/tmp/hone-i7");
+    assert(indexFolder.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/work/install/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const baselineRoot = createAbsoluteRoot("/work/baseline");
+    assert(baselineRoot.outcome === "ok");
     const folderWrite = vi
       .fn<TemporaryFolderPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: indexFolder });
+      .mockReturnValue({ outcome: "ok", value: indexFolder.value });
     const treesRead = vi
       .fn<TargetTreePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "5d1e0a2c" });
@@ -107,11 +105,11 @@ describe("writeSideTree", () => {
         directories: { remove },
       },
       install: {
-        directory: installRoot,
-        command: installedEntry,
+        directory: installRoot.value,
+        command: installedEntry.value,
         resolvedHone: "/work/install/node_modules/hone",
       },
-      settingsRoot: baselineRoot,
+      settingsRoot: baselineRoot.value,
       sample,
     });
 
@@ -132,12 +130,12 @@ describe("writeSideTree", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/install", "/work/install/hone.js", "/work/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, honeRoot] = roots.value;
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/work/install/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
 
     const honeRun = vi
       .fn<HoneCommandPort["run"]>()
@@ -165,11 +163,11 @@ describe("writeSideTree", () => {
         directories: { remove: vi.fn<DirectoryRemovalPort["remove"]>() },
       },
       install: {
-        directory: installRoot,
-        command: installedEntry,
+        directory: installRoot.value,
+        command: installedEntry.value,
         resolvedHone: "/work/install/node_modules/hone",
       },
-      settingsRoot: honeRoot,
+      settingsRoot: honeRoot.value,
       sample,
     });
 
@@ -194,12 +192,12 @@ describe("writeSideTree", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/install", "/work/install/hone.js", "/work/baseline"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, baselineRoot] = roots.value;
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
+    const installedEntry = createAbsoluteRoot("/work/install/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const baselineRoot = createAbsoluteRoot("/work/baseline");
+    assert(baselineRoot.outcome === "ok");
 
     const honeRun = vi.fn<HoneCommandPort["run"]>();
 
@@ -221,11 +219,11 @@ describe("writeSideTree", () => {
         directories: { remove: vi.fn<DirectoryRemovalPort["remove"]>() },
       },
       install: {
-        directory: installRoot,
-        command: installedEntry,
+        directory: installRoot.value,
+        command: installedEntry.value,
         resolvedHone: "/work/install/node_modules/hone",
       },
-      settingsRoot: baselineRoot,
+      settingsRoot: baselineRoot.value,
       sample,
     });
 

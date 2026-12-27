@@ -250,7 +250,9 @@ describe("an outcome nobody reads", () => {
       caseFiles: [{ fileName: file, source }],
     });
     const { covered } = readTypeCoverage({ files: [file] });
-    const typeProgram = covered[0].createTypeProgram();
+    const [coverage] = covered;
+    assert.isDefined(coverage);
+    const typeProgram = coverage.createTypeProgram();
     assert(typeProgram.outcome === "ok");
     const { program, readTree } = typeProgram.value;
     const sourceFile = readTree({ file });

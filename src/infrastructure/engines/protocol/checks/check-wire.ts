@@ -17,33 +17,43 @@ const measurement = { check: checkAddressSchema, file: repoPathSchema };
 
 export const checkMeasurementSchema = z.strictObject(measurement).readonly();
 
-const checkHitWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
-  z
-    .strictObject({
-      ...measurement,
-      ...identity,
-      anchor: anchorSchema,
-      snippet: snippetSchema,
-      remedy: remedySchema.optional(),
-      specifics: reportedSpecificsSchema.optional(),
-      alsoWrittenIn: z
-        .object({
-          files: z.tuple([repoPathSchema], repoPathSchema).readonly(),
-          more: z.number().int().nonnegative(),
-        })
-        .readonly()
-        .optional(),
+const pieceHit = z.strictObject({
+  check: checkAddressSchema,
+  anchor: anchorSchema,
+  snippet: snippetSchema,
+  remedy: remedySchema.optional(),
+  specifics: reportedSpecificsSchema.optional(),
+  alsoWrittenIn: z
+    .object({
+      files: z.tuple([repoPathSchema], repoPathSchema).readonly(),
+      more: z.number().int().nonnegative(),
     })
-    .readonly();
+    .readonly()
+    .optional(),
+});
 
-export const checkHitSchema = checkHitWith({});
+const decodeHit = <Hit extends z.output<typeof pieceHit>>({
+  remedy,
+  specifics,
+  alsoWrittenIn,
+  ...hit
+}: Hit) => ({
+  ...hit,
+  ...(remedy === undefined ? {} : { remedy }),
+  ...(specifics === undefined ? {} : { specifics }),
+  ...(alsoWrittenIn === undefined ? {} : { alsoWrittenIn }),
+});
+
+const checkHit = pieceHit.extend({ file: repoPathSchema });
+export const pieceHitSchema = pieceHit.transform(decodeHit).readonly();
+export const checkHitSchema = checkHit.transform(decodeHit).readonly();
 
 const boundIdentity = { ruleSet: ruleSetIdentitySchema };
 export const boundCheckMeasurementSchema = z
   .strictObject({ ...measurement, ...boundIdentity })
   .readonly();
 
-export const boundCheckHitSchema = checkHitWith(boundIdentity);
+export const boundCheckHitSchema = checkHit.extend(boundIdentity).transform(decodeHit).readonly();
 
 const scriptOptionCauseSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("weakens-run") }),

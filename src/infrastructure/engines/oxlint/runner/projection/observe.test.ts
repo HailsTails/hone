@@ -168,10 +168,17 @@ describe("observeProjection", () => {
       cause: { kind: "oxlint-projection-not-extended" },
     },
   ])("gives $name as why the scope is not included", ({ overriding, cause }) => {
+    const path = createDefaultPathPort({});
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(PROJECTION_READ)
+      .mockReturnValueOnce({ outcome: "ok", value: "export const value = 1;" });
+
     const observation = observeProjection({
       ...REQUEST,
       scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] },
       rules: [{ binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS }],
+      fileText: { read, exists: () => "present" },
       configured: () => ({
         outcome: "ok",
         value: { state: "not-included", overriding },
@@ -187,9 +194,14 @@ describe("observeProjection", () => {
         cause,
       },
     });
+    expect(read.mock.calls).toEqual([
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_PROJECTION] }) }],
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_VALUE] }) }],
+    ]);
   });
 
   it("withholds measurement and lists a native exception for a check in a package's native suppressions", () => {
+    const path = createDefaultPathPort({});
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce(PROJECTION_READ)
@@ -226,32 +238,54 @@ describe("observeProjection", () => {
         ],
       },
     });
-  });
-
-  it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
-    const disable = { fileName: "src/other.ts", line: 1, text: "eslint-disable" };
-
-    const observation = observeProjection({
-      ...REQUEST,
-      scope: { ...ROOT_SCOPE, files: [VALUE] },
-      rules: [],
-      configured: () => ({
-        outcome: "ok",
-        value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [disable] },
-      }),
-    });
-
-    expect(observation).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: {
-          kind: "oxlint-disable-unrequested",
-          files: ["src/other.ts"],
+    expect(read.mock.calls).toEqual([
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_PROJECTION] }) }],
+      [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_VALUE] }) }],
+      [
+        {
+          path: path.join({
+            segments: [REQUEST.repoRoot, "packages/app/oxlint-suppressions.json"],
+          }),
         },
-      },
-    });
+      ],
+    ]);
   });
+
+  it.each([
+    {
+      reported: "a disable",
+      disables: [{ fileName: "src/other.ts", line: 1, text: "eslint-disable" }],
+      sites: [],
+      detail: { kind: "oxlint-disable-unrequested", files: ["src/other.ts"] },
+    },
+    {
+      reported: "a finding",
+      disables: [],
+      sites: [{ rule: "eslint/max-params", index: 1, line: 1, column: 1, spanText: "{}" }],
+      detail: { kind: "oxlint-finding-unrequested" },
+    },
+  ])(
+    "fails as the tool's failure when Oxlint reports $reported in a file it was not asked to lint",
+    ({ disables, sites, detail }) => {
+      const observation = observeProjection({
+        ...REQUEST,
+        scope: { ...ROOT_SCOPE, files: [VALUE] },
+        rules: [],
+        configured: () => ({
+          outcome: "ok",
+          value: { state: "included", linted: ["src/value.ts"], sites, disables },
+        }),
+      });
+
+      expect(observation).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail,
+        },
+      });
+    },
+  );
 
   it("hits and measures a test-scoped check only at test files", () => {
     const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, scope: "tests" });
@@ -690,7 +724,9 @@ describe("observeProjection", () => {
       rules: [{ binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS }],
       configured,
     });
-    const [[{ folder }]] = configured.mock.calls;
+    const [invocation] = configured.mock.calls;
+    assert.isDefined(invocation);
+    const [{ folder }] = invocation;
 
     const location = path.relative({ from: REQUEST.repoRoot, to: folder });
 
@@ -853,10 +889,12 @@ describe("observeProjection", () => {
 
     observeProjection({ ...request, scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] } });
     observeProjection({ ...request, scope: { ...ROOT_SCOPE, files: [VALUE] } });
+    const [packageCall, rootCall, ...otherCalls] = configured.mock.calls;
 
-    const [[inPackage], [atRoot]] = configured.mock.calls;
-
-    expect(inPackage.folder).toBe("C:/repo/packages/app");
-    expect(atRoot.folder).toBe("C:/repo");
+    assert.isDefined(packageCall);
+    assert.isDefined(rootCall);
+    expect(packageCall[0].folder).toBe("C:/repo/packages/app");
+    expect(rootCall[0].folder).toBe("C:/repo");
+    expect(otherCalls).toEqual([]);
   });
 });

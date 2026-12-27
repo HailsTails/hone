@@ -2,27 +2,24 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
-import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
+import { createParsePort } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./repeated-patterns.ts";
 
-const parsed = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
+const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
+const parser = createParsePort({ syntaxApi });
+
+const importFile = repoPathSchema.parse("src/import/rows.ts");
 
 const ADDRESS: CheckAddressText = "duplicate-decision#regular-expression-restated";
 
 const CLAUSE = {
+  edition: FIRST_EDITION,
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -30,7 +27,7 @@ const CLAUSE = {
   pieceRoot: "/install/rules/typescript/duplicate-decision/regular-expression-restated",
   settingValues: {},
   settings: { module: "repeated-patterns.ts" },
-} satisfies Omit<CheckBinding, "edition">;
+} satisfies CheckBinding;
 
 const REPOSITORY = {
   readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -41,14 +38,11 @@ const REPOSITORY = {
 
 describe("regular expressions restated across files", () => {
   it("skips JavaScript source without reading it", () => {
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
     const file = repoPathSchema.parse("src/rows.js");
-    assert(parsed.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [CLAUSE],
       repository: { ...REPOSITORY, files: [file] },
-      syntaxApi: parsed.value.syntaxApi,
+      syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
@@ -125,14 +119,9 @@ describe("regular expressions restated across files", () => {
       expected: [],
     },
   ])("$name", ({ importSource, exportSource, expected }) => {
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const importFile = repoPathSchema.parse("src/import/rows.ts");
     const exportFile = repoPathSchema.parse("src/export/rows.ts");
-    assert(parsed.outcome === "ok");
-    const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [CLAUSE],
       repository: { ...REPOSITORY, files: [importFile, exportFile] },
       syntaxApi,
     });
@@ -143,8 +132,8 @@ describe("regular expressions restated across files", () => {
     assert(importCheck.value.kind === "syntax");
     assert(exportCheck.outcome === "ok");
     assert(exportCheck.value.kind === "syntax");
-    const importTree = parsed.value.parse({ fileName: importFile, source: importSource });
-    const exportTree = parsed.value.parse({ fileName: exportFile, source: exportSource });
+    const importTree = parser.parse({ fileName: importFile, source: importSource });
+    const exportTree = parser.parse({ fileName: exportFile, source: exportSource });
     const importObservers = importCheck.value.createObservers({
       sourceFile: importTree,
       createAnchor: vi
@@ -160,12 +149,17 @@ describe("regular expressions restated across files", () => {
     assert(exportObservers.readNode !== undefined);
     const [importStatement] = importTree.statements;
     const [exportStatement] = exportTree.statements;
+    assert.isDefined(importStatement);
     assert(syntaxApi.isVariableStatement(importStatement));
+    assert.isDefined(exportStatement);
     assert(syntaxApi.isVariableStatement(exportStatement));
     const [first, second] = importStatement.declarationList.declarations;
     const [exported] = exportStatement.declarationList.declarations;
+    assert.isDefined(first);
     assert(first.initializer !== undefined);
+    assert.isDefined(second);
     assert(second.initializer !== undefined);
+    assert.isDefined(exported);
     assert(exported.initializer !== undefined);
     importObservers.readNode({ node: importStatement });
     importObservers.readNode({ node: first.initializer });
@@ -180,30 +174,28 @@ describe("regular expressions restated across files", () => {
   });
 
   it("leaves a pattern its own file writes twice", () => {
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const file = repoPathSchema.parse("src/import/rows.ts");
-    assert(parsed.outcome === "ok");
-    const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
-      repository: { ...REPOSITORY, files: [file] },
+      bindings: [CLAUSE],
+      repository: { ...REPOSITORY, files: [importFile] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const fileCheck = prepared.value.createFileCheck({ file, readText: vi.fn() });
+    const fileCheck = prepared.value.createFileCheck({ file: importFile, readText: vi.fn() });
     assert(fileCheck.outcome === "ok");
     assert(fileCheck.value.kind === "syntax");
-    const tree = parsed.value.parse({
-      fileName: file,
+    const tree = parser.parse({
+      fileName: importFile,
       source: "const first = /\\w+/g,\n  second = /\\w+/g;\n",
     });
     const observers = fileCheck.value.createObservers({ sourceFile: tree, createAnchor: vi.fn() });
     assert(observers.readNode !== undefined);
     const [statement] = tree.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isVariableStatement(statement));
     const [first, second] = statement.declarationList.declarations;
+    assert.isDefined(first);
     assert(first.initializer !== undefined);
+    assert.isDefined(second);
     assert(second.initializer !== undefined);
     observers.readNode({ node: first.initializer });
     observers.readNode({ node: second.initializer });

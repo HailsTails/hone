@@ -1,27 +1,26 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { ReadConfigReferences } from "../toolchain/config-references.ts";
 import { createConfigReach } from "./config-reach.ts";
 
 describe("createConfigReach", () => {
   it("follows a nested solution, naming the root that reached each config", () => {
-    const paths = everyOk({
-      entries: ["tsconfig.solution.json", "tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigSolution, tsconfigApp, tsconfigPath] = paths.value;
+    const tsconfigSolution = createRepoPath("tsconfig.solution.json");
+    assert(tsconfigSolution.outcome === "ok");
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigSolution }])
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
+      .mockReturnValueOnce([{ kind: "repository", file: tsconfigSolution.value }])
+      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp.value }])
       .mockReturnValueOnce([]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath, tsconfigSolution, tsconfigApp],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value, tsconfigSolution.value, tsconfigApp.value],
       readReferences,
     });
 
@@ -40,30 +39,27 @@ describe("createConfigReach", () => {
   });
 
   it("reads a config two references reach once, and reports no cycle for a diamond", () => {
-    const paths = everyOk({
-      entries: [
-        "tsconfig.app.json",
-        "tsconfig.node.json",
-        "tsconfig.shared.json",
-        "tsconfig.json",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigApp, tsconfigNode, tsconfigShared, tsconfigPath] = paths.value;
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigNode = createRepoPath("tsconfig.node.json");
+    assert(tsconfigNode.outcome === "ok");
+    const tsconfigShared = createRepoPath("tsconfig.shared.json");
+    assert(tsconfigShared.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
       .mockReturnValueOnce([
-        { kind: "repository", file: tsconfigApp },
-        { kind: "repository", file: tsconfigNode },
+        { kind: "repository", file: tsconfigApp.value },
+        { kind: "repository", file: tsconfigNode.value },
       ])
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigShared }])
+      .mockReturnValueOnce([{ kind: "repository", file: tsconfigShared.value }])
       .mockReturnValueOnce([])
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigShared }]);
+      .mockReturnValueOnce([{ kind: "repository", file: tsconfigShared.value }]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath, tsconfigApp, tsconfigNode, tsconfigShared],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value, tsconfigApp.value, tsconfigNode.value, tsconfigShared.value],
       readReferences,
     });
 
@@ -84,23 +80,21 @@ describe("createConfigReach", () => {
   });
 
   it("reports a reference that closes a cycle on the config that holds it", () => {
-    const paths = everyOk({
-      entries: ["tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigApp, tsconfigPath] = paths.value;
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
+      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp.value }])
       .mockReturnValueOnce([
-        { kind: "repository", file: tsconfigPath },
-        { kind: "repository", file: tsconfigApp },
+        { kind: "repository", file: tsconfigPath.value },
+        { kind: "repository", file: tsconfigApp.value },
       ]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath, tsconfigApp],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value, tsconfigApp.value],
       readReferences,
     });
 
@@ -125,20 +119,18 @@ describe("createConfigReach", () => {
   });
 
   it("walks a root another root reaches once, reporting its missing reference once", () => {
-    const paths = everyOk({
-      entries: ["packages/ui/tsconfig.json", "apps/web/tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [uiTsconfig, webTsconfig] = paths.value;
+    const uiTsconfig = createRepoPath("packages/ui/tsconfig.json");
+    assert(uiTsconfig.outcome === "ok");
+    const webTsconfig = createRepoPath("apps/web/tsconfig.json");
+    assert(webTsconfig.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: uiTsconfig }])
+      .mockReturnValueOnce([{ kind: "repository", file: uiTsconfig.value }])
       .mockReturnValueOnce([{ kind: "missing", path: "packages/ui/tsconfig.lib.json" }]);
 
     const reach = createConfigReach({
-      roots: [webTsconfig, uiTsconfig],
-      checked: [webTsconfig, uiTsconfig],
+      roots: [webTsconfig.value, uiTsconfig.value],
+      checked: [webTsconfig.value, uiTsconfig.value],
       readReferences,
     });
 
@@ -158,19 +150,20 @@ describe("createConfigReach", () => {
   });
 
   it("skips a config outside the checked set or outside the repository without following it", () => {
-    const paths = everyOk({
-      entries: ["excluded/tsconfig.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [excludedTsconfig, tsconfigPath] = paths.value;
+    const excludedTsconfig = createRepoPath("excluded/tsconfig.json");
+    assert(excludedTsconfig.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: excludedTsconfig }, { kind: "outside" }]);
+      .mockReturnValueOnce([
+        { kind: "repository", file: excludedTsconfig.value },
+        { kind: "outside" },
+      ]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value],
       readReferences,
     });
 
@@ -179,20 +172,20 @@ describe("createConfigReach", () => {
   });
 
   it("follows a reference spelt with another case under the checked file's own spelling", () => {
-    const paths = everyOk({
-      entries: ["TSConfig.App.json", "tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [spelt, tsconfigApp, tsconfigPath] = paths.value;
+    const spelt = createRepoPath("TSConfig.App.json");
+    assert(spelt.outcome === "ok");
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: spelt }])
+      .mockReturnValueOnce([{ kind: "repository", file: spelt.value }])
       .mockReturnValueOnce([]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath, tsconfigApp],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value, tsconfigApp.value],
       readReferences,
     });
 
@@ -207,24 +200,21 @@ describe("createConfigReach", () => {
   });
 
   it("reports a reference whose case matches more than one checked file", () => {
-    const paths = everyOk({
-      entries: [
-        "TSConfig.App.json",
-        "tsconfig.app.json",
-        "TSCONFIG.APP.JSON",
-        "tsconfig.json",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [spelt, lower, upper, tsconfigPath] = paths.value;
+    const spelt = createRepoPath("TSConfig.App.json");
+    assert(spelt.outcome === "ok");
+    const lower = createRepoPath("tsconfig.app.json");
+    assert(lower.outcome === "ok");
+    const upper = createRepoPath("TSCONFIG.APP.JSON");
+    assert(upper.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: spelt }]);
+      .mockReturnValueOnce([{ kind: "repository", file: spelt.value }]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath, lower, upper],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value, lower.value, upper.value],
       readReferences,
     });
 
@@ -246,20 +236,20 @@ describe("createConfigReach", () => {
   });
 
   it("follows a reference spelt exactly as one of two checked files that differ only by case", () => {
-    const paths = everyOk({
-      entries: ["TSConfig.App.json", "tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [upper, lower, tsconfigPath] = paths.value;
+    const upper = createRepoPath("TSConfig.App.json");
+    assert(upper.outcome === "ok");
+    const lower = createRepoPath("tsconfig.app.json");
+    assert(lower.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const readReferences = vi
       .fn<ReadConfigReferences>()
-      .mockReturnValueOnce([{ kind: "repository", file: upper }])
+      .mockReturnValueOnce([{ kind: "repository", file: upper.value }])
       .mockReturnValueOnce([]);
 
     const reach = createConfigReach({
-      roots: [tsconfigPath],
-      checked: [tsconfigPath, upper, lower],
+      roots: [tsconfigPath.value],
+      checked: [tsconfigPath.value, upper.value, lower.value],
       readReferences,
     });
 

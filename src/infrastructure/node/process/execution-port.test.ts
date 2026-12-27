@@ -92,6 +92,7 @@ describe("createExecutionPort", () => {
     execution.run({ arguments: ["first.mjs"] });
     execution.run({ arguments: ["second.mjs"] });
 
+    expect(spawn).toHaveBeenCalledTimes(2);
     expect(environment.mock.calls).toEqual([
       [{ ambient: { searchPath: "original search path", unused: undefined } }],
     ]);

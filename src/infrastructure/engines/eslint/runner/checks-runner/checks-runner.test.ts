@@ -6,10 +6,11 @@ import type {
 } from "../../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../../../domain/repository/absolute-paths.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -17,7 +18,6 @@ import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-se
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
@@ -137,13 +137,13 @@ describe("createRequestChecksRunner", () => {
   it("continues when a nested repository holds files and no checks are selected", async () => {
     const projectionFiles = createEslintProjectionFiles();
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
     const built = {
       nestedSource: "vendor/lib/src/a.ts",
       nestedSettings: "vendor/lib/hone.config.json",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { nestedSource, nestedSettings } = built;
 
     const runner = createRequestChecksRunner({
@@ -168,7 +168,7 @@ describe("createRequestChecksRunner", () => {
   it("reports a current projection and no findings when no check runs on ESLint", async () => {
     const projectionFiles = createEslintProjectionFiles();
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
     const built = createRepoPath("src/a.ts");
     assert(built.outcome === "ok");
@@ -220,7 +220,7 @@ describe("createRequestChecksRunner, an ESLint binding whose settings are not an
     assert(refused.outcome === "failed");
     const projectionFiles = createEslintProjectionFiles();
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const runner = createRequestChecksRunner({
       ...RUNNER_REQUEST,
       projectionFiles,
@@ -256,7 +256,7 @@ describe("createRequestChecksRunner, an ESLint binding whose settings are not an
     assert(refused.outcome === "failed");
     const projectionFiles = createEslintProjectionFiles();
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const runner = createRequestChecksRunner({
       ...RUNNER_REQUEST,
       projectionFiles,
@@ -528,7 +528,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       settings: "vendor/lib/disciplines.json",
       eslintConfig: "vendor/lib/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, folder, source, settings, eslintConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -583,7 +583,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       webSource: "packages/web/src/a.ts",
       webProjection: "packages/web/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(projected, isRepoPath));
+    assert(areRepoPaths(projected));
     const { disciplinesProjection, webSource, webProjection } = projected;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -627,7 +627,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       disciplinesProjection: "disciplines.eslint.mjs",
       webProjection: "packages/web/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(projected, isRepoPath));
+    assert(areRepoPaths(projected));
     const { disciplinesProjection, webProjection } = projected;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -949,7 +949,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
     const built = { kept: "kept.ts", suppressions: "eslint-suppressions.json" } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, suppressions } = built;
     const paths = { checksProjection, checksDeclaration, kept, suppressions };
     const firstEdition = createEdition("1");
@@ -1004,7 +1004,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       manifest: "package.json",
       suppressions: "eslint-suppressions.json",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const paths = { checksProjection, checksDeclaration, kept: built.kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1061,7 +1061,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
     const built = { kept: "kept.ts", ignored: "ignored.ts" } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const paths = { checksProjection, checksDeclaration, kept: built.kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1106,7 +1106,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
     const built = { kept: "kept.ts", suppressions: "eslint-suppressions.json" } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const paths = { checksProjection, checksDeclaration, kept: built.kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1457,7 +1457,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       nestedSettings: "vendor/lib/hone.config.json",
       nestedEslint: "vendor/lib/eslint.config.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, nestedSource, nestedSettings, nestedEslint } = built;
     const paths = {
       checksProjection,
@@ -1601,7 +1601,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1642,7 +1642,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1683,7 +1683,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1736,7 +1736,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1778,7 +1778,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1820,7 +1820,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1862,7 +1862,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1918,7 +1918,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -1978,7 +1978,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
     const {
@@ -2032,7 +2032,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2129,7 +2129,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2182,7 +2182,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2235,7 +2235,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webFolder, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2290,7 +2290,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
     const paths = { checksProjection, checksDeclaration, ...built };
@@ -2345,7 +2345,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webFolder, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2402,7 +2402,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2443,7 +2443,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2599,7 +2599,7 @@ const fileTextWithPresence = (paths: ReadonlyMap<string, "present" | "absent">):
 describe("createRequestChecksRunner, removing alternate projection files", () => {
   it("returns removal entries only for existing alternate files in the selected config roots", async () => {
     const built = { kept: "kept.ts", webConfig: "packages/web/eslint.config.mjs" } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig } = built;
     const paths = { kept, webConfig };
     const firstEdition = createEdition("1");
@@ -2683,7 +2683,7 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
 describe("createRequestChecksRunner, projecting across Windows drives", () => {
   it("is tool-failed, naming the repository, when Hone is installed on another drive", async () => {
     const roots = { repoRoot: "C:\\repo", installRoot: "D:\\hone" } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
@@ -2721,7 +2721,7 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
 
   it("is tool-failed, naming the plugin's namespace and module, when a team's piece is on another drive", async () => {
     const roots = { repoRoot: "C:\\repo", installRoot: "C:\\repo\\hone" } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
@@ -2875,7 +2875,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       checksProjection: "hone.eslint.mjs",
       kept: "kept.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { checksProjection, kept } = built;
     const paths = { checksProjection, kept };
     const firstEdition = createEdition("1");
@@ -2917,7 +2917,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
@@ -2998,7 +2998,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       webConfig: "packages/web/eslint.config.mjs",
       packageSlice: "packages/web/hone.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice } = built;
     const paths = { checksProjection, kept, packageSlice, webConfig };
     const firstEdition = createEdition("1");
@@ -3035,7 +3035,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       packageSlice: "packages/web/hone.eslint.mjs",
       webFolder: "packages/web",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webSource, webConfig, sourceA, packageSlice, webFolder } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -3091,7 +3091,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     const { configuration: checksProjection } = projectionFiles.checks.mjs;
     const built = { kept: "kept.ts", webConfig: "packages/web/eslint.config.mjs" } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig } = built;
     const paths = { checksProjection, kept, webConfig };
     const firstEdition = createEdition("1");
@@ -3171,7 +3171,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
   it("gives no files when no check runs on ESLint", async () => {
     const projectionFiles = createEslintProjectionFiles();
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
     const built = createRepoPath("src/a.ts");
     assert(built.outcome === "ok");
@@ -3201,7 +3201,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       webFolder: "packages/web",
       packageSlice: "packages/web/hone.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webFolder, packageSlice } = built;
     const paths = { checksProjection, kept, packageSlice, webFolder };
     const firstEdition = createEdition("1");
@@ -3237,7 +3237,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       webFolder: "packages/web",
       packageSlice: "packages/web/hone.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, webFolder, packageSlice } = built;
     const paths = { checksProjection, kept, packageSlice, webConfig, webFolder };
     const firstEdition = createEdition("1");
@@ -3404,8 +3404,10 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     readonly edition: Edition;
   }) => ({
     ...createClassCheckRequest(request.paths),
-    checks: [createReusingCheck({ acme: request.acme })],
-    bindings: [{ ...createReusingBinding({ acme: request.acme }), edition: request.edition }],
+    checks: [createReusingCheck({ acme: request.acme })] satisfies [EngineCheck],
+    bindings: [
+      { ...createReusingBinding({ acme: request.acme }), edition: request.edition },
+    ] satisfies [LintCheckBinding],
   });
 
   const createTwoPieceRun = (request: {
@@ -3607,15 +3609,11 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     });
   });
 
-  it("governs with each of Hone's own rules, and a misnamed-disable rule that knows every check's rule id", async () => {
+  const createClassGovernanceRunner = () => {
     const projectionFiles = createEslintProjectionFiles();
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
-    const built = createRepoPath("kept.ts");
-    assert(built.outcome === "ok");
-    const paths = { checksProjection, checksDeclaration, kept: built.value };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration };
     const createGovernanceInstance = vi
       .fn<EslintPort["createGovernanceInstance"]>()
       .mockReturnValue(lintingNothing());
@@ -3636,6 +3634,15 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       },
       modules: { load },
     });
+    return { runner, createGovernanceInstance };
+  };
+
+  it("governs with each of Hone's own rules, and a misnamed-disable rule that knows every check's rule id", async () => {
+    const kept = createRepoPath("kept.ts");
+    assert(kept.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, createGovernanceInstance } = createClassGovernanceRunner();
     const loc = { start: { line: 2, column: 0 }, end: { line: 2, column: 40 } };
     const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValue([
       {
@@ -3648,14 +3655,19 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const report = vi.fn<Rule.RuleContext["report"]>();
 
     await runner.run({
-      ...createClassCheckRequest(paths),
+      ...createClassCheckRequest({ kept: kept.value }),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
-    const [[{ plugins }]] = createGovernanceInstance.mock.calls;
+    const [creation] = createGovernanceInstance.mock.calls;
+    assert.isDefined(creation);
+    const [{ plugins }] = creation;
     const loaded = eslintPluginModuleSchema.parse({ default: plugins["hone"] });
     const { "misnamed-disable": misnamedDisable, ...checkRules } = loaded.default.rules;
+    assert.isDefined(misnamedDisable);
     const listeners = misnamedDisable.create({ report, sourceCode: { getAllComments } });
-    listeners[WHOLE_FILE_LISTENER]();
+    const listen = listeners[WHOLE_FILE_LISTENER];
+    assert.isDefined(listen);
+    listen();
 
     expect(checkRules).toEqual({ "authored-class-or-this#class-keyword": expect.any(Object) });
     expect(report).toHaveBeenCalledExactlyOnceWith({
@@ -4268,7 +4280,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       tsConfiguration: "team.eslint.ts",
       tsChecks: "team.checks.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks } =
       built;
     const firstEdition = createEdition("1");
@@ -4319,7 +4331,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       tsConfiguration: "team.eslint.ts",
       tsChecks: "team.checks.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks } =
       built;
     const firstEdition = createEdition("1");
@@ -4370,7 +4382,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       tsConfiguration: "team.eslint.ts",
       tsChecks: "team.checks.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks } =
       built;
     const firstEdition = createEdition("1");
@@ -4471,7 +4483,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       test: "src/__tests__/a.ts",
       production: "src/a.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { test, production } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -4524,7 +4536,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       test: "src/__tests__/a.ts",
       production: "src/a.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { test, production } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -4561,7 +4573,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       test: "src/__tests__/a.ts",
       production: "src/a.ts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { test, production } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -4603,7 +4615,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       rootProjection: "disciplines.eslint.mjs",
       webProjection: "packages/web/disciplines.eslint.mjs",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { test, production, rootProjection, webProjection } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -4649,7 +4661,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       packageSlice: "packages/web/hone.eslint.mjs",
       packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
-    assert(isEveryValue(built, isRepoPath));
+    assert(areRepoPaths(built));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const { configuration, checks } = projectionFiles.checks.mjs;
     const firstEdition = createEdition("1");

@@ -5,9 +5,9 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import { createPathPort } from "../node/path-port.ts";
 import {
@@ -71,16 +71,14 @@ const createRecordKindSources = (request: {
 
 describe("createCheckPieceSource", () => {
   it("uses the installed runner with the team's named piece and resolves its forms", () => {
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, RULE_SET_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, ruleSetRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(RULE_SET_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
     const names = mapTextToCheckNames({ text: "loop-keyword#loop-statement" });
     assert(names !== undefined);
     const source = createCheckPieceSource({
-      installRoot,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
@@ -96,7 +94,7 @@ describe("createCheckPieceSource", () => {
 
     const piece = source({
       names,
-      ruleSetRoot,
+      ruleSetRoot: ruleSetRoot.value,
       mechanism: "walker",
     });
 
@@ -116,12 +114,9 @@ describe("createCheckPieceSource", () => {
   });
 
   it("marks a piece that reuses a rule Oxlint reads types for", () => {
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, RULE_SET_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, ruleSetRoot] = roots.value;
+    const roots = { installRoot: INSTALL_ROOT, ruleSetRoot: RULE_SET_ROOT };
+    assert(areAbsolutePaths(roots));
+    const { installRoot, ruleSetRoot } = roots;
     const names = mapTextToCheckNames({ text: "unhandled-promise#floating-promise" });
     assert(names !== undefined);
     const source = createCheckPieceSource({
@@ -158,17 +153,15 @@ describe("createCheckPieceSource", () => {
   });
 
   it("reports the unavailable installed runner before reading the piece", () => {
-    const roots = everyOk({
-      entries: [INSTALL_ROOT, RULE_SET_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, ruleSetRoot] = roots.value;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(RULE_SET_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
     const names = mapTextToCheckNames({ text: "loop-keyword#loop-statement" });
     assert(names !== undefined);
     const read = vi.fn<FileTextPort["read"]>();
     const source = createCheckPieceSource({
-      installRoot,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText: {
         read,
@@ -180,7 +173,7 @@ describe("createCheckPieceSource", () => {
 
     const piece = source({
       names,
-      ruleSetRoot,
+      ruleSetRoot: ruleSetRoot.value,
       mechanism: "walker",
     });
 
@@ -194,16 +187,14 @@ describe("createCheckPieceSource", () => {
 
 describe("createSettingsSources", () => {
   it("reads hone.config.json at the repository root as a document, naming its path", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const sources = createSettingsSources({
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
       fileText: {
@@ -226,16 +217,14 @@ describe("createSettingsSources", () => {
   });
 
   it("names the repository when it has no hone.config.json", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const sources = createSettingsSources({
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
       fileText: {
@@ -255,16 +244,14 @@ describe("createSettingsSources", () => {
   });
 
   it("names the file when hone.config.json is not JSON", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const sources = createSettingsSources({
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
       fileText: {
@@ -292,16 +279,14 @@ describe("createSettingsSources", () => {
   it("finds Hone's own rule set at the install root and a declared one under the repository", () => {
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const sources = createSettingsSources({
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
       fileText: {
@@ -327,16 +312,14 @@ describe("createSettingsSources", () => {
   });
 
   it("holds no symptom catalogue where a rule set has none", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const sources = createSettingsSources({
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
       fileText: {
@@ -348,7 +331,7 @@ describe("createSettingsSources", () => {
     });
 
     const catalogue = sources.catalogue({
-      ruleSetRoot: installRoot,
+      ruleSetRoot: installRoot.value,
       ruleSet: "hone",
     });
 
@@ -356,15 +339,16 @@ describe("createSettingsSources", () => {
   });
 
   it("gives Hone's record kinds only to a team's catalogue, read at /install", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const sources = createRecordKindSources({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const sources = createRecordKindSources({ repoRoot, installRoot });
 
-    const catalogue = sources.catalogue({ ruleSetRoot: installRoot, ruleSet: "hone" });
+    const catalogue = sources.catalogue({ ruleSetRoot: installRoot.value, ruleSet: "hone" });
 
     expect(catalogue).toEqual({
       outcome: "ok",
@@ -396,15 +380,21 @@ describe("createSettingsSources", () => {
   it("gives Hone's record kinds only to a team's catalogue, read at /repo/tools/hone-rules", () => {
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
-      resolve: createAbsoluteRoot,
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(RULE_SET_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const sources = createRecordKindSources({
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
     });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot, ruleSetRoot] = roots.value;
-    const sources = createRecordKindSources({ repoRoot, installRoot });
 
-    const catalogue = sources.catalogue({ ruleSetRoot, ruleSet: { name: teamRuleSet.value } });
+    const catalogue = sources.catalogue({
+      ruleSetRoot: ruleSetRoot.value,
+      ruleSet: { name: teamRuleSet.value },
+    });
 
     expect(catalogue).toEqual({
       outcome: "ok",
@@ -442,26 +432,28 @@ describe("createSettingsSources", () => {
   it("reports an unreadable named catalogue at the declared rule-set root", () => {
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/repo/tools/hone-rules/rules", REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [rulesFolder, repoRoot, installRoot, ruleSetRoot] = roots.value;
+    const rulesFolder = createAbsoluteRoot("/repo/tools/hone-rules/rules");
+    assert(rulesFolder.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(RULE_SET_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
     const sources = createSettingsSources({
       directory: {
         list: vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
           outcome: "failed",
           error: {
             kind: "directory-unreadable",
-            path: rulesFolder,
+            path: rulesFolder.value,
             detail: "EACCES",
           },
         }),
         create: vi.fn<DirectoryPort["create"]>(),
       },
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
       fileText: {
@@ -473,7 +465,7 @@ describe("createSettingsSources", () => {
     });
 
     const catalogue = sources.catalogue({
-      ruleSetRoot,
+      ruleSetRoot: ruleSetRoot.value,
       ruleSet: { name: teamRuleSet.value },
     });
 

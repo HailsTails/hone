@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -16,7 +17,6 @@ import type {
   DisciplineFile,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   GivenClauseSettings,
@@ -30,7 +30,6 @@ import { createSelectionRepository, selectionFrom } from "./consumer-selection.t
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
 
-const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 const SELECTION_PATH = "/repo/disciplines.json";
 
 const SELECTION_DEFAULTS: ConsumerSelectionFile = {
@@ -290,17 +289,16 @@ const createClassSyntaxBinding = (request: { readonly classSyntax: ClauseAddress
   },
 });
 
-const SYNTAX_ADDRESSES = ["CD-14#class-syntax", "CD-14#abstract-syntax"] as const;
-
 describe("selectionFrom selecting clauses", () => {
   it("selects a named clause from a declared rule set", () => {
     const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
     assert(teamNoTmpFiles.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const file: ConsumerSelectionFile = {
@@ -318,8 +316,8 @@ describe("selectionFrom selecting clauses", () => {
         runner: "present",
       }),
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -352,9 +350,10 @@ describe("selectionFrom selecting clauses", () => {
     assert(teamNoTmpFiles.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -373,8 +372,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -401,9 +400,10 @@ describe("selectionFrom selecting clauses", () => {
     assert(teamNoTmpFiles.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -422,8 +422,8 @@ describe("selectionFrom selecting clauses", () => {
     selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -449,15 +449,16 @@ describe("selectionFrom selecting clauses", () => {
   it("carries what the document excludes, the ESLint config roots and the why-chain rule onto the reading", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["vendor", "src/generated.ts", "packages/a"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [vendor, generated, a] = paths.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const generated = createRepoPath("src/generated.ts");
+    assert(generated.outcome === "ok");
+    const a = createRepoPath("packages/a");
+    assert(a.outcome === "ok");
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -465,16 +466,16 @@ describe("selectionFrom selecting clauses", () => {
       clauses: createMemberClauseIndex({
         members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
       }),
-      exclude: [vendor, generated],
-      eslintConfigRoots: [a],
+      exclude: [vendor.value, generated.value],
+      eslintConfigRoots: [a.value],
       fileExceptionWhyChains: "optional",
     };
 
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -497,9 +498,10 @@ describe("selectionFrom selecting clauses", () => {
     assert(teamNoTmpFiles.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const piece = pieceFile({
       discipline: "TM-1",
       mechanism: "walker",
@@ -527,8 +529,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -556,9 +558,10 @@ describe("selectionFrom selecting clauses", () => {
   it("roots each clause with the checks its rule set gives it", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = {
       ...installRules(),
       checks: vi.fn<RuleSetFiles["checks"]>().mockReturnValueOnce({
@@ -577,8 +580,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -601,9 +604,10 @@ describe("selectionFrom selecting clauses", () => {
   it("fails as the rule set fails when a clause's checks cannot be read", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = {
       ...installRules(),
       checks: vi.fn<RuleSetFiles["checks"]>().mockReturnValueOnce({
@@ -622,8 +626,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -639,9 +643,10 @@ describe("selectionFrom selecting clauses", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classSyntaxBinding = createClassSyntaxBinding({ classSyntax: classSyntax.value });
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -654,8 +659,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -681,12 +686,14 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("lists an unlisted mechanical clause once when two clauses of its discipline are selected", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(CD_14_WITH_THREE_MECHANICAL)],
       pieces: [present(CD_14_PIECE)],
@@ -697,8 +704,8 @@ describe("selectionFrom selecting clauses", () => {
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
     };
@@ -706,8 +713,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -716,8 +723,8 @@ describe("selectionFrom selecting clauses", () => {
     assert(reading.outcome === "ok");
     expect(reading.value.selection).toEqual({
       selected: [
-        { address: classSyntax, mechanism: "walker", exceptions: "allowed" },
-        { address: abstractSyntax, mechanism: "walker", exceptions: "allowed" },
+        { address: classSyntax.value, mechanism: "walker", exceptions: "allowed" },
+        { address: abstractSyntax.value, mechanism: "walker", exceptions: "allowed" },
       ],
       uncovered: [{ ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" }],
       notAdopted: [],
@@ -731,9 +738,10 @@ describe("selectionFrom selecting clauses", () => {
     assert(teamNoTmpFiles.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -752,8 +760,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -780,9 +788,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is unknown-rule-set for a clause naming a rule set the file does not declare", () => {
     const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
     assert(teamNoTmpFiles.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(ABSENT);
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -795,8 +804,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -811,9 +820,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is unknown-discipline for a discipline the rule set does not hold", () => {
     const cd99ClassSyntax = createClauseAddress("CD-99#class-syntax");
     assert(cd99ClassSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(ABSENT);
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -826,8 +836,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -842,9 +852,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is unknown-clause for a clause the discipline does not declare", () => {
     const noSuchClause = createClauseAddress("CD-14#no-such-clause");
     assert(noSuchClause.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -857,8 +868,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -873,9 +884,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is judgement-clause-selected for a judgement clause", () => {
     const libraryConstruction = createClauseAddress("CD-14#library-construction");
     assert(libraryConstruction.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -890,8 +902,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -906,9 +918,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is mechanism-not-allowed for a mechanism the clause does not list", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -921,8 +934,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -937,9 +950,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is runner-missing when the mechanism's runner module is absent from the install", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -952,8 +966,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -968,9 +982,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is piece-missing when the clause's rule set has no piece for the mechanism and discipline", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(CD_14)],
       pieces: [ABSENT],
@@ -987,8 +1002,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1014,9 +1029,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     });
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(CD_14)],
       pieces: [present(withoutClassSyntaxPiece)],
@@ -1033,8 +1049,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1049,9 +1065,10 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("carries a selected discipline file's refusal as rule-set-invalid", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules({
       outcome: "failed",
       error: {
@@ -1080,8 +1097,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1109,20 +1126,22 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
 
 describe("selectionFrom with clauseSettings", () => {
   it("delivers the piece's declared defaults beside its untouched mechanism settings when disciplines.json sets none", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = settableRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
     };
@@ -1130,8 +1149,8 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1142,7 +1161,7 @@ describe("selectionFrom with clauseSettings", () => {
       {
         mechanism: "walker",
         clause: {
-          address: classSyntax,
+          address: classSyntax.value,
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
           settings: { module: "class-syntax.ts" },
@@ -1153,7 +1172,7 @@ describe("selectionFrom with clauseSettings", () => {
       {
         mechanism: "walker",
         clause: {
-          address: abstractSyntax,
+          address: abstractSyntax.value,
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
           settings: { module: "abstract-syntax.ts" },
@@ -1165,32 +1184,36 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("replaces only the declared keys disciplines.json gives", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = settableRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
       clauseSettings: createMemberClauseIndex({
-        members: [{ clause: classSyntax, values: { allowedNames: ["Widget"], style: "strict" } }],
+        members: [
+          { clause: classSyntax.value, values: { allowedNames: ["Widget"], style: "strict" } },
+        ],
       }),
     };
 
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1201,7 +1224,7 @@ describe("selectionFrom with clauseSettings", () => {
       {
         mechanism: "walker",
         clause: {
-          address: classSyntax,
+          address: classSyntax.value,
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
           settings: { module: "class-syntax.ts" },
@@ -1212,7 +1235,7 @@ describe("selectionFrom with clauseSettings", () => {
       {
         mechanism: "walker",
         clause: {
-          address: abstractSyntax,
+          address: abstractSyntax.value,
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
           settings: { module: "abstract-syntax.ts" },
@@ -1241,9 +1264,10 @@ describe("selectionFrom with clauseSettings", () => {
     assert(teamX.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "repo-root" }]],
@@ -1262,8 +1286,8 @@ describe("selectionFrom with clauseSettings", () => {
         runner: "present",
       }),
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1332,20 +1356,22 @@ describe("selectionFrom with clauseSettings", () => {
     ({ address, settings, refusal }) => {
       const listed = createClauseAddress(address);
       assert(listed.outcome === "ok");
-      const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, abstractSyntax] = addresses.value;
-      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+      assert(abstractSyntax.outcome === "ok");
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+      assert(installRoot.outcome === "ok");
       const rules = settableRules();
       const file: ConsumerSelectionFile = {
         ...SELECTION_DEFAULTS,
         ruleSets: [],
         clauses: createMemberClauseIndex({
           members: [
-            { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-            { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+            { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+            { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
           ],
         }),
         clauseSettings: createMemberClauseIndex({
@@ -1356,8 +1382,8 @@ describe("selectionFrom with clauseSettings", () => {
       const reading = selectionFrom({
         ruleSetFiles: rules,
         path: POSIX_PATH,
-        repoRoot,
-        installRoot,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
         moduleExtension: ".ts",
         file,
         filePath: SELECTION_PATH,
@@ -1399,9 +1425,8 @@ describe("selectionFrom with clauseSettings", () => {
     assert(listed.outcome === "ok");
     const clause = listed.value;
     const refusal: ClauseSettingRefusal = { kind: "settings-not-taken" };
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
     const rules = rulesReturning({
       disciplines: [present(cd6)],
       pieces: [present(cd6Piece)],
@@ -1421,8 +1446,7 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      ...roots,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1444,20 +1468,22 @@ describe("selectionFrom with clauseSettings", () => {
 
 describe("selectionFrom settling each clause's edition", () => {
   it("runs each clause's default edition and reads only clauses with more than one edition", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
     };
@@ -1465,8 +1491,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1477,12 +1503,12 @@ describe("selectionFrom settling each clause's edition", () => {
       editions: reading.value.selection.editions,
       bindings: reading.value.bindings,
     }).toEqual({
-      editions: [{ address: classSyntax, mechanism: "walker", edition: "1", latest: "2" }],
+      editions: [{ address: classSyntax.value, mechanism: "walker", edition: "1", latest: "2" }],
       bindings: [
         {
           mechanism: "walker",
           clause: {
-            address: classSyntax,
+            address: classSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "class-syntax.ts" },
@@ -1493,7 +1519,7 @@ describe("selectionFrom settling each clause's edition", () => {
         {
           mechanism: "walker",
           clause: {
-            address: abstractSyntax,
+            address: abstractSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "abstract-syntax.ts" },
@@ -1506,20 +1532,22 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs the latest edition of every clause when checkEditions is latest", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
       checkEditions: "latest",
@@ -1528,8 +1556,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1540,12 +1568,12 @@ describe("selectionFrom settling each clause's edition", () => {
       editions: reading.value.selection.editions,
       bindings: reading.value.bindings,
     }).toEqual({
-      editions: [{ address: classSyntax, mechanism: "walker", edition: "2", latest: "2" }],
+      editions: [{ address: classSyntax.value, mechanism: "walker", edition: "2", latest: "2" }],
       bindings: [
         {
           mechanism: "walker",
           clause: {
-            address: classSyntax,
+            address: classSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "class-syntax.ts" },
@@ -1556,7 +1584,7 @@ describe("selectionFrom settling each clause's edition", () => {
         {
           mechanism: "walker",
           clause: {
-            address: abstractSyntax,
+            address: abstractSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "abstract-syntax.ts" },
@@ -1569,32 +1597,34 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs the edition a clause's settings give, keeping the piece's own settings apart", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
       clauseSettings: createMemberClauseIndex({
-        members: [{ clause: classSyntax, values: { edition: "2", style: "strict" } }],
+        members: [{ clause: classSyntax.value, values: { edition: "2", style: "strict" } }],
       }),
     };
 
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1605,12 +1635,12 @@ describe("selectionFrom settling each clause's edition", () => {
       editions: reading.value.selection.editions,
       bindings: reading.value.bindings,
     }).toEqual({
-      editions: [{ address: classSyntax, mechanism: "walker", edition: "2", latest: "2" }],
+      editions: [{ address: classSyntax.value, mechanism: "walker", edition: "2", latest: "2" }],
       bindings: [
         {
           mechanism: "walker",
           clause: {
-            address: classSyntax,
+            address: classSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "class-syntax.ts" },
@@ -1621,7 +1651,7 @@ describe("selectionFrom settling each clause's edition", () => {
         {
           mechanism: "walker",
           clause: {
-            address: abstractSyntax,
+            address: abstractSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "abstract-syntax.ts" },
@@ -1634,24 +1664,24 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("holds a clause to the edition its settings give when checkEditions is latest", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
       clauseSettings: createMemberClauseIndex({
-        members: [{ clause: classSyntax, values: { edition: "1" } }],
+        members: [{ clause: classSyntax.value, values: { edition: "1" } }],
       }),
       checkEditions: "latest",
     };
@@ -1659,8 +1689,7 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      ...roots,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1671,12 +1700,12 @@ describe("selectionFrom settling each clause's edition", () => {
       editions: reading.value.selection.editions,
       bindings: reading.value.bindings,
     }).toEqual({
-      editions: [{ address: classSyntax, mechanism: "walker", edition: "1", latest: "2" }],
+      editions: [{ address: classSyntax.value, mechanism: "walker", edition: "1", latest: "2" }],
       bindings: [
         {
           mechanism: "walker",
           clause: {
-            address: classSyntax,
+            address: classSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "class-syntax.ts" },
@@ -1687,7 +1716,7 @@ describe("selectionFrom settling each clause's edition", () => {
         {
           mechanism: "walker",
           clause: {
-            address: abstractSyntax,
+            address: abstractSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "abstract-syntax.ts" },
@@ -1700,32 +1729,34 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("accepts an edition for a clause whose piece declares no other settings", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
       clauseSettings: createMemberClauseIndex({
-        members: [{ clause: abstractSyntax, values: { edition: "1" } }],
+        members: [{ clause: abstractSyntax.value, values: { edition: "1" } }],
       }),
     };
 
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1736,12 +1767,12 @@ describe("selectionFrom settling each clause's edition", () => {
       editions: reading.value.selection.editions,
       bindings: reading.value.bindings,
     }).toEqual({
-      editions: [{ address: classSyntax, mechanism: "walker", edition: "1", latest: "2" }],
+      editions: [{ address: classSyntax.value, mechanism: "walker", edition: "1", latest: "2" }],
       bindings: [
         {
           mechanism: "walker",
           clause: {
-            address: classSyntax,
+            address: classSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "class-syntax.ts" },
@@ -1752,7 +1783,7 @@ describe("selectionFrom settling each clause's edition", () => {
         {
           mechanism: "walker",
           clause: {
-            address: abstractSyntax,
+            address: abstractSyntax.value,
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
             settings: { module: "abstract-syntax.ts" },
@@ -1765,32 +1796,34 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("is file-malformed for an edition the piece does not declare, naming those it does", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "run", mechanism: "walker" } },
         ],
       }),
       clauseSettings: createMemberClauseIndex({
-        members: [{ clause: classSyntax, values: { edition: "3" } }],
+        members: [{ clause: classSyntax.value, values: { edition: "3" } }],
       }),
     };
 
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1806,7 +1839,7 @@ describe("selectionFrom settling each clause's edition", () => {
           faults: [
             {
               kind: "clause-setting-refused",
-              clause: classSyntax,
+              clause: classSyntax.value,
               refusal: { kind: "edition-undeclared", declared: ["1", "2"] },
             },
           ],
@@ -1818,21 +1851,23 @@ describe("selectionFrom settling each clause's edition", () => {
 
 describe("selectionFrom with clauses not adopted", () => {
   it("lists a not-adopted clause apart from the selected ones and binds no mechanism for it", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax });
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax: classSyntax.value });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "not-adopted" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "not-adopted" } },
         ],
       }),
     };
@@ -1840,8 +1875,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1850,9 +1885,9 @@ describe("selectionFrom with clauses not adopted", () => {
     assert(reading.outcome === "ok");
     expect({ selection: reading.value.selection, bindings: reading.value.bindings }).toEqual({
       selection: {
-        selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
+        selected: [{ address: classSyntax.value, mechanism: "walker", exceptions: "allowed" }],
         uncovered: [],
-        notAdopted: [abstractSyntax],
+        notAdopted: [abstractSyntax.value],
         notRun: [],
         editions: [],
       },
@@ -1861,20 +1896,22 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 
   it("reads no runner and no piece when no clause of a discipline is adopted", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "not-adopted" } },
-          { clause: abstractSyntax, choice: { state: "not-adopted" } },
+          { clause: classSyntax.value, choice: { state: "not-adopted" } },
+          { clause: abstractSyntax.value, choice: { state: "not-adopted" } },
         ],
       }),
     };
@@ -1882,8 +1919,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1895,7 +1932,7 @@ describe("selectionFrom with clauses not adopted", () => {
         selection: {
           selected: [],
           uncovered: [],
-          notAdopted: [classSyntax, abstractSyntax],
+          notAdopted: [classSyntax.value, abstractSyntax.value],
           notRun: [],
           editions: [],
         },
@@ -1915,9 +1952,10 @@ describe("selectionFrom with clauses not adopted", () => {
   it("still lists a clause missing from the selection as uncovered beside a not-adopted one", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14_WITH_THREE_MECHANICAL));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -1930,8 +1968,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1955,9 +1993,10 @@ describe("selectionFrom with clauses not adopted", () => {
     assert(teamNoTmpFiles.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = listingRules(present(TM_1));
@@ -1972,8 +2011,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -2021,9 +2060,10 @@ describe("selectionFrom with clauses not adopted", () => {
   ] as const)("refuses not adopting $name", ({ address, read, error }) => {
     const listed = createClauseAddress(address);
     assert(listed.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(read);
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -2036,8 +2076,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -2049,21 +2089,23 @@ describe("selectionFrom with clauses not adopted", () => {
 
 describe("selectionFrom with clauses adopted but not run", () => {
   it("lists a not-run clause apart from the selected and not-adopted ones and binds no mechanism for it", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax });
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax: classSyntax.value });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
-          { clause: abstractSyntax, choice: { state: "not-run" } },
+          { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax.value, choice: { state: "not-run" } },
         ],
       }),
     };
@@ -2071,8 +2113,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -2081,10 +2123,10 @@ describe("selectionFrom with clauses adopted but not run", () => {
     assert(reading.outcome === "ok");
     expect({ selection: reading.value.selection, bindings: reading.value.bindings }).toEqual({
       selection: {
-        selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
+        selected: [{ address: classSyntax.value, mechanism: "walker", exceptions: "allowed" }],
         uncovered: [],
         notAdopted: [],
-        notRun: [abstractSyntax],
+        notRun: [abstractSyntax.value],
         editions: [],
       },
       bindings: [classSyntaxBinding],
@@ -2092,20 +2134,22 @@ describe("selectionFrom with clauses adopted but not run", () => {
   });
 
   it("reads no runner and no piece when no clause of a discipline runs", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntax.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
         members: [
-          { clause: classSyntax, choice: { state: "not-run" } },
-          { clause: abstractSyntax, choice: { state: "not-adopted" } },
+          { clause: classSyntax.value, choice: { state: "not-run" } },
+          { clause: abstractSyntax.value, choice: { state: "not-adopted" } },
         ],
       }),
     };
@@ -2113,8 +2157,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -2126,8 +2170,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
         selection: {
           selected: [],
           uncovered: [],
-          notAdopted: [abstractSyntax],
-          notRun: [classSyntax],
+          notAdopted: [abstractSyntax.value],
+          notRun: [classSyntax.value],
           editions: [],
         },
         bindings: [],
@@ -2146,9 +2190,10 @@ describe("selectionFrom with clauses adopted but not run", () => {
   it("still lists a clause missing from the selection as uncovered beside a not-run one", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14_WITH_THREE_MECHANICAL));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -2161,8 +2206,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -2200,9 +2245,10 @@ describe("selectionFrom with clauses adopted but not run", () => {
   ] as const)("refuses not running $name", ({ address, error }) => {
     const listed = createClauseAddress(address);
     assert(listed.outcome === "ok");
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -2215,8 +2261,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -2228,9 +2274,10 @@ describe("selectionFrom with clauses adopted but not run", () => {
 
 describe("createSelectionRepository", () => {
   it("reads the selection file it is handed and selects its clauses", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const vendor = createRepoPath("vendor");
     assert(vendor.outcome === "ok");
     const selectionFile = vi
@@ -2242,8 +2289,8 @@ describe("createSelectionRepository", () => {
     const repository = createSelectionRepository({
       ruleSetFiles: listingRules(ABSENT),
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       filePath: SELECTION_PATH,
       selectionFile,
@@ -2266,14 +2313,15 @@ describe("createSelectionRepository", () => {
   });
 
   it("carries the selection file's read failure", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const repository = createSelectionRepository({
       ruleSetFiles: listingRules(ABSENT),
       path: POSIX_PATH,
-      repoRoot,
-      installRoot,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       filePath: SELECTION_PATH,
       selectionFile: vi.fn<() => Result<ConsumerSelectionFile, LoadFailure>>().mockReturnValueOnce({

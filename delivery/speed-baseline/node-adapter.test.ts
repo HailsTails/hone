@@ -4,7 +4,6 @@ import type { DirectoryPort } from "../../src/application/ports/file-system/dire
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
 import {
   createHoneCheckPort,
@@ -23,16 +22,14 @@ const OXLINT_LAUNCHES_NAME = "HONE_SPEED_BASELINE_OXLINT_LAUNCHES";
 
 describe("createHoneCheckPort run", () => {
   it("checks the copy against the base revision in the sample's temporary folder, with the CPU-time writer preloaded, and reads the CPU time it wrote", () => {
-    const roots = everyOk({
-      entries: [
-        "/work/copy/node_modules/@hailstails/hone/src/hone.js",
-        "/work/copy",
-        "/work/copy/.hone-speed-temporary",
-      ] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installedEntry, copy, temporaryFolder] = roots.value;
+    const installedEntry = createAbsoluteRoot(
+      "/work/copy/node_modules/@hailstails/hone/src/hone.js",
+    );
+    assert(installedEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
+    assert(temporaryFolder.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -52,10 +49,10 @@ describe("createHoneCheckPort run", () => {
     });
 
     const measured = checks.run({
-      command: installedEntry,
-      repo: copy,
+      command: installedEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder: temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect({ measured, created: createExecution.mock.calls, node: run.mock.calls }).toEqual({
@@ -82,12 +79,12 @@ describe("createHoneCheckPort run", () => {
   });
 
   it("carries what the check wrote when its run ends past the time limit", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.hone-speed-temporary"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
+    assert(temporaryFolder.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "timed-out", stdout: "", stderr: "walking 812 files\n" },
@@ -102,10 +99,10 @@ describe("createHoneCheckPort run", () => {
     });
 
     const measured = checks.run({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder: temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect(measured).toEqual({
@@ -115,12 +112,12 @@ describe("createHoneCheckPort run", () => {
   });
 
   it("carries the status and the check's own output when it exits with neither verdict", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.hone-speed-temporary"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
+    assert(temporaryFolder.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -139,10 +136,10 @@ describe("createHoneCheckPort run", () => {
     });
 
     const measured = checks.run({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder: temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect(measured).toEqual({
@@ -152,12 +149,12 @@ describe("createHoneCheckPort run", () => {
   });
 
   it("names the missing CPU time when the check printed none", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.hone-speed-temporary"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
+    assert(temporaryFolder.outcome === "ok");
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
@@ -171,10 +168,10 @@ describe("createHoneCheckPort run", () => {
     });
 
     const measured = checks.run({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder: temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect(measured).toEqual({ outcome: "failed", error: { kind: "cpu-time-missing" } });
@@ -183,12 +180,12 @@ describe("createHoneCheckPort run", () => {
 
 describe("createOxlintLaunchPort count", () => {
   it("creates a launches folder in the sample's temporary folder and hands it to the check", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.tmp"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.tmp");
+    assert(temporaryFolder.outcome === "ok");
     const create = vi
       .fn<DirectoryPort["create"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -206,7 +203,12 @@ describe("createOxlintLaunchPort count", () => {
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/work/copy/.tmp/oxlint-launches") },
     });
 
-    launches.count({ command: honeEntry, repo: copy, baseRevision: "a4af1c897", temporaryFolder });
+    launches.count({
+      command: honeEntry.value,
+      repo: copy.value,
+      baseRevision: "a4af1c897",
+      temporaryFolder: temporaryFolder.value,
+    });
 
     expect({ created: create.mock.calls, executions: createExecution.mock.calls }).toEqual({
       created: [[{ path: "/work/copy/.tmp/oxlint-launches" }]],
@@ -217,12 +219,12 @@ describe("createOxlintLaunchPort count", () => {
   });
 
   it("runs the check without the CPU-time writer and counts the launches the folder holds", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.tmp"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.tmp");
+    assert(temporaryFolder.outcome === "ok");
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 1, stdout: "findings\n", stderr: "" } });
@@ -246,10 +248,10 @@ describe("createOxlintLaunchPort count", () => {
     });
 
     const counted = launches.count({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect({ counted, node: run.mock.calls, listed: list.mock.calls }).toEqual({
@@ -274,19 +276,19 @@ describe("createOxlintLaunchPort count", () => {
   });
 
   it("runs no check when the launches folder cannot be created", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.tmp"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.tmp");
+    assert(temporaryFolder.outcome === "ok");
     const createExecution = vi.fn<LaunchCountExecution>();
     const launches = createOxlintLaunchPort({
       createExecution,
       directories: {
         create: vi.fn<DirectoryPort["create"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-uncreatable", path: temporaryFolder, detail: "EACCES" },
+          error: { kind: "directory-uncreatable", path: temporaryFolder.value, detail: "EACCES" },
         }),
         list: vi.fn<DirectoryPort["list"]>(),
       },
@@ -294,10 +296,10 @@ describe("createOxlintLaunchPort count", () => {
     });
 
     const counted = launches.count({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect({ counted, created: createExecution.mock.calls }).toEqual({
@@ -314,12 +316,12 @@ describe("createOxlintLaunchPort count", () => {
   });
 
   it("reads no launches when the check exits with neither verdict", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.tmp"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.tmp");
+    assert(temporaryFolder.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>();
     const launches = createOxlintLaunchPort({
       createExecution: vi.fn<LaunchCountExecution>().mockReturnValue({
@@ -337,10 +339,10 @@ describe("createOxlintLaunchPort count", () => {
     });
 
     const counted = launches.count({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect({ counted, listed: list.mock.calls }).toEqual({
@@ -350,12 +352,12 @@ describe("createOxlintLaunchPort count", () => {
   });
 
   it("names the launches folder when it cannot be read after the check", () => {
-    const roots = everyOk({
-      entries: ["/work/hone.js", "/work/copy", "/work/copy/.tmp"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.tmp");
+    assert(temporaryFolder.outcome === "ok");
     const launches = createOxlintLaunchPort({
       createExecution: vi.fn<LaunchCountExecution>().mockReturnValue({
         run: vi
@@ -368,17 +370,17 @@ describe("createOxlintLaunchPort count", () => {
           .mockReturnValue({ outcome: "ok", value: undefined }),
         list: vi.fn<DirectoryPort["list"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-unreadable", path: temporaryFolder, detail: "ENOENT" },
+          error: { kind: "directory-unreadable", path: temporaryFolder.value, detail: "ENOENT" },
         }),
       },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/work/copy/.tmp/oxlint-launches") },
     });
 
     const counted = launches.count({
-      command: honeEntry,
-      repo: copy,
+      command: honeEntry.value,
+      repo: copy.value,
       baseRevision: "a4af1c897",
-      temporaryFolder,
+      temporaryFolder: temporaryFolder.value,
     });
 
     expect(counted).toEqual({
@@ -394,12 +396,10 @@ describe("createOxlintLaunchPort count", () => {
 
 describe("createHoneCommandPort run", () => {
   it("runs the side's own hone project on its install", () => {
-    const roots = everyOk({
-      entries: ["/work/install/hone.js", "/work/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installedEntry, installRoot] = roots.value;
+    const installedEntry = createAbsoluteRoot("/work/install/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
 
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
@@ -407,8 +407,8 @@ describe("createHoneCommandPort run", () => {
     const commands = createHoneCommandPort({ node: { run } });
 
     const ran = commands.run({
-      command: installedEntry,
-      repo: installRoot,
+      command: installedEntry.value,
+      repo: installRoot.value,
       step: { subcommand: "project" },
     });
 
@@ -426,12 +426,10 @@ describe("createHoneCommandPort run", () => {
   });
 
   it("runs the side's own hone record-debt on its install against the target base", () => {
-    const roots = everyOk({
-      entries: ["/work/install/hone.js", "/work/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installedEntry, installRoot] = roots.value;
+    const installedEntry = createAbsoluteRoot("/work/install/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
 
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
@@ -439,8 +437,8 @@ describe("createHoneCommandPort run", () => {
     const commands = createHoneCommandPort({ node: { run } });
 
     const ran = commands.run({
-      command: installedEntry,
-      repo: installRoot,
+      command: installedEntry.value,
+      repo: installRoot.value,
       step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
     });
 
@@ -465,12 +463,10 @@ describe("createHoneCommandPort run", () => {
   });
 
   it("names the subcommand, its status and its output when it fails", () => {
-    const roots = everyOk({
-      entries: ["/work/install/hone.js", "/work/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installedEntry, installRoot] = roots.value;
+    const installedEntry = createAbsoluteRoot("/work/install/hone.js");
+    assert(installedEntry.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
 
     const commands = createHoneCommandPort({
       node: {
@@ -482,8 +478,8 @@ describe("createHoneCommandPort run", () => {
     });
 
     const ran = commands.run({
-      command: installedEntry,
-      repo: installRoot,
+      command: installedEntry.value,
+      repo: installRoot.value,
       step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
     });
 
@@ -500,18 +496,19 @@ describe("createHoneCommandPort run", () => {
 
 describe("mapCheckToEnvironment", () => {
   it("keeps the ambient variables, points every temporary-folder variable at the sample's folder, and adds the given variables", () => {
+    const pathName = "PATH";
     const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
     assert(temporaryFolder.outcome === "ok");
 
     const environment = mapCheckToEnvironment({
-      ambient: { ["PATH"]: "/usr/bin", [TMPDIR_NAME]: "/tmp" },
+      ambient: { [pathName]: "/usr/bin", [TMPDIR_NAME]: "/tmp" },
       temporaryFolder: temporaryFolder.value,
       nodeOptions: [],
       variables: { [OXLINT_LAUNCHES_NAME]: "/work/copy/.hone-speed-temporary/oxlint-launches" },
     });
 
     expect(environment).toEqual({
-      ["PATH"]: "/usr/bin",
+      [pathName]: "/usr/bin",
       [TMPDIR_NAME]: "/work/copy/.hone-speed-temporary",
       [TEMP_NAME]: "/work/copy/.hone-speed-temporary",
       [TMP_NAME]: "/work/copy/.hone-speed-temporary",

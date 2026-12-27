@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../../ports/file-system/directory-removal-port.ts";
 import type {
@@ -21,9 +21,9 @@ const ok = { outcome: "ok", value: undefined } as const;
 
 describe("applyEffects", () => {
   it("applies every effect through its port, in order, and says all were applied", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const roots = { folder: FOLDER, file: FILE };
+    assert(areAbsolutePaths(roots));
+    const { folder, file } = roots;
     const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(ok);
     const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(ok);
     const write = vi.fn<FileTextPort["write"]>().mockReturnValue(ok);
@@ -107,9 +107,9 @@ describe("applyEffects", () => {
       stopped: { outcome: "failed", detail: "ENOSPC" },
     },
   ] as const)("stops at $name, applying nothing after it", ({ over, stopped }) => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const roots = { folder: FOLDER, file: FILE };
+    assert(areAbsolutePaths(roots));
+    const { folder, file } = roots;
     const { create, createNew, effect } = over({ folder, file });
     const ports = {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
@@ -218,9 +218,9 @@ describe("applyEffects", () => {
 
 describe("undoWrites", () => {
   it("undoes each write through its port, going on past one that fails or throws, and names those", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const roots = { folder: FOLDER, file: FILE };
+    assert(areAbsolutePaths(roots));
+    const { folder, file } = roots;
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(ok);
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
@@ -260,9 +260,9 @@ describe("undoWrites", () => {
   });
 
   it("names a replaced file and a created directory whose port refuses, each with its port's detail", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const roots = { folder: FOLDER, file: FILE };
+    assert(areAbsolutePaths(roots));
+    const { folder, file } = roots;
     const ports = {
       fileText: {
         write: vi.fn<FileTextPort["write"]>().mockReturnValue({
@@ -369,9 +369,9 @@ describe("undoWrites of a removed file", () => {
 
 describe("applyRemovals", () => {
   it("removes a file and an empty directory through their ports, and keeps a directory that still holds entries", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const roots = { folder: FOLDER, file: FILE };
+    assert(areAbsolutePaths(roots));
+    const { folder, file } = roots;
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce({ outcome: "ok", value: [] })
@@ -410,9 +410,9 @@ describe("applyRemovals", () => {
   });
 
   it("stops at a directory that cannot be listed, with what it removed before, removing nothing after it", () => {
-    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [folder, file] = roots.value;
+    const roots = { folder: FOLDER, file: FILE };
+    assert(areAbsolutePaths(roots));
+    const { folder, file } = roots;
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(ok);
     const ports = {
       fileText: { write: vi.fn<FileTextPort["write"]>() },

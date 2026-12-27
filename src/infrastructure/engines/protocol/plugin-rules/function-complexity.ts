@@ -146,8 +146,8 @@ const logicalRun = (request: Walk): LogicalRun => {
   if (
     request.node.type !== "LogicalExpression" ||
     parent?.type !== "LogicalExpression" ||
-    parent.operator !== request.node.operator ||
-    parent.left !== request.node
+    parent["operator"] !== request.node["operator"] ||
+    parent["left"] !== request.node
   ) {
     return "starts-run";
   }
@@ -248,7 +248,7 @@ const structureIncrement = (request: Walk): number => {
   }
   if (
     (node.type === "BreakStatement" || node.type === "ContinueStatement") &&
-    (node.label ?? null) !== null
+    (node["label"] ?? null) !== null
   ) {
     return 1;
   }
@@ -258,8 +258,8 @@ const structureIncrement = (request: Walk): number => {
 const walkedTry = (request: Walk): WalkedScore => {
   if (
     request.node.type !== "TryStatement" ||
-    request.node.finalizer === null ||
-    request.node.finalizer === undefined
+    request.node["finalizer"] === null ||
+    request.node["finalizer"] === undefined
   ) {
     return walkedChildren(request);
   }
@@ -296,19 +296,19 @@ const scoredFunction = (request: {
   readonly node: SyntaxNode;
   readonly nesting: number;
   readonly sourceCode: SourceCode;
-}): WalkedScore => walkedChildren({ ...request, parent: readNode(request.node.parent) });
+}): WalkedScore => walkedChildren({ ...request, parent: readNode(request.node["parent"]) });
 
 const memberKeyOf = (request: { readonly node: SyntaxNode }): SyntaxNode | undefined => {
-  const parent = readNode(request.node.parent);
+  const parent = readNode(request.node["parent"]);
   if (
     parent == null ||
     !MEMBER_TYPES.has(parent.type) ||
     !("key" in parent) ||
-    !isSyntaxNode(parent.key)
+    !isSyntaxNode(parent["key"])
   ) {
     return undefined;
   }
-  return parent.value === request.node ? parent.key : undefined;
+  return parent["value"] === request.node ? parent["key"] : undefined;
 };
 
 const functionNameLoc = (request: {
@@ -316,7 +316,7 @@ const functionNameLoc = (request: {
   readonly sourceCode: SourceCode;
 }): SourceLocation | undefined => {
   const node = request.node;
-  const named = "id" in node && isSyntaxNode(node.id) ? node.id : memberKeyOf({ node });
+  const named = "id" in node && isSyntaxNode(node["id"]) ? node["id"] : memberKeyOf({ node });
   if (named?.loc) {
     return named.loc;
   }
@@ -330,26 +330,26 @@ const functionNameLoc = (request: {
 };
 
 const accessorDisposition = (request: { readonly node: SyntaxNode }): "accessor" | "callable" => {
-  const parent = readNode(request.node.parent);
+  const parent = readNode(request.node["parent"]);
   return parent != null &&
     MEMBER_TYPES.has(parent.type) &&
     "kind" in parent &&
-    ACCESSOR_KINDS.has(String(parent.kind))
+    ACCESSOR_KINDS.has(String(parent["kind"]))
     ? "accessor"
     : "callable";
 };
 
 const memberNameOf = (request: { readonly member: CalleeNode }): string | undefined => {
-  const property = readNode(request.member.property);
+  const property = readNode(request.member["property"]);
   if (
     property?.type === "Identifier" &&
-    typeof property.name === "string" &&
-    !request.member.computed
+    typeof property["name"] === "string" &&
+    !request.member["computed"]
   ) {
-    return property.name;
+    return property["name"];
   }
-  return property?.type === "Literal" && typeof property.value === "string"
-    ? property.value
+  return property?.type === "Literal" && typeof property["value"] === "string"
+    ? property["value"]
     : undefined;
 };
 
@@ -358,14 +358,14 @@ const calleeChainOf = (request: {
   readonly members: readonly string[];
 }): CalleeChain | undefined => {
   const callee = request.callee;
-  if (callee?.type === "Identifier" && typeof callee.name === "string") {
-    return { root: callee.name, members: request.members };
+  if (callee?.type === "Identifier" && typeof callee["name"] === "string") {
+    return { root: callee["name"], members: request.members };
   }
   if (callee?.type === "CallExpression") {
-    return calleeChainOf({ callee: readNode(callee.callee), members: request.members });
+    return calleeChainOf({ callee: readNode(callee["callee"]), members: request.members });
   }
   if (callee?.type === "TaggedTemplateExpression") {
-    return calleeChainOf({ callee: readNode(callee.tag), members: request.members });
+    return calleeChainOf({ callee: readNode(callee["tag"]), members: request.members });
   }
   if (callee?.type !== "MemberExpression") {
     return undefined;
@@ -373,7 +373,7 @@ const calleeChainOf = (request: {
   const name = memberNameOf({ member: callee });
   return name === undefined
     ? undefined
-    : calleeChainOf({ callee: readNode(callee.object), members: [name, ...request.members] });
+    : calleeChainOf({ callee: readNode(callee["object"]), members: [name, ...request.members] });
 };
 
 const modifiedSuiteRole = (request: {
@@ -397,15 +397,15 @@ const chainRole = (request: { readonly chain: CalleeChain | undefined }): Callba
 };
 
 const callbackRole = (request: { readonly node: SyntaxNode }): CallbackRole => {
-  const call = readNode(request.node.parent);
-  if (call?.type !== "CallExpression" || call.callee === request.node) {
+  const call = readNode(request.node["parent"]);
+  if (call?.type !== "CallExpression" || call["callee"] === request.node) {
     return "callable";
   }
-  const parent = readNode(call.parent);
-  const curried = parent?.type === "CallExpression" && parent.callee === call;
+  const parent = readNode(call["parent"]);
+  const curried = parent?.type === "CallExpression" && parent["callee"] === call;
   return curried
     ? "callable"
-    : chainRole({ chain: calleeChainOf({ callee: readNode(call.callee), members: [] }) });
+    : chainRole({ chain: calleeChainOf({ callee: readNode(call["callee"]), members: [] }) });
 };
 
 const functionLineCount = (request: {
@@ -425,7 +425,7 @@ const functionLineCount = (request: {
     }, 0);
 
 const enclosure = (request: { readonly node: SyntaxNode }): "enclosed" | "outermost" => {
-  const parent = readNode(request.node.parent);
+  const parent = readNode(request.node["parent"]);
   if (parent == null) {
     return "outermost";
   }
@@ -475,12 +475,12 @@ const reportLongFunction = (request: {
     accessorDisposition({ node: request.node }) === "accessor" ||
     callbackRole({ node: request.node }) === "suite-body" ||
     !("body" in request.node) ||
-    !isSyntaxNode(request.node.body)
+    !isSyntaxNode(request.node["body"])
   ) {
     return;
   }
   const lines = functionLineCount({
-    body: request.node.body,
+    body: request.node["body"],
     sourceCode: request.context.sourceCode,
   });
   if (lines <= MAX_FUNCTION_LINES) {

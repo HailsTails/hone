@@ -7,7 +7,6 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createDefaultEntryKindPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
@@ -275,12 +274,12 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
   ] as const)(
     "judges each tsconfig.json by the options it resolves to on the $line line",
     async ({ line, version, peers, hits }) => {
-      const paths = everyOk({
-        entries: [INHERITS, BROKEN, LAYERED] as const,
-        resolve: (text) => createRepoPath(text),
-      });
-      assert(paths.outcome === "ok");
-      const [inherits, broken, layered] = paths.value;
+      const inherits = createRepoPath(INHERITS);
+      assert(inherits.outcome === "ok");
+      const broken = createRepoPath(BROKEN);
+      assert(broken.outcome === "ok");
+      const layered = createRepoPath(LAYERED);
+      assert(layered.outcome === "ok");
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const parsing = loadParsePort({ peers });
@@ -298,8 +297,8 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
       const report = await createFixtureRunner(parsing).run({
         repoRoot: repository.value,
         installRoot,
-        files: [inherits, broken, layered],
-        trackedPaths: [inherits, broken, layered],
+        files: [inherits.value, broken.value, layered.value],
+        trackedPaths: [inherits.value, broken.value, layered.value],
         uncheckedPaths: [],
         bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
         answered: [],

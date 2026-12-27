@@ -134,6 +134,40 @@ describe("createImportSpecifierSites", () => {
 });
 
 describe("createWrittenImportsReader", () => {
+  it("keeps static, dynamic and type imports in source order", () => {
+    const readWrittenImports = createWrittenImportsReader({
+      parse: createParsePort({ syntaxApi }),
+    });
+    const text =
+      'import "a";\nconst loaded = import("b");\nexport type { Port } from "c";\nrequire(localModule);';
+
+    const written = readWrittenImports({ file: SCRIPT, text });
+
+    expect(written).toStrictEqual([
+      {
+        form: "side-effect-import",
+        position: 7,
+        specifier: { site: "literal", text: "a", start: 8, end: 9, line: 1 },
+      },
+      {
+        form: "import-call",
+        position: 34,
+        specifier: { site: "literal", text: "b", start: 35, end: 36, line: 2 },
+      },
+      {
+        form: "export-from",
+        binding: "type-only",
+        position: 66,
+        specifier: { site: "literal", text: "c", start: 67, end: 68, line: 3 },
+      },
+      {
+        form: "require-call",
+        position: 79,
+        specifier: { site: "computed", text: "localModule", line: 4 },
+      },
+    ]);
+  });
+
   it("reads every written import of a script in source order, whatever its depth", () => {
     const readWrittenImports = createWrittenImportsReader({
       parse: createParsePort({ syntaxApi }),

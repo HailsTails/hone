@@ -6,7 +6,6 @@ import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { createClauseIndex, createMemberClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
 import type { SettingsFile } from "../../settings/settings-file.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
@@ -257,16 +256,14 @@ describe("mapSelectionToCheckSettings writing only the checks version 1 chose", 
   ])(
     "leaves out the checks of an unselected discipline that share a symptom with a clause $name",
     ({ choice, state }) => {
-      const addresses = everyOk({
-        entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-        resolve: createClauseAddress,
-      });
-      assert(addresses.outcome === "ok");
-      const [loops, testBody] = addresses.value;
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const testBody = createClauseAddress("CD-27#test-body-logic");
+      assert(testBody.outcome === "ok");
       const clauseChecks: ClauseChecks = createClauseIndex({
         entries: [
-          [loops, [LOOP_KEYWORD_LOOPS]],
-          [testBody, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]],
+          [loops.value, [LOOP_KEYWORD_LOOPS]],
+          [testBody.value, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]],
         ],
       });
 
@@ -274,7 +271,7 @@ describe("mapSelectionToCheckSettings writing only the checks version 1 chose", 
         versionOne: { clauseChecks },
         selection: {
           ...BASE_SELECTION,
-          clauses: createMemberClauseIndex({ members: [{ clause: loops, choice: choice }] }),
+          clauses: createMemberClauseIndex({ members: [{ clause: loops.value, choice: choice }] }),
         },
       });
 
@@ -294,14 +291,10 @@ describe("mapSelectionToCheckSettings writing only the checks version 1 chose", 
 
 describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   it("lists a clause run on a mechanism as its check, run by that check's engine on the mechanism", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[loops, [OWN_SYMPTOM_LOOPS_CHECK]]],
+      entries: [[loops.value, [OWN_SYMPTOM_LOOPS_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -309,7 +302,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: loops, choice: { state: "run", mechanism: AUDIT } }],
+          members: [{ clause: loops.value, choice: { state: "run", mechanism: AUDIT } }],
         }),
       },
     });
@@ -322,14 +315,10 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("lists one entry for each check of a clause that has two", () => {
-    const addresses = everyOk({
-      entries: ["CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBody] = addresses.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[testBody, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
+      entries: [[testBody.value, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -337,7 +326,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: testBody, choice: { state: "run", mechanism: AUDIT } }],
+          members: [{ clause: testBody.value, choice: { state: "run", mechanism: AUDIT } }],
         }),
       },
     });
@@ -355,14 +344,10 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("copies not-run to every check of the clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBody] = addresses.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[testBody, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
+      entries: [[testBody.value, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -370,7 +355,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: testBody, choice: { state: "not-run" } }],
+          members: [{ clause: testBody.value, choice: { state: "not-run" } }],
         }),
       },
     });
@@ -388,14 +373,10 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("copies not-adopted to the check of the clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[loops, [OWN_SYMPTOM_LOOPS_CHECK]]],
+      entries: [[loops.value, [OWN_SYMPTOM_LOOPS_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -403,7 +384,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: loops, choice: { state: "not-adopted" } }],
+          members: [{ clause: loops.value, choice: { state: "not-adopted" } }],
         }),
       },
     });
@@ -414,12 +395,8 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("refuses a clause with no check", () => {
-    const addresses = everyOk({
-      entries: ["CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [layering] = addresses.value;
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
@@ -427,7 +404,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: layering, choice: { state: "not-run" } }],
+          members: [{ clause: layering.value, choice: { state: "not-run" } }],
         }),
       },
     });
@@ -439,12 +416,10 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("refuses every clause it cannot map, in the selection's order", () => {
-    const addresses = everyOk({
-      entries: ["CD-13#layering", "CD-14#naming"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [layering, naming] = addresses.value;
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const naming = createClauseAddress("CD-14#naming");
+    assert(naming.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
@@ -453,8 +428,8 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
           members: [
-            { clause: layering, choice: { state: "not-run" } },
-            { clause: naming, choice: { state: "not-adopted" } },
+            { clause: layering.value, choice: { state: "not-run" } },
+            { clause: naming.value, choice: { state: "not-adopted" } },
           ],
         }),
       },
@@ -470,14 +445,10 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("refuses a check with no engine on the mechanism the clause was run on", () => {
-    const addresses = everyOk({
-      entries: ["CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBody] = addresses.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[testBody, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
+      entries: [[testBody.value, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -485,7 +456,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: testBody, choice: { state: "run", mechanism: "eslint" } }],
+          members: [{ clause: testBody.value, choice: { state: "run", mechanism: "eslint" } }],
         }),
       },
     });
@@ -500,14 +471,10 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
   });
 
   it("refuses a check with two engines on the mechanism, naming both", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[loops, [{ ...LOOP_KEYWORD_LOOPS, engines: [WALKER, WALKER] }]]],
+      entries: [[loops.value, [{ ...LOOP_KEYWORD_LOOPS, engines: [WALKER, WALKER] }]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -515,7 +482,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: loops, choice: { state: "run", mechanism: AUDIT } }],
+          members: [{ clause: loops.value, choice: { state: "run", mechanism: AUDIT } }],
         }),
       },
     });
@@ -562,15 +529,11 @@ describe("mapSelectionToCheckSettings carrying ESLint config roots", () => {
 
 describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings", () => {
   it("gives a setting to the check of the clause under the version 2 name", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const loopsRun = createLoopsRun(loops);
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const loopsRun = createLoopsRun(loops.value);
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[loops, [OWN_SYMPTOM_LOOPS_CHECK]]],
+      entries: [[loops.value, [OWN_SYMPTOM_LOOPS_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -578,7 +541,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
       selection: {
         ...loopsRun,
         clauseSettings: createMemberClauseIndex({
-          members: [{ clause: loops, values: { confinedPackages: ["eslint"], limit: 5 } }],
+          members: [{ clause: loops.value, values: { confinedPackages: ["eslint"], limit: 5 } }],
         }),
       },
     });
@@ -596,14 +559,10 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
   });
 
   it("gives the settings of a clause to every one of its checks", () => {
-    const addresses = everyOk({
-      entries: ["CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBody] = addresses.value;
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[testBody, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
+      entries: [[testBody.value, [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -611,10 +570,10 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
-          members: [{ clause: testBody, choice: { state: "run", mechanism: AUDIT } }],
+          members: [{ clause: testBody.value, choice: { state: "run", mechanism: AUDIT } }],
         }),
         clauseSettings: createMemberClauseIndex({
-          members: [{ clause: testBody, values: { limit: 4 } }],
+          members: [{ clause: testBody.value, values: { limit: 4 } }],
         }),
       },
     });
@@ -636,15 +595,11 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
   });
 
   it("copies the edition to the check's settings", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const loopsRun = createLoopsRun(loops);
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const loopsRun = createLoopsRun(loops.value);
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[loops, [OWN_SYMPTOM_LOOPS_CHECK]]],
+      entries: [[loops.value, [OWN_SYMPTOM_LOOPS_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -652,7 +607,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
       selection: {
         ...loopsRun,
         clauseSettings: createMemberClauseIndex({
-          members: [{ clause: loops, values: { edition: "2" } }],
+          members: [{ clause: loops.value, values: { edition: "2" } }],
         }),
       },
     });
@@ -668,15 +623,11 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
   });
 
   it("gives a setting the check may not declare as it is, leaving version 2's reader to refuse it", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const loopsRun = createLoopsRun(loops);
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const loopsRun = createLoopsRun(loops.value);
     const clauseChecks: ClauseChecks = createClauseIndex({
-      entries: [[loops, [OWN_SYMPTOM_LOOPS_CHECK]]],
+      entries: [[loops.value, [OWN_SYMPTOM_LOOPS_CHECK]]],
     });
 
     const mapped = mapSelectionToCheckSettings({
@@ -684,7 +635,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
       selection: {
         ...loopsRun,
         clauseSettings: createMemberClauseIndex({
-          members: [{ clause: loops, values: { colour: "red" } }],
+          members: [{ clause: loops.value, values: { colour: "red" } }],
         }),
       },
     });

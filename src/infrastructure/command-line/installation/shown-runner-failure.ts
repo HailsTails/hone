@@ -113,6 +113,7 @@ const TOOL_FAULT_SHOWN: ToolFaultShown = {
   "oxlint-output-refused": ({ fault }) => fault,
   "oxlint-message-unplaced": ({ fault }) => fault,
   "oxlint-directive-unknown": ({ fault }) => fault,
+  "oxlint-finding-unrequested": ({ fault }) => fault,
   "oxlint-disable-unrequested": ({ fault }) => fault,
   "oxlint-request-unmeasured": ({ fault }) => fault,
   "oxlint-listed-files-unlinted": ({ fault }) => fault,

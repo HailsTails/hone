@@ -20,11 +20,11 @@ import type { Commit } from "../../repository/commit-types.ts";
 import { createCommit } from "../../repository/commit.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,
   Debt,
@@ -625,6 +625,13 @@ const MISCOUNTED = { reason: "miscounted", measured: "every-check" } satisfies P
   "reason" | "measured"
 >;
 
+const ANSWERING_PATHS = {
+  fileA: FILE_A,
+  fileB: FILE_B,
+  idsAdapter: IDS_ADAPTER,
+  debtFile: DEBT_FILE,
+};
+
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
     const fileA = createRepoPath(FILE_A);
@@ -689,17 +696,17 @@ describe("answerFindings, answer", () => {
   ] as const)(
     "answers a finding whose symptom and file the $name names, and leaves it out of findings",
     ({ over }) => {
-      const built = everyOk({
-        entries: [FILE_A, AUTHORISED_FILE, DEBT_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(built.outcome === "ok");
-      const [fileA, authorisedFile, debtFile] = built.value;
-      const noClassInA = createNoClassInA({ fileA });
+      const fileA = createRepoPath(FILE_A);
+      assert(fileA.outcome === "ok");
+      const authorisedFile = createRepoPath(AUTHORISED_FILE);
+      assert(authorisedFile.outcome === "ok");
+      const debtFile = createRepoPath(DEBT_FILE);
+      assert(debtFile.outcome === "ok");
+      const noClassInA = createNoClassInA({ fileA: fileA.value });
       const { placed, unjudged, debtFindings } = over({
-        fileA,
-        authorisedFile,
-        debtFile,
+        fileA: fileA.value,
+        authorisedFile: authorisedFile.value,
+        debtFile: debtFile.value,
         noClassInA,
       });
 
@@ -723,18 +730,21 @@ describe("answerFindings, answer", () => {
   );
 
   it("answers by a deviation from a recipe of the finding's symptom at its file", () => {
-    const built = everyOk({
-      entries: [FILE_A, IDS_ADAPTER, DEVIATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, idsAdapter, deviationsFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
     const uuidInA: CheckFinding = {
-      ...createUuidImportInIds({ idsAdapter }),
-      file: fileA,
+      ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
+      file: fileA.value,
       specifics: { "outside-party": "uuid" },
     };
-    const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
+    const adapterDeviationInA = createAdapterDeviationInA({
+      fileA: fileA.value,
+      deviationsFile: deviationsFile.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -753,14 +763,18 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer a finding raised by a banned import by a deviation, and lists the deviation as stale", () => {
-    const built = everyOk({ entries: [FILE_A, DEVIATIONS_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, deviationsFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
     const lodashSubpath: CheckFinding = {
-      ...createLodashImportInA({ fileA }),
+      ...createLodashImportInA({ fileA: fileA.value }),
       specifics: { "outside-party": "lodash/fp" },
     };
-    const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
+    const adapterDeviationInA = createAdapterDeviationInA({
+      fileA: fileA.value,
+      deviationsFile: deviationsFile.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -775,7 +789,9 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: fileA }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: fileA.value },
+        ],
       }),
       findings: [lodashSubpath],
       stale: [creditedNothing(adapterDeviationInA)],
@@ -783,11 +799,15 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer an import finding whose outside party is not reported by a deviation, since it may be a named ban", () => {
-    const built = everyOk({ entries: [FILE_A, DEVIATIONS_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, deviationsFile] = built.value;
-    const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
-    const lodashImportInA = createLodashImportInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA = createAdapterDeviationInA({
+      fileA: fileA.value,
+      deviationsFile: deviationsFile.value,
+    });
+    const lodashImportInA = createLodashImportInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -802,7 +822,9 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: fileA }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: fileA.value },
+        ],
       }),
       findings: [lodashImportInA],
       stale: [creditedNothing(adapterDeviationInA)],
@@ -810,23 +832,21 @@ describe("answerFindings, answer", () => {
   });
 
   it("answers by an authorised location bound to an outside party an import of that party, by its subpath too", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
     const uuidSubpath: CheckFinding = {
-      ...createUuidImportInIds({ idsAdapter }),
+      ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
       specifics: { "outside-party": "uuid/v4" },
     };
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: importLocationsFile, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -856,19 +876,17 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer by an authorised location bound to an outside party an import of another party in its file, and lists it stale", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: importLocationsFile, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -881,7 +899,7 @@ describe("answerFindings, answer", () => {
       },
     };
     const lodashInIds: CheckFinding = {
-      ...createUuidImportInIds({ idsAdapter }),
+      ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
       snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
       specifics: { "outside-party": "lodash" },
     };
@@ -899,7 +917,9 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
+        ],
       }),
       findings: [lodashInIds],
       stale: [creditedNothing(uuidLocationInIds)],
@@ -907,19 +927,14 @@ describe("answerFindings, answer", () => {
   });
 
   it("answers by an authorised location bound to RowShape the cast to RowShape only, keeping the cast to OtherShape in its file", () => {
-    const built = everyOk({
-      entries: [
-        "src/rows/read-row.ts",
-        "hone-records/authorised-locations/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [readRow, castLocationsFile] = built.value;
+    const readRow = createRepoPath("src/rows/read-row.ts");
+    assert(readRow.outcome === "ok");
+    const castLocationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(castLocationsFile.outcome === "ok");
     const castToRow: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "claimed-type#unlisted-cast-site",
-      file: readRow,
+      file: readRow.value,
       anchor: { line: 3, column: 10 },
       snippet: "JSON.parse(text) as RowShape",
       mechanism: AUDIT,
@@ -932,8 +947,8 @@ describe("answerFindings, answer", () => {
       specifics: { "target-type": "OtherShape" },
     };
     const rowLocation = createRowLocation({
-      readRow,
-      castLocationsFile,
+      readRow: readRow.value,
+      castLocationsFile: castLocationsFile.value,
       check: UNLISTED_CAST_SITE,
     });
 
@@ -952,25 +967,20 @@ describe("answerFindings, answer", () => {
       answered: [{ finding: castToRow, by: [rowLocation] }],
       findings: [castToOther],
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow.value }],
       }),
     });
   });
 
   it("lists a location bound to RowShape once as unreported, not stale, where none of its file's casts reports a target", () => {
-    const built = everyOk({
-      entries: [
-        "src/rows/read-row.ts",
-        "hone-records/authorised-locations/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [readRow, castLocationsFile] = built.value;
+    const readRow = createRepoPath("src/rows/read-row.ts");
+    assert(readRow.outcome === "ok");
+    const castLocationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(castLocationsFile.outcome === "ok");
     const castWithNoTarget: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "claimed-type#unlisted-cast-site",
-      file: readRow,
+      file: readRow.value,
       anchor: { line: 3, column: 10 },
       snippet: "JSON.parse(text) as RowShape",
       mechanism: AUDIT,
@@ -980,8 +990,8 @@ describe("answerFindings, answer", () => {
       anchor: { line: 7, column: 10 },
     };
     const rowLocation = createRowLocation({
-      readRow,
-      castLocationsFile,
+      readRow: readRow.value,
+      castLocationsFile: castLocationsFile.value,
       check: UNLISTED_CAST_SITE,
     });
 
@@ -1006,27 +1016,22 @@ describe("answerFindings, answer", () => {
       ],
       debtFindingCounts: createFindingCounts({
         findings: [
-          { check: "claimed-type#unlisted-cast-site", file: readRow },
-          { check: "claimed-type#unlisted-cast-site", file: readRow },
+          { check: "claimed-type#unlisted-cast-site", file: readRow.value },
+          { check: "claimed-type#unlisted-cast-site", file: readRow.value },
         ],
       }),
     });
   });
 
   it("lists a location as lacking, not unreported, where its site reports a party it doesn't bind and no target it binds", () => {
-    const built = everyOk({
-      entries: [
-        "src/rows/read-row.ts",
-        "hone-records/authorised-locations/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [readRow, castLocationsFile] = built.value;
+    const readRow = createRepoPath("src/rows/read-row.ts");
+    assert(readRow.outcome === "ok");
+    const castLocationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(castLocationsFile.outcome === "ok");
     const castWithPartyOnly: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "claimed-type#unlisted-cast-site",
-      file: readRow,
+      file: readRow.value,
       anchor: { line: 3, column: 10 },
       snippet: "JSON.parse(text) as RowShape",
       mechanism: AUDIT,
@@ -1036,7 +1041,11 @@ describe("answerFindings, answer", () => {
       ...UNLISTED_CAST_SITE,
       findingSpecifics: ["outside-party", "target-type"],
     };
-    const rowLocation = createRowLocation({ readRow, castLocationsFile, check: castSite });
+    const rowLocation = createRowLocation({
+      readRow: readRow.value,
+      castLocationsFile: castLocationsFile.value,
+      check: castSite,
+    });
 
     const answering = answerFindings({
       content: createRuleContent({
@@ -1079,23 +1088,21 @@ describe("answerFindings, answer", () => {
   });
 
   it("credits every record that holds the finding, in the records' order", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
     const uuidImport: CheckFinding = {
-      ...createUuidImportInIds({ idsAdapter }),
+      ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
       specifics: { "outside-party": "uuid" },
     };
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: importLocationsFile, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -1107,7 +1114,10 @@ describe("answerFindings, answer", () => {
         },
       },
     };
-    const locatedUuidInIds = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
+    const locatedUuidInIds = createLocatedUuidInIds({
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1131,19 +1141,17 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer by a location that binds none of what the finding reports, and lists what its binding lacks", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
     const fileWideLocation: PlacedRecord = {
-      place: { file: importLocationsFile, index: 0 },
+      place: { file: importLocationsFile.value, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: {},
           held: "carried",
@@ -1154,7 +1162,7 @@ describe("answerFindings, answer", () => {
       },
     };
     const uuidImport: CheckFinding = {
-      ...createUuidImportInIds({ idsAdapter }),
+      ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
       specifics: { "outside-party": "uuid" },
     };
 
@@ -1171,7 +1179,9 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
+        ],
       }),
       findings: [uuidImport],
       lacking: [{ placed: fileWideLocation, lacking: ["outside-party"] }],
@@ -1179,27 +1189,36 @@ describe("answerFindings, answer", () => {
   });
 
   it("lists a carried location that binds no party as stale once established locations answer every party its file reports", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const carriedLocation = createUnboundLocationInIds({
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
     });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
-    const carriedLocation = createUnboundLocationInIds({ idsAdapter, importLocationsFile });
     const uuidLocation = createPartyLocationInIds({
-      idsAdapter,
-      importLocationsFile,
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
       party: "uuid",
       index: 1,
     });
     const zodLocation = createPartyLocationInIds({
-      idsAdapter,
-      importLocationsFile,
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
       party: "zod",
       index: 2,
     });
-    const uuidImport = createPartyImportInIds({ idsAdapter, party: "uuid", line: 1 });
-    const zodImport = createPartyImportInIds({ idsAdapter, party: "zod", line: 2 });
+    const uuidImport = createPartyImportInIds({
+      idsAdapter: idsAdapter.value,
+      party: "uuid",
+      line: 1,
+    });
+    const zodImport = createPartyImportInIds({
+      idsAdapter: idsAdapter.value,
+      party: "zod",
+      line: 2,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1222,21 +1241,30 @@ describe("answerFindings, answer", () => {
   });
 
   it("lists what a carried location lacks only for the parties no other record answers", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const carriedLocation = createUnboundLocationInIds({
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
     });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
-    const carriedLocation = createUnboundLocationInIds({ idsAdapter, importLocationsFile });
     const uuidLocation = createPartyLocationInIds({
-      idsAdapter,
-      importLocationsFile,
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
       party: "uuid",
       index: 1,
     });
-    const uuidImport = createPartyImportInIds({ idsAdapter, party: "uuid", line: 1 });
-    const zodImport = createPartyImportInIds({ idsAdapter, party: "zod", line: 2 });
+    const uuidImport = createPartyImportInIds({
+      idsAdapter: idsAdapter.value,
+      party: "uuid",
+      line: 1,
+    });
+    const zodImport = createPartyImportInIds({
+      idsAdapter: idsAdapter.value,
+      party: "zod",
+      line: 2,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1251,7 +1279,9 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
+        ],
       }),
       findings: [zodImport],
       answered: [{ finding: uuidImport, by: [uuidLocation] }],
@@ -1260,17 +1290,17 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer a finding in a file the record does not name", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
     const noClassInB: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "authored-class-or-this#class-syntax",
-      file: fileB,
+      file: fileB.value,
       anchor: { line: 8, column: 1 },
       snippet: "class B {}",
       mechanism: AUDIT,
@@ -1289,7 +1319,7 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileB }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileB.value }],
       }),
       findings: [noClassInB],
       stale: [creditedNothing(debtOnClassInA)],
@@ -1297,11 +1327,12 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer a finding of a symptom the record does not name", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const forOfInA = createForOfInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const forOfInA = createForOfInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1316,7 +1347,7 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "loop-keyword#for-of", file: fileA }],
+        findings: [{ check: "loop-keyword#for-of", file: fileA.value }],
       }),
       findings: [forOfInA],
       stale: [creditedNothing(debtOnClassInA)],
@@ -1324,14 +1355,15 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer a finding whose check the catalogue names no symptom for", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
     const uncataloguedInA: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "unknown-symptom#nowhere",
-      file: fileA,
+      file: fileA.value,
       anchor: { line: 1, column: 0 },
       snippet: "nowhere",
       mechanism: AUDIT,
@@ -1350,7 +1382,7 @@ describe("answerFindings, answer", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "unknown-symptom#nowhere", file: fileA }],
+        findings: [{ check: "unknown-symptom#nowhere", file: fileA.value }],
       }),
       findings: [uncataloguedInA],
       stale: [creditedNothing(debtOnClassInA)],
@@ -1360,18 +1392,19 @@ describe("answerFindings, answer", () => {
 
 describe("answerFindings, forfeit", () => {
   it("forfeits debt whose file was touched, and it answers nothing", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
       engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInA],
-      touched: createFileATouched({ fileA }),
+      touched: createFileATouched({ fileA: fileA.value }),
       runs: [],
       measurements: NOTHING_MEASURED,
     });
@@ -1379,7 +1412,7 @@ describe("answerFindings, forfeit", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       findings: [noClassInA],
       forfeited: [debtOnClassInA],
@@ -1387,11 +1420,12 @@ describe("answerFindings, forfeit", () => {
   });
 
   it("answers by debt whose file was touched when another run assesses forfeiture", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1406,25 +1440,29 @@ describe("answerFindings, forfeit", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       answered: [{ finding: noClassInA, by: [debtOnClassInA] }],
     });
   });
 
   it("does not forfeit an authorised location whose file was touched", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
       engines: CATALOGUE_ENGINES,
       records: [locatedClassInA],
       findings: [noClassInA],
-      touched: createFileATouched({ fileA }),
+      touched: createFileATouched({ fileA: fileA.value }),
       runs: [],
       measurements: NOTHING_MEASURED,
     });
@@ -1449,11 +1487,12 @@ describe("answerFindings, forfeit", () => {
   ])(
     "forfeits nothing when the touched set is measured $touched.measured, so the debt still answers",
     ({ touched, unmeasured }) => {
-      const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-      assert(built.outcome === "ok");
-      const [fileA, debtFile] = built.value;
-      const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-      const noClassInA = createNoClassInA({ fileA });
+      const fileA = createRepoPath(FILE_A);
+      assert(fileA.outcome === "ok");
+      const debtFile = createRepoPath(DEBT_FILE);
+      assert(debtFile.outcome === "ok");
+      const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+      const noClassInA = createNoClassInA({ fileA: fileA.value });
 
       const answering = answerFindings({
         content: CATALOGUE_CONTENT,
@@ -1477,16 +1516,19 @@ describe("answerFindings, forfeit", () => {
 
 describe("answerFindings, a record naming one check", () => {
   it("answers by an authorised location naming one check only that check's findings, and the debt on the whole symptom answers the rest", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
-    const noThisInA = createNoThisInA({ fileA });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
+    const noThisInA = createNoThisInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1501,7 +1543,7 @@ describe("answerFindings, a record naming one check", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#this-keyword", file: fileA }],
+        findings: [{ check: "authored-class-or-this#this-keyword", file: fileA.value }],
       }),
       answered: [
         {
@@ -1514,16 +1556,19 @@ describe("answerFindings, a record naming one check", () => {
   });
 
   it("does not answer by either reach when the finding names a check its engine does not measure", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
     const noClassInAByEslint: CheckFinding = {
-      ...createNoClassInA({ fileA }),
+      ...createNoClassInA({ fileA: fileA.value }),
       mechanism: ESLINT,
     };
 
@@ -1540,7 +1585,7 @@ describe("answerFindings, a record naming one check", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       findings: [noClassInAByEslint],
       stale: [creditedNothing(locatedClassSyntaxInA), creditedNothing(debtOnClassInA)],
@@ -1548,11 +1593,15 @@ describe("answerFindings, a record naming one check", () => {
   });
 
   it("lists an inline disable of a check that an authorised location on another check of its symptom does not name", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedThisKeywordInA = createLocatedThisKeywordInA({ fileA, authorisedFile });
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedThisKeywordInA = createLocatedThisKeywordInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1567,7 +1616,7 @@ describe("answerFindings, a record naming one check", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(locatedThisKeywordInA)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
@@ -1577,15 +1626,18 @@ describe("answerFindings, a record naming one check", () => {
 
 describe("answerFindings, paid debt", () => {
   it("lists debt as paid where an authorised location also holds its symptom and file, with the authorised location answering in its place", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1615,14 +1667,17 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not pay debt on a file where nothing is found, and lists it stale beside the authorised location", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1641,15 +1696,18 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not pay debt whose file holds findings only of another symptom, and lists it stale", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const forOfInA = createForOfInA({ fileA });
+    const forOfInA = createForOfInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1664,7 +1722,7 @@ describe("answerFindings, paid debt", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "loop-keyword#for-of", file: fileA }],
+        findings: [{ check: "loop-keyword#for-of", file: fileA.value }],
       }),
       findings: [forOfInA],
       stale: [creditedNothing(debtOnClassInA), creditedNothing(locatedClassInA)],
@@ -1672,21 +1730,21 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not pay debt by an authorised location naming a check its symptom does not have, which answers nothing", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
     const locatedUnknownCheckInA: PlacedRecord = {
-      place: { file: authorisedFile, index: 5 },
+      place: { file: authorisedFile.value, index: 5 },
       record: {
-        ...createClassLocationInA({ fileA }),
+        ...createClassLocationInA({ fileA: fileA.value }),
         reach: { reaches: "unknown-check", check: "class-keyword" },
       },
     };
-    const noClassInA = createNoClassInA({ fileA });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1701,7 +1759,7 @@ describe("answerFindings, paid debt", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       answered: [{ finding: noClassInA, by: [debtOnClassInA] }],
       stale: [creditedNothing(locatedUnknownCheckInA)],
@@ -1709,16 +1767,22 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("names every record that answers in paid debt's place, in the records' order", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const establishedClassInA = createEstablishedClassInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const establishedClassInA = createEstablishedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1748,15 +1812,18 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not pay debt that a carried authorised location unjudged at the base also holds, and both answer, the location listed unjudged", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const carriedClassInA = createCarriedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const carriedClassInA = createCarriedClassInA({ fileA, authorisedFile });
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1771,7 +1838,7 @@ describe("answerFindings, paid debt", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       answered: [
         {
@@ -1784,15 +1851,18 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("pays debt that a carried authorised location established at the base also holds", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const establishedClassInA = createEstablishedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const establishedClassInA = createEstablishedClassInA({ fileA, authorisedFile });
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1822,15 +1892,21 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("pays debt on one check that an authorised location on the whole symptom also holds", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({
+      fileA: fileA.value,
+      debtFile: debtFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({ fileA, debtFile });
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1860,15 +1936,18 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("pays debt on the whole symptom when every finding it held was answered by an authorised location on one check, which holds only part of its reach", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1898,23 +1977,23 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("pays debt on imports when every import it held was of the outside party an authorised location is bound to", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE, A_BOUNDARY_JSON] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile, aBoundaryJson] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const aBoundaryJson = createRepoPath(A_BOUNDARY_JSON);
+    assert(aBoundaryJson.outcome === "ok");
     const uuidImport: CheckFinding = {
-      ...createUuidImportInIds({ idsAdapter }),
+      ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
       specifics: { "outside-party": "uuid" },
     };
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: importLocationsFile, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -1926,7 +2005,10 @@ describe("answerFindings, paid debt", () => {
         },
       },
     };
-    const debtOnImportsInIds = createDebtOnImportsInIds({ idsAdapter, aBoundaryJson });
+    const debtOnImportsInIds = createDebtOnImportsInIds({
+      idsAdapter: idsAdapter.value,
+      aBoundaryJson: aBoundaryJson.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1951,17 +2033,23 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("names every record that answered in paid debt's place across the findings it held, in the records' order", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedThisKeywordInA = createLocatedThisKeywordInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedThisKeywordInA = createLocatedThisKeywordInA({ fileA, authorisedFile });
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
-    const noThisInA = createNoThisInA({ fileA });
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
+    const noThisInA = createNoThisInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -1995,16 +2083,22 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not name a record that answered no finding the debt held among those that paid it", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const locatedThisKeywordInA = createLocatedThisKeywordInA({ fileA, authorisedFile });
-    const noThisInA = createNoThisInA({ fileA });
+    const locatedThisKeywordInA = createLocatedThisKeywordInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const noThisInA = createNoThisInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2035,19 +2129,19 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("answers by the authorised location its own outside party's imports and by the debt every other import", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE, A_BOUNDARY_JSON] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile, aBoundaryJson] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const aBoundaryJson = createRepoPath(A_BOUNDARY_JSON);
+    assert(aBoundaryJson.outcome === "ok");
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: importLocationsFile, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -2059,7 +2153,7 @@ describe("answerFindings, paid debt", () => {
         },
       },
     };
-    const uuidImportInIds = createUuidImportInIds({ idsAdapter });
+    const uuidImportInIds = createUuidImportInIds({ idsAdapter: idsAdapter.value });
     const lodashInIds: CheckFinding = {
       ...uuidImportInIds,
       anchor: { line: 2, column: 0 },
@@ -2070,7 +2164,10 @@ describe("answerFindings, paid debt", () => {
       specifics: { "outside-party": "uuid" },
     };
     const lodashImport: CheckFinding = { ...lodashInIds, specifics: { "outside-party": "lodash" } };
-    const debtOnImportsInIds = createDebtOnImportsInIds({ idsAdapter, aBoundaryJson });
+    const debtOnImportsInIds = createDebtOnImportsInIds({
+      idsAdapter: idsAdapter.value,
+      aBoundaryJson: aBoundaryJson.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2086,8 +2183,8 @@ describe("answerFindings, paid debt", () => {
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
         findings: [
-          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter },
-          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter },
+          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
+          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
         ],
       }),
       answered: [
@@ -2099,22 +2196,25 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not pay debt that was forfeited, and the authorised location answers", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const noClassInA = createNoClassInA({ fileA });
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
       engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [noClassInA],
-      touched: createFileATouched({ fileA }),
+      touched: createFileATouched({ fileA: fileA.value }),
       runs: [],
       measurements: NOTHING_MEASURED,
     });
@@ -2134,10 +2234,14 @@ describe("answerFindings, paid debt", () => {
 
 describe("answerFindings, stale", () => {
   it("lists a record in force that answers no finding", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2156,17 +2260,18 @@ describe("answerFindings, stale", () => {
   });
 
   it("does not list a forfeited record as stale", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
       engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
-      touched: createFileATouched({ fileA }),
+      touched: createFileATouched({ fileA: fileA.value }),
       runs: [],
       measurements: NOTHING_MEASURED,
     });
@@ -2205,14 +2310,25 @@ describe("answerFindings, stale", () => {
   });
 
   it("keeps stale records in the records' order", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const debtOnClassInB = createDebtOnClassInB({
+      fileA: fileA.value,
+      fileB: fileB.value,
+      debtFile: debtFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile, importLocationsFile] = built.value;
-    const debtOnClassInB = createDebtOnClassInB({ fileA, fileB, debtFile });
-    const locatedUuidInIds = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
+    const locatedUuidInIds = createLocatedUuidInIds({
+      idsAdapter: idsAdapter.value,
+      importLocationsFile: importLocationsFile.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2233,11 +2349,12 @@ describe("answerFindings, stale", () => {
 
 describe("answerFindings, natives held", () => {
   it("lists as held by debt, not unrecorded, an inline disable that debt on its check's symptom at its file holds, and the debt is not stale", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2252,7 +2369,7 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       held: [
         {
@@ -2264,15 +2381,18 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists as held by the record answering in paid debt's place an inline disable that record holds, and that record is not stale", () => {
-    const built = everyOk({
-      entries: [FILE_A, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile, authorisedFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const disableInA = createDisableInA({ fileA });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2302,14 +2422,15 @@ describe("answerFindings, natives held", () => {
   });
 
   it("does not list as held a config override that debt on its check's symptom at its file holds", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
       engines: CATALOGUE_ENGINES,
-      records: [createDebtOnClassInA({ fileA, debtFile })],
+      records: [createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value })],
       findings: [],
       touched: NOTHING_TOUCHED,
       measurements: NOTHING_MEASURED,
@@ -2321,7 +2442,7 @@ describe("answerFindings, natives held", () => {
               ruleSet: "hone",
               kind: "config-override",
               check: "authored-class-or-this#class-syntax",
-              file: fileA,
+              file: fileA.value,
             },
           ],
           coverableKinds: ["config-override"],
@@ -2358,14 +2479,18 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists an inline disable whose record names another file", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInB = createDebtOnClassInB({
+      fileA: fileA.value,
+      fileB: fileB.value,
+      debtFile: debtFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile] = built.value;
-    const debtOnClassInB = createDebtOnClassInB({ fileA, fileB, debtFile });
-    const disableInA = createDisableInA({ fileA });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2380,7 +2505,7 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(debtOnClassInB)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
@@ -2388,11 +2513,12 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists a native exception of a kind its run does not make coverable, and the record matching it is stale", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2414,7 +2540,7 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(debtOnClassInA)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
@@ -2422,18 +2548,19 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists an inline disable that only forfeited debt matches, since forfeited debt no longer holds it", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
       engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
-      touched: createFileATouched({ fileA }),
+      touched: createFileATouched({ fileA: fileA.value }),
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
       measurements: NOTHING_MEASURED,
     });
@@ -2441,7 +2568,7 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       forfeited: [debtOnClassInA],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
@@ -2449,19 +2576,17 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists an inline disable on an import check in a file whose authorised location is bound to an outside party, since a suppression does not report its outside party", () => {
-    const built = everyOk({
-      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [idsAdapter, importLocationsFile] = built.value;
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: importLocationsFile, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: idsAdapter,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -2477,7 +2602,7 @@ describe("answerFindings, natives held", () => {
       ruleSet: "hone",
       kind: "inline-disable",
       check: "outside-import-past-a-boundary#import-or-require",
-      file: idsAdapter,
+      file: idsAdapter.value,
       line: 1,
       text: "// eslint-disable-next-line",
       reach: "one-check",
@@ -2497,7 +2622,9 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
+        ],
       }),
       stale: [creditedNothing(uuidLocationInIds)],
       unrecorded: [{ ...disableInIds, mechanism: AUDIT }],
@@ -2505,20 +2632,24 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists an inline disable on an import check at a deviation's file, since the import it hides may be a named ban", () => {
-    const built = everyOk({ entries: [FILE_A, DEVIATIONS_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, deviationsFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
     const disableInA: BoundCheckException = {
       ruleSet: "hone",
       kind: "inline-disable",
       check: "outside-import-past-a-boundary#import-or-require",
-      file: fileA,
+      file: fileA.value,
       line: 1,
       text: "// eslint-disable-next-line",
       reach: "one-check",
       extent: "lines",
     };
-    const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
+    const adapterDeviationInA = createAdapterDeviationInA({
+      fileA: fileA.value,
+      deviationsFile: deviationsFile.value,
+    });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2533,7 +2664,9 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: fileA }],
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: fileA.value },
+        ],
       }),
       stale: [creditedNothing(adapterDeviationInA)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
@@ -2562,11 +2695,12 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists an inline disable from an engine that runs no check of its clause, though a record on that check's symptom names its file", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2588,7 +2722,7 @@ describe("answerFindings, natives held", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       stale: [creditedNothing(debtOnClassInA)],
       unrecorded: [{ ...disableInA, mechanism: ESLINT }],
@@ -2596,15 +2730,15 @@ describe("answerFindings, natives held", () => {
   });
 
   it("keeps unrecorded native exceptions in the runs' order, then each run's own order", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, PACKAGE_JSON] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, packageJson] = built.value;
-    const disableInA = createDisableInA({ fileA });
-    const disableInB: BoundCheckException = { ...disableInA, file: fileB };
-    const scriptRuleOff = createScriptRuleOff({ packageJson });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const packageJson = createRepoPath(PACKAGE_JSON);
+    assert(packageJson.outcome === "ok");
+    const disableInA = createDisableInA({ fileA: fileA.value });
+    const disableInB: BoundCheckException = { ...disableInA, file: fileB.value };
+    const scriptRuleOff = createScriptRuleOff({ packageJson: packageJson.value });
 
     const answering = answerFindings({
       content: CATALOGUE_CONTENT,
@@ -2630,8 +2764,8 @@ describe("answerFindings, natives held", () => {
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
         findings: [
-          { check: "authored-class-or-this#class-syntax", file: fileB },
-          { check: "authored-class-or-this#class-syntax", file: fileA },
+          { check: "authored-class-or-this#class-syntax", file: fileB.value },
+          { check: "authored-class-or-this#class-syntax", file: fileA.value },
         ],
       }),
       unrecorded: [
@@ -2685,12 +2819,19 @@ const createHeritageDisableInA = (paths: { readonly fileA: RepoPath }): BoundChe
 
 describe("answerFindings, a finding or exception that names its check", () => {
   it("answers a finding by the record naming that check and not by the record naming the other check of its symptom", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const locatedClassHeritageInA = createLocatedClassHeritageInA({ fileA, authorisedFile });
-    const heritageFindingInA = createHeritageFindingInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const locatedClassHeritageInA = createLocatedClassHeritageInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const heritageFindingInA = createHeritageFindingInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
@@ -2715,12 +2856,16 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 
   it("does not answer a finding naming an unregistered check, even by a record on the whole symptom", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA = createLocatedClassInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
     const misnamedFindingInA: CheckFinding = {
-      ...createNoClassInA({ fileA }),
+      ...createNoClassInA({ fileA: fileA.value }),
       check: "authored-class-or-this#class-keyword",
     };
 
@@ -2737,7 +2882,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-keyword", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-keyword", file: fileA.value }],
       }),
       findings: [misnamedFindingInA],
       stale: [creditedNothing(locatedClassInA)],
@@ -2745,11 +2890,18 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 
   it("does not answer a finding naming a check that its mechanism's engine does not run, by a record naming that check", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const heritageByEslint = { ...createHeritageFindingInA({ fileA }), mechanism: ESLINT };
-    const locatedClassHeritageInA = createLocatedClassHeritageInA({ fileA, authorisedFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const heritageByEslint = {
+      ...createHeritageFindingInA({ fileA: fileA.value }),
+      mechanism: ESLINT,
+    };
+    const locatedClassHeritageInA = createLocatedClassHeritageInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
 
     const answering = answerFindings({
       content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
@@ -2764,7 +2916,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-heritage", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-heritage", file: fileA.value }],
       }),
       findings: [heritageByEslint],
       stale: [creditedNothing(locatedClassHeritageInA)],
@@ -2772,11 +2924,15 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 
   it("covers an inline disable naming a check by the record naming that check", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassHeritageInA = createLocatedClassHeritageInA({ fileA, authorisedFile });
-    const heritageDisableInA = createHeritageDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassHeritageInA = createLocatedClassHeritageInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const heritageDisableInA = createHeritageDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
@@ -2800,11 +2956,15 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 
   it("lists an inline disable naming a check when only a record naming the other check of its clause exists", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const heritageDisableInA = createHeritageDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const heritageDisableInA = createHeritageDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
@@ -2819,7 +2979,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-heritage", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-heritage", file: fileA.value }],
       }),
       stale: [creditedNothing(locatedClassSyntaxInA)],
       unrecorded: [{ ...heritageDisableInA, mechanism: AUDIT }],
@@ -2827,11 +2987,15 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 
   it("covers an inline disable naming no check by a record naming either check of its clause", () => {
-    const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, authorisedFile] = built.value;
-    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA = createLocatedClassSyntaxInA({
+      fileA: fileA.value,
+      authorisedFile: authorisedFile.value,
+    });
+    const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
@@ -2956,28 +3120,34 @@ const ESLINT_SELECTED_MEASURING_NOTHING: RunMeasurement = {
 
 describe("answerFindings, what the runs measured", () => {
   it("lists a record as stale once every check it reaches was measured at its file and credited nothing", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const eslintMeasured: RunMeasurement = {
       mechanism: ESLINT,
       selected: ["authored-class-or-this#class-in-types"],
       generatedReaders: [],
       inapplicable: [],
-      measured: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
+      measured: [{ check: "authored-class-or-this#class-in-types", file: fileA.value }],
     };
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: debtOnClassInA,
-      measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
+      measurements: [createWalkerRun({ file: fileA.value }), eslintMeasured],
     });
 
     expect(answering).toEqual({
@@ -2987,16 +3157,18 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a carried record whose base entry could not be mapped as unjudged and, once its file was measured and it credited nothing, as stale too", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, authorisedFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
     const unmappedAtBase: PlacedRecord = {
-      ...createCarriedClassInA({ fileA, authorisedFile }),
+      ...createCarriedClassInA({ fileA: fileA.value, authorisedFile: authorisedFile.value }),
       record: {
-        ...createClassLocationInA({ fileA }),
+        ...createClassLocationInA({ fileA: fileA.value }),
         holding: {
           binding: {},
           held: "carried",
@@ -3011,16 +3183,20 @@ describe("answerFindings, what the runs measured", () => {
       selected: ["authored-class-or-this#class-in-types"],
       generatedReaders: [],
       inapplicable: [],
-      measured: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
+      measured: [{ check: "authored-class-or-this#class-in-types", file: fileA.value }],
     };
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: unmappedAtBase,
-      measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
+      measurements: [createWalkerRun({ file: fileA.value }), eslintMeasured],
     });
 
     expect(answering).toEqual({
@@ -3031,21 +3207,27 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as unjudged for its file, not stale, when one check it reaches was measured and another, selected, was not", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: debtOnClassInA,
-      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3055,21 +3237,30 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record that reaches only a measured check as stale while an engine of another check measured nothing", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({
+      fileA: fileA.value,
+      debtFile: debtFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({ fileA, debtFile });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: debtOnClassSyntaxInA,
-      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3084,12 +3275,8 @@ describe("answerFindings, what the runs measured", () => {
   ])(
     "lists a record as unjudged for its file, not stale, when $reached to the file",
     ({ createDebt }) => {
-      const built = everyOk({
-        entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-        resolve: createRepoPath,
-      });
-      assert(built.outcome === "ok");
-      const [fileA, fileB, idsAdapter, debtFile] = built.value;
+      assert(areRepoPaths(ANSWERING_PATHS));
+      const { fileA, fileB, idsAdapter, debtFile } = ANSWERING_PATHS;
       const placed = createDebt({ fileA, debtFile });
       const { measured, ...run } = createWalkerRun({ file: fileA });
 
@@ -3110,12 +3297,8 @@ describe("answerFindings, what the runs measured", () => {
   );
 
   it("lists whole-symptom debt as stale when a check that applies to its file measured it and found nothing, though another check doesn't apply there", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    assert(areRepoPaths(ANSWERING_PATHS));
+    const { fileA, fileB, idsAdapter, debtFile } = ANSWERING_PATHS;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
     const answering = answerRecord({
@@ -3140,21 +3323,30 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as unjudged for its file, not stale, when the engine of a check it reaches measured only other files", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({
+      fileA: fileA.value,
+      debtFile: debtFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({ fileA, debtFile });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: debtOnClassSyntaxInA,
-      measurements: [createWalkerRun({ file: fileB })],
+      measurements: [createWalkerRun({ file: fileB.value })],
     });
 
     expect(answering).toEqual({
@@ -3164,17 +3356,23 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when no run selected a check it reaches", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: debtOnClassInA,
@@ -3188,21 +3386,21 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when its file is no longer in the tree, whatever the engines measured, since no run can measure a file that is gone", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: [fileB],
+      tracked: [fileB.value],
       excluded: [],
       fixtures: [],
       record: debtOnClassInA,
-      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3212,21 +3410,21 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when its file is excluded by the settings, which take it out of what is checked, though it is still in the repository", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: [fileB],
-      excluded: [fileA],
+      tracked: [fileB.value],
+      excluded: [fileA.value],
       fixtures: [],
       record: debtOnClassInA,
-      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3236,21 +3434,23 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when a folder the settings exclude holds its file", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE, "src"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile, src] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const src = createRepoPath("src");
+    assert(src.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: [fileB],
-      excluded: [src],
+      tracked: [fileB.value],
+      excluded: [src.value],
       fixtures: [],
       record: debtOnClassInA,
-      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3260,21 +3460,24 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when a fixture folder holds its file, as no check judges the test data there", () => {
-    const built = everyOk({
-      entries: ["src/fixtures/class-in-a.ts", FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
+    const fixtureFile = createRepoPath("src/fixtures/class-in-a.ts");
+    assert(fixtureFile.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInFixture = createDebtOnClassInA({
+      fileA: fixtureFile.value,
+      debtFile: debtFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fixtureFile, fileB, debtFile] = built.value;
-    const debtOnClassInFixture = createDebtOnClassInA({ fileA: fixtureFile, debtFile });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: [fileB],
+      tracked: [fileB.value],
       excluded: [],
       fixtures: ["fixtures"],
       record: debtOnClassInFixture,
-      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3284,14 +3487,14 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when generated holds its file and every check it reaches reads generated", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile] = built.value;
-    const placed = createDebtOnClassInA({ fileA, debtFile });
-    const walker = createWalkerRun({ file: fileB });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const placed = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const walker = createWalkerRun({ file: fileB.value });
 
     const answering = answerFindings({
       content: MIXED_CHECK_CONTENT,
@@ -3309,7 +3512,7 @@ describe("answerFindings, what the runs measured", () => {
             inapplicable: [],
           },
         ],
-        tracked: [fileA, fileB],
+        tracked: [fileA.value, fileB.value],
         nestedRepositories: [],
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
@@ -3324,14 +3527,14 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("leaves a record on a generated file unjudged when a check it reaches does not read generated", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, debtFile] = built.value;
-    const placed = createDebtOnClassInA({ fileA, debtFile });
-    const walker = createWalkerRun({ file: fileB });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const placed = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+    const walker = createWalkerRun({ file: fileB.value });
 
     const answering = answerFindings({
       content: MIXED_CHECK_CONTENT,
@@ -3342,7 +3545,7 @@ describe("answerFindings, what the runs measured", () => {
       runs: [],
       measurements: {
         runs: [{ ...walker, generatedReaders: walker.selected }, ESLINT_SELECTED_MEASURING_NOTHING],
-        tracked: [fileA, fileB],
+        tracked: [fileA.value, fileB.value],
         nestedRepositories: [],
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
@@ -3357,27 +3560,29 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as stale when its file is in a folder that holds its own hone.config.json", () => {
-    const built = everyOk({
-      entries: [WEB_FILE, FILE_B, DEBT_FILE, PACKAGES_WEB] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [webFile, fileB, debtFile, packagesWeb] = built.value;
+    const webFile = createRepoPath(WEB_FILE);
+    assert(webFile.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const packagesWeb = createRepoPath(PACKAGES_WEB);
+    assert(packagesWeb.outcome === "ok");
 
     const answering = answerRecord({
-      nestedRepositories: [packagesWeb],
-      tracked: [fileB],
+      nestedRepositories: [packagesWeb.value],
+      tracked: [fileB.value],
       excluded: [],
       fixtures: [],
-      record: createDebtOnClassInA({ fileA: webFile, debtFile }),
-      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      record: createDebtOnClassInA({ fileA: webFile.value, debtFile: debtFile.value }),
+      measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       stale: [
         staleFor({
-          placed: createDebtOnClassInA({ fileA: webFile, debtFile }),
+          placed: createDebtOnClassInA({ fileA: webFile.value, debtFile: debtFile.value }),
           reason: "file-in-nested-repository",
         }),
       ],
@@ -3385,24 +3590,26 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("forfeits no debt on a touched file in a folder that holds its own hone.config.json, and lists it as stale", () => {
-    const built = everyOk({
-      entries: [WEB_FILE, FILE_B, DEBT_FILE, PACKAGES_WEB] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [webFile, fileB, debtFile, packagesWeb] = built.value;
+    const webFile = createRepoPath(WEB_FILE);
+    assert(webFile.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const packagesWeb = createRepoPath(PACKAGES_WEB);
+    assert(packagesWeb.outcome === "ok");
 
     const answering = answerFindings({
       content: MIXED_CHECK_CONTENT,
       engines: MIXED_CHECK_ENGINES,
-      records: [createDebtOnClassInA({ fileA: webFile, debtFile })],
+      records: [createDebtOnClassInA({ fileA: webFile.value, debtFile: debtFile.value })],
       findings: [],
-      touched: createFileATouched({ fileA: webFile }),
+      touched: createFileATouched({ fileA: webFile.value }),
       runs: [],
       measurements: {
-        runs: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
-        tracked: [fileB],
-        nestedRepositories: [packagesWeb],
+        runs: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: [fileB.value],
+        nestedRepositories: [packagesWeb.value],
         generated: [],
         excluded: [],
         fixtures: [],
@@ -3413,7 +3620,7 @@ describe("answerFindings, what the runs measured", () => {
       ...NOTHING_ANSWERED,
       stale: [
         staleFor({
-          placed: createDebtOnClassInA({ fileA: webFile, debtFile }),
+          placed: createDebtOnClassInA({ fileA: webFile.value, debtFile: debtFile.value }),
           reason: "file-in-nested-repository",
         }),
       ],
@@ -3421,18 +3628,19 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as unjudged for its file, not stale, when its file is in the tree and a check it reaches was not measured there", () => {
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: [fileA],
+      tracked: [fileA.value],
       excluded: [],
       fixtures: [],
       record: debtOnClassInA,
-      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3442,21 +3650,30 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a deviation on an imported-party symptom as unjudged for its file, not stale, when an engine of a check it reaches measured nothing", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEVIATIONS_FILE] as const,
-      resolve: createRepoPath,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA = createAdapterDeviationInA({
+      fileA: fileA.value,
+      deviationsFile: deviationsFile.value,
     });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, deviationsFile] = built.value;
-    const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
 
     const answering = answerRecord({
       nestedRepositories: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      tracked: createTracked({
+        fileA: fileA.value,
+        fileB: fileB.value,
+        idsAdapter: idsAdapter.value,
+      }),
       excluded: [],
       fixtures: [],
       record: adapterDeviationInA,
-      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3472,17 +3689,18 @@ describe("answerFindings, what the runs measured", () => {
 });
 
 it("retains touched debt and totals each check across the changed files when a finding comparison judges it", () => {
-  const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-  assert(built.outcome === "ok");
-  const [fileA, debtFile] = built.value;
-  const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-  const noClassInA = createNoClassInA({ fileA });
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const debtFile = createRepoPath(DEBT_FILE);
+  assert(debtFile.outcome === "ok");
+  const debtOnClassInA = createDebtOnClassInA({ fileA: fileA.value, debtFile: debtFile.value });
+  const noClassInA = createNoClassInA({ fileA: fileA.value });
   const request = {
     content: CATALOGUE_CONTENT,
     engines: CATALOGUE_ENGINES,
     records: [debtOnClassInA],
     findings: [noClassInA],
-    touched: createFileATouched({ fileA }),
+    touched: createFileATouched({ fileA: fileA.value }),
     runs: [],
     measurements: NOTHING_MEASURED,
     readComparison: () => ({
@@ -3496,7 +3714,7 @@ it("retains touched debt and totals each check across the changed files when a f
       landing: [],
       exceptions: [],
       projection: "current",
-      changed: new Set([fileA]),
+      changed: new Set([fileA.value]),
       renamed: new Map(),
     }),
   } satisfies Parameters<typeof answerCountedFindings>[0];
@@ -3507,9 +3725,9 @@ it("retains touched debt and totals each check across the changed files when a f
     ...NOTHING_ANSWERED,
     judged: "counted-debt",
     answered: [{ finding: noClassInA, by: [debtOnClassInA] }],
-    checkTotals: [{ check: noClassInA.check, landing: 0, observed: 1, files: [fileA] }],
+    checkTotals: [{ check: noClassInA.check, landing: 0, observed: 1, files: [fileA.value] }],
     debtFindingCounts: createFindingCounts({
-      findings: [{ check: noClassInA.check, file: fileA }],
+      findings: [{ check: noClassInA.check, file: fileA.value }],
     }),
     debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
   });
@@ -3518,12 +3736,9 @@ it("retains touched debt and totals each check across the changed files when a f
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
-  const built = everyOk({
-    entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, IMPORT_LOCATIONS_FILE] as const,
-    resolve: createRepoPath,
-  });
-  assert(built.outcome === "ok");
-  const [fileA, fileB, idsAdapter, debtFile, importLocationsFile] = built.value;
+  const paths = { ...ANSWERING_PATHS, importLocationsFile: IMPORT_LOCATIONS_FILE };
+  assert(areRepoPaths(paths));
+  const { idsAdapter, debtFile } = paths;
   const debt: Debt = {
     kind: "debt",
     symptom: OUTSIDE_IMPORT,
@@ -3533,8 +3748,11 @@ it("holds a head debt count to what it answers when an outside-party location he
     findings: 2,
   };
   const head: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-  const located = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
-  const uuid = { ...createUuidImportInIds({ idsAdapter }), specifics: { "outside-party": "uuid" } };
+  const located = createLocatedUuidInIds(paths);
+  const uuid = {
+    ...createUuidImportInIds(paths),
+    specifics: { "outside-party": "uuid" },
+  };
   const fs = { ...uuid, specifics: { "outside-party": "node:fs" } };
   const path = { ...uuid, specifics: { "outside-party": "node:path" } };
   const pair = { check: uuid.check, file: idsAdapter, ruleSet: TOOL_RULE_SET };
@@ -3550,7 +3768,7 @@ it("holds a head debt count to what it answers when an outside-party location he
       landingRevision: landingCommit.value,
     },
     runs: [],
-    measurements: { ...NOTHING_MEASURED, tracked: createTracked({ fileA, fileB, idsAdapter }) },
+    measurements: { ...NOTHING_MEASURED, tracked: createTracked(paths) },
     readComparison: () => ({
       base: { measured: "yes", placements: [{ ...head, record: { ...debt, findings: 3 } }] },
       checks: [pair.check],
@@ -3577,13 +3795,13 @@ it("holds a head debt count to what it answers when an outside-party location he
 });
 
 it("keeps findings reached only by a proposed broader outside-party location in the debt count", () => {
-  const built = everyOk({
-    entries: [FILE_A, IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
-    resolve: createRepoPath,
-  });
-  assert(built.outcome === "ok");
-  const [fileA, idsAdapter, importLocationsFile] = built.value;
-  const uuidImportInIds = createUuidImportInIds({ idsAdapter });
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const idsAdapter = createRepoPath(IDS_ADAPTER);
+  assert(idsAdapter.outcome === "ok");
+  const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+  assert(importLocationsFile.outcome === "ok");
+  const uuidImportInIds = createUuidImportInIds({ idsAdapter: idsAdapter.value });
   const fs = {
     ...uuidImportInIds,
     specifics: { "outside-party": "node:fs" },
@@ -3593,12 +3811,15 @@ it("keeps findings reached only by a proposed broader outside-party location in 
     specifics: { "outside-party": "node:path" },
   };
   const location: AuthorisedLocation = {
-    ...createClassLocationInA({ fileA }),
-    file: idsAdapter,
+    ...createClassLocationInA({ fileA: fileA.value }),
+    file: idsAdapter.value,
     symptom: OUTSIDE_IMPORT,
     reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
   };
-  const locatedUuidInIds = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
+  const locatedUuidInIds = createLocatedUuidInIds({
+    idsAdapter: idsAdapter.value,
+    importLocationsFile: importLocationsFile.value,
+  });
   const fromLanding: PlacedRecord = {
     ...locatedUuidInIds,
     record: {
@@ -3668,11 +3889,16 @@ it.each([
     }),
   },
 ] as const)("counts a $name allowance as debt", ({ over }) => {
-  const built = everyOk({ entries: [FILE_A, AUTHORISED_FILE] as const, resolve: createRepoPath });
-  assert(built.outcome === "ok");
-  const [fileA, authorisedFile] = built.value;
-  const noClassInA = createNoClassInA({ fileA });
-  const { landing, answered } = over({ fileA, authorisedFile, noClassInA });
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const authorisedFile = createRepoPath(AUTHORISED_FILE);
+  assert(authorisedFile.outcome === "ok");
+  const noClassInA = createNoClassInA({ fileA: fileA.value });
+  const { landing, answered } = over({
+    fileA: fileA.value,
+    authorisedFile: authorisedFile.value,
+    noClassInA,
+  });
   const findings = [noClassInA];
   const content = CATALOGUE_CONTENT;
   const engines = CATALOGUE_ENGINES;
@@ -3693,22 +3919,24 @@ describe("answerFindings, debt counts", () => {
   const engines = MIXED_CHECK_ENGINES;
 
   it("lists under stale a debt record whose count is above the findings it answers, with both counts, once every check it reaches was measured at its file", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: fileA,
+      file: fileA.value,
       findings: 3,
       holding: { held: "stated" },
     };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const noClassInA = createNoClassInA({ fileA });
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content,
@@ -3719,15 +3947,19 @@ describe("answerFindings, debt counts", () => {
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        runs: [createWalkerRun({ file: fileA.value })],
+        tracked: createTracked({
+          fileA: fileA.value,
+          fileB: fileB.value,
+          idsAdapter: idsAdapter.value,
+        }),
       },
     });
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       answered: [{ finding: noClassInA, by: [counted] }],
       stale: [{ ...MISCOUNTED, place: counted.place, debt, recorded: 3, answered: 1 }],
@@ -3743,12 +3975,8 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("lists under stale a whole-symptom debt that already answers more than it records while a check it reaches could not judge its file, and gives no count to write", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    assert(areRepoPaths(ANSWERING_PATHS));
+    const { fileA, fileB, idsAdapter, debtFile } = ANSWERING_PATHS;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3795,15 +4023,17 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("judges the same over-count when the run compares counts against the landing", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const disableInA = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const disableInA = createDisableInA({ fileA: fileA.value });
     const placed = { place: counted.place, debt };
 
     const answering = answerCountedFindings({
@@ -3815,8 +4045,12 @@ describe("answerFindings, debt counts", () => {
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        runs: [createWalkerRun({ file: fileA.value })],
+        tracked: createTracked({
+          fileA: fileA.value,
+          fileB: fileB.value,
+          idsAdapter: idsAdapter.value,
+        }),
       },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
@@ -3846,12 +4080,9 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("counts every finding a debt answers beside a carried authorised location, so a count of all of them is not over-counted", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile, authorisedFile] = built.value;
+    const paths = { ...ANSWERING_PATHS, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, authorisedFile } = paths;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3866,7 +4097,10 @@ describe("answerFindings, debt counts", () => {
       ...noClassInA,
       anchor: { line: 12, column: 1 },
     };
-    const carriedClassInA = createCarriedClassInA({ fileA, authorisedFile });
+    const carriedClassInA = createCarriedClassInA({
+      fileA,
+      authorisedFile,
+    });
 
     const answering = answerFindings({
       content,
@@ -3878,7 +4112,7 @@ describe("answerFindings, debt counts", () => {
       measurements: {
         ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        tracked: createTracked(paths),
       },
     });
 
@@ -3903,12 +4137,9 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("counts a debt that only a native exception other than an inline disable holds as answering no finding", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, "eslint-suppressions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile, eslintSuppressionsJson] = built.value;
+    const paths = { ...ANSWERING_PATHS, eslintSuppressionsJson: "eslint-suppressions.json" };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, eslintSuppressionsJson } = paths;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3943,7 +4174,7 @@ describe("answerFindings, debt counts", () => {
       measurements: {
         ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        tracked: createTracked(paths),
       },
     });
 
@@ -3961,19 +4192,21 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("judges no count on a debt whose reached checks were not all measured at its file, so a whole-symptom debt is not over-counted by the checks that ran", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: StatedDebt = {
-      ...createClassDebtInA({ fileA }),
+      ...createClassDebtInA({ fileA: fileA.value }),
       holding: { held: "stated" },
       findings: 3,
     };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const noClassInA = createNoClassInA({ fileA });
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content,
@@ -3984,48 +4217,58 @@ describe("answerFindings, debt counts", () => {
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        runs: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: createTracked({
+          fileA: fileA.value,
+          fileB: fileB.value,
+          idsAdapter: idsAdapter.value,
+        }),
       },
     });
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       answered: [{ finding: noClassInA, by: [counted] }],
     });
   });
 
   it("judges no count on a forfeited debt", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: fileA,
+      file: fileA.value,
       findings: 3,
       holding: { held: "stated" },
     };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
 
     const answering = answerFindings({
       content,
       engines,
       records: [counted],
       findings: [],
-      touched: createFileATouched({ fileA }),
+      touched: createFileATouched({ fileA: fileA.value }),
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        runs: [createWalkerRun({ file: fileA.value })],
+        tracked: createTracked({
+          fileA: fileA.value,
+          fileB: fileB.value,
+          idsAdapter: idsAdapter.value,
+        }),
       },
     });
 
@@ -4033,22 +4276,24 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("judges carried debt over-counted when measured findings fall below its count", () => {
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const debt: Debt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: fileA,
+      file: fileA.value,
       findings: 3,
       holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
     };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const noClassInA = createNoClassInA({ fileA });
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
       content,
@@ -4059,15 +4304,19 @@ describe("answerFindings, debt counts", () => {
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        runs: [createWalkerRun({ file: fileA.value })],
+        tracked: createTracked({
+          fileA: fileA.value,
+          fileB: fileB.value,
+          idsAdapter: idsAdapter.value,
+        }),
       },
     });
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
       }),
       answered: [{ finding: noClassInA, by: [counted] }],
       debtCounts: [
@@ -4094,13 +4343,13 @@ describe("answerCountedFindings, a count just written", () => {
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
+    const paths = { ...ANSWERING_PATHS, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, authorisedFile } = paths;
+    const carried = createCarriedClassInA({
+      fileA,
+      authorisedFile,
     });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile, authorisedFile] = built.value;
-    const carried = createCarriedClassInA({ fileA, authorisedFile });
     const noClassInA = createNoClassInA({ fileA });
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
@@ -4121,7 +4370,7 @@ describe("answerCountedFindings, a count just written", () => {
       measurements: {
         ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        tracked: createTracked(paths),
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
@@ -4152,12 +4401,8 @@ describe("answerCountedFindings, a count just written", () => {
   it("judges a debt recorded below what it answers miscounted, and observes for the comparison the same count it answers", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    assert(areRepoPaths(ANSWERING_PATHS));
+    const { fileA, debtFile } = ANSWERING_PATHS;
     const noClassInA = createNoClassInA({ fileA });
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
@@ -4178,7 +4423,7 @@ describe("answerCountedFindings, a count just written", () => {
       measurements: {
         ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        tracked: createTracked(ANSWERING_PATHS),
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
@@ -4212,14 +4457,15 @@ describe("answerCountedFindings, a count just written", () => {
   it("leaves a pair whose landing held a file-wide directive the head no longer holds out of the check totals", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const noClassInA = createNoClassInA({ fileA });
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const noClassInA = createNoClassInA({ fileA: fileA.value });
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 1 } };
-    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
+    const pair = { check: noClassInA.check, file: fileA.value, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       content: MIXED_CHECK_CONTENT,
@@ -4228,14 +4474,14 @@ describe("answerCountedFindings, a count just written", () => {
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
         measured: "pinned-ancestor",
-        paths: new Set([fileA]),
+        paths: new Set([fileA.value]),
         landingRevision: landingCommit.value,
       },
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA })],
-        tracked: [fileA],
+        runs: [createWalkerRun({ file: fileA.value })],
+        tracked: [fileA.value],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4244,7 +4490,7 @@ describe("answerCountedFindings, a count just written", () => {
         measured: [pair],
         ...NO_DIRECTIVES,
         landing: [{ ...pair, landing: "file-wide" }],
-        changed: new Set([fileA]),
+        changed: new Set([fileA.value]),
         renamed: new Map(),
       }),
     });
@@ -4261,23 +4507,24 @@ describe("answerCountedFindings, a count just written", () => {
   it("omits the team pair from totals when a file-wide directive held at landing is removed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [fileA, debtFile] = paths.value;
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const name = createRuleSetName("acme");
     assert(name.outcome === "ok");
     const ruleSet = { name: name.value };
     const symptom = { ...AUTHORED_CLASS, ruleSet };
-    const noClassInA = { ...createNoClassInA({ fileA }), ruleSet };
+    const noClassInA = { ...createNoClassInA({ fileA: fileA.value }), ruleSet };
     const debt: StatedDebt = {
       ...CLASS_SYNTAX_DEBT,
-      file: fileA,
+      file: fileA.value,
       symptom,
       reach: { reaches: "one-check", check: { ...CLASS_SYNTAX, symptom } },
       findings: 1,
     };
-    const landed = { place: { file: debtFile, index: 0 }, record: debt };
-    const pair = { check: noClassInA.check, file: fileA, ruleSet };
+    const landed = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const pair = { check: noClassInA.check, file: fileA.value, ruleSet };
 
     const { checkTotals, debtComparison } = answerCountedFindings({
       content: MIXED_CHECK_CONTENT,
@@ -4286,14 +4533,14 @@ describe("answerCountedFindings, a count just written", () => {
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
         measured: "pinned-ancestor",
-        paths: new Set([fileA]),
+        paths: new Set([fileA.value]),
         landingRevision: landingCommit.value,
       },
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA })],
-        tracked: [fileA],
+        runs: [createWalkerRun({ file: fileA.value })],
+        tracked: [fileA.value],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4302,7 +4549,7 @@ describe("answerCountedFindings, a count just written", () => {
         measured: [pair],
         ...NO_DIRECTIVES,
         landing: [{ ...pair, landing: "file-wide" }],
-        changed: new Set([fileA]),
+        changed: new Set([fileA.value]),
         renamed: new Map(),
       }),
     });
@@ -4316,19 +4563,19 @@ describe("answerCountedFindings, a count just written", () => {
   it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, AUTHORISED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile, authorisedFile] = built.value;
+    const paths = { ...ANSWERING_PATHS, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, authorisedFile } = paths;
     const noClassInA = createNoClassInA({ fileA });
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 0 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
-    const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
+    const locatedClassInA = createLocatedClassInA({
+      fileA,
+      authorisedFile,
+    });
 
     const answering = answerCountedFindings({
       content: MIXED_CHECK_CONTENT,
@@ -4344,7 +4591,7 @@ describe("answerCountedFindings, a count just written", () => {
       measurements: {
         ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        tracked: createTracked(paths),
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4437,19 +4684,21 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
   it("counts each inline exception as one finding, holding the file to it after a neutral edit", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const exceptions = [createDisableInA({ fileA })];
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const exceptions = [createDisableInA({ fileA: fileA.value })];
 
     const answering = createHeldFileAnswering({
-      fileA,
-      fileB,
-      idsAdapter,
-      debtFile,
+      fileA: fileA.value,
+      fileB: fileB.value,
+      idsAdapter: idsAdapter.value,
+      debtFile: debtFile.value,
       landing: landingCommit.value,
       exceptions,
       findings: [],
@@ -4462,20 +4711,22 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
   it("counts each inline exception as one finding, holding the file to it after a second inline exception", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const held = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const held = createDisableInA({ fileA: fileA.value });
     const exceptions = [held, { ...held, line: 9 }];
 
     const answering = createHeldFileAnswering({
-      fileA,
-      fileB,
-      idsAdapter,
-      debtFile,
+      fileA: fileA.value,
+      fileB: fileB.value,
+      idsAdapter: idsAdapter.value,
+      debtFile: debtFile.value,
       landing: landingCommit.value,
       exceptions,
       findings: [],
@@ -4488,20 +4739,22 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
   it("counts each inline exception as one finding, holding the file to it after a finding", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const exceptions = [createDisableInA({ fileA })];
-    const findings = [createNoClassInA({ fileA })];
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const exceptions = [createDisableInA({ fileA: fileA.value })];
+    const findings = [createNoClassInA({ fileA: fileA.value })];
 
     const answering = createHeldFileAnswering({
-      fileA,
-      fileB,
-      idsAdapter,
-      debtFile,
+      fileA: fileA.value,
+      fileB: fileB.value,
+      idsAdapter: idsAdapter.value,
+      debtFile: debtFile.value,
       landing: landingCommit.value,
       exceptions,
       findings,
@@ -4516,25 +4769,27 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
   it("holds the debt of a counted check to its count", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const held = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const held = createDisableInA({ fileA: fileA.value });
     const second = { ...held, line: 9 };
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 1 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
     const answer = createCountedChecksAnswerer({
       counted: { checks: new Set([CLASS_SYNTAX_ADDRESS]), symptoms: new Set() },
     });
 
     const answering = createHeldFileAnswering({
-      fileA,
-      fileB,
-      idsAdapter,
-      debtFile,
+      fileA: fileA.value,
+      fileB: fileB.value,
+      idsAdapter: idsAdapter.value,
+      debtFile: debtFile.value,
       landing: landingCommit.value,
       exceptions: [held, second],
       findings: [],
@@ -4548,7 +4803,7 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
         { exception: { ...held, mechanism: AUDIT }, by: [counted] },
         { exception: { ...second, mechanism: AUDIT }, by: [counted] },
       ],
-      checkTotals: [{ check: CLASS_SYNTAX_ADDRESS, landing: 1, observed: 2, files: [fileA] }],
+      checkTotals: [{ check: CLASS_SYNTAX_ADDRESS, landing: 1, observed: 2, files: [fileA.value] }],
       stale: [{ ...MISCOUNTED, place: counted.place, debt, answered: 2, recorded: 1 }],
       debtCounts: [
         {
@@ -4560,8 +4815,8 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
       ],
       debtFindingCounts: createFindingCounts({
         findings: [
-          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
-          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA.value },
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA.value },
         ],
       }),
       debtComparison: { revision: landingCommit.value, issues: [INCREASED_TO_TWO] },
@@ -4571,24 +4826,26 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
   it("forfeits the debt of a check that pays on touch, and drops its totals and comparison issues", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const held = createDisableInA({ fileA });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const held = createDisableInA({ fileA: fileA.value });
     const second = { ...held, line: 9 };
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 1 };
     const answer = createCountedChecksAnswerer({
       counted: { checks: new Set(["loop-keyword#for-of"]), symptoms: new Set(["loop-keyword"]) },
     });
 
     const answering = createHeldFileAnswering({
-      fileA,
-      fileB,
-      idsAdapter,
-      debtFile,
+      fileA: fileA.value,
+      fileB: fileB.value,
+      idsAdapter: idsAdapter.value,
+      debtFile: debtFile.value,
       landing: landingCommit.value,
       exceptions: [held, second],
       findings: [],
@@ -4598,7 +4855,7 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       judged: "counted-debt",
-      forfeited: [{ place: { file: debtFile, index: 0 }, record: debt }],
+      forfeited: [{ place: { file: debtFile.value, index: 0 }, record: debt }],
       unrecorded: [
         { ...held, mechanism: AUDIT },
         { ...second, mechanism: AUDIT },
@@ -4606,8 +4863,8 @@ describe("createCountedChecksAnswerer, a run that counts some checks", () => {
       checkTotals: [],
       debtFindingCounts: createFindingCounts({
         findings: [
-          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
-          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA.value },
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA.value },
         ],
       }),
       debtComparison: { revision: landingCommit.value, issues: [] },

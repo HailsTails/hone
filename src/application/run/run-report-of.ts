@@ -83,9 +83,7 @@ const mapFindingsToSymptoms = (request: {
     const check = request.engines.checkOnEngine(finding);
     return check.outcome === "ok" ? [check.value.symptom] : [];
   });
-  return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
-    ([first]) => first,
-  );
+  return [...Map.groupBy(held, ownedNameText).values()].flatMap((group) => group.slice(0, 1));
 };
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
@@ -136,7 +134,7 @@ const mapBindingToConfinedPackageNotes = (binding: CheckBinding): readonly Setti
   ) {
     return [];
   }
-  const packages = binding.settingValues.confinedOutsideDependencies;
+  const packages = binding.settingValues["confinedOutsideDependencies"];
   if (packages === undefined || packages.kind !== "text-list") return [];
   return packages.value
     .filter((name) => !isPackageName(name))
@@ -294,7 +292,7 @@ const createComparisonEvidence = (
     readonly status: ReportStatus;
     readonly unmeasured: RunReport["unmeasured"];
     readonly selected: readonly ComparedCheck[];
-    readonly leftElsewhere: DebtComparisonEvidence["leftElsewhere"];
+    readonly leftElsewhere: NonNullable<DebtComparisonEvidence["leftElsewhere"]>;
   },
 ): DebtComparisonEvidence => {
   return {

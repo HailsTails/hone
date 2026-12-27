@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "../installation/package-link.ts";
 import type { CommandOutcome } from "./command-outcome.ts";
@@ -19,15 +19,12 @@ const UNPLACED = { path: POSIX, repoRoot: undefined, link: UNLINKED };
 
 describe("mapRecordsSplitToOutcome", () => {
   it("prints each file written, then the file removed, and exits 0", () => {
-    const paths = everyOk({
-      entries: [
-        "discipline-exceptions/file-carve-outs/cd-19.json",
-        "discipline-exceptions.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [carveOuts, combined] = paths.value;
+    const paths = {
+      carveOuts: "discipline-exceptions/file-carve-outs/cd-19.json",
+      combined: "discipline-exceptions.json",
+    };
+    assert(areRepoPaths(paths));
+    const { carveOuts, combined } = paths;
 
     const outcome = mapRecordsSplitToOutcome({
       split: {
@@ -118,16 +115,13 @@ describe("mapRecordCommandToOutcome", () => {
 
   it("prints the command's lines, then each projection file written or removed, leaving out the unchanged ones, and exits 0", () => {
     const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
-    const paths = everyOk({
-      entries: [
-        "hone.eslint.mjs",
-        "hone.eslint.checks.mjs",
-        "packages/shop/hone.eslint.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, checks, slice] = paths.value;
+    const paths = {
+      projection: "hone.eslint.mjs",
+      checks: "hone.eslint.checks.mjs",
+      slice: "packages/shop/hone.eslint.mjs",
+    };
+    assert(areRepoPaths(paths));
+    const { projection, checks, slice } = paths;
 
     const outcome = mapRecordCommandToOutcome({
       lines,

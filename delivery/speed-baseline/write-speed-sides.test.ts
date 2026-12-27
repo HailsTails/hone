@@ -1,27 +1,45 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../src/domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
 const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
+const SIDE_PATHS = {
+  installRoot: "/i",
+  entry: "/i/hone.js",
+  baseline: "/b",
+  baselineTgz: "/b.tgz",
+  headTgz: "/h.tgz",
+  hone: "/h",
+  sideIndex: "/x",
+  repo: "/t",
+};
+
+const REPOSITORIES = { targetRoot: "/work/large-repo", honeRoot: "/work/hone" };
+
+const INDEX_PATHS = {
+  indexFile: "/work/index",
+  targetRoot: "/work/large-repo",
+  honeRoot: "/work/hone",
+};
 
 describe("writeSpeedSides", () => {
   it("hands each side's tarball and the target tree to the installs", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/b.tgz", "/work/h.tgz", "/work/hone", "/work/large-repo"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineTarball, headTarball, honeRoot, targetRoot] = roots.value;
+    const paths = {
+      baselineTarball: "/work/b.tgz",
+      headTarball: "/work/h.tgz",
+      ...REPOSITORIES,
+    };
+    assert(areAbsolutePaths(paths));
 
     const packed = {
-      baseline: baselineTarball,
-      head: headTarball,
+      baseline: paths.baselineTarball,
+      head: paths.headTarball,
     };
     const writeSideInstalls = vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
       directories: [],
@@ -43,11 +61,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]),
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect(writeSideInstalls.mock.calls).toEqual([
@@ -65,24 +83,21 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/x", "/b", "/b.tgz", "/h.tgz", "/h", "/y", "/t"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, entry, targetIndex, baseline, baselineTgz, headTgz, hone, sideIndex, repo] =
-      roots.value;
-    const install = { directory: installRoot, command: entry, resolvedHone: "/i/hone" };
+    const paths = { ...SIDE_PATHS, targetIndex: "/x", sideIndex: "/y" };
+    assert(areAbsolutePaths(paths));
+    const install = { directory: paths.installRoot, command: paths.entry, resolvedHone: "/i/hone" };
 
     const sides = writeSpeedSides({
       stages: {
         readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
           tree: { outcome: "ok", value: "4b825dc6" },
-          leftovers: [{ kind: "directory-unremoved", directory: targetIndex, detail: "EPERM" }],
+          leftovers: [
+            { kind: "directory-unremoved", directory: paths.targetIndex, detail: "EPERM" },
+          ],
         }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baseline],
-          tarballs: { outcome: "ok", value: { baseline: baselineTgz, head: headTgz } },
+          checkouts: [paths.baseline],
+          tarballs: { outcome: "ok", value: { baseline: paths.baselineTgz, head: paths.headTgz } },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [install.directory],
@@ -90,15 +105,15 @@ describe("writeSpeedSides", () => {
         }),
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
           trees: { outcome: "ok", value: { baseline: "5d1e0a2c", head: "9a7f3b10" } },
-          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: "EBUSY" }],
+          leftovers: [{ kind: "directory-unremoved", directory: paths.sideIndex, detail: "EBUSY" }],
         }),
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
-      repo,
+      repo: paths.repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: hone,
+      headRoot: paths.hone,
     });
 
     expect(sides).toEqual({
@@ -121,19 +136,21 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/install", "/work/install/hone.js", "/work/baseline", "/b.tgz"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, baselineRoot, baselineTarball] = roots.value;
-    const moreRoots = everyOk({
-      entries: ["/h.tgz", "/work/hone", "/work/large-repo"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(moreRoots.outcome === "ok");
-    const [headTarball, honeRoot, targetRoot] = moreRoots.value;
-    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const paths = {
+      installRoot: "/work/install",
+      installedEntry: "/work/install/hone.js",
+      baselineRoot: "/work/baseline",
+      baselineTarball: "/b.tgz",
+      headTarball: "/h.tgz",
+      ...REPOSITORIES,
+    };
+    assert(areAbsolutePaths(paths));
+    const install = {
+      directory: paths.installRoot,
+      command: paths.installedEntry,
+      resolvedHone: "/i/hone",
+    };
+    const tarballs = { baseline: paths.baselineTarball, head: paths.headTarball };
     const writeSideTrees = vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
       trees: { outcome: "ok", value: { baseline: "5d1e0a2c", head: "9a7f3b10" } },
       leftovers: [],
@@ -145,14 +162,8 @@ describe("writeSpeedSides", () => {
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baselineRoot],
-          tarballs: {
-            outcome: "ok",
-            value: {
-              baseline: baselineTarball,
-              head: headTarball,
-            },
-          },
+          checkouts: [paths.baselineRoot],
+          tarballs: { outcome: "ok", value: tarballs },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [install.directory],
@@ -161,11 +172,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees,
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect(writeSideTrees.mock.calls).toEqual([
@@ -183,13 +194,9 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/b", "/b.tgz", "/h.tgz", "/h", "/x", "/t"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, entry, baseline, baselineTgz, headTgz, hone, sideIndex, repo] = roots.value;
-    const install = { directory: installRoot, command: entry, resolvedHone: "/i/hone" };
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
+    const install = { directory: paths.installRoot, command: paths.entry, resolvedHone: "/i/hone" };
     const cleanUp = vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]);
 
     writeSpeedSides({
@@ -198,12 +205,12 @@ describe("writeSpeedSides", () => {
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baseline],
+          checkouts: [paths.baseline],
           tarballs: {
             outcome: "ok",
             value: {
-              baseline: baselineTgz,
-              head: headTgz,
+              baseline: paths.baselineTgz,
+              head: paths.headTgz,
             },
           },
         }),
@@ -223,15 +230,15 @@ describe("writeSpeedSides", () => {
               },
             },
           },
-          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: "EPERM" }],
+          leftovers: [{ kind: "directory-unremoved", directory: paths.sideIndex, detail: "EPERM" }],
         }),
         cleanUp,
       },
-      repo,
+      repo: paths.repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: hone,
+      headRoot: paths.hone,
     });
 
     expect(cleanUp.mock.calls).toEqual([[{ repo: "/t", installs: ["/i"], checkouts: ["/b"] }]]);
@@ -241,21 +248,18 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/b", "/b.tgz", "/h.tgz", "/h", "/x", "/t"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [installRoot, entry, baseline, baselineTgz, headTgz, hone, sideIndex, target] =
-      roots.value;
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
     const install = {
-      directory: installRoot,
-      command: entry,
+      directory: paths.installRoot,
+      command: paths.entry,
       resolvedHone: "/i/node_modules/hone",
     };
     const cleanUp = vi
       .fn<WriteSpeedSidesStages["cleanUp"]>()
-      .mockReturnValue([{ kind: "directory-unremoved", directory: installRoot, detail: "EBUSY" }]);
+      .mockReturnValue([
+        { kind: "directory-unremoved", directory: paths.installRoot, detail: "EBUSY" },
+      ]);
 
     const sides = writeSpeedSides({
       stages: {
@@ -263,8 +267,8 @@ describe("writeSpeedSides", () => {
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baseline],
-          tarballs: { outcome: "ok", value: { baseline: baselineTgz, head: headTgz } },
+          checkouts: [paths.baseline],
+          tarballs: { outcome: "ok", value: { baseline: paths.baselineTgz, head: paths.headTgz } },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [install.directory],
@@ -275,15 +279,15 @@ describe("writeSpeedSides", () => {
             outcome: "failed",
             error: { side: "head", failure: { kind: "lockfile-missing" } },
           },
-          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: "EPERM" }],
+          leftovers: [{ kind: "directory-unremoved", directory: paths.sideIndex, detail: "EPERM" }],
         }),
         cleanUp,
       },
-      repo: target,
+      repo: paths.repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: hone,
+      headRoot: paths.hone,
     });
 
     expect(sides).toEqual({
@@ -302,13 +306,15 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/b", "/b.tgz", "/h.tgz", "/h", "/i/baseline", "/t"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineRoot, baselineTarball, headTarball, honeRoot, baselineInstall, targetRoot] =
-      roots.value;
+    const paths = {
+      baselineRoot: "/b",
+      baselineTarball: "/b.tgz",
+      headTarball: "/h.tgz",
+      honeRoot: "/h",
+      baselineInstall: "/i/baseline",
+      targetRoot: "/t",
+    };
+    assert(areAbsolutePaths(paths));
 
     const cleanUp = vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]);
 
@@ -318,17 +324,17 @@ describe("writeSpeedSides", () => {
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baselineRoot],
+          checkouts: [paths.baselineRoot],
           tarballs: {
             outcome: "ok",
             value: {
-              baseline: baselineTarball,
-              head: headTarball,
+              baseline: paths.baselineTarball,
+              head: paths.headTarball,
             },
           },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
-          directories: [baselineInstall],
+          directories: [paths.baselineInstall],
           installs: {
             outcome: "failed",
             error: { side: "baseline", failure: { kind: "lockfile-missing" } },
@@ -337,11 +343,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
         cleanUp,
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect({ sides, removed: cleanUp.mock.calls }).toEqual({
@@ -360,12 +366,8 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/large-repo", "/work/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [targetRoot, honeRoot] = roots.value;
+    const paths = REPOSITORIES;
+    assert(areAbsolutePaths(paths));
 
     const writeTarballs = vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
       checkouts: [],
@@ -385,11 +387,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]),
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "calibrate",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect(writeTarballs.mock.calls).toEqual([
@@ -401,12 +403,11 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/baseline", "/work/large-repo", "/work/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineRoot, targetRoot, honeRoot] = roots.value;
+    const paths = {
+      baselineRoot: "/work/baseline",
+      ...REPOSITORIES,
+    };
+    assert(areAbsolutePaths(paths));
 
     const cleanUp = vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]);
     const writeSideInstalls = vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>();
@@ -417,7 +418,7 @@ describe("writeSpeedSides", () => {
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baselineRoot],
+          checkouts: [paths.baselineRoot],
           tarballs: {
             outcome: "failed",
             error: { side: "head", failure: { kind: "tarball-unnamed", output: "" } },
@@ -427,11 +428,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
         cleanUp,
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect({
@@ -455,19 +456,15 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/index", "/work/large-repo", "/work/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [indexFile, targetRoot, honeRoot] = roots.value;
+    const paths = INDEX_PATHS;
+    assert(areAbsolutePaths(paths));
 
     const readTargetTree = vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
       tree: {
         outcome: "failed",
         error: { kind: "target-index-directory-uncreatable", detail: "unavailable" },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+      leftovers: [{ kind: "directory-unremoved", directory: paths.indexFile, detail: "EPERM" }],
     });
 
     writeSpeedSides({
@@ -478,11 +475,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect(readTargetTree.mock.calls).toEqual([
@@ -509,12 +506,8 @@ describe("writeSpeedSides", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
-    const roots = everyOk({
-      entries: ["/work/index", "/work/large-repo", "/work/hone"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [indexFile, targetRoot, honeRoot] = roots.value;
+    const paths = INDEX_PATHS;
+    assert(areAbsolutePaths(paths));
 
     const writeTarballs = vi.fn<WriteSpeedSidesStages["writeTarballs"]>();
     const readTargetTree = vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
@@ -522,7 +515,7 @@ describe("writeSpeedSides", () => {
         outcome: "failed",
         error: { kind: "target-index-directory-uncreatable", detail: "unavailable" },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+      leftovers: [{ kind: "directory-unremoved", directory: paths.indexFile, detail: "EPERM" }],
     });
 
     const sides = writeSpeedSides({
@@ -533,11 +526,11 @@ describe("writeSpeedSides", () => {
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
-      repo: targetRoot,
+      repo: paths.targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: honeRoot,
+      headRoot: paths.honeRoot,
     });
 
     expect({ sides, packed: writeTarballs.mock.calls }).toEqual({

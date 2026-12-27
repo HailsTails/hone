@@ -9,11 +9,11 @@ describe("createDeclaredValue", () => {
   it.each<{ readonly given: ReadonlyJsonValue; readonly choices?: readonly ReadonlyJsonValue[] }>([
     { given: "loose" },
     { given: "loose", choices: ["strict", "loose"] },
-  ])("takes $given among the choices $choices", ({ given, choices }) => {
+  ])("takes $given among the choices $choices", ({ given, ...options }) => {
     const declared = createDeclaredValue({
       setting: "mode",
       given,
-      declaration: { default: "strict", choices },
+      declaration: { default: "strict", ...options },
     });
 
     expect(declared).toEqual({ outcome: "ok", value: given });

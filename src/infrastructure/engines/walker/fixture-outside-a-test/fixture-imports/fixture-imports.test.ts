@@ -5,7 +5,6 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
@@ -53,16 +52,14 @@ describe("fixture-imports", () => {
   ] as const)("finds $name", ({ source, position, snippet }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/basket/order.ts", "src/basket/testdata/index.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, fixtureIndex] = paths.value;
+    const orderFile = createRepoPath("src/basket/order.ts");
+    assert(orderFile.outcome === "ok");
+    const fixtureIndex = createRepoPath("src/basket/testdata/index.ts");
+    assert(fixtureIndex.outcome === "ok");
     const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [orderFile],
+        files: [orderFile.value],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
@@ -70,16 +67,16 @@ describe("fixture-imports", () => {
       },
       syntaxApi: SYNTAX_API,
       fixtures: ["testdata"],
-      uncheckedFiles: [fixtureIndex],
+      uncheckedFiles: [fixtureIndex.value],
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
-      file: orderFile,
+      file: orderFile.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(fileCheck.outcome === "ok");
     assert(fileCheck.value.kind === "syntax");
-    const sourceFile = parseSource({ file: orderFile, source });
+    const sourceFile = parseSource({ file: orderFile.value, source });
     const anchor: Anchor = { line: 1, column: 27 };
     const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()

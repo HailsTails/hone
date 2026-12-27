@@ -18,7 +18,7 @@ export const listLooselyTyped = (request: {
     const needed = mapRuleToStrictness(rule);
     const covered = Map.groupBy(request.tsconfigs, ([, tsconfig]) => tsconfig.file);
     return [...covered].flatMap(([tsconfig, entries]): readonly LooselyTyped[] => {
-      const [[, { optionsOff }]] = entries;
+      const optionsOff = entries.slice(0, 1).flatMap(([, config]) => config.optionsOff);
       const [first, ...others] = needed.filter((option) => optionsOff.includes(option));
       return first === undefined
         ? []
