@@ -14,8 +14,10 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { VersionOneCommandRequest } from "../application/ports/upgrade/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../application/run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createRuleContent } from "../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Case,
   Check,
@@ -48,11 +50,10 @@ import type { BoundCheckHit, BoundCheckException } from "../domain/runner/check-
 import type { ChecksSliceProblem } from "../domain/runner/checks-run-report.ts";
 import type { ForfeitureAssessment } from "../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import {
   AUTHORISE,
   VERSION_TWO_PRUNE_DEBT,
@@ -680,9 +681,13 @@ const createStubStages = ({
   readonly edition: Edition;
   readonly reportParts: { readonly catalogue: SymptomCatalogue };
 }): RepositoryStages => ({
-  catalogue: vi
-    .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: reportParts.catalogue }),
+  catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      tool: createToolRuleSetInEffect({ tool: reportParts.catalogue }),
+      createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+    },
+  }),
   settings: createSettingsStage({ forfeiture: "this-run", edition, reportParts }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi
@@ -788,7 +793,7 @@ const runCommandHandler = async (request: {
         recordsFolder,
         recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
       }),
-    settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+    settingsSourcesOf: createSettingsSources,
     stagesOver,
     recordsFolder,
   });
@@ -892,7 +897,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
           recordsFolder,
           recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
         }),
-      settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+      settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),
@@ -978,7 +983,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
             settingsFile: settingsFile.value,
           }),
         }),
-      settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+      settingsSourcesOf: createSettingsSources,
       stagesOver: () => createStubStages({ fileA, reportParts, edition: firstEdition.value }),
       recordsFolder: recordsFolder.value,
     });
@@ -2416,7 +2421,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           recordsFolder,
           recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
         }),
-      settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+      settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),

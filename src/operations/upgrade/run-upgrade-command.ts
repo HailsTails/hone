@@ -39,6 +39,7 @@ import type {
   TeamRuleSetsRequest,
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
+import { createToolRuleContent } from "../../application/run/tool-catalogue.ts";
 import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,
@@ -241,7 +242,6 @@ const createProjectionFiles = (request: UpgradeInput): ProjectionFilesOf =>
     command: request.command,
     repoRoot: request.located.repoRoot,
     installRoot: request.located.installRoot,
-    directory: request.ports.directory,
     recordsReader: request.ports.recordsReader,
     boundCatalogueOf: request.ports.boundCatalogueOf,
     settingsFormat: request.ports.settingsFormat,
@@ -317,7 +317,6 @@ export const createUpgradeBeforeInput = (
     repoRoot: located.repoRoot,
     installRoot: located.installRoot,
     moduleExtension: prepared.check.moduleExtension,
-    toolRecordKinds: versionOne.toolCatalogue.recordKinds,
   };
   return {
     measureVersionOne: request.measureVersionOne,
@@ -327,6 +326,11 @@ export const createUpgradeBeforeInput = (
     versionOne,
     sources: ports.settingsSourcesOf(at),
     readPiece: ports.checkPieceSourceOf(at),
+    ruleContent: createToolRuleContent({
+      ...at,
+      boundCatalogueOf: ports.boundCatalogueOf,
+      tool: versionOne.toolCatalogue,
+    }),
     projection: ports.versionOneProjectionOf({
       ...at,
       fileText: request.projectionFileText,

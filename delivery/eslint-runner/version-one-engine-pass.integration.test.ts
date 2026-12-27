@@ -3,9 +3,11 @@ import { afterAll, assert, describe, expect, it, vi } from "vitest";
 import type { GitPort } from "../../src/application/ports/git-port.ts";
 import type { ExceptionRepository } from "../../src/application/ports/upgrade/exception-repository.ts";
 import type { FileCarveOutRecord } from "../../src/application/ports/upgrade/record-answer-oracle.ts";
+import { createToolRuleContent } from "../../src/application/run/tool-catalogue.ts";
 import { createAnsweringOracle } from "../../src/application/upgrade/record-answers/answering-oracle.ts";
 import { createUpgradeBefore } from "../../src/application/upgrade/record-answers/upgrade-before.ts";
 import type { VersionOneCheckInput } from "../../src/application/upgrade/record-answers/version-one-check-input.ts";
+import { createCatalogueReader } from "../../src/composition/catalogue-readers.ts";
 import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
 import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type {
@@ -46,7 +48,6 @@ import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.t
 import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
-import { readVersionOneAdditions } from "../../src/infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
@@ -113,11 +114,8 @@ const STATIC_MEMBERS_CHECK: Check = {
 const REPO_PLATFORM: Omit<Parameters<typeof createSettingsSources>[0], "repoRoot"> = {
   fileText,
   path,
-  directory: createDefaultDirectoryPort({}),
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
-  toolRecordKinds: [],
-  readAdditions: readVersionOneAdditions,
 };
 
 const UNREAD_EXCEPTIONS = { read: vi.fn<ExceptionRepository["read"]>() };
@@ -227,6 +225,13 @@ const createPassFixtures = (request: {
     readPiece: createCheckPieceSource(REPO_PLATFORM),
     selection: catalogueFixtures.selection,
     versionOne: createVersionOneContent({ tool: catalogueFixtures.tool, teams: [] }),
+    ruleContent: createToolRuleContent({
+      fileText,
+      path,
+      installRoot: INSTALL_ROOT,
+      boundCatalogueOf: createCatalogueReader({ directory: createDefaultDirectoryPort({}) }),
+      tool: catalogueFixtures.tool.catalogue,
+    }),
     mapLoadFailureToDetail,
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({

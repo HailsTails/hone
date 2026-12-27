@@ -13,12 +13,14 @@ import type { RecordsSourceOf } from "../application/ports/records/records-sourc
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/upgrade/exception-repository.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../application/run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import {
   createCheckEngines,
   createRuleContent,
   type HeldCheck,
 } from "../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Case,
   Check,
@@ -378,9 +380,13 @@ const createStubStages = ({
 }: Partial<RepositoryStages> & {
   readonly reportCatalogue: SymptomCatalogue;
 }): RepositoryStages => ({
-  catalogue: vi
-    .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: reportCatalogue }),
+  catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      tool: createToolRuleSetInEffect({ tool: reportCatalogue }),
+      createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+    },
+  }),
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
     value: {

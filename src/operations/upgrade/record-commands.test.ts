@@ -7,8 +7,10 @@ import type { HeldRecords, RecordsSource } from "../../application/ports/records
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../../application/run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Check,
   RecordKind,
@@ -144,9 +146,13 @@ const createHoldingStages = (request: {
   readonly records: readonly PlacedRecord[];
   readonly run: NamedEngineRun;
 }): VersionTwoStages => ({
-  catalogue: vi
-    .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: CATALOGUE }),
+  catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      tool: createToolRuleSetInEffect({ tool: CATALOGUE }),
+      createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+    },
+  }),
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),

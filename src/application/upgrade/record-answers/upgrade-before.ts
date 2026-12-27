@@ -43,7 +43,13 @@ import { createVersionOneProofReport } from "./version-one-proof-report.ts";
 
 type BeforeInput = Pick<
   NamedVersionOnePassRequest,
-  "sources" | "readPiece" | "selection" | "versionOne" | "measureVersionOne" | "engine"
+  | "sources"
+  | "readPiece"
+  | "ruleContent"
+  | "selection"
+  | "versionOne"
+  | "measureVersionOne"
+  | "engine"
 > & {
   readonly check: VersionOneCheckInput;
   readonly projection: VersionOneProjectionPort;
@@ -157,6 +163,7 @@ const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): Engi
     tree: request.ready.tree,
     sources: request.sources,
     readPiece: request.readPiece,
+    ruleContent: request.ruleContent,
     settingsPath: SETTINGS_FILE_NAME,
     checkProjection: ({ records }) => createCheckedProjection({ ...request, records }),
   });

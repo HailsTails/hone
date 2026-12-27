@@ -8,14 +8,12 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { readDocumentFields } from "../infrastructure/content-files/document-fields.ts";
-import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
-import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-records-folder/records-wire.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
@@ -643,18 +641,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         text: VERSION_TWO_SETTINGS_TEXT,
       });
       assert(writtenAfter.outcome === "ok");
-      const catalogue = readBoundCatalogue({
-        readAdditions: readVersionOneAdditions,
-        ruleSet: TOOL_RULE_SET,
-        inheritedRecordKinds: [],
-        directory,
-        fileText,
-        path,
-        ruleSetRoot: installRoot.value,
-        installRoot: installRoot.value,
-      });
-      assert(catalogue.outcome === "ok", "this repository's catalogue reads");
-      assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
       const settingsFile = createRepoPath("hone.config.json");
       assert(settingsFile.outcome === "ok");
       const stages = createVersionTwoStages({
@@ -667,9 +653,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           ...UNREAD_GIT_PORTS,
           directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
-          settingsSourcesOf: createSettingsSourcesFactory({
-            readAdditions: readVersionOneAdditions,
-          }),
+          settingsSourcesOf: createSettingsSources,
         },
         locations: {
           repoRoot: afterRoot.value,
@@ -678,7 +662,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         },
       });
 
-      const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+      const ruleContent = stages.catalogue();
+      assert(ruleContent.outcome === "ok", "this repository\'s catalogue reads");
+      const settings = stages.settings({ ruleContent: ruleContent.value });
 
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const selected = settings.value.selection.selected[position];
@@ -700,18 +686,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       text: VERSION_TWO_SETTINGS_TEXT,
     });
     assert(writtenAfter.outcome === "ok");
-    const catalogue = readBoundCatalogue({
-      readAdditions: readVersionOneAdditions,
-      ruleSet: TOOL_RULE_SET,
-      inheritedRecordKinds: [],
-      directory,
-      fileText,
-      path,
-      ruleSetRoot: installRoot.value,
-      installRoot: installRoot.value,
-    });
-    assert(catalogue.outcome === "ok", "this repository's catalogue reads");
-    assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const stages = createVersionTwoStages({
@@ -724,7 +698,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         ...UNREAD_GIT_PORTS,
         directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+        settingsSourcesOf: createSettingsSources,
       },
       locations: {
         repoRoot: afterRoot.value,
@@ -733,7 +707,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       },
     });
 
-    const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+    const ruleContent = stages.catalogue();
+    assert(ruleContent.outcome === "ok", "this repository\'s catalogue reads");
+    const settings = stages.settings({ ruleContent: ruleContent.value });
 
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.selection.selected).toHaveLength(11);
@@ -755,18 +731,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       text: VERSION_TWO_SETTINGS_TEXT,
     });
     assert(writtenAfter.outcome === "ok");
-    const catalogue = readBoundCatalogue({
-      readAdditions: readVersionOneAdditions,
-      ruleSet: TOOL_RULE_SET,
-      inheritedRecordKinds: [],
-      directory,
-      fileText,
-      path,
-      ruleSetRoot: installRoot.value,
-      installRoot: installRoot.value,
-    });
-    assert(catalogue.outcome === "ok", "this repository's catalogue reads");
-    assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const stages = createVersionTwoStages({
@@ -779,7 +743,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         ...UNREAD_GIT_PORTS,
         directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+        settingsSourcesOf: createSettingsSources,
       },
       locations: {
         repoRoot: afterRoot.value,
@@ -788,7 +752,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       },
     });
 
-    const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+    const ruleContent = stages.catalogue();
+    assert(ruleContent.outcome === "ok", "this repository\'s catalogue reads");
+    const settings = stages.settings({ ruleContent: ruleContent.value });
 
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.selection.notAdopted).toHaveLength(1);
@@ -833,18 +799,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       text: VERSION_TWO_SETTINGS_TEXT,
     });
     assert(writtenAfter.outcome === "ok");
-    const catalogue = readBoundCatalogue({
-      readAdditions: readVersionOneAdditions,
-      ruleSet: TOOL_RULE_SET,
-      inheritedRecordKinds: [],
-      directory,
-      fileText,
-      path,
-      ruleSetRoot: installRoot.value,
-      installRoot: installRoot.value,
-    });
-    assert(catalogue.outcome === "ok", "this repository's catalogue reads");
-    assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const stages = createVersionTwoStages({
@@ -857,7 +811,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         ...UNREAD_GIT_PORTS,
         directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+        settingsSourcesOf: createSettingsSources,
       },
       locations: {
         repoRoot: afterRoot.value,
@@ -866,7 +820,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       },
     });
 
-    const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+    const ruleContent = stages.catalogue();
+    assert(ruleContent.outcome === "ok", "this repository\'s catalogue reads");
+    const settings = stages.settings({ ruleContent: ruleContent.value });
 
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.runSettings).toEqual(RUN_SETTINGS);
@@ -885,18 +841,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         text: VERSION_TWO_SETTINGS_TEXT,
       });
       assert(writtenAfter.outcome === "ok");
-      const catalogue = readBoundCatalogue({
-        readAdditions: readVersionOneAdditions,
-        ruleSet: TOOL_RULE_SET,
-        inheritedRecordKinds: [],
-        directory,
-        fileText,
-        path,
-        ruleSetRoot: installRoot.value,
-        installRoot: installRoot.value,
-      });
-      assert(catalogue.outcome === "ok", "this repository's catalogue reads");
-      assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
       const settingsFile = createRepoPath("hone.config.json");
       assert(settingsFile.outcome === "ok");
       const stages = createVersionTwoStages({
@@ -909,9 +853,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           ...UNREAD_GIT_PORTS,
           directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
-          settingsSourcesOf: createSettingsSourcesFactory({
-            readAdditions: readVersionOneAdditions,
-          }),
+          settingsSourcesOf: createSettingsSources,
         },
         locations: {
           repoRoot: afterRoot.value,
@@ -920,7 +862,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         },
       });
 
-      const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+      const ruleContent = stages.catalogue();
+      assert(ruleContent.outcome === "ok", "this repository\'s catalogue reads");
+      const settings = stages.settings({ ruleContent: ruleContent.value });
 
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const available = settings.value.available[position];

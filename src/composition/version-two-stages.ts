@@ -24,13 +24,13 @@ import {
   readNamedSettings,
   type NamedSettingsReading,
 } from "../application/run/settings/read-settings.ts";
-import { readToolCatalogue } from "../application/run/tool-catalogue.ts";
+import { readToolRuleContent, type ToolRuleContent } from "../application/run/tool-catalogue.ts";
 import { createTouchedSet } from "../application/run/touched-set/touched-set-of.ts";
 import type {
   ProjectionStageRequest,
   VersionTwoStages,
 } from "../application/run/version-two-run.ts";
-import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { Check } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
@@ -79,20 +79,18 @@ type CatalogueStagesRequest = {
 };
 
 const readSettingsStage = (
-  request: CatalogueStagesRequest & { readonly catalogue: SymptomCatalogue },
+  request: CatalogueStagesRequest & { readonly ruleContent: ToolRuleContent },
 ): Result<NamedSettingsReading, RunLoadFailure> => {
   const { fileText, path } = request.ports;
   const { repoRoot, installRoot, moduleExtension } = request.locations;
   const read = readNamedSettings({
-    catalogue: request.catalogue,
+    ruleContent: request.ruleContent,
     sources: request.ports.settingsSourcesOf({
       fileText,
-      directory: request.ports.directory,
       path,
       repoRoot,
       installRoot,
       moduleExtension,
-      toolRecordKinds: request.catalogue.recordKinds,
     }),
     readPiece: createCheckPieceSource({ fileText, path, installRoot, moduleExtension }),
     settingsFormat: SETTINGS_FILE_FORMAT,
@@ -163,7 +161,7 @@ export const createCatalogueStages = (
   request: CatalogueStagesRequest,
 ): Pick<VersionTwoStages, "catalogue" | "settings"> => ({
   catalogue: () =>
-    readToolCatalogue({
+    readToolRuleContent({
       fileText: request.ports.fileText,
       path: request.ports.path,
       installRoot: request.locations.installRoot,
