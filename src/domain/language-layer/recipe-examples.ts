@@ -9,19 +9,21 @@ import {
   type RecipeExample,
 } from "./symptom-catalogue.ts";
 
-type AnsweringExample = {
-  readonly recipe: string;
-  readonly example: string;
-  readonly check: CheckAddressText;
-};
-
 export type ExampleFault =
-  | (AnsweringExample & { readonly kind: "check-unheld" })
-  | (AnsweringExample & {
-      readonly kind: "recipe-not-indicated";
+  | {
+      readonly kind: "check-unheld";
+      readonly recipe: string;
+      readonly example: string;
+      readonly check: CheckAddressText;
+    }
+  | {
+      readonly kind: "example-not-indicated";
+      readonly recipe: string;
+      readonly example: string;
+      readonly check: CheckAddressText;
       readonly symptom: string;
       readonly serves: readonly string[];
-    });
+    };
 
 type CheckedExamples = {
   readonly recipe: OwnedName;
@@ -34,7 +36,7 @@ const findCheckFaults = (
   request: CheckedExamples & { readonly example: string; readonly check: CheckAddress },
 ): readonly ExampleFault[] => {
   const { check, serves } = request;
-  const answering: AnsweringExample = {
+  const answering = {
     recipe: request.recipe.name,
     example: request.example,
     check: mapCheckToAddressText({ check }),
@@ -47,7 +49,7 @@ const findCheckFaults = (
     ? []
     : [
         {
-          kind: "recipe-not-indicated",
+          kind: "example-not-indicated",
           ...answering,
           symptom: check.symptom.name,
           serves: serves.map((point) => mapPointToName({ point })),

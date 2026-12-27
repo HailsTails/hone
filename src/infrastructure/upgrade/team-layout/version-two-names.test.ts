@@ -110,8 +110,8 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: "✖ direct-console#console-calls names more than one clause\n  → at clauses",
+          kind: "version-two-names",
+          faults: [{ kind: "check-named-twice", check: "direct-console#console-calls" }],
         },
       },
     });
@@ -130,8 +130,15 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: "✖ cases names changes-a-repo, which its title Changes a repository names changes-a-repository\n  → at cases",
+          kind: "version-two-names",
+          faults: [
+            {
+              kind: "case-misnamed",
+              name: "changes-a-repo",
+              title: "Changes a repository",
+              titled: "changes-a-repository",
+            },
+          ],
         },
       },
     });
@@ -150,8 +157,15 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: "✖ direct-console points changes-a-repository at no-console, which changes-a-repository does not owe",
+          kind: "version-two-names",
+          faults: [
+            {
+              kind: "point-unowed",
+              symptom: "direct-console",
+              case: "changes-a-repository",
+              point: "no-console",
+            },
+          ],
         },
       },
     });
@@ -176,8 +190,21 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: "✖ direct-console points changes-a-repository at no-console, which changes-a-repository does not owe\n✖ direct-console points changes-a-repository at no-logging, which changes-a-repository does not owe",
+          kind: "version-two-names",
+          faults: [
+            {
+              kind: "point-unowed",
+              symptom: "direct-console",
+              case: "changes-a-repository",
+              point: "no-console",
+            },
+            {
+              kind: "point-unowed",
+              symptom: "direct-console",
+              case: "changes-a-repository",
+              point: "no-logging",
+            },
+          ],
         },
       },
     });
@@ -196,8 +223,8 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: "✖ console-calls is not a clause of the form <ID>#<clause>\n  → at clauses",
+          kind: "version-two-names",
+          faults: [{ kind: "clause-key-malformed", clause: "console-calls" }],
         },
       },
     });
@@ -216,8 +243,84 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: '✖ console is not a check address <symptom>#<check>\n  → at clauses["ACME-1#console-calls"].check',
+          kind: "version-two-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", "ACME-1#console-calls", "check"],
+              refusal: { kind: "not-a-check-address" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("names the faults of the listings it can read beside the fields it cannot", () => {
+    const fileText = holding(
+      '{ "clauses": { "ACME-1#console-calls": { "check": "direct-console#console-calls", "title": "" } }, "symptoms": { "direct-console": { "title": "Direct console", "group": "Repository health", "mayIndicate": [{ "case": "changes-a-repo", "points": [{ "rule": "no-console" }] }], "breachUsuallySits": "in the source change", "seenBy": ["syntax"], "recipes": [], "correctUses": [] } }, "cases": { "changes-a-repo": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }] } }, "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-two-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", "ACME-1#console-calls", "title"],
+              refusal: { kind: "text-too-short", minimum: 1 },
+            },
+            {
+              kind: "case-misnamed",
+              name: "changes-a-repo",
+              title: "Changes a repository",
+              titled: "changes-a-repository",
+            },
+            {
+              kind: "point-unowed",
+              symptom: "direct-console",
+              case: "changes-a-repo",
+              point: "no-console",
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("names a clause's faults beside a symptom and a case it cannot read", () => {
+    const fileText = holding(
+      '{ "clauses": { "console-calls": { "check": "direct-console#console-calls", "title": "Console calls" } }, "symptoms": { "direct-console": 1 }, "cases": [], "principles": {}, "rules": {} }',
+    );
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-two-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["symptoms", "direct-console"],
+              refusal: { kind: "wrong-type", type: "object" },
+            },
+            {
+              kind: "field-refused",
+              path: ["cases"],
+              refusal: { kind: "wrong-type", type: "object" },
+            },
+            { kind: "clause-key-malformed", clause: "console-calls" },
+          ],
         },
       },
     });
@@ -234,8 +337,28 @@ describe("readVersionTwoNames", () => {
         kind: "file-malformed",
         path: PATH,
         detail: {
-          kind: "unconverted",
-          text: "✖ Invalid input: expected record, received undefined\n  → at rules",
+          kind: "version-two-names",
+          faults: [{ kind: "field-refused", path: ["rules"], refusal: { kind: "missing" } }],
+        },
+      },
+    });
+  });
+
+  it("refuses a names file that is not an object, with no other fault", () => {
+    const fileText = holding("3");
+
+    const names = readVersionTwoNames({ fileText, path: PATH });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PATH,
+        detail: {
+          kind: "version-two-names",
+          faults: [
+            { kind: "field-refused", path: [], refusal: { kind: "wrong-type", type: "object" } },
+          ],
         },
       },
     });

@@ -274,7 +274,11 @@ const readCatalogueHolding = (request: {
   if (content.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path: request.root, detail: content.error },
+      error: {
+        kind: "file-malformed",
+        path: request.root,
+        detail: { kind: "catalogue", faults: content.error },
+      },
     };
   }
   return {
