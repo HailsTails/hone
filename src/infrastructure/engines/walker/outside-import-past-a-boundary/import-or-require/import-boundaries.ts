@@ -27,10 +27,7 @@ import {
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { WalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxTree, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
-import {
-  createSchemaReader,
-  SCHEMA_CHECK,
-} from "../../schema-past-its-adapter/schema-use/schema-use.ts";
+import { createSchemaReader, SCHEMA_CHECK } from "./schema-use.ts";
 
 type FileReading = "ts-and-tsx" | "every-script";
 

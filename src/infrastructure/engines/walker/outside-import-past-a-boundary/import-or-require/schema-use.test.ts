@@ -5,9 +5,9 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { editionSchema } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { check } from "../../outside-import-past-a-boundary/import-or-require/import-boundaries.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
+import { check } from "./import-boundaries.ts";
 import { SCHEMA_CHECK } from "./schema-use.ts";
 
 const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
