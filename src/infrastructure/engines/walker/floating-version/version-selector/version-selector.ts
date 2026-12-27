@@ -2,7 +2,7 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
-import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { EditionReach, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
@@ -54,8 +54,11 @@ const mapWorkflowLineToFloating = (line: string): Floating => {
   return isFloating ? "floating" : "fixed";
 };
 
-const mapManifestToFloatingVersions = (file: WalkerFile): Versions => {
-  const manifest = locatedPackageManifestOf(file);
+const mapManifestToFloatingVersions = (request: {
+  readonly file: WalkerFile;
+  readonly catalog: EditionReach;
+}): Versions => {
+  const manifest = locatedPackageManifestOf(request.file);
   if (manifest.outcome === "failed") return manifest;
   const { value: packageManifest } = manifest;
   if (packageManifest === undefined) return { outcome: "ok", value: undefined };
@@ -65,7 +68,7 @@ const mapManifestToFloatingVersions = (file: WalkerFile): Versions => {
     Array.from(packageManifest.get(section)?.fields.values() ?? []).filter(
       ({ value: version }) =>
         typeof version === "string" &&
-        !version.trim().startsWith("catalog:") &&
+        (request.catalog === "not-reached" || !version.trim().startsWith("catalog:")) &&
         mapSpecifierToFloating(version) === "floating",
     ),
   );
@@ -109,36 +112,50 @@ const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
       };
 };
 
-const readFloatingVersions = (file: WalkerFile): Versions => {
-  if (PACKAGE_MANIFEST.test(file.file)) return mapManifestToFloatingVersions(file);
-  if (PNPM_WORKSPACE.test(file.file)) return mapCatalogToFloatingVersions(file);
+const readFloatingVersions = (request: {
+  readonly file: WalkerFile;
+  readonly catalog: EditionReach;
+}): Versions => {
+  const { file, catalog } = request;
+  if (PACKAGE_MANIFEST.test(file.file)) return mapManifestToFloatingVersions(request);
+  if (PNPM_WORKSPACE.test(file.file)) {
+    return catalog === "reached"
+      ? mapCatalogToFloatingVersions(file)
+      : { outcome: "ok", value: undefined };
+  }
   return mapWorkflowToFloatingVersions(file);
 };
 
-const createJudgingBindings = (request: {
-  readonly file: WalkerFile;
-  readonly bindings: readonly CheckBinding[];
-}): readonly CheckBinding[] =>
-  PNPM_WORKSPACE.test(request.file.file)
-    ? request.bindings.filter(
-        ({ edition }) =>
-          mapEditionToReach({ edition, introducedIn: CATALOG_EDITION }) === "reached",
-      )
-    : request.bindings;
+const mapBindingToCatalogReach = (binding: CheckBinding): EditionReach =>
+  mapEditionToReach({ edition: binding.edition, introducedIn: CATALOG_EDITION });
 
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {
-        const judging = createJudgingBindings({ file, bindings });
-        if (judging.length === 0) return { outcome: "ok", value: { kind: "skipped" } };
-        const versions = readFloatingVersions(file);
-        if (versions.outcome === "failed") return versions;
-        if (versions.value === undefined) return { outcome: "ok", value: { kind: "skipped" } };
-        const hits = versions.value.flatMap(({ anchor, snippet }) =>
-          judging.map(({ address }) => ({ check: address, anchor, snippet })),
+        const reaches = new Map(
+          [...new Set(bindings.map(mapBindingToCatalogReach))].map((catalog) => [
+            catalog,
+            readFloatingVersions({ file, catalog }),
+          ]),
         );
+        const read = [...reaches.values()];
+        const failed = read.find((versions) => versions.outcome === "failed");
+        if (failed !== undefined) return failed;
+        if (read.every((versions) => versions.outcome === "ok" && versions.value === undefined)) {
+          return { outcome: "ok", value: { kind: "skipped" } };
+        }
+        const hits = bindings.flatMap((binding) => {
+          const versions = reaches.get(mapBindingToCatalogReach(binding));
+          return versions?.outcome === "ok"
+            ? (versions.value ?? []).map(({ anchor, snippet }) => ({
+                check: binding.address,
+                anchor,
+                snippet,
+              }))
+            : [];
+        });
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
       readHits: () => ({ outcome: "ok", value: [] }),

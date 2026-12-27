@@ -17,6 +17,7 @@ const MANIFEST = repoPathSchema.parse("packages/orders/package.json");
 const WORKFLOW = repoPathSchema.parse(".github/workflows/ci.yml");
 const WORKSPACE = repoPathSchema.parse("pnpm-workspace.yaml");
 const ADDRESS = "floating-version#version-selector";
+const SECOND_EDITION = editionSchema.parse("2");
 const BINDING: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -24,7 +25,7 @@ const BINDING: CheckBinding = {
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/floating-version/version-selector",
   settingValues: {},
-  edition: editionSchema.parse("2"),
+  edition: SECOND_EDITION,
   settings: { module: "version-selector.ts" },
 };
 
@@ -39,6 +40,7 @@ describe("version-selector", () => {
   it.each([
     {
       name: "reports private runtime dependency ranges and tags",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source:
         '{\n  "private": true,\n  "dependencies": {\n    "some-tool": "^1.2.3",\n    "other-tool": "latest"\n  }\n}',
@@ -59,6 +61,7 @@ describe("version-selector", () => {
     },
     {
       name: "passes exact versions",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source:
         '{ "private": true, "dependencies": { "some-tool": "1.2.3", "other-tool": "npm:@scope/tool@4.5.6" }, "scripts": { "check": "pnpm run lint" } }',
@@ -66,6 +69,7 @@ describe("version-selector", () => {
     },
     {
       name: "passes local references, commit pins and prerelease versions",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source:
         '{"devDependencies":{"local":"file:../local","link":"link:../tool","workspace":"workspace:*","git":"git+https://example.test/tool#0123456789abcdef0123456789abcdef01234567","preview":"v1.2.3-rc.1+build","equal":"=1.2.3"}}',
@@ -73,6 +77,7 @@ describe("version-selector", () => {
     },
     {
       name: "passes default and named catalog references in package manifests",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source:
         '{"private":true,"dependencies":{"default-tool":"catalog:","named-tool":"catalog:tools"}}',
@@ -80,6 +85,7 @@ describe("version-selector", () => {
     },
     {
       name: "reports floating catalog declarations in both catalog forms",
+      edition: SECOND_EDITION,
       file: WORKSPACE,
       source:
         "catalog:\n  fixed: 1.2.3\n  moving: ^1.2.3\ncatalogs:\n  tools:\n    fixed: 4.5.6\n    moving: latest\n",
@@ -100,18 +106,21 @@ describe("version-selector", () => {
     },
     {
       name: "passes peer ranges",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source: '{ "peerDependencies": { "react": "^19.0.0" } }',
       expected: [],
     },
     {
       name: "passes a published dependency range",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source: '{ "dependencies": { "react": "^19.0.0" } }',
       expected: [],
     },
     {
       name: "flags a package manager major selector",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source: '{\n  "packageManager": "pnpm@10"\n}',
       expected: [
@@ -125,12 +134,14 @@ describe("version-selector", () => {
     },
     {
       name: "passes an exact package manager version with a hash suffix",
+      edition: SECOND_EDITION,
       file: MANIFEST,
       source: '{ "packageManager": "pnpm@10.34.9+sha512.0123456789abcdef" }',
       expected: [],
     },
     {
       name: "reports a workflow action tag and runtime selector",
+      edition: SECOND_EDITION,
       file: WORKFLOW,
       source: "- uses: actions/checkout@v4\n  node-version: lts\n- run: npx some-tool",
       expected: [
@@ -150,21 +161,52 @@ describe("version-selector", () => {
     },
     {
       name: "passes a pinned workflow action with a trailing comment on a CRLF line",
+      edition: SECOND_EDITION,
       file: WORKFLOW,
       source: "- uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # pinned\r\n",
       expected: [],
     },
     {
       name: "passes an action commit and exact runtime while leaving matrix interpolation to review",
+      edition: SECOND_EDITION,
       file: WORKFLOW,
       source:
         "- uses: actions/checkout@0123456789abcdef0123456789abcdef01234567\n  node-version: '22.18.0'\n  python-version: \u0024{{ matrix.python }}",
       expected: [],
     },
-  ])("$name", ({ file, source, expected }) => {
+    {
+      name: "reports a catalog reference in a package manifest at edition 1, as 3.1.0 did",
+      edition: FIRST_EDITION,
+      file: MANIFEST,
+      source: '{"private":true,"dependencies":{"default-tool":"catalog:","fixed-tool":"1.2.3"}}',
+      expected: [
+        {
+          file: MANIFEST,
+          check: ADDRESS,
+          anchor: { line: 1, column: 32 },
+          snippet: '"default-tool": "catalog:"',
+        },
+      ],
+    },
+    {
+      name: "reports a floating workflow tool at edition 1",
+      edition: FIRST_EDITION,
+      file: WORKFLOW,
+      source: "- uses: actions/checkout@v4\n",
+      expected: [
+        {
+          file: WORKFLOW,
+          check: ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "- uses: actions/checkout@v4",
+        },
+      ],
+    },
+  ])("$name", ({ edition, file, source, expected }) => {
     assert(loadedParse.outcome === "ok");
+    const binding = { ...BINDING, edition };
     const prepared = check.createPreparedCheck({
-      bindings: [BINDING],
+      bindings: [binding],
       repository: {
         files: [file],
         readPresence: () => "present",
@@ -185,7 +227,7 @@ describe("version-selector", () => {
       pieces: [
         {
           modulePath: "/install/walker/floating-version/version-selector/version-selector.ts",
-          bindings: [BINDING],
+          bindings: [binding],
           check: prepared.value,
         },
       ],

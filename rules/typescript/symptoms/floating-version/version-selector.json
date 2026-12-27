@@ -1,4 +1,4 @@
 {
-  "misses": "Versions provided through workflow matrix expressions.",
+  "misses": "Edition 1 misses floating versions declared in a pnpm catalog. Both editions miss versions provided through workflow matrix expressions.",
   "settingsTracedTo": "None."
 }
