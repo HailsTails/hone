@@ -1,5 +1,6 @@
 import type { ExplainArguments } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
+import { type CatalogueChains, readCatalogueChains } from "../application/run/catalogue-chains.ts";
 import { parseExplainArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import type { CommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
@@ -9,7 +10,6 @@ import {
   mapChainUnheldToLine,
 } from "../infrastructure/printed-report/chains/chain-lines.ts";
 import type { ChainPages } from "../infrastructure/printed-report/chains/chain-links.ts";
-import { type CatalogueChains, readCatalogueChains } from "./chain-reading.ts";
 import { createReportPages } from "./check-command.ts";
 import { createCommandRunFailure, loadFailed, type ToolCommand } from "./composed-command.ts";
 import { createRepositoryLocated, mapLocatedToLocations } from "./version-two-repository.ts";
