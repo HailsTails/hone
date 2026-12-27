@@ -2,10 +2,13 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { editionSchema } from "../../../../content-files/edition.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptModules,
@@ -148,20 +151,15 @@ describe("fixture-imports", () => {
   it.each<{
     readonly name: string;
     readonly source: string;
-    readonly tracked: readonly (
-      | "tsconfig.json"
-      | "package.json"
-      | "pnpm-workspace.yaml"
-      | "src/basket/testdata/package.json"
-    )[];
-    readonly unchecked: readonly "src/basket/testdata/package.json"[];
+    readonly tracked: readonly RepoPath[];
+    readonly unchecked: readonly RepoPath[];
     readonly texts: Readonly<Record<string, string>>;
     readonly snippet: string;
   }>([
     {
       name: "an import of a fixture the repository leaves untracked, through a paths alias",
       source: 'import { largeOrder } from "@testdata/large-order";\n',
-      tracked: ["tsconfig.json", "package.json"],
+      tracked: [repoPathSchema.parse("tsconfig.json"), repoPathSchema.parse("package.json")],
       unchecked: [],
       texts: {
         "package.json": '{ "name": "@acme/basket" }',
@@ -174,7 +172,10 @@ describe("fixture-imports", () => {
     {
       name: "an import of a workspace package kept in a fixture folder",
       source: 'import { largeOrder } from "@acme/order-fixtures";\n',
-      tracked: ["pnpm-workspace.yaml", "src/basket/testdata/package.json"],
+      tracked: [
+        repoPathSchema.parse("pnpm-workspace.yaml"),
+        repoPathSchema.parse("src/basket/testdata/package.json"),
+      ],
       unchecked: [],
       texts: {
         "pnpm-workspace.yaml": "packages:\n  - src/basket/testdata\n",
@@ -185,8 +186,8 @@ describe("fixture-imports", () => {
     {
       name: "an import of a workspace package kept in a fixture folder, whose manifest the run holds unchecked",
       source: 'import { largeOrder } from "@acme/order-fixtures";\n',
-      tracked: ["pnpm-workspace.yaml"],
-      unchecked: ["src/basket/testdata/package.json"],
+      tracked: [repoPathSchema.parse("pnpm-workspace.yaml")],
+      unchecked: [repoPathSchema.parse("src/basket/testdata/package.json")],
       texts: {
         "pnpm-workspace.yaml": "packages:\n  - src/basket/testdata\n",
         "src/basket/testdata/package.json": '{ "name": "@acme/order-fixtures" }',
@@ -196,7 +197,7 @@ describe("fixture-imports", () => {
     {
       name: "an import that a package's import condition sends to a fixture",
       source: 'import { largeOrder } from "#order";\n',
-      tracked: ["tsconfig.json", "package.json"],
+      tracked: [repoPathSchema.parse("tsconfig.json"), repoPathSchema.parse("package.json")],
       unchecked: [],
       texts: {
         "package.json":
@@ -211,22 +212,17 @@ describe("fixture-imports", () => {
   ])(
     "finds $name from its second edition, and passes it on its first",
     ({ source, tracked, unchecked, texts, snippet }) => {
-      const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-      assert(editions.outcome === "ok");
-      const [firstEdition, secondEdition] = editions.value;
+      const firstEdition = editionSchema.parse("1");
+      const secondEdition = editionSchema.parse("2");
       const orderFile = createRepoPath("src/basket/order.ts");
       assert(orderFile.outcome === "ok");
-      const declared = everyOk({ entries: tracked, resolve: createRepoPath });
-      const held = everyOk({ entries: unchecked, resolve: createRepoPath });
-      assert(declared.outcome === "ok");
-      assert(held.outcome === "ok");
       const prepared = check.createPreparedCheck({
         bindings: [
           { ...BINDING, address: "team#fixture-imports", edition: firstEdition },
           { ...BINDING, edition: secondEdition },
         ],
         repository: {
-          files: [orderFile.value, ...declared.value],
+          files: [orderFile.value, ...tracked],
           readPresence: () => "present",
           disk: textsDisk({ root: "/repo", texts: { ...texts, "src/basket/order.ts": source } }),
           testFiles: TEST_FILES,
@@ -234,7 +230,7 @@ describe("fixture-imports", () => {
         },
         syntaxApi: SYNTAX_API,
         fixtures: ["testdata"],
-        uncheckedFiles: held.value,
+        uncheckedFiles: unchecked,
       });
       assert(prepared.outcome === "ok");
       const fileCheck = prepared.value.createFileCheck({
@@ -261,17 +257,17 @@ describe("fixture-imports", () => {
   it("passes an alias to an own module that no fixture folder holds on its second edition", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const paths = everyOk({
-      entries: ["src/basket/order.ts", "tsconfig.json", "src/basket/order-reader.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile] = paths.value;
+    const orderFile = repoPathSchema.parse("src/basket/order.ts");
+    const paths = [
+      orderFile,
+      repoPathSchema.parse("tsconfig.json"),
+      repoPathSchema.parse("src/basket/order-reader.ts"),
+    ];
     const source = 'import { createOrder } from "@basket/order-reader";\n';
     const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: {
-        files: paths.value,
+        files: paths,
         readPresence: () => "present",
         disk: textsDisk({
           root: "/repo",

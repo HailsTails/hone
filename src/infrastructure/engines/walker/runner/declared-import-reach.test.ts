@@ -4,7 +4,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/change
 import type { ResolvedModule } from "../../../../domain/repository/import-target.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
+import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import {
   createDeclaredTargets,
   createImportReach,
@@ -64,12 +64,8 @@ describe("createImportReach", () => {
   });
 
   it("resolves the importing file's specifier in its form, and holds files as the piece says, at declared reach", () => {
-    const paths = everyOk({
-      entries: ["src/basket/order.ts", "src/basket/fixtures/large-order.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, fixture] = paths.value;
+    const file = repoPathSchema.parse("src/basket/order.ts");
+    const fixture = repoPathSchema.parse("src/basket/fixtures/large-order.ts");
     const resolvedModule: ResolvedModule = { resolved: "file", file: fixture };
     const readResolvedModule = vi.fn<ReadResolvedModule>().mockReturnValue(resolvedModule);
     const ownPackages = [{ name: "@acme/order-fixtures", manifest: fixture }];
@@ -101,17 +97,10 @@ describe("createImportReach", () => {
 
 describe("createDeclaredTargets", () => {
   it("keeps the workspace's own packages, read from tracked and unchecked files and no other manifest, for every later import", () => {
-    const paths = everyOk({
-      entries: [
-        "package.json",
-        "packages/orders/package.json",
-        "packages/fixtures/package.json",
-        "test/fixtures/vue/package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [root, orders, fixtures, fakeVue] = paths.value;
+    const root = repoPathSchema.parse("package.json");
+    const orders = repoPathSchema.parse("packages/orders/package.json");
+    const fixtures = repoPathSchema.parse("packages/fixtures/package.json");
+    const fakeVue = repoPathSchema.parse("test/fixtures/vue/package.json");
     const disk = textsDisk({
       root: "/repo",
       texts: {
@@ -144,16 +133,9 @@ describe("createDeclaredTargets", () => {
   });
 
   it("resolves an alias under the repository's tsconfig", () => {
-    const paths = everyOk({
-      entries: [
-        "tsconfig.json",
-        "src/basket/order.ts",
-        "src/basket/fixtures/large-order.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfig, order, fixture] = paths.value;
+    const tsconfig = repoPathSchema.parse("tsconfig.json");
+    const order = repoPathSchema.parse("src/basket/order.ts");
+    const fixture = repoPathSchema.parse("src/basket/fixtures/large-order.ts");
     const targets = createDeclaredTargets({
       repository: {
         files: [tsconfig, order, fixture],
