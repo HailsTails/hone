@@ -4,7 +4,7 @@ import {
   readNode,
   type RuleContext,
   siteRule,
-  type SyntaxNode,
+  type SiteNode,
 } from "./rule-sites.ts";
 
 export type ClassSyntax = {
@@ -44,7 +44,7 @@ const classKeywordToken = ({
   node,
 }: {
   readonly context: RuleContext;
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
 }) =>
   context.sourceCode
     .getTokens(node)
@@ -59,7 +59,7 @@ const reportAtClassKeyword = ({
   node,
 }: {
   readonly context: RuleContext;
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
 }): void => {
   const keyword = classKeywordToken({ context, node });
   if (keyword === undefined) {
@@ -90,7 +90,7 @@ const noClassAuthoring = siteRule({
       node,
       kind,
     }: {
-      readonly node: SyntaxNode;
+      readonly node: SiteNode;
       readonly kind: "declaration" | "expression";
     }): void => {
       const disposition = classDisposition({
