@@ -2,8 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
+import { createEslintPort } from "../../eslint/runner/eslint-port/surface-port.ts";
 import { eslintPluginModuleSchema } from "../../eslint/runner/pieces/eslint-plugin-schema.ts";
-import { createEslintPort } from "../../eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,

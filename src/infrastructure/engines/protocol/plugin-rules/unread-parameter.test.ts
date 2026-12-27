@@ -3,8 +3,8 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
+import { createEslintPort } from "../../eslint/runner/eslint-port/surface-port.ts";
 import { eslintPluginModuleSchema } from "../../eslint/runner/pieces/eslint-plugin-schema.ts";
-import { createEslintPort } from "../../eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,

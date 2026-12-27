@@ -13,13 +13,9 @@ import {
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
+import { type EslintToolchain } from "../eslint-port/eslint-surface.ts";
 import { loadEslintBoundary } from "./eslint-boundary-load.ts";
-import {
-  createEslintOn,
-  type EslintModule,
-  type EslintToolchain,
-  type TypescriptParser,
-} from "./eslint-instance.ts";
+import { createEslintOn, type EslintModule, type TypescriptParser } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
 import {
@@ -103,8 +99,8 @@ const mapLoadedToToolchain = (request: {
       createEslint: createEslintOn({
         eslintClass: eslint.value.module.ESLint,
         boundary: eslint.value.boundary,
+        typescriptParser: typescriptParser.value,
       }),
-      typescriptParser: typescriptParser.value,
     },
   };
 };
