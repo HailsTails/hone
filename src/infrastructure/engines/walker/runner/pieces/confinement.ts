@@ -3,6 +3,7 @@ import type { Result } from "../../../../../domain/result.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
 import { readCheckSetting } from "./check-setting.ts";
@@ -171,6 +172,31 @@ const readUse = (site: Site, party: Party): SyntaxNode | undefined => {
 };
 
 type ActiveParty = { readonly party: Party; readonly bindings: readonly CheckBinding[] };
+
+export type ConfinedModule = {
+  readonly binding: CheckBinding;
+  readonly packageNames: readonly string[];
+  readonly reading: "from-on-its-line" | "every-form";
+};
+
+export const mapSpecifierToConfinement = (request: {
+  readonly parties: readonly ConfinedModule[];
+  readonly reading: ConfinedModule["reading"];
+  readonly specifier: string;
+}) => {
+  const { parties, reading, specifier } = request;
+  return {
+    packages: parties
+      .filter(
+        (party) =>
+          (party.reading === "every-form" || reading === "from-on-its-line") &&
+          mapSpecifierToPackageListing({ specifier, packageNames: party.packageNames }) ===
+            "listed",
+      )
+      .map(({ binding }) => binding),
+    stdlib: specifier.startsWith("node:") ? parties.map(({ binding }) => binding) : [],
+  };
+};
 
 type ConfiguredParty = { readonly binding: CheckBinding; readonly names: readonly string[] };
 

@@ -1,11 +1,12 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
 import type { WrittenImport } from "../../../../../domain/runner/written-import-types.ts";
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import {
+  type ConfinedModule,
   createPreparedConfinement,
+  mapSpecifierToConfinement,
   readConfiguredParties,
   type ReportConfinedUse,
 } from "../../runner/pieces/confinement.ts";
@@ -14,22 +15,13 @@ import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
-type SpecifierReading = "from-on-its-line" | "every-form";
-
 type FileReading = "ts-and-tsx" | "every-script";
 
-type ConfinedCheck = {
-  readonly binding: CheckBinding;
-  readonly packageNames: readonly string[];
-  readonly reading: SpecifierReading;
-  readonly files: FileReading;
-};
+type ConfinedCheck = ConfinedModule & { readonly files: FileReading };
 
 const EVERY_FORM_EDITION: WrittenEdition = "2";
 
 const EVERY_SCRIPT_EDITION: WrittenEdition = "3";
-
-const NODE_SCHEME = "node:";
 
 const createConfinedCheck = (request: {
   readonly binding: CheckBinding;
@@ -66,7 +58,7 @@ const mapFileToJudgingChecks = (request: {
 const mapImportToReading = (request: {
   readonly tree: SyntaxTree;
   readonly written: WrittenImport;
-}): SpecifierReading => {
+}): ConfinedModule["reading"] => {
   const { form, position } = request.written;
   if (form !== "import-from" && form !== "export-from") return "every-form";
   const lineStart = request.tree.text.lastIndexOf("\n", position) + 1;
@@ -74,19 +66,6 @@ const mapImportToReading = (request: {
     ? "every-form"
     : "from-on-its-line";
 };
-
-const mapSpecifierToConfinement = (request: {
-  readonly confined: ConfinedCheck;
-  readonly reading: SpecifierReading;
-  readonly specifier: string;
-}): "confined" | "free" =>
-  (request.confined.reading === "every-form" || request.reading === "from-on-its-line") &&
-  mapSpecifierToPackageListing({
-    specifier: request.specifier,
-    packageNames: request.confined.packageNames,
-  }) === "listed"
-    ? "confined"
-    : "free";
 
 const reportImport = (request: {
   readonly confined: readonly ConfinedCheck[];
@@ -97,23 +76,24 @@ const reportImport = (request: {
   const { confined, written } = request;
   if (written.form === "module-mock" || written.specifier.site === "computed") return;
   const specifier = written.specifier.text;
-  const reading = mapImportToReading(request);
-  const confining = confined.filter(
-    (check) => mapSpecifierToConfinement({ confined: check, reading, specifier }) === "confined",
-  );
+  const { packages, stdlib } = mapSpecifierToConfinement({
+    parties: confined,
+    reading: mapImportToReading(request),
+    specifier,
+  });
   const specifics = { "outside-party": specifier };
-  if (confining.length > 0)
+  if (packages.length > 0)
     request.report({
-      bindings: confining.map(({ binding }) => binding),
+      bindings: packages,
       position: written.position,
       evidence: {
         snippet: `banned third-party import: ${specifier} — use its recorded wrapping boundary`,
         specifics,
       },
     });
-  if (specifier.startsWith(NODE_SCHEME))
+  if (stdlib.length > 0)
     request.report({
-      bindings: confined.map(({ binding }) => binding),
+      bindings: stdlib,
       position: written.position,
       evidence: {
         snippet: `bare node: stdlib import - confined; only a wrapping file this repository records as an authorised location may import it: ${specifier}`,
