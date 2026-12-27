@@ -62,7 +62,7 @@ const SHIPPED_DOCUMENTS = new Set([
   "MIGRATING.md",
   "LICENSE",
   "docs/why-chain-contract.md",
-  "docs/adding-a-discipline-or-mechanism.md",
+  "docs/adding-to-hone.md",
   "docs/extending.md",
   ...Object.values(DOC_PAGES),
 ]);

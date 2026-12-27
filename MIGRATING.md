@@ -385,7 +385,7 @@ Nothing must be migrated. Selections, exception records and findings still use t
 
 1. **Refresh Hone** as [ADOPTING.md](ADOPTING.md#10-update-and-remove) section 10 says, and run the check. A record whose debt is paid on a file that still exists now brings the `prune-debt` line to the end of `readFirst`.
 2. **Run the command it names,** then `npm run --silent hone:project` when any clause is `eslint`, and commit what they change.
-3. **Runners written outside Hone** may return `measured`, a list of `{ clause, file }` pairs, beside what they return now; [the mechanism guide](docs/adding-a-discipline-or-mechanism.md) says what a pair means. A runner that returns none has measured nothing, and its records on files that still exist stay for a person, as before.
+3. **Runners written outside Hone** may return `measured`, a list of `{ clause, file }` pairs, beside what they return now; [the guide to adding to Hone](docs/adding-to-hone.md#what-a-runner-returns) says what a pair means. A runner that returns none has measured nothing, and its records on files that still exist stay for a person, as before.
 4. **Audit pieces written outside Hone** must answer `skipped` from `createFileCheck` for a file they do not judge. Any other answer now says the piece's clauses were measured on that file, so `prune-debt` may remove a record on it; [the audit piece guide](docs/extending.md) says so.
 
 ## 20. Moving from version 1 to version 2
