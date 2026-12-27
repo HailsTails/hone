@@ -4,13 +4,14 @@ import { createEdition } from "../rule-set/create-edition.ts";
 import { DEFAULT_CONVENTIONS, mapEditionToConventions } from "./conventions.ts";
 
 describe("DEFAULT_CONVENTIONS", () => {
-  it("holds no generated folders and no layers, counts .test and .spec files as tests, names no fixture folder and chooses no casing", () => {
+  it("holds no generated folders and no layers, counts .test and .spec files as tests, names no fixture folder, chooses no casing and holds no vendored folder", () => {
     expect(DEFAULT_CONVENTIONS).toEqual({
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       fixtures: [],
       casing: [],
+      vendored: [],
     });
   });
 });

@@ -263,6 +263,7 @@ describe("malformedDetailSchema", () => {
     { kind: "suffix-in-two-roles", suffix: "it" },
     { kind: "fixtures-folder-listed-twice", folder: "apps/web" },
     { kind: "folder-in-two-roles", folder: "__tests__" },
+    { kind: "vendored-folder-listed-twice", folder: "vendor/sdk" },
   ])("reads the settings file fault $kind back whole", (fault) => {
     const detail = { kind: "settings-file", faults: [fault] };
 

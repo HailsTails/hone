@@ -15,6 +15,7 @@ import {
 } from "../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
+import type { VendoredFolder } from "../../domain/settings/vendored.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import { casingWireSchema, mapCasingToFaults } from "./casing.ts";
 import { findEarlierForms } from "./earlier-forms.ts";
@@ -30,6 +31,7 @@ import {
   type TestFilesEntry,
   type TestFilesWire,
 } from "./test-files.ts";
+import { mapVendoredToFaults, vendoredWireSchema } from "./vendored.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 
@@ -56,6 +58,7 @@ const createConventionsDocumentSchema = (request: FolderNamedSettings) =>
     testFiles: findTestFilesSchema(request).optional(),
     fixtures: findFixturesSchema(request).optional(),
     casing: casingWireSchema.optional(),
+    vendored: vendoredWireSchema.optional(),
   });
 
 const createWellFormedConventionsSchema = (request: FolderNamedSettings) =>
@@ -64,6 +67,7 @@ const createWellFormedConventionsSchema = (request: FolderNamedSettings) =>
     testFiles: findTestFilesSchema(request).catch([]),
     fixtures: findFixturesSchema(request).catch([]),
     casing: casingWireSchema.catch([]),
+    vendored: vendoredWireSchema.catch([]),
   });
 
 type ConventionsDocument = {
@@ -72,6 +76,7 @@ type ConventionsDocument = {
   readonly testFiles?: readonly TestFilesEntry[] | undefined;
   readonly fixtures?: readonly FolderFixtures[] | undefined;
   readonly casing?: readonly FolderCasing[] | undefined;
+  readonly vendored?: readonly VendoredFolder[] | undefined;
 };
 
 const mapConventionsDocumentToReading = (request: {
@@ -83,12 +88,14 @@ const mapConventionsDocumentToReading = (request: {
   const testFiles = request.document.testFiles;
   const fixtures = request.document.fixtures;
   const casing = request.document.casing;
+  const vendored = request.document.vendored;
   const presence: Readonly<Record<ConventionKey, "declared" | "absent">> = {
     generated: generated === undefined ? "absent" : "declared",
     layers: layers === undefined ? "absent" : "declared",
     testFiles: testFiles === undefined ? "absent" : "declared",
     fixtures: fixtures === undefined ? "absent" : "declared",
     casing: casing === undefined ? "absent" : "declared",
+    vendored: vendored === undefined ? "absent" : "declared",
   };
   const declared = CONVENTION_KEYS.filter((key) => presence[key] === "declared");
   return {
@@ -102,6 +109,7 @@ const mapConventionsDocumentToReading = (request: {
         testFiles === undefined ? DEFAULT_CONVENTIONS.testFiles : mapEntriesToTestFiles(testFiles),
       fixtures: fixtures ?? DEFAULT_CONVENTIONS.fixtures,
       casing: casing ?? DEFAULT_CONVENTIONS.casing,
+      vendored: vendored ?? DEFAULT_CONVENTIONS.vendored,
     },
     declared,
     ...(request.earlierForms.length === 0 ? {} : { earlierForms: request.earlierForms }),
@@ -114,6 +122,7 @@ export type ConventionsWire = {
   readonly testFiles?: readonly TestFilesWire[];
   readonly fixtures?: readonly FolderFixtures[];
   readonly casing?: readonly FolderCasing[];
+  readonly vendored?: readonly VendoredFolder[];
 };
 
 export const mapConventionsReadingToWire = (request: {
@@ -128,6 +137,7 @@ export const mapConventionsReadingToWire = (request: {
       : {}),
     ...(declared.includes("fixtures") ? { fixtures: conventions.fixtures } : {}),
     ...(declared.includes("casing") ? { casing: conventions.casing } : {}),
+    ...(declared.includes("vendored") ? { vendored: conventions.vendored } : {}),
   };
 };
 
@@ -145,7 +155,7 @@ const mapDocumentToFolderNamedSettings = (request: ConventionsRequest): FolderNa
 const mapDocumentToRoleFaults = (request: {
   readonly document: ConventionsRequest["document"];
 }): readonly ConventionsFault[] => {
-  const { layers, testFiles, fixtures, casing } = createWellFormedConventionsSchema(
+  const { layers, testFiles, fixtures, casing, vendored } = createWellFormedConventionsSchema(
     mapDocumentToFolderNamedSettings(request),
   ).parse(request.document);
   return [
@@ -157,6 +167,7 @@ const mapDocumentToRoleFaults = (request: {
       fixtures,
     }),
     ...mapCasingToFaults(casing),
+    ...mapVendoredToFaults(vendored),
   ];
 };
 

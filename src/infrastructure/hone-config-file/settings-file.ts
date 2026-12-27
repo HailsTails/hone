@@ -103,6 +103,7 @@ const settingsFileWireSchema = z.strictObject({
   testFiles: z.unknown().optional(),
   fixtures: z.unknown().optional(),
   casing: z.unknown().optional(),
+  vendored: z.unknown().optional(),
 });
 
 const givenSettingNamesSchema = z
@@ -353,6 +354,7 @@ export const mapDocumentToSettingsFile = (request: {
       testFiles: read.value.testFiles,
       fixtures: read.value.fixtures,
       casing: read.value.casing,
+      vendored: read.value.vendored,
     },
   });
   if (conventions.outcome === "failed") return conventions;

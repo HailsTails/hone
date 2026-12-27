@@ -1,12 +1,20 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../repository/repo-path.ts";
+import { areRepoPaths } from "../repository/repo-paths.ts";
 import { mapConventionReadersToSettingsOutcome } from "./convention-readers.ts";
 import { DEFAULT_CONVENTIONS } from "./conventions.ts";
 
 describe("mapConventionReadersToSettingsOutcome", () => {
   it("notes each declared convention no check reads, leaving out the test files and the fixture folders, which the run reads", () => {
-    const declared = ["generated", "layers", "testFiles", "fixtures", "casing"] as const;
+    const declared = [
+      "generated",
+      "layers",
+      "testFiles",
+      "fixtures",
+      "casing",
+      "vendored",
+    ] as const;
 
     const casing = [{ folders: ["."], files: ["camelCase"] }] as const;
 
@@ -21,6 +29,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
         { kind: "declared-not-read", key: "generated" },
         { kind: "declared-not-read", key: "layers" },
         { kind: "declared-not-read", key: "casing" },
+        { kind: "declared-not-read", key: "vendored" },
       ],
     });
   });
@@ -121,6 +130,39 @@ describe("mapConventionReadersToSettingsOutcome", () => {
         key: "layers",
       },
     });
+  });
+
+  it("refuses a check that reads vendored folders when none is declared", () => {
+    const settled = mapConventionReadersToSettingsOutcome({
+      reading: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      readers: [
+        { address: "edit-inside-vendored-code#vendored-changes", conventions: ["vendored"] },
+      ],
+    });
+
+    expect(settled).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "convention-undeclared",
+        address: "edit-inside-vendored-code#vendored-changes",
+        key: "vendored",
+      },
+    });
+  });
+
+  it("accepts a check that reads vendored folders when one is declared", () => {
+    const paths = { sdk: "vendor/sdk" };
+    assert(areRepoPaths(paths));
+    const vendored = [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }];
+
+    const settled = mapConventionReadersToSettingsOutcome({
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, vendored }, declared: ["vendored"] },
+      readers: [
+        { address: "edit-inside-vendored-code#vendored-changes", conventions: ["vendored"] },
+      ],
+    });
+
+    expect(settled).toEqual({ outcome: "ok", value: [] });
   });
 
   it.each([
