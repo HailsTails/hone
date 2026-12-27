@@ -846,4 +846,69 @@ describe("process members by edition", () => {
       },
     ]);
   });
+
+  it("reports argv, exit and on once each in edition three", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const bindings = [{ ...BINDING, edition: thirdEdition.value }];
+    assert(parsed.outcome === "ok");
+
+    const prepared = check.createPreparedCheck({
+      bindings: bindings,
+      repository: {
+        files: [SOURCE_FILE],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const observed = observeWalkerFile({
+      file: {
+        file: SOURCE_FILE,
+        readText: () => ({
+          outcome: "ok",
+          value: 'process.argv;\nprocess.exit(0);\nprocess.on("exit", stop);',
+        }),
+      },
+      pieces: [
+        {
+          modulePath:
+            "/install/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
+          bindings: bindings,
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+    assert(observed.outcome === "ok");
+
+    expect(observed.value.hits).toEqual([
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 1, column: 0 },
+        snippet: "process.argv",
+      },
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 2, column: 0 },
+        snippet: "process.exit",
+      },
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 3, column: 0 },
+        snippet: "process.on",
+      },
+    ]);
+  });
 });
