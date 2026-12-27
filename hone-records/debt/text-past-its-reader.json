@@ -8,11 +8,6 @@
     },
     {
       "answers": "text-past-its-reader#parse-or-stringify",
-      "file": "delivery/install-proof/install-proof-plan.ts",
-      "findings": 4
-    },
-    {
-      "answers": "text-past-its-reader#parse-or-stringify",
       "file": "delivery/packaging/building/package-plan.ts",
       "findings": 1
     },

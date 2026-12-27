@@ -496,13 +496,22 @@ describe("the pnpm a consumer installs with", () => {
     });
   });
 
-  it("fails naming a manifest that pins no package manager", () => {
-    const packageManagerPin = readPackageManagerPin({ developmentManifest: "{}" });
+  it("fails naming a manifest that pins no package manager, and carries the parser's text for one that isn't JSON", () => {
+    const refusedPins = [
+      readPackageManagerPin({ developmentManifest: "{}" }),
+      readPackageManagerPin({ developmentManifest: "{" }),
+    ];
 
-    expect(packageManagerPin).toEqual({
-      outcome: "failed",
-      error: { kind: "package-manager-unpinned", key: "packageManager" },
-    });
+    expect(refusedPins).toEqual([
+      {
+        outcome: "failed",
+        error: { kind: "package-manager-unpinned", key: "packageManager" },
+      },
+      {
+        outcome: "failed",
+        error: { kind: "parser-text", parser: "json", text: expect.any(String) },
+      },
+    ]);
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
