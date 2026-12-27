@@ -1,22 +1,22 @@
 import {
   type CallSite,
   isFunctionSite,
-  isSyntaxNode,
+  isSiteNode,
   readNode,
   type RuleContext,
   siteRule,
   type SourceCode,
   type SourceLocation,
-  type SyntaxNode,
+  type SiteNode,
 } from "./rule-sites.ts";
 
-type FunctionScore = { readonly node: SyntaxNode; readonly score: number };
+type FunctionScore = { readonly node: SiteNode; readonly score: number };
 
 type WalkedScore = { readonly own: number; readonly nested: readonly FunctionScore[] };
 
 type Walk = {
-  readonly node: SyntaxNode;
-  readonly parent: SyntaxNode | undefined;
+  readonly node: SiteNode;
+  readonly parent: SiteNode | undefined;
   readonly nesting: number;
   readonly sourceCode: SourceCode;
 };
@@ -86,16 +86,16 @@ const LINE_BREAK = /\r\n|[\r\n]/gu;
 const EMPTY: WalkedScore = { own: 0, nested: [] };
 
 const childNodesOf = (request: {
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
   readonly sourceCode: SourceCode;
   readonly keys?: ReadonlySet<string>;
-}): readonly { readonly key: string; readonly child: SyntaxNode }[] =>
+}): readonly { readonly key: string; readonly child: SiteNode }[] =>
   (request.sourceCode.visitorKeys[request.node.type] ?? [])
     .filter((key) => request.keys === undefined || request.keys.has(key))
     .flatMap((key) => {
       const field: unknown = Reflect.get(request.node, key);
       const fieldEntries: readonly unknown[] = Array.isArray(field) ? field : [field];
-      return fieldEntries.filter(isSyntaxNode).map((child) => ({ key, child }));
+      return fieldEntries.filter(isSiteNode).map((child) => ({ key, child }));
     });
 
 const combined = (request: { readonly scores: readonly WalkedScore[] }): WalkedScore =>
@@ -128,8 +128,8 @@ const walkedChildren = (
   });
 
 const parenthesisation = (request: {
-  readonly node: SyntaxNode;
-  readonly parent: SyntaxNode;
+  readonly node: SiteNode;
+  readonly parent: SiteNode;
   readonly sourceCode: SourceCode;
 }): "parenthesised" | "bare" => {
   const before = request.sourceCode.getTokenBefore(request.node);
@@ -158,10 +158,10 @@ const logicalRun = (request: Walk): LogicalRun => {
 };
 
 const childNamed = (request: {
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
   readonly key: string;
   readonly sourceCode: SourceCode;
-}): SyntaxNode | undefined =>
+}): SiteNode | undefined =>
   childNodesOf({
     node: request.node,
     sourceCode: request.sourceCode,
@@ -227,7 +227,7 @@ const CONDITIONAL_NESTED_KEYS: ReadonlySet<string> = new Set(["consequent", "alt
 
 const CATCH_NESTED_KEYS: ReadonlySet<string> = new Set(["body"]);
 
-const nestedKeysOf = (request: { readonly node: SyntaxNode }): ReadonlySet<string> | undefined => {
+const nestedKeysOf = (request: { readonly node: SiteNode }): ReadonlySet<string> | undefined => {
   const node = request.node;
   if (LOOP_TYPES.has(node.type)) {
     return LOOP_BODY_KEYS;
@@ -293,18 +293,18 @@ const walked = (request: Walk): WalkedScore => {
 };
 
 const scoredFunction = (request: {
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
   readonly nesting: number;
   readonly sourceCode: SourceCode;
 }): WalkedScore => walkedChildren({ ...request, parent: readNode(request.node["parent"]) });
 
-const memberKeyOf = (request: { readonly node: SyntaxNode }): SyntaxNode | undefined => {
+const memberKeyOf = (request: { readonly node: SiteNode }): SiteNode | undefined => {
   const parent = readNode(request.node["parent"]);
   if (
     parent == null ||
     !MEMBER_TYPES.has(parent.type) ||
     !("key" in parent) ||
-    !isSyntaxNode(parent["key"])
+    !isSiteNode(parent["key"])
   ) {
     return undefined;
   }
@@ -312,11 +312,11 @@ const memberKeyOf = (request: { readonly node: SyntaxNode }): SyntaxNode | undef
 };
 
 const functionNameLoc = (request: {
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
   readonly sourceCode: SourceCode;
 }): SourceLocation | undefined => {
   const node = request.node;
-  const named = "id" in node && isSyntaxNode(node["id"]) ? node["id"] : memberKeyOf({ node });
+  const named = "id" in node && isSiteNode(node["id"]) ? node["id"] : memberKeyOf({ node });
   if (named?.loc) {
     return named.loc;
   }
@@ -329,7 +329,7 @@ const functionNameLoc = (request: {
   return request.sourceCode.getFirstToken(node)?.loc;
 };
 
-const accessorDisposition = (request: { readonly node: SyntaxNode }): "accessor" | "callable" => {
+const accessorDisposition = (request: { readonly node: SiteNode }): "accessor" | "callable" => {
   const parent = readNode(request.node["parent"]);
   return parent != null &&
     MEMBER_TYPES.has(parent.type) &&
@@ -396,7 +396,7 @@ const chainRole = (request: { readonly chain: CalleeChain | undefined }): Callba
     : "callable";
 };
 
-const callbackRole = (request: { readonly node: SyntaxNode }): CallbackRole => {
+const callbackRole = (request: { readonly node: SiteNode }): CallbackRole => {
   const call = readNode(request.node["parent"]);
   if (call?.type !== "CallExpression" || call["callee"] === request.node) {
     return "callable";
@@ -409,7 +409,7 @@ const callbackRole = (request: { readonly node: SyntaxNode }): CallbackRole => {
 };
 
 const functionLineCount = (request: {
-  readonly body: SyntaxNode;
+  readonly body: SiteNode;
   readonly sourceCode: SourceCode;
 }): number =>
   request.sourceCode
@@ -424,7 +424,7 @@ const functionLineCount = (request: {
       );
     }, 0);
 
-const enclosure = (request: { readonly node: SyntaxNode }): "enclosed" | "outermost" => {
+const enclosure = (request: { readonly node: SiteNode }): "enclosed" | "outermost" => {
   const parent = readNode(request.node["parent"]);
   if (parent == null) {
     return "outermost";
@@ -454,7 +454,7 @@ const cognitiveComplexity = siteRule({
         data: { score: String(scored.score), max: String(MAX_COGNITIVE_COMPLEXITY) },
       });
     };
-    const scoreOutermost = (node: SyntaxNode): void => {
+    const scoreOutermost = (node: SiteNode): void => {
       if (enclosure({ node }) === "enclosed") {
         return;
       }
@@ -469,13 +469,13 @@ const cognitiveComplexity = siteRule({
 
 const reportLongFunction = (request: {
   readonly context: RuleContext;
-  readonly node: SyntaxNode;
+  readonly node: SiteNode;
 }): void => {
   if (
     accessorDisposition({ node: request.node }) === "accessor" ||
     callbackRole({ node: request.node }) === "suite-body" ||
     !("body" in request.node) ||
-    !isSyntaxNode(request.node["body"])
+    !isSiteNode(request.node["body"])
   ) {
     return;
   }
