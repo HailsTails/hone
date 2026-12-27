@@ -1,5 +1,5 @@
 import {
-  mapFileToDeepestFolder,
+  findDeepestEntry,
   type RepositoryFolder,
 } from "../../domain/repository/repository-folder.ts";
 import type { FolderRolesFault } from "../../domain/settings/settings-fault.ts";
@@ -12,16 +12,8 @@ export type FolderNamesEntry = {
 const findNamesInFolder = (request: {
   readonly folder: RepositoryFolder;
   readonly entries: readonly FolderNamesEntry[];
-}): readonly string[] => {
-  const { folder, entries } = request;
-  const governing = mapFileToDeepestFolder({
-    folders: entries.flatMap(({ folders }) => folders),
-    file: folder === "." ? "" : `${folder}/`,
-  });
-  return entries
-    .filter(({ folders }) => folders.some((listed) => listed === governing))
-    .flatMap(({ names }) => names);
-};
+}): readonly string[] =>
+  findDeepestEntry({ name: `${request.folder}/`, entries: request.entries })?.names ?? [];
 
 export const mapFolderRolesToFaults = (request: {
   readonly testFolders: readonly FolderNamesEntry[];

@@ -1,38 +1,62 @@
 import { z } from "zod";
 
 import type { EarlierFormsRewrite } from "../../application/ports/settings/settings-file-format.ts";
-import type { EarlierFormKey } from "../../domain/settings/conventions.ts";
+import { EARLIER_FORM_KEYS, type EarlierFormKey } from "../../domain/settings/conventions.ts";
 
 const objectSchema = z.record(z.string(), z.unknown());
 
-const testFilesObjectFormSchema = z.object({ testFiles: objectSchema });
+const namesSchema = z.array(z.string()).min(1);
 
-export const findEarlierForms = (request: {
-  readonly document: unknown;
-}): readonly EarlierFormKey[] =>
-  testFilesObjectFormSchema.safeParse(request.document).success ? ["testFiles"] : [];
+type RootEntry = Readonly<Record<string, unknown>>;
 
-const mapTestFilesToEntry = (
-  testFiles: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, unknown>> => ({
-  folders: ["."],
-  ...Object.fromEntries(
-    Object.entries(testFiles).map(([key, given]) => [
-      key === "folders" ? "testFolders" : key,
-      given,
-    ]),
-  ),
-});
+const findTestFilesEntry = (given: unknown): RootEntry | undefined => {
+  const form = objectSchema.safeParse(given);
+  return form.success
+    ? {
+        folders: ["."],
+        ...Object.fromEntries(
+          Object.entries(form.data).map(([key, written]) => [
+            key === "folders" ? "testFolders" : key,
+            written,
+          ]),
+        ),
+      }
+    : undefined;
+};
+
+const findFixturesEntry = (given: unknown): RootEntry | undefined => {
+  const form = namesSchema.safeParse(given);
+  return form.success ? { folders: ["."], names: form.data } : undefined;
+};
+
+const ENTRY_FINDERS: Readonly<Record<EarlierFormKey, (given: unknown) => RootEntry | undefined>> = {
+  testFiles: findTestFilesEntry,
+  fixtures: findFixturesEntry,
+};
+
+const mapDocumentToRootEntries = (
+  document: Readonly<Record<string, unknown>>,
+): readonly { readonly key: EarlierFormKey; readonly entry: RootEntry }[] =>
+  EARLIER_FORM_KEYS.flatMap((key) => {
+    const entry = ENTRY_FINDERS[key](document[key]);
+    return entry === undefined ? [] : [{ key, entry }];
+  });
 
 export const mapEarlierFormsToDocument = (request: {
   readonly document: unknown;
 }): EarlierFormsRewrite => {
   const held = objectSchema.safeParse(request.document);
-  const form = testFilesObjectFormSchema.safeParse(request.document);
-  return held.success && form.success
-    ? {
-        document: { ...held.data, testFiles: [mapTestFilesToEntry(form.data.testFiles)] },
-        rewritten: findEarlierForms(request),
-      }
-    : { document: request.document, rewritten: [] };
+  if (!held.success) return { document: request.document, rewritten: [] };
+  const found = mapDocumentToRootEntries(held.data);
+  return {
+    document: {
+      ...held.data,
+      ...Object.fromEntries(found.map(({ key, entry }) => [key, [entry]])),
+    },
+    rewritten: found.map(({ key }) => key),
+  };
 };
+
+export const findEarlierForms = (request: {
+  readonly document: unknown;
+}): readonly EarlierFormKey[] => mapEarlierFormsToDocument(request).rewritten;

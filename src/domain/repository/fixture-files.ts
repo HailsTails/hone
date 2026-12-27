@@ -1,8 +1,8 @@
 import { USUAL_FIXTURE_FOLDERS } from "../settings/conventions.ts";
-import { findFolderFixtures, type FolderFixtures } from "../settings/folder-fixtures.ts";
+import type { FolderFixtures } from "../settings/folder-fixtures.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
-import type { RepositoryFolder } from "./repository-folder.ts";
+import { findDeepestEntry, type RepositoryFolder } from "./repository-folder.ts";
 
 export type FixturePlace = "fixture" | "checked";
 
@@ -19,7 +19,7 @@ const findOutermostFixture = (request: {
   readonly name: string;
   readonly fixtures: readonly FolderFixtures[];
 }): string | undefined => {
-  const names = findFolderFixtures(request)?.names ?? [];
+  const names = findDeepestEntry({ name: request.name, entries: request.fixtures })?.names ?? [];
   const folders = mapNameToFoldersAbove(request.name);
   const outermost = folders.findIndex((folder) => names.includes(folder));
   return outermost === -1 ? undefined : folders.slice(0, outermost + 1).join("/");
@@ -53,7 +53,7 @@ export const createUnmatchedFixtures = (request: {
   readonly trackedNames: readonly string[];
 }): readonly UnmatchedFixture[] => {
   const namesByEntry = Map.groupBy(request.trackedNames, (name) =>
-    findFolderFixtures({ name, fixtures: request.fixtures }),
+    findDeepestEntry({ name, entries: request.fixtures }),
   );
   return request.fixtures.flatMap((entry) => {
     const above = new Set((namesByEntry.get(entry) ?? []).flatMap(mapNameToFoldersAbove));

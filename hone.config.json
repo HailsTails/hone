@@ -184,12 +184,29 @@
       "edition": "2"
     }
   },
-  "fixtures": ["fixtures", "__fixtures__", "test-fixtures", "consumer-proof", "cd3-extends"],
+  "fixtures": [
+    {
+      "folders": ["."],
+      "names": ["fixtures", "__fixtures__", "test-fixtures", "consumer-proof", "cd3-extends"]
+    }
+  ],
   "reportOutput": "actionable",
   "layers": [
-    { "name": "domain", "role": "domain", "folders": ["src/domain"] },
-    { "name": "ports", "role": "application", "folders": ["src/application/ports"] },
-    { "name": "application", "role": "application", "folders": ["src/application"] },
+    {
+      "name": "domain",
+      "role": "domain",
+      "folders": ["src/domain"]
+    },
+    {
+      "name": "ports",
+      "role": "application",
+      "folders": ["src/application/ports"]
+    },
+    {
+      "name": "application",
+      "role": "application",
+      "folders": ["src/application"]
+    },
     {
       "name": "infrastructure",
       "role": "adapters",
@@ -202,7 +219,15 @@
       "folders": ["src/operations"],
       "reaches": ["domain", "ports", "application"]
     },
-    { "name": "composition", "role": "root", "folders": ["src/composition"] },
-    { "name": "entry", "role": "root", "folders": ["src"] }
+    {
+      "name": "composition",
+      "role": "root",
+      "folders": ["src/composition"]
+    },
+    {
+      "name": "entry",
+      "role": "root",
+      "folders": ["src"]
+    }
   ]
 }

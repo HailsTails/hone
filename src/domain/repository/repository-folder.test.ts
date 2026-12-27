@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { areRepoPaths } from "./repo-paths.ts";
 import {
   compareFolderDepths,
+  findDeepestEntry,
   isRepositoryFolder,
   mapFileToDeepestFolder,
 } from "./repository-folder.ts";
@@ -63,5 +64,42 @@ describe("mapFileToDeepestFolder", () => {
     const folder = mapFileToDeepestFolder({ folders: [paths.web], file: paths.file });
 
     expect(folder).toBeUndefined();
+  });
+});
+
+describe("findDeepestEntry", () => {
+  it.each([
+    { name: "a file in no folder of its own", file: "docs/order.ts", entry: "root" },
+    { name: "a file in a listed folder", file: "web/order.ts", entry: "web" },
+    { name: "a file in the second folder of an entry", file: "server/order.ts", entry: "web" },
+    { name: "a file in a folder listed deeper", file: "web/admin/order.ts", entry: "admin" },
+    { name: "a listed folder itself", file: "web/admin/", entry: "admin" },
+  ])("gives $name the entry of its deepest listed folder", ({ file, entry }) => {
+    const paths = { web: "web", server: "server", admin: "web/admin" };
+    assert(areRepoPaths(paths));
+
+    const found = findDeepestEntry({
+      name: file,
+      entries: [
+        { folders: ["."], entry: "root" },
+        { folders: [paths.web, paths.server], entry: "web" },
+        { folders: [paths.admin], entry: "admin" },
+      ],
+    });
+
+    assert.isDefined(found);
+    expect(found.entry).toBe(entry);
+  });
+
+  it("gives a file no entry covers none", () => {
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+
+    const found = findDeepestEntry({
+      name: "website/order.ts",
+      entries: [{ folders: [paths.web] }],
+    });
+
+    expect(found).toBeUndefined();
   });
 });

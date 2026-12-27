@@ -2245,17 +2245,19 @@ describe("createNamedRunReport, the selection and the settings", () => {
     });
   });
 
-  it("notes each fixtures name the checked tree found unmatched", () => {
+  it("notes each fixtures name the checked tree found unmatched, with its entry's folders", () => {
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
     const { runRequest } = createReportFixtures();
 
     const report = createNamedRunReport({
       ...runRequest,
-      unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
+      unmatchedFixtures: [{ folders: [paths.web], name: "test-data" }],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      "settings-notes": [{ kind: "unmatched-fixture", folders: ["."], name: "test-data" }],
+      "settings-notes": [{ kind: "unmatched-fixture", folders: ["web"], name: "test-data" }],
     });
   });
 

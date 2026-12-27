@@ -11,9 +11,19 @@ describe("findEarlierForms", () => {
     expect(forms).toEqual(["testFiles"]);
   });
 
+  it("names testFiles and fixtures when both are in their earlier form", () => {
+    const forms = findEarlierForms({
+      document: { fixtures: ["samples"], testFiles: { suffixes: ["spec"], folders: [] } },
+    });
+
+    expect(forms).toEqual(["testFiles", "fixtures"]);
+  });
+
   it.each([
-    { name: "a list of entries", document: { testFiles: [{ folders: ["."] }] } },
-    { name: "no test files", document: { version: 2 } },
+    { name: "a list of test files entries", document: { testFiles: [{ folders: ["."] }] } },
+    { name: "a list of fixtures entries", document: { fixtures: [{ folders: ["web"] }] } },
+    { name: "an empty list of fixtures", document: { fixtures: [] } },
+    { name: "neither setting", document: { version: 2 } },
     { name: "a document that is not an object", document: "text" },
   ])("names nothing for $name", ({ document }) => {
     const forms = findEarlierForms({ document });
@@ -57,6 +67,34 @@ describe("mapEarlierFormsToDocument", () => {
     expect(rewrite).toEqual({
       document: { testFiles: [{ folders: ["."], suffixes: ["spec"], testFolders: [] }] },
       rewritten: ["testFiles"],
+    });
+  });
+
+  it("writes the list of fixture names as the repository root's entry", () => {
+    const document = { fixtures: ["samples", "cases"], forfeiture: "elsewhere" };
+
+    const rewrite = mapEarlierFormsToDocument({ document });
+
+    expect(rewrite).toEqual({
+      document: {
+        fixtures: [{ folders: ["."], names: ["samples", "cases"] }],
+        forfeiture: "elsewhere",
+      },
+      rewritten: ["fixtures"],
+    });
+  });
+
+  it("writes both settings when both are in their earlier form", () => {
+    const document = { testFiles: { suffixes: ["spec"] }, fixtures: ["samples"] };
+
+    const rewrite = mapEarlierFormsToDocument({ document });
+
+    expect(rewrite).toEqual({
+      document: {
+        testFiles: [{ folders: ["."], suffixes: ["spec"] }],
+        fixtures: [{ folders: ["."], names: ["samples"] }],
+      },
+      rewritten: ["testFiles", "fixtures"],
     });
   });
 

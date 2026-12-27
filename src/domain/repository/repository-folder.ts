@@ -25,3 +25,18 @@ export const mapFileToDeepestFolder = <Folder extends RepositoryFolder>(request:
   request.folders
     .filter((folder) => folder === REPOSITORY_ROOT || request.file.startsWith(`${folder}/`))
     .toSorted((left, right) => compareFolderDepths({ left: right, right: left }))[0];
+
+export const findDeepestEntry = <
+  Entry extends { readonly folders: readonly RepositoryFolder[] },
+>(request: {
+  readonly entries: readonly Entry[];
+  readonly name: string;
+}): Entry | undefined => {
+  const deepest = mapFileToDeepestFolder({
+    folders: request.entries.flatMap(({ folders }) => folders),
+    file: request.name,
+  });
+  return deepest === undefined
+    ? undefined
+    : request.entries.find(({ folders }) => folders.includes(deepest));
+};

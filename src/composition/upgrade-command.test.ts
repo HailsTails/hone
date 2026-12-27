@@ -275,7 +275,7 @@ describe("the upgrade command on a version 2 repository", () => {
     });
   });
 
-  it("rewrites test files in the object form as the entry for the repository root", async () => {
+  it("rewrites test files and fixtures in their earlier forms as entries for the repository root", async () => {
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -290,12 +290,12 @@ describe("the upgrade command on a version 2 repository", () => {
           .mockReturnValueOnce({
             outcome: "ok",
             value:
-              '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": {\n    "suffixes": ["spec"],\n    "folders": ["suites"]\n  },\n  "reportOutput": "counts"\n}\n',
+              '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": {\n    "suffixes": ["spec"],\n    "folders": ["suites"]\n  },\n  "fixtures": ["samples", "cases"],\n  "reportOutput": "counts"\n}\n',
           })
           .mockReturnValue({
             outcome: "ok",
             value:
-              '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": [\n    {\n      "folders": [\n        "."\n      ],\n      "suffixes": [\n        "spec"\n      ],\n      "testFolders": [\n        "suites"\n      ]\n    }\n  ],\n  "reportOutput": "counts"\n}\n',
+              '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": [\n    {\n      "folders": [\n        "."\n      ],\n      "suffixes": [\n        "spec"\n      ],\n      "testFolders": [\n        "suites"\n      ]\n    }\n  ],\n  "fixtures": [\n    {\n      "folders": [\n        "."\n      ],\n      "names": [\n        "samples",\n        "cases"\n      ]\n    }\n  ],\n  "reportOutput": "counts"\n}\n',
           }),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         write,
@@ -316,7 +316,9 @@ describe("the upgrade command on a version 2 repository", () => {
       writes: [
         [
           {
-            text: expect.stringMatching(/^rewrote testFiles in hone\.config\.json\b[^\n]*\n$/u),
+            text: expect.stringMatching(
+              /^rewrote testFiles, fixtures in hone\.config\.json\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -325,7 +327,7 @@ describe("the upgrade command on a version 2 repository", () => {
         [
           {
             path: "/repo/hone.config.json",
-            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": [\n    {\n      "folders": [\n        "."\n      ],\n      "suffixes": [\n        "spec"\n      ],\n      "testFolders": [\n        "suites"\n      ]\n    }\n  ],\n  "reportOutput": "counts"\n}\n',
+            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": [\n    {\n      "folders": [\n        "."\n      ],\n      "suffixes": [\n        "spec"\n      ],\n      "testFolders": [\n        "suites"\n      ]\n    }\n  ],\n  "fixtures": [\n    {\n      "folders": [\n        "."\n      ],\n      "names": [\n        "samples",\n        "cases"\n      ]\n    }\n  ],\n  "reportOutput": "counts"\n}\n',
           },
         ],
       ],
