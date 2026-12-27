@@ -25,11 +25,6 @@
       "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
-      "findings": 2
     }
   ]
 }
