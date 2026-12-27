@@ -17,7 +17,7 @@ import type { RuleSetName } from "../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { type CatalogueStagesOver, readCatalogueChains, readChains } from "./chain-reading.ts";
+import { type CatalogueStagesOver, readChains } from "./chain-reading.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
@@ -389,96 +389,6 @@ describe("readChains", () => {
               ],
             },
           },
-        },
-      },
-    });
-  });
-});
-
-describe("readCatalogueChains", () => {
-  it("gives the settled rule content, team rule set included", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const team = createTeam(acme.value);
-    const stages = {
-      catalogue: vi
-        .fn<VersionTwoStages["catalogue"]>()
-        .mockReturnValue({ outcome: "ok", value: TOOL_RULE_CONTENT }),
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "ok", value: team.settings }),
-    };
-
-    const read = readCatalogueChains({ stages, name: "acme/team-write" });
-
-    assert(read.outcome === "ok", "the catalogue was read");
-    expect(read.value.content).toBe(team.settings.content);
-  });
-
-  it("gives the chain for the name in a team rule set", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const team = createTeam(acme.value);
-    const stages = {
-      catalogue: vi
-        .fn<VersionTwoStages["catalogue"]>()
-        .mockReturnValue({ outcome: "ok", value: TOOL_RULE_CONTENT }),
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "ok", value: team.settings }),
-    };
-    const ruleSet = { name: acme.value };
-
-    const read = readCatalogueChains({ stages, name: "acme/team-write" });
-
-    assert(read.outcome === "ok", "the catalogue was read");
-    expect(read.value.chains).toEqual({
-      outcome: "ok",
-      value: [
-        {
-          kind: "symptom",
-          symptom: {
-            symptom: { ruleSet, name: "team-write" },
-            indications: [
-              {
-                case: { ruleSet, name: "causes-an-effect" },
-                points: [{ kind: "principle", ruleSet, name: "no-hidden-effects" }],
-              },
-            ],
-            recipes: [],
-          },
-          checks: [],
-        },
-      ],
-    });
-  });
-
-  it("gives the run's own load failure when the catalogue cannot be read", () => {
-    const stages = {
-      catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
-        outcome: "failed",
-        error: {
-          context: "catalogue",
-          failure: {
-            kind: "catalogue-not-read",
-            path: "/install/rules",
-            reason: { reason: "absent" },
-          },
-        },
-      }),
-      settings: vi.fn<VersionTwoStages["settings"]>(),
-    };
-
-    const read = readCatalogueChains({ stages, name: "acme/team-write" });
-
-    expect(read).toEqual({
-      outcome: "failed",
-      error: {
-        context: "catalogue",
-        failure: {
-          kind: "catalogue-not-read",
-          path: "/install/rules",
-          reason: { reason: "absent" },
         },
       },
     });
