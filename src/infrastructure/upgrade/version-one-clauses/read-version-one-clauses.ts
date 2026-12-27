@@ -1,10 +1,10 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   VersionOneClause,
   VersionOneSight,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";

@@ -13,7 +13,7 @@ import {
 } from "../../../domain/language-layer/check-address-text.ts";
 import { findUnowedPointFaults } from "../../../domain/language-layer/owed-points.ts";
 import type { VersionTwoNamesFault } from "../../../domain/language-layer/upgrade/version-two-names-fault.ts";
-import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";

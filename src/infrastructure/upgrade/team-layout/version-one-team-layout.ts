@@ -10,11 +10,11 @@ import type {
   VersionOneTeamLayout,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   DisciplineFile,
   PieceFile,
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";

@@ -3,12 +3,12 @@ import { z } from "zod";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { FieldPath } from "../../../domain/json-values/field-refused.ts";
-import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   ClauseDefinition,
   DisciplineFile,
   PieceFile,
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { VersionOneFieldRefused } from "../../../domain/report/upgrade/version-one-field-refused.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";

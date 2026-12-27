@@ -10,12 +10,12 @@ import type { CreateExceptionBaseReader } from "../../../application/ports/upgra
 import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
-import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import {
   createHeldVersionOneContent,
   type HeldVersionOneContent,
   type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
