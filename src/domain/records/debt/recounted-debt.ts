@@ -1,5 +1,4 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
-import type { RunReport } from "../../report/run-report.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import type { RecordPlace, WrittenCount } from "../hone-records/hone-record.ts";
@@ -36,9 +35,9 @@ const mapPlaceToKey = (place: RecordPlace): string => `${place.file}:${place.ind
 
 export const createRecountedDebt = (request: {
   readonly touched: TouchedSet;
-  readonly report: Pick<RunReport, "debtCounts">;
+  readonly debtCounts: readonly DebtCount[];
 }): readonly RecountedDebt[] => {
-  const { debtCounts } = request.report;
+  const { debtCounts } = request;
   const checkRecords = debtCounts.flatMap((count) =>
     mapCountToCheckRecords({ count, touched: request.touched }),
   );

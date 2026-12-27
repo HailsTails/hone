@@ -37,7 +37,7 @@ describe("createRecountedDebt", () => {
       const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered }];
 
       const recounted = createRecountedDebt({
-        report: { debtCounts: [{ place, debt, answered, checks }] },
+        debtCounts: [{ place, debt, answered, checks }],
         touched: { measured: "yes", paths: new Set([order]) },
       });
 
@@ -61,7 +61,7 @@ describe("createRecountedDebt", () => {
       { place: { file: ledger, index: 1 }, debt: uncounted, answered: 2, checks },
     ];
 
-    const recounted = createRecountedDebt({ report: { debtCounts }, touched });
+    const recounted = createRecountedDebt({ debtCounts, touched });
 
     expect(recounted).toEqual([
       { place: { file: ledger, index: 0 }, debt: counted, findings: 2 },
@@ -82,7 +82,7 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { debtCounts }, touched: UNTOUCHED });
+    const recounted = createRecountedDebt({ debtCounts, touched: UNTOUCHED });
 
     expect(recounted).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts },
+      debtCounts,
       touched: UNTOUCHED,
     });
 
@@ -127,7 +127,7 @@ describe("createRecountedDebt", () => {
     const checks: DebtCount["checks"] = [{ check: "loop-keyword#loop-statement", answered: 1 }];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts: [{ place, debt, answered: 1, checks }] },
+      debtCounts: [{ place, debt, answered: 1, checks }],
       touched: { measured: "yes", paths: new Set([order]) },
     });
 
@@ -164,7 +164,7 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts },
+      debtCounts,
       touched,
     });
 
@@ -199,7 +199,7 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts },
+      debtCounts,
       touched,
     });
 
@@ -225,7 +225,7 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts },
+      debtCounts,
       touched: UNTOUCHED,
     });
 
@@ -258,7 +258,7 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts },
+      debtCounts,
       touched,
     });
 
@@ -292,7 +292,7 @@ describe("createRecountedDebt", () => {
     ];
 
     const recounted = createRecountedDebt({
-      report: { debtCounts },
+      debtCounts,
       touched,
     });
 
