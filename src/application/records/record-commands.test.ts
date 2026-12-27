@@ -639,6 +639,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
     expect(apply).toHaveBeenCalledWith({ edit: written });
@@ -672,6 +673,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
               },
             ],
             remove: [],
+            removed: [],
           },
         },
       ],
@@ -714,6 +716,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
                 },
               ],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -788,6 +791,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
             edit: {
               write: [{ file: debtFile, entries: [{ kind: "read", place, findings: 1 }] }],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -846,6 +850,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
             edit: {
               write: [{ file: debtFile, entries: [{ kind: "read", place, findings: 4 }] }],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -912,6 +917,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
                 },
               ],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -1030,6 +1036,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
               },
             ],
             remove: [],
+            removed: [],
           },
         },
       ],
@@ -1133,6 +1140,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
   });
@@ -1468,6 +1476,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
                 },
               ],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -1533,6 +1542,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           { file: DEBT_FILE, entries: [{ kind: "added", record: { kind: "debt", ...entry } }] },
         ],
         remove: [],
+        removed: [],
       },
     });
     expect(apply).toHaveBeenCalledTimes(1);
@@ -1667,6 +1677,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
                 { file: debtFile, entries: [{ kind: "read", place: counted.place, findings: 1 }] },
               ],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -1730,6 +1741,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
                 },
               ],
               remove: [],
+              removed: [{ file: debtFile, index: 0 }],
             },
           },
         ],
@@ -1933,6 +1945,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
           { file: DEBT_FILE, entries: [{ kind: "read", place: { file: DEBT_FILE, index: 1 } }] },
         ],
         remove: [],
+        removed: [{ file: DEBT_FILE, index: 0 }],
       },
     });
     expect(apply).toHaveBeenCalledWith({ edit: written });
@@ -2026,7 +2039,20 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
           records: [{ placed: staleLocation, reason: "file-gone" }],
         },
       },
-      edits: [[{ edit: { write: [], remove: [DEBT_FILE, LOCATION_FILE] } }]],
+      edits: [
+        [
+          {
+            edit: {
+              write: [],
+              remove: [DEBT_FILE, LOCATION_FILE],
+              removed: [
+                { file: DEBT_FILE, index: 0 },
+                { file: LOCATION_FILE, index: 0 },
+              ],
+            },
+          },
+        ],
+      ],
       applied: [[{ edit: written }]],
     });
   });
@@ -2108,6 +2134,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       edit: {
         write: [{ file: debtFile, entries: [{ kind: "read", place: counted.place, findings: 1 }] }],
         remove: [],
+        removed: [],
       },
     });
     expect(apply).toHaveBeenCalledWith({ edit: written });
@@ -2175,6 +2202,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
                 },
               ],
               remove: [],
+              removed: [],
             },
           },
         ],
@@ -2231,6 +2259,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
                 },
               ],
               remove: [],
+              removed: [{ file: debtFile.value, index: 0 }],
             },
           },
         ],
@@ -2333,6 +2362,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
                 },
               ],
               remove: [],
+              removed: [{ file: debtFile.value, index: 0 }],
             },
           },
         ],
@@ -2437,10 +2467,15 @@ describe("hone authorise over the person's arguments", () => {
       outcome: "ok",
       value: {
         intent: "add",
-        authorising: { judged: "accepted", edit: { write: [addedDocument], remove: [] } },
+        authorising: {
+          judged: "accepted",
+          edit: { write: [addedDocument], remove: [], removed: [] },
+        },
       },
     });
-    expect(mapEditToWritten).toHaveBeenCalledWith({ edit: { write: [addedDocument], remove: [] } });
+    expect(mapEditToWritten).toHaveBeenCalledWith({
+      edit: { write: [addedDocument], remove: [], removed: [] },
+    });
     expect(apply).toHaveBeenCalledWith({ edit: written });
   });
 
@@ -2619,7 +2654,7 @@ describe("hone authorise over the person's arguments", () => {
         intent: "repoint",
         repointing: {
           judged: "repointed",
-          edit: { write: [repointed], remove: [] },
+          edit: { write: [repointed], remove: [], removed: [] },
           place: heldPlace,
         },
       },
@@ -2637,7 +2672,7 @@ describe("hone authorise over the person's arguments", () => {
     authorise(command);
 
     expect({ edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
-      edits: [[{ edit: { write: [repointed], remove: [] } }]],
+      edits: [[{ edit: { write: [repointed], remove: [], removed: [] } }]],
       stored: [[{ edit: written }]],
     });
   });

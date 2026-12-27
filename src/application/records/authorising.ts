@@ -16,7 +16,7 @@ const mapJudgementToAuthorising = (request: {
   const { judgement } = request;
   switch (judgement.judged) {
     case "new":
-      return { judged: "accepted", edit: { write: judgement.written, remove: [] } };
+      return { judged: "accepted", edit: { write: judgement.written, remove: [], removed: [] } };
     case "held":
       return { judged: "already-held", heldIn: judgement.place.file };
     case "refused":

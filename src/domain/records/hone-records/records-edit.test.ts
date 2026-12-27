@@ -291,6 +291,10 @@ describe("mapRemovalsToEdit", () => {
         },
       ],
       remove: [],
+      removed: [
+        { file: debtFile, index: 0 },
+        { file: debtFile, index: 2 },
+      ],
     });
   });
 
@@ -317,7 +321,14 @@ describe("mapRemovalsToEdit", () => {
       ],
     });
 
-    expect(edit).toEqual({ write: [], remove: [debtFile] });
+    expect(edit).toEqual({
+      write: [],
+      remove: [debtFile],
+      removed: [
+        { file: debtFile, index: 1 },
+        { file: debtFile, index: 0 },
+      ],
+    });
   });
 });
 
@@ -439,6 +450,12 @@ describe("one edit after another", () => {
         { file: second, entries: [{ kind: "read", place: { file: second, index: 0 } }] },
       ],
       remove: [third, fourth],
+      removed: [
+        { file: first, index: 0 },
+        { file: second, index: 1 },
+        { file: third, index: 0 },
+        { file: fourth, index: 0 },
+      ],
     });
   });
 });

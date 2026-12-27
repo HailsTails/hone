@@ -15,7 +15,7 @@ describe("mapAuthoriseOutcomeToRecordsChange", () => {
     const heldIn = createRepoPath(HELD_IN);
     assert(heldIn.outcome === "ok");
     const outcomes = {
-      accepted: { judged: "accepted", edit: { write: [], remove: [] } },
+      accepted: { judged: "accepted", edit: { write: [], remove: [], removed: [] } },
       "already-held": { judged: "already-held", heldIn: heldIn.value },
       refused: { judged: "refused", refusals: [] },
     } as const;
@@ -33,7 +33,7 @@ describe("mapAuthoriseOutcomeToRecordsChange", () => {
       intent: "repoint",
       repointing: {
         judged: "repointed",
-        edit: { write: [], remove: [] },
+        edit: { write: [], remove: [], removed: [] },
         place: { file: heldIn.value, index: 0 },
       },
     };

@@ -154,6 +154,7 @@ describe("hone authorise --repoint over a held location", () => {
         edit: {
           write: [{ file, entries: [{ kind: "read", place, evidence: REPOINTED_CHAIN }] }],
           remove: [],
+          removed: [],
         },
         place,
       },
@@ -218,6 +219,7 @@ describe("hone authorise --repoint over a held location", () => {
             },
           ],
           remove: [],
+          removed: [],
         },
         place,
       },
@@ -334,6 +336,7 @@ describe("hone authorise --repoint over a held location", () => {
             },
           ],
           remove: [],
+          removed: [],
         },
         place,
       },

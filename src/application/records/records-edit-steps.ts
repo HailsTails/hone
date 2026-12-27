@@ -13,7 +13,7 @@ type EditState = {
   readonly edit: RecordsEdit;
 };
 
-const NO_EDIT: RecordsEdit = { write: [], remove: [] };
+const NO_EDIT: RecordsEdit = { write: [], remove: [], removed: [] };
 
 const mapEditToFiles = (request: { readonly edit: RecordsEdit }): ReadonlySet<RepoPath> =>
   new Set([...request.edit.write.map(({ file }) => file), ...request.edit.remove]);
@@ -49,6 +49,7 @@ const createEditState = (request: {
         ...request.state.edit.remove.filter((file) => !written.has(file)),
         ...request.edit.remove,
       ],
+      removed: [...request.state.edit.removed, ...request.edit.removed],
     },
   };
 };

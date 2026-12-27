@@ -207,6 +207,7 @@ const createRepointStep =
   ({ documents }) => ({
     write: mapRepointingsToDocuments({ documents, repointings: request.repointings }),
     remove: [],
+    removed: [],
   });
 
 const createRecountStep =
@@ -214,6 +215,7 @@ const createRecountStep =
   ({ documents }) => ({
     write: mapRecountsToDocuments({ documents, recounts: mapRecountedToRecounts(request) }),
     remove: [],
+    removed: [],
   });
 
 const createAddStep =
@@ -221,6 +223,7 @@ const createAddStep =
   ({ documents }) => ({
     write: mapAdditionsToDocuments({ documents, additions: request.additions }),
     remove: [],
+    removed: [],
   });
 
 const createRemoveStep =

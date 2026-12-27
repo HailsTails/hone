@@ -65,6 +65,7 @@ export type RecordsDocument = {
 export type RecordsEdit = {
   readonly write: readonly RecordsDocument[];
   readonly remove: readonly RepoPath[];
+  readonly removed: readonly RecordPlace[];
 };
 
 export type WrittenRecordsEdit = {
@@ -179,5 +180,6 @@ export const mapRemovalsToEdit = (request: {
   return {
     write: edited.filter(({ entries }) => entries.length > 0),
     remove: edited.filter(({ entries }) => entries.length === 0).map(({ file }) => file),
+    removed: request.places,
   };
 };

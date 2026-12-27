@@ -593,6 +593,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
               },
             ],
             remove: [],
+            removed: [],
           },
         },
       ],
@@ -746,6 +747,7 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
               },
             ],
             remove: [],
+            removed: [],
           },
         },
       ],
@@ -1824,6 +1826,7 @@ describe("the records folder the input hands in", () => {
               },
             ],
             remove: [],
+            removed: [],
           },
         },
       ],
@@ -1863,6 +1866,7 @@ describe("the records folder the input hands in", () => {
         },
       ],
       remove: [],
+      removed: [],
     });
   });
 
