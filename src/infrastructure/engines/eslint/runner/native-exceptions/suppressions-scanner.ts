@@ -149,7 +149,7 @@ export const mapSuppressionsToExceptions = (request: {
 
 export const createSuppressionsReader =
   (request: {
-    readonly fileText: FileTextPort;
+    readonly fileText: Pick<FileTextPort, "read">;
     readonly path: PathPort;
     readonly repoRoot: AbsolutePath;
   }): SuppressionsReader =>

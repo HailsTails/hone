@@ -185,7 +185,10 @@ export default [{ plugins: { "hone-cd2": piece1, "hone-cd27": piece2 } }];
 
     expect(mapped).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: expect.any(String) } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "version-one-plugin-missing", namespace: "hone-cd2" },
+      },
     });
   });
 });

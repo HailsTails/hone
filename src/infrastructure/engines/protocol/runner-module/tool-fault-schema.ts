@@ -100,6 +100,7 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
     file: repoPathSchema,
     detail: z.string(),
   }),
+  z.strictObject({ kind: z.literal("version-one-plugin-missing"), namespace: z.string() }),
   z.strictObject({
     kind: z.literal("rule-enabled-twice"),
     namespace: z.string(),

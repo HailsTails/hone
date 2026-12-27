@@ -90,8 +90,6 @@ describe("readCoreInstall", () => {
             detail: "ENOENT",
           },
         }),
-        exists: vi.fn<FileTextPort["exists"]>(),
-        write: vi.fn<FileTextPort["write"]>(),
       },
       path: posixPath,
       installRoot: installRoot.value,

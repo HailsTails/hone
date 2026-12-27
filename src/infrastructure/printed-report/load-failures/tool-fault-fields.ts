@@ -71,6 +71,9 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
     `the projection at ${failure.file} cannot be removed:`,
     failure.detail,
   ],
+  "version-one-plugin-missing": ({ failure }) => [
+    `the version 1 projection imports the ${failure.namespace} rules, but the projection steps gave no plugin for them`,
+  ],
   "rule-enabled-twice": ({ failure }) => [
     `several checks enable the ESLint rule ${failure.namespace}/${failure.rule}`,
   ],

@@ -167,7 +167,7 @@ const mapAnswerToDetail = (request: {
 }): UnrestoredDetail | undefined =>
   request.answer.outcome === "ok"
     ? undefined
-    : { kind: "unconverted", text: request.answer.error.detail };
+    : { kind: "undo-failed", detail: request.answer.error.detail };
 
 const restoreRemovedFile = (request: {
   readonly ports: EffectPorts;
@@ -180,7 +180,7 @@ const restoreRemovedFile = (request: {
   }
   return created.error.kind === "already-exists"
     ? { kind: "path-exists" }
-    : { kind: "unconverted", text: created.error.detail };
+    : { kind: "undo-failed", detail: created.error.detail };
 };
 
 const undoWrite = (request: {
@@ -211,7 +211,7 @@ const attemptUndo = (request: {
   try {
     return undoWrite(request);
   } catch (thrown: unknown) {
-    return { kind: "unconverted", text: failureDetailOf({ thrown }) };
+    return { kind: "undo-failed", detail: failureDetailOf({ thrown }) };
   }
 };
 

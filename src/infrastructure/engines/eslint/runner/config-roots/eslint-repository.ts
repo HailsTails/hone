@@ -1,5 +1,8 @@
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
+import type {
+  FileTextPort,
+  ProjectedFileTextPort,
+} from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
@@ -7,7 +10,10 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
-import { type ChecksRepository, checksRepositoryOver } from "../checks-runner/checks-repository.ts";
+import {
+  type ChecksRepository,
+  createChecksRepository,
+} from "../checks-runner/checks-repository.ts";
 import { selectionLookupSchema } from "../native-exceptions/eslint-file-schemas.ts";
 import {
   type ConfigLookup,
@@ -19,7 +25,7 @@ import {
 
 type SettingsLookupRequest = {
   readonly settingsFile: string;
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
@@ -55,12 +61,12 @@ export type EslintRepository = ChecksRepository & {
 
 export const createEslintRepository = (request: {
   readonly settingsFile: string;
-  readonly fileText: FileTextPort;
+  readonly fileText: ProjectedFileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
 }): EslintRepository => ({
-  ...checksRepositoryOver(request),
+  ...createChecksRepository(request),
   configLookup: ({ trackedPaths }) => createSettingsConfigLookup({ ...request, trackedPaths }),
   teamConfigLookup: ({ trackedPaths }) =>
     createSettingsTeamConfigLookup({ ...request, trackedPaths }),

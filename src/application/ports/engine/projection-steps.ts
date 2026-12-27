@@ -7,7 +7,7 @@ import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import type { SettingsFileName } from "../../../domain/settings/settings-file.ts";
 import type { FileRemovalPort } from "../file-system/file-removal-port.ts";
-import type { FileTextPort } from "../file-system/file-text-port.ts";
+import type { ProjectedFileTextPort } from "../file-system/file-text-port.ts";
 import type { ModuleExtension } from "../host/module-extension.ts";
 import type { ModuleLoaderPort } from "../host/module-loader-port.ts";
 import type { PathPort } from "../host/path-port.ts";
@@ -66,7 +66,7 @@ export type ProjectionSteps = {
 };
 
 export type ProjectionStepsPlatform = {
-  readonly fileText: FileTextPort;
+  readonly fileText: ProjectedFileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly moduleExtension: ModuleExtension;

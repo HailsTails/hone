@@ -37,6 +37,8 @@ describe("pieceFaultSchema", () => {
     { kind: "root-not-absolute" },
     { kind: "on-another-root" },
     { kind: "namespace-reserved", namespace: "hone" },
+    { kind: "namespace-held-by-hone", namespace: "hone-x", ruleSet: "acme", prefix: "acme-" },
+    { kind: "namespace-not-owned", namespace: "loops", ruleSet: "acme", prefix: "acme-" },
     { kind: "rule-selected-twice", namespace: "acme", rule: "no-loops" },
     { kind: "piece-rule-missing", rule: "no-loops" },
     { kind: "rule-missing", reuses: "eslint", rule: "no-loops" },

@@ -14,6 +14,7 @@ import { createRepoPath, isRepoPath } from "../../../domain/repository/repo-path
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
@@ -269,7 +270,18 @@ describe("mapProjectionStepsToVersionOnePort", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              { kind: "field-refused", path: ["pluginNamespace"], refusal: { kind: "missing" } },
+              {
+                kind: "field-refused",
+                path: ["rule"],
+                refusal: { kind: "wrong-type", type: "string" },
+              },
+              { kind: "field-refused", path: ["pluginModule"], refusal: { kind: "missing" } },
+            ],
+          },
         },
       ],
     });
@@ -280,6 +292,8 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
@@ -309,7 +323,12 @@ describe("mapProjectionStepsToVersionOnePort", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "namespace-not-owned",
+            namespace: "other",
+            ruleSet: ruleSet.value,
+            prefix: "acme-",
+          },
         },
       ],
     });
@@ -320,6 +339,8 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
@@ -349,7 +370,12 @@ describe("mapProjectionStepsToVersionOnePort", () => {
         {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "namespace-not-owned",
+            namespace: "other",
+            ruleSet: ruleSet.value,
+            prefix: "acme-",
+          },
         },
       ],
     });

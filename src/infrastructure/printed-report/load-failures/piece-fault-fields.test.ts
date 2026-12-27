@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 import { PIECE_FAULT_FIELDS } from "./piece-fault-fields.ts";
@@ -83,4 +84,22 @@ describe("PIECE_FAULT_FIELDS", () => {
 
     expect(text).toMatch(carried);
   });
+
+  it.each(["namespace-held-by-hone", "namespace-not-owned"] as const)(
+    "gives %s with the namespace, the rule set and what it may use instead",
+    (kind) => {
+      const ruleSet = createRuleSetName("acme");
+      assert(ruleSet.outcome === "ok");
+      const failure: PieceFault = {
+        kind,
+        namespace: "loops",
+        ruleSet: ruleSet.value,
+        prefix: "acme-",
+      };
+
+      const text = mapFailureToText({ table: PIECE_FAULT_FIELDS, wording: { failure } });
+
+      expect(text).toMatch(/\bloops\b.*\bacme\b.*\bacme or acme-<name>$/u);
+    },
+  );
 });

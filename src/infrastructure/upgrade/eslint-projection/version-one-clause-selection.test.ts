@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import { selectClause } from "./version-one-clause-selection.ts";
@@ -169,8 +170,16 @@ describe("selectClause", () => {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
         detail: {
-          kind: "unconverted",
-          text: "✖ Invalid input: expected string, received undefined\n  → at pluginNamespace\n✖ Invalid input: expected string, received number\n  → at rule\n✖ Invalid input: expected string, received undefined\n  → at pluginModule",
+          kind: "settings-refused",
+          fields: [
+            { kind: "field-refused", path: ["pluginNamespace"], refusal: { kind: "missing" } },
+            {
+              kind: "field-refused",
+              path: ["rule"],
+              refusal: { kind: "wrong-type", type: "string" },
+            },
+            { kind: "field-refused", path: ["pluginModule"], refusal: { kind: "missing" } },
+          ],
         },
       },
     });
@@ -179,6 +188,8 @@ describe("selectClause", () => {
   it("is piece-invalid for a namespace the clause's rule set does not own", () => {
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause = createClassClause({
@@ -195,8 +206,10 @@ describe("selectClause", () => {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
         detail: {
-          kind: "unconverted",
-          text: "the plugin namespace other is not owned by the rule set acme; use acme or acme-<name>",
+          kind: "namespace-not-owned",
+          namespace: "other",
+          ruleSet: ruleSet.value,
+          prefix: "acme-",
         },
       },
     });
@@ -205,6 +218,8 @@ describe("selectClause", () => {
   it("refuses a namespace Hone owns before one the rule set does not own, for the reserved namespace too", () => {
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause = createClassClause({
@@ -221,34 +236,26 @@ describe("selectClause", () => {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
         detail: {
-          kind: "unconverted",
-          text: "the plugin namespace hone-core belongs to Hone; the rule set acme must use acme or acme-<name>",
+          kind: "namespace-held-by-hone",
+          namespace: "hone-core",
+          ruleSet: ruleSet.value,
+          prefix: "acme-",
         },
       },
     });
   });
 
   it.each([
-    {
-      pluginNamespace: "hone",
-      detail:
-        "the plugin namespace hone belongs to Hone; the rule set acme must use acme or acme-<name>",
-    },
-    {
-      pluginNamespace: "hone-x",
-      detail:
-        "the plugin namespace hone-x belongs to Hone; the rule set acme must use acme or acme-<name>",
-    },
-    {
-      pluginNamespace: "hone-acme",
-      detail:
-        "the plugin namespace hone-acme belongs to Hone; the rule set acme must use acme or acme-<name>",
-    },
+    { pluginNamespace: "hone" },
+    { pluginNamespace: "hone-x" },
+    { pluginNamespace: "hone-acme" },
   ])(
     "refuses the namespace $pluginNamespace for a team piece as belonging to the tool",
-    ({ pluginNamespace, detail }) => {
+    ({ pluginNamespace }) => {
       const address = createClauseAddress("acme/CD-14#class-syntax");
       assert(address.outcome === "ok");
+      const ruleSet = createRuleSetName("acme");
+      assert(ruleSet.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const clause = createClassClause({
@@ -264,37 +271,29 @@ describe("selectClause", () => {
         error: {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: detail },
+          detail: {
+            kind: "namespace-held-by-hone",
+            namespace: pluginNamespace,
+            ruleSet: ruleSet.value,
+            prefix: "acme-",
+          },
         },
       });
     },
   );
 
   it.each([
-    {
-      pluginNamespace: "loops",
-      detail:
-        "the plugin namespace loops is not owned by the rule set acme; use acme or acme-<name>",
-    },
-    {
-      pluginNamespace: "acmeish",
-      detail:
-        "the plugin namespace acmeish is not owned by the rule set acme; use acme or acme-<name>",
-    },
-    {
-      pluginNamespace: "acm",
-      detail: "the plugin namespace acm is not owned by the rule set acme; use acme or acme-<name>",
-    },
-    {
-      pluginNamespace: "honeycomb",
-      detail:
-        "the plugin namespace honeycomb is not owned by the rule set acme; use acme or acme-<name>",
-    },
+    { pluginNamespace: "loops" },
+    { pluginNamespace: "acmeish" },
+    { pluginNamespace: "acm" },
+    { pluginNamespace: "honeycomb" },
   ])(
     "refuses the namespace $pluginNamespace for a team piece as not owned by its rule set",
-    ({ pluginNamespace, detail }) => {
+    ({ pluginNamespace }) => {
       const address = createClauseAddress("acme/CD-14#class-syntax");
       assert(address.outcome === "ok");
+      const ruleSet = createRuleSetName("acme");
+      assert(ruleSet.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const clause = createClassClause({
@@ -310,7 +309,12 @@ describe("selectClause", () => {
         error: {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: { kind: "unconverted", text: detail },
+          detail: {
+            kind: "namespace-not-owned",
+            namespace: pluginNamespace,
+            ruleSet: ruleSet.value,
+            prefix: "acme-",
+          },
         },
       });
     },

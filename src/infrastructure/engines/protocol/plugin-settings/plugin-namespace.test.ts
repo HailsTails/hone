@@ -33,49 +33,30 @@ it.each(["acme", "acme-extras"])(
 );
 
 it.each([
-  {
-    pluginNamespace: "hone",
-    refusal:
-      "the plugin namespace hone belongs to Hone; the rule set acme must use acme or acme-<name>",
-  },
-  {
-    pluginNamespace: "hone-core",
-    refusal:
-      "the plugin namespace hone-core belongs to Hone; the rule set acme must use acme or acme-<name>",
-  },
-  {
-    pluginNamespace: "hone-x",
-    refusal:
-      "the plugin namespace hone-x belongs to Hone; the rule set acme must use acme or acme-<name>",
-  },
-  {
-    pluginNamespace: "hon",
-    refusal: "the plugin namespace hon is not owned by the rule set acme; use acme or acme-<name>",
-  },
-  {
-    pluginNamespace: "honest",
-    refusal:
-      "the plugin namespace honest is not owned by the rule set acme; use acme or acme-<name>",
-  },
-  {
-    pluginNamespace: "other",
-    refusal:
-      "the plugin namespace other is not owned by the rule set acme; use acme or acme-<name>",
-  },
-  {
-    pluginNamespace: "acmeco",
-    refusal:
-      "the plugin namespace acmeco is not owned by the rule set acme; use acme or acme-<name>",
-  },
-])("refuses the acme rule set the namespace $pluginNamespace", ({ pluginNamespace, refusal }) => {
-  const acme = createRuleSetName("acme");
-  assert(acme.outcome === "ok");
-  const ruleSet = { name: acme.value };
+  { pluginNamespace: "hone", kind: "namespace-held-by-hone" },
+  { pluginNamespace: "hone-core", kind: "namespace-held-by-hone" },
+  { pluginNamespace: "hone-x", kind: "namespace-held-by-hone" },
+  { pluginNamespace: "hon", kind: "namespace-not-owned" },
+  { pluginNamespace: "honest", kind: "namespace-not-owned" },
+  { pluginNamespace: "other", kind: "namespace-not-owned" },
+  { pluginNamespace: "acmeco", kind: "namespace-not-owned" },
+])(
+  "refuses the acme rule set the namespace $pluginNamespace as $kind, with what it may use",
+  ({ pluginNamespace, kind }) => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
 
-  const refused = createNamespaceOwnershipRefusal({ ruleSet, pluginNamespace });
+    const refusal = createNamespaceOwnershipRefusal({ ruleSet, pluginNamespace });
 
-  expect(refused).toBe(refusal);
-});
+    expect(refusal).toEqual({
+      kind,
+      namespace: pluginNamespace,
+      ruleSet: acme.value,
+      prefix: "acme-",
+    });
+  },
+);
 
 it.each(["hone", "hone-core"])(
   "refuses a team's piece the namespace %s, which Hone registers",

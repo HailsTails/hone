@@ -52,7 +52,7 @@ const mapManifestToInstall = (request: {
 };
 
 export const readCoreInstall = (request: {
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "read">;
   readonly path: PathPort;
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;

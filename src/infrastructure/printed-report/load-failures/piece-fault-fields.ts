@@ -1,3 +1,4 @@
+import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { mapSettingDeclarationRefusedToFields } from "./check-setting-refusal-fields.ts";
@@ -28,6 +29,12 @@ export const PIECE_FAULT_FIELDS: FailureFieldsTable<PieceFault, unknown> = {
   "root-not-absolute": () => [TEXT_FORM_REFUSALS["absolute-path"]],
   "on-another-root": () => [
     "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
+  ],
+  "namespace-held-by-hone": ({ failure }) => [
+    `the plugin namespace ${failure.namespace} belongs to ${TOOL_IDENTITY.name}; the rule set ${failure.ruleSet} must use ${failure.ruleSet} or ${failure.prefix}<name>`,
+  ],
+  "namespace-not-owned": ({ failure }) => [
+    `the plugin namespace ${failure.namespace} is not owned by the rule set ${failure.ruleSet}; use ${failure.ruleSet} or ${failure.prefix}<name>`,
   ],
   "namespace-reserved": ({ failure }) => [
     `the plugin namespace ${failure.namespace} is reserved for Hone's own rules`,

@@ -248,9 +248,9 @@ describe("undoWrites", () => {
       {
         written: "file-replaced",
         path: file,
-        detail: { kind: "unconverted", text: "the write threw" },
+        detail: { kind: "undo-failed", detail: "the write threw" },
       },
-      { written: "file-created", path: file, detail: { kind: "unconverted", text: "EBUSY" } },
+      { written: "file-created", path: file, detail: { kind: "undo-failed", detail: "EBUSY" } },
     ]);
     expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
       [[{ path: file, text: "old" }]],
@@ -290,11 +290,11 @@ describe("undoWrites", () => {
     });
 
     expect(undone).toEqual([
-      { written: "file-replaced", path: file, detail: { kind: "unconverted", text: "EROFS" } },
+      { written: "file-replaced", path: file, detail: { kind: "undo-failed", detail: "EROFS" } },
       {
         written: "directory-created",
         path: folder,
-        detail: { kind: "unconverted", text: "ENOTEMPTY" },
+        detail: { kind: "undo-failed", detail: "ENOTEMPTY" },
       },
     ]);
   });
@@ -331,7 +331,7 @@ describe("undoWrites of a removed file", () => {
         detail: "EACCES",
       }),
       unrestored: [
-        { written: "file-removed", path: FILE, detail: { kind: "unconverted", text: "EACCES" } },
+        { written: "file-removed", path: FILE, detail: { kind: "undo-failed", detail: "EACCES" } },
       ],
     },
     {

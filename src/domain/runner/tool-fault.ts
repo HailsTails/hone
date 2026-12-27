@@ -97,6 +97,7 @@ export type ToolFault =
       readonly namespace: string;
       readonly fault: PieceFault;
     }
+  | { readonly kind: "version-one-plugin-missing"; readonly namespace: string }
   | { readonly kind: "rule-enabled-twice"; readonly namespace: string; readonly rule: string }
   | { readonly kind: "rule-without-check"; readonly ruleId: string }
   | { readonly kind: "check-not-on-eslint"; readonly address: string }

@@ -35,6 +35,7 @@ describe("toolFaultSchema", () => {
       detail: { kind: "parser-text", parser: "json", text: "Unexpected token n" },
     },
     { kind: "install-manifest-unnamed", manifest: "/install/package.json" },
+    { kind: "version-one-plugin-missing", namespace: "hone-cd2" },
     { kind: "rule-enabled-twice", namespace: "acme", rule: "no-loops" },
     { kind: "rule-without-check", ruleId: "acme/no-any" },
     { kind: "check-not-on-eslint", address: "loops#counted" },
