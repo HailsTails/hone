@@ -13,6 +13,7 @@ import type { UnrecordableBecause } from "../../../domain/records/debt/unrecorda
 import type { Debt } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { ownedNameText, type OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../../command-line/nested-configuration-issue.ts";
@@ -183,11 +184,12 @@ const mapRepointingToLines = (request: {
 };
 
 export const mapAuthoriseOutcomeToLines = (request: {
-  readonly address: string;
+  readonly answers: OwnedName;
   readonly file: RepoPath;
   readonly outcome: AuthoriseOutcome;
 }): readonly string[] => {
-  const { address, file, outcome } = request;
+  const { file, outcome } = request;
+  const address = ownedNameText(request.answers);
   switch (outcome.intent) {
     case "add":
       return authorisingLines({ address, file, authorising: outcome.authorising });

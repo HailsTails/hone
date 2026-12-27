@@ -22,6 +22,10 @@ import type { ArgumentProblem } from "../../../domain/report/argument-problem.ts
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ASSESSING_RUNS, FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
+import {
+  VERSION_TWO_REPORT_OUTPUTS,
+  type VersionTwoReportOutput,
+} from "../../../domain/settings/report-output.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { createArgumentsInvalid } from "./argument-problem.ts";
 import {
@@ -324,6 +328,11 @@ export const parseCheckArguments = <Output extends string>(request: {
     ? values
     : mapWordsToCheckArguments({ values: values.value, reportOutputs: request.reportOutputs });
 };
+
+export const parseVersionTwoCheckArguments = (request: {
+  readonly arguments: readonly string[];
+}): Result<ParsedCheckArguments<VersionTwoReportOutput>, CommandLineFailure> =>
+  parseCheckArguments({ arguments: request.arguments, reportOutputs: VERSION_TWO_REPORT_OUTPUTS });
 
 const mapWordsToPruneDebtArguments = (request: {
   readonly values: OptionValues;
