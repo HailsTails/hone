@@ -280,6 +280,23 @@ describe("mapLoadFailureToDetail", () => {
     expect(failureDetail).toBe("file-malformed /repo/rules/ACME-2/discipline.json first\\nsecond");
   });
 
+  it("names each failure of an engine-failed on its own line", () => {
+    const failureDetail = mapLoadFailureToDetail({
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "first" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "second" } },
+        ],
+      },
+    });
+
+    expect(failureDetail).toBe(
+      "runner-failed eslint tool-failed first\nrunner-failed eslint tool-failed second",
+    );
+  });
+
   it("names the symptom no catalogue holds after its kind", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
