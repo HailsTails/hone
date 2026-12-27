@@ -3,10 +3,54 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { RuleContent } from "../../language-layer/rule-content.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import { createDebtReach, createDeviationRecipe, createFiledSymptom } from "./recorded-names.ts";
+import {
+  createDebtReach,
+  createDeviationRecipe,
+  createFiledSymptom,
+  mapRecordedToReach,
+} from "./recorded-names.ts";
 
 describe("createFiledSymptom", () => {
-  it("files a record under a symptom the catalogue holds, with how the symptom authorises", () => {
+  it("files a record under a team's symptom the catalogue holds, with the specifics its correct use binds", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const symptom = vi.fn<RuleContent<"correctUses">["symptom"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        correctUses: [
+          {
+            situation: "a generated client",
+            kind: {
+              name: "authorised-location",
+              title: "Authorised location",
+              phrase: "an authorised location",
+              todaysFormat: "authorised-location",
+            },
+            binds: ["outside-party"],
+          },
+        ],
+      },
+    });
+
+    const filed = createFiledSymptom({
+      content: { symptom },
+      ruleSet: { name: acme.value },
+      name: "claimed-type",
+    });
+
+    expect({ filed, asked: symptom.mock.calls }).toEqual({
+      filed: {
+        outcome: "ok",
+        value: {
+          symptom: { ruleSet: { name: acme.value }, name: "claimed-type" },
+          authorisation: { authorised: "binds", specifics: ["outside-party"] },
+        },
+      },
+      asked: [[{ ruleSet: { name: acme.value }, name: "claimed-type" }]],
+    });
+  });
+
+  it("files a record under a symptom with no correct use", () => {
     const symptom = vi
       .fn<RuleContent<"correctUses">["symptom"]>()
       .mockReturnValue({ outcome: "ok", value: { correctUses: [] } });
@@ -17,27 +61,29 @@ describe("createFiledSymptom", () => {
       name: "claimed-type",
     });
 
-    expect({ filed, asked: symptom.mock.calls }).toEqual({
-      filed: {
-        outcome: "ok",
-        value: {
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-          authorisation: { authorised: "no-correct-use" },
-        },
+    expect(filed).toEqual({
+      outcome: "ok",
+      value: {
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        authorisation: { authorised: "no-correct-use" },
       },
-      asked: [[{ ruleSet: TOOL_RULE_SET, name: "claimed-type" }]],
     });
   });
 
-  it("refuses a record whose symptom the catalogue does not hold", () => {
+  it("refuses a record whose team symptom the catalogue does not hold, by the name it records", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const symptom = vi.fn<RuleContent<"correctUses">["symptom"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "symptom-unheld", symptom: { ruleSet: TOOL_RULE_SET, name: "unheard-of" } },
+      error: {
+        kind: "symptom-unheld",
+        symptom: { ruleSet: { name: acme.value }, name: "unheard-of" },
+      },
     });
 
     const filed = createFiledSymptom({
       content: { symptom },
-      ruleSet: TOOL_RULE_SET,
+      ruleSet: { name: acme.value },
       name: "unheard-of",
     });
 
@@ -45,6 +91,66 @@ describe("createFiledSymptom", () => {
       outcome: "failed",
       error: [{ kind: "unknown-symptom", symptom: "unheard-of" }],
     });
+  });
+});
+
+describe("mapRecordedToReach", () => {
+  it("reaches the whole symptom without asking for a check", () => {
+    const check = vi.fn<RuleContent["check"]>();
+
+    const reach = mapRecordedToReach({
+      content: { check },
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      recorded: { reaches: "whole-symptom", symptom: "claimed-type" },
+    });
+
+    expect({ reach, asked: check.mock.calls }).toEqual({
+      reach: { reaches: "whole-symptom" },
+      asked: [],
+    });
+  });
+
+  it("reaches one check its symptom holds", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const symptom = { ruleSet: { name: acme.value }, name: "claimed-type" };
+    const check = vi.fn<RuleContent["check"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        name: "cast-expressions",
+        symptom,
+        page: "claimed-type/cast-expressions.md",
+        forms: [],
+        findingSpecifics: [],
+      },
+    });
+
+    const reach = mapRecordedToReach({
+      content: { check },
+      symptom,
+      recorded: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
+    });
+
+    expect({ reach, asked: check.mock.calls }).toEqual({
+      reach: { reaches: "one-check", check: { name: "cast-expressions", symptom } },
+      asked: [[{ name: "cast-expressions", symptom }]],
+    });
+  });
+
+  it("gives an unknown check for a check its symptom does not hold", () => {
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
+    const check = vi.fn<RuleContent["check"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "check-unheld", check: { name: "angle-brackets", symptom } },
+    });
+
+    const reach = mapRecordedToReach({
+      content: { check },
+      symptom,
+      recorded: { reaches: "one-check", symptom: "claimed-type", check: "angle-brackets" },
+    });
+
+    expect(reach).toEqual({ reaches: "unknown-check", check: "angle-brackets" });
   });
 });
 
@@ -125,7 +231,10 @@ describe("createDeviationRecipe", () => {
       recipeReason,
     });
 
-    expect(deviation).toEqual(recipe);
+    expect({ deviation, asked: found.mock.calls }).toEqual({
+      deviation: recipe,
+      asked: [[{ ruleSet: TOOL_RULE_SET, name: "stub-with-vi-fn" }]],
+    });
   });
 
   it("refuses a deviation from a recipe the catalogue does not hold, by its full name", () => {
@@ -143,9 +252,9 @@ describe("createDeviationRecipe", () => {
       recipeReason: "A stub states its answer.",
     });
 
-    expect(deviation).toEqual({
-      outcome: "failed",
-      error: [{ kind: "unknown-recipe", recipe: "acme/stub" }],
+    expect({ deviation, asked: recipe.mock.calls }).toEqual({
+      deviation: { outcome: "failed", error: [{ kind: "unknown-recipe", recipe: "acme/stub" }] },
+      asked: [[{ ruleSet: { name: acme.value }, name: "stub" }]],
     });
   });
 });

@@ -134,7 +134,7 @@ const createJudgedEntry = (request: {
     : { placed: "record", record: { place, record: record.value } };
 };
 
-const duplicateJudged = (request: {
+const createUniqueJudged = (request: {
   readonly judged: Judged;
   readonly earlier: readonly Judged[];
 }): Judged => {
@@ -187,7 +187,7 @@ const earlierAtPlace = (request: {
 const withoutDuplicates = (request: { readonly judged: readonly Judged[] }): readonly Judged[] => {
   const byPlace = recordsByIdentityPlace(request);
   return request.judged.map((judged, position) =>
-    duplicateJudged({ judged, earlier: earlierAtPlace({ byPlace, judged, position }) }),
+    createUniqueJudged({ judged, earlier: earlierAtPlace({ byPlace, judged, position }) }),
   );
 };
 

@@ -57,9 +57,13 @@ describe("createUnbannedDependency", () => {
       dependency: "Lodash",
       unbanned: { outcome: "failed", error: { kind: "named-ban", dependency: "Lodash" } },
     },
+    {
+      dependency: "moment",
+      unbanned: { outcome: "failed", error: { kind: "named-ban", dependency: "moment" } },
+    },
     { dependency: "zod", unbanned: { outcome: "ok", value: "zod" } },
   ])("holds a record for $dependency to the named bans", ({ dependency, unbanned }) => {
-    const namedBans = [{ outsideDependency: "lodash" }];
+    const namedBans = [{ outsideDependency: "lodash" }, { outsideDependency: "moment" }];
 
     const standing = createUnbannedDependency({ namedBans, dependency });
 

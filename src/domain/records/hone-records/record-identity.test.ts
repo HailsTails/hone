@@ -376,11 +376,15 @@ describe("createUniqueRecord", () => {
         holding: { held: "stated" },
       },
     };
-    const orderAgain: PlacedRecord = { ...orderDebt, place: { file: debtFile.value, index: 2 } };
+    const orderSecond: PlacedRecord = { ...orderDebt, place: { file: debtFile.value, index: 2 } };
+    const orderAgain: PlacedRecord = { ...orderDebt, place: { file: debtFile.value, index: 3 } };
 
     const judged = {
       unique: createUniqueRecord({ placed: invoiceDebt, earlier: [orderDebt] }),
-      again: createUniqueRecord({ placed: orderAgain, earlier: [orderDebt, invoiceDebt] }),
+      again: createUniqueRecord({
+        placed: orderAgain,
+        earlier: [invoiceDebt, orderDebt, orderSecond],
+      }),
     };
 
     expect(judged).toEqual({
