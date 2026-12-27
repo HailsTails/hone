@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
 import {
@@ -48,13 +46,6 @@ export type ReleaseStateRefusal =
 const COMMAND = "release-state";
 
 const USAGE = `usage: ${COMMAND} <commit> <${MANIFEST_FILE}> <previous ${MANIFEST_FILE}> <git ls-remote tags>\n`;
-
-const releaseStateArgumentsSchema = z.tuple([
-  z.string().min(1),
-  z.string(),
-  z.string(),
-  z.string(),
-]);
 
 const REMOTE_TAG_LINE = /^(?<commit>[0-9a-f]+)\trefs\/tags\/(?<name>.+)$/;
 
@@ -177,13 +168,20 @@ const explanationOf = (request: { readonly state: ReleaseState }): string => {
 };
 
 export const runReleaseState = (request: { readonly process: ProcessPort }): void => {
-  const parsed = releaseStateArgumentsSchema.safeParse(request.process.arguments);
-  if (!parsed.success) {
+  const [commit, manifest, previousManifest, remoteTags, ...unexpectedArguments] =
+    request.process.arguments;
+  if (
+    commit === undefined ||
+    commit === "" ||
+    manifest === undefined ||
+    previousManifest === undefined ||
+    remoteTags === undefined ||
+    unexpectedArguments.length > 0
+  ) {
     request.process.writeError({ text: USAGE });
     request.process.exitWith({ code: 2 });
     return;
   }
-  const [commit, manifest, previousManifest, remoteTags] = parsed.data;
   const state = createReleaseState({ commit, manifest, previousManifest, remoteTags });
   if (state.outcome === "failed") {
     request.process.writeError({

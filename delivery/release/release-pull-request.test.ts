@@ -1066,7 +1066,7 @@ describe("runReleasePullRequest refusing", () => {
     });
   });
 
-  it.each([[["beta"]], [["stable", "stable"]]])(
+  it.each([[["beta"]], [["stable", "stable"]], [["", "stable"]]])(
     "exits 2 with its usage for the arguments %j",
     (releaseArguments) => {
       const run = runWith({

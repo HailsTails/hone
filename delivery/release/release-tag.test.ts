@@ -5,8 +5,6 @@ import { createConfirmedTag, runReleaseTag } from "./release-tag.ts";
 
 const COMMIT = "d32d2530312c64d2938aeab5753737e89f972e48";
 
-const USAGE = "usage: release-tag <tag> <commit> <git ls-remote tags>\n";
-
 const runWith = (request: { readonly arguments: readonly string[] }) => {
   const processPort: ProcessPort = {
     arguments: request.arguments,
@@ -119,24 +117,17 @@ describe("runReleaseTag confirming the release's tag", () => {
 });
 
 describe("runReleaseTag refusing its input", () => {
-  it("exits 2 with its usage when the commit is empty", () => {
-    const output = runWith({
-      arguments: ["v0.1.0-pre.7", "", `${COMMIT}\trefs/tags/v0.1.0-pre.7`],
-    });
+  it.each([
+    { refusal: "the tag is empty", tagArguments: ["", COMMIT, ""] },
+    { refusal: "the commit is empty", tagArguments: ["v0.1.0-pre.7", "", ""] },
+    { refusal: "an argument is missing", tagArguments: ["v0.1.0-pre.7", COMMIT] },
+    { refusal: "an argument is left over", tagArguments: ["v0.1.0-pre.7", COMMIT, "", "more"] },
+  ])("exits 2 with its usage when $refusal", ({ tagArguments }) => {
+    const output = runWith({ arguments: tagArguments });
 
     expect(output).toEqual({
       writes: [],
-      errors: [[{ text: USAGE }]],
-      exits: [[{ code: 2 }]],
-    });
-  });
-
-  it("exits 2 with its usage when an argument is missing", () => {
-    const output = runWith({ arguments: ["v0.1.0-pre.7", COMMIT] });
-
-    expect(output).toEqual({
-      writes: [],
-      errors: [[{ text: USAGE }]],
+      errors: [[{ text: "usage: release-tag <tag> <commit> <git ls-remote tags>\n" }]],
       exits: [[{ code: 2 }]],
     });
   });

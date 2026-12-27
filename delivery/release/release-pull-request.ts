@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { CommitRecord, GitHistoryPort } from "../../src/application/ports/git-port.ts";
 import type { PathPort, UnresolvablePath } from "../../src/application/ports/host/path-port.ts";
@@ -114,8 +112,6 @@ type WriteFailure = {
 const COMMAND = "release-pull-request";
 
 const USAGE = `usage: ${COMMAND} [pre-release|stable]\n`;
-
-const channelArgumentsSchema = z.union([z.tuple([]), z.tuple([z.enum(RELEASE_CHANNELS)])]);
 
 const FOLDERS_BETWEEN_REPOSITORY_ROOT_AND_SCRIPT = 2;
 
@@ -467,13 +463,16 @@ const unclassifiedWarningsOf = (request: {
   );
 
 export const runReleasePullRequest = (request: ReleasePullRequestPorts): void => {
-  const channelArguments = channelArgumentsSchema.safeParse(request.process.arguments);
-  if (!channelArguments.success) {
+  const [channelArgument, ...unexpectedArguments] = request.process.arguments;
+  const requestedChannel = RELEASE_CHANNELS.find((channel) => channel === channelArgument);
+  if (
+    unexpectedArguments.length > 0 ||
+    (channelArgument !== undefined && requestedChannel === undefined)
+  ) {
     request.process.writeError({ text: USAGE });
     request.process.exitWith({ code: 2 });
     return;
   }
-  const [requestedChannel] = channelArguments.data;
   const prepared = writeReleaseFiles({ ...request, requestedChannel });
   if (prepared.outcome === "failed") {
     request.process.writeError({

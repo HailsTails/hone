@@ -43,21 +43,6 @@
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "delivery/release/release-pull-request.ts",
-      "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "delivery/release/release-state.ts",
-      "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "delivery/release/release-tag.ts",
-      "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
       "file": "delivery/release/release-text.ts",
       "findings": 1
     },
