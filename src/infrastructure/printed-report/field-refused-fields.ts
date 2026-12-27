@@ -1,5 +1,10 @@
 import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
-import type { FieldRefusal, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
+import type {
+  FieldPath,
+  FieldRefusal,
+  FieldRefused,
+  TextForm,
+} from "../../domain/report/field-refused.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
 import { JSON_KIND_NAMES } from "../../domain/settings/json-values/json-kind.ts";
 import { LISTED_ADDRESS_FORM } from "../../domain/settings/listed-address.ts";
@@ -7,13 +12,8 @@ import {
   type FailureFieldsTable,
   mapFailureToFields,
 } from "./load-failures/failure-fields-table.ts";
-import {
-  CLAUSE_UNDECLARED_FIELDS,
-  VERSION_ONE_TEXT_FORM_REFUSALS,
-} from "./upgrade/version-one-field-refusal-fields.ts";
 
 export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
-  ...VERSION_ONE_TEXT_FORM_REFUSALS,
   "catalogue-name": "is not a lower-case hyphenated name",
   "check-address": `is not a check address of the form ${CHECK_ADDRESS_FORM}`,
   "repo-path": "is not a repo-relative path",
@@ -40,8 +40,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "oxlint-rule-id": "is not a plugin name and a rule name joined by /, such as eslint/max-params",
 };
 
-const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
-  ...CLAUSE_UNDECLARED_FIELDS,
+export const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
   missing: () => ["is missing"],
   "wrong-type": ({ failure }) => ["must be of type", failure.type],
   "text-too-short": ({ failure }) => [`needs ${failure.minimum} or more characters`],
@@ -70,12 +69,12 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
   "left-out-when-types-read": () => [
     'must be left out of a piece whose settings say "types": "read"',
   ],
-  "value-repeated": ({ failure }) => [`repeats entry ${failure.first}`],
-  "differs-from-folder": ({ failure }) => ["differs from its folder name", failure.folder],
-  "case-edition-undeclared": ({ failure }) => [
-    `lacks edition ${failure.edition}, which case ${failure.sourceCase} runs under`,
-  ],
 };
+
+export const mapFieldPathToText = (request: {
+  readonly path: FieldPath;
+  readonly whole: string;
+}): string => (request.path.length === 0 ? request.whole : request.path.join("."));
 
 export const mapFieldRefusedToFields = (request: {
   readonly field: FieldRefused;
@@ -83,7 +82,7 @@ export const mapFieldRefusedToFields = (request: {
 }): readonly string[] => {
   const { path, refusal } = request.field;
   return [
-    path.length === 0 ? request.whole : path.join("."),
+    mapFieldPathToText({ path, whole: request.whole }),
     ...mapFailureToFields({ table: FIELD_REFUSAL_FIELDS, wording: { failure: refusal } }),
   ];
 };

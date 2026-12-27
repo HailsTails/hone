@@ -5,9 +5,18 @@ import type {
 } from "../../../domain/rule-set/upgrade/version-one-rule-set-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "../load-failures/failure-fields-table.ts";
+import { mapTextsToLines, WHOLE_FILE } from "../load-failures/refused-fields-text.ts";
 import { mapSourceCaseFaultsToLines } from "../load-failures/source-case-fault-fields.ts";
+import { mapVersionOneFieldRefusedToFields } from "./version-one-field-refusal-fields.ts";
 
 export const VERSION_ONE_RULE_SET_FAULT_FIELDS: FailureFieldsTable<VersionOneRuleSetFault> = {
+  "version-one-fields-refused": ({ failure }) => [
+    mapTextsToLines({
+      texts: failure.fields.map((field) =>
+        mapVersionOneFieldRefusedToFields({ field, whole: WHOLE_FILE }).join(" "),
+      ),
+    }),
+  ],
   "clause-cases-refused": ({ failure }) => [mapSourceCaseFaultsToLines(failure)],
   "clause-without-piece": ({ failure }) => [
     "no piece runs",

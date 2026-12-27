@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readDocumentFields } from "../../content-files/document-fields.ts";
+import { readVersionOneDocumentFields } from "./version-one-document-fields.ts";
 import { clauseIdSchema, disciplineIdSchema } from "./version-one-identifier-schemas.ts";
 
 describe("disciplineIdSchema", () => {
@@ -28,7 +28,7 @@ describe("disciplineIdSchema", () => {
   });
 
   it("names the form that text of another shape breaks", () => {
-    const read = readDocumentFields({ schema: disciplineIdSchema, document: "cd-14" });
+    const read = readVersionOneDocumentFields({ schema: disciplineIdSchema, document: "cd-14" });
 
     expect(read).toEqual({
       outcome: "failed",
@@ -60,7 +60,7 @@ describe("clauseIdSchema", () => {
   );
 
   it("names the form that text of another shape breaks", () => {
-    const read = readDocumentFields({ schema: clauseIdSchema, document: "No-class" });
+    const read = readVersionOneDocumentFields({ schema: clauseIdSchema, document: "No-class" });
 
     expect(read).toEqual({
       outcome: "failed",

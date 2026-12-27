@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../repository/repo-path.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
   createRunLoadFailure,
   type RunLoadFailure,
@@ -50,28 +51,6 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
       failure: { context: "rule-sets", failure: { kind: "unknown-rule-set", name: "acme" } },
     },
     {
-      name: "rule-set-invalid",
-      source: {
-        kind: "rule-set-invalid",
-        path: "/repo/acme/names.json",
-        fault: {
-          kind: "fields-refused",
-          fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
-        },
-      },
-      failure: {
-        context: "rule-sets",
-        failure: {
-          kind: "rule-set-invalid",
-          path: "/repo/acme/names.json",
-          fault: {
-            kind: "fields-refused",
-            fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
-          },
-        },
-      },
-    },
-    {
       name: "rule-set-not-upgraded",
       source: { kind: "rule-set-not-upgraded", path: "/repo/acme" },
       failure: {
@@ -95,6 +74,20 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);
+  });
+
+  it("tags rule-set-invalid as the rule sets', with its fault", () => {
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
+    const failure = {
+      kind: "rule-set-invalid",
+      path: "/repo/acme",
+      fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+    } as const;
+
+    const tagged = createRunLoadFailure({ source: failure });
+
+    expect(tagged).toEqual({ context: "rule-sets", failure });
   });
 });
 

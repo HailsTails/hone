@@ -4,16 +4,6 @@ import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 
 describe("ruleSetFaultSchema", () => {
   it.each([
-    {
-      kind: "fields-refused",
-      fields: [
-        {
-          kind: "field-refused",
-          path: ["checks", 0, "editions", 1],
-          refusal: { kind: "entry-out-of-order", previous: "2" },
-        },
-      ],
-    },
     { kind: "folder-unresolvable", ruleSet: "acme" },
     {
       kind: "clause-without-forms",

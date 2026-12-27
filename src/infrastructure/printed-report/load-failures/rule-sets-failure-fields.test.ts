@@ -1,26 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetsFailure } from "../../../domain/rule-set/rule-sets-failure.ts";
 import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
 
 describe("mapRuleSetsFailureToFields", () => {
   it.each([
-    {
-      name: "rule-set-invalid",
-      failure: {
-        kind: "rule-set-invalid",
-        path: "/repo/acme/names.json",
-        fault: {
-          kind: "fields-refused",
-          fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
-        },
-      },
-      fields: [
-        "rule-set-invalid",
-        "/repo/acme/names.json",
-        expect.stringMatching(/^✖ names\b[^\n]*$/u),
-      ],
-    },
     {
       name: "unknown-rule-set",
       failure: { kind: "unknown-rule-set", name: "acme" },
@@ -70,6 +55,28 @@ describe("mapRuleSetsFailureToFields", () => {
     });
 
     expect(worded).toEqual(fields);
+  });
+
+  it("words rule-set-invalid with its fault", () => {
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
+
+    const worded = mapRuleSetsFailureToFields({
+      failure: {
+        kind: "rule-set-invalid",
+        path: "/repo/tools",
+        fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+      },
+      upgradeCommand: undefined,
+    });
+
+    expect(worded).toEqual([
+      "rule-set-invalid",
+      "/repo/tools",
+      expect.any(String),
+      "acme",
+      expect.any(String),
+    ]);
   });
 
   it("names plain hone upgrade when no command could be built", () => {

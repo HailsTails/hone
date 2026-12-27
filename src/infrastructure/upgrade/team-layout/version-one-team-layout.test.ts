@@ -396,7 +396,7 @@ describe("readVersionOneTeamLayout", () => {
         kind: "rule-set-invalid",
         path: "/repo/acme/mechanisms/audit/ACME-1/piece.json",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",

@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
-import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
+import type { TextForm } from "../../../domain/report/field-refused.ts";
+import type { VersionOneFieldRefused } from "../../../domain/report/upgrade/version-one-field-refused.ts";
 import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
@@ -25,7 +26,6 @@ import type {
   ConsumerSelectionFile,
 } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
-import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { eslintConfigLookupSchema } from "../../engines/eslint/eslint-config-lookup.ts";
 import type {
   DeepReadonlyKeepingTuples,
@@ -46,6 +46,7 @@ import {
   clauseAddressSchema,
   clauseAddressTextSchema,
 } from "../discipline-exceptions-folder/clause-address.ts";
+import { readVersionOneDocumentFields } from "../version-one-rule-sets/version-one-document-fields.ts";
 import { versionOneEngineIdSchema } from "../version-one-rule-sets/version-one-engine-id.ts";
 import { assessmentSchema, DEFAULT_ASSESSMENT, mapConcernToFault } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
@@ -131,7 +132,7 @@ const mapWireToSelectionFile = (request: {
       };
 };
 
-const mapRefusedFieldToFault = (field: FieldRefused): VersionOneSettingsFault => {
+const mapRefusedFieldToFault = (field: VersionOneFieldRefused): VersionOneSettingsFault => {
   const [setting, concern] = field.path;
   return setting === "assessment" &&
     concern !== undefined &&
@@ -178,7 +179,10 @@ export const createSelectionFile = (request: {
     names: declaredRuleSetNamesSchema.parse(request.document),
   });
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
-  const wire = readDocumentFields({ schema: selectionWireSchema, document: request.document });
+  const wire = readVersionOneDocumentFields({
+    schema: selectionWireSchema,
+    document: request.document,
+  });
   if (wire.outcome === "failed") {
     return createMalformed({ path, faults: wire.error.map(mapRefusedFieldToFault) });
   }

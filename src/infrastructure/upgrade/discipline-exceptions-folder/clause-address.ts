@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../../domain/report/field-refused.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ToolRuleSet } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { clauseAddressOf } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import type { VersionOneTextForm } from "../../../domain/rule-set/upgrade/version-one-identifiers.ts";
 import { createReadTextSchema } from "../../content-files/text-form-schema.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { ruleSetIdentitySchema } from "../../hone-config-file/identifiers.ts";
@@ -26,7 +26,7 @@ export const isClauseAddressObjectSchemaEqual: Equal<
   ClauseAddress
 > = true;
 
-export const clauseAddressSchema = createReadTextSchema({
+export const clauseAddressSchema = createReadTextSchema<ClauseAddress, VersionOneTextForm>({
   form: "clause-address",
   readText: (text): ClauseAddress | undefined => {
     const address = clauseAddressOf({ text });
@@ -34,7 +34,7 @@ export const clauseAddressSchema = createReadTextSchema({
   },
 });
 
-export const clauseAddressTextSchema = z.stringFormat<TextForm>(
+export const clauseAddressTextSchema = z.stringFormat<VersionOneTextForm>(
   "clause-address",
   (text) => clauseAddressOf({ text }) !== "not-a-clause-address",
 );

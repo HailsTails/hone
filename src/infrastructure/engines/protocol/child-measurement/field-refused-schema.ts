@@ -6,7 +6,6 @@ import {
   TEXT_FORMS,
 } from "../../../../domain/report/field-refused.ts";
 import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
-import { clauseUndeclaredSchema } from "../../../upgrade/child-measurement/clause-undeclared-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 
 const fieldRefusalSchema = z.discriminatedUnion("kind", [
@@ -30,14 +29,6 @@ const fieldRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("setting-reserved-for-editions") }),
   z.strictObject({ kind: z.literal("setting-held-by-implementation") }),
   z.strictObject({ kind: z.literal("left-out-when-types-read") }),
-  z.strictObject({ kind: z.literal("value-repeated"), first: z.number() }),
-  z.strictObject({ kind: z.literal("differs-from-folder"), folder: z.string() }),
-  clauseUndeclaredSchema,
-  z.strictObject({
-    kind: z.literal("case-edition-undeclared"),
-    edition: z.string(),
-    sourceCase: z.string(),
-  }),
 ]);
 
 export const fieldRefusedSchema = z.strictObject({

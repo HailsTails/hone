@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { isVersionOneLoadFailure } from "./version-one-load-failure.ts";
 
 describe("isVersionOneLoadFailure", () => {
@@ -43,16 +44,21 @@ describe("isVersionOneLoadFailure", () => {
         detail: { kind: "fields-refused", fields: [] },
       },
     },
-    {
-      name: "a rule set invalid in a way version 2's can be",
-      failure: {
-        kind: "rule-set-invalid",
-        path: "acme",
-        fault: { kind: "fields-refused", fields: [] },
-      },
-    },
   ] as const)("does not hold for $name", ({ failure }) => {
     const isVersionOne = isVersionOneLoadFailure(failure);
+
+    expect(isVersionOne).toBe(false);
+  });
+
+  it("does not hold for a rule set invalid in a way version 2's can be", () => {
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
+
+    const isVersionOne = isVersionOneLoadFailure({
+      kind: "rule-set-invalid",
+      path: "acme",
+      fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+    });
 
     expect(isVersionOne).toBe(false);
   });

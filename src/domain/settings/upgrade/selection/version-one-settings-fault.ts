@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../../../report/field-refused.ts";
+import type { VersionOneFieldRefused } from "../../../report/upgrade/version-one-field-refused.ts";
 import type { ClauseAddress } from "../../../rule-set/upgrade/clause-address-types.ts";
 import type { CheckSettingsListing } from "../../check-choices.ts";
 import type { DeclaredSettingRefusal } from "../../check-settings/check-setting-refusal.ts";
@@ -10,7 +10,7 @@ export type ClauseSettingRefused = {
 };
 
 export type VersionOneSettingsFault =
-  | FieldRefused
+  | VersionOneFieldRefused
   | ClauseSettingRefused
   | { readonly kind: "waived-clauses-removed" }
   | {

@@ -7,7 +7,7 @@ import {
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
-import { readDocumentFields } from "../../content-files/document-fields.ts";
+import { readVersionOneDocumentFields } from "../version-one-rule-sets/version-one-document-fields.ts";
 import {
   clauseAddressObjectSchema,
   clauseAddressSchema,
@@ -80,7 +80,7 @@ describe("clauseAddressSchema", () => {
     "probe//CD-14#no-class-syntax",
     "Hone/CD-14#no-class-syntax",
   ])("refuses %j as text that is not a clause address", (text) => {
-    const read = readDocumentFields({ schema: clauseAddressSchema, document: text });
+    const read = readVersionOneDocumentFields({ schema: clauseAddressSchema, document: text });
 
     expect(read).toEqual({
       outcome: "failed",
@@ -117,7 +117,7 @@ describe("clauseAddressTextSchema", () => {
   it("refuses text that is not a clause address", () => {
     const text = "CD-14";
 
-    const read = readDocumentFields({ schema: clauseAddressTextSchema, document: text });
+    const read = readVersionOneDocumentFields({ schema: clauseAddressTextSchema, document: text });
 
     expect(read).toEqual({
       outcome: "failed",

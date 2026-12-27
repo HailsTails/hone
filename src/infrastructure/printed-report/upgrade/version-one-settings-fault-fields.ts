@@ -5,12 +5,12 @@ import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-addr
 import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
-import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 import { DECLARED_SETTING_FIELDS } from "../load-failures/check-setting-refusal-fields.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
 } from "../load-failures/failure-fields-table.ts";
+import { mapVersionOneFieldRefusedToFields } from "./version-one-field-refusal-fields.ts";
 
 const UNSETTABLE_LISTINGS: Readonly<Record<CheckSettingsListing, string>> = {
   unlisted: "clauses does not select it",
@@ -25,7 +25,8 @@ export const VERSION_ONE_SETTINGS_FAULT_FIELDS: FailureFieldsTable<
   VersionOneSettingsFault,
   { readonly whole: string }
 > = {
-  "field-refused": ({ failure, whole }) => mapFieldRefusedToFields({ field: failure, whole }),
+  "field-refused": ({ failure, whole }) =>
+    mapVersionOneFieldRefusedToFields({ field: failure, whole }),
   "waived-clauses-removed": () => [
     "assessment.waivedClauses was removed;",
     `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see ${mapDocPageToText({ page: DOC_PAGES.waivedClauses })}`,

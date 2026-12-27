@@ -8,7 +8,7 @@ import type {
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { VersionOneNamesFault } from "../../../domain/rule-set/upgrade/version-one-names-fault.ts";
-import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
+import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 import { CATALOGUE_FAULT_FIELDS } from "../load-failures/catalogue-fault-fields.ts";
 import {
   type FailureFieldsTable,
@@ -16,13 +16,14 @@ import {
 } from "../load-failures/failure-fields-table.ts";
 import { mapTextsToLines, WHOLE_FILE } from "../load-failures/refused-fields-text.ts";
 import { mapCheckNamedTwiceToFields } from "./check-named-twice-fields.ts";
+import { VERSION_ONE_TEXT_FORM_REFUSALS } from "./version-one-field-refusal-fields.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 
 const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "clause-address-malformed": ({ failure }) => [
     JSON.stringify(failure.clause),
-    TEXT_FORM_REFUSALS["clause-address"],
+    VERSION_ONE_TEXT_FORM_REFUSALS["clause-address"],
   ],
   "check-address-malformed": ({ failure }) => [
     clauseAddressText({ address: failure.clause }),

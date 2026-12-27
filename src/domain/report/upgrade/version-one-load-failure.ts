@@ -68,6 +68,7 @@ const VERSION_ONE_CAUSES = {
   "version-one-settings": true,
   "exceptions-file": true,
   "version-two-names": true,
+  "version-one-fields-refused": true,
   "clause-cases-refused": true,
   "clause-without-piece": true,
   "clause-without-examples": true,

@@ -14,6 +14,21 @@ import {
 describe("VERSION_ONE_RULE_SET_FAULT_FIELDS", () => {
   it.each([
     {
+      name: "each refused field of a piece file, on a line of its own",
+      createFault: (): VersionOneRuleSetFault => ({
+        kind: "version-one-fields-refused",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["clauses", 0, "clause"],
+            refusal: { kind: "clause-undeclared", discipline: "AC-7" },
+          },
+          { kind: "field-refused", path: [], refusal: { kind: "missing" } },
+        ],
+      }),
+      carried: /^✖ clauses\.0\.clause [^\n]*\bAC-7\n✖ the whole file\b/u,
+    },
+    {
       name: "each refused case of a clause, on a line of its own",
       createFault: (): VersionOneRuleSetFault => ({
         kind: "clause-cases-refused",

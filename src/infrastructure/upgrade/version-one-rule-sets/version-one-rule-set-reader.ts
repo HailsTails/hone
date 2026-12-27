@@ -8,7 +8,8 @@ import type {
   DisciplineFile,
   PieceFile,
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
-import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
+import type { FieldPath } from "../../../domain/report/field-refused.ts";
+import type { VersionOneFieldRefused } from "../../../domain/report/upgrade/version-one-field-refused.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type EngineId } from "../../../domain/rule-set/identifier-types.ts";
@@ -18,7 +19,6 @@ import type {
   DisciplineId,
 } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import { VERSION_ONE_ENGINE_IDS } from "../../../domain/rule-set/upgrade/version-one-identifiers.ts";
-import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { declaredEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";
 import {
   anchorKindSchema,
@@ -27,6 +27,7 @@ import {
 } from "../../content-files/rule-sets/rule-set-documents.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { readClauseCases } from "./clause-cases.ts";
+import { readVersionOneDocumentFields } from "./version-one-document-fields.ts";
 import { clauseIdSchema, disciplineIdSchema } from "./version-one-identifier-schemas.ts";
 import { readVersionOneJson, SUPPORTED_VERSION } from "./version-one-json.ts";
 import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
@@ -102,7 +103,7 @@ export const isPieceFileSchemaEqual: Equal<
 const mapRepeatedTextsToRefusedFields = (request: {
   readonly texts: readonly string[];
   readonly path: (index: number) => FieldPath;
-}): readonly FieldRefused[] =>
+}): readonly VersionOneFieldRefused[] =>
   request.texts.flatMap((text, index) => {
     const first = request.texts.indexOf(text);
     return first === index
@@ -120,7 +121,7 @@ const createDiffersFromFolder = (request: {
   readonly field: string;
   readonly value: string;
   readonly folder: string;
-}): readonly FieldRefused[] =>
+}): readonly VersionOneFieldRefused[] =>
   request.value === request.folder
     ? []
     : [
@@ -133,13 +134,13 @@ const createDiffersFromFolder = (request: {
 
 const createRuleSetInvalid = (request: {
   readonly path: string;
-  readonly fields: readonly FieldRefused[];
+  readonly fields: readonly VersionOneFieldRefused[];
 }): { readonly outcome: "failed"; readonly error: UpgradeReadFailure } => ({
   outcome: "failed",
   error: {
     kind: "rule-set-invalid",
     path: request.path,
-    fault: { kind: "fields-refused", fields: request.fields },
+    fault: { kind: "version-one-fields-refused", fields: request.fields },
   },
 });
 
@@ -210,7 +211,10 @@ const mapDocumentToDiscipline = (
   request: DisciplineRequest & { readonly document: unknown },
 ): Result<SummarisedDiscipline, UpgradeReadFailure> => {
   const { path } = request;
-  const parsed = readDocumentFields({ schema: disciplineFileSchema, document: request.document });
+  const parsed = readVersionOneDocumentFields({
+    schema: disciplineFileSchema,
+    document: request.document,
+  });
   if (parsed.outcome === "failed") {
     return createRuleSetInvalid({ path, fields: parsed.error });
   }
@@ -266,7 +270,7 @@ const mapEntryToRefusedFields = (request: {
   readonly entry: PieceWire["clauses"][number];
   readonly index: number;
   readonly discipline: DisciplineFile;
-}): readonly FieldRefused[] => {
+}): readonly VersionOneFieldRefused[] => {
   const { entry, index } = request;
   const definition = request.discipline.clauses.find((clause) => clause.id === entry.clause);
   if (definition === undefined) {
@@ -280,7 +284,7 @@ const mapEntryToRefusedFields = (request: {
   }
   const cases =
     definition.kind === "mechanical" ? [...definition.cases.flag, ...definition.cases.allow] : [];
-  return cases.flatMap((sourceCase): readonly FieldRefused[] =>
+  return cases.flatMap((sourceCase): readonly VersionOneFieldRefused[] =>
     sourceCase.edition === undefined || entry.editions.declared.includes(sourceCase.edition)
       ? []
       : [
@@ -301,7 +305,7 @@ const mapPieceToRefusedFields = (request: {
   readonly piece: PieceWire;
   readonly mechanism: EngineId;
   readonly discipline: DisciplineFile;
-}): readonly FieldRefused[] => {
+}): readonly VersionOneFieldRefused[] => {
   const { piece } = request;
   return [
     ...createDiffersFromFolder({
@@ -351,7 +355,10 @@ export const readPieceFile = (request: {
   if (document.outcome === "failed") {
     return document;
   }
-  const parsed = readDocumentFields({ schema: pieceFileSchema, document: document.value });
+  const parsed = readVersionOneDocumentFields({
+    schema: pieceFileSchema,
+    document: document.value,
+  });
   if (parsed.outcome === "failed") {
     return createRuleSetInvalid({ path, fields: parsed.error });
   }
