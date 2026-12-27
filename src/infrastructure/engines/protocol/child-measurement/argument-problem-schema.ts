@@ -71,7 +71,6 @@ export const argumentProblemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pre-push-outside-hook") }),
   z.strictObject({ kind: z.literal("whys-unpaired") }),
   z.strictObject({ kind: z.literal("answers-unowned"), given: z.string() }),
-  z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
 ]);
 
 export const isArgumentProblemSchemaEqual: Equal<

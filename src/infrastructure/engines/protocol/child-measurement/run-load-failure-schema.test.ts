@@ -100,6 +100,10 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
       kind: "check-examples",
       faults: [{ kind: "shared-example-without-check", example: "a-branch" }],
     },
+    {
+      kind: "fields-refused",
+      fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+    },
   ])("reads a malformed file's $kind back whole", (detail) => {
     const failure = {
       context: "shared",

@@ -24,7 +24,6 @@ describe("argumentProblemSchema", () => {
     },
     { kind: "target-with-base-revision" },
     { kind: "answers-unowned", given: "Acme/loop-keyword" },
-    { kind: "unconverted", text: "the tree is not JSON" },
   ])("reads $kind back as it was written", (problem) => {
     const parsed = argumentProblemSchema.safeParse(problem);
 
@@ -45,6 +44,14 @@ describe("argumentProblemSchema", () => {
       },
     },
   ])("refuses a problem naming a command or option Hone does not have", (problem) => {
+    const parsed = argumentProblemSchema.safeParse(problem);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("refuses words that name no kind of problem", () => {
+    const problem = { kind: "unconverted", text: "the tree is not JSON" };
+
     const parsed = argumentProblemSchema.safeParse(problem);
 
     expect(parsed.success).toBe(false);

@@ -1,8 +1,9 @@
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { Result } from "../../../domain/result.ts";
 
 export type PackageManifestUnresolved = {
   readonly kind: "package-manifest-unresolved";
-  readonly detail: string;
+  readonly detail: ParserText<"node">;
 };
 
 export type PackageManifestPort = {

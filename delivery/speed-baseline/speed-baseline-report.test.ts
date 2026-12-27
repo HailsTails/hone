@@ -359,6 +359,33 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
+  it("prints Node's words when a sample's Hone cannot be resolved, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "baseline",
+        failure: {
+          kind: "package-manifest-unresolved",
+          detail: {
+            kind: "parser-text",
+            parser: "node",
+            text: "Cannot find package '@hailstails/hone'",
+          },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error:
+        "speed-baseline: the baseline was not set up: Hone could not be resolved from the sample: Cannot find package '@hailstails/hone'\n",
+      exitCode: 3,
+    });
+  });
+
   it("names a set-up command's status and output", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
