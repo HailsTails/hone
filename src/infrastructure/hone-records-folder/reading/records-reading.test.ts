@@ -335,6 +335,47 @@ describe("readRecords", () => {
     });
   });
 
+  it("carries what a refused authorised location states of its place", () => {
+    const paths = everyOk({
+      entries: [
+        "hone-records/authorised-locations/claimed-type.json",
+        "hone-records",
+        "hone.config.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, recordsFolder, settingsFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
+
+    const records = readRecords({
+      settingsFile,
+      documents: [
+        {
+          file,
+          document: { version: 2, records: [{ answers: "claimed-type", file: "src/b.ts" }] },
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+    assert(records.outcome === "ok");
+    const [refused] = records.value.refused;
+    assert(refused !== undefined);
+
+    expect(refused.stated).toEqual({
+      answers: { reaches: "whole-symptom", symptom: "claimed-type" },
+      file: "src/b.ts",
+    });
+  });
+
   it("refuses a record whose own text names no file it could be filed in, and still reads the records beside it", () => {
     const paths = { ...DEBT_PATHS };
     assert(areRepoPaths(paths));

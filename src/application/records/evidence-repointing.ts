@@ -6,9 +6,10 @@ import type {
   RecordsReading,
   StatedHolding,
 } from "../../domain/records/hone-records/hone-record.ts";
+import { mapTextToRecordedReach } from "../../domain/records/hone-records/recorded-reach.ts";
 import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
-import { mapRefusedToHeldIn } from "../../domain/records/hone-records/refused-in-file.ts";
+import { mapRefusedToThoseAt } from "../../domain/records/hone-records/refused-at-location.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest, EvidenceRepointing } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
@@ -47,10 +48,22 @@ const mapReadingToHoldingAt = (request: {
 const mapReadingToUnheld = (request: {
   readonly reading: RecordsReading;
   readonly addition: RecordAddition;
+  readonly request: AuthoriseRequest;
 }): EvidenceRepointing => {
-  const refused = mapRefusedToHeldIn({
+  const { answers, file, outsideParty, targetType, flaggedNames, pattern } = request.request;
+  const refused = mapRefusedToThoseAt({
     refused: request.reading.refused,
-    file: request.addition.file,
+    given: {
+      file: request.addition.file,
+      stated: {
+        answers: mapTextToRecordedReach({ text: answers.name }),
+        file,
+        outsideParty,
+        targetType,
+        flaggedNames,
+        pattern,
+      },
+    },
   });
   return refused.length === 0 ? NOT_HELD : { judged: "held-refused", refused };
 };
@@ -132,7 +145,10 @@ export const createEvidenceRepointing = (
   }
   switch (judgement.value.judged) {
     case "new":
-      return { outcome: "ok", value: mapReadingToUnheld(judgement.value) };
+      return {
+        outcome: "ok",
+        value: mapReadingToUnheld({ ...judgement.value, request: request.request }),
+      };
     case "refused":
       return { outcome: "ok", value: judgement.value };
     case "held": {

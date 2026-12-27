@@ -169,7 +169,7 @@ const mapRepointingToLines = (request: {
         .map((line) => `${address} refused ${file}: a record that may hold it is refused: ${line}`);
     case "held-carried":
       return [
-        `${address} refused ${file}: ${recordPlaceText({ place: repointing.place })} is carried from version 1 and states no evidence to replace`,
+        `${address} refused ${file}: ${recordPlaceText({ place: repointing.place })} is carried from version 1`,
       ];
     case "not-repointable":
       return repointing.differing.map(
