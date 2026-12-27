@@ -7,11 +7,11 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
   PlacedRecord,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
+import type { HoneRecordsFailure } from "../../domain/records/hone-records/hone-records-failure.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/records-edit.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";

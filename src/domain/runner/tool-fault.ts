@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../report/field-refused.ts";
+import type { FieldRefused } from "../json-values/field-refused.ts";
 import type { InstallRootCause } from "../report/install-root-cause.ts";
 import type { ParserText } from "../report/parser-text.ts";
 import type { UnconvertedText } from "../report/unconverted-text.ts";

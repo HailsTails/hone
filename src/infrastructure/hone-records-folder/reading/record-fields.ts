@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 

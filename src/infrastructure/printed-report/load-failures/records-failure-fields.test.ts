@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { HoneRecordsFailure } from "../../../domain/records/hone-records-failure.ts";
+import type { HoneRecordsFailure } from "../../../domain/records/hone-records/hone-records-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";

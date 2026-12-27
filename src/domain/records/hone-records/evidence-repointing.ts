@@ -1,4 +1,4 @@
-import type { FieldPath } from "../../report/field-refused.ts";
+import type { FieldPath } from "../../json-values/field-refused.ts";
 import type { Why, WhyChain } from "../why-chain.ts";
 import type { Owing, StatedHolding } from "./hone-record.ts";
 

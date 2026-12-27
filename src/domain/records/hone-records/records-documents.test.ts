@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../repository/repo-path.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { createRecordsDocuments } from "./records-documents.ts";
 
 describe("createRecordsDocuments", () => {

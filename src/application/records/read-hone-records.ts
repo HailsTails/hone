@@ -1,5 +1,5 @@
-import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import type { HoneRecordsFailure } from "../../domain/records/hone-records/hone-records-failure.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import {
   movedPathRefusalsOf,

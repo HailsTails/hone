@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 
 export const WHOLE_FILE = "the whole file";

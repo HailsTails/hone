@@ -1,5 +1,5 @@
+import type { FieldRefused } from "../json-values/field-refused.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { FieldRefused } from "../report/field-refused.ts";
 import type { ParserText } from "../report/parser-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ObservedPair } from "./check-observations.ts";

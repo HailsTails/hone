@@ -3,6 +3,12 @@ import type {
   WrittenRecordsDocument,
 } from "../../../application/ports/records/written-records.ts";
 import {
+  isJsonObject,
+  type JsonSameness,
+  sameJsonValue,
+} from "../../../domain/json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
+import {
   type FoundAtBase,
   mapBaseToCarriedStanding,
 } from "../../../domain/records/hone-records/carried-standing.ts";
@@ -12,12 +18,6 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import {
-  isJsonObject,
-  type JsonSameness,
-  sameJsonValue,
-} from "../../../domain/settings/json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
 
 export type CarriedBase =

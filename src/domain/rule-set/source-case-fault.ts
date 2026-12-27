@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../report/field-refused.ts";
+import type { FieldRefused } from "../json-values/field-refused.ts";
 import type { LayersFault } from "../settings/settings-fault.ts";
 
 export type SourceCaseFault =

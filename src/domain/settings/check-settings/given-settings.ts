@@ -1,8 +1,8 @@
 import { gatheredOutcomes } from "../../gathered-outcomes.ts";
+import { jsonKindOf, sameJsonValue } from "../../json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import type { Result } from "../../result.ts";
 import type { CheckSettingDeclaration } from "../../rule-set/authored-rule-set-types.ts";
-import { jsonKindOf, sameJsonValue } from "../json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { GivenSettingRefusal } from "./check-setting-refusal.ts";
 import type { JsonSettingValues } from "./json-setting-values.ts";
 

@@ -18,7 +18,7 @@ export type {
 export type { CheckAddressText } from "./domain/language-layer/check-address-text.ts";
 export type { ReportedSpecifics, Specific } from "./domain/language-layer/specifics.ts";
 export type { PieceFailure } from "./domain/runner/piece-failure-types.ts";
-export type { ReadonlyJsonValue } from "./domain/settings/json-values/json-value.ts";
+export type { ReadonlyJsonValue } from "./domain/json-values/json-value.ts";
 export type { Edition, EditionReach } from "./domain/rule-set/edition-types.ts";
 export type { Remedy } from "./domain/runner/runner-result-types.ts";
 export type { Anchor, AnchorKind } from "./domain/finding/anchor.ts";

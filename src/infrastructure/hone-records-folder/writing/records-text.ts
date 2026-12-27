@@ -3,10 +3,10 @@ import type {
   CarriedEntry,
   WrittenRecordsDocument,
 } from "../../../application/ports/records/written-records.ts";
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import { RECORDS_VERSION } from "../../../domain/records/hone-records/records-layout.ts";
 import type { UpgradedRecord } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import type { WrittenUpgradedRecord } from "../records-wire.ts";
 
 const JSON_INDENT = 2;

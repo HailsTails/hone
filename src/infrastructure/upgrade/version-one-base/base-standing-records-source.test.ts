@@ -8,6 +8,7 @@ import type {
   CreateExceptionBaseReader,
   ExceptionBaseReader,
 } from "../../../application/ports/upgrade/exception-repository.ts";
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import {
   createRuleContent,
   type RuleSetContent,
@@ -34,7 +35,6 @@ import type { TeamRuleSet } from "../../../domain/rule-set/rule-set-identity-typ
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import {
   createCarriedBase,

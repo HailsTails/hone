@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
+import type { ReadonlyJsonValue } from "../../../../../domain/json-values/json-value.ts";
 import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -8,7 +9,6 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import { runInTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";

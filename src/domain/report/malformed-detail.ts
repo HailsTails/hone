@@ -1,3 +1,4 @@
+import type { FieldRefused } from "../json-values/field-refused.ts";
 import type { CatalogueFault } from "../language-layer/catalogue-fault.ts";
 import type { ItemFault } from "../language-layer/item-fault.ts";
 import type { CheckExamplesFault } from "../rule-set/check-examples-fault.ts";
@@ -8,7 +9,6 @@ import type {
   SettingDeclarationRefused,
 } from "../settings/check-settings/check-setting-refusal.ts";
 import type { SettingsFault } from "../settings/settings-fault.ts";
-import type { FieldRefused } from "./field-refused.ts";
 import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
 import type { VersionOneNamesMalformed } from "./upgrade/version-one-malformed-detail.ts";

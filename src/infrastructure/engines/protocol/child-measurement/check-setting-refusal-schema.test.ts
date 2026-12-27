@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
+import { JSON_KINDS } from "../../../../domain/json-values/json-kind.ts";
 import {
   checkSettingRefusedSchema,
   declaredSettingRefusalSchema,

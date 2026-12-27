@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../../../../domain/json-values/json-value.ts";
 import {
   type CheckOptionBinding,
   type HoneCheckOptions,
@@ -5,7 +6,6 @@ import {
 } from "../../../../../domain/rule-set/check-options.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { FolderCheckOptions } from "../../../../../domain/rule-set/folder-check-options.ts";
-import type { JsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { FolderOptions } from "../../../protocol/check-scope/folder-options.ts";
 import type {
   EslintPieceSettings,

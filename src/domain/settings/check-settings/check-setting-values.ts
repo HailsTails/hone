@@ -1,8 +1,8 @@
 import { gatheredOutcomes, listedOutcome } from "../../gathered-outcomes.ts";
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import { isRepoPath } from "../../repository/repo-path.ts";
 import type { Result } from "../../result.ts";
 import type { CheckSettingKind } from "../../rule-set/authored-rule-set-types.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { CheckSettingValueRefusal } from "./check-setting-refusal.ts";
 
 export type LocatedPattern =

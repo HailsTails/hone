@@ -1,12 +1,12 @@
-import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import type {
   FieldPath,
   FieldRefusal,
   FieldRefused,
   TextForm,
-} from "../../domain/report/field-refused.ts";
+} from "../../domain/json-values/field-refused.ts";
+import { JSON_KIND_NAMES } from "../../domain/json-values/json-kind.ts";
+import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
-import { JSON_KIND_NAMES } from "../../domain/settings/json-values/json-kind.ts";
 import { LISTED_ADDRESS_FORM } from "../../domain/settings/listed-address.ts";
 import {
   type FailureFieldsTable,

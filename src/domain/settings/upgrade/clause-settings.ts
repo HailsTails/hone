@@ -1,5 +1,5 @@
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 
 export type ClauseSettings = readonly (readonly [
   ClauseAddress,

@@ -1,6 +1,6 @@
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import type { Result } from "../../result.ts";
 import type { DeclaredEditions, Edition } from "../../rule-set/edition-types.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { EditionUndeclared } from "./check-setting-refusal.ts";
 
 export const CHECK_EDITIONS = ["pinned", "latest"] as const;

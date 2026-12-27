@@ -1,5 +1,5 @@
-import type { RecordsDocumentRefusal } from "./hone-records/hone-record.ts";
-import type { RecordsFolderFailure } from "./records-folder-failure.ts";
+import type { RecordsFolderFailure } from "../records-folder-failure.ts";
+import type { RecordsDocumentRefusal } from "./hone-record.ts";
 
 export type HoneRecordsFailure =
   | { readonly kind: "records-folder"; readonly failure: RecordsFolderFailure }

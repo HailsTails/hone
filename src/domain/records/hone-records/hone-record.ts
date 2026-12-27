@@ -1,10 +1,10 @@
+import type { FieldRefused } from "../../json-values/field-refused.ts";
 import type { Specific } from "../../language-layer/specifics.ts";
 import type {
   CheckAddress,
   PointAddress,
   SymptomAddress,
 } from "../../language-layer/symptom-catalogue.ts";
-import type { FieldRefused } from "../../report/field-refused.ts";
 import type { RecordsBaseAvailability } from "../../repository/records-base-availability.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetName } from "../../rule-set/identifier-types.ts";

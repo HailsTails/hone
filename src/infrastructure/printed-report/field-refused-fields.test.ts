@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TEXT_FORMS } from "../../domain/report/field-refused.ts";
+import { TEXT_FORMS } from "../../domain/json-values/field-refused.ts";
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "./field-refused-fields.ts";
 
 describe("mapFieldRefusedToFields", () => {

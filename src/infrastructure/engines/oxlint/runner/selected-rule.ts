@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../../../domain/report/field-refused.ts";
+import type { TextForm } from "../../../../domain/json-values/field-refused.ts";
+import type { ReadonlyJsonValue } from "../../../../domain/json-values/json-value.ts";
 import type { Result } from "../../../../domain/result.ts";
 import {
   type HoneCheckOptions,
@@ -11,7 +12,6 @@ import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/c
 import type { PieceFault } from "../../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
-import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { FolderOptions } from "../../protocol/check-scope/folder-options.ts";
