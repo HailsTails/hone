@@ -18,11 +18,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/outside-dependency.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/chain-stems.test.ts",
       "findings": 12
     },
