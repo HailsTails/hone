@@ -6,9 +6,14 @@ import { mapTextToCheckNames } from "../../../domain/language-layer/check-addres
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import { readCheckForms, readInstalledNames, readPieceSights } from "./installed-pieces.ts";
 
 const INSTALL_ROOT = "/install";
+
+const TEAM_ROOT = "/repo/team-rules";
+
+const TEAM_PIECE_JSON = "/repo/team-rules/engines/walker/rebinding/test-body/piece.json";
 
 const BRANCH_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/branch-in-a-test/test-body/piece.json";
@@ -36,6 +41,59 @@ const POINTED_FORM_PIECE =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"},"a-call-passed-to-expect":{"symptom":"call-inside-an-assertion","check":"test-body"}}}';
 
 describe("readPieceSights", () => {
+  it("reads a team clause's forms from the piece under the team's engines folder", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"}}}',
+      }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const sights = readPieceSights({
+      installRoot: installRoot.value,
+      ruleSetRoot: ruleSetRoot.value,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [testBodyLogic.value],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [{ name: "test-body", symptom: { name: "rebinding" } }],
+            },
+          ],
+        }),
+      },
+    });
+
+    expect(sights).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          clause: testBodyLogic.value,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [{ form: "a-let", symptom: "rebinding" }],
+          },
+        },
+      ],
+    });
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: TEAM_PIECE_JSON });
+  });
+
   it("refuses a form that refers to an unregistered check", () => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");
@@ -67,6 +125,7 @@ describe("readPieceSights", () => {
 
     const sights = readPieceSights({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -122,6 +181,7 @@ describe("readPieceSights", () => {
 
     const sights = readPieceSights({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -178,6 +238,7 @@ describe("readPieceSights", () => {
 
     const sights = readPieceSights({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -241,6 +302,7 @@ describe("readPieceSights", () => {
 
     const sights = readPieceSights({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -300,6 +362,7 @@ describe("readPieceSights", () => {
 
     const sights = readPieceSights({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -337,9 +400,77 @@ describe("readPieceSights", () => {
       ],
     });
   });
+  it("names the team's own version 1 names when a team clause's piece declares no forms", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: FORMLESS_PIECE }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const sights = readPieceSights({
+      installRoot: installRoot.value,
+      ruleSetRoot: ruleSetRoot.value,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [testBodyLogic.value],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [{ name: "test-body", symptom: { name: "rebinding" } }],
+            },
+          ],
+        }),
+      },
+    });
+
+    expect(sights).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: "/repo/team-rules/rules/version-one-names.json",
+        fault: { kind: "clause-without-forms", clause: testBodyLogic.value },
+      },
+    });
+  });
 });
 
 describe("readCheckForms", () => {
+  it("reads a team check's forms from the piece under the team's engines folder", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const check = mapTextToCheckNames({ text: "rebinding#test-body" });
+    assert(check !== undefined);
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: TWO_FORM_PIECE }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const forms = readCheckForms({
+      installRoot: installRoot.value,
+      ruleSetRoot: ruleSetRoot.value,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      fileText,
+      check,
+    });
+
+    expect(forms).toEqual({ outcome: "ok", value: ["a-let"] });
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: TEAM_PIECE_JSON });
+  });
+
   it("gives a check the forms its own piece names it for, with no version 1 clause", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
@@ -365,6 +496,7 @@ describe("readCheckForms", () => {
 
     const forms = readCheckForms({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       check,
@@ -398,6 +530,7 @@ describe("readCheckForms", () => {
 
     const forms = readCheckForms({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       check,
@@ -423,7 +556,13 @@ describe("readCheckForms", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const forms = readCheckForms({ installRoot: installRoot.value, path, fileText, check });
+    const forms = readCheckForms({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      path,
+      fileText,
+      check,
+    });
 
     expect(forms).toEqual({
       outcome: "failed",
@@ -452,6 +591,7 @@ describe("readCheckForms", () => {
 
     const forms = readCheckForms({
       installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
       path,
       fileText,
       check,

@@ -75,11 +75,7 @@ export const readVersionOneClauses = (request: {
   if (names.outcome === "failed") {
     return names;
   }
-  const sights = readPieceSights({
-    ...request,
-    installRoot: request.ruleSetRoot,
-    names: names.value,
-  });
+  const sights = readPieceSights({ ...request, names: names.value });
   return sights.outcome === "failed"
     ? sights
     : {
