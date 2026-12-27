@@ -1,7 +1,7 @@
 import type { Edition } from "../../rule-set/edition-types.ts";
 import type { CheckBinding } from "../../runner/check-binding.ts";
+import type { UnreportedSpecific } from "../hone-records/record-reach.ts";
 import type { UnreportedBinding } from "./answering.ts";
-import type { UnreportedSpecific } from "./record-reach.ts";
 
 export type EditionedSpecific = UnreportedSpecific & { readonly from?: Edition };
 

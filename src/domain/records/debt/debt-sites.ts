@@ -10,8 +10,8 @@ import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type { UnprojectedFolderReport } from "../../runner/unprojected-folder.ts";
 import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
-import type { Site } from "../answering/record-reach.ts";
 import type { WrittenCount } from "../hone-records/hone-record.ts";
+import type { Site } from "../hone-records/record-reach.ts";
 import type { UnrecordableSite } from "./unrecordable-site.ts";
 
 export type DebtOrigin = "finding" | "native-exception";

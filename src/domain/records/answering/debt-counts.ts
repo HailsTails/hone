@@ -5,13 +5,13 @@ import {
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { CountNote, Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordsToDebts, type PlacedDebt } from "../hone-records/placed-debt.ts";
+import { listReachedPlaces, type RecipeChecks } from "../hone-records/record-reach.ts";
 import {
   type Measurement,
   type MeasurementIndex,
   mapPlaceToMeasurement,
 } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
-import { listReachedPlaces, type RecipeChecks } from "./record-reach.ts";
 
 export type CheckCount = {
   readonly check: CheckAddressText;

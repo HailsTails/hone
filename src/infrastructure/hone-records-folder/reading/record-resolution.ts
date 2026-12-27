@@ -13,7 +13,6 @@ import {
   type SymptomAddress,
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { banStandingOf } from "../../../domain/records/answering/outside-dependency.ts";
 import { createWhyChain } from "../../../domain/records/create-why-chain.ts";
 import {
   type AuthorisedBinding,
@@ -35,6 +34,7 @@ import {
   AUTHORISED_LOCATION_LACKS,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { NamedFolderKind } from "../../../domain/records/hone-records/named-folder-kind.ts";
+import { banStandingOf } from "../../../domain/records/hone-records/outside-dependency.ts";
 import type { RecordedReach } from "../../../domain/records/hone-records/recorded-reach.ts";
 import {
   createNamedRecordsFile,

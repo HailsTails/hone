@@ -16,6 +16,7 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { everyOk } from "../../settings/every-ok.ts";
+import type { WhyChain } from "../why-chain.ts";
 import type {
   AuthorisedLocation,
   AuthorisedLocationLack,
@@ -24,8 +25,7 @@ import type {
   HoneRecord,
   OutsideParty,
   SymptomReach,
-} from "../hone-records/hone-record.ts";
-import type { WhyChain } from "../why-chain.ts";
+} from "./hone-record.ts";
 import {
   createResolvedSite,
   type Holding,
