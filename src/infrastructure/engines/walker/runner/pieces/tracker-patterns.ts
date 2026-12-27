@@ -4,9 +4,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { readCheckSetting } from "./check-setting.ts";
 
-const NUMBERED_REFERENCE = /\([^()\s]*\d[^()\s]*\)/;
-const TRACKED_REFERENCE_PATTERN = new RegExp(NUMBERED_REFERENCE.source, "g");
-const LEADING_TRACKED_REFERENCE_PATTERN = new RegExp(`^\\s*(${NUMBERED_REFERENCE.source})`);
+export const NUMBERED_REFERENCE = /\([^()\s]*\d[^()\s]*\)/;
 const WHOLE_NUMBERED_REFERENCE_PATTERN = new RegExp(`^${NUMBERED_REFERENCE.source}$`);
 
 export const numberedReferenceKind = (text: string): "numbered" | "other" =>
@@ -46,21 +44,3 @@ export const trackingReference = (request: {
   request.tracked.trackers.some((tracker) => tracker.test(request.reference))
     ? "tracked"
     : "untracked";
-
-export const trackingAnywhere = (request: {
-  readonly text: string;
-  readonly tracked: TrackedCheck;
-}): Tracking =>
-  Array.from(request.text.matchAll(TRACKED_REFERENCE_PATTERN), (match) => match[0]).some(
-    (reference) => trackingReference({ ...request, reference }) === "tracked",
-  )
-    ? "tracked"
-    : "untracked";
-
-export const trackingAtStart = (request: {
-  readonly text: string;
-  readonly tracked: TrackedCheck;
-}): Tracking => {
-  const reference = LEADING_TRACKED_REFERENCE_PATTERN.exec(request.text)?.[1];
-  return reference === undefined ? "untracked" : trackingReference({ ...request, reference });
-};

@@ -1,12 +1,5 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import {
-  type TrackedCheck,
-  type Tracking,
-  trackedChecksOf,
-  trackingAnywhere,
-  trackingAtStart,
-} from "../../runner/pieces/tracker-patterns.ts";
 import { typeDirectiveReaderFor } from "../../runner/pieces/type-directives.ts";
 import type { PieceHit, SourceObservers, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
@@ -14,6 +7,15 @@ import type {
   SyntaxApi,
   SyntaxTree,
 } from "../../runner/toolchain/typescript-parse.ts";
+import {
+  createReferenceReader,
+  type LocatedCheck,
+  mapTextToLeadingReferences,
+  mapTextToReferences,
+  readLocatedChecks,
+  type ReadReferenceStanding,
+  type UnresolvedReference,
+} from "./located-references.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -32,39 +34,45 @@ const textAfter = (request: {
   return marker === null ? undefined : request.text.slice(marker.index + marker[0].length);
 };
 
-const untrackedChecks = (request: {
-  readonly trackedChecks: readonly TrackedCheck[];
-  readonly text: string;
-  readonly tracking: (request: {
-    readonly text: string;
-    readonly tracked: TrackedCheck;
-  }) => Tracking;
-}): readonly TrackedCheck[] =>
-  request.trackedChecks.filter(
-    (tracked) => request.tracking({ text: request.text, tracked }) === "untracked",
-  );
-
 type CreateAnchor = (request: { readonly position: number }) => Anchor;
 
 type FileContext = {
   readonly sourceFile: SyntaxTree;
   readonly createAnchor: CreateAnchor;
-  readonly trackedChecks: readonly TrackedCheck[];
+  readonly checks: readonly LocatedCheck[];
+  readonly readStanding: ReadReferenceStanding;
 };
 
-const mapUntrackedToHits = (request: {
-  readonly untracked: readonly TrackedCheck[];
-  readonly createAnchor: CreateAnchor;
-  readonly position: number;
+const mapUnresolvedToSnippet = (request: {
+  readonly unresolved: UnresolvedReference;
   readonly snippet: string;
-}): readonly PieceHit[] => {
-  if (request.untracked.length === 0) return [];
+}): string =>
+  request.unresolved.kind === "missing"
+    ? `no tracked file at ${request.unresolved.path}: ${request.snippet}`
+    : request.snippet;
+
+const mapReferencesToHits = (
+  request: Omit<FileContext, "sourceFile"> & {
+    readonly references: readonly string[];
+    readonly position: number;
+    readonly snippet: string;
+  },
+): readonly PieceHit[] => {
+  const { references, snippet } = request;
+  const unresolved = request.checks.flatMap(({ binding, trackers }) => {
+    const standing = request.readStanding({ references, trackers });
+    return standing.kind === "tracked"
+      ? []
+      : [
+          {
+            check: binding.address,
+            snippet: mapUnresolvedToSnippet({ unresolved: standing, snippet }),
+          },
+        ];
+  });
+  if (unresolved.length === 0) return [];
   const anchor = request.createAnchor({ position: request.position });
-  return request.untracked.map((tracked) => ({
-    check: tracked.binding.address,
-    anchor,
-    snippet: request.snippet,
-  }));
+  return unresolved.map((hit) => ({ ...hit, anchor }));
 };
 
 const mapCommentToTaskHits = (
@@ -80,13 +88,9 @@ const mapCommentToTaskHits = (
         sourceFile.getLineAndCharacterOfPosition(at).line,
         0,
       );
-      return mapUntrackedToHits({
-        untracked: untrackedChecks({
-          trackedChecks: request.trackedChecks,
-          text: afterTodo,
-          tracking: trackingAtStart,
-        }),
-        createAnchor: request.createAnchor,
+      return mapReferencesToHits({
+        ...request,
+        references: mapTextToLeadingReferences({ text: afterTodo }),
         position,
         snippet: sourceFile.text.slice(position, sourceFile.getLineEndOfPosition(at)).trim(),
       });
@@ -97,7 +101,7 @@ const mapCommentToTaskHits = (
 const createSourceObservers = (
   request: FileContext & { readonly syntaxApi: SyntaxApi },
 ): SourceObservers => {
-  const { sourceFile, createAnchor, trackedChecks, syntaxApi } = request;
+  const { sourceFile, syntaxApi } = request;
   const typeDirectiveOf = typeDirectiveReaderFor({ sourceFile, syntaxApi });
   const todoHits: PieceHit[] = [];
   const directiveHits: PieceHit[] = [];
@@ -107,9 +111,9 @@ const createSourceObservers = (
     readonly whole: string;
     readonly position: number;
   }): readonly PieceHit[] =>
-    mapUntrackedToHits({
-      untracked: untrackedChecks({ trackedChecks, text: comment.text, tracking: trackingAnywhere }),
-      createAnchor,
+    mapReferencesToHits({
+      ...request,
+      references: mapTextToReferences({ text: comment.text }),
       position: comment.position,
       snippet: comment.whole.trim(),
     });
@@ -139,10 +143,12 @@ const createSourceObservers = (
 };
 
 export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => {
-    const settled = trackedChecksOf({ bindings });
-    if (settled.outcome === "failed") return settled;
-    const trackedChecks = settled.value;
+  createPreparedCheck: ({ bindings, repository, syntaxApi, uncheckedFiles = [] }) => {
+    const checks = readLocatedChecks({ bindings });
+    if (checks.outcome === "failed") return checks;
+    const readStanding = createReferenceReader({
+      files: [...repository.files, ...uncheckedFiles],
+    });
     return {
       outcome: "ok",
       value: {
@@ -155,7 +161,13 @@ export const check: WalkerPiece = {
             value: {
               kind: "syntax",
               createObservers: ({ sourceFile, createAnchor }) =>
-                createSourceObservers({ sourceFile, createAnchor, trackedChecks, syntaxApi }),
+                createSourceObservers({
+                  sourceFile,
+                  createAnchor,
+                  checks: checks.value,
+                  readStanding,
+                  syntaxApi,
+                }),
             },
           };
         },

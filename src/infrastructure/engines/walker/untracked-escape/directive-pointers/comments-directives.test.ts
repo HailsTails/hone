@@ -4,6 +4,7 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckSettingValues } from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
@@ -41,18 +42,36 @@ const createClause = (request: { readonly settingValues: CheckSettingValues }) =
   settingValues: request.settingValues,
 });
 const CLAUSE = createClause({
-  settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(\S+\)$/] } },
+  settingValues: {
+    trackerPatterns: {
+      kind: "located-pattern-list",
+      value: [{ place: "outside", pattern: /^\(\S+\)$/ }],
+    },
+  },
 });
 const SPEC_CLAUSE = createClause({
-  settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(spec-\d+\)$/] } },
+  settingValues: {
+    trackerPatterns: {
+      kind: "located-pattern-list",
+      value: [{ place: "outside", pattern: /^\(spec-\d+\)$/ }],
+    },
+  },
 });
 const SPEC_OR_ABC_CLAUSE = createClause({
   settingValues: {
-    trackerPatterns: { kind: "pattern-list", value: [/^\(spec-\d+\)$/, /^\(ABC-\d+\)$/] },
+    trackerPatterns: {
+      kind: "located-pattern-list",
+      value: [
+        { place: "outside", pattern: /^\(spec-\d+\)$/ },
+        { place: "outside", pattern: /^\(ABC-\d+\)$/ },
+      ],
+    },
   },
 });
 const ANY_TEXT_CLAUSE = createClause({
-  settingValues: { trackerPatterns: { kind: "pattern-list", value: [/.*/] } },
+  settingValues: {
+    trackerPatterns: { kind: "located-pattern-list", value: [{ place: "outside", pattern: /.*/ }] },
+  },
 });
 
 describe("CD-5 existing annotation capability", () => {
@@ -857,6 +876,74 @@ describe("CD-5 configured tracker patterns", () => {
   });
 
   it.each([
+    {
+      name: "accepts a directive whose reference names a checked file",
+      comment: "// @ts-ignore reason (spec-7)",
+      found: [],
+    },
+    {
+      name: "accepts a directive whose reference names a file no engine checks",
+      comment: "// @ts-ignore reason (spec-9)",
+      found: [],
+    },
+    {
+      name: "flags a directive whose reference names no tracked file, saying which",
+      comment: "// @ts-ignore reason (spec-8)",
+      found: [
+        {
+          check: ADDRESS,
+          anchor: { line: 7, column: 2 },
+          snippet: "no tracked file at specs/8.md: // @ts-ignore reason (spec-8)",
+        },
+      ],
+    },
+    {
+      name: "flags a task whose reference names no tracked file, saying which",
+      comment: "// TODO(spec-8) later",
+      found: [
+        {
+          check: ADDRESS,
+          anchor: { line: 7, column: 2 },
+          snippet: "no tracked file at specs/8.md: // TODO(spec-8) later",
+        },
+      ],
+    },
+  ])("$name", ({ comment, found }) => {
+    const paths = { file: FILE, checked: "specs/7.md", unchecked: "specs/9.md" };
+    assert(areRepoPaths(paths));
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const trackers = [
+      { place: "repository", pattern: /^\(spec-(\d+)\)$/, path: "specs/$1.md" },
+    ] as const;
+    const clause = createClause({
+      settingValues: { trackerPatterns: { kind: "located-pattern-list", value: trackers } },
+    });
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...clause, edition: edition.value }],
+      repository: { ...REPOSITORY, files: [paths.file, paths.checked] },
+      uncheckedFiles: [paths.unchecked],
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = () => ({ outcome: "ok", value: comment }) as const;
+    const selected = prepared.value.createFileCheck({ file: paths.file, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.createObservers({
+      sourceFile: typescript.createSourceFile(FILE, comment, typescript.ScriptTarget.Latest, true),
+      createAnchor: () => ({ line: 7, column: 2 }),
+    });
+    assert.isDefined(observers.readComment);
+
+    observers.readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
+    const hits = observers.readHits();
+
+    expect(hits).toEqual(found);
+  });
+
+  it.each([
     { name: "no tracker patterns", clause: CLAUSE_WITH_NO_SETTINGS },
     {
       name: "tracker patterns of another kind",
@@ -882,7 +969,7 @@ describe("CD-5 configured tracker patterns", () => {
         kind: "setting-undeclared",
         pieceRoot: "/install/mechanisms/audit/CD-5",
         check: "untracked-escape#directive-pointers",
-        settingKind: "pattern-list",
+        settingKind: "located-pattern-list",
         setting: "trackerPatterns",
       },
     });

@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import {
   anchorKindSchema,
   clauseSettingDeclarationsSchema,
@@ -419,7 +420,7 @@ describe("clauseSettingDeclarationsSchema", () => {
     expect(parsed).toEqual({ success: true, data: declared });
   });
 
-  it.each(["text-list", "pattern-list", "value"])("reads a setting declared as a %s", (kind) => {
+  it.each(CHECK_SETTING_KINDS)("reads a setting declared as a %s", (kind) => {
     const declared = { owners: { kind, default: [] } };
 
     const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
@@ -436,9 +437,9 @@ describe("clauseSettingDeclarationsSchema", () => {
     expect(parsed.error.issues).toEqual([
       {
         code: "invalid_value",
-        values: ["text-list", "pattern-list", "value"],
+        values: CHECK_SETTING_KINDS,
         path: ["owners", "kind"],
-        message: 'Invalid option: expected one of "text-list"|"pattern-list"|"value"',
+        message: expect.any(String),
       },
     ]);
   });

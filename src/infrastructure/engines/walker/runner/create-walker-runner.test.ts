@@ -86,7 +86,11 @@ const RUN_REPOSITORY = {
   testFiles: RUN.testFiles,
   readChangedFiles: RUN.readChangedFiles,
 };
-const ALPHA_PREPARATION = { repository: { ...RUN_REPOSITORY, files: [ALPHA] }, syntaxApi };
+const ALPHA_PREPARATION = {
+  repository: { ...RUN_REPOSITORY, files: [ALPHA] },
+  syntaxApi,
+  uncheckedFiles: [],
+};
 const CASE_REPOSITORY = {
   files: [CONFIG],
   readPresence: expect.any(Function),
@@ -638,6 +642,7 @@ describe("createWalkerRunner run", () => {
           bindings: [firstClause, secondClause],
           repository: { ...RUN_REPOSITORY, files: [ALPHA, CONFIG] },
           syntaxApi,
+          uncheckedFiles: [],
         },
       ],
     ]);
@@ -685,6 +690,7 @@ describe("createWalkerRunner run", () => {
           bindings: [firstClause, secondClause],
           repository: { ...RUN_REPOSITORY, files: [ALPHA, CONFIG] },
           syntaxApi,
+          uncheckedFiles: [],
         },
       ],
     ]);
@@ -777,6 +783,7 @@ describe("createWalkerRunner run", () => {
           bindings: [firstClause],
           repository: { ...RUN_REPOSITORY, files: [ALPHA], testFiles },
           syntaxApi,
+          uncheckedFiles: [],
         },
       ],
     ]);
@@ -818,13 +825,14 @@ describe("createWalkerRunner run", () => {
           bindings: [firstClause],
           repository: { ...RUN_REPOSITORY, files: [ALPHA], readChangedFiles },
           syntaxApi,
+          uncheckedFiles: [],
         },
       ],
     ]);
     expect(readChangedFiles).not.toHaveBeenCalled();
   });
 
-  it("hands the run's declared layers and generated files to a piece whose check reads them, and none to one that does not", async () => {
+  it("hands the declared layers and generated files only to a piece whose check reads them", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -874,11 +882,11 @@ describe("createWalkerRunner run", () => {
           generated,
         },
       ],
-      [{ ...ALPHA_PREPARATION, bindings: [other] }],
+      [{ ...ALPHA_PREPARATION, bindings: [other], uncheckedFiles: [proof.value] }],
     ]);
   });
 
-  it("hands the run's declared fixture folders and unchecked files to a piece whose check reads fixtures, and none to one that does not", async () => {
+  it("hands every piece the unchecked files, and the declared fixture folders only to one whose check reads fixtures", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -920,7 +928,7 @@ describe("createWalkerRunner run", () => {
           uncheckedFiles: [orderFixture.value],
         },
       ],
-      [{ ...ALPHA_PREPARATION, bindings: [other] }],
+      [{ ...ALPHA_PREPARATION, bindings: [other], uncheckedFiles: [orderFixture.value] }],
     ]);
   });
 
@@ -1760,6 +1768,7 @@ describe("createWalkerRunner conform", () => {
           bindings: [firstClause],
           repository: { ...CASE_REPOSITORY, files: [ALPHA, BETA] },
           syntaxApi,
+          uncheckedFiles: [],
         },
       ],
     ]);
@@ -1853,7 +1862,7 @@ describe("createWalkerRunner conform", () => {
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
-      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi }],
+      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi, uncheckedFiles: [] }],
     ]);
   });
 
@@ -1959,6 +1968,7 @@ describe("createWalkerRunner conform", () => {
             },
           },
           syntaxApi,
+          uncheckedFiles: [],
         },
       ],
     ]);
@@ -2012,7 +2022,7 @@ describe("createWalkerRunner conform", () => {
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
-      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi }],
+      [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi, uncheckedFiles: [] }],
     ]);
   });
 });

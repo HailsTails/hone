@@ -312,7 +312,10 @@ const VERSION_TWO_SELECTED = [
       ...COMMENTS_DIRECTIVES_PIECE,
       forms: {},
       settingValues: {
-        trackerPatterns: { kind: "pattern-list", value: [/^\(spec-\d+\)$/] },
+        trackerPatterns: {
+          kind: "located-pattern-list",
+          value: [{ place: "outside", pattern: /^\(spec-\d+\)$/ }],
+        },
       },
     },
     editions: ONE_EDITION,

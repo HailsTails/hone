@@ -125,13 +125,10 @@ export const createConventionsByReaders =
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
     return {
-      ...(read.has("layers")
-        ? { layers: options.layers, uncheckedFiles: options.uncheckedFiles }
-        : {}),
+      uncheckedFiles: options.uncheckedFiles,
+      ...(read.has("layers") ? { layers: options.layers } : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
-      ...(read.has("fixtures")
-        ? { fixtures: options.fixtures, uncheckedFiles: options.uncheckedFiles }
-        : {}),
+      ...(read.has("fixtures") ? { fixtures: options.fixtures } : {}),
     };
   };
 

@@ -23,6 +23,11 @@ const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal> = {
     "is not a regular expression:",
     failure.engine.text,
   ],
+  "not-a-located-pattern-list": ({ failure }) => [
+    failure.setting,
+    'must be a list whose entries are each a regular expression or { "pattern": <regular expression>, "path": <repo-relative path> }, not',
+    JSON.stringify(failure.given),
+  ],
 };
 
 export const CLAUSE_SETTING_FIELDS: FailureFieldsTable<ClauseSettingRefusal> = {
