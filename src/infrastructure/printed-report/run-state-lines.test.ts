@@ -430,6 +430,22 @@ describe("mapSettingsNoteToText", () => {
     expect(written).toEqual(expect.stringMatching(/^fixtures of web\b.*\broute-brackets\b/u));
   });
 
+  it("names the example, the recipe and the form its check does not declare", () => {
+    const note = {
+      kind: "example-form-undeclared",
+      recipe: "acme/log-once",
+      example: "a-banner",
+      check: "acme/direct-console#console-calls",
+      form: "a-warn-call",
+    } as const;
+
+    const written = mapSettingsNoteToText({ note });
+
+    expect(written).toMatch(
+      /\ba-banner of acme\/log-once\b.*\ba-warn-call\b.*\bacme\/direct-console#console-calls\b/u,
+    );
+  });
+
   it("names the check and its form with no fix, and the field that takes it", () => {
     const note = {
       kind: "form-without-a-fix",
