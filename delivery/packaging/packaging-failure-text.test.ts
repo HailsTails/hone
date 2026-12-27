@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapBuildFailureToText, mapLockFaultToText } from "./packaging-failure-text.ts";
+import { mapLockFaultToText, mapPackageCommandFailureToText } from "./packaging-failure-text.ts";
 
 describe("mapLockFaultToText", () => {
   it.each([
@@ -35,7 +35,7 @@ describe("mapLockFaultToText", () => {
   );
 });
 
-describe("mapBuildFailureToText", () => {
+describe("mapPackageCommandFailureToText on a failed build", () => {
   it.each([
     {
       failure: { kind: "file-step-failed", step: "read", path: "/p/a.json", detail: "EACCES" },
@@ -135,7 +135,57 @@ describe("mapBuildFailureToText", () => {
       word: /\bemit declarations: x$/u,
     },
   ] as const)("words $failure.kind with its data", ({ failure, word }) => {
-    const text = mapBuildFailureToText({ failure });
+    const text = mapPackageCommandFailureToText({ failure: { kind: "build-failed", failure } });
+
+    expect(text).toMatch(word);
+  });
+});
+
+describe("mapPackageCommandFailureToText", () => {
+  it.each([
+    {
+      failure: { kind: "pack-destination-uncreatable", path: "/work/tarball", detail: "EACCES" },
+      word: /\/work\/tarball\b.*\bEACCES$/u,
+    },
+    {
+      failure: {
+        kind: "npm-pack-failed",
+        outputRoot: "/work/build",
+        run: { outcome: "exited", exitCode: 1, output: "npm ERR! pack" },
+      },
+      word: /\/work\/build\b.*"exitCode":1\b.*npm ERR! pack/u,
+    },
+    {
+      failure: { kind: "tarballs-not-one", destination: "/work/tarball", count: 2 },
+      word: /\b2\b.*\/work\/tarball\b/u,
+    },
+    {
+      failure: { kind: "builds-differ", files: ["src/a.js", "src/b.js"] },
+      word: /\bsrc\/a\.js, src\/b\.js$/u,
+    },
+    {
+      failure: {
+        kind: "built-file-unread",
+        failure: { kind: "unreadable", path: "/second/src/hone.js", detail: "EACCES" },
+      },
+      word: /\/second\/src\/hone\.js\b.*\bEACCES$/u,
+    },
+    {
+      failure: { kind: "tarball-digest-unread", path: "/first.tgz", detail: "ENOENT" },
+      word: /\/first\.tgz\b.*\bENOENT$/u,
+    },
+    { failure: { kind: "package-root-unlocated", detail: "ENOENT" }, word: /\bENOENT$/u },
+    {
+      failure: { kind: "artefacts-uncleared", path: "/artefacts", detail: "EBUSY" },
+      word: /\/artefacts\b.*\bEBUSY$/u,
+    },
+    { failure: { kind: "temporary-root-uncreatable", detail: "ENOSPC" }, word: /\bENOSPC$/u },
+    {
+      failure: { kind: "temporary-root-unremovable", path: "/tmp/d", detail: "EPERM" },
+      word: /\/tmp\/d\b.*\bEPERM$/u,
+    },
+  ] as const)("words $failure.kind with its data", ({ failure, word }) => {
+    const text = mapPackageCommandFailureToText({ failure });
 
     expect(text).toMatch(word);
   });

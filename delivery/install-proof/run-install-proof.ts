@@ -3,6 +3,7 @@ import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../src/domain/rule-set/tool-identity.ts";
+import { mapPackageCommandFailureToText } from "../packaging/packaging-failure-text.ts";
 import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port.ts";
 import { caretFitOf, caretRangeOf } from "../packaging/published-manifest/caret-range.ts";
 import {
@@ -854,10 +855,16 @@ const tarballToProve = (request: {
           temporaryRoot: request.temporaryRoot,
         }),
       )
-    : request.packer.pack({
-        packageRoot: request.context.packageRoot,
-        workRoot: request.temporaryRoot,
-      });
+    : request.packer
+        .pack({ packageRoot: request.context.packageRoot, workRoot: request.temporaryRoot })
+        .then((packed): Result<string, string> =>
+          packed.outcome === "failed"
+            ? {
+                outcome: "failed",
+                error: mapPackageCommandFailureToText({ failure: packed.error }),
+              }
+            : packed,
+        );
 
 const provenWithTarball = async (request: {
   readonly context: ProofContext;

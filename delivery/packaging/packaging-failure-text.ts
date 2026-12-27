@@ -3,6 +3,7 @@ import {
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
 import type { BuildFailure, BuildFileStep, PinLockProblem } from "./building/build-failure.ts";
+import type { PackageCommandFailure } from "./packing/packing-failure.ts";
 import {
   type LockFault,
   type LockVersionProblem,
@@ -119,8 +120,42 @@ const BUILD_FAILURE_FIELDS: FailureFieldsTable<BuildFailure, unknown> = {
 
 const BUILD_FAILURE_PREFIX = "FAIL:";
 
-export const mapBuildFailureToText = (request: { readonly failure: BuildFailure }): string =>
+const mapBuildFailureToFields = (request: { readonly failure: BuildFailure }): readonly string[] =>
+  mapFailureToFields({ table: BUILD_FAILURE_FIELDS, wording: request });
+
+const PACKAGE_COMMAND_FAILURE_FIELDS: FailureFieldsTable<PackageCommandFailure, unknown> = {
+  "build-failed": ({ failure }) => mapBuildFailureToFields({ failure: failure.failure }),
+  "pack-destination-uncreatable": ({ failure }) => [`create ${failure.path}:`, failure.detail],
+  "npm-pack-failed": ({ failure }) => [
+    `npm pack ${failure.outputRoot}:`,
+    JSON.stringify(failure.run),
+  ],
+  "tarballs-not-one": ({ failure }) => [
+    `npm pack left ${failure.count} tarballs in ${failure.destination}, not one`,
+  ],
+  "builds-differ": ({ failure }) => [
+    `package determinism: two builds differ in`,
+    failure.files.join(", "),
+  ],
+  "tarballs-differ": () => [`package determinism: the two builds' packed tarballs differ`],
+  "built-file-unread": ({ failure }) => [
+    `package determinism: read ${failure.failure.path}:`,
+    failure.failure.detail,
+  ],
+  "tarball-digest-unread": ({ failure }) => [
+    `package determinism: digest ${failure.path}:`,
+    failure.detail,
+  ],
+  "package-root-unlocated": ({ failure }) => [`locate the package root:`, failure.detail],
+  "artefacts-uncleared": ({ failure }) => [`clear ${failure.path}:`, failure.detail],
+  "temporary-root-uncreatable": ({ failure }) => [`create a temporary root:`, failure.detail],
+  "temporary-root-unremovable": ({ failure }) => [`remove ${failure.path}:`, failure.detail],
+};
+
+export const mapPackageCommandFailureToText = (request: {
+  readonly failure: PackageCommandFailure;
+}): string =>
   [
     BUILD_FAILURE_PREFIX,
-    ...mapFailureToFields({ table: BUILD_FAILURE_FIELDS, wording: request }),
+    ...mapFailureToFields({ table: PACKAGE_COMMAND_FAILURE_FIELDS, wording: request }),
   ].join(" ");

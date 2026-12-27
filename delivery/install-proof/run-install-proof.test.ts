@@ -4,6 +4,7 @@ import type { FileTextPort } from "../../src/application/ports/file-system/file-
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
+import type { PackFailure } from "../packaging/packing/packing-failure.ts";
 import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port.ts";
 import type { CommandRunPort } from "./command-run-port.ts";
 import type { ProofCase, StepRun } from "./install-proof-plan.ts";
@@ -150,7 +151,7 @@ const scratchPort = (overrides: Partial<ScratchFilesPort>): ScratchFilesPort => 
   ...overrides,
 });
 
-const packerReturning = (tarball: Result<string, string>): TarballPackerPort => ({
+const packerReturning = (tarball: Result<string, PackFailure>): TarballPackerPort => ({
   pack: vi.fn<TarballPackerPort["pack"]>().mockResolvedValue(tarball),
 });
 
@@ -1081,7 +1082,13 @@ describe("runInstallProof", () => {
         process: proofProcess,
         scratch,
         commands,
-        packer: packerReturning({ outcome: "failed", error: "FAIL: bundle: Could not resolve" }),
+        packer: packerReturning({
+          outcome: "failed",
+          error: {
+            kind: "build-failed",
+            failure: { kind: "bundle-failed", detail: "Could not resolve" },
+          },
+        }),
       }),
     );
 

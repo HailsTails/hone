@@ -3,12 +3,13 @@ import type { ProcessPort } from "../../../src/application/ports/host/process-po
 import type { Result } from "../../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
-import { mapBuildFailureToText } from "../packaging-failure-text.ts";
+import { mapPackageCommandFailureToText } from "../packaging-failure-text.ts";
 import type { PackageBuilderPort } from "./package-builder-port.ts";
 import type { PackagePackerPort, PackedPackage } from "./package-packer-port.ts";
 import type { PackedBuildsComparisonPort } from "./packed-builds-comparison-port.ts";
+import type { PackageCommandFailure } from "./packing-failure.ts";
 
-type Done<Value> = Result<Value, string>;
+type Done<Value> = Result<Value, PackageCommandFailure>;
 
 type PackageCommandRequest = {
   readonly process: ProcessPort;
@@ -31,7 +32,7 @@ const SECOND_BUILD = "second";
 const locatePackageRoot = (request: PackageCommandRequest): Done<string> => {
   const script = request.path.fromFileUrl({ url: request.moduleUrl });
   return script.outcome === "failed"
-    ? { outcome: "failed", error: `FAIL: locate the package root: ${script.error.detail}` }
+    ? { outcome: "failed", error: { kind: "package-root-unlocated", detail: script.error.detail } }
     : {
         outcome: "ok",
         value: Array.from({ length: FOLDERS_BETWEEN_PACKAGE_ROOT_AND_SCRIPT + 1 }).reduce<string>(
@@ -46,7 +47,7 @@ const exitWithOutcome = (request: {
   readonly outcome: Done<string>;
 }): void => {
   request.process.writeOut({
-    text: `${request.outcome.outcome === "failed" ? request.outcome.error : request.outcome.value}\n`,
+    text: `${request.outcome.outcome === "failed" ? mapPackageCommandFailureToText({ failure: request.outcome.error }) : request.outcome.value}\n`,
   });
   request.process.exitWith({ code: request.outcome.outcome === "failed" ? 1 : 0 });
 };
@@ -63,7 +64,7 @@ const runBuild = async (request: BuildRequest): Promise<Done<string>> => {
     outputRoot: request.path.join({ segments: [packageRoot.value, BUILD_FOLDER] }),
   });
   return built.outcome === "failed"
-    ? { outcome: "failed", error: mapBuildFailureToText({ failure: built.error }) }
+    ? { outcome: "failed", error: { kind: "build-failed", failure: built.error } }
     : {
         outcome: "ok",
         value: `build package: wrote ${built.value.files.length} files to ${built.value.outputRoot}`,
@@ -83,7 +84,10 @@ const runPack = async (request: PackRequest): Promise<Done<string>> => {
   const packDestination = request.path.join({ segments: [packageRoot.value, ARTEFACTS_FOLDER] });
   const cleared = request.scratch.removeTree({ path: packDestination });
   if (cleared.outcome === "failed") {
-    return { outcome: "failed", error: `FAIL: clear ${packDestination}: ${cleared.error.detail}` };
+    return {
+      outcome: "failed",
+      error: { kind: "artefacts-uncleared", path: packDestination, detail: cleared.error.detail },
+    };
   }
   const packed = await request.packer.pack({
     packageRoot: packageRoot.value,
@@ -144,7 +148,7 @@ const checkDeterminism = async (request: DeterminismRequest): Promise<Done<strin
   if (temporaryRoot.outcome === "failed") {
     return {
       outcome: "failed",
-      error: `FAIL: create a temporary root: ${temporaryRoot.error.detail}`,
+      error: { kind: "temporary-root-uncreatable", detail: temporaryRoot.error.detail },
     };
   }
   const compared = await packAndCompare({
@@ -154,7 +158,14 @@ const checkDeterminism = async (request: DeterminismRequest): Promise<Done<strin
   });
   const removed = request.scratch.removeTree({ path: temporaryRoot.value });
   return compared.outcome === "ok" && removed.outcome === "failed"
-    ? { outcome: "failed", error: `FAIL: remove ${temporaryRoot.value}: ${removed.error.detail}` }
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "temporary-root-unremovable",
+          path: temporaryRoot.value,
+          detail: removed.error.detail,
+        },
+      }
     : compared;
 };
 
