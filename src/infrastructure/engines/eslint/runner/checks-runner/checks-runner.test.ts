@@ -48,7 +48,11 @@ import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts"
 import { createReusedRulePort } from "../toolchain/reused-rules.ts";
 import type { ChecksRunnerPorts, ReadReplacedRuleId } from "./checks-ports.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
-import { createRequestChecksRunner, runNamedConfiguration } from "./checks-runner.ts";
+import {
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+  runNamedConfiguration,
+} from "./checks-runner.ts";
 
 const DECLARATION_TEXT =
   "declare const projection: readonly unknown[];\nexport default projection;\n";
@@ -95,7 +99,6 @@ const RUNNER_REQUEST = {
     path,
     eslint,
     moduleExtension: ".ts",
-    readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
   },
 } as const;
 
@@ -491,7 +494,6 @@ const createQueryRequest = (stubs: {
       path,
       eslint: stubbedEslint,
       moduleExtension: ".ts",
-      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     },
   };
 };
@@ -2495,7 +2497,6 @@ const createProjectingRunner = (request: {
       path,
       eslint,
       moduleExtension: ".ts",
-      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     },
   });
   return { runnerOver, repositoryAt };
@@ -2524,7 +2525,6 @@ const createRepositoryRunner = (request: {
       path,
       eslint: request.eslint,
       moduleExtension: ".ts",
-      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     },
   });
 
@@ -4266,7 +4266,6 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         path,
         eslint,
         moduleExtension: ".ts",
-        readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       },
     });
 
@@ -4739,6 +4738,19 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       outcome: "ok",
       value: { ...NOTHING_FOUND, projection: "current", slices: [] },
     });
+  });
+});
+
+describe("createChecksRunnerPorts", () => {
+  it("answers which version 1 rule id a check's rule replaced", () => {
+    const ports = createChecksRunnerPorts(RUNNER_REQUEST.platform);
+
+    const replaced = ports.readReplacedRuleId({
+      check: "authored-class-or-this#class-keyword",
+      rule: "no-class-authoring",
+    });
+
+    expect(replaced).toBe("hone/no-class-authoring");
   });
 });
 

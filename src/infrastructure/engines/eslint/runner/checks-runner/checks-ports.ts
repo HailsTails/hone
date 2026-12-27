@@ -23,7 +23,6 @@ export type EslintPlatformPorts = {
   readonly path: PathPort;
   readonly eslint: EslintPort;
   readonly moduleExtension: ModuleExtension;
-  readonly readReplacedRuleId: ReadReplacedRuleId;
 };
 
 export type ChecksRunnerPorts = {

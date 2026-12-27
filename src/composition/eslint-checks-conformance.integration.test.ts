@@ -28,7 +28,6 @@ import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { mapCheckRuleToVersionOneRuleId } from "../infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -135,7 +134,6 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
                 }),
               }),
               moduleExtension: ".ts",
-              readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
             } as const;
             return createRequestChecksRunner({
               platform,

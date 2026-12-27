@@ -5,7 +5,6 @@ import { installFormOf } from "../../../node/modules/install-layout.ts";
 import { mapEntryToInstallRoot } from "../../../node/modules/install-root.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import { mapCheckRuleToVersionOneRuleId } from "../../../upgrade/eslint-projection/version-one-plugins.ts";
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
 import { createEslintRunnerModule } from "./eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "./projection/projection-kinds.ts";
@@ -43,7 +42,6 @@ export const { namedChecksRunner, namedConfigurationRun, projectionSteps } =
       modules: createDefaultModuleLoaderPort({}),
       path: createDefaultPathPort({}),
       moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
-      readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
     },
   });
 

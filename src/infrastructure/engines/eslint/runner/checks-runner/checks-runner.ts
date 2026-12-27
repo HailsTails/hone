@@ -40,6 +40,7 @@ import {
   type SettingsFileName,
 } from "../../../../../domain/settings/settings-file.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { mapCheckRuleToVersionOneRuleId } from "../../../../upgrade/eslint-projection/version-one-plugins.ts";
 import { createFolderGroups } from "../../../protocol/check-scope/folder-options.ts";
 import type {
   NamedChecksRunner,
@@ -1304,5 +1305,5 @@ export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRu
   modules: platform.modules,
   path: platform.path,
   eslint: platform.eslint,
-  readReplacedRuleId: platform.readReplacedRuleId,
+  readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
 });
