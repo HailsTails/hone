@@ -4,11 +4,7 @@ import type { ContentFileFailure } from "../../../domain/content-files/content-f
 import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";
 
 describe("mapContentFileFailureToFields", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: ContentFileFailure;
-    readonly fields: readonly string[];
-  }>([
+  it.each([
     {
       name: "file-unreadable",
       failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
@@ -54,7 +50,7 @@ describe("mapContentFileFailureToFields", () => {
       failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: "3" },
       fields: ["unsupported-version", "rules/CD-1/discipline.json", '"3"'],
     },
-  ])("words $name", ({ failure, fields }) => {
+  ] as const)("words $name", ({ failure, fields }) => {
     const worded = mapContentFileFailureToFields({ failure, upgradeCommand: undefined });
 
     expect(worded).toEqual(fields);
