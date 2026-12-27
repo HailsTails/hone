@@ -779,12 +779,7 @@ describe("createRecordCommands", () => {
     const commands = createRecordCommands({
       reach: () => ({
         stages,
-        recordsSourceFor: () => ({
-          read: vi
-            .fn<RecordsSource["read"]>()
-            .mockReturnValue({ outcome: "ok", value: NOTHING_HELD }),
-          readAt: vi.fn<RecordsSource["readAt"]>(),
-        }),
+        recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: NOTHING_HELD }) }),
       }),
       repoRoot: repoRoot.value,
       recordsFolder: recordsFolder.value,

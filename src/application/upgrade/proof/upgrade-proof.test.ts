@@ -34,6 +34,7 @@ import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/sel
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
+import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type {
   EffectsApplied,
@@ -404,8 +405,7 @@ const SETTINGS_FORMAT: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDo
 };
 
 const RECORDS_FORMAT = {
-  mapDocumentToText: ({ document }: { readonly document: unknown }) =>
-    `${JSON.stringify(document, null, 2)}\n`,
+  mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue("records text"),
 };
 
 const kindsOfEveryPlannedFileNew = () =>

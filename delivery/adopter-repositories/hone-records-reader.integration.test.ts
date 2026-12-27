@@ -89,14 +89,6 @@ const createSource = (input: {
 const BASE_TEXT =
   '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"date-fns stays at the clock source.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';
 
-const CLOCK_ENTRY = {
-  kind: "authorised-location",
-  clause: "CD-19#import-boundaries",
-  file: "src/adapters/clock-source.ts",
-  reason: "date-fns stays at the clock source.",
-  provenance: { kind: "existing-authorisation", source: "docs/decisions/0004-dates.md" },
-};
-
 const CLOCK_PLACED = {
   place: { file: AUTHORISED_IMPORTS, index: 0 },
   record: {
@@ -113,7 +105,6 @@ const CLOCK_PLACED = {
     holding: {
       held: "carried",
       binding: { "outside-party": { kind: "package", dependency: "date-fns" } },
-      entry: CLOCK_ENTRY,
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     },
@@ -215,7 +206,6 @@ describe("Hone's records over a real hone-records folder with a real git base", 
               ...CLOCK_PLACED.record,
               holding: {
                 ...CLOCK_PLACED.record.holding,
-                entry: { ...CLOCK_ENTRY, reason: "Reworded since the base." },
                 standing: { judgement: "unjudged", cause: "base-not-measured" },
               },
             },
