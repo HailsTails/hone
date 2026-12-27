@@ -123,9 +123,51 @@ describe("mapPackageCommandFailureToText on a failed build", () => {
     {
       failure: {
         kind: "catalogue-pages-unrendered",
-        detail: { kind: "unconverted", text: "no page" },
+        failure: { kind: "source-missing", path: "rules/cases/x.md" },
       },
-      word: /\bno page$/u,
+      word: /\brules\/cases\/x\.md\b/u,
+    },
+    {
+      failure: {
+        kind: "catalogue-pages-unrendered",
+        failure: { kind: "entry-missing", listing: "principles", name: "one-place" },
+      },
+      word: /\bprinciples\b.*\bone-place$/u,
+    },
+    {
+      failure: {
+        kind: "catalogue-pages-unrendered",
+        failure: { kind: "case-owes-nothing", case: "copied-rule" },
+      },
+      word: /\bcopied-rule\b/u,
+    },
+    {
+      failure: {
+        kind: "catalogue-pages-unrendered",
+        failure: {
+          kind: "item-file-refused",
+          path: "rules/a/b.md",
+          detail: { kind: "item", fault: { kind: "facts-file-missing", facts: "b.json" } },
+        },
+      },
+      word: /\bfile-malformed rules\/a\/b\.md\b.*\bb\.json\b/u,
+    },
+    {
+      failure: {
+        kind: "catalogue-pages-unrendered",
+        failure: { kind: "facts-in-page", path: "rules/a/c.md" },
+      },
+      word: /\brules\/a\/c\.md\b/u,
+    },
+    {
+      failure: {
+        kind: "catalogue-pages-unrendered",
+        failure: {
+          kind: "catalogue-unloaded",
+          failure: { kind: "file-unreadable", path: "rules/a.json", detail: "gone" },
+        },
+      },
+      word: /\brules\/a\.json gone\b/u,
     },
     {
       failure: {

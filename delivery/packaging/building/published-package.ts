@@ -150,10 +150,7 @@ const createContentFiles = (request: {
   if (pages.outcome === "failed") {
     return {
       outcome: "failed",
-      error: {
-        kind: "catalogue-pages-unrendered",
-        detail: { kind: "unconverted", text: pages.error },
-      },
+      error: { kind: "catalogue-pages-unrendered", failure: pages.error },
     };
   }
   return {
