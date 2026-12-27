@@ -254,11 +254,11 @@ Hone's tests cover each supported platform's ordinary paths and drives, and a co
 
 ## Developing Hone
 
-This repository is self-contained: it holds its own configuration and its own lock. `package.json` declares the packages the code imports and the development tools, `pnpm-lock.yaml` locks both, `tsconfig.json` typechecks the code under `strict`, `.oxfmtrc.json` configures the formatter, and `vitest.config.ts` runs its tests. `package.json` pins the pnpm version that locks and installs them, `pnpm-workspace.yaml` holds its settings, and pnpm resolves a dependency only to a release that is at least three days old when a dependency is added or updated; installing from the lock does not re-check it. Run `corepack enable` once so that Node provides that pnpm, install with `pnpm install --frozen-lockfile` in this directory, then run a script from it with `pnpm run <script>`:
+This repository is self-contained: it holds its own configuration and its own lock. `package.json` declares the packages the code imports and the development tools, `pnpm-lock.yaml` locks both, `tsconfig.json` holds the `strict` settings the three typecheck configs extend, `.oxfmtrc.json` configures the formatter, and `vitest.config.ts` runs its tests. `package.json` pins the pnpm version that locks and installs them, `pnpm-workspace.yaml` holds its settings, and pnpm resolves a dependency only to a release that is at least three days old when a dependency is added or updated; installing from the lock does not re-check it. Run `corepack enable` once so that Node provides that pnpm, install with `pnpm install --frozen-lockfile` in this directory, then run a script from it with `pnpm run <script>`:
 
 | Script | Runs |
 | --- | --- |
-| `typecheck` | `tsc` with `tsconfig.json` |
+| `typecheck` | `tsc` three times: `tsconfig.core.json` compiles the source outside the ESLint side with no ESLint types, and `tsconfig.eslint-9.json` and `tsconfig.eslint-10.json` compile the ESLint side and the tests against each major |
 | `format` | oxfmt with `.oxfmtrc.json`, writing the formatted files |
 | `test` | Vitest with `vitest.config.ts` |
 | `check` | typecheck, the oxfmt check and the tests in that order |
