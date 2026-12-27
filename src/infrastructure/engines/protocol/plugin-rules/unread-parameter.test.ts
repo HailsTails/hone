@@ -248,6 +248,45 @@ const CASES = [
     expectedLines: [1, 2, 3],
   },
   {
+    name: "a function used as the key of a class's method, property or accessor, or of a type's, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "function choose(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nfunction close(first: string, last: string) { return last; }\nfunction open(first: string, last: string) { return last; }\nfunction send(first: string, last: string) { return last; }\nclass Held { [choose]() {} }\nclass Kept { [render] = 1 }\nclass Read { accessor [close] = 1 }\nabstract class Owed { abstract [open](): void }\ninterface Sent { [send]: string }",
+    expectedLines: [1, 2, 3, 4, 5],
+  },
+  {
+    name: "a function whose member is the JSX element, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "function Menu(first: string, last: string) { return last; }\nexport const item = <Menu.Item />;",
+    expectedLines: [1],
+  },
+  {
+    name: "a function exported by assignment, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source: "function choose(first: string, last: string) { return last; }\nexport = choose;",
+    expectedLines: [1],
+  },
+  {
+    name: "a function bound to its first values through a quoted name, and one read at an index named bind, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'function choose(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nlist.onChoose = choose["bind"](null, "a");\nexport const held = render[bind];',
+    expectedLines: [2],
+  },
+  {
+    name: "a named function expression handed over by its inner name, and one that only calls itself, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'const choose = function inner(first: string, last: string) { use(inner); return last; };\nconst render = function again(first: string, last: string): string { return last || again("a", "b"); };',
+    expectedLines: [2],
+  },
+  {
     name: "a function rewritten by a list destructuring, when own signatures are judged",
     fileName: "src/label.tsx",
     options: [{ leading: "own-signatures" }],
