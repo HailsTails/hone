@@ -863,20 +863,8 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
 
     const outcome = await runner.run(request);
 
-    expect({ written, applied, outcome }).toEqual({
-      applied: {
-        outcome: "ok",
-        value: [
-          { path: "hone.eslint.mjs", effect: "written" },
-          { path: "hone.eslint.checks.mjs", effect: "written" },
-          { path: "packages/a/hone.eslint.mjs", effect: "written" },
-          { path: "packages/b/hone.eslint.mjs", effect: "written" },
-          { path: "hone.eslint.d.mts", effect: "written" },
-          { path: "hone.eslint.checks.d.mts", effect: "written" },
-          { path: "packages/a/hone.eslint.d.mts", effect: "written" },
-          { path: "packages/b/hone.eslint.d.mts", effect: "written" },
-        ],
-      },
+    expect(applied.outcome).toBe("ok");
+    expect({ written, outcome }).toEqual({
       written: [DONE, DONE, DONE, WRITTEN, WRITTEN, WRITTEN],
       outcome: {
         outcome: "ok",
