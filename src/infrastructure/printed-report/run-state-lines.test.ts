@@ -416,4 +416,18 @@ describe("mapSettingsNoteToText", () => {
 
     expect(written).toEqual(expect.stringMatching(/^fixtures\b.*\broute-brackets\b/u));
   });
+
+  it("names the check and its form with no fix, and the field that takes it", () => {
+    const note = {
+      kind: "form-without-a-fix",
+      check: "claimed-type#cast-expressions",
+      form: "a-cast-through-unknown",
+    } as const;
+
+    const written = mapSettingsNoteToText({ note });
+
+    expect(written).toMatch(
+      /^claimed-type#cast-expressions\b.*\ba-cast-through-unknown\b.*\bfixes\b/u,
+    );
+  });
 });

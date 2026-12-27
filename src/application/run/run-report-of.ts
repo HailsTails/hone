@@ -1,4 +1,5 @@
 import type { CheckFinding } from "../../domain/finding/governance.ts";
+import { mapCheckToAddressText } from "../../domain/language-layer/check-address-text.ts";
 import type {
   CheckEngines,
   HeldCheck,
@@ -141,6 +142,17 @@ const mapBindingToConfinedPackageNotes = (binding: CheckBinding): readonly Setti
     .map((name) => ({ kind: "invalid-confined-package", name }));
 };
 
+const mapCatalogueToFormNotes = (
+  catalogue: ReportInputs["content"]["catalogue"],
+): readonly SettingsNote[] =>
+  catalogue.checks.flatMap((check) =>
+    check.forms.flatMap((form): readonly SettingsNote[] =>
+      "missing" in form
+        ? [{ kind: "form-without-a-fix", check: mapCheckToAddressText({ check }), form: form.name }]
+        : [],
+    ),
+  );
+
 const createRunReport = (
   request: ReportInputs & {
     readonly answering: Answering;
@@ -190,6 +202,7 @@ const createRunReport = (
     "settings-notes": [
       ...request.notes,
       ...request.bindings.flatMap(mapBindingToConfinedPackageNotes),
+      ...mapCatalogueToFormNotes(request.content.catalogue),
       ...request.unmatchedFixtures.map((name): SettingsNote => ({
         kind: "unmatched-fixture",
         name,

@@ -164,6 +164,8 @@ export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }):
       return `confinedOutsideDependencies lists ${quoted({ text: note.name })}, which cannot name a package`;
     case "unmatched-fixture":
       return `fixtures lists ${note.name}, which matches no folder this run checks`;
+    case "form-without-a-fix":
+      return `${note.check} reports the form ${note.form} with no fix; add its sentence under fixes in the check's .json`;
   }
 };
 

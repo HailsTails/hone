@@ -68,6 +68,7 @@ import type {
 import {
   clauseAddressText,
   compareClauseAddresses,
+  TOOL_RULE_SET,
 } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 import { createReadTextSchema } from "../text-form-schema.ts";
@@ -768,6 +769,7 @@ const createCheckContent = (request: {
   const forms = createCheckForms({
     forms: request.wire.forms ?? [],
     fixes: request.wire.fixes ?? {},
+    formWithoutAFix: request.symptom.ruleSet === TOOL_RULE_SET ? "refused" : "held",
   });
   const check = mapCheckToAddressText({
     check: { name: request.wire.name, symptom: request.symptom },

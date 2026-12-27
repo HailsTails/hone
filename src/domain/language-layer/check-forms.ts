@@ -5,24 +5,27 @@ export type CheckFormsFault =
   | { readonly kind: "form-without-a-fix"; readonly form: string }
   | { readonly kind: "fix-for-an-undeclared-form"; readonly form: string };
 
+export type FormWithoutAFix = "refused" | "held";
+
 export const createCheckForms = (request: {
   readonly forms: readonly string[];
   readonly fixes: { readonly [form: string]: string };
+  readonly formWithoutAFix: FormWithoutAFix;
 }): Result<readonly CheckForm[], readonly CheckFormsFault[]> => {
   const fixes = new Map(Object.entries(request.fixes));
-  const held = request.forms.map((name): Result<CheckForm, CheckFormsFault> => {
+  const forms = request.forms.map((name): CheckForm => {
     const fix = fixes.get(name);
-    return fix === undefined
-      ? { outcome: "failed", error: { kind: "form-without-a-fix", form: name } }
-      : { outcome: "ok", value: { name, fix } };
+    return fix === undefined ? { name, missing: "fix" } : { name, fix };
   });
   const faults = [
-    ...held.flatMap((form) => (form.outcome === "failed" ? [form.error] : [])),
+    ...(request.formWithoutAFix === "refused"
+      ? forms.flatMap((form): readonly CheckFormsFault[] =>
+          "missing" in form ? [{ kind: "form-without-a-fix", form: form.name }] : [],
+        )
+      : []),
     ...[...fixes.keys()]
       .filter((form) => !request.forms.includes(form))
       .map((form): CheckFormsFault => ({ kind: "fix-for-an-undeclared-form", form })),
   ];
-  return faults.length > 0
-    ? { outcome: "failed", error: faults }
-    : { outcome: "ok", value: held.flatMap((form) => (form.outcome === "ok" ? [form.value] : [])) };
+  return faults.length > 0 ? { outcome: "failed", error: faults } : { outcome: "ok", value: forms };
 };
