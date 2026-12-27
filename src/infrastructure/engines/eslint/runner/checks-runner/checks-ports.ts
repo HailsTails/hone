@@ -6,8 +6,8 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import type { CoreInstall } from "../projection/core-install.ts";
-import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
 export type EslintPlatformPorts = {
   readonly fileText: FileTextPort;

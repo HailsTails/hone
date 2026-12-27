@@ -14,8 +14,8 @@ import type {
   IgnoredState,
   QueryInstance,
 } from "../eslint-port/config-reading.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   readBrokenConfigVerdict,
