@@ -1,3 +1,5 @@
+import type { SourceLocation } from "../../../protocol/plugin-rules/rule-sites.ts";
+
 export type RuleVisit = { visit(...nodes: unknown[]): unknown }["visit"];
 
 export type RuleVisitor = Readonly<Record<string, RuleVisit>>;
@@ -7,9 +9,18 @@ export type PluginRuleMeta = {
   readonly messages?: Readonly<Record<string, string>>;
 };
 
+export type GovernedRuleContext = {
+  readonly sourceCode: { readonly getAllComments: () => readonly unknown[] };
+  readonly report: (finding: {
+    readonly loc: SourceLocation;
+    readonly messageId: string;
+    readonly data: Readonly<Record<string, string>>;
+  }) => void;
+};
+
 export type PluginRule = {
   readonly meta: PluginRuleMeta;
-  create(context: never): RuleVisitor;
+  readonly create: (context: GovernedRuleContext) => RuleVisitor;
 };
 
 export type PluginRules = Readonly<Record<string, PluginRule>>;

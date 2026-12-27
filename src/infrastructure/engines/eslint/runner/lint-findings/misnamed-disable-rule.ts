@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
-import type { RuleContext, RuleMeta } from "../../../protocol/plugin-rules/rule-sites.ts";
+import type { RuleMeta } from "../../../protocol/plugin-rules/rule-sites.ts";
+import type { GovernedRuleContext } from "../eslint-port/plugin-rule.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
 import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
 import { inlineConfigNodeSchema } from "../pieces/eslint-plugin-schema.ts";
@@ -52,10 +53,6 @@ const mapCommentToNaming = (request: {
     ? "names-one"
     : "names-none";
 
-type CommentsContext = Pick<RuleContext, "report"> & {
-  readonly sourceCode: { readonly getAllComments: () => readonly unknown[] };
-};
-
 type MisnamedComment = { readonly comment: LintComment; readonly text: string };
 
 export const mapCommentsToMisnamed = (request: {
@@ -86,7 +83,7 @@ const MISNAMED_DISABLE_META: RuleMeta = {
 };
 
 const createCommentsListener = (request: {
-  readonly context: CommentsContext;
+  readonly context: GovernedRuleContext;
   readonly checkRuleIds: readonly string[];
 }): FileListener => ({
   [WHOLE_FILE_LISTENER]: () => {
@@ -107,6 +104,6 @@ export const createMisnamedDisableRule = (request: {
   readonly checkRuleIds: readonly string[];
 }) => ({
   meta: MISNAMED_DISABLE_META,
-  create: (context: CommentsContext): FileListener =>
+  create: (context: GovernedRuleContext): FileListener =>
     createCommentsListener({ context, checkRuleIds: request.checkRuleIds }),
 });

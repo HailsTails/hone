@@ -1,8 +1,9 @@
 import type * as TypescriptParserModule from "@typescript-eslint/parser";
-import type { ESLint } from "eslint";
+import type { ESLint, Rule } from "eslint";
 
 import type { CreateEslint, EslintSurfaceOptions } from "../eslint-port/eslint-surface.ts";
 import type { LintedFile, LintedMessage } from "../eslint-port/linted-file.ts";
+import type { InlineConfigPlugin } from "../native-exceptions/inline-config-rule.ts";
 import type { EslintMajorBoundary, NearestLookupOptions } from "./eslint-major-boundary.ts";
 
 export type { Rule } from "eslint";
@@ -35,20 +36,32 @@ export const lintedFileOf = (lintResult: ESLint.LintResult): LintedFile => ({
   messages: lintResult.messages.map(lintedMessageOf),
 });
 
+type ReceivedRule = {
+  readonly meta?: Rule.RuleMetaData;
+  readonly create: (context: Rule.RuleContext) => Rule.RuleListener;
+};
+
+type ReceivedPlugin = { readonly rules: Readonly<Record<string, ReceivedRule>> };
+
 const createOverrideConfig = (request: {
   readonly overrideConfig: NonNullable<EslintSurfaceOptions["overrideConfig"]>;
   readonly parser: TypescriptParser;
-}): ESLint.Options["overrideConfig"] => ({
-  ...request.overrideConfig,
-  languageOptions: { parser: request.parser },
-  files: [...request.overrideConfig.files],
-  rules: Object.fromEntries(
-    Object.entries(request.overrideConfig.rules).map(([ruleId, entry]) => [
-      ruleId,
-      typeof entry === "string" ? entry : [...entry],
-    ]),
-  ),
-});
+}): ESLint.Options["overrideConfig"] => {
+  const plugins: Readonly<Record<string, ReceivedPlugin | InlineConfigPlugin>> =
+    request.overrideConfig.plugins;
+  return {
+    ...request.overrideConfig,
+    plugins,
+    languageOptions: { parser: request.parser },
+    files: [...request.overrideConfig.files],
+    rules: Object.fromEntries(
+      Object.entries(request.overrideConfig.rules).map(([ruleId, entry]) => [
+        ruleId,
+        typeof entry === "string" ? entry : [...entry],
+      ]),
+    ),
+  };
+};
 
 const lookupOptionsOf = (request: {
   readonly nearestLookup: NearestLookupOptions;
