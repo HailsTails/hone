@@ -43,8 +43,8 @@ import {
   mapSettingsFileWriteToOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { mapRecordsSplitToOutcome } from "../infrastructure/command-line/upgrade/records-split-outcome.ts";
-import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
