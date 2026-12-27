@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { CheckTotal } from "../../domain/records/answering/check-totals.ts";
 import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
-import type { PlannedAssessment } from "../run/planned-assessment.ts";
 import { mapAssessmentToRecording, mapReportToHeldTotals } from "./recording-assessment.ts";
 
 const LOOPS_COUNTED: CountedChecks = {
@@ -20,7 +19,7 @@ const LOOPS_TOTAL: CheckTotal = {
 const CASTS_TOTAL: CheckTotal = { ...LOOPS_TOTAL, check: "claimed-type#casts" };
 
 describe("mapAssessmentToRecording", () => {
-  it.each<{ readonly planned: PlannedAssessment; readonly recording: PlannedAssessment }>([
+  it.each([
     { planned: { forfeiture: "this-run" }, recording: { forfeiture: "elsewhere" } },
     { planned: { forfeiture: "elsewhere" }, recording: { forfeiture: "elsewhere" } },
     { planned: { forfeiture: "no-new-findings" }, recording: { forfeiture: "no-new-findings" } },
@@ -28,7 +27,7 @@ describe("mapAssessmentToRecording", () => {
       planned: { forfeiture: "no-new-findings", counted: LOOPS_COUNTED },
       recording: { forfeiture: "no-new-findings" },
     },
-  ])(
+  ] as const)(
     "keeps every debt in force to be counted, planning $planned as $recording",
     ({ planned, recording }) => {
       const assessment = mapAssessmentToRecording(planned);
@@ -39,11 +38,7 @@ describe("mapAssessmentToRecording", () => {
 });
 
 describe("mapReportToHeldTotals", () => {
-  it.each<{
-    readonly name: string;
-    readonly assessment: PlannedAssessment;
-    readonly held: readonly CheckTotal[];
-  }>([
+  it.each([
     {
       name: "every check's total when every check is held to its count",
       assessment: { forfeiture: "no-new-findings" },
@@ -54,7 +49,7 @@ describe("mapReportToHeldTotals", () => {
       assessment: { forfeiture: "no-new-findings", counted: LOOPS_COUNTED },
       held: [LOOPS_TOTAL],
     },
-  ])("gives $name", ({ assessment, held }) => {
+  ] as const)("gives $name", ({ assessment, held }) => {
     const totals = mapReportToHeldTotals({
       assessment,
       report: {

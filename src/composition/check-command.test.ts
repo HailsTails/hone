@@ -576,14 +576,7 @@ describe("versionTwoCheckCommandOf", () => {
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly error: Extract<
-      ReturnType<GitPrePushPort["resolveScope"]>,
-      { readonly outcome: "failed" }
-    >["error"];
-    readonly line: RegExp;
-  }>([
+  it.each([
     {
       name: "the ref whose commit is not checked out",
       error: { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
@@ -598,7 +591,7 @@ describe("versionTwoCheckCommandOf", () => {
       },
       line: /^load failure: git-failed git rev-parse: fatal: not a repository\n$/u,
     },
-  ])("stops a push it cannot check, printing $name", async ({ error, line }) => {
+  ] as const)("stops a push it cannot check, printing $name", async ({ error, line }) => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const stagesOver = vi.fn<StagesOver>();

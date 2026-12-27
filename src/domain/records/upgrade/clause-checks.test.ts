@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { createClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import { mapAddressToNamedCheck, mapClauseToChecks, type NamedCheck } from "./clause-checks.ts";
+import { mapAddressToNamedCheck, mapClauseToChecks } from "./clause-checks.ts";
 
 describe("mapClauseToChecks", () => {
   it("reads the checks held under a clause's address", () => {
@@ -68,11 +68,7 @@ describe("mapAddressToNamedCheck", () => {
     expect(found).toEqual({ named: "check", check: rebindingTestBody });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly address: string | undefined;
-    readonly named: NamedCheck;
-  }>([
+  it.each([
     { name: "is unnamed when no check is named", address: undefined, named: { named: "unnamed" } },
     {
       name: "is not of the clause for another check",
@@ -84,7 +80,7 @@ describe("mapAddressToNamedCheck", () => {
       address: "nohash",
       named: { named: "not-of-the-clause", address: "nohash" },
     },
-  ])("$name", ({ address, named }) => {
+  ] as const)("$name", ({ address, named }) => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");
     const clauseChecks = createClauseIndex<readonly Check[]>({

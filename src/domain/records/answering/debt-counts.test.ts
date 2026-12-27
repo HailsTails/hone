@@ -201,18 +201,14 @@ describe("createDebtCounts", () => {
     expect(debtCounts).toEqual([]);
   });
 
-  it.each<{
-    readonly state: string;
-    readonly selected: RunMeasurement["selected"];
-    readonly generatedReaders?: RunMeasurement["generatedReaders"];
-  }>([
+  it.each([
     { state: "is not run", selected: ["loop-keyword#for-of"] },
     {
       state: "leaves a generated file alone",
       selected: SELECTED,
       generatedReaders: ["loop-keyword#while"],
     },
-  ])(
+  ] as const)(
     "counts whole-symptom debt by the checks that judge its file when another $state",
     ({ selected, generatedReaders = [] }) => {
       assert(areRepoPaths(DEBT_PATHS));

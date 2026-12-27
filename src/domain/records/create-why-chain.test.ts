@@ -7,8 +7,7 @@ import {
   type WhyChainDraft,
 } from "./create-why-chain.ts";
 import type { LegacyWhyChain } from "./discipline-exceptions/version-one-why-chain.ts";
-import type { WhyChainFault } from "./why-chain-fault.ts";
-import type { Why, WhyChain } from "./why-chain.ts";
+import type { WhyChain } from "./why-chain.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -120,11 +119,7 @@ describe("createWhyChain", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly changed: Partial<WhyChainDraft>;
-    readonly fault: WhyChainFault;
-  }>([
+  it.each([
     {
       name: "a missing question",
       changed: { whys: [FIRST, { ...SECOND, why: undefined }, THIRD, FOURTH, FIFTH] },
@@ -170,7 +165,7 @@ describe("createWhyChain", () => {
       },
       fault: { kind: "readback-without-therefore" },
     },
-  ])("finds $name", ({ changed, fault }) => {
+  ] as const)("finds $name", ({ changed, fault }) => {
     const chain = createWhyChain({ draft: { ...CAUSAL_WHY_CHAIN, ...changed } });
 
     expect(chain).toEqual({ outcome: "failed", error: [fault] });
@@ -276,7 +271,7 @@ describe("createLegacyWhyChain", () => {
     expect(chain).toEqual({ outcome: "ok", value: { ...LEGACY_WHY_CHAIN, rootCause } });
   });
 
-  it.each<{ readonly name: string; readonly part: Partial<Why>; readonly fault: WhyChainFault }>([
+  it.each([
     { name: "an empty why", part: { why: "" }, fault: { kind: "question-missing", position: 2 } },
     {
       name: "a why of only spaces",
@@ -303,7 +298,7 @@ describe("createLegacyWhyChain", () => {
       part: { evidence: "xxxxxxxxxxxxxxxx" },
       fault: { kind: "evidence-missing", position: 2 },
     },
-  ])("finds $name", ({ part, fault }) => {
+  ] as const)("finds $name", ({ part, fault }) => {
     const chain = createLegacyWhyChain({
       draft: {
         ...LEGACY_WHY_CHAIN,
