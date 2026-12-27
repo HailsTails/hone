@@ -1,4 +1,5 @@
 import type { NamedBan } from "../../language-layer/symptom-catalogue.ts";
+import type { Result } from "../../result.ts";
 
 export type BanStanding = "banned" | "not-banned";
 
@@ -42,3 +43,11 @@ export const banStandingOf = (request: {
   )
     ? "banned"
     : "not-banned";
+
+export const createUnbannedDependency = (request: {
+  readonly namedBans: readonly NamedBan[];
+  readonly dependency: string;
+}): Result<string, { readonly kind: "named-ban"; readonly dependency: string }> =>
+  banStandingOf(request) === "banned"
+    ? { outcome: "failed", error: { kind: "named-ban", dependency: request.dependency } }
+    : { outcome: "ok", value: request.dependency };

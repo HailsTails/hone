@@ -3,13 +3,10 @@ import type { z } from "zod";
 import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import {
-  type Authorisation,
   type CheckContent,
-  mapSymptomToAuthorisation,
   type NamedBan,
   mapOwesToPointAddress,
   type Pointed,
-  type Recipe,
   type SymptomAddress,
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -34,17 +31,23 @@ import {
   AUTHORISED_LOCATION_LACKS,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { NamedFolderKind } from "../../../domain/records/hone-records/named-folder-kind.ts";
-import { banStandingOf } from "../../../domain/records/hone-records/outside-dependency.ts";
+import { createUnbannedDependency } from "../../../domain/records/hone-records/outside-dependency.ts";
+import {
+  createDebtReach,
+  createDeviationRecipe,
+  createFiledSymptom,
+  type FiledSymptom,
+} from "../../../domain/records/hone-records/recorded-names.ts";
 import type { RecordedReach } from "../../../domain/records/hone-records/recorded-reach.ts";
 import {
-  createNamedRecordsFile,
+  createPlacedRecordsFile,
   type SingleFileKind,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
-import { type OwnedName, ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
+import type { OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
   carriedAuthorisedLocationWireSchema,
@@ -63,11 +66,6 @@ import {
 import { readRecordFields } from "./record-fields.ts";
 
 type Resolution<Value> = Result<Value, readonly RecordRefusal[]>;
-
-type FiledSymptom = {
-  readonly symptom: SymptomAddress;
-  readonly authorisation: Authorisation;
-};
 
 type RecordedSymptom = FiledSymptom & { readonly reach: RecordReach };
 
@@ -147,31 +145,6 @@ const readStatedForm = (request: { readonly entry: ReadonlyJsonValue }): Resolut
 const carriedForm = (request: { readonly entry: ReadonlyJsonValue }): HeldAs =>
   carriedFormSchema.safeParse(request.entry).success ? "carried" : "stated";
 
-const createFiled = (
-  request: Pick<RecordLookups, "content"> & {
-    readonly ruleSet: RuleSetIdentity;
-    readonly name: string;
-  },
-): Resolution<FiledSymptom> => {
-  const symptom = { ruleSet: request.ruleSet, name: request.name };
-  const held = request.content.symptom(symptom);
-  return held.outcome === "failed"
-    ? refusedWith({ kind: "unknown-symptom", symptom: request.name })
-    : resolved({ symptom, authorisation: mapSymptomToAuthorisation({ symptom: held.value }) });
-};
-
-const readRecipe = (
-  request: Pick<RecordLookups, "content"> & {
-    readonly ruleSet: RuleSetIdentity;
-    readonly name: string;
-  },
-): Resolution<Recipe> => {
-  const recipe = request.content.recipe({ ruleSet: request.ruleSet, name: request.name });
-  return recipe.outcome === "failed"
-    ? refusedWith({ kind: "unknown-recipe", recipe: ownedNameText(request) })
-    : resolved(recipe.value);
-};
-
 const mapCaseToOwing = (request: {
   readonly owing: OwnedName;
   readonly points: readonly Pointed[];
@@ -210,22 +183,17 @@ const createPlacedFile = (request: {
   readonly kind: NamedFolderKind;
   readonly name: string;
 }): Resolution<RepoPath> => {
-  const belongsIn = createNamedRecordsFile(request);
-  if (belongsIn.outcome === "failed") {
-    return refusedWith(belongsIn.error);
-  }
-  return request.file === belongsIn.value
-    ? resolved(request.file)
-    : refusedWith({ kind: "misplaced", belongsIn: belongsIn.value });
+  const placed = createPlacedRecordsFile(request);
+  return placed.outcome === "failed" ? refusedWith(placed.error) : placed;
 };
 
 const notBanned = (request: {
   readonly namedBans: readonly NamedBan[];
   readonly dependency: string;
-}): Resolution<string> =>
-  banStandingOf({ namedBans: request.namedBans, dependency: request.dependency }) === "banned"
-    ? refusedWith({ kind: "named-ban", dependency: request.dependency })
-    : resolved(request.dependency);
+}): Resolution<string> => {
+  const unbanned = createUnbannedDependency(request);
+  return unbanned.outcome === "failed" ? refusedWith(unbanned.error) : unbanned;
+};
 
 const mapTextToOutsideParty = (request: { readonly text: string }): OutsideParty => {
   if (request.text.endsWith(SCHEME_SEPARATOR)) {
@@ -267,32 +235,14 @@ const mapRecordedToReach = (
   }
 };
 
-const mapReachToDebtReach = (request: {
-  readonly symptom: SymptomAddress;
-  readonly reach: RecordReach;
-}): Resolution<SymptomReach> => {
-  const { reach } = request;
-  switch (reach.reaches) {
-    case "whole-symptom":
-    case "one-check":
-      return resolved(reach);
-    case "unknown-check":
-      return refusedWith({
-        kind: "unknown-check",
-        symptom: request.symptom.name,
-        check: reach.check,
-      });
-  }
-};
-
-const createFiledSymptom = (
+const createRecordedSymptom = (
   request: Resolving & {
     readonly kind: NamedFolderKind;
     readonly ruleSet: RuleSetIdentity;
     readonly recorded: RecordedReach;
   },
 ): Resolution<RecordedSymptom> => {
-  const filed = createFiled({
+  const filed = createFiledSymptom({
     content: request.content,
     ruleSet: request.ruleSet,
     name: request.recorded.symptom,
@@ -320,11 +270,11 @@ const createFiledSymptom = (
 const createDebtSymptom = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity; readonly recorded: RecordedReach },
 ): Resolution<DebtSymptom> => {
-  const filed = createFiledSymptom({ ...request, kind: "debt" });
+  const filed = createRecordedSymptom({ ...request, kind: "debt" });
   if (filed.outcome === "failed") {
     return filed;
   }
-  const reach = mapReachToDebtReach(filed.value);
+  const reach = createDebtReach(filed.value);
   return reach.outcome === "failed"
     ? reach
     : resolved({ symptom: filed.value.symptom, reach: reach.value });
@@ -382,7 +332,7 @@ const resolveAuthorisedReach = (request: {
 const resolveAuthorisedSymptom = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity; readonly recorded: RecordedReach },
 ): Resolution<AuthorisedSymptom> => {
-  const filed = createFiledSymptom({ ...request, kind: "authorised-locations" });
+  const filed = createRecordedSymptom({ ...request, kind: "authorised-locations" });
   if (filed.outcome === "failed") {
     return filed;
   }
@@ -575,15 +525,6 @@ const authorisedLocationOf = (
     ? resolveCarriedAuthorisedLocation(request)
     : resolveStatedAuthorisedLocation(request);
 
-const resolveRecipeReason = (request: {
-  readonly recipe: OwnedName;
-  readonly recipeReason: string;
-  readonly catalogueReason: string;
-}): Resolution<OwnedName> =>
-  request.catalogueReason === request.recipeReason
-    ? resolved(request.recipe)
-    : refusedWith({ kind: "recipe-reason-not-the-catalogues", ...request });
-
 const createDeviation = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity },
 ): Resolution<Deviation> => {
@@ -592,15 +533,12 @@ const createDeviation = (
     return form;
   }
   const { recipe: name, file, recipeReason, reasonFails, evidence, ruleHolds } = form.value;
-  const found = readRecipe({ content: request.content, ruleSet: request.ruleSet, name });
-  const recipe =
-    found.outcome === "failed"
-      ? found
-      : resolveRecipeReason({
-          recipe: { ruleSet: found.value.ruleSet, name: found.value.name },
-          recipeReason,
-          catalogueReason: found.value.reason.text,
-        });
+  const recipe = createDeviationRecipe({
+    content: request.content,
+    ruleSet: request.ruleSet,
+    name,
+    recipeReason,
+  });
   const placed = createPlacedFile({
     recordsFolder: request.recordsFolder,
     file: request.file,

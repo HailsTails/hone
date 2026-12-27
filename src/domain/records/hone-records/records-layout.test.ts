@@ -5,6 +5,7 @@ import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import {
   createNamedRecordsFile,
+  createPlacedRecordsFile,
   createRecordsPathBeneath,
   mapRecordsFileToStanding,
 } from "./records-layout.ts";
@@ -300,6 +301,60 @@ describe("the records file a record belongs in", () => {
     expect(namedRecordsFile).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-name", folder: "hone-records/acme/debt", name: "../x" },
+    });
+  });
+});
+
+describe("createPlacedRecordsFile", () => {
+  it.each([
+    {
+      file: "hone-records/debt/claimed-type.json",
+      placed: { outcome: "ok", value: "hone-records/debt/claimed-type.json" },
+    },
+    {
+      file: "hone-records/debt/other.json",
+      placed: {
+        outcome: "failed",
+        error: { kind: "misplaced", belongsIn: "hone-records/debt/claimed-type.json" },
+      },
+    },
+  ] as const)(
+    "places a record found in $file by the file its symptom names",
+    ({ file, placed }) => {
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
+      const foundIn = createRepoPath(file);
+      assert(foundIn.outcome === "ok");
+
+      const placedFile = createPlacedRecordsFile({
+        recordsFolder: recordsFolder.value,
+        file: foundIn.value,
+        ruleSet: TOOL_RULE_SET,
+        kind: "debt",
+        name: "claimed-type",
+      });
+
+      expect(placedFile).toEqual(placed);
+    },
+  );
+
+  it("refuses a name no records file can carry before judging where it sits", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const foundIn = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(foundIn.outcome === "ok");
+
+    const placedFile = createPlacedRecordsFile({
+      recordsFolder: recordsFolder.value,
+      file: foundIn.value,
+      ruleSet: TOOL_RULE_SET,
+      kind: "debt",
+      name: "Claimed Type",
+    });
+
+    expect(placedFile).toEqual({
+      outcome: "failed",
+      error: { kind: "not-a-records-name", folder: "hone-records/debt", name: "Claimed Type" },
     });
   });
 });
