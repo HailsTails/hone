@@ -1,17 +1,10 @@
 import type { FileReadFailure } from "../../../domain/content-files/content-file-failure.ts";
 import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
-import {
-  createRuleSetsInEffect,
-  type RuleSetCatalogue,
-  type RuleSetsInEffect,
-} from "../../../domain/language-layer/rule-sets-in-effect.ts";
-import type {
-  CheckAddress,
-  SymptomCatalogue,
-} from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { RuleSetsInEffect } from "../../../domain/language-layer/rule-sets-in-effect.ts";
+import type { CheckAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeclaredEditions } from "../../../domain/rule-set/edition-types.ts";
-import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
+import { compareRuleSets } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import type { CheckExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import type { RuleSetsFailure } from "../../../domain/rule-set/rule-sets-failure.ts";
@@ -50,6 +43,7 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
+import type { ListedRuleSet, ToolRuleContent } from "../tool-catalogue.ts";
 
 export type SettingsFailure =
   | SettingsFileFailure
@@ -75,34 +69,18 @@ const findListedRuleSets = (request: {
   );
 };
 
-const readHeldCatalogues = (
-  request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
-): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
-  const held = everyOk({
+const readListedRuleSets = (
+  request: SourcesRequest,
+): Result<readonly ListedRuleSet[], RuleSetsFailure> =>
+  everyOk({
     entries: findListedRuleSets(request),
-    resolve: (ruleSet): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
-      if (createRuleSetFacts({ ruleSet }).filesRoot === "install-root") {
-        return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
-      }
+    resolve: (ruleSet): Result<ListedRuleSet, RuleSetsFailure> => {
       const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
-      if (ruleSetRoot.outcome === "failed") {
-        return ruleSetRoot;
-      }
-      const catalogue = request.sources.catalogue({ ruleSetRoot: ruleSetRoot.value, ruleSet });
-      if (catalogue.outcome === "failed") {
-        return catalogue;
-      }
-      return {
-        outcome: "ok",
-        value:
-          catalogue.value.held === "catalogue"
-            ? [{ ruleSet, catalogue: catalogue.value.catalogue }]
-            : [],
-      };
+      return ruleSetRoot.outcome === "failed"
+        ? ruleSetRoot
+        : { outcome: "ok", value: { ruleSet, ruleSetRoot: ruleSetRoot.value } };
     },
   });
-  return held.outcome === "failed" ? held : { outcome: "ok", value: held.value.flat() };
-};
 
 const readVersionTwoSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
@@ -163,7 +141,7 @@ export type NamedSettingsReading = {
 };
 
 type NamedSettingsRequest = {
-  readonly catalogue: SymptomCatalogue;
+  readonly ruleContent: Pick<ToolRuleContent, "createRuleContent">;
   readonly sources: SettingsSources;
   readonly readPiece: CheckPieceSource;
   readonly settingsFormat: Pick<SettingsFileFormat, "fileOf">;
@@ -241,15 +219,15 @@ const createSelectedCheck = (
 
 const bindNamedSettings = (
   request: SourcesRequest & {
-    readonly catalogue: SymptomCatalogue;
+    readonly ruleContent: Pick<ToolRuleContent, "createRuleContent">;
     readonly readPiece: CheckPieceSource;
     readonly path: string;
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const held = readHeldCatalogues({ sources: request.sources, file, catalogue: request.catalogue });
-  if (held.outcome === "failed") return held;
-  const ruleSets = createRuleSetsInEffect({ tool: request.catalogue, listed: held.value });
+  const listed = readListedRuleSets({ sources: request.sources, file });
+  if (listed.outcome === "failed") return listed;
+  const ruleSets = request.ruleContent.createRuleContent({ listed: listed.value });
   if (ruleSets.outcome === "failed") return ruleSets;
   const choices = createNamedCheckChoices({
     content: ruleSets.value,
@@ -292,7 +270,7 @@ const bindNamedSettings = (
 };
 
 export const readNamedSettingsFile = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly ruleContent: Pick<ToolRuleContent, "createRuleContent">;
   readonly sources: SettingsSources;
   readonly file: VersionTwoSettingsFile;
   readonly readPiece: CheckPieceSource;

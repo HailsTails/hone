@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Case,
   Check,
@@ -36,6 +37,7 @@ import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
+import type { ToolRuleContent } from "./tool-catalogue.ts";
 import {
   measureEngines,
   readSettledCatalogue,
@@ -484,6 +486,11 @@ const BASE_READS: BaseReads = {
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
 };
 
+const TOOL_RULE_CONTENT: ToolRuleContent = {
+  tool: createToolRuleSetInEffect({ tool: createReportFixtures().reportCatalogue }),
+  createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+};
+
 const createStubStages = ({
   baseCommit,
   edition,
@@ -496,7 +503,7 @@ const createStubStages = ({
 }): VersionTwoStages => ({
   catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
     outcome: "ok",
-    value: createReportFixtures().reportCatalogue,
+    value: TOOL_RULE_CONTENT,
   }),
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
@@ -1199,7 +1206,7 @@ describe("runVersionTwo", () => {
       renamed: renamedCalls,
       engines: enginesCalls,
     }).toEqual({
-      settings: [[{ catalogue: createReportFixtures().reportCatalogue }]],
+      settings: [[{ ruleContent: TOOL_RULE_CONTENT }]],
       base: [[{ request: GIVEN_BASE.base }]],
       reads: [[{ base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" } }]],
       records: [[{ content: settings.content, recordsAtBase: BASE_READS.records }]],
@@ -1236,7 +1243,6 @@ describe("runVersionTwo", () => {
     };
     const stages = createStubStages({
       edition: firstEdition.value,
-      catalogue: () => ({ outcome: "ok", value: unheld }),
       settings: () => ({
         outcome: "ok",
         value: {
@@ -1269,13 +1275,12 @@ describe("runVersionTwo", () => {
   });
 
   it("fails with the base the base stage refused, and reads nothing at a base", () => {
-    const { reportCatalogue } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const reads = vi.fn<VersionTwoStages["reads"]>();
     const records = vi.fn<VersionTwoStages["records"]>();
     const stages: VersionTwoStages = {
-      catalogue: () => ({ outcome: "ok", value: reportCatalogue }),
+      catalogue: () => ({ outcome: "ok", value: TOOL_RULE_CONTENT }),
       settings: () => ({
         outcome: "ok",
         value: createSettings({

@@ -2,8 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../application/run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createRuleContent } from "../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Case,
   Principle,
@@ -63,6 +65,11 @@ const TOOL_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
+const TOOL_RULE_CONTENT: ToolRuleContent = {
+  tool: createToolRuleSetInEffect({ tool: TOOL_CATALOGUE }),
+  createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+};
+
 const createTeam = (name: RuleSetName) => {
   const ruleSet = { name };
   const principle: Principle = {
@@ -119,7 +126,7 @@ const createCatalogueStagesOver = (request: { readonly settings: NamedSettingsRe
   vi.fn<CatalogueStagesOver>().mockReturnValue({
     catalogue: vi
       .fn<VersionTwoStages["catalogue"]>()
-      .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
+      .mockReturnValue({ outcome: "ok", value: TOOL_RULE_CONTENT }),
     settings: vi
       .fn<VersionTwoStages["settings"]>()
       .mockReturnValue({ outcome: "ok", value: request.settings }),
@@ -396,7 +403,7 @@ describe("readCatalogueChains", () => {
     const stages = {
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
-        .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
+        .mockReturnValue({ outcome: "ok", value: TOOL_RULE_CONTENT }),
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "ok", value: team.settings }),
@@ -415,7 +422,7 @@ describe("readCatalogueChains", () => {
     const stages = {
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
-        .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
+        .mockReturnValue({ outcome: "ok", value: TOOL_RULE_CONTENT }),
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "ok", value: team.settings }),

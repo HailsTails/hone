@@ -30,7 +30,7 @@ export type NamedVersionOnePassRequest = Omit<
   NamedEnginesRequest,
   "settings" | "checks" | "answered" | "readChangedFiles"
 > &
-  Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
+  Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece" | "ruleContent"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
     readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
     readonly versionOne: VersionOneContent;
@@ -56,7 +56,6 @@ const createSettings = (
   }
   const settings = readNamedSettingsFile({
     ...request,
-    catalogue: request.versionOne.toolCatalogue,
     path: request.settingsPath,
     file: createWrittenSettingsFile(mapped.value.settings),
   });

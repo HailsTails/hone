@@ -29,8 +29,10 @@ import type {
   VersionOneTeamLayout,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../../application/run/tool-catalogue.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Check,
   Symptom,
@@ -256,7 +258,13 @@ const TOOL_CATALOGUE: ToolUpgradeCatalogue = {
 
 const EMPTY_TREE_REACH = {
   stages: {
-    catalogue: () => ({ outcome: "ok", value: FOUND_TREE_CATALOGUE }),
+    catalogue: () => ({
+      outcome: "ok",
+      value: {
+        tool: createToolRuleSetInEffect({ tool: FOUND_TREE_CATALOGUE }),
+        createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+      },
+    }),
     settings: () => ({ outcome: "ok", value: FOUND_TREE_SETTINGS }),
     base: () => ({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
     reads: () => ({
@@ -1734,7 +1742,7 @@ describe("runUpgrade", () => {
     ]);
   });
 
-  it("hands the version 1 check the upgrade content, and its settings sources the record kinds Hone's catalogue in it gives", () => {
+  it("hands the version 1 check the upgrade content, and its settings sources the repository's roots", () => {
     const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
     assert(areAbsolutePaths(located));
     assert(areRepoPaths(UPGRADE_PATHS));
@@ -1783,7 +1791,65 @@ describe("runUpgrade", () => {
       repoRoot: located.repoRoot,
       installRoot: located.installRoot,
       moduleExtension: ".ts",
-      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+    });
+  });
+
+  it("gives its rule content the record kinds Hone's catalogue in the upgrade content gives", () => {
+    const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(located));
+    assert(areRepoPaths(UPGRADE_PATHS));
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const boundCatalogueOf = vi
+      .fn<UpgradePorts["boundCatalogueOf"]>()
+      .mockReturnValue({ outcome: "ok", value: { held: "none" } });
+    const input = createUpgradeInput({
+      located,
+      paths: UPGRADE_PATHS,
+      ports: { ...PORTS, boundCatalogueOf },
+    });
+    const tool: ToolUpgradeCatalogue = {
+      catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
+    };
+    const versionOne = createVersionOneContent({ tool, teams: [] });
+    const beforeInput = createUpgradeBeforeInput({
+      ...input,
+      projectionFileText: command.fileText,
+      prepared: {
+        check: {
+          ...command,
+          repoRoot: located.repoRoot,
+          installRoot: located.installRoot,
+          moduleExtension: ".ts",
+          assessment: { forfeiture: "this-run" },
+          selectionRepository: { read: vi.fn() },
+          exceptionRepository: { read: vi.fn() },
+        },
+        read: createVersionOneRead({
+          exclude: UPGRADE_PATHS.vendor,
+          settings: UPGRADE_PATHS.versionOneSettings,
+        }),
+        tool: TOOL_CATALOGUE,
+        trackedPaths: [],
+      },
+      versionOne,
+    });
+
+    beforeInput.ruleContent.createRuleContent({
+      listed: [{ ruleSet: { name: acme.value }, ruleSetRoot: located.repoRoot }],
+    });
+
+    expect(boundCatalogueOf).toHaveBeenCalledExactlyOnceWith({
+      fileText: input.command.fileText,
+      path: input.command.path,
+      ruleSetRoot: located.repoRoot,
+      ruleSet: { name: acme.value },
+      installRoot: located.installRoot,
+      inheritedRecordKinds: [
+        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
+      ],
     });
   });
 });
@@ -2169,9 +2235,15 @@ describe("the debt the record commands record", () => {
       ...EMPTY_TREE_REACH.stages,
       catalogue: () => ({
         outcome: "ok",
-        value: LOOP_FOUND_TREE_CATALOGUE,
+        value: {
+          tool: createToolRuleSetInEffect({ tool: LOOP_FOUND_TREE_CATALOGUE }),
+          createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+        },
       }),
-      settings: () => ({ outcome: "ok", value: createLoopSettings(request.edition) }),
+      settings: () => ({
+        outcome: "ok",
+        value: createLoopSettings(request.edition),
+      }),
       notInGit: () => [],
       tree: () => ({
         outcome: "ok",

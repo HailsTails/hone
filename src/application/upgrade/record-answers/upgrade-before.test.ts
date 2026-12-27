@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createToolRuleSetInEffect } from "../../../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   AuthorisedLocationKind,
   Check,
@@ -26,6 +27,7 @@ import type { SelectionReading } from "../../../domain/settings/upgrade/selectio
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { SelectionRepository } from "../../ports/upgrade/selection-repository.ts";
 import type { VersionOneProjectionInspection } from "../../ports/upgrade/version-one-projection-port.ts";
+import type { ToolRuleContent } from "../../run/tool-catalogue.ts";
 import { createUpgradeBefore, mapClauseRuleIdsToCheckRules } from "./upgrade-before.ts";
 
 const REPO = "/repo";
@@ -162,13 +164,15 @@ const createEslintSelection = (request: {
   fileExceptionWhyChains: "optional",
 });
 
-const createSources = (request: { readonly catalogue: SymptomCatalogue }) => ({
+const createSources = () => ({
   settingsFile: vi.fn(),
   ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
-  catalogue: vi.fn().mockReturnValue({
-    outcome: "ok",
-    value: { held: "catalogue", catalogue: request.catalogue },
-  }),
+});
+
+const createToolContent = (): Pick<ToolRuleContent, "createRuleContent"> => ({
+  createRuleContent: vi
+    .fn<ToolRuleContent["createRuleContent"]>()
+    .mockReturnValue({ outcome: "ok", value: createToolRuleSetInEffect({ tool: CATALOGUE }) }),
 });
 
 const createInspection = (request: {
@@ -228,7 +232,8 @@ const createBeforeInput = (request: {
   },
   measureVersionOne: vi.fn(),
   engine: { load: vi.fn() },
-  sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
+  sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn() },
+  ruleContent: { createRuleContent: vi.fn() },
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   projectionFile: request.projectionFile,
@@ -248,6 +253,7 @@ const createEslintMeasuredBefore = (request: {
     outcome: "ok",
     value: createEslintSelection({ edition: request.edition, loops: request.loops }),
   });
+  const ruleContent = createToolContent();
   const input = createBeforeInput({
     read,
     repoRoot: request.repoRoot,
@@ -281,7 +287,8 @@ const createEslintMeasuredBefore = (request: {
         }),
       },
     }),
-    sources: createSources({ catalogue: CATALOGUE }),
+    sources: createSources(),
+    ruleContent,
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),
     projection: {
       inspect: async () => request.inspected,
@@ -299,7 +306,7 @@ const createEslintMeasuredBefore = (request: {
       }),
     },
   });
-  return { before, measureVersionOne };
+  return { before, measureVersionOne, ruleContent };
 };
 
 describe("createUpgradeBefore", () => {
@@ -375,6 +382,37 @@ describe("createUpgradeBefore", () => {
         findings: [],
         runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
       },
+    });
+  });
+
+  it("reads the settings of its named pass through the rule content it is handed", async () => {
+    const roots = UPGRADE_ROOTS;
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
+    const projections = MEASURED_FILES;
+    assert(areRepoPaths(projections));
+    const { pkgFile, settingsFile, rootFile } = projections;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { before, ruleContent } = createEslintMeasuredBefore({
+      repoRoot,
+      installRoot,
+      inspected: {
+        outcome: "ok",
+        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+      },
+      pkgFile,
+      settingsFile,
+      edition: firstEdition.value,
+      loops: loops.value,
+    });
+
+    await before.enginePass.findingsFor({ records: [] });
+
+    expect(ruleContent.createRuleContent).toHaveBeenCalledExactlyOnceWith({
+      listed: [{ ruleSet: "hone", ruleSetRoot: INSTALL }],
     });
   });
 
@@ -934,7 +972,8 @@ describe("createUpgradeBefore", () => {
           importSourcesOf: vi.fn(),
         },
       },
-      sources: createSources({ catalogue: CATALOGUE }),
+      sources: createSources(),
+      ruleContent: createToolContent(),
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(firstEdition.value) }),
       projection: {
         inspect: vi

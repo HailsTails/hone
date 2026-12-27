@@ -12,8 +12,10 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../application/run/tool-catalogue.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createRuleContent } from "../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Case,
   Check,
@@ -343,9 +345,13 @@ const createProjectingStages = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
 }): VersionTwoStages => ({
-  catalogue: vi
-    .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: request.catalogue }),
+  catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      tool: createToolRuleSetInEffect({ tool: request.catalogue }),
+      createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+    },
+  }),
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
     value: {

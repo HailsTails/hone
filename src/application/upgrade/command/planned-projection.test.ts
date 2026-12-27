@@ -13,6 +13,7 @@ import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
+import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
 import type { VersionOneCommandRequest } from "../../ports/upgrade/version-one-command-request.ts";
 import {
   type PlannedProjectionPorts,
@@ -138,9 +139,8 @@ describe("planProjectionEntries", () => {
 
 const createProjectionPorts = (): Pick<
   PlannedProjectionPorts,
-  "directory" | "settingsFormat" | "checkPieceSourceOf"
+  "settingsFormat" | "checkPieceSourceOf"
 > => ({
-  directory: { list: vi.fn(), create: vi.fn() },
   settingsFormat: UNUSED_SETTINGS_FORMAT,
   checkPieceSourceOf: vi.fn(),
 });
@@ -148,7 +148,6 @@ const createProjectionPorts = (): Pick<
 const createEmptySettingsSources = (): SettingsSources => ({
   settingsFile: vi.fn(),
   ruleSetRoot: vi.fn(),
-  catalogue: vi.fn(),
 });
 
 describe("createPlannedProjection", () => {
@@ -342,13 +341,13 @@ describe("createPlannedProjection", () => {
       installRoot: root.value,
       ...createProjectionPorts(),
       recordsReader: { recordsReadingOf },
-      boundCatalogueOf: () => ({ outcome: "ok", value: held(hone) }),
+      boundCatalogueOf: vi
+        .fn<BoundCatalogueOf>()
+        .mockReturnValueOnce({ outcome: "ok", value: held(hone) })
+        .mockReturnValueOnce({ outcome: "ok", value: held(team) }),
       settingsSourcesOf: () => ({
         settingsFile: vi.fn(),
         ruleSetRoot: () => ({ outcome: "ok", value: root.value }),
-        catalogue: vi
-          .fn<SettingsSources["catalogue"]>()
-          .mockReturnValue({ outcome: "ok", value: held(team) }),
       }),
       namedEngine: { load: vi.fn() },
     });

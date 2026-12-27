@@ -3,7 +3,10 @@ import { shownPathOfRepository } from "../infrastructure/command-line/installati
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
-import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
+import {
+  createCheckPieceSource,
+  createSettingsSources,
+} from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { RECORDS_FORMAT } from "../infrastructure/hone-records-folder/writing/records-text.ts";
@@ -13,7 +16,7 @@ import { createExceptionRepositories } from "../infrastructure/upgrade/disciplin
 import { exceptionEntryParser } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/upgrade/version-one-base/base-standing-records-source.ts";
 import { createFoundTreeRecordsSourceFactory } from "../infrastructure/upgrade/version-one-base/found-tree-records-source.ts";
-import { createCatalogueReader, createRuleSetSettingsSources } from "./catalogue-readers.ts";
+import { createCatalogueReader } from "./catalogue-readers.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import type { ToolPaths, ToolPorts } from "./tool-ports.ts";
@@ -83,7 +86,7 @@ export const createToolPorts = (
     boundCatalogueOf: createCatalogueReader({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,
     recordsFormat: RECORDS_FORMAT,
-    settingsSourcesOf: createRuleSetSettingsSources,
+    settingsSourcesOf: createSettingsSources,
     checkPieceSourceOf: createCheckPieceSource,
   };
 };

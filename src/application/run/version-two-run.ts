@@ -5,7 +5,7 @@ import {
   type CheckEngines,
   type HeldCheck,
 } from "../../domain/language-layer/rule-content.ts";
-import type { Check, SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../domain/records/answering/answered-files.ts";
 import {
   answerCountedFindings,
@@ -49,6 +49,7 @@ import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
 import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
+import type { ToolRuleContent } from "./tool-catalogue.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
 export type VersionTwoRun = {
@@ -77,9 +78,9 @@ export type EngineStageRequest = {
 export type ProjectionStageRequest = Omit<EngineStageRequest, "readChangedFiles" | "typedChecks">;
 
 export type VersionTwoStages = {
-  readonly catalogue: () => Result<SymptomCatalogue, RunLoadFailure>;
+  readonly catalogue: () => Result<ToolRuleContent, RunLoadFailure>;
   readonly settings: (request: {
-    readonly catalogue: SymptomCatalogue;
+    readonly ruleContent: ToolRuleContent;
   }) => Result<NamedSettingsReading, RunLoadFailure>;
   readonly base: (request: {
     readonly request: BaseRequest;
@@ -184,10 +185,10 @@ export const mapInputsToForfeiture = (request: {
 export const readSettledCatalogue = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
 }): Result<NamedSettingsReading, RunLoadFailure> => {
-  const catalogue = request.stages.catalogue();
-  return catalogue.outcome === "failed"
-    ? catalogue
-    : request.stages.settings({ catalogue: catalogue.value });
+  const ruleContent = request.stages.catalogue();
+  return ruleContent.outcome === "failed"
+    ? ruleContent
+    : request.stages.settings({ ruleContent: ruleContent.value });
 };
 
 export const createVersionTwoInputs = (request: {

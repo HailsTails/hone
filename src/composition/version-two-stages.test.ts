@@ -10,8 +10,10 @@ import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { HeldRecords } from "../application/ports/records/records-source.ts";
 import type { SettingsSources, SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
+import type { ToolRuleContent } from "../application/run/tool-catalogue.ts";
 import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createRuleContent } from "../domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../domain/language-layer/rule-sets-in-effect.ts";
 import type {
   Case,
   Check,
@@ -39,11 +41,10 @@ import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import {
   createChildMeasuredStagesOver,
   mapEngineStageToEnginesRequest,
@@ -384,7 +385,7 @@ const createVersionTwoPorts = (request: {
         recordsFolder,
         recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
       }),
-    settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
+    settingsSourcesOf: createSettingsSources,
   };
 };
 
@@ -502,7 +503,6 @@ describe("createCatalogueStages", () => {
           error: { kind: "config-absent", repo: "/repo" },
         }),
         ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
-        catalogue: vi.fn<SettingsSources["catalogue"]>(),
       }),
     };
     const stages = createCatalogueStages({
@@ -514,7 +514,12 @@ describe("createCatalogueStages", () => {
       },
     });
 
-    const settings = stages.settings({ catalogue });
+    const settings = stages.settings({
+      ruleContent: {
+        tool: createToolRuleSetInEffect({ tool: catalogue }),
+        createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+      },
+    });
 
     expect(settings).toEqual({
       outcome: "failed",
@@ -522,12 +527,10 @@ describe("createCatalogueStages", () => {
     });
     expect(ports.settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
       fileText: ports.fileText,
-      directory: ports.directory,
       path: ports.path,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".js",
-      toolRecordKinds: catalogue.recordKinds,
     });
   });
 
@@ -695,7 +698,10 @@ describe("createVersionTwoStages", () => {
       installRoot: installRoot.value,
       settingsFile: settingsFile.value,
     }).settings({
-      catalogue,
+      ruleContent: {
+        tool: createToolRuleSetInEffect({ tool: catalogue }),
+        createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+      },
     });
 
     expect(settings).toEqual({
@@ -725,7 +731,6 @@ describe("createVersionTwoStages", () => {
         error: { kind: "config-absent", repo: "/repo" },
       }),
       ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
-      catalogue: vi.fn<SettingsSources["catalogue"]>(),
     });
     const stages = createVersionTwoStages({
       settingsFile: settingsFile.value,
@@ -737,7 +742,12 @@ describe("createVersionTwoStages", () => {
       },
     });
 
-    const settings = stages.settings({ catalogue });
+    const settings = stages.settings({
+      ruleContent: {
+        tool: createToolRuleSetInEffect({ tool: catalogue }),
+        createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+      },
+    });
 
     expect(settings).toEqual({
       outcome: "failed",
@@ -745,12 +755,71 @@ describe("createVersionTwoStages", () => {
     });
     expect(settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
       fileText: ports.fileText,
-      directory: ports.directory,
       path: ports.path,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
-      toolRecordKinds: catalogue.recordKinds,
+    });
+  });
+
+  it("settles the settings' content through the rule content it is handed", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const ports = createVersionTwoPorts({
+      git: GIT_EMPTY,
+      recordsFolder: recordsFolder.value,
+      settingsFile: settingsFile.value,
+    });
+    const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
+      settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          path: "/repo/hone.config.json",
+          document: { version: 2, ruleSets: {}, checks: {} },
+        },
+      }),
+      ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
+    });
+    const stages = createVersionTwoStages({
+      settingsFile: settingsFile.value,
+      ports: { ...ports, settingsSourcesOf },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const settings = stages.settings({
+      ruleContent: {
+        tool: createToolRuleSetInEffect({ tool: createReportCatalogue() }),
+        createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>().mockReturnValue({
+          outcome: "failed",
+          error: {
+            kind: "rule-sets-share-a-check",
+            check: "loop-keyword#loops",
+            ruleSets: ["hone", "acme"],
+          },
+        }),
+      },
+    });
+
+    expect(settings).toEqual({
+      outcome: "failed",
+      error: {
+        context: "rule-sets",
+        failure: {
+          kind: "rule-sets-share-a-check",
+          check: "loop-keyword#loops",
+          ruleSets: ["hone", "acme"],
+        },
+      },
     });
   });
 
