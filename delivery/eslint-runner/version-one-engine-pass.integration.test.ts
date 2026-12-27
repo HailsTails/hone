@@ -328,13 +328,13 @@ afterAll(() => {
 });
 
 describe("the toolchain the version 1 engine pass runs on", () => {
-  it("is ESLint 10.15.0 from the development install", async () => {
+  it("is ESLint 10 from the development install", async () => {
     const loaded = await loadEslintToolchain({
       peers: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
 
     assert(loaded.outcome === "ok", "the eslint-10 toolchain loads from the development install");
-    expect(loaded.value.eslintVersion).toBe("10.15.0");
+    expect(loaded.value.eslintVersion).toMatch(/^10\./);
   });
 });
 

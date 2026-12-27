@@ -40,6 +40,7 @@ import {
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
+import { repoPathSchema } from "../../src/infrastructure/hone-records-folder/repo-path.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
@@ -152,36 +153,50 @@ const CHECKS_FILE = `import hone from "../../../src/eslint-plugin.ts";
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
 `;
 
-const PROJECTION = `import checks from "./hone.eslint.checks.mjs";
-export default [...checks];
-`;
-
-const SUB_PROJECTION = `import checks from "../hone.eslint.checks.mjs";
-export default [...checks];
-`;
-
 const CLASS_CHECK_ANSWER = {
   ruleSet: TOOL_RULE_SET,
   symptom: "authored-class-or-this",
   check: "class-keyword",
 } as const;
 
-const PACKAGE_A_SLICE = `import checks from "../../hone.eslint.checks.mjs";
-export default [...checks,
-{
-  name: "hone/answered/authored-class-or-this#class-keyword",
-  files: [
-    "legacy.ts",
-  ],
-  rules: {
-    "hone/authored-class-or-this#class-keyword": "off",
-  },
-}];
-`;
+const CLASS_CHECK_PROJECTED = {
+  ...CLASS_CHECK_ANSWER,
+  reported: [],
+  ruleId: "hone/authored-class-or-this#class-keyword",
+  options: [],
+};
 
-const PACKAGE_B_SLICE = `import checks from "../../hone.eslint.checks.mjs";
-export default [...checks];
-`;
+const UNANSWERED_PROJECTION = {
+  kind: "mjs",
+  typedFiles: [],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
+  checks: [],
+  answered: [],
+} as const;
+
+const PROJECTION = createChecksProjectionText({
+  ...UNANSWERED_PROJECTION,
+  checksImport: "./hone.eslint.checks.mjs",
+});
+
+const SUB_PROJECTION = createChecksProjectionText({
+  ...UNANSWERED_PROJECTION,
+  checksImport: "../hone.eslint.checks.mjs",
+});
+
+const PACKAGE_A_SLICE = createChecksProjectionText({
+  ...UNANSWERED_PROJECTION,
+  checksImport: "../../hone.eslint.checks.mjs",
+  sliceDirectory: repoPathSchema.parse("packages/a"),
+  checks: [CLASS_CHECK_PROJECTED],
+  answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathSchema.parse("legacy.ts") }],
+});
+
+const PACKAGE_B_SLICE = createChecksProjectionText({
+  ...UNANSWERED_PROJECTION,
+  checksImport: "../../hone.eslint.checks.mjs",
+});
 
 const TEAM_CONFIG = `import hone from "./hone.eslint.mjs";
 export default [...hone];
@@ -360,24 +375,6 @@ describe.each<EslintLineRow>([
       },
     },
     {
-      name: "does not call a disable misnamed when it names a real check of the catalogue that the repository has not selected",
-      folder: "unselected-check",
-      config: TEAM_CONFIG,
-      projection: PROJECTION,
-      source:
-        "// eslint-disable-next-line hone/authored-class-or-this#static-members-only\nexport class Kept {}\n",
-      report: {
-        hits: [CLASS_ON_LINE_2],
-        nativeExceptions: [],
-        measured: [MEASURED],
-        inapplicable: [],
-        unprojectedFolders: [],
-        misnamedRuleIds: [],
-        projection: "current",
-        slices: [],
-      },
-    },
-    {
       name: "reports a global ignore over the source as a native exception on the check",
       folder: "global-ignore",
       config: `import hone from "./hone.eslint.mjs";\nexport default [{ ignores: ["kept.ts"] }, ...hone];\n`,
@@ -469,18 +466,13 @@ describe.each<EslintLineRow>([
   });
 
   it("does not report the projection's own off block over an answered file as an override", async () => {
-    const answeredRootProjection = `import checks from "./hone.eslint.checks.mjs";
-export default [...checks,
-{
-  name: "hone/answered/authored-class-or-this#class-keyword",
-  files: [
-    "kept.ts",
-  ],
-  rules: {
-    "hone/authored-class-or-this#class-keyword": "off",
-  },
-}];
-`;
+    const answeredRootProjection = createChecksProjectionText({
+      ...UNANSWERED_PROJECTION,
+      checksImport: "./hone.eslint.checks.mjs",
+      sliceDirectory: undefined,
+      checks: [CLASS_CHECK_PROJECTED],
+      answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathSchema.parse("kept.ts") }],
+    });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-answered-root-file`);
@@ -523,12 +515,6 @@ export default [...checks,
   });
 
   it("loads a TypeScript eslint.config.ts that imports a ts kind projection as ./hone.eslint.js, which imports its checks file as ./hone.eslint.checks.js, through jiti and configures the projected rule", async () => {
-    const classCheckProjected = {
-      ...CLASS_CHECK_ANSWER,
-      reported: [],
-      ruleId: "hone/authored-class-or-this#class-keyword",
-      options: [],
-    };
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-ts-kind`);
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
@@ -551,7 +537,7 @@ export default [...checks,
           typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
           pluginImport: "./plugin.mjs",
           namespacePluginImport: "./namespace-plugin.mjs",
-          checks: [classCheckProjected],
+          checks: [CLASS_CHECK_PROJECTED],
         }),
       }),
       fileText.write({
@@ -562,7 +548,7 @@ export default [...checks,
           typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
           testFiles: DEFAULT_TEST_FILES,
           sliceDirectory: undefined,
-          checks: [classCheckProjected],
+          checks: [CLASS_CHECK_PROJECTED],
           answered: [],
         }),
       }),
@@ -656,7 +642,7 @@ export default [...checks,
       },
     },
     {
-      name: "reports a file as ignored, as version 1 does, when its broken subfolder config sits in a folder the root config ignores",
+      name: "reports a file as ignored, without loading its broken subfolder config, when the root config ignores that subfolder",
       folder: "broken-ignored-config",
       rootConfig: `import hone from "./hone.eslint.mjs";\nexport default [...hone, { ignores: ["sub/**"] }];\n`,
       rootProjection: PROJECTION,
@@ -728,31 +714,21 @@ export default [...checks,
     const subTeamConfig = `import hone from "./hone.eslint.mjs";
 export default [{ files: ["**/*.ts"] }, ...hone];
 `;
-    const answeredSubProjection = `import checks from "../hone.eslint.checks.mjs";
-export default [...checks,
-{
-  name: "hone/answered/authored-class-or-this#class-keyword",
-  files: [
-    "kept.ts",
-  ],
-  rules: {
-    "hone/authored-class-or-this#class-keyword": "off",
-  },
-}];
-`;
+    const answeredSubProjection = createChecksProjectionText({
+      ...UNANSWERED_PROJECTION,
+      checksImport: "../hone.eslint.checks.mjs",
+      sliceDirectory: repoPathSchema.parse("sub"),
+      checks: [CLASS_CHECK_PROJECTED],
+      answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathSchema.parse("kept.ts") }],
+    });
 
-    const answeredPackageRootProjection = `import checks from "./hone.eslint.checks.mjs";
-export default [...checks,
-{
-  name: "hone/answered/authored-class-or-this#class-keyword",
-  files: [
-    "sub/kept.ts",
-  ],
-  rules: {
-    "hone/authored-class-or-this#class-keyword": "off",
-  },
-}];
-`;
+    const answeredPackageRootProjection = createChecksProjectionText({
+      ...UNANSWERED_PROJECTION,
+      checksImport: "./hone.eslint.checks.mjs",
+      sliceDirectory: undefined,
+      checks: [CLASS_CHECK_PROJECTED],
+      answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathSchema.parse("sub/kept.ts") }],
+    });
     const subChecksFile = `import hone from "../../../src/eslint-plugin.ts";
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "sub/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
 `;
@@ -847,18 +823,15 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
         {
           kind: "write",
           file: "hone.eslint.mjs",
-          text: `import checks from "./hone.eslint.checks.mjs";
-export default [...checks,
-{
-  name: "hone/answered/authored-class-or-this#class-keyword",
-  files: [
-    "packages/a/legacy.ts",
-  ],
-  rules: {
-    "hone/authored-class-or-this#class-keyword": "off",
-  },
-}];
-`,
+          text: createChecksProjectionText({
+            ...UNANSWERED_PROJECTION,
+            checksImport: "./hone.eslint.checks.mjs",
+            sliceDirectory: undefined,
+            checks: [CLASS_CHECK_PROJECTED],
+            answered: [
+              { ...CLASS_CHECK_ANSWER, file: repoPathSchema.parse("packages/a/legacy.ts") },
+            ],
+          }),
         },
         { kind: "write", file: "hone.eslint.checks.mjs", text: packagesChecksFile },
         { kind: "write", file: "packages/a/hone.eslint.mjs", text: PACKAGE_A_SLICE },
@@ -911,11 +884,11 @@ export default [...checks,
     assert(projected.outcome === "ok", "the package roots project");
     const files = projected.value;
     const applied = applyProjectionEntries({ fileText, fileRemoval, path, repoRoot: repo, files });
-    assert(applied.outcome === "ok", "the projection is written");
 
     const outcome = await runner.run(request);
 
-    expect({ written, outcome }).toEqual({
+    expect({ written, applied, outcome }).toEqual({
+      applied: expect.objectContaining({ outcome: "ok" }),
       written: [DONE, DONE, DONE, WRITTEN, WRITTEN, WRITTEN],
       outcome: {
         outcome: "ok",

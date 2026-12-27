@@ -324,11 +324,11 @@ describe.each([
         repoRoot: repo,
         files: projected.value,
       });
-      assert(applied.outcome === "ok", "the projection is written");
 
       const outcome = await runner.run(request);
 
-      expect({ written, outcome }).toEqual({
+      expect({ written, applied, outcome }).toEqual({
+        applied: expect.objectContaining({ outcome: "ok" }),
         written: MONOREPO_WRITTEN,
         outcome: { outcome: "ok", value: team.report },
       });
