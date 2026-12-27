@@ -2892,10 +2892,7 @@ it("calls debt on a check left to another run unjudged for its file, not stale",
   });
 });
 
-it.each<{
-  readonly typedChecks: RunReportRequest["typedChecks"];
-  readonly reported: Pick<RunReport, "assessment">;
-}>([
+it.each([
   {
     typedChecks: "elsewhere",
     reported: {
@@ -2910,7 +2907,7 @@ it.each<{
   },
   { typedChecks: "this-run", reported: { assessment: [] } },
   { typedChecks: undefined, reported: { assessment: [] } },
-])(
+] as const)(
   "names only the check that needs types as left to another run, and only when typed checks are left to $typedChecks",
   ({ typedChecks, reported }) => {
     const repoPaths = { file: "src/a.ts", projectionFile: "hone.oxlint.json" };
