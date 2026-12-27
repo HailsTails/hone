@@ -40,6 +40,7 @@ import {
   type SettingsFileName,
 } from "../../../../../domain/settings/settings-file.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { createFolderGroups } from "../../../protocol/check-scope/folder-options.ts";
 import type {
   NamedChecksRunner,
   ChecksRunProjection,
@@ -782,19 +783,30 @@ type LintFindings = Pick<
   "hits" | "nativeExceptions" | "measured" | "inapplicable" | "misnamedRuleIds"
 >;
 
-const lintSelected = async (request: LintRequest): Promise<Outcome<readonly LintFindings[]>> => {
+const runSelectedRules = async (
+  request: LintRequest,
+): Promise<Outcome<readonly LintFindings[]>> => {
   const { run, ports } = request;
   const repository = ports.repositoryAt({ repoRoot: run.repoRoot });
-  const linted = await ports.eslint
-    .createGovernanceInstance({
-      repoRoot: run.repoRoot,
-      plugins: request.plugins,
-      rules: [
-        ...request.selected.map((entry) => ({ ruleId: entry.ruleId, options: entry.options })),
-        { ruleId: MISNAMED_DISABLE_RULE_ID, options: [] },
-      ],
-    })
-    .lintFiles({ files: run.files });
+  const linted = gatheredOutcomes({
+    outcomes: await Promise.all(
+      createFolderGroups({
+        entries: run.files.map((file) => ({ file })),
+        rules: request.selected,
+      }).map(({ entries, rules }) =>
+        ports.eslint
+          .createGovernanceInstance({
+            repoRoot: run.repoRoot,
+            plugins: request.plugins,
+            rules: [
+              ...rules.map(({ ruleId, options }) => ({ ruleId, options })),
+              { ruleId: MISNAMED_DISABLE_RULE_ID, options: [] },
+            ],
+          })
+          .lintFiles({ files: entries.map(({ file }) => file) }),
+      ),
+    ),
+  });
   return linted.outcome === "failed"
     ? linted
     : gatheredOutcomes({
@@ -837,7 +849,7 @@ const readTrackedExceptions = (
 const createLintedReport = async (
   request: LintRequest & { readonly status: ProjectionStatus },
 ): Promise<Outcome<NamedChecksRunReport>> => {
-  const findings = await lintSelected(request);
+  const findings = await runSelectedRules(request);
   if (findings.outcome === "failed") {
     return findings;
   }

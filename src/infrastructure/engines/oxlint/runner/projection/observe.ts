@@ -35,6 +35,7 @@ import {
   readSuppressions,
   type SuppressionCounts,
 } from "./bulk-suppressions.ts";
+import { runOxlintByFolder } from "./folder-measurement.ts";
 import { mapDisabledChecks } from "./inline.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
 import type { PlannedProjection } from "./project.ts";
@@ -437,20 +438,22 @@ const observeIncluded = (
   const { scope, rules, config } = request;
   const input = readScopeInput(request);
   if (input.outcome === "failed") return input;
-  const observed = request.configured({
+  const measured = runOxlintByFolder({
     ...input.value,
+    configured: request.configured,
     disableConfiguration: request.disableConfiguration,
     repoRoot: request.repoRoot,
     config: config.slice(config.lastIndexOf("/") + 1),
     projection: scope.file.slice(scope.file.lastIndexOf("/") + 1),
     rules: rules.map(({ rule }) => rule),
   });
-  if (observed.outcome === "failed") return observed;
-  if (observed.value.state === "not-included") {
-    const { overriding } = observed.value;
+  if (measured.outcome === "failed") return measured;
+  const { sources, observed } = measured.value;
+  if (observed.state === "not-included") {
+    const { overriding } = observed;
     return createNotIncludedObservation({ file: scope.file, config, override: overriding });
   }
-  return observeFindings({ ...request, input: input.value, observed: observed.value });
+  return observeFindings({ ...request, input: { ...input.value, sources }, observed });
 };
 
 export const observeProjection = (

@@ -1,8 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../domain/settings/test-files.ts";
-import { createScopePatterns, createTestPatterns } from "./scope-patterns.ts";
+import { createFolderPatterns, createScopePatterns, createTestPatterns } from "./scope-patterns.ts";
 
 const ROOT_IGNORES = [
   "**/*.d.ts",
@@ -238,5 +239,55 @@ describe("createTestPatterns", () => {
     const patterns = createTestPatterns({ testFiles, sliceDirectory: slice.value });
 
     expect(patterns).toStrictEqual(["**/*.{ts,tsx,mts,cts}"]);
+  });
+});
+
+describe("createFolderPatterns", () => {
+  it("reaches every source file for the repository root", () => {
+    const patterns = createFolderPatterns({ folder: ".", sliceDirectory: undefined });
+
+    expect(patterns).toEqual(["**/*.{ts,tsx,mts,cts}"]);
+  });
+
+  it("reaches the source files under a folder, whose name it takes literally", () => {
+    const paths = { folder: "app/[id]" };
+    assert(areRepoPaths(paths));
+
+    const patterns = createFolderPatterns({ folder: paths.folder, sliceDirectory: undefined });
+
+    expect(patterns).toEqual(["app/\\[id\\]/**/*.{ts,tsx,mts,cts}"]);
+  });
+
+  it("names a folder inside a package from that package", () => {
+    const paths = { folder: "packages/app/ui", slice: "packages/app" };
+    assert(areRepoPaths(paths));
+
+    const patterns = createFolderPatterns({ folder: paths.folder, sliceDirectory: paths.slice });
+
+    expect(patterns).toEqual(["ui/**/*.{ts,tsx,mts,cts}"]);
+  });
+
+  it.each(["packages", "packages/app"])(
+    "reaches every source file of a package that sits in the folder %s",
+    (folder) => {
+      const paths = { folder, slice: "packages/app" };
+      assert(areRepoPaths(paths));
+
+      const patterns = createFolderPatterns({ folder: paths.folder, sliceDirectory: paths.slice });
+
+      expect(patterns).toEqual(["**/*.{ts,tsx,mts,cts}"]);
+    },
+  );
+
+  it.each([
+    { name: "one whose name the package's begins", folder: "packages/app-ui" },
+    { name: "one whose name begins the package's", folder: "packages/ap" },
+  ])("reaches nothing for a folder beside the package, even $name", ({ folder }) => {
+    const paths = { folder, slice: "packages/app" };
+    assert(areRepoPaths(paths));
+
+    const patterns = createFolderPatterns({ folder: paths.folder, sliceDirectory: paths.slice });
+
+    expect(patterns).toEqual([]);
   });
 });

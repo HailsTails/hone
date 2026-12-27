@@ -1,5 +1,5 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { IdentifierKind } from "../settings/casing.ts";
+import type { FileCasing, IdentifierKind } from "../settings/casing.ts";
 import { mapEditionToReach } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
 import { createRuleSetFacts } from "./rule-set-facts.ts";
@@ -36,6 +36,7 @@ export const nonNullAssertionMessage: Readonly<Record<RejectedAssertion, string>
 export type HoneCheckOptions =
   | NamingOptions
   | StaticMembersOptions
+  | { readonly kind: "filename-case"; readonly casings: readonly FileCasing[] }
   | {
       readonly kind: "parameter-count";
       readonly maximumSlots: number;

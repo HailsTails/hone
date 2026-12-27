@@ -4,6 +4,8 @@ import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-se
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import type { MisnamedRuleId } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { JsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
+import type { FolderOptions } from "../../../protocol/check-scope/folder-options.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 
 export type { MisnamedRuleId };
@@ -19,5 +21,6 @@ export type SelectedNamedCheck = {
   readonly symptom: string;
   readonly ruleId: string;
   readonly options: RuleOptions;
+  readonly folderOptions?: readonly FolderOptions<JsonValue>[];
   readonly scope?: CheckScope;
 };

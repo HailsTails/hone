@@ -4,11 +4,13 @@ import { createRepoPath } from "../repository/repo-path.ts";
 import type { Layer } from "./conventions.ts";
 import { mapFileToLayer, mapLayersToReach } from "./layers.ts";
 
-it("names the layer of the folder a file sits in", () => {
+it("names the layer of the folder a file sits in, wherever that layer lists it", () => {
   const domainFolder = createRepoPath("src/domain");
   assert(domainFolder.outcome === "ok");
   const applicationFolder = createRepoPath("src/application");
   assert(applicationFolder.outcome === "ok");
+  const operationsFolder = createRepoPath("src/operations");
+  assert(operationsFolder.outcome === "ok");
   const file = createRepoPath("src/application/run/run.ts");
   assert(file.outcome === "ok");
   const domain: Layer = {
@@ -20,7 +22,7 @@ it("names the layer of the folder a file sits in", () => {
   const application: Layer = {
     name: "application",
     role: "application",
-    folders: [applicationFolder.value],
+    folders: [operationsFolder.value, applicationFolder.value],
     reaches: ["domain"],
   };
 

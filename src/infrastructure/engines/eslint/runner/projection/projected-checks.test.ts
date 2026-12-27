@@ -150,6 +150,43 @@ describe("createProjectedNamedChecks", () => {
     });
   });
 
+  it("projects the options a binding gives each folder", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBindings = createEslintBindings({
+      bindings: [
+        {
+          ...SKIPPED_TESTS_BINDING,
+          edition: firstEdition.value,
+          folderOptions: [
+            { folder: ".", checkOptions: { kind: "filename-case", casings: ["snake_case"] } },
+          ],
+        },
+      ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projectedNamedChecks = createProjectedNamedChecks({
+      checks: PLUGIN_CHECKS,
+      eslintBindings: eslintBindings.value,
+    });
+
+    expect(projectedNamedChecks).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          reported: [],
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          ruleId: "hone/test-switched-off#skipped-tests",
+          options: [],
+          folderOptions: [{ folder: ".", options: [{ casings: ["snake_case"] }] }],
+        },
+      ],
+    });
+  });
+
   it("projects a scoped binding's scope onto its check and leaves an unscoped binding's check without one", () => {
     const checks = [SKIPPED_TESTS_CHECK, PARAMETER_COUNT_CHECK];
     const firstEdition = createEdition("1");

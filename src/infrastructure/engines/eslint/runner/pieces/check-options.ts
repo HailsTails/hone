@@ -4,6 +4,9 @@ import {
   nonNullAssertionMessage,
 } from "../../../../../domain/rule-set/check-options.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { FolderCheckOptions } from "../../../../../domain/rule-set/folder-check-options.ts";
+import type { JsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
+import type { FolderOptions } from "../../../protocol/check-scope/folder-options.ts";
 import type {
   EslintPieceSettings,
   RuleOptions,
@@ -14,7 +17,7 @@ import {
   typescriptEslintNamingOptions,
 } from "../../../protocol/plugin-settings/typescript-eslint-options.ts";
 
-const eslintArguments = (options: HoneCheckOptions): RuleOptions => {
+const createEslintArguments = (options: HoneCheckOptions): RuleOptions => {
   switch (options.kind) {
     case "parameter-count":
       return [{ max: options.maximumSlots, countVoidThis: options.voidReceiver === "count" }];
@@ -24,6 +27,8 @@ const eslintArguments = (options: HoneCheckOptions): RuleOptions => {
       return typescriptEslintClassOptions(options);
     case "naming-convention":
       return typescriptEslintNamingOptions(options);
+    case "filename-case":
+      return [{ casings: [...options.casings] }];
     case "non-null-assertions":
       return options.rejects.map((assertion) => ({
         selector: assertion === "asserted-value" ? "TSNonNullExpression" : "[definite=true]",
@@ -40,5 +45,15 @@ export const readEslintCheckOptions = (request: {
   readonly checkOptions: CheckOptionBinding["checkOptions"];
 }): RuleOptions => {
   const { checkOptions } = request;
-  return checkOptions.kind === "piece" ? ruleOptionsOf(request) : eslintArguments(checkOptions);
+  return checkOptions.kind === "piece"
+    ? ruleOptionsOf(request)
+    : createEslintArguments(checkOptions);
 };
+
+export const readEslintFolderOptions = (request: {
+  readonly folderOptions?: readonly FolderCheckOptions[] | undefined;
+}): readonly FolderOptions<JsonValue>[] =>
+  (request.folderOptions ?? []).map(({ folder, checkOptions }) => ({
+    folder,
+    options: createEslintArguments(checkOptions),
+  }));

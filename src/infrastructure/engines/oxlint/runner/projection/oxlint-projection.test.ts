@@ -250,6 +250,103 @@ describe("createOxlintProjection", () => {
     });
   });
 
+  it("gives each folder the package holds its own options, outer folders first and before the answers", () => {
+    const paths = {
+      directory: "packages/app",
+      config: "packages/app/.oxlintrc.json",
+      file: "packages/app/hone.oxlint.json",
+      debt: "packages/app/src/debt.ts",
+      ui: "packages/app/src/ui",
+      src: "packages/app/src",
+      server: "packages/server",
+    };
+    assert(areRepoPaths(paths));
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { ...paths, files: [paths.debt], unchecked: [] },
+      tsconfigs: new Map(),
+      rules: [
+        {
+          rule: {
+            kind: "native",
+            id: "typescript/no-explicit-any",
+            options: [],
+            folderOptions: [
+              { folder: paths.ui, options: ["ui"] },
+              { folder: paths.server, options: ["server"] },
+              { folder: paths.src, options: ["src"] },
+            ],
+          },
+          binding: { ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION },
+        },
+      ],
+      answers: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "untyped-value",
+          check: "explicit-any",
+          file: paths.debt,
+        },
+      ],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [],
+    });
+
+    expect(projection.config.overrides).toEqual([
+      { files: ["**/*.{ts,tsx,mts,cts}"], rules: { "typescript/no-explicit-any": ["error"] } },
+      {
+        files: ["src/**/*.{ts,tsx,mts,cts}"],
+        rules: { "typescript/no-explicit-any": ["error", "src"] },
+      },
+      {
+        files: ["src/ui/**/*.{ts,tsx,mts,cts}"],
+        rules: { "typescript/no-explicit-any": ["error", "ui"] },
+      },
+      { files: ["./src/debt.ts"], rules: { "typescript/no-explicit-any": "off" } },
+    ]);
+  });
+
+  it("gives a folder the options of each rule that has some for it", () => {
+    const paths = { file: "hone.oxlint.json", config: ".oxlintrc.json", ui: "ui" };
+    assert(areRepoPaths(paths));
+    const binding = { ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION };
+    const native = { kind: "native", options: [] } as const;
+    const folderOptions = [{ folder: paths.ui, options: ["any"] }];
+    const others = [{ folder: paths.ui, options: ["parameters"] }];
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { ...paths, directory: undefined, files: [], unchecked: [] },
+      tsconfigs: new Map(),
+      rules: [
+        { rule: { ...native, id: "typescript/no-explicit-any", folderOptions }, binding },
+        { rule: { ...native, id: "eslint/max-params", folderOptions: others }, binding },
+      ],
+      answers: [],
+      testFiles: DEFAULT_TEST_FILES,
+      generated: [],
+    });
+
+    expect(projection.config.overrides).toEqual([
+      {
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        rules: { "typescript/no-explicit-any": ["error"], "eslint/max-params": ["error"] },
+      },
+      {
+        files: ["ui/**/*.{ts,tsx,mts,cts}"],
+        rules: {
+          "typescript/no-explicit-any": ["error", "any"],
+          "eslint/max-params": ["error", "parameters"],
+        },
+      },
+    ]);
+  });
+
   it("orders scoped overrides by scope and their rules by id, whatever order the rules come in", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

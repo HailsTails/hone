@@ -3,15 +3,21 @@ import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { CHECK_ADDRESS_SEPARATOR } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { Specific } from "../../../../../domain/language-layer/specifics.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { compareFolderDepths } from "../../../../../domain/repository/repository-folder.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
+import type { JsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
-import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
-import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
+import type { FolderOptions } from "../../../protocol/check-scope/folder-options.ts";
+import {
+  createFolderPatterns,
+  createScopePatterns,
+  SOURCE_FILES,
+} from "../../../protocol/check-scope/scope-patterns.ts";
 import type {
   ReusedRuleSource,
   RuleOptions,
@@ -30,6 +36,7 @@ export type ProjectedCheck = {
   readonly check: string;
   readonly ruleId: string;
   readonly options: RuleOptions;
+  readonly folderOptions?: readonly FolderOptions<JsonValue>[];
   readonly scope?: CheckScope;
   readonly reuses?: ReusedRuleSource;
   readonly sourceEdition?: Edition;
@@ -82,6 +89,8 @@ export const mapChecksProjectionOutputsToTypedFiles = (request: {
 };
 
 const CHECKS_BLOCK = `${CHECKS_PLUGIN_NAMESPACE}/checks`;
+
+const FOLDER_BLOCK = `${CHECKS_PLUGIN_NAMESPACE}/folder`;
 
 const ANSWERED_BLOCK = `${CHECKS_PLUGIN_NAMESPACE}/answered`;
 
@@ -352,6 +361,40 @@ const createScopedBlocks = (request: {
     .toSorted((left, right) => compareCodeUnits({ left: left.scope, right: right.scope }))
     .map((block) => block.text);
 
+const createFolderBlocks = (request: {
+  readonly checks: readonly ProjectedCheck[];
+  readonly typedFiles: readonly string[];
+  readonly sliceDirectory: RepoPath | undefined;
+}): readonly string[] =>
+  [
+    ...Map.groupBy(
+      request.checks.flatMap((check) =>
+        (check.folderOptions ?? []).map(({ folder, options }) => ({ folder, check, options })),
+      ),
+      ({ folder }) => folder,
+    ),
+  ]
+    .toSorted(([left], [right]) => compareFolderDepths({ left, right }))
+    .flatMap(([folder, entries]) => {
+      const files = createFolderPatterns({ folder, sliceDirectory: request.sliceDirectory });
+      return files.length === 0
+        ? []
+        : [
+            createProjectionBlockText({
+              block: {
+                name: `${FOLDER_BLOCK}/${folder}`,
+                files,
+                ignores: request.typedFiles,
+                rules: createSortedRules({
+                  rules: entries.map(({ check, options }) =>
+                    createEnabledEntry({ check: { ...check, options } }),
+                  ),
+                }),
+              },
+            }),
+          ];
+    });
+
 export const createChecksProjectionText = (request: {
   readonly kind: ProjectionKind;
   readonly checksImport: string;
@@ -364,6 +407,7 @@ export const createChecksProjectionText = (request: {
   const entries = [
     `...${CHECKS_IMPORT_NAME}`,
     ...createScopedBlocks(request),
+    ...createFolderBlocks(request),
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),
   ];
   return `import ${CHECKS_IMPORT_NAME} from ${quoted({ text: request.checksImport })};\n${createExportedListText({ kind: request.kind, name: PROJECTION_NAME, entries })}`;

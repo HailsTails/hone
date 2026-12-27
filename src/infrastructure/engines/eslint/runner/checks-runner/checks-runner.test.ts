@@ -3620,9 +3620,10 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
   const createClassGovernanceRunner = (request: { readonly kept: RepoPath }) => {
     const projectionFiles = createEslintProjectionFiles();
+    const governance = lintingNothing();
     const createGovernanceInstance = vi
       .fn<EslintPort["createGovernanceInstance"]>()
-      .mockReturnValue(lintingNothing());
+      .mockReturnValue(governance);
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: { default: { rules: { "no-class-authoring": reusedRule } } },
@@ -3643,8 +3644,52 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       },
       modules: { load },
     });
-    return { runner, createGovernanceInstance };
+    return { runner, createGovernanceInstance, governance };
   };
+
+  it("lints the files of a folder with that folder's options, apart from the other files", async () => {
+    const paths = { kept: "kept.ts", ui: "ui", button: "ui/button.ts" };
+    assert(areRepoPaths(paths));
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const { runner, createGovernanceInstance, governance } = createClassGovernanceRunner({
+      kept: paths.kept,
+    });
+
+    await runner.run({
+      ...createClassCheckRequest({ kept: paths.kept }),
+      files: [paths.kept, paths.button],
+      bindings: [
+        {
+          ...CLASS_BINDING,
+          edition: edition.value,
+          folderOptions: [
+            { folder: paths.ui, checkOptions: { kind: "filename-case", casings: ["PascalCase"] } },
+          ],
+        },
+      ],
+    });
+    const [keptCreation, folderCreation, ...others] = createGovernanceInstance.mock.calls;
+    assert.isDefined(keptCreation);
+    assert.isDefined(folderCreation);
+    const [{ rules: keptRules }] = keptCreation;
+    const [{ rules: folderRules }] = folderCreation;
+
+    expect(others).toEqual([]);
+    expect(keptRules).toEqual([
+      { ruleId: "hone/authored-class-or-this#class-keyword", options: [] },
+      { ruleId: "hone/misnamed-disable", options: [] },
+    ]);
+    expect(folderRules).toEqual([
+      {
+        ruleId: "hone/authored-class-or-this#class-keyword",
+        options: [{ casings: ["PascalCase"] }],
+      },
+      { ruleId: "hone/misnamed-disable", options: [] },
+    ]);
+    expect(governance.lintFiles).toHaveBeenNthCalledWith(1, { files: ["kept.ts"] });
+    expect(governance.lintFiles).toHaveBeenNthCalledWith(2, { files: ["ui/button.ts"] });
+  });
 
   it("governs with each of Hone's own rules, and a misnamed-disable rule that knows every check's rule id, selected or not", async () => {
     const kept = createRepoPath("kept.ts");

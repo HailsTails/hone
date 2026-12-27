@@ -1,4 +1,5 @@
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import type { RepositoryFolder } from "../../../../domain/repository/repository-folder.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
@@ -127,6 +128,19 @@ const createScopedPatterns = (request: {
             ignores: [...request.authored, ...createProductionIgnores(request)],
           };
   }
+};
+
+export const createFolderPatterns = (request: {
+  readonly folder: RepositoryFolder;
+  readonly sliceDirectory: RepoPath | undefined;
+}): readonly string[] => {
+  const { folder, sliceDirectory } = request;
+  if (folder === ".") return [SOURCE_FILES];
+  if (sliceDirectory === undefined) return [`${mapNameToGlob(folder)}/${SOURCE_FILES}`];
+  if (`${sliceDirectory}/`.startsWith(`${folder}/`)) return [SOURCE_FILES];
+  return folder.startsWith(`${sliceDirectory}/`)
+    ? [`${mapNameToGlob(folder.slice(sliceDirectory.length + 1))}/${SOURCE_FILES}`]
+    : [];
 };
 
 export const createScopePatterns = (request: {

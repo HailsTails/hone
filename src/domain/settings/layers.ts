@@ -1,25 +1,17 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import { mapFileToDeepestFolder } from "../repository/repository-folder.ts";
 import type { Layer } from "./conventions.ts";
-
-type PlacedFolder = { readonly layer: Layer; readonly depth: number };
-
-const mapFolderToDepth = (folder: RepoPath): number => folder.split("/").length;
 
 export const mapFileToLayer = (request: {
   readonly layers: readonly Layer[];
   readonly file: RepoPath;
-}): Layer | undefined =>
-  request.layers
-    .flatMap((layer): readonly PlacedFolder[] =>
-      layer.folders
-        .filter((folder) => request.file.startsWith(`${folder}/`))
-        .map((folder) => ({ layer, depth: mapFolderToDepth(folder) })),
-    )
-    .reduce<PlacedFolder | undefined>(
-      (deepest, placed) =>
-        deepest === undefined || placed.depth > deepest.depth ? placed : deepest,
-      undefined,
-    )?.layer;
+}): Layer | undefined => {
+  const deepest = mapFileToDeepestFolder({
+    folders: request.layers.flatMap(({ folders }) => folders),
+    file: request.file,
+  });
+  return request.layers.find(({ folders }) => folders.some((folder) => folder === deepest));
+};
 
 export type LayerReach = "reached" | "unreached";
 

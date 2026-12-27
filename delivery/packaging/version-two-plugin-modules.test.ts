@@ -180,7 +180,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
       settings: FILENAME_CASE_SETTINGS,
       anchor: { kind: "file" },
-      conventions: ["generated"],
+      conventions: ["generated", "casing"],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "name-off-its-casing", check: "filename-case" },
       reported: {},

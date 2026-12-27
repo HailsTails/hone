@@ -3,7 +3,7 @@
   "anchor": {
     "kind": "file"
   },
-  "conventions": ["generated"],
+  "conventions": ["generated", "casing"],
   "settings": {
     "rule": "filename-case",
     "pluginNamespace": "hone-name-off-its-casing-filename-case",

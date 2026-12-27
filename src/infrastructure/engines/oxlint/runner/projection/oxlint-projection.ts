@@ -2,6 +2,7 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { mapTextToCheckNames } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { compareFolderDepths } from "../../../../../domain/repository/repository-folder.ts";
 import { CHECK_SCOPES } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { compareRuleSets } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
@@ -14,6 +15,7 @@ import type { GeneratedFiles } from "../../../../../domain/settings/conventions.
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import {
+  createFolderPatterns,
   createScopePatterns,
   createTestPatterns,
   SOURCE_FILES,
@@ -93,10 +95,9 @@ const createOverride = (request: {
       ];
 };
 
-const createEnabledRule = (request: { readonly rule: SelectedOxlintRule }): ConfigRule => [
-  "error",
-  ...request.rule.options,
-];
+const createEnabledRule = (request: {
+  readonly rule: Pick<SelectedOxlintRule, "options">;
+}): ConfigRule => ["error", ...request.rule.options];
 
 const createScopedOverrides = (request: {
   readonly rules: readonly ProjectionRule[];
@@ -127,6 +128,33 @@ const createScopedOverrides = (request: {
     })
     .toSorted((left, right) => CHECK_SCOPES.indexOf(left.scope) - CHECK_SCOPES.indexOf(right.scope))
     .map(({ override }) => override);
+
+const createFolderOverrides = (request: {
+  readonly rules: readonly ProjectionRule[];
+  readonly sliceDirectory: RepoPath | undefined;
+}): readonly OxlintOverride[] =>
+  [
+    ...Map.groupBy(
+      request.rules.flatMap(({ rule }) =>
+        (rule.folderOptions ?? []).map(({ folder, options }) => ({ folder, id: rule.id, options })),
+      ),
+      ({ folder }) => folder,
+    ),
+  ]
+    .toSorted(([left], [right]) => compareFolderDepths({ left, right }))
+    .flatMap(([folder, entries]) => {
+      const files = createFolderPatterns({ folder, sliceDirectory: request.sliceDirectory });
+      return files.length === 0
+        ? []
+        : [
+            {
+              files,
+              rules: Object.fromEntries(
+                entries.map((entry) => [entry.id, createEnabledRule({ rule: entry })]),
+              ),
+            },
+          ];
+    });
 
 const createFilteredOverrides = (request: {
   readonly rules: readonly ProjectionRule[];
@@ -233,6 +261,7 @@ export const createOxlintProjection = (request: {
         testFiles: request.testFiles,
         sliceDirectory: scope.directory,
       }),
+      ...createFolderOverrides({ rules: sortedRules, sliceDirectory: scope.directory }),
       ...createFilteredOverrides({
         rules: sortedRules,
         testFiles: request.testFiles,

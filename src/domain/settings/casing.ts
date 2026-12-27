@@ -6,6 +6,8 @@ export type FileCasing = FileCasings[number];
 
 export const FILE_CASINGS: FileCasings = ["kebab-case", "PascalCase", "camelCase", "snake_case"];
 
+export const DEFAULT_FILE_CASINGS: readonly FileCasing[] = ["kebab-case", "PascalCase"];
+
 type IdentifierCasings = readonly ["camelCase", "PascalCase", "snake_case", "CONSTANT_CASE"];
 
 export type IdentifierCasing = IdentifierCasings[number];
