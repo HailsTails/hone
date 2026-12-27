@@ -10,7 +10,6 @@ import {
 import type {
   Case,
   Check,
-  CorrectUse,
   CheckAddress,
   Engine,
   Pointed,
@@ -28,13 +27,11 @@ import type {
   PlacedRecord,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { UnresolvedReference } from "../../../domain/runner/runner-result-types.ts";
 import {
   mapAnsweredToLine,
   mapCheckToLine,
@@ -776,11 +773,7 @@ describe("mapFindingToLine", () => {
     );
   });
 
-  it.each<{
-    readonly held: string;
-    readonly correctUses: readonly CorrectUse[];
-    readonly line: string;
-  }>([
+  it.each([
     {
       held: "no correct use, and names none",
       correctUses: [],
@@ -799,7 +792,7 @@ describe("mapFindingToLine", () => {
       ],
       line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: acme/outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the adapter for dates; authorised-location (a vendored copy)",
     },
-  ])(
+  ] as const)(
     "uses the team symptom's own page in its finding when the symptom holds $held",
     ({ correctUses, line }) => {
       const acme = createRuleSetName("acme");
@@ -1101,7 +1094,7 @@ describe("the lines that name a check", () => {
     expect(line).toBe("date-used-directly#clock-sources walker edition 2 of 3");
   });
 
-  it.each<{ readonly standing: OverrideStanding; readonly expected: string }>([
+  it.each([
     {
       standing: { standing: "applied" },
       expected: "date-used-directly#clock-sources forfeiture no-new-findings",
@@ -1124,7 +1117,7 @@ describe("the lines that name a check", () => {
         /^date-used-directly#clock-sources forfeiture no-new-findings, .+/u,
       ),
     },
-  ])(
+  ] as const)(
     "prints a forfeiture override by its check, the forfeiture it sets and whether this run applied it when $standing.standing",
     ({ standing, expected }) => {
       const line = mapForfeitureToLine({
@@ -1472,11 +1465,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     );
   });
 
-  it.each<{
-    readonly name: string;
-    readonly reason: UnresolvedReference;
-    readonly printed: RegExp;
-  }>([
+  it.each([
     {
       name: "a missing reference",
       reason: { kind: "reference-missing", reference: "./tsconfig.node.json" },
@@ -1508,7 +1497,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
       printed:
         /TS5083 Cannot read file 'missing\.json'\.; TS6053 File '@tsconfig\/absent\/tsconfig\.json' not found\.$/u,
     },
-  ])("prints the data of $name on the line", ({ reason, printed }) => {
+  ] as const)("prints the data of $name on the line", ({ reason, printed }) => {
     const appConfig = createRepoPath("tsconfig.app.json");
     assert(appConfig.outcome === "ok");
     const finding: CheckFinding = {

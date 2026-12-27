@@ -15,10 +15,8 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { FieldRefusal, FieldRefused } from "../../../domain/report/field-refused.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../document-fields.ts";
 import {
   recordKindNameSchema,
@@ -960,11 +958,7 @@ describe("mapCatalogueFileToContent", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly document: ReadonlyJsonValue;
-    readonly faults: readonly ReadonlyJsonValue[];
-  }>([
+  it.each([
     {
       name: "a principle listed twice",
       document: {
@@ -1505,7 +1499,7 @@ describe("mapCatalogueFileToContent", () => {
         },
       ],
     },
-  ])("refuses $name", ({ document, faults }) => {
+  ] as const)("refuses $name", ({ document, faults }) => {
     const file = catalogueFileSchema.parse(document);
 
     const content = mapCatalogueFileToContent({
@@ -1554,12 +1548,7 @@ describe("mapCatalogueFileToContent", () => {
 });
 
 describe("catalogueFileSchema", () => {
-  it.each<{
-    readonly name: string;
-    readonly document: ReadonlyJsonValue;
-    readonly path: FieldRefused["path"];
-    readonly refusal: FieldRefusal;
-  }>([
+  it.each([
     {
       name: "a name that is not lower-case and hyphenated",
       document: {
@@ -1705,7 +1694,7 @@ describe("catalogueFileSchema", () => {
       path: ["version"],
       refusal: { kind: "value-not-allowed", allowed: [1] },
     },
-  ])("refuses $name", ({ document, path, refusal }) => {
+  ] as const)("refuses $name", ({ document, path, refusal }) => {
     const fields = readDocumentFields({ schema: catalogueFileSchema, document });
 
     expect(fields).toEqual({
