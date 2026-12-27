@@ -879,16 +879,19 @@ describe("CD-5 configured tracker patterns", () => {
     {
       name: "accepts a directive whose reference names a checked file",
       comment: "// @ts-ignore reason (spec-7)",
+      readPresence: REPOSITORY.readPresence,
       found: [],
     },
     {
       name: "accepts a directive whose reference names a file no engine checks",
       comment: "// @ts-ignore reason (spec-9)",
+      readPresence: REPOSITORY.readPresence,
       found: [],
     },
     {
       name: "flags a directive whose reference names no tracked file, saying which",
       comment: "// @ts-ignore reason (spec-8)",
+      readPresence: REPOSITORY.readPresence,
       found: [
         {
           check: ADDRESS,
@@ -899,18 +902,20 @@ describe("CD-5 configured tracker patterns", () => {
     },
     {
       name: "flags a task whose unchecked target was deleted while still indexed",
-      comment: "// TODO(spec-10) later",
+      comment: "// TODO(spec-9) later",
+      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("absent"),
       found: [
         {
           check: ADDRESS,
           anchor: { line: 7, column: 2 },
-          snippet: "no tracked file at specs/10.md: // TODO(spec-10) later",
+          snippet: "no tracked file at specs/9.md: // TODO(spec-9) later",
         },
       ],
     },
     {
       name: "flags a task whose reference names no tracked file, saying which",
       comment: "// TODO(spec-8) later",
+      readPresence: REPOSITORY.readPresence,
       found: [
         {
           check: ADDRESS,
@@ -919,12 +924,11 @@ describe("CD-5 configured tracker patterns", () => {
         },
       ],
     },
-  ])("$name", ({ comment, found }) => {
+  ])("$name", ({ comment, readPresence, found }) => {
     const paths = {
       file: FILE,
       checked: "specs/7.md",
       unchecked: "specs/9.md",
-      deleted: "specs/10.md",
     };
     assert(areRepoPaths(paths));
     const edition = createEdition("1");
@@ -940,9 +944,9 @@ describe("CD-5 configured tracker patterns", () => {
       repository: {
         ...REPOSITORY,
         files: [paths.file, paths.checked],
-        readPresence: ({ file }) => (file === paths.deleted ? "absent" : "present"),
+        readPresence,
       },
-      uncheckedFiles: [paths.unchecked, paths.deleted],
+      uncheckedFiles: [paths.unchecked],
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
