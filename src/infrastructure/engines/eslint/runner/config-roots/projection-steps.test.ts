@@ -20,23 +20,25 @@ const ROOTS = {
   repoRoot: "/repo",
   installRoot: "/repo/node_modules/@hailstails/hone",
 } as const;
-const PIECE_ROOT = "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14";
-const LOOPS_PIECE_ROOT = "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-15";
+const PIECE_ROOT =
+  "/repo/node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword";
+const LOOPS_PIECE_ROOT =
+  "/repo/node_modules/@hailstails/hone/infrastructure/engines/eslint/loop-keyword/loop-statement";
 const SETTINGS_FILE = "disciplines.json";
 
 const CLASS_SETTINGS = {
   pluginNamespace: "hone",
-  pluginModule: "cd14/cd14.eslint-plugin.ts",
+  pluginModule: "class-authoring.ts",
   rule: "no-class-authoring",
 };
 
 const LOOPS_IN_HONE_SETTINGS = {
   pluginNamespace: "hone",
-  pluginModule: "loops/loops.eslint-plugin.ts",
+  pluginModule: "loops.ts",
   rule: "no-for-of",
 };
 
-const ROOT_PROJECTION_WITH_PACKAGE_LOCATION = `import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+const ROOT_PROJECTION_WITH_PACKAGE_LOCATION = `import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -46,7 +48,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/file-records/CD-14#class-syntax",
+    name: "hone-core/file-records/authored-class-or-this#class-keyword",
     files: [
       "packages/a/src/factory.ts",
     ],
@@ -55,7 +57,7 @@ export default [
 ];
 `;
 
-const PACKAGE_A_SLICE = `import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+const PACKAGE_A_SLICE = `import piece0 from "../../node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -65,7 +67,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/file-records/CD-14#class-syntax",
+    name: "hone-core/file-records/authored-class-or-this#class-keyword",
     files: [
       "src/factory.ts",
     ],
@@ -93,7 +95,7 @@ const createRequest = (request: {
 
 const createFactoryOffBlock = (request: { readonly files: readonly RepoPath[] }): OffBlock => ({
   category: "file-records",
-  label: "CD-14#class-syntax",
+  label: "authored-class-or-this#class-keyword",
   ruleIds: ["hone/no-class-authoring"],
   scope: { kind: "files", files: request.files },
 });
@@ -171,7 +173,7 @@ describe("createProjectionSteps writing the projection", () => {
         [
           {
             path: "/repo/disciplines.eslint.mjs",
-            text: `import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+            text: `import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -272,7 +274,7 @@ export default [
         [
           {
             path: "/repo/disciplines.eslint.mjs",
-            text: `import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+            text: `import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -282,7 +284,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/file-records/CD-14#class-syntax",
+    name: "hone-core/file-records/authored-class-or-this#class-keyword",
     files: [
       "src/factory.ts",
     ],
@@ -363,7 +365,7 @@ export default [
       [
         {
           path: "/repo/disciplines.eslint.mjs",
-          text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+          text: `import piece0 from "@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -563,7 +565,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
     const fileText = createFileText();
     const steps = createWindowsSteps({ fileText });
     const otherDrivePiece = createRule({
-      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+      pieceRoot: "D:\\dc\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
       edition: firstEdition.value,
       settings: CLASS_SETTINGS,
     });
@@ -586,7 +588,8 @@ describe("createProjectionSteps writing the selected pieces", () => {
         error: [
           {
             kind: "piece-invalid",
-            pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+            pieceRoot:
+              "D:\\dc\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
             detail: { kind: "on-another-root" },
           },
         ],
@@ -724,7 +727,7 @@ describe("createProjectionSteps writing package projection slices", () => {
         [
           {
             path: "/repo/disciplines.eslint.mjs",
-            text: `import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+            text: `import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -998,7 +1001,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
     assert(firstEdition.outcome === "ok");
     const steps = createWindowsSteps({ fileText: createFileText() });
     const otherDrivePiece = createRule({
-      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+      pieceRoot: "D:\\dc\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
       edition: firstEdition.value,
       settings: CLASS_SETTINGS,
     });
@@ -1018,7 +1021,8 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
       error: [
         {
           kind: "piece-invalid",
-          pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+          pieceRoot:
+            "D:\\dc\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
           detail: { kind: "on-another-root" },
         },
       ],
@@ -1034,7 +1038,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
     assert(firstEdition.outcome === "ok");
     const steps = createWindowsSteps({ fileText: createFileText() });
     const reusingPiece = createRule({
-      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+      pieceRoot: "D:\\dc\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
       edition: firstEdition.value,
       settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
     });
@@ -1172,7 +1176,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
           namespace: "hone",
           importName: "piece0",
           imports: [
-            'import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";',
+            'import piece0 from "../../node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";',
           ],
           plugin: "piece0",
           rules: ["no-class-authoring"],
@@ -1226,8 +1230,8 @@ describe("createProjectionSteps reading namespace plugins", () => {
           importName: "piece0",
           imports: [
             'import piece0_create from "../../node_modules/@hailstails/hone/src/namespace-plugin.ts";',
-            'import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";',
-            'import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";',
+            'import piece0_0 from "../../node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";',
+            'import piece0_1 from "../../node_modules/@hailstails/hone/infrastructure/engines/eslint/loop-keyword/loop-statement/loops.ts";',
           ],
           plugin:
             'piece0_create({ namespace: "hone", plugins: [piece0_0, piece0_1], selected: {"no-class-authoring":0,"no-for-of":1} })',
@@ -1316,7 +1320,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
           namespace: "hone",
           importName: "teamPlugin",
           imports: [
-            'import teamPlugin from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";',
+            'import teamPlugin from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";',
           ],
           plugin: "teamPlugin",
           rules: ["no-class-authoring"],

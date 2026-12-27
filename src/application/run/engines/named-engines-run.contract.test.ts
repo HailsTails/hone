@@ -36,7 +36,7 @@ const SOURCE = "src/a.ts";
 
 const README = "README.md";
 
-const AUDIT = "walker" as const;
+const WALKER = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -49,7 +49,7 @@ const CAST_ENGINE_CHECK: EngineCheck = {
 };
 
 const WALKER_BINDING = {
-  engine: AUDIT,
+  engine: WALKER,
   address: "claimed-type#cast-expressions",
   ruleSet: "hone",
   anchor: { kind: "file" },
@@ -101,8 +101,8 @@ const UNUSED_PATH: Pick<PathPort, "join"> = { join: vi.fn<PathPort["join"]>() };
 
 const MODULES: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
-const AUDIT_RUN: NamedEngineRun = {
-  engine: AUDIT,
+const WALKER_RUN: NamedEngineRun = {
+  engine: WALKER,
   hits: [],
   nativeExceptions: [],
   coverableKinds: [],
@@ -115,7 +115,7 @@ const AUDIT_RUN: NamedEngineRun = {
   misnamedRuleIds: [],
 };
 
-const ESLINT_RUN: NamedEngineRun = { ...AUDIT_RUN, engine: ESLINT };
+const ESLINT_RUN: NamedEngineRun = { ...WALKER_RUN, engine: ESLINT };
 
 const createEngineStub = () => {
   const load = vi.fn<NamedEnginePort["load"]>();
@@ -192,7 +192,7 @@ describe("runNamedEngines", () => {
     const eslint: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const walkerRun = vi
       .fn<LoadedEngine["run"]>()
-      .mockResolvedValue({ outcome: "ok", value: AUDIT_RUN });
+      .mockResolvedValue({ outcome: "ok", value: WALKER_RUN });
     const eslintRun = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: ESLINT_RUN });
@@ -231,9 +231,9 @@ describe("runNamedEngines", () => {
     expect(walkerRun).toHaveBeenCalledTimes(1);
     expect(eslintRun).toHaveBeenCalledTimes(1);
     expect({ run, loaded: load.mock.calls }).toEqual({
-      run: { outcome: "ok", value: [AUDIT_RUN, ESLINT_RUN] },
+      run: { outcome: "ok", value: [WALKER_RUN, ESLINT_RUN] },
       loaded: [
-        [{ ...location, engine: AUDIT }],
+        [{ ...location, engine: WALKER }],
         [{ ...location, engine: ESLINT, projectionKind: "mjs" }],
       ],
     });
@@ -286,7 +286,7 @@ describe("runNamedEngines", () => {
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: {
-        run: async () => ({ outcome: "ok", value: AUDIT_RUN }),
+        run: async () => ({ outcome: "ok", value: WALKER_RUN }),
         project: async () => ({ outcome: "ok", value: [] }),
       },
     });
@@ -302,7 +302,7 @@ describe("runNamedEngines", () => {
     );
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
-      engine: AUDIT,
+      engine: WALKER,
       installRoot: install.value,
       moduleExtension: ".ts",
       modules: MODULES,

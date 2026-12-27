@@ -3,16 +3,6 @@
   "records": [
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/published-manifest/published-manifest.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/type-declarations/eslint-plugin-type.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts",
       "findings": 3
     },
@@ -29,11 +19,6 @@
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/node/modules/package-location-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/node/path-port.test.ts",
       "findings": 1
     },
     {

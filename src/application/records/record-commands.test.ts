@@ -86,7 +86,7 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
-const AUDIT = "walker" as const;
+const WALKER_NAME = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -269,7 +269,7 @@ const RECORDS_FOLDER = "hone-records";
 const createClockFinding = (request: { readonly orderFile: RepoPath }): CheckFinding => ({
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   file: request.orderFile,
   anchor: { line: 14, column: 0 },
   snippet: "chargedAt",
@@ -461,7 +461,7 @@ const RECORD_FILES = { orderFile: ORDER_FILE, debtFile: DEBT_FILE, recordsFolder
 
 describe("hone record-debt over a run's unanswered findings", () => {
   const walkerRun: NamedGovernedRun = {
-    engine: AUDIT,
+    engine: WALKER_NAME,
     nativeExceptions: [],
     coverableKinds: [],
     unprojectedFolders: [],
@@ -529,7 +529,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const disable: AttributedCheckException = {
       ruleSet: TOOL_RULE_SET,
       kind: "inline-disable",
-      engine: AUDIT,
+      engine: WALKER_NAME,
       check: "date-used-directly#clock-sources",
       file: orderFile,
       line: 20,

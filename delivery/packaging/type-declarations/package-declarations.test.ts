@@ -11,7 +11,7 @@ import {
   typedExportOf,
 } from "./package-declarations.ts";
 
-const ENTRY = { subpath: "audit", source: "api/audit.ts" };
+const ENTRY = { subpath: "walker", source: "api/walker.ts" };
 
 const declaration = (request: {
   readonly path: string;
@@ -29,12 +29,15 @@ const EMITTED: DeclarationEmit = {
   diagnostics: [],
   declarations: [
     declaration({
-      path: "api/audit.d.ts",
-      specifiers: ["../core/values/result.js", "../mechanisms/audit/runner/typescript-parse.js"],
+      path: "api/walker.d.ts",
+      specifiers: [
+        "../core/values/result.js",
+        "../src/infrastructure/engines/walker/runner/typescript-parse.js",
+      ],
     }),
     declaration({ path: "core/values/result.d.ts", specifiers: [] }),
     declaration({
-      path: "mechanisms/audit/runner/typescript-parse.d.ts",
+      path: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts",
       specifiers: ["typescript"],
     }),
     declaration({ path: "core/check/run-check.d.ts", specifiers: ["zod"] }),
@@ -67,9 +70,9 @@ describe("typedExportOf", () => {
     const typedExport = typedExportOf({ entry: ENTRY });
 
     expect(typedExport).toEqual({
-      subpath: "audit",
-      declaration: "api/audit.d.ts",
-      module: "api/audit.js",
+      subpath: "walker",
+      declaration: "api/walker.d.ts",
+      module: "api/walker.js",
     });
   });
 });
@@ -77,7 +80,7 @@ describe("typedExportOf", () => {
 describe("declarationReachedBy", () => {
   it("resolves a relative .js specifier to the declaration beside it, from the importing declaration's folder", () => {
     const reached = declarationReachedBy({
-      from: "api/audit.d.ts",
+      from: "api/walker.d.ts",
       specifier: "../core/values/result.js",
     });
 
@@ -85,7 +88,7 @@ describe("declarationReachedBy", () => {
   });
 
   it("is undefined for a package specifier", () => {
-    const reached = declarationReachedBy({ from: "api/audit.d.ts", specifier: "typescript" });
+    const reached = declarationReachedBy({ from: "api/walker.d.ts", specifier: "typescript" });
 
     expect(reached).toBeUndefined();
   });
@@ -95,13 +98,13 @@ describe("reachableDeclarations", () => {
   it("follows relative specifiers from the roots and leaves out what nothing reaches", () => {
     const declarations = reachableDeclarations({
       declarations: EMITTED.declarations,
-      roots: ["api/audit.d.ts"],
+      roots: ["api/walker.d.ts"],
     });
 
     expect(declarations).toEqual([
-      "api/audit.d.ts",
+      "api/walker.d.ts",
       "core/values/result.d.ts",
-      "mechanisms/audit/runner/typescript-parse.d.ts",
+      "src/infrastructure/engines/walker/runner/typescript-parse.d.ts",
     ]);
   });
 });
@@ -117,11 +120,11 @@ describe("selectPublishedDeclarations", () => {
     expect(publishedDeclarations).toEqual({
       outcome: "ok",
       value: [
-        { path: "api/audit.d.ts", text: "api/audit.d.ts\n" },
+        { path: "api/walker.d.ts", text: "api/walker.d.ts\n" },
         { path: "core/values/result.d.ts", text: "core/values/result.d.ts\n" },
         {
-          path: "mechanisms/audit/runner/typescript-parse.d.ts",
-          text: "mechanisms/audit/runner/typescript-parse.d.ts\n",
+          path: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts",
+          text: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts\n",
         },
       ],
     });
@@ -139,7 +142,7 @@ describe("selectPublishedDeclarations", () => {
       error: [
         {
           kind: "import-unshipped",
-          path: "mechanisms/audit/runner/typescript-parse.d.ts",
+          path: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts",
           specifier: "typescript",
         },
       ],
@@ -153,7 +156,7 @@ describe("selectPublishedDeclarations, judging what each declaration's emit refu
       emit: {
         diagnostics: [],
         declarations: [
-          declaration({ path: "api/audit.d.ts", specifiers: ["../core/check/run-check.js"] }),
+          declaration({ path: "api/walker.d.ts", specifiers: ["../core/check/run-check.js"] }),
           {
             ...declaration({ path: "core/check/run-check.d.ts", specifiers: [] }),
             refusals: [REFUSAL],
@@ -175,7 +178,7 @@ describe("selectPublishedDeclarations, judging what each declaration's emit refu
       emit: {
         diagnostics: [],
         declarations: [
-          declaration({ path: "api/audit.d.ts", specifiers: [] }),
+          declaration({ path: "api/walker.d.ts", specifiers: [] }),
           {
             ...declaration({ path: "core/check/run-check.d.ts", specifiers: [] }),
             refusals: [REFUSAL],
@@ -188,7 +191,7 @@ describe("selectPublishedDeclarations, judging what each declaration's emit refu
 
     expect(publishedDeclarations).toEqual({
       outcome: "ok",
-      value: [{ path: "api/audit.d.ts", text: "api/audit.d.ts\n" }],
+      value: [{ path: "api/walker.d.ts", text: "api/walker.d.ts\n" }],
     });
   });
 });
@@ -200,7 +203,7 @@ describe("selectPublishedDeclarations, refusing an incomplete emit", () => {
         ...EMITTED,
         diagnostics: [
           {
-            place: { kind: "file", path: "api/audit.ts" },
+            place: { kind: "file", path: "api/walker.ts" },
             message: { kind: "parser-text", parser: "typescript", text: "Cannot find module" },
           },
         ],
@@ -215,7 +218,7 @@ describe("selectPublishedDeclarations, refusing an incomplete emit", () => {
         {
           kind: "emit-diagnosed",
           diagnostic: {
-            place: { kind: "file", path: "api/audit.ts" },
+            place: { kind: "file", path: "api/walker.ts" },
             message: { kind: "parser-text", parser: "typescript", text: "Cannot find module" },
           },
         },
@@ -241,7 +244,7 @@ describe("selectPublishedDeclarations, refusing an incomplete emit", () => {
       emit: {
         diagnostics: [],
         declarations: [
-          declaration({ path: "api/audit.d.ts", specifiers: ["../core/values/result.ts"] }),
+          declaration({ path: "api/walker.d.ts", specifiers: ["../core/values/result.ts"] }),
         ],
       },
       entries: [ENTRY],
@@ -273,11 +276,11 @@ describe("createDeclarationFiles", () => {
     await expect(declarationFiles).resolves.toStrictEqual({
       outcome: "ok",
       value: [
-        { path: "api/audit.d.ts", text: "api/audit.d.ts\n" },
+        { path: "api/walker.d.ts", text: "api/walker.d.ts\n" },
         { path: "core/values/result.d.ts", text: "core/values/result.d.ts\n" },
         {
-          path: "mechanisms/audit/runner/typescript-parse.d.ts",
-          text: "mechanisms/audit/runner/typescript-parse.d.ts\n",
+          path: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts",
+          text: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts\n",
         },
       ],
     });
@@ -328,7 +331,7 @@ describe("createDeclarationFiles", () => {
         problems: [
           {
             kind: "import-unshipped",
-            path: "mechanisms/audit/runner/typescript-parse.d.ts",
+            path: "src/infrastructure/engines/walker/runner/typescript-parse.d.ts",
             specifier: "typescript",
           },
         ],

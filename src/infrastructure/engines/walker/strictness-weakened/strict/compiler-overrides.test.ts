@@ -47,7 +47,7 @@ const STRICT_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -56,7 +56,7 @@ const UNCHECKED_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -65,7 +65,7 @@ const EXACT_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -74,7 +74,7 @@ const OVERRIDE_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -83,7 +83,7 @@ const FALLTHROUGH_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -92,7 +92,7 @@ const PROPERTY_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -101,7 +101,7 @@ const CATCH_BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-3",
+  pieceRoot: "/install/infrastructure/engines/walker/strictness-weakened/strict",
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -114,7 +114,7 @@ describe("the syntax API these cases run over", () => {
   });
 });
 
-describe("CD3 existing explicit compiler overrides", () => {
+describe("strict over existing explicit compiler overrides", () => {
   it("returns the selected flags in legacy policy order, not in binding or source order", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -729,7 +729,7 @@ const createWalkerFile = (request: {
 const EXTENDING_SOURCE =
   '{ "extends": "./tsconfig.base.json", "compilerOptions": { "outDir": "dist" } }';
 
-describe("CD3 in either edition", () => {
+describe("strict in either edition", () => {
   it.each([
     {
       edition: "1",
@@ -903,7 +903,7 @@ describe("CD3 in either edition", () => {
   );
 });
 
-describe("CD3 edition 1", () => {
+describe("strict edition 1", () => {
   it("leaves an option a tsconfig.json inherits unjudged, whatever the base turns off", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -955,7 +955,7 @@ describe("CD3 edition 1", () => {
   });
 });
 
-describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => {
+describe("strict edition 2 judging the options a tsconfig.json resolves to", () => {
   it("passes a tsconfig.json whose resolved configuration turns every selected option on", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -1162,7 +1162,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
   });
 });
 
-describe("CD3 edition 2 naming where an option is left unset or turned off", () => {
+describe("strict edition 2 naming where an option is left unset or turned off", () => {
   it("says a tsconfig.json that leaves an option unset extends no base", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -1437,7 +1437,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
   });
 });
 
-describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
+describe("strict edition 2 over a tsconfig.json that compiles no files", () => {
   it("leaves the options of a solution-style tsconfig.json unjudged, since they apply to no file", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -1542,7 +1542,7 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
   });
 });
 
-describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
+describe("strict edition 3 judging the configs a tsconfig.json references", () => {
   it("finds a weakened option in a referenced config, naming the root that reached it", () => {
     const tsconfigApp = createRepoPath("tsconfig.app.json");
     assert(tsconfigApp.outcome === "ok");

@@ -602,10 +602,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
       projectionFile: projectionFile.value,
       rules: [
         {
-          pieceRoot: "/install/mechanisms/eslint/CD-14",
+          pieceRoot: "/install/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
           settings: {
-            pluginNamespace: "cd14",
-            pluginModule: "cd14/cd14.eslint-plugin.ts",
+            pluginNamespace: "hone",
+            pluginModule: "class-authoring.ts",
             rule: "no-class-authoring",
           },
           edition: edition.value,

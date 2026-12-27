@@ -414,7 +414,8 @@ describe("mapRunnerFailuresToShown", () => {
       failures: [
         {
           kind: "piece-invalid",
-          pieceRoot: "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone/mechanisms/audit",
+          pieceRoot:
+            "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone/infrastructure/engines/walker",
           detail: { kind: "unconverted", text: "x" },
         },
       ],
@@ -426,7 +427,7 @@ describe("mapRunnerFailuresToShown", () => {
     expect(shownFailures).toEqual([
       {
         kind: "piece-invalid",
-        pieceRoot: "node_modules/@hailstails/hone/mechanisms/audit",
+        pieceRoot: "node_modules/@hailstails/hone/infrastructure/engines/walker",
         detail: { kind: "unconverted", text: "x" },
       },
     ]);

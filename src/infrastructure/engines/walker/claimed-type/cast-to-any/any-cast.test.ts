@@ -30,12 +30,12 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-1",
+  pieceRoot: "/install/infrastructure/engines/walker/claimed-type/cast-to-any",
   settingValues: {},
   settings: { module: "any-cast.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-describe("CD-1 existing any-cast capability", () => {
+describe("existing any-cast capability", () => {
   it("runs TypeScript 6 from the development install", () => {
     assert(parsed.outcome === "ok");
 
@@ -238,7 +238,7 @@ describe("CD-1 existing any-cast capability", () => {
     expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 18 }]]);
   });
 
-  it("leaves an any-free unknown widening to CD-2 and flags an any nested in a multi-argument generic", () => {
+  it("leaves an any-free unknown widening to unlisted-cast-site and flags an any nested in a multi-argument generic", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -415,7 +415,7 @@ describe("CD-1 existing any-cast capability", () => {
       source: "raw as { readonly rows: ReadonlyArray<any> };\n",
       snippet: "raw as { readonly rows: ReadonlyArray<any> }; ",
     },
-  ])("flags $name, whatever CD-2 permits", ({ source, snippet }) => {
+  ])("flags $name, whatever unlisted-cast-site permits", ({ source, snippet }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");

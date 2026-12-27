@@ -101,7 +101,7 @@ const createLocatingEslintRunner = (request: {
   }).namedChecksRunner;
 };
 
-const auditRunnerWithoutTypescript = (request: { readonly pieces: ModuleLoaderPort }) =>
+const createWalkerRunnerWithoutTypescript = (request: { readonly pieces: ModuleLoaderPort }) =>
   toolchainBoundNamedChecksRunner({
     fileScope: "tracked",
     projectedKinds: [],
@@ -174,12 +174,12 @@ describe("a run whose adopter has not installed a toolchain peer the selected en
     );
   });
 
-  it("fails the audit engine as toolchain-unavailable naming typescript, before loading any piece", async () => {
+  it("fails the walker engine as toolchain-unavailable naming typescript, before loading any piece", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
 
-    const ran = await auditRunnerWithoutTypescript({ pieces }).run({
+    const ran = await createWalkerRunnerWithoutTypescript({ pieces }).run({
       ...RUN,
       repoRoot: repoRoot.value,
       bindings: [],
@@ -267,7 +267,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
 
-    const ran = await auditRunnerWithoutTypescript({ pieces: pieceLoads() }).run({
+    const ran = await createWalkerRunnerWithoutTypescript({ pieces: pieceLoads() }).run({
       ...RUN,
       repoRoot: repoRoot.value,
       bindings: [],

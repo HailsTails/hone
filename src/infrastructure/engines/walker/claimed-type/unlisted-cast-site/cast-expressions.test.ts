@@ -28,7 +28,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-2",
+  pieceRoot: "/install/infrastructure/engines/walker/claimed-type/unlisted-cast-site",
   settingValues: {},
   settings: { module: "cast-expressions.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -60,7 +60,7 @@ const createAnchorAt = () =>
     .fn<(request: { readonly position: number }) => Anchor>()
     .mockReturnValue({ line: 3, column: 2 });
 
-describe("CD-2 existing cast capability", () => {
+describe("existing cast capability", () => {
   it.each([
     {
       name: "all-depth excluded directory",
@@ -426,7 +426,7 @@ describe("CD-2 existing cast capability", () => {
     ]);
   });
 
-  it("leaves every cast whose type carries any to CD-1, including one nested in a multi-argument generic", () => {
+  it("leaves every cast whose type carries any to cast-to-any, including one nested in a multi-argument generic", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");

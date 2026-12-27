@@ -6,7 +6,7 @@ import { REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 
 const settings = {
   pluginNamespace: "hone",
-  pluginModule: "cd14/cd14.eslint-plugin.ts",
+  pluginModule: "rules/class-authoring.ts",
   rule: "no-class-authoring",
 };
 
@@ -37,12 +37,12 @@ describe("eslintPieceSettingsSchema", () => {
   it.each([
     "../x.ts",
     "../x.js",
-    "cd14/../../x.ts",
+    "rules/../../x.ts",
     "./x.ts",
-    "cd14//x.ts",
+    "rules//x.ts",
     "/install/x.ts",
     "C:/install/x.ts",
-    "cd14\\x.ts",
+    "rules\\x.ts",
   ])("refuses the plugin module %s at the pluginModule key", (pluginModule) => {
     const read = readDocumentFields({
       schema: eslintPieceSettingsSchema,
@@ -133,16 +133,16 @@ describe("eslintPieceSettingsSchema", () => {
   it("accepts a plugin module ending in .js, as a built install ships it", () => {
     const parsed = eslintPieceSettingsSchema.safeParse({
       ...settings,
-      pluginModule: "cd14/cd14.eslint-plugin.js",
+      pluginModule: "rules/class-authoring.js",
     });
 
     expect(parsed).toEqual({
       success: true,
-      data: { ...settings, pluginModule: "cd14/cd14.eslint-plugin.js" },
+      data: { ...settings, pluginModule: "rules/class-authoring.js" },
     });
   });
 
-  it.each(["cd14/cd14.eslint-plugin.mjs", "cd14/cd14.eslint-plugin.cjs", "cd14/plugin"])(
+  it.each(["rules/class-authoring.mjs", "rules/class-authoring.cjs", "rules/plugin"])(
     "refuses the plugin module %s, which ends in neither .ts nor .js, at the pluginModule key",
     (pluginModule) => {
       const read = readDocumentFields({
@@ -163,7 +163,7 @@ describe("eslintPieceSettingsSchema", () => {
     },
   );
 
-  it("refuses a audit piece's module key as an unknown key", () => {
+  it("refuses a walker piece's module key as an unknown key", () => {
     const read = readDocumentFields({
       schema: eslintPieceSettingsSchema,
       document: { ...settings, module: "class-syntax.ts" },
@@ -180,7 +180,7 @@ describe("eslintPieceSettingsSchema", () => {
       schema: eslintPieceSettingsSchema,
       document: {
         pluginNamespace: "hone",
-        pluginModule: "cd14/cd14.eslint-plugin.ts",
+        pluginModule: "rules/class-authoring.ts",
       },
     });
 

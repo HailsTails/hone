@@ -21,7 +21,10 @@ describe("mapPathToDataShipping", () => {
     { path: "rules/README.md", shipping: "shipped" },
     { path: "rules/CD-14/CHECKS.md", shipping: "shipped" },
     { path: "methods/lenses/naming.md", shipping: "shipped" },
-    { path: "src/infrastructure/engines/eslint/CD-14/README.md", shipping: "shipped" },
+    {
+      path: "src/infrastructure/engines/eslint/claimed-type/non-null-assertions/README.md",
+      shipping: "shipped",
+    },
     {
       path: "src/infrastructure/content-files/rule-sets/check-examples/untyped-value/explicit-any.examples.json",
       shipping: "shipped",
@@ -42,7 +45,7 @@ describe("mapPathToDataShipping", () => {
     },
     { path: "rules/CD-14/symptoms.json", shipping: "not-shipped" },
     {
-      path: "src/infrastructure/engines/typescript-compiler/CD-14/piece.json",
+      path: "src/infrastructure/engines/typescript-compiler/claimed-type/piece.json",
       shipping: "not-shipped",
     },
     { path: "README.md", shipping: "not-shipped" },

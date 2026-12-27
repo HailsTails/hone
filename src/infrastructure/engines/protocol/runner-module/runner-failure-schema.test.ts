@@ -7,7 +7,7 @@ describe("runnerFailureSchema", () => {
   it.each([
     {
       kind: "piece-invalid",
-      pieceRoot: "mechanisms/audit/CD-14",
+      pieceRoot: "infrastructure/engines/walker/authored-class-or-this/class-keyword",
       detail: { kind: "unconverted", text: "no check export" },
     },
     { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },

@@ -32,7 +32,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: "/install/mechanisms/audit/CD-14",
+  pieceRoot: "/install/infrastructure/engines/walker/authored-class-or-this/class-keyword",
   settingValues: {},
   settings: { module: "class-syntax.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -56,12 +56,12 @@ const createFixtureRunner = (parse: TypeScriptParsePort) =>
     entryKind: { kindOf: () => "absent" },
   });
 
-describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
+describe("class-syntax walker check over TypeScript's own parse", () => {
   it.each([
     { name: "a nested node_modules folder", fileName: "src/node_modules/lib/a.ts" },
     { name: "a dist folder", fileName: "dist/a.ts" },
     { name: "a root vendor folder", fileName: "vendor/a.ts" },
-  ])("flags nothing in $name, a generated folder the audit skips", async ({ name, fileName }) => {
+  ])("flags nothing in $name, a generated folder the walker skips", async ({ name, fileName }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await parsing;

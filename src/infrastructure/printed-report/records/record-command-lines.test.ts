@@ -150,8 +150,10 @@ const OUTCOME_LINES: readonly (readonly [
     "date-used-directly#clock-sources recorded src/orders/charge-order.ts",
   ],
   [
-    { address: "CD-99#nowhere", effect: "unrecordable", because: { kind: "no-check" } },
-    expect.stringMatching(/^CD-99#nowhere unrecordable src\/orders\/charge-order\.ts: .+/u),
+    { address: "unknown-symptom#nowhere", effect: "unrecordable", because: { kind: "no-check" } },
+    expect.stringMatching(
+      /^unknown-symptom#nowhere unrecordable src\/orders\/charge-order\.ts: .+/u,
+    ),
   ],
   [
     { address: "clock#sources", effect: "unrecordable", because: { kind: "no-run" } },

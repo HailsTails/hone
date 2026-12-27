@@ -84,7 +84,7 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
-const AUDIT = "walker" as const;
+const WALKER_NAME = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -369,7 +369,7 @@ const PROJECTION_FILE = "hone.eslint.mjs";
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   anchor: { line: 14, column: 0 },
   snippet: "clock.now()",
 } satisfies Omit<CheckFinding, "file">;

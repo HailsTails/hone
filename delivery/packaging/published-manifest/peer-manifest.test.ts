@@ -23,7 +23,7 @@ describe("the package manifest's peers", () => {
     expect(developmentManifest.peerDependencies["oxlint-tsgolint"]).toBe(TSGOLINT_RANGE);
   });
 
-  it("requires typescript, which every audit clause needs, and leaves the ESLint toolchain optional", () => {
+  it("requires typescript, which every walker check needs, and leaves the ESLint toolchain optional", () => {
     expect({
       typescript: TYPESCRIPT_REQUIREMENT.peer,
       eslint: ESLINT_REQUIREMENT.peer,

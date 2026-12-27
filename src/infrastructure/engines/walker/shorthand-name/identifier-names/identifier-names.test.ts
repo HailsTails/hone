@@ -30,7 +30,7 @@ const BINDING = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-6",
+  pieceRoot: "/pieces/shorthand-name/identifier-names",
   settingValues: {},
   settings: { module: "identifier-names.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -45,7 +45,7 @@ describe("the typescript line", () => {
   });
 });
 
-describe("CD-6 existing binding-name capability", () => {
+describe("existing binding-name capability", () => {
   it.each([
     {
       name: "all-depth excluded directory",
@@ -149,7 +149,7 @@ describe("CD-6 existing binding-name capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
     const pieces = [
       {
-        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        modulePath: "/pieces/shorthand-name/identifier-names/identifier-names.ts",
         bindings: [binding],
         check: prepared.value,
       },
@@ -213,7 +213,7 @@ describe("CD-6 existing binding-name capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
     const pieces = [
       {
-        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        modulePath: "/pieces/shorthand-name/identifier-names/identifier-names.ts",
         bindings: [binding],
         check: prepared.value,
       },
@@ -253,7 +253,7 @@ describe("CD-6 existing binding-name capability", () => {
     const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
     const pieces = [
       {
-        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        modulePath: "/pieces/shorthand-name/identifier-names/identifier-names.ts",
         bindings: [binding],
         check: prepared.value,
       },
@@ -319,7 +319,7 @@ describe("CD-6 existing binding-name capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
     const pieces = [
       {
-        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        modulePath: "/pieces/shorthand-name/identifier-names/identifier-names.ts",
         bindings: [binding],
         check: prepared.value,
       },
@@ -380,7 +380,7 @@ describe("CD-6 existing binding-name capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
     const pieces = [
       {
-        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        modulePath: "/pieces/shorthand-name/identifier-names/identifier-names.ts",
         bindings: [binding],
         check: prepared.value,
       },

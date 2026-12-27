@@ -183,7 +183,7 @@ describe.each(ESLINT_LINES)(
 );
 
 describe.each(ESLINT_LINES)(
-  "typed ESLint configs importing Hone's projections and plugin, compiled in memory against the consumer's own node_modules/eslint on $folder, under strict with skipLibCheck off (CD-47: nothing is spawned or written)",
+  "typed ESLint configs importing Hone's projections and plugin, compiled in memory against the consumer's own node_modules/eslint on $folder, under strict with skipLibCheck off (nothing is spawned or written)",
   ({ folder, version }) => {
     describe.each(["bundler", "nodenext"] as const)("under %s resolution", (resolution) => {
       it("compiles .ts configs for the root projection and a package slice with the declarations beside them, a .ts config importing a ts kind projection as ./hone.eslint.js, and the plugin as ESLint's plugin type", async () => {

@@ -19,7 +19,7 @@ const SUBJECT = {
 };
 
 describe("readNamedPiece", () => {
-  it("binds an audit check directly from its named declaration, with the conventions it reads", () => {
+  it("binds a walker check directly from its named declaration, with the conventions it reads", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");

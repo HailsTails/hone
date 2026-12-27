@@ -17,8 +17,8 @@ describe("createShownPath", () => {
   it.each([
     { target: "C:\\work\\my repo\\disciplines.json", shown: "disciplines.json" },
     {
-      target: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\rules\\CD-15\\README.md",
-      shown: "node_modules/@hailstails/hone/rules/CD-15/README.md",
+      target: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\rules\\symptoms\\README.md",
+      shown: "node_modules/@hailstails/hone/rules/symptoms/README.md",
     },
     {
       target: "C:\\work\\shared\\rules\\TM-1\\discipline.json",
@@ -42,8 +42,8 @@ describe("createShownPath", () => {
 
   it.each([
     {
-      target: `${STORE_ROOT}\\rules\\CD-15\\README.md`,
-      shown: "node_modules/@hailstails/hone/rules/CD-15/README.md",
+      target: `${STORE_ROOT}\\rules\\symptoms\\README.md`,
+      shown: "node_modules/@hailstails/hone/rules/symptoms/README.md",
     },
     { target: `${STORE_ROOT}\\ADOPTING.md`, shown: "node_modules/@hailstails/hone/ADOPTING.md" },
     { target: STORE_ROOT, shown: "node_modules/@hailstails/hone" },

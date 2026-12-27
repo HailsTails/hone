@@ -22,7 +22,7 @@ import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
 import { createDebtSites, inSiteOrder, siteAddressText } from "./debt-sites.ts";
 
-const AUDIT = "walker" as const;
+const WALKER_NAME = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -293,7 +293,7 @@ const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   anchor: { line: 14, column: 0 },
   snippet: "chargedAt",
 } satisfies Omit<CheckFinding, "file">;
@@ -309,13 +309,13 @@ const CAST_FINDING = {
 const UNCATALOGUED_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "unknown-symptom#nowhere",
-  engine: AUDIT,
+  engine: WALKER_NAME,
   anchor: { line: 1, column: 0 },
   snippet: "x",
 } satisfies Omit<CheckFinding, "file">;
 
 const WALKER_RUN = {
-  engine: AUDIT,
+  engine: WALKER_NAME,
   nativeExceptions: [],
   coverableKinds: [],
   unprojectedFolders: [],

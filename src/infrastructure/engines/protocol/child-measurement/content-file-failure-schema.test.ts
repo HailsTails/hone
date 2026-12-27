@@ -10,7 +10,7 @@ describe("contentFileFailureSchema", () => {
       path: "hone.config.json",
       detail: { kind: "unconverted", text: "checks: expected an array" },
     },
-    { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+    { kind: "unsupported-version", path: "rules/symptoms/loop-keyword.json", found: 3 },
     { kind: "item-facts-in-page", path: "/install/rules/typescript/symptoms/a.md" },
     { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
     { kind: "symptom-catalogue-absent", path: "/install/rules" },

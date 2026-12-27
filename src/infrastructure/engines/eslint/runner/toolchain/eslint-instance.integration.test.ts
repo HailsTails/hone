@@ -49,7 +49,9 @@ const classAndFunctionPlugin = eslintPluginModuleSchema.parse({
 
 const inlineConfigCwd = absolutePathSchema.parse(import.meta.dirname);
 
-const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../CD-14`);
+const conformanceRoot = absolutePathSchema.parse(
+  `${import.meta.dirname}/../../authored-class-or-this/class-keyword`,
+);
 
 const LINTED_FILE = createDefaultPathPort({}).join({ segments: [inlineConfigCwd, "src/a.ts"] });
 

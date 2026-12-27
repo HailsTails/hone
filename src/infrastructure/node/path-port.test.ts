@@ -17,8 +17,6 @@ const windowsPathPortIn = (request: { readonly directory: string }) =>
     workingDirectory: workingDirectoryAt({ directory: request.directory }),
   });
 
-const WINDOWS_ENTRY_URL = "file:///C:/repo/packages/hone/src/hone.ts";
-
 describe("createDefaultPathPort", () => {
   it("joins and splits paths with the host platform's path flavour", () => {
     const platformPort = createPathPort({
@@ -85,7 +83,7 @@ describe("createPathPort", () => {
       url: "https://example.invalid/a.ts",
     });
 
-    expect(converted).toMatchObject({
+    expect(converted).toEqual({
       outcome: "failed",
       error: {
         kind: "not-a-file-url",
@@ -171,7 +169,7 @@ describe("createPathPort relative", () => {
 describe("createPathPort with the win32 flavour", () => {
   it("converts a drive-rooted file URL to its backslashed drive path", () => {
     const converted = windowsPathPortIn({ directory: "C:\\work" }).fromFileUrl({
-      url: WINDOWS_ENTRY_URL,
+      url: "file:///C:/repo/packages/hone/src/hone.ts",
     });
 
     expect(converted).toEqual({
@@ -263,43 +261,45 @@ describe("createPathPort with the win32 flavour, paths on different roots", () =
 describe("createPathPort joinRepository", () => {
   it("joins repository segments with forward slashes under the POSIX flavour", () => {
     const joined = pathPortIn({ directory: "/work" }).joinRepository({
-      segments: ["mechanisms", "audit", "runner"],
+      segments: ["engines", "walker", "runner"],
     });
 
-    expect(joined).toBe("mechanisms/audit/runner");
+    expect(joined).toBe("engines/walker/runner");
   });
 
   it("joins repository segments with forward slashes under the win32 flavour", () => {
     const joined = windowsPathPortIn({ directory: "C:\\work" }).joinRepository({
-      segments: ["mechanisms", "audit", "runner"],
+      segments: ["engines", "walker", "runner"],
     });
 
-    expect(joined).toBe("mechanisms/audit/runner");
+    expect(joined).toBe("engines/walker/runner");
   });
 
   it("normalises . and .. segments of a repository join under the win32 flavour", () => {
     const joined = windowsPathPortIn({ directory: "C:\\work" }).joinRepository({
-      segments: ["mechanisms/audit/CD-14", "../runner/x.ts"],
+      segments: ["infrastructure/engines/walker/loop-keyword", "../runner/x.ts"],
     });
 
-    expect(joined).toBe("mechanisms/audit/runner/x.ts");
+    expect(joined).toBe("infrastructure/engines/walker/runner/x.ts");
   });
 
   it("drops a leading . root of a repository join under the win32 flavour", () => {
     const joined = windowsPathPortIn({ directory: "C:\\work" }).joinRepository({
-      segments: [".", "mechanisms", "audit"],
+      segments: [".", "engines", "walker"],
     });
 
-    expect(joined).toBe("mechanisms/audit");
+    expect(joined).toBe("engines/walker");
   });
 });
 
 describe("createPathPort repositoryDirectoryOf", () => {
   it("gives the forward-slashed directory of a repository path under the POSIX flavour", () => {
     const repositoryDirectory = pathPortIn({ directory: "/work" }).repositoryDirectoryOf({
-      path: "mechanisms/audit/CD-14/a.ts",
+      path: "infrastructure/engines/walker/authored-class-or-this/class-keyword/a.ts",
     });
 
-    expect(repositoryDirectory).toBe("mechanisms/audit/CD-14");
+    expect(repositoryDirectory).toBe(
+      "infrastructure/engines/walker/authored-class-or-this/class-keyword",
+    );
   });
 });

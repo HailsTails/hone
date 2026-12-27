@@ -19,7 +19,7 @@ const port = createDefaultTypeScriptDeclarationPort();
 const emitted = (request: { readonly entryPoints: readonly string[] }) =>
   port.emit({ sourceRoot: REPO_ROOT, entryPoints: request.entryPoints });
 
-describe("the TypeScript declaration port, emitting in memory with the repository's own TypeScript and tsconfig (CD-47: nothing is spawned or written)", () => {
+describe("the TypeScript declaration port, emitting in memory with the repository's own TypeScript and tsconfig (nothing is spawned or written)", () => {
   it("emits a declaration per source module the entries import, and nothing else, with .js specifiers, values, type aliases and private unique symbols kept", async () => {
     const entriesEmit = await emitted({
       entryPoints: [
@@ -409,7 +409,7 @@ describe("createPublishedDeclarationText, for an entry declaration", () => {
 
     const declarationText = createPublishedDeclarationText({
       syntaxApi,
-      path: "api/audit.d.ts",
+      path: "api/walker.d.ts",
       role: "entry",
       text: 'export { answer } from "./other.js";\n',
     });

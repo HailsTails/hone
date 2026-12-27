@@ -127,7 +127,7 @@ describe("readDocumentFields", () => {
   it("names the form a key breaks where the record asks one of its keys", () => {
     const fields = readDocumentFields({
       schema: checkSettingsWireSchema,
-      document: { "CD-15": { edition: "2" } },
+      document: { loops: { edition: "2" } },
     });
 
     expect(fields).toEqual({
@@ -135,7 +135,7 @@ describe("readDocumentFields", () => {
       error: [
         {
           kind: "field-refused",
-          path: ["CD-15"],
+          path: ["loops"],
           refusal: { kind: "text-misformed", form: "listed-address" },
         },
       ],

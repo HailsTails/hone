@@ -32,7 +32,7 @@ const PACKAGED_INSTALL: CoreInstall = {
   name: "@hailstails/hone",
 };
 
-const enablingOnlyProjection = `import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+const enablingOnlyProjection = `import piece0 from "./node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts";
 
 export default [
   {
@@ -50,10 +50,12 @@ describe("pluginImportOf", () => {
     assert(repoRoot.outcome === "ok");
     const join = vi
       .fn()
-      .mockReturnValue("/repo/node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts");
+      .mockReturnValue(
+        "/repo/node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
+      );
     const relative = vi.fn().mockReturnValue({
       relation: "within-root",
-      path: "node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+      path: "node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
     });
     const path: PathPort = {
       join,
@@ -69,16 +71,20 @@ describe("pluginImportOf", () => {
       path,
       importingDirectory: repoRoot.value,
       install: SOURCE_INSTALL,
-      pieceRoot: "/repo/node_modules/dc/mechanisms/eslint/CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
+      pieceRoot:
+        "/repo/node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
+      pluginModule: "class-authoring.ts",
     });
 
     expect(join).toHaveBeenCalledWith({
-      segments: ["/repo/node_modules/dc/mechanisms/eslint/CD-14", "cd14/cd14.eslint-plugin.ts"],
+      segments: [
+        "/repo/node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
+        "class-authoring.ts",
+      ],
     });
     expect(relative).toHaveBeenCalledWith({
       from: "/repo",
-      to: "/repo/node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+      to: "/repo/node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
     });
   });
 
@@ -89,12 +95,12 @@ describe("pluginImportOf", () => {
       join: vi
         .fn()
         .mockReturnValue(
-          "/repo/node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+          "/repo/node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
         ),
       joinRepository: vi.fn(),
       relative: vi.fn().mockReturnValue({
         relation: "within-root",
-        path: "node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+        path: "node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
       }),
       directoryOf: vi.fn(),
       repositoryDirectoryOf: vi.fn(),
@@ -106,13 +112,15 @@ describe("pluginImportOf", () => {
       path,
       importingDirectory: repoRoot.value,
       install: SOURCE_INSTALL,
-      pieceRoot: "/repo/node_modules/dc/mechanisms/eslint/CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
+      pieceRoot:
+        "/repo/node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
+      pluginModule: "class-authoring.ts",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "./node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+      specifier:
+        "./node_modules/dc/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
     });
   });
 
@@ -120,11 +128,11 @@ describe("pluginImportOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const path: PathPort = {
-      join: vi.fn().mockReturnValue("/team-rules/mechanisms/eslint/PD-1/plugin.ts"),
+      join: vi.fn().mockReturnValue("/team-rules/engines/eslint/debug-call/console-call/plugin.ts"),
       joinRepository: vi.fn(),
       relative: vi.fn().mockReturnValue({
         relation: "within-root",
-        path: "../team-rules/mechanisms/eslint/PD-1/plugin.ts",
+        path: "../team-rules/engines/eslint/debug-call/console-call/plugin.ts",
       }),
       directoryOf: vi.fn(),
       repositoryDirectoryOf: vi.fn(),
@@ -136,13 +144,13 @@ describe("pluginImportOf", () => {
       path,
       importingDirectory: repoRoot.value,
       install: SOURCE_INSTALL,
-      pieceRoot: "/team-rules/mechanisms/eslint/PD-1",
+      pieceRoot: "/team-rules/engines/eslint/debug-call/console-call",
       pluginModule: "plugin.ts",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "../team-rules/mechanisms/eslint/PD-1/plugin.ts",
+      specifier: "../team-rules/engines/eslint/debug-call/console-call/plugin.ts",
     });
   });
 
@@ -154,13 +162,15 @@ describe("pluginImportOf", () => {
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
       install: SOURCE_INSTALL,
-      pieceRoot: "C:\\repo\\tools\\discipline\\mechanisms\\eslint\\CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
+      pieceRoot:
+        "C:\\repo\\tools\\discipline\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
+      pluginModule: "class-authoring.ts",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "./tools/discipline/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+      specifier:
+        "./tools/discipline/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.ts",
     });
   });
 
@@ -172,8 +182,8 @@ describe("pluginImportOf", () => {
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
       install: SOURCE_INSTALL,
-      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
+      pieceRoot: "D:\\dc\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
+      pluginModule: "class-authoring.ts",
     });
 
     expect(pluginImport).toEqual({ placement: "piece-on-another-root" });
@@ -187,13 +197,15 @@ describe("pluginImportOf", () => {
       path: posixPath,
       importingDirectory: repoRoot.value,
       install: PACKAGED_INSTALL,
-      pieceRoot: "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.js",
+      pieceRoot:
+        "/repo/node_modules/@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword",
+      pluginModule: "class-authoring.js",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+      specifier:
+        "@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js",
     });
   });
 
@@ -209,13 +221,15 @@ describe("pluginImportOf", () => {
         root: "/repo/node_modules/.pnpm/node_modules/@team/hone",
         name: "@team/hone",
       },
-      pieceRoot: "/repo/node_modules/.pnpm/node_modules/@team/hone/mechanisms/eslint/CD-1",
-      pluginModule: "cd1/cd1.eslint-plugin.js",
+      pieceRoot:
+        "/repo/node_modules/.pnpm/node_modules/@team/hone/infrastructure/engines/eslint/claimed-type/explicit-any",
+      pluginModule: "explicit-any.js",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "@team/hone/mechanisms/eslint/CD-1/cd1/cd1.eslint-plugin.js",
+      specifier:
+        "@team/hone/infrastructure/engines/eslint/claimed-type/explicit-any/explicit-any.js",
     });
   });
 
@@ -227,13 +241,15 @@ describe("pluginImportOf", () => {
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
       install: { form: "package", root: "C:\\repo\\node_modules\\team-hone", name: "team-hone" },
-      pieceRoot: "C:\\repo\\node_modules\\team-hone\\mechanisms\\eslint\\CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.js",
+      pieceRoot:
+        "C:\\repo\\node_modules\\team-hone\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
+      pluginModule: "class-authoring.js",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "team-hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+      specifier:
+        "team-hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js",
     });
   });
 
@@ -249,13 +265,15 @@ describe("pluginImportOf", () => {
         root: "C:\\repo\\node_modules\\@hailstails\\hone",
         name: "@hailstails/hone",
       },
-      pieceRoot: "C:\\repo\\node_modules\\@hailstails\\hone\\mechanisms\\eslint\\CD-14",
-      pluginModule: "cd14/cd14.eslint-plugin.js",
+      pieceRoot:
+        "C:\\repo\\node_modules\\@hailstails\\hone\\infrastructure\\engines\\eslint\\authored-class-or-this\\class-keyword",
+      pluginModule: "class-authoring.js",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+      specifier:
+        "@hailstails/hone/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-authoring.js",
     });
   });
 
@@ -267,13 +285,13 @@ describe("pluginImportOf", () => {
       path: posixPath,
       importingDirectory: repoRoot.value,
       install: PACKAGED_INSTALL,
-      pieceRoot: "/repo/tools/team-rules/mechanisms/eslint/PD-1",
+      pieceRoot: "/repo/tools/team-rules/engines/eslint/debug-call/console-call",
       pluginModule: "plugin.ts",
     });
 
     expect(pluginImport).toEqual({
       placement: "importable",
-      specifier: "./tools/team-rules/mechanisms/eslint/PD-1/plugin.ts",
+      specifier: "./tools/team-rules/engines/eslint/debug-call/console-call/plugin.ts",
     });
   });
 });

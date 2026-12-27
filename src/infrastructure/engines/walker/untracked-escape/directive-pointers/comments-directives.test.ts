@@ -33,7 +33,7 @@ const BINDING_WITH_NO_SETTINGS = {
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
-  pieceRoot: "/install/mechanisms/audit/CD-5",
+  pieceRoot: "/install/infrastructure/engines/walker/untracked-escape/directive-pointers",
   settingValues: {},
   settings: { module: "comments-directives.ts" },
 } satisfies Omit<CheckBinding, "edition">;
@@ -74,7 +74,7 @@ const ANY_TEXT_BINDING = createBinding({
   },
 });
 
-describe("CD-5 existing annotation capability", () => {
+describe("existing annotation capability", () => {
   it.each([
     {
       name: "all-depth excluded directory",
@@ -341,7 +341,7 @@ describe("Walker comment discovery for TODO annotations", () => {
   });
 });
 
-describe("CD-5 type directives", () => {
+describe("type directives", () => {
   it.each([
     {
       name: "an expectation in a line comment",
@@ -512,7 +512,7 @@ describe("CD-5 type directives", () => {
   });
 });
 
-describe("CD-5 tracked references with the default patterns", () => {
+describe("tracked references with the default patterns", () => {
   it.each([
     {
       name: "a linter directive carrying an issue number",
@@ -694,7 +694,7 @@ describe("CD-5 tracked references with the default patterns", () => {
   });
 });
 
-describe("CD-5 task annotations", () => {
+describe("task annotations", () => {
   it.each([
     {
       name: "a reference right after the annotation",
@@ -773,7 +773,7 @@ describe("CD-5 task annotations", () => {
   });
 });
 
-describe("CD-5 configured tracker patterns", () => {
+describe("configured tracker patterns", () => {
   it.each([
     {
       name: "a reference the configured pattern chooses",
@@ -991,7 +991,7 @@ describe("CD-5 configured tracker patterns", () => {
       outcome: "failed",
       error: {
         kind: "setting-undeclared",
-        pieceRoot: "/install/mechanisms/audit/CD-5",
+        pieceRoot: "/install/infrastructure/engines/walker/untracked-escape/directive-pointers",
         check: "untracked-escape#directive-pointers",
         settingKind: "located-pattern-list",
         setting: "trackerPatterns",

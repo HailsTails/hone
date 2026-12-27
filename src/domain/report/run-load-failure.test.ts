@@ -135,10 +135,14 @@ describe("createRunLoadFailure, a failure of a content file", () => {
     },
     {
       name: "an unsupported version",
-      source: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+      source: { kind: "unsupported-version", path: "rules/symptoms/loop-keyword.json", found: 3 },
       failure: {
         context: "files",
-        failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
+        failure: {
+          kind: "unsupported-version",
+          path: "rules/symptoms/loop-keyword.json",
+          found: 3,
+        },
       },
     },
   ])("tags $name as the files'", ({ source, failure }) => {

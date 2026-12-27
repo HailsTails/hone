@@ -39,7 +39,7 @@ const REPO_ROOT = "/repo";
 const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 const defaultParsePort = createParsePort({ syntaxApi });
 
-const PIECE_ROOT = "/install/mechanisms/audit/XX-1";
+const PIECE_ROOT = "/install/infrastructure/engines/walker/loop-keyword/loop-statement";
 const ALPHA = "src/alpha.ts";
 const CONFIG = "tsconfig.json";
 const FIRST: CheckAddressText = "example#first-check";
@@ -634,7 +634,7 @@ describe("createWalkerRunner run", () => {
     });
 
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
-      path: "/install/mechanisms/audit/XX-1/shared.ts",
+      path: "/install/infrastructure/engines/walker/loop-keyword/loop-statement/shared.ts",
     });
     expect(createPreparedCheck.mock.calls).toEqual([
       [

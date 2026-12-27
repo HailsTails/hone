@@ -635,20 +635,20 @@ describe("what record-debt does with each symptom and file the check finds", () 
       ...REQUEST,
       sites: [{ ...CLOCK_SITE, file: orderFile.value }],
       unrecordable: [
-        { address: "CD-99#nowhere", file: leftFile.value, because: { kind: "no-check" } },
-        { address: "CD-98#nowhere", file: orderFile.value, because: { kind: "no-check" } },
+        { address: "unknown-symptom#nowhere", file: leftFile.value, because: { kind: "no-check" } },
+        { address: "absent-symptom#nowhere", file: orderFile.value, because: { kind: "no-check" } },
       ],
     });
 
     expect(debtOutcomes).toEqual([
       {
-        address: "CD-99#nowhere",
+        address: "unknown-symptom#nowhere",
         file: leftFile.value,
         effect: "unrecordable",
         because: { kind: "no-check" },
       },
       {
-        address: "CD-98#nowhere",
+        address: "absent-symptom#nowhere",
         file: orderFile.value,
         effect: "unrecordable",
         because: { kind: "no-check" },

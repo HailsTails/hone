@@ -12,7 +12,7 @@ import { createParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 
-const SCRIPT = "acme/mechanisms/eslint/ACME-1/draft.ts";
+const SCRIPT = "acme/engines/eslint/debug-call/console-call/draft.ts";
 
 describe("createImportSpecifierSites", () => {
   it.each([
@@ -121,7 +121,7 @@ describe("createImportSpecifierSites", () => {
   });
 
   it("finds no sites in a file that is not a script", () => {
-    const dataFile = createRepoPath("acme/mechanisms/eslint/ACME-1/data.json");
+    const dataFile = createRepoPath("acme/engines/eslint/debug-call/console-call/data.json");
     assert(dataFile.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });
 

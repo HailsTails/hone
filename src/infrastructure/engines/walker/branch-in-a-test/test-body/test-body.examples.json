@@ -337,7 +337,7 @@
       "check": "branch-in-a-test#test-body"
     },
     {
-      "name": "throw is covered by CD-10",
+      "name": "throw is left to throw-or-catch-in-a-test",
       "fileName": "throws.test.ts",
       "source": "throw new Error(\"bad\");\n",
       "expectedLines": [],

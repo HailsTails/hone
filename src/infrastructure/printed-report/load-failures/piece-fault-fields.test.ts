@@ -112,10 +112,11 @@ describe("PIECE_FAULT_FIELDS", () => {
     {
       fault: {
         kind: "piece-module-unloadable",
-        path: "/install/mechanisms/audit/XX-1/first.ts",
+        path: "/install/infrastructure/engines/walker/loop-keyword/loop-statement/first.ts",
         detail: "SyntaxError",
       },
-      carried: /\/install\/mechanisms\/audit\/XX-1\/first\.ts\b.*\bSyntaxError$/u,
+      carried:
+        /\/install\/infrastructure\/engines\/walker\/loop-keyword\/loop-statement\/first\.ts\b.*\bSyntaxError$/u,
     },
     {
       fault: {
