@@ -18,6 +18,7 @@ import {
 } from "../../../src/infrastructure/content-files/item-folders/placed-item.ts";
 import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import { listReviewOnlyChecks } from "../../../src/infrastructure/upgrade/version-one-clauses/clause-judgements.ts";
 import {
   VERSION_ONE_NAMES_SEGMENTS,
   type VersionOneNames,
@@ -31,7 +32,7 @@ import { addressedCheckOf, checksPageOf } from "./checks-page.ts";
 import { principlesPageOf } from "./principles-page.ts";
 import { recipesPageOf } from "./recipes-page.ts";
 import { rulesPageOf } from "./rules-page.ts";
-import { symptomsPageOf } from "./symptoms-page.ts";
+import { createSymptomsPage } from "./symptoms-page.ts";
 
 type SourceFile = { readonly path: string; readonly text: string };
 
@@ -182,9 +183,8 @@ export const createCataloguePages = (request: {
   const file = createCatalogueFile({
     items: placed,
     beside: {
-      clauses: sights.value,
       checkForms: checkForms.value,
-      clauseOfCheck: names.value.clauseOfCheck,
+      namedChecks: [...names.value.clauseOfCheck.keys()],
       formatsOfToday: names.value.formatsOfToday,
     },
   });
@@ -207,7 +207,10 @@ export const createCataloguePages = (request: {
   if (cases.outcome === "failed") {
     return cases;
   }
-  const symptoms = symptomsPageOf(source);
+  const symptoms = createSymptomsPage({
+    ...source,
+    reviewOnlyChecks: listReviewOnlyChecks({ clauses: sights.value, names: names.value }),
+  });
   return symptoms.outcome === "failed"
     ? symptoms
     : {

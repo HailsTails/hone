@@ -11,11 +11,12 @@ import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { readDocumentFields } from "../infrastructure/content-files/document-fields.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
-import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-records-folder/records-wire.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
@@ -644,6 +645,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       });
       assert(writtenAfter.outcome === "ok");
       const catalogue = readBoundCatalogue({
+        readAdditions: readVersionOneAdditions,
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
         directory,
@@ -667,7 +669,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-          settingsSourcesOf: createSettingsSources,
+          settingsSourcesOf: createSettingsSourcesFactory({
+            readAdditions: readVersionOneAdditions,
+          }),
         },
         locations: {
           repoRoot: afterRoot.value,
@@ -699,6 +703,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
+      readAdditions: readVersionOneAdditions,
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
       directory,
@@ -722,7 +727,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        settingsSourcesOf: createSettingsSources,
+        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       },
       locations: {
         repoRoot: afterRoot.value,
@@ -754,6 +759,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
+      readAdditions: readVersionOneAdditions,
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
       directory,
@@ -777,7 +783,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        settingsSourcesOf: createSettingsSources,
+        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       },
       locations: {
         repoRoot: afterRoot.value,
@@ -832,6 +838,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
+      readAdditions: readVersionOneAdditions,
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
       directory,
@@ -855,7 +862,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        settingsSourcesOf: createSettingsSources,
+        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       },
       locations: {
         repoRoot: afterRoot.value,
@@ -884,6 +891,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       });
       assert(writtenAfter.outcome === "ok");
       const catalogue = readBoundCatalogue({
+        readAdditions: readVersionOneAdditions,
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
         directory,
@@ -907,7 +915,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-          settingsSourcesOf: createSettingsSources,
+          settingsSourcesOf: createSettingsSourcesFactory({
+            readAdditions: readVersionOneAdditions,
+          }),
         },
         locations: {
           repoRoot: afterRoot.value,

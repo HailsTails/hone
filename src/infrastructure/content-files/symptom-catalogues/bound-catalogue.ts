@@ -1,3 +1,4 @@
+import type { ReadCatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
@@ -24,6 +25,7 @@ type BoundCatalogueSource = {
   readonly ruleSet: RuleSetIdentity;
   readonly installRoot: AbsolutePath;
   readonly inheritedRecordKinds: readonly RecordKind[];
+  readonly readAdditions: ReadCatalogueAdditions;
 };
 
 export const readBoundCatalogue = (
@@ -54,10 +56,7 @@ export const readBoundCatalogue = (
       };
 };
 
-export const createBoundCatalogueOf = (options: {
-  readonly directory: DirectoryPort;
-}): BoundCatalogueOf => {
-  const boundCatalogueOf: BoundCatalogueOf = (request) =>
-    readBoundCatalogue({ ...request, directory: options.directory });
-  return boundCatalogueOf;
-};
+export const createBoundCatalogueReader =
+  (bound: Pick<BoundCatalogueSource, "directory" | "readAdditions">): BoundCatalogueOf =>
+  (request) =>
+    readBoundCatalogue({ ...request, ...bound });

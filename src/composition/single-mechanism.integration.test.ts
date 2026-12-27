@@ -39,7 +39,7 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
-import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
@@ -48,6 +48,7 @@ import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/mo
 import type { PackageLocationPort } from "../infrastructure/node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
@@ -88,11 +89,15 @@ const SOURCE_FILES: FileTextPort = {
   write: vi.fn<FileTextPort["write"]>(),
 };
 
+const createFileSettingsSources = createSettingsSourcesFactory({
+  readAdditions: readVersionOneAdditions,
+});
+
 const createFixtureSettings =
   (text: string): SettingsSourcesOf =>
   (options) => ({
-    ...createSettingsSources(options),
-    settingsFile: createSettingsSources({
+    ...createFileSettingsSources(options),
+    settingsFile: createFileSettingsSources({
       ...options,
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text }),

@@ -13,17 +13,15 @@ import {
   createMemberClauseIndex,
   readClauseEntry,
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import type { CatalogueFile } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import type { SightedClause } from "../version-one-names/clause-sight-wire.ts";
 import {
   readRuleSetVersionOneNames,
   type VersionOneNames,
 } from "../version-one-names/version-one-names.ts";
 import { readPieceSights } from "./clause-pieces.ts";
 
-type SightEntry = CatalogueFile["clauses"][number];
-
 const mapSightToVersionOne = (request: {
-  readonly sight: SightEntry["sight"];
+  readonly sight: SightedClause["sight"];
   readonly ruleSet: RuleSetIdentity;
 }): VersionOneSight => {
   const { sight, ruleSet } = request;
@@ -45,7 +43,7 @@ const mapSightToVersionOne = (request: {
 };
 
 const mapEntryToVersionOneClause = (request: {
-  readonly entry: SightEntry;
+  readonly entry: SightedClause;
   readonly names: Pick<VersionOneNames, "namedClauses">;
   readonly ruleSet: RuleSetIdentity;
 }): VersionOneClause => {

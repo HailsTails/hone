@@ -16,7 +16,6 @@ import {
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { readUpgradeRuleSetCatalogues } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
@@ -36,6 +35,7 @@ import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/i
 import { createItemFileTexts } from "../infrastructure/upgrade/team-layout/item-file-texts.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import { readShippedCatalogue } from "../infrastructure/upgrade/version-one-clauses/shipped-catalogue.ts";
+import { readUpgradeRuleSetCatalogues } from "../infrastructure/upgrade/version-one-clauses/upgrade-rule-set-catalogues.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
 import { readVersionOne } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";

@@ -24,13 +24,14 @@ import { createProjectedNamedChecks } from "../infrastructure/engines/eslint/run
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
 import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
-import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createDefaultDirectoryTreePort } from "../infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { mapProjectionStepsToVersionOnePort } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { createCatalogueStages } from "./version-two-stages.ts";
 
@@ -636,8 +637,9 @@ describe.each(ESLINT_LINES)(
         assert(written.outcome === "ok");
         assert(areRepoPaths(PROJECTION_FILES));
         const answered = createAnsweredFiles(PROJECTION_FILES);
+        const sources = createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions });
         const stages = createCatalogueStages({
-          ports: { fileText, path, directory, settingsSourcesOf: createSettingsSources },
+          ports: { fileText, path, directory, settingsSourcesOf: sources },
           locations: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", repoRoot: scratch },
         });
         const catalogue = stages.catalogue();
@@ -673,8 +675,8 @@ describe.each(ESLINT_LINES)(
         assert(selected.outcome === "ok");
         const done = { outcome: "ok", value: undefined };
         const made = writeChecksProjection({ scratch, checks: selected.value, answered });
-
         const projectionFile = "hone.eslint.mjs";
+
         const config = await readConfig({ scratch, projectionFile, file: expected.file });
 
         assert.isDefined(config);

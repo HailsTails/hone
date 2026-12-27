@@ -59,7 +59,6 @@ const FILE: CatalogueFile = {
   ],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
   checks: [],
   namedBans: [],
 };

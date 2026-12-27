@@ -48,11 +48,12 @@ import type { BoundCheckHit, BoundCheckException } from "../domain/runner/check-
 import type { ChecksSliceProblem } from "../domain/runner/checks-run-report.ts";
 import type { ForfeitureAssessment } from "../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import {
   AUTHORISE,
   VERSION_TWO_PRUNE_DEBT,
@@ -783,7 +784,7 @@ const runCommandHandler = async (request: {
     directory: held.directory,
     fileRemoval: held.fileRemoval,
     recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
-    settingsSourcesOf: createSettingsSources,
+    settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
     stagesOver,
     recordsFolder,
     recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
@@ -884,7 +885,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       directory: held.directory,
       fileRemoval: held.fileRemoval,
       recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
-      settingsSourcesOf: createSettingsSources,
+      settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),
@@ -965,7 +966,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       fileRemoval: held.fileRemoval,
       recordsSourceOf: (request) =>
         createRecordsFolder({ ...request, recordsFolder: recordsFolder.value }),
-      settingsSourcesOf: createSettingsSources,
+      settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       stagesOver: () => createStubStages({ fileA, reportParts, edition: firstEdition.value }),
       recordsFolder: recordsFolder.value,
       recordsReader: createRecordsReader({
@@ -2404,7 +2405,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       directory: held.directory,
       fileRemoval: held.fileRemoval,
       recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
-      settingsSourcesOf: createSettingsSources,
+      settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),

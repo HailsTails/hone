@@ -9,6 +9,7 @@ import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { readVersionOneClauses } from "./read-version-one-clauses.ts";
+import { readVersionOneAdditions } from "./version-one-additions.ts";
 
 export const readShippedCatalogue = (request: {
   readonly fileText: FileTextPort;
@@ -24,7 +25,11 @@ export const readShippedCatalogue = (request: {
     ruleSet: TOOL_RULE_SET,
     installRoot: request.installRoot,
   };
-  const holding = readBoundCatalogue({ ...source, inheritedRecordKinds: [] });
+  const holding = readBoundCatalogue({
+    ...source,
+    inheritedRecordKinds: [],
+    readAdditions: readVersionOneAdditions,
+  });
   if (holding.outcome === "failed") {
     return holding;
   }

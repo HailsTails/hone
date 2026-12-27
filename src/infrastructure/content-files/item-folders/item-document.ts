@@ -1,3 +1,7 @@
+import type {
+  CatalogueAdditions,
+  FormatsOfToday,
+} from "../../../application/ports/catalogue-additions.ts";
 import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import {
   mapCheckNamesToAddressText,
@@ -8,9 +12,7 @@ import {
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { FormatsOfToday } from "../../upgrade/version-one-names/version-one-names.ts";
 import {
   type CatalogueFile,
   recordKindNameSchema,
@@ -25,11 +27,8 @@ export type PlacedItem = {
   readonly item: ItemFacts;
 };
 
-export type HeldBesideItems = {
-  readonly clauses: CatalogueFile["clauses"];
-  readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
+export type HeldBesideItems = Pick<CatalogueAdditions, "formatsOfToday" | "namedChecks"> & {
   readonly checkForms: ReadonlyMap<CheckAddressText, readonly string[]>;
-  readonly formatsOfToday: FormatsOfToday;
 };
 
 type OfKind<Kind extends ItemFacts["kind"]> = PlacedItem & {
@@ -114,12 +113,10 @@ const createCatalogueCheck = (request: {
   const symptom = request.placed.item.within;
   const name = request.placed.name;
   const address = mapCheckToAddressText({ check: { name, symptom: { name: symptom } } });
-  const clause = request.beside.clauseOfCheck.get(address);
   const forms = request.beside.checkForms.get(address);
   return {
     symptom,
     name,
-    ...(clause === undefined ? {} : { clause }),
     ...(forms === undefined ? {} : { forms: [...forms] }),
     ...request.placed.item.facts,
   };
@@ -159,14 +156,14 @@ const findExampleWithoutRecipe = (request: {
 
 const mapChecksToUnheld = (request: {
   readonly checks: readonly CatalogueFile["checks"][number][];
-  readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
+  readonly namedChecks: readonly string[];
 }): readonly string[] => {
   const held = new Set<string>(
     request.checks.map((check) =>
       mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom } } }),
     ),
   );
-  return [...request.clauseOfCheck.keys()].filter((address) => !held.has(address));
+  return request.namedChecks.filter((address) => !held.has(address));
 };
 
 export const createCatalogueFile = (request: {
@@ -187,7 +184,7 @@ export const createCatalogueFile = (request: {
   const checks = items
     .filter(ofKind("check"))
     .map((placed) => createCatalogueCheck({ placed, beside }));
-  const [unheld] = mapChecksToUnheld({ checks, clauseOfCheck: beside.clauseOfCheck });
+  const [unheld] = mapChecksToUnheld({ checks, namedChecks: beside.namedChecks });
   if (unheld !== undefined) {
     return { outcome: "failed", error: { kind: "check-unheld", check: unheld } };
   }
@@ -217,7 +214,6 @@ export const createCatalogueFile = (request: {
       symptoms: items
         .filter(ofKind("symptom"))
         .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),
-      clauses: beside.clauses,
       checks,
       namedBans: rules
         .flatMap((placed) => placed.item.facts.namedBans ?? [])

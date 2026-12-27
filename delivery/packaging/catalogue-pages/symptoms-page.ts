@@ -1,3 +1,4 @@
+import type { CheckAddressText } from "../../../src/domain/language-layer/check-address-text.ts";
 import { mapTitleToAnchor } from "../../../src/infrastructure/content-files/item-folders/item-text.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
@@ -14,11 +15,13 @@ import {
   proseAt,
   type Rendered,
 } from "./catalogue-page.ts";
-import { checkTodayOf } from "./check-today.ts";
+import { mapSymptomToCheckToday } from "./check-today.ts";
 
 const PAGE = "typescript/symptoms.md";
 
 type Symptom = CatalogueFile["symptoms"][number];
+
+type SymptomsPageSource = PageSource & { readonly reviewOnlyChecks: readonly CheckAddressText[] };
 
 type Indication = Symptom["mayIndicate"][number];
 
@@ -96,8 +99,10 @@ const listLine = (request: {
     ? ""
     : `- **${request.label}:** ${request.entries.join(request.separator)}.`;
 
-const factLinesOf = (request: PageSource & { readonly symptom: Symptom }): Rendered<string> => {
-  const { symptom, file } = request;
+const mapSymptomToFactLines = (
+  request: SymptomsPageSource & { readonly symptom: Symptom },
+): Rendered<string> => {
+  const { symptom, file, reviewOnlyChecks } = request;
   const indications = everyRendered({
     entries: symptom.mayIndicate,
     render: (indication) => indicationText({ file, indication }),
@@ -122,7 +127,7 @@ const factLinesOf = (request: PageSource & { readonly symptom: Symptom }): Rende
     listLine({ label: "Seen by", entries: symptom.seenBy, separator: ", " }),
     symptom.reports === undefined ? "" : `- **Reports:** ${REPORTS_TEXT[symptom.reports]}.`,
     factLines({ facts: symptom, labels: BREACH_LABELS }),
-    `- **Check today:** ${checkTodayOf({ file, symptom })}.`,
+    `- **Check today:** ${mapSymptomToCheckToday({ file, reviewOnlyChecks, symptom })}.`,
     listLine({
       label: "Checks",
       entries: checks.map((check) => `[${check.name}](symptoms/${check.symptom}/${check.name}.md)`),
@@ -139,8 +144,10 @@ const factLinesOf = (request: PageSource & { readonly symptom: Symptom }): Rende
   return { outcome: "ok", value: lines.filter((line) => line.length > 0).join("\n") };
 };
 
-const symptomBlockOf = (request: PageSource & { readonly symptom: Symptom }): Rendered<string> => {
-  const facts = factLinesOf(request);
+const mapSymptomToBlock = (
+  request: SymptomsPageSource & { readonly symptom: Symptom },
+): Rendered<string> => {
+  const facts = mapSymptomToFactLines(request);
   return facts.outcome === "failed"
     ? facts
     : {
@@ -164,21 +171,23 @@ const groupsOf = (request: { readonly symptoms: readonly Symptom[] }): readonly 
   ...new Set(request.symptoms.map((symptom) => symptom.group)),
 ];
 
-const groupBlockOf = (request: PageSource & { readonly group: string }): Rendered<string> => {
+const mapGroupToBlock = (
+  request: SymptomsPageSource & { readonly group: string },
+): Rendered<string> => {
   const symptoms = request.file.symptoms.filter((symptom) => symptom.group === request.group);
   const blocks = everyRendered({
     entries: symptoms,
-    render: (symptom) => symptomBlockOf({ ...request, symptom }),
+    render: (symptom) => mapSymptomToBlock({ ...request, symptom }),
   });
   return blocks.outcome === "failed"
     ? blocks
     : { outcome: "ok", value: blocksOf({ blocks: [`## ${request.group}`, ...blocks.value] }) };
 };
 
-export const symptomsPageOf = (request: PageSource): Rendered<CataloguePage> => {
+export const createSymptomsPage = (request: SymptomsPageSource): Rendered<CataloguePage> => {
   const groups = everyRendered({
     entries: groupsOf({ symptoms: request.file.symptoms }),
-    render: (group) => groupBlockOf({ ...request, group }),
+    render: (group) => mapGroupToBlock({ ...request, group }),
   });
   return groups.outcome === "failed"
     ? groups

@@ -1,3 +1,4 @@
+import type { ReadCatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
@@ -12,8 +13,6 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
-import { readPieceSights } from "../../upgrade/version-one-clauses/clause-pieces.ts";
-import { readRuleSetVersionOneNames } from "../../upgrade/version-one-names/version-one-names.ts";
 import { createItemRoot } from "../item-folders/item-root.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
 import { readCheckForms } from "../rule-sets/installed-pieces.ts";
@@ -26,6 +25,7 @@ type CatalogueSource = {
   readonly ruleSet: RuleSetIdentity;
   readonly installRoot: AbsolutePath;
   readonly inheritedRecordKinds: readonly RecordKind[];
+  readonly readAdditions: ReadCatalogueAdditions;
 };
 
 const VERSION_ONE_RULE_FILE = "discipline.json";
@@ -81,19 +81,13 @@ const readSymptomCatalogue = (
   if (request.fileText.exists({ path: itemRoot }) === "absent") {
     return { outcome: "ok", value: { held: "none" } };
   }
-  const names = readRuleSetVersionOneNames(request);
-  if (names.outcome === "failed") {
-    return names;
-  }
-  const sights = readPieceSights({ ...request, names: names.value });
-  if (sights.outcome === "failed") {
-    return sights;
+  const additions = request.readAdditions(request);
+  if (additions.outcome === "failed") {
+    return additions;
   }
   const beside = {
-    clauses: sights.value,
+    ...additions.value,
     readCheckForms: (check: CheckNames) => readCheckForms({ ...request, check }),
-    clauseOfCheck: names.value.clauseOfCheck,
-    formatsOfToday: names.value.formatsOfToday,
   };
   const holding = createItemFolderCatalogueRepository({
     fileText: request.fileText,

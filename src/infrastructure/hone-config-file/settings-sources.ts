@@ -1,3 +1,4 @@
+import type { ReadCatalogueAdditions } from "../../application/ports/catalogue-additions.ts";
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { ModuleExtension } from "../../application/ports/host/module-extension.ts";
@@ -7,6 +8,7 @@ import type {
   SettingsDocument,
   SettingsFileText,
   SettingsSources,
+  SettingsSourcesOf,
 } from "../../application/ports/settings-sources.ts";
 import type { FileReadFailure } from "../../domain/content-files/content-file-failure.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
@@ -29,6 +31,7 @@ type SourcesOptions = {
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
   readonly toolRecordKinds: readonly RecordKind[];
+  readonly readAdditions: ReadCatalogueAdditions;
 };
 
 type SettingsFileReadFailure = SettingsFileFailure | FileReadFailure;
@@ -88,11 +91,19 @@ export const createSettingsSources = (options: SourcesOptions): SettingsSources 
         createRuleSetFacts({ ruleSet: request.ruleSet }).sharedRecordKinds === "receives"
           ? options.toolRecordKinds
           : [],
+      readAdditions: options.readAdditions,
     }),
 });
 
+export const createSettingsSourcesFactory =
+  (bound: Pick<SourcesOptions, "readAdditions">): SettingsSourcesOf =>
+  (request) =>
+    createSettingsSources({ ...request, ...bound });
+
 export const createCheckPieceSource =
-  (options: Omit<SourcesOptions, "directory" | "repoRoot" | "toolRecordKinds">): CheckPieceSource =>
+  (
+    options: Omit<SourcesOptions, "directory" | "repoRoot" | "toolRecordKinds" | "readAdditions">,
+  ): CheckPieceSource =>
   (request) => {
     const runnerPath = options.path.join({
       segments: runnerModuleSegmentsOf({

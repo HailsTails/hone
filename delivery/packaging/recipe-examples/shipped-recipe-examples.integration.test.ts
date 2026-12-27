@@ -13,6 +13,7 @@ import {
 import { createDefaultDirectoryPort } from "../../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../src/infrastructure/node/path-port.ts";
+import { readVersionOneAdditions } from "../../../src/infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { createBlockFlagsPort } from "./block-flags.ts";
 import { createDefaultTypeErrorsPort } from "./block-type-errors.ts";
 import { readCheckBindings } from "./check-bindings.ts";
@@ -34,6 +35,7 @@ describe("the examples on this repository's recipe pages", () => {
       path.join({ segments: [import.meta.dirname, "..", "..", ".."] }),
     );
     const holding = readBoundCatalogue({
+      readAdditions: readVersionOneAdditions,
       ruleSet: "hone",
       inheritedRecordKinds: [],
       directory,

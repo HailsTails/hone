@@ -24,6 +24,7 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -110,6 +111,7 @@ describe("the typescript-floor line", () => {
 describe("the walker checks the conformance suite runs", () => {
   it("are exactly the bound catalogue's walker checks, so adding or removing one fails until this list follows", () => {
     const catalogue = readBoundCatalogue({
+      readAdditions: readVersionOneAdditions,
       ruleSet: "hone",
       inheritedRecordKinds: [],
       installRoot: INSTALL_ROOT,

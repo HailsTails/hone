@@ -1,6 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
+  CatalogueAdditions,
+  ReadCatalogueAdditions,
+} from "../../../application/ports/catalogue-additions.ts";
+import type {
   DirectoryEntry,
   DirectoryPort,
 } from "../../../application/ports/file-system/directory-port.ts";
@@ -9,7 +13,7 @@ import type { RecordKind } from "../../../domain/language-layer/symptom-catalogu
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { createBoundCatalogueOf, readBoundCatalogue } from "./bound-catalogue.ts";
+import { createBoundCatalogueReader, readBoundCatalogue } from "./bound-catalogue.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -17,8 +21,16 @@ const TEAM_ROOT = "/repo/team-rules";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-const NAMES_TEXT =
-  '{ "version": 1, "clauses": [{ "clause": "CD-44#parameter-reassignment", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#parameter-reassignment"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+const NO_ADDITIONS: CatalogueAdditions = {
+  formatsOfToday: {},
+  namedChecks: [],
+  reviewOnlyChecks: [],
+  findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([]),
+};
+
+const readNoAdditions = vi
+  .fn<ReadCatalogueAdditions>()
+  .mockReturnValue({ outcome: "ok", value: NO_ADDITIONS });
 
 const MAKES_A_NEW_VALUE_PAGE_TEXT = "# Makes a new value from what it has\n";
 
@@ -77,7 +89,6 @@ const CATALOGUE_LISTINGS = [
 const createCatalogueRead = () =>
   vi
     .fn<FileTextPort["read"]>()
-    .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
     .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
     .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
     .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
@@ -88,13 +99,12 @@ const createCatalogueRead = () =>
     .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT });
 
 describe("readBoundCatalogue", () => {
-  it("fails as a malformed catalogue, naming its rules folder, when no piece runs the clause of a check", () => {
+  it("fails as a malformed catalogue, naming its rules folder, when no piece runs a check", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
-        .mockReturnValueOnce("present")
         .mockReturnValueOnce("present")
         .mockReturnValue("absent"),
       read: createCatalogueRead(),
@@ -120,6 +130,7 @@ describe("readBoundCatalogue", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: INHERITED_RECORD_KINDS,
+      readAdditions: readNoAdditions,
     });
 
     assert(boundCatalogue.outcome === "failed");
@@ -141,7 +152,6 @@ describe("readBoundCatalogue", () => {
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
-        .mockReturnValueOnce("present")
         .mockReturnValueOnce("present")
         .mockReturnValueOnce("present")
         .mockReturnValue("absent"),
@@ -171,6 +181,7 @@ describe("readBoundCatalogue", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: INHERITED_RECORD_KINDS,
+      readAdditions: readNoAdditions,
     });
 
     assert(boundCatalogue.outcome === "failed");
@@ -212,6 +223,7 @@ describe("readBoundCatalogue", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: INHERITED_RECORD_KINDS,
+      readAdditions: readNoAdditions,
     });
 
     assert(boundCatalogue.outcome === "ok");
@@ -239,10 +251,7 @@ describe("readBoundCatalogue", () => {
     assert(rules.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>(),
-      exists: vi
-        .fn<FileTextPort["exists"]>()
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("absent"),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const directory: DirectoryPort = {
@@ -265,6 +274,7 @@ describe("readBoundCatalogue", () => {
       ruleSet: { name: team.value },
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
+      readAdditions: readNoAdditions,
     });
 
     expect(boundCatalogue).toEqual({
@@ -275,11 +285,7 @@ describe("readBoundCatalogue", () => {
         detail: "EACCES",
       },
     });
-    expect(fileText.exists).toHaveBeenCalledTimes(2);
-    expect(fileText.exists).toHaveBeenNthCalledWith(1, { path: "/repo/team-rules/rules" });
-    expect(fileText.exists).toHaveBeenNthCalledWith(2, {
-      path: "/repo/team-rules/rules/version-one-names.json",
-    });
+    expect(fileText.exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/team-rules/rules" });
     expect(fileText.read).not.toHaveBeenCalled();
   });
 
@@ -308,6 +314,7 @@ describe("readBoundCatalogue", () => {
       ruleSet: { name: team.value },
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
+      readAdditions: readNoAdditions,
     });
 
     expect(catalogue).toEqual({ outcome: "ok", value: { held: "none" } });
@@ -316,8 +323,8 @@ describe("readBoundCatalogue", () => {
   });
 });
 
-describe("createBoundCatalogueOf", () => {
-  it("reads through the directory it was built with", () => {
+describe("createBoundCatalogueReader", () => {
+  it("reads through the directory and the additions it was built with", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -333,8 +340,11 @@ describe("createBoundCatalogueOf", () => {
       list: vi.fn<DirectoryPort["list"]>().mockReturnValue({ outcome: "ok", value: [] }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
+    const readAdditions = vi
+      .fn<ReadCatalogueAdditions>()
+      .mockReturnValueOnce({ outcome: "ok", value: NO_ADDITIONS });
 
-    const readCatalogue = createBoundCatalogueOf({ directory });
+    const readCatalogue = createBoundCatalogueReader({ directory, readAdditions });
 
     const catalogue = readCatalogue({
       fileText,
@@ -346,6 +356,7 @@ describe("createBoundCatalogueOf", () => {
     });
 
     expect(catalogue).toEqual({ outcome: "ok", value: { held: "none" } });
+    expect(readAdditions).toHaveBeenCalledOnce();
     expect(directory.list).toHaveBeenCalledWith({ path: "/repo/team-rules/rules" });
   });
 });

@@ -1,9 +1,11 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import type { CatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
 import {
   RECORD_KIND_NAMES,
   SEEN_BY_KINDS,
 } from "../../../domain/language-layer/authored-item-types.ts";
+import type { CatalogueFault } from "../../../domain/language-layer/catalogue-fault.ts";
 import type {
   Case,
   Principle,
@@ -101,24 +103,11 @@ const DOCUMENT = {
       ],
     },
   ],
-  clauses: [
-    { clause: "CD-15#loops", sight: { kind: "one-symptom", symptom: "loop-keyword" } },
-    {
-      clause: "CD-27#test-body-logic",
-      sight: { kind: "symptom-by-form", forms: [{ form: "a-let", symptom: "loop-keyword" }] },
-    },
-    {
-      clause: "CD-9#result-failures",
-      sight: { kind: "method", recipe: "functional-iteration", outcomeSeenBy: ["loop-keyword"] },
-    },
-    { clause: "CD-32#pii-redaction", sight: { kind: "outside-the-cases" } },
-  ],
   checks: [
-    { symptom: "loop-keyword", name: "loops", clause: "CD-15#loops" },
+    { symptom: "loop-keyword", name: "loops" },
     {
       symptom: "loop-keyword",
       name: "test-body",
-      clause: "CD-27#test-body-logic",
       forms: ["a-let"],
       fixes: { "a-let": "Keep the values fixed." },
     },
@@ -211,7 +200,6 @@ const EMPTY_DOCUMENT = {
   recipes: [],
   recordKinds: RECORD_KINDS_DOCUMENT,
   symptoms: [],
-  clauses: [],
   checks: [],
   namedBans: [],
 };
@@ -247,12 +235,6 @@ const SYMPTOM_HOLDING_DOCUMENT = {
   principles: PRINCIPLES_DOCUMENT,
   cases: [CASE_DOCUMENT],
   symptoms: [SYMPTOM_DOCUMENT],
-  clauses: [
-    {
-      clause: "CD-42#useless-else",
-      sight: { kind: "one-symptom", symptom: "work-inside-a-condition" },
-    },
-  ],
 };
 
 const ONE_PLACE_DECIDES: Principle = {
@@ -312,10 +294,9 @@ const EMPTY_CATALOGUE_CONTENT = {
   namedBans: [],
 };
 
-const HELD_CONTENT = {
-  ...EMPTY_CATALOGUE_CONTENT,
-  principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
-  cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
+const NO_ADDITIONS: Pick<CatalogueAdditions, "reviewOnlyChecks" | "findFaults"> = {
+  reviewOnlyChecks: [],
+  findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([]),
 };
 
 describe("mapCatalogueFileToContent", () => {
@@ -340,9 +321,14 @@ describe("mapCatalogueFileToContent", () => {
       ],
     };
 
-    const file = catalogueFileSchema.parse({ ...DOCUMENT, clauses: [], checks: [] });
+    const file = catalogueFileSchema.parse({ ...DOCUMENT, checks: [] });
 
-    const content = mapCatalogueFileToContent({ ruleSet: acme, file, inheritedRecordKinds: [] });
+    const content = mapCatalogueFileToContent({
+      ruleSet: acme,
+      file,
+      inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
+    });
 
     expect(content).toEqual({
       outcome: "ok",
@@ -376,16 +362,14 @@ describe("mapCatalogueFileToContent", () => {
     const written = [{ check: "work-inside-a-condition#useless-else", form: "an-else" }];
     const answers = [{ check, form: "an-else" }];
     const principle = { ...ONE_PLACE_DECIDES, ruleSet };
-    const reason = { text: '"it reads flat"', standing: "accepted" };
     const guardClauses = {
       name: "guard-clauses",
       title: "Guard clauses",
       standing: "accepted",
-      reason,
+      reason: { text: '"it reads flat"', standing: "accepted" },
     };
     const file = catalogueFileSchema.parse({
       ...SYMPTOM_HOLDING_DOCUMENT,
-      clauses: [],
       recipes: [
         {
           ...guardClauses,
@@ -402,7 +386,12 @@ describe("mapCatalogueFileToContent", () => {
     };
     const mayIndicate = [{ case: checksConditions, points: [{ kind: "principle", principle }] }];
 
-    const content = mapCatalogueFileToContent({ ruleSet, file, inheritedRecordKinds: [] });
+    const content = mapCatalogueFileToContent({
+      ruleSet,
+      file,
+      inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
+    });
 
     expect(content).toEqual({
       outcome: "ok",
@@ -436,7 +425,6 @@ describe("mapCatalogueFileToContent", () => {
     const ruleSet = { name: acme.value };
     const file = catalogueFileSchema.parse({
       ...SYMPTOM_HOLDING_DOCUMENT,
-      clauses: [],
       checks: [
         {
           symptom: "work-inside-a-condition",
@@ -454,7 +442,12 @@ describe("mapCatalogueFileToContent", () => {
     };
     const mayIndicate = [{ case: checksConditions, points: [{ kind: "principle", principle }] }];
 
-    const content = mapCatalogueFileToContent({ ruleSet, file, inheritedRecordKinds: [] });
+    const content = mapCatalogueFileToContent({
+      ruleSet,
+      file,
+      inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
+    });
 
     expect(content).toEqual({
       outcome: "ok",
@@ -492,17 +485,10 @@ describe("mapCatalogueFileToContent", () => {
           ],
         },
       ],
-      clauses: [
-        {
-          clause: "CD-42#useless-else",
-          sight: { kind: "one-symptom", symptom: "work-inside-a-condition" },
-        },
-      ],
       checks: [
         {
           symptom: "work-inside-a-condition",
           name: "useless-else",
-          clause: "CD-42#useless-else",
           findingSpecifics: ["outside-party"],
         },
       ],
@@ -514,6 +500,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -548,7 +535,7 @@ describe("mapCatalogueFileToContent", () => {
   });
 
   it("resolves the principles, rules, cases and recipes a document names", () => {
-    const document = { ...DOCUMENT, symptoms: [], clauses: [], checks: [], namedBans: [] };
+    const document = { ...DOCUMENT, symptoms: [], checks: [], namedBans: [] };
 
     const file = catalogueFileSchema.parse(document);
 
@@ -556,6 +543,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -575,7 +563,7 @@ describe("mapCatalogueFileToContent", () => {
   });
 
   it("resolves a symptom's cases, points, recipes and correct uses to the entries they name", () => {
-    const document = { ...DOCUMENT, clauses: [], checks: [], namedBans: [] };
+    const document = { ...DOCUMENT, checks: [], namedBans: [] };
 
     const file = catalogueFileSchema.parse(document);
 
@@ -583,6 +571,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -601,40 +590,101 @@ describe("mapCatalogueFileToContent", () => {
     });
   });
 
-  it("lists each symptom a clause no check names sees as a review-only check, by the clause's sight", () => {
-    const document = { ...DOCUMENT, checks: [], namedBans: [] };
-
-    const file = catalogueFileSchema.parse(document);
+  it("lists the review-only checks its additions give", () => {
+    const file = catalogueFileSchema.parse(EMPTY_DOCUMENT);
 
     const content = mapCatalogueFileToContent({
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: { ...NO_ADDITIONS, reviewOnlyChecks: ["loop-keyword#result-failures"] },
     });
 
     expect(content).toEqual({
       outcome: "ok",
-      value: {
-        principles: [NO_HIDDEN_EFFECTS],
-        rules: [DOER_OR_ORCHESTRATOR],
-        cases: [MAKES_A_NEW_VALUE, COORDINATES_OTHER_UNITS],
-        recipes: [FUNCTIONAL_ITERATION],
-        recordKinds: [AUTHORISED_LOCATION, DEBT],
-        symptoms: [LOOP_KEYWORD],
-        reviewOnlyChecks: [
-          "loop-keyword#loops",
-          "loop-keyword#test-body-logic",
-          "loop-keyword#result-failures",
-        ],
-        checks: [],
-        namedBans: [],
-      },
+      value: { ...EMPTY_CATALOGUE_CONTENT, reviewOnlyChecks: ["loop-keyword#result-failures"] },
     });
   });
 
-  it("resolves each check to its symptom, with the forms the document gives it, and lists no review-only check for a clause a check names", () => {
-    const [loops, testBody] = DOCUMENT.clauses;
-    const document = { ...DOCUMENT, clauses: [loops, testBody], namedBans: [] };
+  it("refuses with the faults its additions find among the symptoms and recipes it holds", () => {
+    const file = catalogueFileSchema.parse({ ...DOCUMENT, checks: [] });
+    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
+    const findFaults = vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValueOnce([fault]);
+
+    const content = mapCatalogueFileToContent({
+      ruleSet: TOOL_RULE_SET,
+      file,
+      inheritedRecordKinds: [],
+      additions: { reviewOnlyChecks: [], findFaults },
+    });
+
+    expect(content).toEqual({ outcome: "failed", error: [fault] });
+    expect(findFaults).toHaveBeenCalledExactlyOnceWith({
+      symptoms: [LOOP_KEYWORD],
+      recipes: [FUNCTIONAL_ITERATION],
+    });
+  });
+
+  it("refuses with its additions' faults alone when an example also answers a check it does not hold", () => {
+    const file = catalogueFileSchema.parse({
+      ...SYMPTOM_HOLDING_DOCUMENT,
+      recipes: [
+        {
+          name: "guard-clauses",
+          title: "Guard clauses",
+          serves: [{ principle: "one-place-decides" }],
+          standing: "accepted",
+          reason: { text: '"it reads flat"', standing: "accepted" },
+          examples: [
+            {
+              name: "an-else",
+              title: "An else",
+              answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
+            },
+          ],
+        },
+      ],
+    });
+    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
+
+    const content = mapCatalogueFileToContent({
+      ruleSet: TOOL_RULE_SET,
+      file,
+      inheritedRecordKinds: [],
+      additions: {
+        reviewOnlyChecks: [],
+        findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValueOnce([fault]),
+      },
+    });
+
+    expect(content).toEqual({ outcome: "failed", error: [fault] });
+  });
+
+  it("refuses with a check's own fault alone when its additions would find one too", () => {
+    const file = catalogueFileSchema.parse({
+      ...SYMPTOM_HOLDING_DOCUMENT,
+      checks: [{ name: "test-body", symptom: "rebinding" }],
+    });
+    const added: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "dead-code" };
+
+    const content = mapCatalogueFileToContent({
+      ruleSet: TOOL_RULE_SET,
+      file,
+      inheritedRecordKinds: [],
+      additions: {
+        reviewOnlyChecks: [],
+        findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([added]),
+      },
+    });
+
+    expect(content).toEqual({
+      outcome: "failed",
+      error: [{ kind: "name-unheld", listing: "checks", name: "rebinding" }],
+    });
+  });
+
+  it("resolves each check to its symptom, with the forms the document gives it", () => {
+    const document = { ...DOCUMENT, namedBans: [] };
 
     const file = catalogueFileSchema.parse(document);
 
@@ -642,6 +692,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -669,6 +720,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -694,7 +746,6 @@ describe("mapCatalogueFileToContent", () => {
         {
           symptom: "loop-keyword",
           name: "loops",
-          clause: "CD-15#loops",
           flagsBeyondTheSymptom: "`for await`.",
           misses: "recursion.",
           settingsTracedTo: "none.",
@@ -702,7 +753,6 @@ describe("mapCatalogueFileToContent", () => {
         {
           symptom: "loop-keyword",
           name: "test-body",
-          clause: "CD-27#test-body-logic",
           forms: ["a-let"],
           fixes: { "a-let": "Keep the values fixed." },
         },
@@ -713,6 +763,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -724,87 +775,16 @@ describe("mapCatalogueFileToContent", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        reviewOnlyChecks: ["loop-keyword#result-failures"],
+        reviewOnlyChecks: [],
         checks: [LOOPS_CHECK, LOOP_TEST_BODY_CHECK],
         namedBans: [{ outsideDependency: "lodash" }],
       },
     });
   });
 
-  it("gives each check on a clause the forms the document gives it, and lists no review-only check for that clause", () => {
-    const workInside = { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" };
-    const rebindingRef = { ruleSet: TOOL_RULE_SET, name: "rebinding" };
-    const clauseText = "CD-27#test-body-logic";
-    const forms = [
-      { form: "branching-with-if", symptom: "work-inside-a-condition" },
-      { form: "a-let", symptom: "rebinding" },
-      { form: "a-ternary", symptom: "work-inside-a-condition" },
-    ];
-
+  it("gives each check the forms the document gives it", () => {
     const file = catalogueFileSchema.parse({
       ...SYMPTOM_HOLDING_DOCUMENT,
-      symptoms: [SYMPTOM_DOCUMENT, { ...SYMPTOM_DOCUMENT, name: "rebinding" }],
-      clauses: [{ clause: clauseText, sight: { kind: "symptom-by-form", forms } }],
-      checks: [
-        {
-          symptom: "work-inside-a-condition",
-          name: "test-body",
-          clause: clauseText,
-          forms: ["branching-with-if", "a-ternary"],
-          fixes: {
-            "branching-with-if": "Give each outcome its own test.",
-            "a-ternary": "State each case's value.",
-          },
-        },
-        {
-          symptom: "rebinding",
-          name: "test-body",
-          clause: clauseText,
-          forms: ["a-let"],
-          fixes: { "a-let": "Keep the values fixed." },
-        },
-      ],
-    });
-
-    const content = mapCatalogueFileToContent({
-      ruleSet: TOOL_RULE_SET,
-      file,
-      inheritedRecordKinds: [],
-    });
-
-    expect(content).toEqual({
-      outcome: "ok",
-      value: {
-        ...HELD_CONTENT,
-        symptoms: [WORK_INSIDE_A_CONDITION, { ...WORK_INSIDE_A_CONDITION, name: "rebinding" }],
-        reviewOnlyChecks: [],
-        checks: [
-          {
-            name: "test-body",
-            symptom: workInside,
-            page: "work-inside-a-condition/test-body.md",
-            forms: [
-              { name: "branching-with-if", fix: "Give each outcome its own test." },
-              { name: "a-ternary", fix: "State each case's value." },
-            ],
-            findingSpecifics: [],
-          },
-          {
-            name: "test-body",
-            symptom: rebindingRef,
-            page: "rebinding/test-body.md",
-            forms: [{ name: "a-let", fix: "Keep the values fixed." }],
-            findingSpecifics: [],
-          },
-        ],
-      },
-    });
-  });
-
-  it("gives each check that sits on no clause the forms the document gives it", () => {
-    const file = catalogueFileSchema.parse({
-      ...SYMPTOM_HOLDING_DOCUMENT,
-      clauses: [],
       checks: [
         {
           symptom: "work-inside-a-condition",
@@ -820,12 +800,15 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        ...HELD_CONTENT,
+        ...EMPTY_CATALOGUE_CONTENT,
+        principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
+        cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
         symptoms: [WORK_INSIDE_A_CONDITION],
         checks: [
           {
@@ -878,6 +861,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     const checksConditions: Case = {
@@ -912,7 +896,7 @@ describe("mapCatalogueFileToContent", () => {
             ],
           },
         ],
-        reviewOnlyChecks: ["work-inside-a-condition#useless-else"],
+        reviewOnlyChecks: [],
         checks: [],
         namedBans: [],
       },
@@ -926,6 +910,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -961,6 +946,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -998,47 +984,6 @@ describe("mapCatalogueFileToContent", () => {
       ],
     },
     {
-      name: "a clause listed twice",
-      document: {
-        ...EMPTY_DOCUMENT,
-        clauses: [
-          { clause: "CD-32#pii-redaction", sight: { kind: "outside-the-cases" } },
-          { clause: "hone/CD-32#pii-redaction", sight: { kind: "outside-the-cases" } },
-        ],
-      },
-      faults: [
-        {
-          kind: "clause-listed-twice",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-32", clause: "pii-redaction" },
-        },
-      ],
-    },
-    {
-      name: "a form listed twice for one clause",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        clauses: [
-          {
-            clause: "CD-27#test-body-logic",
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "a-let", symptom: "work-inside-a-condition" },
-                { form: "a-let", symptom: "work-inside-a-condition" },
-              ],
-            },
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "form-listed-twice",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-27", clause: "test-body-logic" },
-          form: "a-let",
-        },
-      ],
-    },
-    {
       name: "a check address listed twice",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
@@ -1046,12 +991,10 @@ describe("mapCatalogueFileToContent", () => {
           {
             symptom: "work-inside-a-condition",
             name: "useless-else",
-            clause: "CD-42#useless-else",
           },
           {
             symptom: "work-inside-a-condition",
             name: "useless-else",
-            clause: "CD-42#useless-else",
           },
         ],
       },
@@ -1060,11 +1003,6 @@ describe("mapCatalogueFileToContent", () => {
           kind: "name-listed-twice",
           listing: "checks",
           name: "work-inside-a-condition#useless-else",
-        },
-        {
-          kind: "clause-checked-twice",
-          symptom: "work-inside-a-condition",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-42", clause: "useless-else" },
         },
       ],
     },
@@ -1111,7 +1049,7 @@ describe("mapCatalogueFileToContent", () => {
       faults: [{ kind: "fix-declared-twice", fix: "Drop the else." }],
     },
     {
-      name: "a form its check gives no fix, on a check with no clause",
+      name: "a form its check gives no fix",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
         checks: [
@@ -1132,29 +1070,7 @@ describe("mapCatalogueFileToContent", () => {
       ],
     },
     {
-      name: "a form its check gives no fix, on a check its clause names",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        checks: [
-          {
-            symptom: "work-inside-a-condition",
-            name: "useless-else",
-            clause: "CD-42#useless-else",
-            forms: ["an-else-after-a-return"],
-            fixes: {},
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "form-without-a-fix",
-          check: "work-inside-a-condition#useless-else",
-          form: "an-else-after-a-return",
-        },
-      ],
-    },
-    {
-      name: "a fix for a form no piece of its check reports, on a check with no clause",
+      name: "a fix for a form no piece of its check reports",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
         checks: [
@@ -1174,52 +1090,6 @@ describe("mapCatalogueFileToContent", () => {
           kind: "fix-for-an-undeclared-form",
           check: "work-inside-a-condition#test-body",
           form: "a-switch",
-        },
-      ],
-    },
-    {
-      name: "a fix for a form no piece of its check reports, on a check its clause names",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        checks: [
-          {
-            symptom: "work-inside-a-condition",
-            name: "useless-else",
-            clause: "CD-42#useless-else",
-            fixes: { "an-else-after-a-return": "Drop the else." },
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "fix-for-an-undeclared-form",
-          check: "work-inside-a-condition#useless-else",
-          form: "an-else-after-a-return",
-        },
-      ],
-    },
-    {
-      name: "two checks of one symptom on one clause",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        checks: [
-          {
-            symptom: "work-inside-a-condition",
-            name: "useless-else",
-            clause: "CD-42#useless-else",
-          },
-          {
-            symptom: "work-inside-a-condition",
-            name: "else-after-an-exit",
-            clause: "hone/CD-42#useless-else",
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "clause-checked-twice",
-          symptom: "work-inside-a-condition",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-42", clause: "useless-else" },
         },
       ],
     },
@@ -1508,7 +1378,6 @@ describe("mapCatalogueFileToContent", () => {
           },
         ],
         checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
-        clauses: [],
       },
       faults: [
         {
@@ -1586,181 +1455,12 @@ describe("mapCatalogueFileToContent", () => {
       faults: [{ kind: "record-kind-missing", recordKind: "authorised-location" }],
     },
     {
-      name: "a clause seeing a symptom the catalogue does not hold",
-      document: {
-        ...EMPTY_DOCUMENT,
-        clauses: [
-          { clause: "CD-15#loops", sight: { kind: "one-symptom", symptom: "loop-keyword" } },
-        ],
-      },
-      faults: [{ kind: "name-unheld", listing: "clauses", name: "loop-keyword" }],
-    },
-    {
-      name: "a clause demanding a recipe the catalogue does not hold",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        clauses: [
-          {
-            clause: "CD-9#result-failures",
-            sight: {
-              kind: "method",
-              recipe: "result-union",
-              outcomeSeenBy: ["work-inside-a-condition"],
-            },
-          },
-        ],
-      },
-      faults: [{ kind: "name-unheld", listing: "clauses", name: "result-union" }],
-    },
-    {
       name: "a check on a symptom the catalogue does not hold",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
-        checks: [{ symptom: "rebinding", name: "useless-else", clause: "CD-42#useless-else" }],
+        checks: [{ symptom: "rebinding", name: "useless-else" }],
       },
       faults: [{ kind: "name-unheld", listing: "checks", name: "rebinding" }],
-    },
-    {
-      name: "a check on a clause the catalogue does not hold",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        checks: [{ symptom: "work-inside-a-condition", name: "loops", clause: "CD-15#loops" }],
-      },
-      faults: [
-        {
-          kind: "clause-unheld",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-15", clause: "loops" },
-        },
-      ],
-    },
-    {
-      name: "a check on a symptom its clause does not see",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        symptoms: [
-          SYMPTOM_DOCUMENT,
-          { ...SYMPTOM_DOCUMENT, name: "rebinding", title: "Rebinding" },
-        ],
-        checks: [{ symptom: "rebinding", name: "useless-else", clause: "CD-42#useless-else" }],
-      },
-      faults: [
-        {
-          kind: "check-out-of-sight",
-          check: "rebinding#useless-else",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-42", clause: "useless-else" },
-          symptom: "rebinding",
-        },
-      ],
-    },
-    {
-      name: "a check on a clause that sees no symptom",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        clauses: [{ clause: "CD-32#pii-redaction", sight: { kind: "outside-the-cases" } }],
-        checks: [
-          {
-            symptom: "work-inside-a-condition",
-            name: "pii-redaction",
-            clause: "CD-32#pii-redaction",
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "check-out-of-sight",
-          check: "work-inside-a-condition#pii-redaction",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-32", clause: "pii-redaction" },
-          symptom: "work-inside-a-condition",
-        },
-      ],
-    },
-    {
-      name: "a clause with checks that sees a symptom no check names",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        symptoms: [
-          SYMPTOM_DOCUMENT,
-          { ...SYMPTOM_DOCUMENT, name: "rebinding", title: "Rebinding" },
-        ],
-        clauses: [
-          {
-            clause: "CD-27#test-body-logic",
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "branching-with-if", symptom: "work-inside-a-condition" },
-                { form: "a-let", symptom: "rebinding" },
-              ],
-            },
-          },
-        ],
-        checks: [
-          {
-            symptom: "work-inside-a-condition",
-            name: "test-body",
-            clause: "CD-27#test-body-logic",
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "sighting-unchecked",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-27", clause: "test-body-logic" },
-          symptom: "rebinding",
-        },
-      ],
-    },
-    {
-      name: "an unchecked sighting beside an example answering a check the catalogue does not hold, naming only the sighting",
-      document: {
-        ...SYMPTOM_HOLDING_DOCUMENT,
-        symptoms: [
-          SYMPTOM_DOCUMENT,
-          { ...SYMPTOM_DOCUMENT, name: "rebinding", title: "Rebinding" },
-        ],
-        clauses: [
-          {
-            clause: "CD-27#test-body-logic",
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "branching-with-if", symptom: "work-inside-a-condition" },
-                { form: "a-let", symptom: "rebinding" },
-              ],
-            },
-          },
-        ],
-        checks: [
-          {
-            symptom: "work-inside-a-condition",
-            name: "test-body",
-            clause: "CD-27#test-body-logic",
-          },
-        ],
-        recipes: [
-          {
-            name: "guard-clauses",
-            title: "Guard clauses",
-            serves: [{ principle: "one-place-decides" }],
-            standing: "accepted",
-            reason: { text: '"it reads flat"', standing: "accepted" },
-            examples: [
-              {
-                name: "an-else",
-                title: "An else",
-                answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
-              },
-            ],
-          },
-        ],
-      },
-      faults: [
-        {
-          kind: "sighting-unchecked",
-          clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-27", clause: "test-body-logic" },
-          symptom: "rebinding",
-        },
-      ],
     },
     {
       name: "two authorised-location correct uses on one symptom that bind differently",
@@ -1794,7 +1494,6 @@ describe("mapCatalogueFileToContent", () => {
           {
             symptom: "work-inside-a-condition",
             name: "useless-else",
-            clause: "CD-42#useless-else",
           },
         ],
       },
@@ -1813,6 +1512,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({ outcome: "failed", error: faults });
@@ -1826,6 +1526,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: { name: acmeRuleSet.value },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION, DEBT],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -1842,6 +1543,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: { name: acmeRuleSet.value },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION],
+      additions: NO_ADDITIONS,
     });
 
     expect(content).toEqual({
@@ -1970,29 +1672,6 @@ describe("catalogueFileSchema", () => {
       },
       path: ["symptoms", 0, "seenBy", 0],
       refusal: { kind: "value-not-allowed", allowed: SEEN_BY_KINDS },
-    },
-    {
-      name: "a clause demanding a method whose outcome no symptom sees",
-      document: {
-        ...EMPTY_DOCUMENT,
-        recipes: [
-          {
-            name: "result-union",
-            title: "Result union",
-            serves: [{ principle: "no-hidden-effects" }],
-            standing: "accepted",
-            reason: { text: '"it makes the output clear"', standing: "accepted" },
-          },
-        ],
-        clauses: [
-          {
-            clause: "CD-9#result-failures",
-            sight: { kind: "method", recipe: "result-union", outcomeSeenBy: [] },
-          },
-        ],
-      },
-      path: ["clauses", 0, "sight", "outcomeSeenBy"],
-      refusal: { kind: "list-too-short", minimum: 1 },
     },
     {
       name: "a correct use that binds a specific but is no authorised location",

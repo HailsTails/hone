@@ -1,8 +1,8 @@
+import { createRuleSetSettingsSources } from "./composition/catalogue-readers.ts";
 import { readChains } from "./composition/chain-reading.ts";
 import { createCatalogueStages } from "./composition/version-two-stages.ts";
 import type { Chain, ChainReadingFailure } from "./domain/language-layer/rule-chain.ts";
 import type { Result } from "./domain/result.ts";
-import { createSettingsSources } from "./infrastructure/hone-config-file/settings-sources.ts";
 import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
@@ -56,7 +56,7 @@ const PORTS = {
   fileText: createDefaultFileTextPort({}),
   path: createDefaultPathPort({}),
   directory: createDefaultDirectoryPort({}),
-  settingsSourcesOf: createSettingsSources,
+  settingsSourcesOf: createRuleSetSettingsSources,
 };
 
 export const readRuleChains = (request: {

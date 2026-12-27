@@ -46,6 +46,7 @@ import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.t
 import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import { readVersionOneAdditions } from "../../src/infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
@@ -116,6 +117,7 @@ const REPO_PLATFORM: Omit<Parameters<typeof createSettingsSources>[0], "repoRoot
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
   toolRecordKinds: [],
+  readAdditions: readVersionOneAdditions,
 };
 
 const UNREAD_EXCEPTIONS = { read: vi.fn<ExceptionRepository["read"]>() };

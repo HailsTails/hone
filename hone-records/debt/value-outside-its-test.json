@@ -28,11 +28,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/else-after-an-exit.test.ts",
       "findings": 3
     },
