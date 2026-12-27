@@ -36,6 +36,30 @@ describe("mapUpgradeLoadFailureToShown", () => {
       },
     },
     {
+      failure: {
+        kind: "file-malformed",
+        path: "C:\\work\\my repo\\disciplines.json",
+        detail: { kind: "version-one-settings", faults: [] },
+      },
+      shown: {
+        kind: "file-malformed",
+        path: "disciplines.json",
+        detail: { kind: "version-one-settings", faults: [] },
+      },
+    },
+    {
+      failure: {
+        kind: "rule-set-invalid",
+        path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
+        fault: { kind: "path-not-in-repository", file: "x" },
+      },
+      shown: {
+        kind: "rule-set-invalid",
+        path: "team/rules/TM-1/discipline.json",
+        fault: { kind: "path-not-in-repository", file: "x" },
+      },
+    },
+    {
       failure: { kind: "runner-missing", mechanism: "eslint" },
       shown: { kind: "runner-missing", mechanism: "eslint" },
     },

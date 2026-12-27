@@ -12,6 +12,8 @@ const mapVersionOneFailureToShown = (
 ): VersionOneLoadFailure => {
   const { failure } = request;
   switch (failure.kind) {
+    case "file-malformed":
+    case "rule-set-invalid":
     case "records-unsplittable":
       return mapPathToShown({ ...request, failure });
     case "records-in-both-layouts":

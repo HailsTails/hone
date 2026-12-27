@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
 import { mapFailureToShown, mapRunLoadFailureToShown } from "./shown-failure.ts";
@@ -55,18 +56,6 @@ describe("mapFailureToShown", () => {
         found: 2,
       },
       shown: { kind: "unsupported-version", path: "discipline-exceptions.json", found: 2 },
-    },
-    {
-      failure: {
-        kind: "rule-set-invalid",
-        path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
-        fault: { kind: "path-not-in-repository", file: "x" },
-      },
-      shown: {
-        kind: "rule-set-invalid",
-        path: "team/rules/TM-1/discipline.json",
-        fault: { kind: "path-not-in-repository", file: "x" },
-      },
     },
     {
       failure: { kind: "rule-set-not-upgraded", path: "C:\\work\\my repo\\team\\rules" },
@@ -125,6 +114,30 @@ describe("mapFailureToShown", () => {
       expect(shownFailure).toEqual(shown);
     },
   );
+
+  it("shows the path of an invalid rule set, and its fault as it is", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const ruleSet = createRuleSetName("team");
+    assert(ruleSet.outcome === "ok");
+
+    const shownFailure = mapFailureToShown({
+      failure: {
+        kind: "rule-set-invalid",
+        path: "C:\\work\\my repo\\team\\rules",
+        fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      kind: "rule-set-invalid",
+      path: "team/rules",
+      fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+    });
+  });
 
   it("shows the paths every failure of an engine failure names", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -200,24 +213,6 @@ describe("mapRunLoadFailureToShown", () => {
       shown: {
         context: "files",
         failure: { kind: "unsupported-version", path: "hone.config.json", found: 9 },
-      },
-    },
-    {
-      failure: {
-        context: "rule-sets",
-        failure: {
-          kind: "rule-set-invalid",
-          path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
-          fault: { kind: "path-not-in-repository", file: "x" },
-        },
-      },
-      shown: {
-        context: "rule-sets",
-        failure: {
-          kind: "rule-set-invalid",
-          path: "team/rules/TM-1/discipline.json",
-          fault: { kind: "path-not-in-repository", file: "x" },
-        },
       },
     },
     {
@@ -436,6 +431,36 @@ describe("mapRunLoadFailureToShown", () => {
       expect(shownFailure).toEqual(shown);
     },
   );
+
+  it("shows the path of a run's invalid rule set, and its fault as it is", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const ruleSet = createRuleSetName("team");
+    assert(ruleSet.outcome === "ok");
+
+    const shownFailure = mapRunLoadFailureToShown({
+      failure: {
+        context: "rule-sets",
+        failure: {
+          kind: "rule-set-invalid",
+          path: "C:\\work\\my repo\\team\\rules",
+          fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+        },
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      context: "rule-sets",
+      failure: {
+        kind: "rule-set-invalid",
+        path: "team/rules",
+        fault: { kind: "folder-unresolvable", ruleSet: ruleSet.value },
+      },
+    });
+  });
 
   it("shows the paths every failure of an engine's run names", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);

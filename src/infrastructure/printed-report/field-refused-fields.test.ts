@@ -36,19 +36,6 @@ describe("mapFieldRefusedToFields", () => {
       refusal: { kind: "left-out-when-types-read" },
       given: [expect.stringContaining('"types": "read"')],
     },
-    { refusal: { kind: "value-repeated", first: 4 }, given: [expect.stringMatching(/\b4$/u)] },
-    {
-      refusal: { kind: "differs-from-folder", folder: "naming" },
-      given: [expect.any(String), "naming"],
-    },
-    {
-      refusal: { kind: "clause-undeclared", discipline: "naming" },
-      given: [expect.any(String), "naming"],
-    },
-    {
-      refusal: { kind: "case-edition-undeclared", edition: "3", sourceCase: "flags-a-cast" },
-      given: [expect.stringMatching(/ 3, .*flags-a-cast /u)],
-    },
   ] as const)(
     "gives a field refused as $refusal.kind at its path with its data",
     ({ refusal, given }) => {

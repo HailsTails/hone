@@ -4,19 +4,9 @@ import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 
 describe("ruleSetFaultSchema", () => {
   it.each([
-    {
-      kind: "fields-refused",
-      fields: [
-        {
-          kind: "field-refused",
-          path: ["checks", 0, "editions", 1],
-          refusal: { kind: "entry-out-of-order", previous: "2" },
-        },
-      ],
-    },
     { kind: "folder-unresolvable", ruleSet: "acme" },
     {
-      kind: "clause-without-piece",
+      kind: "clause-without-forms",
       clause: { ruleSet: "hone", discipline: "CD-6", clause: "naming" },
     },
   ])("reads a rule set fault of $kind back with its data", (fault) => {

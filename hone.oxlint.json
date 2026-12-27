@@ -73,12 +73,6 @@
       }
     },
     {
-      "files": ["./src/infrastructure/content-files/document-fields.ts"],
-      "rules": {
-        "typescript/no-unnecessary-condition": "off"
-      }
-    },
-    {
       "files": ["./src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts"],
       "rules": {
         "typescript/no-unsafe-assignment": "off"

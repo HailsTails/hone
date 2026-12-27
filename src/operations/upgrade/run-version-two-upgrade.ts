@@ -6,7 +6,7 @@ import {
   type LayersListUpgrade,
   runLayersListUpgrade,
 } from "../../application/upgrade/settings-format/layers-list-upgrade.ts";
-import type { UpgradeReadFailure } from "../../domain/records/upgrade/upgrade-read-failure.ts";
+import type { VersionTwoReadFailure } from "../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
@@ -17,7 +17,7 @@ export type VersionTwoUpgrade = {
   readonly repoRoot: AbsolutePath;
 };
 
-export type VersionTwoUpgradeStop = UpgradeReadFailure;
+export type VersionTwoUpgradeStop = VersionTwoReadFailure;
 
 const createStop = (stop: VersionTwoUpgradeStop): Result<never, VersionTwoUpgradeStop> => ({
   outcome: "failed",

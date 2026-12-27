@@ -1,18 +1,18 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { Held } from "../../../application/ports/upgrade/rule-set-files.ts";
-import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import type {
   ClauseDefinition,
   DisciplineFile,
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
+import type { VersionOneCatalogueReadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { readClauseEntries } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
 import { VERSION_ONE_ENGINE_IDS } from "../../../domain/rule-set/upgrade/version-one-identifiers.ts";
+import type { VersionOneRuleSetFault } from "../../../domain/rule-set/upgrade/version-one-rule-set-fault.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   createInstalledNamesPath,
@@ -34,8 +34,8 @@ type MechanicalClause = Extract<ClauseDefinition, { readonly kind: "mechanical" 
 
 const createRuleSetInvalid = (request: {
   readonly path: string;
-  readonly fault: RuleSetFault;
-}): { readonly outcome: "failed"; readonly error: CatalogueReadFailure } => ({
+  readonly fault: VersionOneRuleSetFault;
+}): { readonly outcome: "failed"; readonly error: VersionOneCatalogueReadFailure } => ({
   outcome: "failed",
   error: { kind: "rule-set-invalid", path: request.path, fault: request.fault },
 });
@@ -46,7 +46,7 @@ const readPieceCases = (
     readonly examplesPaths: readonly string[];
     readonly namesPath: string;
   },
-): Result<MechanicalClause["cases"], CatalogueReadFailure> => {
+): Result<MechanicalClause["cases"], VersionOneCatalogueReadFailure> => {
   const path = request.examplesPaths.find(
     (path) => request.fileText.exists({ path }) === "present",
   );
@@ -75,7 +75,7 @@ const readClauseDefinition = (
     readonly names: VersionOneNames;
     readonly namesPath: string;
   },
-): Result<ClauseDefinition, CatalogueReadFailure> => {
+): Result<ClauseDefinition, VersionOneCatalogueReadFailure> => {
   const { named } = request;
   if (named.kind === "judgement") {
     return {
@@ -119,7 +119,7 @@ const readClauseDefinition = (
 
 export const readInstallDiscipline = (
   request: InstallSource,
-): Result<Held<DisciplineFile>, CatalogueReadFailure> => {
+): Result<Held<DisciplineFile>, VersionOneCatalogueReadFailure> => {
   const namesPath = createInstalledNamesPath(request);
   const names = readInstalledNames(request);
   if (names.outcome === "failed") {

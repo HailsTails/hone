@@ -816,7 +816,7 @@ describe("createItemFolderCatalogueRepository", () => {
   it("fails naming the root with the faults found beside the folder", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
-    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
+    const fault: CatalogueFault = { kind: "seen-name-unheld", name: "rebinding" };
 
     const holding = createItemFolderCatalogueRepository({
       mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),

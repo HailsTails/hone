@@ -48,7 +48,7 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/names.json",
-        fault: { kind: "name-without-clause", name: "AC-9#gone", ruleSet: "acme" },
+        fault: { kind: "folder-unresolvable", ruleSet: "acme" },
       },
     };
 

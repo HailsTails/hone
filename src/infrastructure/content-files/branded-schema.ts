@@ -2,10 +2,13 @@ import { z } from "zod";
 
 import type { TextForm } from "../../domain/report/field-refused.ts";
 
-export const createBrandedTextSchema = <Brand extends string>(request: {
+export const createBrandedTextSchema = <
+  Brand extends string,
+  Form extends string = TextForm,
+>(request: {
   readonly text: z.ZodType<string, string>;
   readonly isBranded: (text: string) => text is Brand;
-  readonly form: TextForm;
+  readonly form: NoInfer<Form>;
 }) =>
   request.text.transform((text, context): Brand => {
     if (request.isBranded(text)) {

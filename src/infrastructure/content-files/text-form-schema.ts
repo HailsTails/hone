@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import type { TextForm } from "../../domain/report/field-refused.ts";
 
-export const createReadTextSchema = <Read>(request: {
-  readonly form: TextForm;
+export const createReadTextSchema = <Read, Form extends string = TextForm>(request: {
+  readonly form: NoInfer<Form>;
   readonly readText: (text: string) => Read | undefined;
 }) =>
   z.string().transform((text, context): Read => {

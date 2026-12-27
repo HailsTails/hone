@@ -1,6 +1,5 @@
 import type { CatalogueFault } from "../language-layer/catalogue-fault.ts";
 import type { ItemFault } from "../language-layer/item-fault.ts";
-import type { VersionTwoNamesFault } from "../language-layer/version-two-names-fault.ts";
 import type { CheckExamplesFault } from "../rule-set/check-examples-fault.ts";
 import type { ChecksUnrun } from "../rule-set/engine-bindings.ts";
 import type { PieceDeclarationFault } from "../rule-set/piece-declaration-fault.ts";
@@ -12,7 +11,7 @@ import type { SettingsFault } from "../settings/settings-fault.ts";
 import type { FieldRefused } from "./field-refused.ts";
 import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
-import type { VersionOneMalformedDetail } from "./upgrade/version-one-malformed-detail.ts";
+import type { VersionOneNamesMalformed } from "./upgrade/version-one-malformed-detail.ts";
 
 export type ItemDetail = { readonly kind: "item"; readonly fault: ItemFault };
 
@@ -29,7 +28,7 @@ export type ExamplesSharedWithoutForm = {
 };
 
 export type MalformedDetail =
-  | VersionOneMalformedDetail
+  | VersionOneNamesMalformed
   | ParserText<"json">
   | UnconvertedText
   | CheckSettingRefused
@@ -41,6 +40,5 @@ export type MalformedDetail =
   | PieceDeclarationFault
   | { readonly kind: "check-examples"; readonly faults: readonly CheckExamplesFault[] }
   | { readonly kind: "catalogue"; readonly faults: readonly CatalogueFault[] }
-  | { readonly kind: "version-two-names"; readonly faults: readonly VersionTwoNamesFault[] }
   | { readonly kind: "settings-file"; readonly faults: readonly SettingsFault[] }
   | { readonly kind: "fields-refused"; readonly fields: readonly FieldRefused[] };

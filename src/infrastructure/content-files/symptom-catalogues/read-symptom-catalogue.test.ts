@@ -416,7 +416,7 @@ describe("createSymptomCatalogueRepository", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const { fileText, directory } = createItemFolderPorts();
-    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "loop-keyword" };
+    const fault: CatalogueFault = { kind: "seen-name-unheld", name: "loop-keyword" };
     const findFaults = vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValueOnce([fault]);
 
     const held = createSymptomCatalogueRepository({

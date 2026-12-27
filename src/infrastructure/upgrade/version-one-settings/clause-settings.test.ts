@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
-import { readDocumentFields } from "../../content-files/document-fields.ts";
+import { readVersionOneDocumentFields } from "../version-one-rule-sets/version-one-document-fields.ts";
 import { clauseSettingsSchema, mapGivenToClauseSettings } from "./clause-settings.ts";
 
 const DECLARATIONS: CheckSettingDeclarations = {
@@ -24,7 +24,7 @@ describe("clauseSettingsSchema", () => {
   });
 
   it("refuses a key that is not a clause address, naming the form it needs", () => {
-    const read = readDocumentFields({
+    const read = readVersionOneDocumentFields({
       schema: clauseSettingsSchema,
       document: { "CD-19 import-boundaries": {} },
     });
@@ -42,7 +42,7 @@ describe("clauseSettingsSchema", () => {
   });
 
   it("refuses settings that are not an object", () => {
-    const read = readDocumentFields({
+    const read = readVersionOneDocumentFields({
       schema: clauseSettingsSchema,
       document: { "CD-19#import-boundaries": "eslint" },
     });

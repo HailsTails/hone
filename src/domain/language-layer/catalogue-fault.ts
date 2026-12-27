@@ -14,7 +14,6 @@ type CatalogueListings = readonly [
   "recipes",
   "recordKinds",
   "symptoms",
-  "clauses",
   "checks",
 ];
 
@@ -27,7 +26,6 @@ export const CATALOGUE_LISTINGS: CatalogueListings = [
   "recipes",
   "recordKinds",
   "symptoms",
-  "clauses",
   "checks",
 ];
 

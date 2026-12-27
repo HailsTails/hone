@@ -27,6 +27,8 @@ export const CLAUSE_CATALOGUE_FAULT_FIELDS: FailureFieldsTable<ClauseCatalogueFa
       holder: "checks names",
       name: clauseAddressText({ address: failure.clause }),
     }),
+  "seen-name-unheld": ({ failure }) =>
+    mapUnheldNameToFields({ holder: "clauses names", name: failure.name }),
   "check-out-of-sight": ({ failure }) => [
     `checks names ${failure.check} on ${clauseAddressText({ address: failure.clause })}, which does not see ${failure.symptom}`,
   ],

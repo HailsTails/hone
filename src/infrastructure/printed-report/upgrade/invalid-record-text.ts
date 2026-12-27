@@ -5,13 +5,14 @@ import type {
   ImportRefusal,
 } from "../../../domain/records/upgrade/discipline-exceptions/import-refusal.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
+import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
   mapFailureToText,
 } from "../load-failures/failure-fields-table.ts";
 import { mapFaultsToText } from "../records/record-fault-fields.ts";
+import { VERSION_ONE_TEXT_FORM_REFUSALS } from "./version-one-field-refusal-fields.ts";
 
 type RecordProblem = InvalidRecord["problem"];
 
@@ -36,7 +37,7 @@ const IMPORT_WAYS_OUT: { readonly [Kind in ImportedKind]: string } = {
 
 const RECORD_PROBLEM_SENTENCES: FailureFieldsTable<RecordProblem> = {
   "clause-unparseable": ({ failure }) => [
-    `${JSON.stringify(failure.clause)} ${TEXT_FORM_REFUSALS["clause-address"]}`,
+    `${JSON.stringify(failure.clause)} ${VERSION_ONE_TEXT_FORM_REFUSALS["clause-address"]}`,
   ],
   "clause-not-selected": () => [],
   "clause-not-adopted": () => [],

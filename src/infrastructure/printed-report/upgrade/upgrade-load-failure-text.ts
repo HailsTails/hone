@@ -6,7 +6,7 @@ import {
 } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
-import { mapFailureToFields } from "../load-failures/failure-fields-table.ts";
+import { mapFailureToFields, mapFailureToText } from "../load-failures/failure-fields-table.ts";
 import {
   type LoadFailureDetails,
   mapDetailsToLoadFailureLines,
@@ -16,6 +16,8 @@ import {
 import { mapLoadFailureToDetails } from "../load-failures/load-failure-text.ts";
 import { mapRunnerFailureToFields } from "../load-failures/runner-failure-fields.ts";
 import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
+import { VERSION_ONE_MALFORMED_DETAIL_FIELDS } from "./version-one-malformed-detail-fields.ts";
+import { VERSION_ONE_RULE_SET_FAULT_FIELDS } from "./version-one-rule-set-fault-fields.ts";
 
 type RunnerFailedLoad = Extract<VersionOneLoadFailure, { readonly kind: "runner-failed" }>;
 
@@ -53,6 +55,20 @@ const mapAddressAndMechanismToFields = (request: {
 }): readonly string[] => [request.failure.address, request.failure.mechanism];
 
 const VERSION_ONE_FAILURE_FIELDS: VersionOneFailureFields = {
+  "file-malformed": ({ failure }) => [
+    failure.path,
+    mapFailureToText({
+      table: VERSION_ONE_MALFORMED_DETAIL_FIELDS,
+      wording: { failure: failure.detail },
+    }),
+  ],
+  "rule-set-invalid": ({ failure }) => [
+    failure.path,
+    ...mapFailureToFields({
+      table: VERSION_ONE_RULE_SET_FAULT_FIELDS,
+      wording: { failure: failure.fault },
+    }),
+  ],
   "selection-absent": ({ failure }) => [failure.repo, SELECTION_ABSENT_REPAIR],
   "records-unsplittable": ({ failure }) => [
     failure.path,

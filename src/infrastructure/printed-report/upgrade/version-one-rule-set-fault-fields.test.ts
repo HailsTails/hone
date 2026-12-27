@@ -6,10 +6,28 @@ import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-addr
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import type { VersionOneRuleSetFault } from "../../../domain/rule-set/upgrade/version-one-rule-set-fault.ts";
 import { mapFailureToText } from "../load-failures/failure-fields-table.ts";
-import { VERSION_ONE_RULE_SET_FAULT_FIELDS } from "./version-one-rule-set-fault-fields.ts";
+import {
+  CLAUSE_WITHOUT_FORMS_FIELDS,
+  VERSION_ONE_RULE_SET_FAULT_FIELDS,
+} from "./version-one-rule-set-fault-fields.ts";
 
 describe("VERSION_ONE_RULE_SET_FAULT_FIELDS", () => {
   it.each([
+    {
+      name: "each refused field of a piece file, on a line of its own",
+      createFault: (): VersionOneRuleSetFault => ({
+        kind: "version-one-fields-refused",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["clauses", 0, "clause"],
+            refusal: { kind: "clause-undeclared", discipline: "AC-7" },
+          },
+          { kind: "field-refused", path: [], refusal: { kind: "missing" } },
+        ],
+      }),
+      carried: /^✖ clauses\.0\.clause [^\n]*\bAC-7\n✖ the whole file\b/u,
+    },
     {
       name: "each refused case of a clause, on a line of its own",
       createFault: (): VersionOneRuleSetFault => ({
@@ -37,14 +55,6 @@ describe("VERSION_ONE_RULE_SET_FAULT_FIELDS", () => {
       name: "a clause with no examples",
       createFault: ({ clause }: { readonly clause: ClauseAddress }): VersionOneRuleSetFault => ({
         kind: "clause-without-examples",
-        clause,
-      }),
-      carried: /\bacme\/AC-7#drafts\b/u,
-    },
-    {
-      name: "a clause with no forms",
-      createFault: ({ clause }: { readonly clause: ClauseAddress }): VersionOneRuleSetFault => ({
-        kind: "clause-without-forms",
         clause,
       }),
       carried: /\bacme\/AC-7#drafts\b/u,
@@ -87,5 +97,19 @@ describe("VERSION_ONE_RULE_SET_FAULT_FIELDS", () => {
     });
 
     expect(text).toMatch(carried);
+  });
+});
+
+describe("CLAUSE_WITHOUT_FORMS_FIELDS", () => {
+  it("gives the clause whose forms no piece declares", () => {
+    const clause = createClauseAddress("acme/AC-7#drafts");
+    assert(clause.outcome === "ok");
+
+    const text = mapFailureToText({
+      table: CLAUSE_WITHOUT_FORMS_FIELDS,
+      wording: { failure: { kind: "clause-without-forms", clause: clause.value } },
+    });
+
+    expect(text).toMatch(/\bacme\/AC-7#drafts\b/u);
   });
 });

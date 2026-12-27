@@ -1,12 +1,12 @@
 import type { RecordsSplitFault } from "../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
-import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "../load-failures/failure-fields-table.ts";
+import { VERSION_ONE_TEXT_FORM_REFUSALS } from "./version-one-field-refusal-fields.ts";
 
 export const RECORDS_SPLIT_FAULT_FIELDS: FailureFieldsTable<RecordsSplitFault> = {
   "clause-without-discipline": ({ failure }) => [
     `exceptions.${failure.index}.clause`,
     JSON.stringify(failure.clause),
-    `${TEXT_FORM_REFUSALS["clause-address"]}, so it names no discipline and no discipline's file can hold it; fix its clause or remove it, then split again`,
+    `${VERSION_ONE_TEXT_FORM_REFUSALS["clause-address"]}, so it names no discipline and no discipline's file can hold it; fix its clause or remove it, then split again`,
   ],
   "keys-without-place": ({ failure }) => [
     "holds the keys",

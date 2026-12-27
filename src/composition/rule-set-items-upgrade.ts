@@ -2,7 +2,7 @@ import type { RepositoryLocated } from "../application/ports/command/repository-
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { UpgradeReadFailure } from "../domain/records/upgrade/upgrade-read-failure.ts";
+import type { VersionTwoReadFailure } from "../domain/records/upgrade/upgrade-read-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
@@ -18,12 +18,12 @@ type RuleSetItemsPorts = {
   readonly path: PathPort;
 };
 
-type Moved = Result<readonly MovedFile[], UpgradeReadFailure>;
+type Moved = Result<readonly MovedFile[], VersionTwoReadFailure>;
 
 const writeMovedFile = (request: {
   readonly ports: Pick<RuleSetItemsPorts, "directory" | "fileText">;
   readonly file: MovedFile;
-}): Result<MovedFile, UpgradeReadFailure> => {
+}): Result<MovedFile, VersionTwoReadFailure> => {
   const { file, ports } = request;
   const made = ports.directory.create({ path: file.folder });
   const written =

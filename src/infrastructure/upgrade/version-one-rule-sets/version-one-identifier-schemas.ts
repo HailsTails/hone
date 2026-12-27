@@ -7,16 +7,17 @@ import type {
 import {
   isClauseId,
   isDisciplineId,
+  type VersionOneTextForm,
 } from "../../../domain/rule-set/upgrade/version-one-identifiers.ts";
 import { createBrandedTextSchema } from "../../content-files/branded-schema.ts";
 import type { Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 
-export const disciplineIdSchema = createBrandedTextSchema({
+export const disciplineIdSchema = createBrandedTextSchema<DisciplineId, VersionOneTextForm>({
   text: z.string(),
   isBranded: isDisciplineId,
   form: "discipline-id",
 });
-export const clauseIdSchema = createBrandedTextSchema({
+export const clauseIdSchema = createBrandedTextSchema<ClauseId, VersionOneTextForm>({
   text: z.string(),
   isBranded: isClauseId,
   form: "clause-id",

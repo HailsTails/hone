@@ -11,21 +11,6 @@ import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 describe("RULE_SET_FAULT_FIELDS", () => {
   it.each([
     {
-      name: "each refused field of a piece file, on a line of its own",
-      createFault: (): RuleSetFault => ({
-        kind: "fields-refused",
-        fields: [
-          {
-            kind: "field-refused",
-            path: ["checks", 0, "editions", 1],
-            refusal: { kind: "entry-out-of-order", previous: "2" },
-          },
-          { kind: "field-refused", path: [], refusal: { kind: "missing" } },
-        ],
-      }),
-      carried: /^✖ checks\.0\.editions\.1 [^\n]*\b2\b[^\n]*\n✖ the whole file\b/u,
-    },
-    {
       name: "a folder that resolves to no path",
       createFault: ({ ruleSet }: { readonly ruleSet: RuleSetName }): RuleSetFault => ({
         kind: "folder-unresolvable",
@@ -34,9 +19,9 @@ describe("RULE_SET_FAULT_FIELDS", () => {
       carried: /\bacme\b/u,
     },
     {
-      name: "a clause no piece runs",
+      name: "a clause with no forms",
       createFault: ({ clause }: { readonly clause: ClauseAddress }): RuleSetFault => ({
-        kind: "clause-without-piece",
+        kind: "clause-without-forms",
         clause,
       }),
       carried: /\bacme\/AC-7#drafts\b/u,

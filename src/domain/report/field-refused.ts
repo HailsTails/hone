@@ -20,13 +20,10 @@ type TextForms = readonly [
   "recorded-reach",
   "package-name",
   "outside-party",
-  "clause-address",
   "recorded-text",
   "repo-path-without-wildcards",
   "listed-address",
   "rule-set-name",
-  "discipline-id",
-  "clause-id",
   "edition",
   "commit",
   "absolute-path",
@@ -51,13 +48,10 @@ export const TEXT_FORMS: TextForms = [
   "recorded-reach",
   "package-name",
   "outside-party",
-  "clause-address",
   "recorded-text",
   "repo-path-without-wildcards",
   "listed-address",
   "rule-set-name",
-  "discipline-id",
-  "clause-id",
   "edition",
   "commit",
   "absolute-path",
@@ -73,7 +67,7 @@ export const TEXT_FORMS: TextForms = [
   "oxlint-rule-id",
 ];
 
-export type FieldRefusal =
+export type FieldRefusal<Form extends string = TextForm> =
   | { readonly kind: "missing" }
   | { readonly kind: "wrong-type"; readonly type: FieldType }
   | { readonly kind: "text-too-short"; readonly minimum: number }
@@ -81,7 +75,7 @@ export type FieldRefusal =
   | { readonly kind: "list-too-long"; readonly maximum: number }
   | { readonly kind: "number-too-small"; readonly minimum: number }
   | { readonly kind: "value-not-allowed"; readonly allowed: readonly (string | number)[] }
-  | { readonly kind: "text-misformed"; readonly form: TextForm }
+  | { readonly kind: "text-misformed"; readonly form: Form }
   | { readonly kind: "fits-no-form" }
   | { readonly kind: "key-not-allowed" }
   | { readonly kind: "key-renamed"; readonly to: string }
@@ -90,28 +84,20 @@ export type FieldRefusal =
   | { readonly kind: "default-not-a-choice" }
   | { readonly kind: "setting-reserved-for-editions" }
   | { readonly kind: "setting-held-by-implementation" }
-  | { readonly kind: "left-out-when-types-read" }
-  | { readonly kind: "value-repeated"; readonly first: number }
-  | { readonly kind: "differs-from-folder"; readonly folder: string }
-  | { readonly kind: "clause-undeclared"; readonly discipline: string }
-  | {
-      readonly kind: "case-edition-undeclared";
-      readonly edition: string;
-      readonly sourceCase: string;
-    };
+  | { readonly kind: "left-out-when-types-read" };
 
 export type FieldPath = readonly (string | number)[];
 
-export type FieldRefused = {
+export type FieldRefused<Refusal = FieldRefusal> = {
   readonly kind: "field-refused";
   readonly path: FieldPath;
-  readonly refusal: FieldRefusal;
+  readonly refusal: Refusal;
 };
 
 export const createRefusedKeys = (request: {
   readonly path: FieldPath;
   readonly keys: readonly string[];
-}): readonly FieldRefused[] =>
+}): readonly FieldRefused<FieldRefusal<never>>[] =>
   request.keys.map((key) => ({
     kind: "field-refused",
     path: [...request.path, key],

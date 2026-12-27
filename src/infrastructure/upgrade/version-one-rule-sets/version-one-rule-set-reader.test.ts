@@ -278,7 +278,7 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -321,7 +321,7 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -349,7 +349,7 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -382,7 +382,7 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -410,7 +410,7 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -438,7 +438,7 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -842,7 +842,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -859,7 +859,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -876,7 +876,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -935,7 +935,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -995,7 +995,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1061,7 +1061,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1102,7 +1102,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1183,7 +1183,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1200,7 +1200,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1217,7 +1217,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1234,7 +1234,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1251,7 +1251,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1268,7 +1268,7 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1327,7 +1327,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1424,7 +1424,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             { kind: "field-refused", path: ["mechanism"], refusal: { kind: "missing" } },
             {
@@ -1486,7 +1486,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1523,7 +1523,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1560,7 +1560,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1597,7 +1597,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1633,7 +1633,7 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",

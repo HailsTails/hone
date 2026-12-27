@@ -81,7 +81,7 @@ describe("readVersionOneAdditions", () => {
 
     expect({ whenHeld, whenUnheld }).toEqual({
       whenHeld: [],
-      whenUnheld: [{ kind: "name-unheld", listing: "clauses", name: "rebinding" }],
+      whenUnheld: [{ kind: "seen-name-unheld", name: "rebinding" }],
     });
     expect(fileText.read).toHaveBeenLastCalledWith({
       path: "/repo/team-rules/engines/walker/rebinding/reassigned/piece.json",

@@ -1075,7 +1075,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
         kind: "rule-set-invalid",
         path: "/install/rules/CD-14/discipline.json",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",
@@ -1110,7 +1110,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
         kind: "rule-set-invalid",
         path: "/install/rules/CD-14/discipline.json",
         fault: {
-          kind: "fields-refused",
+          kind: "version-one-fields-refused",
           fields: [
             {
               kind: "field-refused",

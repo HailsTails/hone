@@ -5,7 +5,7 @@ import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
 import type { MalformedDetail } from "../../../../domain/report/malformed-detail.ts";
 import { clauseCatalogueFaultSchema } from "../../../upgrade/child-measurement/clause-catalogue-fault-schema.ts";
-import { versionOneMalformedDetailSchema } from "../../../upgrade/child-measurement/version-one-malformed-detail-schema.ts";
+import { versionOneNamesMalformedSchema } from "../../../upgrade/child-measurement/version-one-names-malformed-schema.ts";
 import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { checkExamplesFaultSchema } from "./check-examples-fault-schema.ts";
@@ -138,14 +138,6 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
-  fieldRefusedSchema,
-  caseMisnamedSchema,
-  pointUnowedSchema,
-  z.strictObject({ kind: z.literal("clause-key-malformed"), clause: z.string() }),
-  z.strictObject({ kind: z.literal("check-named-twice"), check: checkAddressSchema }),
-]);
-
 const settingsFaultSchema = z.discriminatedUnion("kind", [
   fieldRefusedSchema,
   ...layersFaultSchema.options,
@@ -163,7 +155,7 @@ const settingsFaultSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const malformedDetailSchema = z.discriminatedUnion("kind", [
-  ...versionOneMalformedDetailSchema.options,
+  versionOneNamesMalformedSchema,
   ...pieceDeclarationFaultSchema.options,
   jsonTextSchema,
   unconvertedTextSchema,
@@ -191,10 +183,6 @@ export const malformedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("catalogue"),
     faults: z.array(catalogueFaultSchema).readonly(),
-  }),
-  z.strictObject({
-    kind: z.literal("version-two-names"),
-    faults: z.array(versionTwoNamesFaultSchema).readonly(),
   }),
   z.strictObject({
     kind: z.literal("settings-file"),
