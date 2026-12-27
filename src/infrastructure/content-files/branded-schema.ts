@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 
 export const createBrandedTextSchema = <
   Brand extends string,

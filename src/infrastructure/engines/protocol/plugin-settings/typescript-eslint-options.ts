@@ -1,8 +1,8 @@
+import type { JsonValue } from "../../../../domain/json-values/json-value.ts";
 import type {
   NamingOptions,
   StaticMembersOptions,
 } from "../../../../domain/rule-set/check-options.ts";
-import type { JsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 
 const CLASS_MEMBER_SELECTORS: readonly string[] = [
   "classProperty",

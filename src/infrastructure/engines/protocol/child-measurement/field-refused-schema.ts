@@ -4,8 +4,8 @@ import {
   FIELD_TYPES,
   type FieldRefused,
   TEXT_FORMS,
-} from "../../../../domain/report/field-refused.ts";
-import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
+} from "../../../../domain/json-values/field-refused.ts";
+import { JSON_KINDS } from "../../../../domain/json-values/json-kind.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 
 const fieldRefusalSchema = z.discriminatedUnion("kind", [

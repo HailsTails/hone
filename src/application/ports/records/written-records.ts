@@ -1,6 +1,6 @@
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import type { RecordsBaseAvailability } from "../../../domain/repository/records-base-availability.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 
 export type WrittenRecordsDocument = { readonly file: RepoPath; readonly document: unknown };
 

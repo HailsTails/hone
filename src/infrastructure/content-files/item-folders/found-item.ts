@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ItemFileRefusal, ItemFiles } from "./item-identity.ts";
 import type { ItemTexts } from "./item-text.ts";

@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../../../report/field-refused.ts";
+import type { FieldRefused } from "../../../json-values/field-refused.ts";
 import type { ExceptionKind } from "./exception-entry.ts";
 
 export type ExceptionsFileFault =

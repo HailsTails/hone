@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { NOT_A_REPO_PATH, isRepoPath, isRepoPathText } from "../../domain/repository/repo-path.ts";
 import { createBrandedTextSchema } from "../content-files/branded-schema.ts";

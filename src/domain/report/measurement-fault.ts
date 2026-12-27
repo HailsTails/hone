@@ -1,5 +1,5 @@
+import type { FieldRefused } from "../json-values/field-refused.ts";
 import type { ExecutionFailure } from "../process/execution-failure.ts";
-import type { FieldRefused } from "./field-refused.ts";
 import type { ParserText } from "./parser-text.ts";
 
 export type MeasurementRequestFault =

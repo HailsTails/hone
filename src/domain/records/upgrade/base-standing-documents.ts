@@ -1,6 +1,6 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
-import { createRecordsDocuments } from "../records-documents.ts";
+import { createRecordsDocuments } from "../hone-records/records-documents.ts";
 import {
   type CarriedCarveOut,
   type UpgradedAtBase,

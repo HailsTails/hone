@@ -1,3 +1,4 @@
+import type { FieldPath } from "../../domain/json-values/field-refused.ts";
 import type {
   FlaggedNames,
   RecordPlace,
@@ -6,7 +7,6 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsEdit } from "../../domain/records/hone-records/records-edit.ts";
 import type { Why } from "../../domain/records/why-chain.ts";
-import type { FieldPath } from "../../domain/report/field-refused.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { OwnedName } from "../../domain/rule-set/rule-set-identity.ts";
 

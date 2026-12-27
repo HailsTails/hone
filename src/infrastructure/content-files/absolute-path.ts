@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../domain/repository/absolute-path.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";

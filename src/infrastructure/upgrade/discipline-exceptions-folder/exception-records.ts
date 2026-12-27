@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ExceptionEntryParser } from "../../../application/ports/upgrade/exception-entries.ts";
+import type { FieldRefused, TextForm } from "../../../domain/json-values/field-refused.ts";
 import { mapTextToPattern } from "../../../domain/pattern-text.ts";
 import type { RecordFault } from "../../../domain/records/hone-records/hone-record.ts";
 import {
@@ -27,7 +28,6 @@ import type {
   ImportRefusal,
 } from "../../../domain/records/upgrade/discipline-exceptions/import-refusal.ts";
 import type { RecordedWhyChain } from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
-import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
 import { basePathOf } from "../../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";

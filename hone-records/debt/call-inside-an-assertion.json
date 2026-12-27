@@ -38,7 +38,7 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/json-values/json-kind.test.ts",
+      "file": "src/domain/json-values/json-kind.test.ts",
       "findings": 4
     },
     {

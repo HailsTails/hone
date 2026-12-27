@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../report/field-refused.ts";
+import type { FieldRefused } from "../json-values/field-refused.ts";
 
 export type LayersFault =
   | { readonly kind: "layer-named-twice"; readonly layer: string }

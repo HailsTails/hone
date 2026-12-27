@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../report/field-refused.ts";
+import type { FieldRefused } from "../json-values/field-refused.ts";
 
 export type PageFault = { readonly kind: "title-missing" } | { readonly kind: "fence-unclosed" };
 

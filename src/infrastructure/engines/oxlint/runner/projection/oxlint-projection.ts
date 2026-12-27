@@ -1,5 +1,6 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
+import type { ReadonlyJsonValue } from "../../../../../domain/json-values/json-value.ts";
 import { mapTextToCheckNames } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { compareFolderDepths } from "../../../../../domain/repository/repository-folder.ts";
@@ -12,7 +13,6 @@ import type {
   ProjectedFile,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type { GeneratedFiles } from "../../../../../domain/settings/conventions.ts";
-import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import {
   createFolderPatterns,

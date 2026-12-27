@@ -1,8 +1,8 @@
 import { z } from "zod";
 
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import { LINE_BREAK } from "../../../domain/line-break.ts";
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import type { ExampleTexts, SplitRecipe } from "../../content-files/item-folders/found-item.ts";

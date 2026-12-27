@@ -1,12 +1,12 @@
 import { z } from "zod";
 
+import { JSON_KINDS } from "../../../../domain/json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../../../../domain/json-values/json-value.ts";
 import { CHECK_SETTING_KINDS } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type {
   CheckSettingRefused,
   SettingDeclarationRefused,
 } from "../../../../domain/settings/check-settings/check-setting-refusal.ts";
-import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import type {
   DeepReadonly,
   DeepReadonlyKeepingTuples,

@@ -1,5 +1,5 @@
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import type { LayersObjectForm } from "../../../domain/records/upgrade/layers-mapping.ts";
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeclaredLayer } from "../../../domain/settings/conventions.ts";
 import type { SettingsFile, SettingsFileFault } from "../../../domain/settings/settings-file.ts";

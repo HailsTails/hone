@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { moduleFileForm } from "../../../../application/ports/host/module-extension.ts";
-import type { TextForm } from "../../../../domain/report/field-refused.ts";
+import type { TextForm } from "../../../../domain/json-values/field-refused.ts";
 import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
 import { PLUGIN_NAMESPACE_SHAPE } from "./plugin-namespace.ts";
 

@@ -1,7 +1,7 @@
 import type { CommandLineFailure } from "../command-line/command-line-failure.ts";
 import type { ContentFileFailure } from "../content-files/content-file-failure.ts";
 import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
-import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
+import type { HoneRecordsFailure } from "../records/hone-records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
 import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";

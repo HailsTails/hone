@@ -1,9 +1,9 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import { isPackageName } from "../../domain/records/hone-records/package-name.ts";
 import { mapTextToRecordedReach } from "../../domain/records/hone-records/recorded-reach.ts";
 import { RECORDS_VERSION } from "../../domain/records/hone-records/records-layout.ts";
-import type { TextForm } from "../../domain/report/field-refused.ts";
 import { catalogueNameSchema } from "../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createReadTextSchema } from "../content-files/text-form-schema.ts";
 import type { DeepReadonly } from "../engines/protocol/runner-module/type-equality.ts";
