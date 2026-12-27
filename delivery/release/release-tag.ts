@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { mapRemoteTagLinesToTags, type RemoteTagsRefusal } from "./release-state.ts";
@@ -24,8 +22,6 @@ export type ReleaseTagRefusal =
 const COMMAND = "release-tag";
 
 const USAGE = `usage: ${COMMAND} <tag> <commit> <git ls-remote tags>\n`;
-
-const releaseTagArgumentsSchema = z.tuple([z.string().min(1), z.string().min(1), z.string()]);
 
 export const createConfirmedTag = (
   request: ReleaseTagRequest,
@@ -52,13 +48,19 @@ export const createConfirmedTag = (
 };
 
 export const runReleaseTag = (request: { readonly process: ProcessPort }): void => {
-  const parsed = releaseTagArgumentsSchema.safeParse(request.process.arguments);
-  if (!parsed.success) {
+  const [tag, commit, remoteTags, ...unexpectedArguments] = request.process.arguments;
+  if (
+    tag === undefined ||
+    tag === "" ||
+    commit === undefined ||
+    commit === "" ||
+    remoteTags === undefined ||
+    unexpectedArguments.length > 0
+  ) {
     request.process.writeError({ text: USAGE });
     request.process.exitWith({ code: 2 });
     return;
   }
-  const [tag, commit, remoteTags] = parsed.data;
   const confirmed = createConfirmedTag({ tag, commit, remoteTags });
   if (confirmed.outcome === "failed") {
     request.process.writeError({

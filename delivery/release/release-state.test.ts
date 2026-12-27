@@ -364,28 +364,12 @@ describe("runReleaseState refusing", () => {
     });
   });
 
-  it("exits 2 with its usage when the commit is empty", () => {
-    const output = runWith({
-      arguments: ["", createManifest("0.1.0-pre.7"), createManifest("0.1.0-pre.6"), RELEASED_TAGS],
-    });
-
-    expect(output).toEqual({
-      writes: [],
-      errors: [
-        [
-          {
-            text: "usage: release-state <commit> <package.json> <previous package.json> <git ls-remote tags>\n",
-          },
-        ],
-      ],
-      exits: [[{ code: 2 }]],
-    });
-  });
-
-  it("exits 2 with its usage when an argument is missing", () => {
-    const output = runWith({
-      arguments: [COMMIT, createManifest("0.1.0-pre.7"), createManifest("0.1.0-pre.6")],
-    });
+  it.each([
+    { refusal: "the commit is empty", stateArguments: ["", "{}", "{}", ""] },
+    { refusal: "an argument is missing", stateArguments: [COMMIT, "{}", "{}"] },
+    { refusal: "an argument is left over", stateArguments: [COMMIT, "{}", "{}", "", "more"] },
+  ])("exits 2 with its usage when $refusal", ({ stateArguments }) => {
+    const output = runWith({ arguments: stateArguments });
 
     expect(output).toEqual({
       writes: [],
