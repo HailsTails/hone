@@ -1,6 +1,5 @@
 import { compareCodeUnits } from "../../code-unit-order.ts";
-import type { RunReport } from "../../report/run-report.ts";
-import type { StaleReason } from "../answering/answering.ts";
+import type { PaidDebt, StaleReason, StaleRecord } from "../answering/answering.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordsToDebts, type PlacedDebt } from "../hone-records/placed-debt.ts";
 
@@ -8,7 +7,7 @@ export type PrunedReason = "paid" | "forfeited" | StaleReason;
 
 export type PrunableDebt = PlacedDebt & { readonly reason: PrunedReason };
 
-const createPrunableDebts = (request: {
+const mapPlacedToPrunableDebts = (request: {
   readonly placed: readonly PlacedRecord[];
   readonly reason: PrunedReason;
 }): readonly PrunableDebt[] =>
@@ -28,18 +27,20 @@ const placeOrder = (request: {
   return byFile === 0 ? request.left.place.index - request.right.place.index : byFile;
 };
 
-export const prunableDebtOf = (request: {
-  readonly report: Pick<RunReport, "paid" | "stale" | "forfeited">;
+export const createPrunableDebt = (request: {
+  readonly paid: readonly PaidDebt[];
+  readonly stale: readonly StaleRecord[];
+  readonly forfeited: readonly PlacedRecord[];
 }): readonly PrunableDebt[] =>
   [
-    ...createPrunableDebts({
-      placed: request.report.paid.map((paid) => paid.debt),
+    ...mapPlacedToPrunableDebts({
+      placed: request.paid.map((paid) => paid.debt),
       reason: "paid",
     }),
-    ...request.report.stale.flatMap((stale) =>
-      stale.kind === "record" && stale.record.reason !== "miscounted"
-        ? createPrunableDebts({ placed: [stale.record.placed], reason: stale.record.reason })
-        : [],
+    ...request.stale.flatMap((stale) =>
+      stale.reason === "miscounted"
+        ? []
+        : mapPlacedToPrunableDebts({ placed: [stale.placed], reason: stale.reason }),
     ),
-    ...createPrunableDebts({ placed: request.report.forfeited, reason: "forfeited" }),
+    ...mapPlacedToPrunableDebts({ placed: request.forfeited, reason: "forfeited" }),
   ].toSorted((left, right) => placeOrder({ left, right }));

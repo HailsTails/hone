@@ -20,7 +20,7 @@ import type {
   AuthorisedLocation,
 } from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
-import { prunableDebtOf } from "./prunable-debt.ts";
+import { createPrunableDebt } from "./prunable-debt.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -241,7 +241,7 @@ const AUTHORISED_LOCATION_PLACED = {
   },
 } satisfies Omit<AuthorisedLocation, "file">;
 
-describe("the records prune-debt removes: those the version 2 report says to run it for", () => {
+describe("the records prune-debt removes: those the run says to run it for", () => {
   it("removes paid debt, stale debt and forfeited debt, and says which each was", () => {
     const dateUsedDirectlyFile = createRepoPath("hone-records/debt/date-used-directly.json");
     assert(dateUsedDirectlyFile.outcome === "ok");
@@ -270,14 +270,10 @@ describe("the records prune-debt removes: those the version 2 report says to run
       },
     };
 
-    const prunableDebt = prunableDebtOf({
-      report: {
-        paid: [{ debt: dateDebt, answeredBy: [authorisedLocationPlaced] }],
-        stale: [
-          { kind: "record", record: { placed: claimedTypeDebt, reason: "credited-nothing" } },
-        ],
-        forfeited: [],
-      },
+    const prunableDebt = createPrunableDebt({
+      paid: [{ debt: dateDebt, answeredBy: [authorisedLocationPlaced] }],
+      stale: [{ placed: claimedTypeDebt, reason: "credited-nothing" }],
+      forfeited: [],
     });
 
     expect(prunableDebt).toEqual([
@@ -300,7 +296,7 @@ describe("the records prune-debt removes: those the version 2 report says to run
       record: { ...DATE_DEBT, file: orderFile.value },
     };
 
-    const prunableDebt = prunableDebtOf({ report: { paid: [], stale: [], forfeited: [dateDebt] } });
+    const prunableDebt = createPrunableDebt({ paid: [], stale: [], forfeited: [dateDebt] });
 
     expect(prunableDebt).toEqual([
       { place: dateDebt.place, debt: dateDebt.record, reason: "forfeited" },
@@ -323,8 +319,10 @@ describe("the records prune-debt removes: those the version 2 report says to run
       record: { ...DATE_DEBT, file: orderFile.value },
     };
 
-    const prunableDebt = prunableDebtOf({
-      report: { paid: [], stale: [], forfeited: [alphaDebt, zetaDebt] },
+    const prunableDebt = createPrunableDebt({
+      paid: [],
+      stale: [],
+      forfeited: [alphaDebt, zetaDebt],
     });
 
     expect(prunableDebt).toEqual([
@@ -354,37 +352,13 @@ describe("the records prune-debt removes: those the version 2 report says to run
       },
     };
 
-    const prunableDebt = prunableDebtOf({
-      report: {
-        paid: [],
-        stale: [
-          {
-            kind: "record",
-            record: { placed: authorisedLocationPlaced, reason: "credited-nothing" },
-          },
-          {
-            kind: "lacking-binding",
-            lacking: { placed: authorisedLocationPlaced, lacking: ["target-type"] },
-          },
-          { kind: "record", record: { placed: dependencyPlaced, reason: "credited-nothing" } },
-        ],
-        forfeited: [authorisedLocationPlaced],
-      },
-    });
-
-    expect(prunableDebt).toEqual([]);
-  });
-
-  it("leaves a stale exclude entry, which is no record", () => {
-    const distFolder = createRepoPath("dist");
-    assert(distFolder.outcome === "ok");
-
-    const prunableDebt = prunableDebtOf({
-      report: {
-        paid: [],
-        stale: [{ kind: "exclude", exclude: distFolder.value }],
-        forfeited: [],
-      },
+    const prunableDebt = createPrunableDebt({
+      paid: [],
+      stale: [
+        { placed: authorisedLocationPlaced, reason: "credited-nothing" },
+        { placed: dependencyPlaced, reason: "credited-nothing" },
+      ],
+      forfeited: [authorisedLocationPlaced],
     });
 
     expect(prunableDebt).toEqual([]);
@@ -412,15 +386,13 @@ describe("the records prune-debt removes: those the version 2 report says to run
       answered: 1,
     };
 
-    const removed = prunableDebtOf({
-      report: { paid: [], stale: [{ kind: "record", record: stale }], forfeited: [] },
-    });
+    const removed = createPrunableDebt({ paid: [], stale: [stale], forfeited: [] });
 
     expect(removed).toEqual([]);
   });
 
-  it("removes nothing when the report lists nothing", () => {
-    const prunableDebt = prunableDebtOf({ report: { paid: [], stale: [], forfeited: [] } });
+  it("removes nothing when the run lists nothing", () => {
+    const prunableDebt = createPrunableDebt({ paid: [], stale: [], forfeited: [] });
 
     expect(prunableDebt).toEqual([]);
   });

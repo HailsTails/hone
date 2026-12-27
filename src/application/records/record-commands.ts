@@ -8,8 +8,8 @@ import { mapAnsweredToObservedDebt } from "../../domain/records/answering/debt-s
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { createDebtSites, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { createNativeDebtSites } from "../../domain/records/debt/native-debt-sites.ts";
-import { prunableDebtOf } from "../../domain/records/debt/prunable-debt.ts";
-import { mapReportToPrunableRecords } from "../../domain/records/debt/prunable-records.ts";
+import { createPrunableDebt } from "../../domain/records/debt/prunable-debt.ts";
+import { mapStaleToPrunableRecords } from "../../domain/records/debt/prunable-records.ts";
 import type { PruneOutcome } from "../../domain/records/debt/prune-outcome.ts";
 import type { RecordedDebtEffects } from "../../domain/records/debt/recorded-debt-effects.ts";
 import {
@@ -32,6 +32,7 @@ import type {
 import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import { mapStaleEntriesToRecords } from "../../domain/report/stale-records.ts";
 import type { RevisionWithoutMergeBase } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -353,7 +354,10 @@ export const recordDebt = (request: {
   readonly run: RecordDebtRequest;
 }): Commanded<RecordedDebtEffects> => {
   const { ports, run } = request;
-  const recounted = createRecountedDebt(run);
+  const recounted = createRecountedDebt({
+    touched: run.touched,
+    debtCounts: run.report.debtCounts,
+  });
   const increased = mapTotalsToIncreased(run.totals);
   const debtFindings = listDebtFindings({ report: run.report });
   const hasSites = debtFindings.length > 0 || run.report.unrecorded.length > 0;
@@ -395,9 +399,11 @@ export const pruneDebt = (request: {
   readonly touched: TouchedSet;
 }): Commanded<Pick<PruneOutcome, "debts" | "records">> => {
   const { ports } = request;
-  const removed = prunableDebtOf(request);
-  const records = mapReportToPrunableRecords(request);
-  const recounted = createRecountedDebt(request);
+  const { report, touched } = request;
+  const stale = mapStaleEntriesToRecords(report);
+  const removed = createPrunableDebt({ ...report, stale });
+  const records = mapStaleToPrunableRecords({ stale });
+  const recounted = createRecountedDebt({ touched, debtCounts: report.debtCounts });
   const pruned = { debts: { removed, recounted }, records };
   if (removed.length === 0 && recounted.length === 0 && records.length === 0) {
     return { outcome: "ok", value: pruned };

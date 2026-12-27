@@ -21,6 +21,7 @@ import {
 import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-records/records-edit.ts";
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import { mapStaleEntriesToRecords } from "../../domain/report/stale-records.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { NO_BASE_REQUESTED } from "../../domain/repository/base-request.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -178,7 +179,7 @@ const runRemoveCarried = async (
     return { outcome: "failed", error: { kind: "run-unmeasured", unmeasured: report.unmeasured } };
   }
   const carried = mapStaleRecordsToWrittenCarried({
-    stale: report.stale.flatMap((stale) => (stale.kind === "record" ? [stale.record] : [])),
+    stale: mapStaleEntriesToRecords(report),
     written: request.proofWritten.written,
   });
   if (carried.length === 0) {
