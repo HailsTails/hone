@@ -1,7 +1,7 @@
 import type { ResolvedModule } from "../../../../../domain/repository/import-target.ts";
-import { mapPathToForwardSlashes } from "../../../../../domain/repository/path-separator.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { readStrictFamilyOption } from "../../../protocol/toolchain/strict-family.ts";
 import type { WalkerDisk } from "../pieces/walker-piece.ts";
 import {
@@ -186,8 +186,8 @@ export const readResolvedModule = (
   const mode = mapUsageToMode({ ...request, host });
   const path = resolveModulePath({ ...request, host, mode });
   return mapPathToResolvedModule({
-    root: mapPathToForwardSlashes(disk.readRealPath({ path: disk.root })),
-    path: path === undefined ? undefined : mapPathToForwardSlashes(disk.readRealPath({ path })),
+    root: createSlashedPath([disk.readRealPath({ path: disk.root })]),
+    path: path === undefined ? undefined : createSlashedPath([disk.readRealPath({ path })]),
   });
 };
 
