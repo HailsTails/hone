@@ -91,7 +91,11 @@ const createRepointed = (
   });
   return {
     outcome: "ok",
-    value: { judged: "repointed", edit: { write: replaced, remove: [] }, place: request.place },
+    value: {
+      judged: "repointed",
+      edit: { write: replaced, remove: [], removed: [] },
+      place: request.place,
+    },
   };
 };
 

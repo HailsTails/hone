@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
+import { mapRemovalsToEdit } from "../../../domain/records/hone-records/records-edit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createHeldRecords } from "./held-records.ts";
@@ -118,6 +119,7 @@ describe("writing an edit of the records a read holds", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
     assert(written.outcome === "ok");
@@ -150,6 +152,7 @@ describe("writing an edit of the records a read holds", () => {
           },
         ],
         remove: [otherFile],
+        removed: [],
       },
     });
 
@@ -160,6 +163,30 @@ describe("writing an edit of the records a read holds", () => {
         remove: [otherFile],
       },
     });
+  });
+
+  it("removes every file the edit empties, and writes no file it empties", () => {
+    const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(paths));
+    const { debtFile, otherFile } = paths;
+    const held = [
+      { file: debtFile, document: { version: 2, records: [FIRST] } },
+      { file: otherFile, document: { version: 2, records: [THIRD] } },
+    ];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [],
+        remove: [debtFile, otherFile],
+        removed: [
+          { file: debtFile, index: 0 },
+          { file: otherFile, index: 0 },
+        ],
+      },
+    });
+
+    expect(written).toEqual({ outcome: "ok", value: { write: [], remove: [debtFile, otherFile] } });
   });
 
   it("writes a new debt as the records files have always held it", () => {
@@ -178,6 +205,7 @@ describe("writing an edit of the records a read holds", () => {
       edit: {
         write: [{ file: paths.debtFile, entries: [{ kind: "added", record: debt }] }],
         remove: [],
+        removed: [],
       },
     });
     assert(written.outcome === "ok");
@@ -238,6 +266,7 @@ describe("writing an edit of the records a read holds", () => {
       edit: {
         write: [{ file: locationFile, entries: [{ kind: "added", record: location }] }],
         remove: [],
+        removed: [],
       },
     });
     assert(written.outcome === "ok");
@@ -320,6 +349,7 @@ describe("writing an edit of the records a read holds", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -356,6 +386,7 @@ describe("writing an edit of the records a read holds", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -390,6 +421,7 @@ describe("writing a repointed or recounted entry", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -439,6 +471,7 @@ describe("writing a repointed or recounted entry", () => {
             },
           ],
           remove: [],
+          removed: [],
         },
       });
 
@@ -469,6 +502,7 @@ describe("writing a repointed or recounted entry", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -507,6 +541,7 @@ describe("writing a repointed or recounted entry", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -572,6 +607,7 @@ describe("writing an entry with new evidence", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
     assert(written.outcome === "ok");
@@ -639,6 +675,7 @@ describe("writing an entry with new evidence", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -681,6 +718,7 @@ describe("writing an edit to a file that is not a records document", () => {
           { file: paths.debtFile, entries: [] },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -694,6 +732,67 @@ describe("writing an edit to a file that is not a records document", () => {
             file: paths.debtFile,
             fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
           },
+        ],
+      },
+    });
+  });
+
+  it("refuses a removal of a record from it that the edit leaves out of its writes, naming the file", () => {
+    const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(paths));
+    const { debtFile, otherFile } = paths;
+    const held = [
+      { file: debtFile, document: { records: [FIRST] } },
+      { file: otherFile, document: { version: 2, records: [THIRD] } },
+    ];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+    const edit = mapRemovalsToEdit({
+      documents: records.documents,
+      places: [{ file: debtFile, index: 0 }],
+    });
+
+    const written = records.mapEditToWritten({ edit });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          {
+            kind: "document-refused",
+            file: debtFile,
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses a removal at a place the records files do not hold, naming the place", () => {
+    const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(paths));
+    const { debtFile, otherFile } = paths;
+    const held = [{ file: debtFile, document: { version: 2, records: [FIRST] } }];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [],
+        remove: [debtFile],
+        removed: [
+          { file: debtFile, index: 1 },
+          { file: otherFile, index: 0 },
+        ],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          { kind: "place-unread", file: debtFile, index: 1 },
+          { kind: "place-unread", file: otherFile, index: 0 },
         ],
       },
     });
@@ -716,6 +815,7 @@ describe("writing an edit to a file that is not a records document", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -787,6 +887,7 @@ describe("writing a document whose entries differ from the file only in places",
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -817,6 +918,7 @@ describe("writing a document whose entries differ from the file only in places",
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -847,6 +949,7 @@ describe("writing a document whose entries differ from the file only in places",
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 
@@ -887,6 +990,7 @@ describe("writing a document whose entries differ from the file only in places",
           },
         ],
         remove: [],
+        removed: [],
       },
     });
 

@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RuleContent } from "../../language-layer/rule-content.ts";
-import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import {
   createDebtReach,
   createDeviationRecipe,

@@ -619,7 +619,7 @@ describe("the lines hone authorise prints", () => {
     assert(orderFile.outcome === "ok");
     const outcome: AuthoriseOutcome = {
       intent: "add",
-      authorising: { judged: "accepted", edit: { write: [], remove: [] } },
+      authorising: { judged: "accepted", edit: { write: [], remove: [], removed: [] } },
     };
 
     const lines = mapAuthoriseOutcomeToLines({
@@ -695,7 +695,7 @@ describe("the lines hone authorise prints", () => {
       intent: "repoint",
       repointing: {
         judged: "repointed",
-        edit: { write: [], remove: [] },
+        edit: { write: [], remove: [], removed: [] },
         place: { file: recordsFile.value, index: 0 },
       },
     };

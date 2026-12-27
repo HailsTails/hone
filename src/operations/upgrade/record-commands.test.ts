@@ -379,6 +379,7 @@ describe("createRecordCommands", () => {
               },
             ],
             remove: [],
+            removed: [{ file: recordsFile, index: 0 }],
           },
         },
       ],
@@ -529,7 +530,10 @@ describe("createRecordCommands", () => {
     const baseCalls = vi.mocked(stages.base).mock.calls;
 
     expect({ removed, base: baseCalls }).toEqual({
-      removed: { outcome: "ok", value: { changes: { write: [], remove: [] }, done: [] } },
+      removed: {
+        outcome: "ok",
+        value: { changes: { write: [], remove: [] }, done: [] },
+      },
       base: [[{ request: { kind: "none" } }]],
     });
   });
@@ -733,7 +737,7 @@ describe("createRecordCommands", () => {
     const pruned = await commands.pruneDebt({ written: [recordsFile] });
 
     expect(mapEditToWritten).toHaveBeenCalledExactlyOnceWith({
-      edit: { write: [], remove: [recordsFile] },
+      edit: { write: [], remove: [recordsFile], removed: [{ file: recordsFile, index: 0 }] },
     });
     expect(pruned).toEqual({
       outcome: "ok",
@@ -867,10 +871,8 @@ describe("createRecordCommands", () => {
   it("records the run's new debt in the records folder it is handed", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const paths = { recordsFolder: "config/records", settingsFile: "hone.config.json" };
+    assert(areRepoPaths(paths));
     const loopFile = createRepoPath("src/loop.ts");
     assert(loopFile.outcome === "ok");
     const edition = createEdition("1");
@@ -902,9 +904,9 @@ describe("createRecordCommands", () => {
         recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: held }) }),
       }),
       repoRoot: repoRoot.value,
-      recordsFolder: recordsFolder.value,
+      recordsFolder: paths.recordsFolder,
       ...UNEDITED_SETTINGS,
-      settingsFile: settingsFile.value,
+      settingsFile: paths.settingsFile,
       recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
@@ -925,6 +927,7 @@ describe("createRecordCommands", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
   });

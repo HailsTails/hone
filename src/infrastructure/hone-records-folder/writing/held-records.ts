@@ -4,6 +4,7 @@ import type { RecordsReader } from "../../../application/ports/records/records-r
 import type { HeldRecords } from "../../../application/ports/records/records-source.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
 import type {
+  RecordPlace,
   RecordsDocumentRefusal,
   WrittenRecordsDocument,
 } from "../../../domain/records/hone-records/hone-record.ts";
@@ -242,6 +243,22 @@ const mapDocumentsToWritten = (request: {
     ),
   });
 
+const mapRemovedToRefusals = (request: {
+  readonly held: readonly WrittenRecordsDocument[];
+  readonly removed: readonly RecordPlace[];
+}): Refused =>
+  request.removed.flatMap((place) => {
+    const entries = mapHeldToEntries({
+      held: request.held.find((held) => held.file === place.file),
+    });
+    if (entries.outcome === "failed") {
+      return entries.error;
+    }
+    return entries.value[place.index] === undefined
+      ? [{ kind: "place-unread", file: place.file, index: place.index }]
+      : [];
+  });
+
 const mapHeldToDocument = (request: { readonly held: WrittenRecordsDocument }): RecordsDocument => {
   const { file } = request.held;
   const entries = readEntries({ document: request.held });
@@ -275,8 +292,12 @@ export const createHeldRecords = (request: {
       documents: edit.write,
       unreadable: "refused",
     });
-    return written.outcome === "failed"
-      ? { outcome: "failed", error: { kind: "records-documents", refusals: written.error } }
+    const refusals = [
+      ...mapRemovedToRefusals({ held: request.held, removed: edit.removed }),
+      ...(written.outcome === "failed" ? written.error : []),
+    ];
+    return written.outcome === "failed" || refusals.length > 0
+      ? { outcome: "failed", error: { kind: "records-documents", refusals } }
       : { outcome: "ok", value: { write: written.value, remove: edit.remove } };
   },
 });

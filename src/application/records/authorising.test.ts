@@ -206,6 +206,7 @@ describe("the authorised location a person's arguments write", () => {
             },
           ],
           remove: [],
+          removed: [],
         },
       },
     });
@@ -640,7 +641,7 @@ describe("the authorised location a person's arguments write", () => {
 
     expect(authorised).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [bothDocument], remove: [] } },
+      value: { judged: "accepted", edit: { write: [bothDocument], remove: [], removed: [] } },
     });
     expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [unrelatedDocument, bothDocument],
@@ -728,6 +729,7 @@ describe("the authorised location a person's arguments write", () => {
             },
           ],
           remove: [],
+          removed: [],
         },
       },
     });

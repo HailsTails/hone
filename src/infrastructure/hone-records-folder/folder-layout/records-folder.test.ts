@@ -88,7 +88,7 @@ describe("createRecordsFolder, read", () => {
     const reading = folder.read();
     assert(reading.outcome === "ok");
     const written = reading.value.mapEditToWritten({
-      edit: { write: reading.value.documents, remove: [] },
+      edit: { write: reading.value.documents, remove: [], removed: [] },
     });
 
     expect({
@@ -210,7 +210,7 @@ describe("createRecordsFolder, read", () => {
     assert(held.outcome === "ok");
 
     const written = held.value.mapEditToWritten({
-      edit: { write: held.value.documents, remove: [] },
+      edit: { write: held.value.documents, remove: [], removed: [] },
     });
 
     expect(written).toEqual({
@@ -258,7 +258,7 @@ describe("createRecordsFolder, read", () => {
     const held = folder.read();
     assert(held.outcome === "ok");
     const written = held.value.mapEditToWritten({
-      edit: { write: held.value.documents, remove: [] },
+      edit: { write: held.value.documents, remove: [], removed: [] },
     });
 
     expect({ documents: held.value.documents, written, listed: list.mock.calls }).toEqual({

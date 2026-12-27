@@ -2243,6 +2243,7 @@ describe("the debt the record commands record", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
   });

@@ -95,6 +95,7 @@ describe("the store that writes and removes the files of hone-records", () => {
           },
         ],
         remove: [],
+        removed: [],
       },
     });
     assert(repointed.outcome === "ok", "the held records write the repointed record");
