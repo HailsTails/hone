@@ -5,8 +5,8 @@ import {
   findReservedRuleSetName,
   findRuleSetNameCollision,
 } from "../rule-set/team-rule-set-names.ts";
-import type { ClauseSettingValues } from "../runner/runner-module-types.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "./assessment.ts";
+import type { JsonSettingValues } from "./clause-settings/json-setting-values.ts";
 import type { CheckEditions } from "./clause-settings/settled-edition.ts";
 import type { ConventionsReading } from "./conventions.ts";
 import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
@@ -48,7 +48,7 @@ export type ListedCheck = { readonly address: ListedAddress; readonly state: Che
 
 export type GivenCheckSettings = {
   readonly address: ListedAddress;
-  readonly values: ClauseSettingValues;
+  readonly values: JsonSettingValues;
 };
 
 export type GivenForfeitureOverride = {

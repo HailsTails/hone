@@ -3,6 +3,11 @@ import { z } from "zod";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
+import type {
+  ClauseDefinition,
+  DisciplineFile,
+  PieceFile,
+} from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -12,11 +17,6 @@ import {
   type EngineId,
   VERSION_ONE_ENGINE_IDS,
 } from "../../../domain/rule-set/identifier-types.ts";
-import type {
-  ClauseDefinition,
-  DisciplineFile,
-  PieceFile,
-} from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { clauseEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";

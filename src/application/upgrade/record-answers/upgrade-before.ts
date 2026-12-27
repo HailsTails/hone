@@ -15,10 +15,10 @@ import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
-import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
+import type { ProjectionRequest } from "../../ports/upgrade/version-one-projection-port.ts";
 import type {
   ClauseRuleId,
   VersionOneProjectionPort,

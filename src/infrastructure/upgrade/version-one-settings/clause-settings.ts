@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
-import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
 import type { GivenSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import type { ClauseSettings } from "../../../domain/settings/clause-settings/clause-settings.ts";
 import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
@@ -10,6 +9,7 @@ import {
   createDeclaredSettings,
   createDeclaredValue,
 } from "../../../domain/settings/clause-settings/given-settings.ts";
+import type { JsonSettingValues } from "../../../domain/settings/clause-settings/json-setting-values.ts";
 import {
   clauseAddressSchema,
   clauseAddressTextSchema,
@@ -32,8 +32,8 @@ export const isClauseSettingsEqual: Equal<
 
 export const mapGivenToClauseSettings = (request: {
   readonly declarations: ClauseSettingDeclarations;
-  readonly given: ClauseSettingValues | undefined;
-}): Result<ClauseSettingValues, GivenSettingRefusal> => {
+  readonly given: JsonSettingValues | undefined;
+}): Result<JsonSettingValues, GivenSettingRefusal> => {
   const { declarations, given } = request;
   const defaults = defaultClauseSettings({ declarations });
   if (given === undefined) return { outcome: "ok", value: defaults };

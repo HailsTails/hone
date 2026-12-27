@@ -12,6 +12,10 @@ import type {
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
+import type {
+  DisciplineFile,
+  PieceFile,
+} from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
@@ -26,7 +30,6 @@ import type {
 } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
-import type { DisciplineFile, PieceFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,

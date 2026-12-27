@@ -2,6 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
+import type {
+  ClauseDefinition,
+  DisciplineFile,
+} from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -11,11 +15,7 @@ import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import type {
-  ClauseDefinition,
-  ClauseSettingDeclarations,
-  DisciplineFile,
-} from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { clauseEditionsSchema } from "../../content-files/edition.ts";

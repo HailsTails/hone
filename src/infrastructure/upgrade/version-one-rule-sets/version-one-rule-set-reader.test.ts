@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
@@ -10,7 +11,6 @@ import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { ClauseId, DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
-import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import {
   readDisciplineFile,

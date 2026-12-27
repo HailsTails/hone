@@ -3,7 +3,7 @@ import type {
   ProjectionStepsOf,
   ProjectionStepsRequest,
 } from "../../../application/ports/engine/projection-steps.ts";
-import type { ProjectionRequest } from "../../../application/ports/engine/runner-module.ts";
+import type { ProjectionRequest } from "../../../application/ports/upgrade/version-one-projection-port.ts";
 import type {
   VersionOneProjectionFile,
   VersionOneProjectionInspection,

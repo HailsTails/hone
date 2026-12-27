@@ -2,8 +2,8 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { ClauseIndex } from "../../rule-set/clause-address.ts";
 import type { EngineId, RuleSetName } from "../../rule-set/identifier-types.ts";
-import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import type { Assessment, UnpinnedForfeitureAssessment } from "../assessment.ts";
+import type { JsonSettingValues } from "../clause-settings/json-setting-values.ts";
 import type { CheckEditions } from "../clause-settings/settled-edition.ts";
 import type { EslintConfigLookup } from "../eslint-config-lookup.ts";
 import type { ReportOutput } from "../report-output.ts";
@@ -24,7 +24,7 @@ export type ListedClause = { readonly clause: ClauseAddress; readonly choice: Cl
 
 export type GivenClauseSettings = {
   readonly clause: ClauseAddress;
-  readonly values: ClauseSettingValues;
+  readonly values: JsonSettingValues;
 };
 
 export type ConsumerSelectionFile = {

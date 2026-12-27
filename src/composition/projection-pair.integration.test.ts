@@ -9,7 +9,7 @@ import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
-import type { RunnerClause } from "../domain/runner/runner-module-types.ts";
+import type { RunnerClause } from "../domain/settings/selection/selection.ts";
 import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/settings-file.ts";
 import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";

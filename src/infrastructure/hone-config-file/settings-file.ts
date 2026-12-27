@@ -10,12 +10,12 @@ import {
 import type { FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 import { LOWERCASE_NAME, NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
-import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import {
   type ForfeitureAssessment,
   OVERRIDE_FORFEITURES,
   type OverrideForfeiture,
 } from "../../domain/settings/assessment.ts";
+import type { JsonSettingValues } from "../../domain/settings/clause-settings/json-setting-values.ts";
 import type { CheckEditions } from "../../domain/settings/clause-settings/settled-edition.ts";
 import type { ConventionsReading } from "../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../domain/settings/eslint-config-lookup.ts";
@@ -170,7 +170,7 @@ export type SettingsWire = {
   readonly version: typeof SETTINGS_FILE_VERSION;
   readonly ruleSets: Readonly<Record<string, string>>;
   readonly checks: Readonly<Record<string, string>>;
-  readonly checkSettings?: Readonly<Record<string, ClauseSettingValues>>;
+  readonly checkSettings?: Readonly<Record<string, JsonSettingValues>>;
   readonly exclude?: readonly string[];
   readonly eslintConfigRoots?: readonly string[];
   readonly forfeiture?: ForfeitureAssessment;
@@ -241,7 +241,7 @@ const mapDefaultsToSettingsWire = (request: {
     ...(isGiven("checkSettings")
       ? {
           checkSettings: Object.fromEntries(
-            settings.checkSettings.map((entry): WireEntry<ClauseSettingValues> => [
+            settings.checkSettings.map((entry): WireEntry<JsonSettingValues> => [
               listedAddressText({ address: entry.address }),
               entry.values,
             ]),

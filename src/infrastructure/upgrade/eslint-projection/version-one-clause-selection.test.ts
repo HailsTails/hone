@@ -5,7 +5,7 @@ import { createClauseAddress } from "../../../domain/rule-set/create-clause-addr
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
+import type { RunnerClause } from "../../../domain/settings/selection/selection.ts";
 import { selectClause } from "./version-one-clause-selection.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
