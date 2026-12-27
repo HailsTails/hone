@@ -169,15 +169,128 @@ describe("mapPackageCommandFailureToText on a failed build", () => {
       },
       word: /\brules\/a\.json gone\b/u,
     },
-    {
-      failure: {
-        kind: "declarations-unbuilt",
-        detail: { kind: "unconverted", text: "emit declarations: x" },
-      },
-      word: /\bemit declarations: x$/u,
-    },
   ] as const)("words $failure.kind with its data", ({ failure, word }) => {
     const text = mapPackageCommandFailureToText({ failure: { kind: "build-failed", failure } });
+
+    expect(text).toMatch(word);
+  });
+});
+
+describe("mapPackageCommandFailureToText on declarations the build could not make", () => {
+  it.each([
+    {
+      failure: {
+        kind: "emit-failed",
+        failure: {
+          kind: "typescript-unloaded",
+          failures: [
+            { kind: "tool-failed", detail: { kind: "unconverted", text: "x" } },
+            {
+              kind: "plugin-conflict",
+              detail: { kind: "parser-text", parser: "eslint", text: "y" },
+            },
+          ],
+        },
+      },
+      word: /\bemit declarations: load typescript: tool-failed\nload typescript: plugin-conflict$/u,
+    },
+    {
+      failure: {
+        kind: "emit-failed",
+        failure: {
+          kind: "project-config-unread",
+          path: "tsconfig.json",
+          message: { kind: "parser-text", parser: "typescript", text: "Cannot read file" },
+        },
+      },
+      word: /\bemit declarations: read tsconfig\.json: Cannot read file$/u,
+    },
+    {
+      failure: {
+        kind: "publication-refused",
+        problems: [
+          {
+            kind: "emit-diagnosed",
+            diagnostic: {
+              place: { kind: "file", path: "src/a.ts" },
+              message: { kind: "parser-text", parser: "typescript", text: "Cannot find module" },
+            },
+          },
+          {
+            kind: "emit-diagnosed",
+            diagnostic: {
+              place: { kind: "program" },
+              message: { kind: "parser-text", parser: "typescript", text: "Option is unknown" },
+            },
+          },
+        ],
+      },
+      word: /\bpublish declarations: [^;]*\bsrc\/a\.ts: Cannot find module; [^;]*: Option is unknown$/u,
+    },
+    {
+      failure: {
+        kind: "publication-refused",
+        problems: [
+          { kind: "reached-unemitted", path: "src/b.d.ts" },
+          { kind: "import-unshipped", path: "src/c.d.ts", specifier: "eslint" },
+        ],
+      },
+      word: /\bsrc\/b\.d\.ts\b[^;]*; src\/c\.d\.ts\b[^;]*\beslint\b/u,
+    },
+  ] as const)("words $failure.kind with its data", ({ failure, word }) => {
+    const text = mapPackageCommandFailureToText({
+      failure: { kind: "build-failed", failure: { kind: "declarations-unbuilt", failure } },
+    });
+
+    expect(text).toMatch(word);
+  });
+
+  it.each([
+    {
+      refusal: { kind: "value-exported", name: "answer" },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\banswer\b/u,
+    },
+    {
+      refusal: { kind: "value-re-exported", from: { kind: "specifier", specifier: "./other.js" } },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\.\/other\.js\b/u,
+    },
+    {
+      refusal: { kind: "value-imported", from: { kind: "specifier", specifier: "zod" } },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\bzod\b/u,
+    },
+    {
+      refusal: { kind: "module-declared", name: "Space" },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\bSpace\b/u,
+    },
+    {
+      refusal: { kind: "import-equals", name: "Alias" },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\bAlias\b/u,
+    },
+    {
+      refusal: { kind: "namespace-exported", name: "Hone" },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\bHone\b/u,
+    },
+    {
+      refusal: { kind: "statement-unpublishable", syntaxKind: 263 },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\b263\b/u,
+    },
+    {
+      refusal: { kind: "dropped-value-queried", name: "settings" },
+      word: /\bsrc\/entry\.d\.ts: [^;]*\bsettings\b/u,
+    },
+  ] as const)("words a refused $refusal.kind with its data and its file", ({ refusal, word }) => {
+    const text = mapPackageCommandFailureToText({
+      failure: {
+        kind: "build-failed",
+        failure: {
+          kind: "declarations-unbuilt",
+          failure: {
+            kind: "publication-refused",
+            problems: [{ kind: "statement-refused", path: "src/entry.d.ts", refusal }],
+          },
+        },
+      },
+    });
 
     expect(text).toMatch(word);
   });

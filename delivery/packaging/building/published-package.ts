@@ -221,7 +221,7 @@ const createPublishedDeclarations = (request: {
         requiredPeers: Object.keys(peers.value).filter((peer) => peers.value[peer] === "required"),
       }).then((declared): Built<readonly OutputFile[]> =>
         declared.outcome === "failed"
-          ? { outcome: "failed", error: { kind: "declarations-unbuilt", detail: declared.error } }
+          ? { outcome: "failed", error: { kind: "declarations-unbuilt", failure: declared.error } }
           : declared,
       );
 };

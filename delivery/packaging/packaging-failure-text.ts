@@ -11,6 +11,14 @@ import {
   type LockVersionProblem,
   SUPPORTED_LOCKFILE_VERSION,
 } from "./published-manifest/pnpm-lock.ts";
+import type {
+  DeclarationDiagnostic,
+  DeclarationFailure,
+  DeclarationRefusal,
+  DeclarationsUnbuilt,
+  ModuleNamed,
+  PublicationProblem,
+} from "./type-declarations/declaration-failure.ts";
 
 const LOCK_VERSION_PROBLEM_TEXTS: Readonly<Record<LockVersionProblem, string>> = {
   empty: "an empty version",
@@ -85,6 +93,66 @@ const CATALOGUE_PAGE_FAILURE_FIELDS: FailureFieldsTable<CataloguePageFailure, un
   "catalogue-unloaded": ({ failure }) => [mapLoadFailureToText({ failure: failure.failure })],
 };
 
+const ONLY_TYPES =
+  "a shipped declaration may hold only type declarations, type-only imports and type-only exports";
+
+const mapModuleToText = (request: { readonly from: ModuleNamed }): string =>
+  request.from.kind === "specifier" ? request.from.specifier : "another module";
+
+const DECLARATION_REFUSAL_FIELDS: FailureFieldsTable<DeclarationRefusal, unknown> = {
+  "value-exported": ({ failure }) => [
+    `"${failure.name}" is exported but is not a type declared or imported as a type here`,
+  ],
+  "value-re-exported": ({ failure }) => [`a value re-export from ${mapModuleToText(failure)}`],
+  "value-imported": ({ failure }) => [`a value import from ${mapModuleToText(failure)}`],
+  "module-declared": ({ failure }) => [`the module declaration "${failure.name}"`],
+  "import-equals": ({ failure }) => [`the import-equals "${failure.name}"`],
+  "namespace-exported": ({ failure }) => [`"export as namespace ${failure.name}"`],
+  "statement-unpublishable": ({ failure }) => [`a statement of kind ${failure.syntaxKind}`],
+  "dropped-value-queried": ({ failure }) => [
+    `a type query names local value "${failure.name}" dropped from this file`,
+  ],
+};
+
+const mapDiagnosticToText = (request: { readonly diagnostic: DeclarationDiagnostic }): string =>
+  request.diagnostic.place.kind === "file"
+    ? `${request.diagnostic.place.path}: ${request.diagnostic.message.text}`
+    : request.diagnostic.message.text;
+
+const PUBLICATION_PROBLEM_FIELDS: FailureFieldsTable<PublicationProblem, unknown> = {
+  "emit-diagnosed": ({ failure }) => [`declaration emit reported: ${mapDiagnosticToText(failure)}`],
+  "statement-refused": ({ failure }) => [
+    `declaration emit reported: ${failure.path}: ${mapFailureToFields({ table: DECLARATION_REFUSAL_FIELDS, wording: { failure: failure.refusal } }).join("")}; ${ONLY_TYPES}`,
+  ],
+  "reached-unemitted": ({ failure }) => [`${failure.path} is reached but was not emitted`],
+  "import-unshipped": ({ failure }) => [
+    `${failure.path} imports ${failure.specifier}, which is neither shipped nor a required peer`,
+  ],
+};
+
+const DECLARATION_FAILURE_FIELDS: FailureFieldsTable<DeclarationFailure, unknown> = {
+  "typescript-unloaded": ({ failure }) => [
+    failure.failures.map(({ kind }) => `load typescript: ${kind}`).join("\n"),
+  ],
+  "project-config-unread": ({ failure }) => [`read ${failure.path}: ${failure.message.text}`],
+};
+
+const DECLARATIONS_UNBUILT_FIELDS: FailureFieldsTable<DeclarationsUnbuilt, unknown> = {
+  "emit-failed": ({ failure }) => [
+    `emit declarations: ${mapFailureToFields({ table: DECLARATION_FAILURE_FIELDS, wording: { failure: failure.failure } }).join("")}`,
+  ],
+  "publication-refused": ({ failure }) => [
+    `publish declarations: ${failure.problems
+      .map((problem) =>
+        mapFailureToFields({
+          table: PUBLICATION_PROBLEM_FIELDS,
+          wording: { failure: problem },
+        }).join(""),
+      )
+      .join("; ")}`,
+  ],
+};
+
 const BUILD_FAILURE_FIELDS: FailureFieldsTable<BuildFailure, unknown> = {
   "file-step-failed": ({ failure }) => [
     `${FILE_STEP_LABELS[failure.step]} ${failure.path}:`,
@@ -135,7 +203,12 @@ const BUILD_FAILURE_FIELDS: FailureFieldsTable<BuildFailure, unknown> = {
       wording: { failure: failure.failure },
     }).join(" "),
   ],
-  "declarations-unbuilt": ({ failure }) => [failure.detail.text],
+  "declarations-unbuilt": ({ failure }) => [
+    mapFailureToFields({
+      table: DECLARATIONS_UNBUILT_FIELDS,
+      wording: { failure: failure.failure },
+    }).join(""),
+  ],
 };
 
 const BUILD_FAILURE_PREFIX = "FAIL:";
