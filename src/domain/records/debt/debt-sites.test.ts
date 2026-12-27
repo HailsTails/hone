@@ -375,6 +375,46 @@ describe("inSiteOrder, unrecordable sites", () => {
   });
 });
 
+describe("inSiteOrder, one cause field apart", () => {
+  it.each([
+    {
+      name: "a wrapped command",
+      first: { kind: "wrapped", command: "lint", wrapper: "cross-env" },
+      second: { kind: "wrapped", command: "test", wrapper: "cross-env" },
+    },
+    {
+      name: "a command's wrapper",
+      first: { kind: "wrapped", command: "lint", wrapper: "cross-env" },
+      second: { kind: "wrapped", command: "lint", wrapper: "dotenv" },
+    },
+    {
+      name: "an unreadable command",
+      first: { kind: "unreadable", command: "lint" },
+      second: { kind: "unreadable", command: "test" },
+    },
+    {
+      name: "an unreadable form",
+      first: { kind: "unreadable-form", command: "lint", form: "command-substitution" },
+      second: { kind: "unreadable-form", command: "lint", form: "here-document" },
+    },
+  ] as const)("keeps two sites apart by $name", ({ first, second }) => {
+    const paths = { order: "src/order.ts" };
+    assert(areRepoPaths(paths));
+    const address = "process-global-used-in-place#direct-global-use";
+    const sites = [
+      { address, file: paths.order, because: { kind: "command-line-option", cause: second } },
+      { address, file: paths.order, because: { kind: "command-line-option", cause: first } },
+    ] as const;
+
+    const ordered = inSiteOrder({ sites });
+
+    expect(ordered).toEqual([
+      { address, file: paths.order, because: { kind: "command-line-option", cause: first } },
+      { address, file: paths.order, because: { kind: "command-line-option", cause: second } },
+    ]);
+  });
+});
+
 describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {
     const orderFile = createRepoPath(ORDER_FILE);
