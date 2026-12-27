@@ -24,7 +24,7 @@ describe("createRunnerEngines", () => {
       moduleExtension: ".ts",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      mechanism: "eslint",
+      engine: "eslint",
     } as const;
 
     const loaded = await createRunnerEngines({ runnerModuleOf }).namedEngine.load({
@@ -84,7 +84,7 @@ describe("createRunnerEngines", () => {
       moduleExtension: ".ts",
       modules,
       path,
-      mechanism: "eslint",
+      engine: "eslint",
     });
   });
 

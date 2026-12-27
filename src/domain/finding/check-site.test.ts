@@ -15,7 +15,7 @@ import {
   type UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
-import { checkSiteText, locateCheckSite } from "./check-site.ts";
+import { mapCheckSiteToText, locateCheckSite } from "./check-site.ts";
 import type { CheckFinding } from "./governance.ts";
 
 const AUDIT = "walker" as const;
@@ -303,7 +303,7 @@ const createReportFixtures = () => {
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  mechanism: AUDIT,
+  engine: AUDIT,
   anchor: { line: 14, column: 0 },
   snippet: "clock.now()",
 } satisfies Omit<CheckFinding, "file">;
@@ -311,7 +311,7 @@ const CLOCK_FINDING = {
 const CAST_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
-  mechanism: ESLINT,
+  engine: ESLINT,
   anchor: { line: 3, column: 4 },
   snippet: "<A>b",
 } satisfies Omit<CheckFinding, "file">;
@@ -328,11 +328,11 @@ describe("locateCheckSite, a finding that names its check", () => {
     expect(site).toEqual({
       sited: "check",
       check: { name: "angle-brackets", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-      mechanism: ESLINT,
+      engine: ESLINT,
     });
   });
 
-  it("names the address and mechanism when the catalogue has no such check", () => {
+  it("names the address and engine when the catalogue has no such check", () => {
     const fixtures = createReportFixtures();
 
     const { site } = locateCheckSite({
@@ -343,7 +343,7 @@ describe("locateCheckSite, a finding that names its check", () => {
     expect(site).toEqual({
       sited: "unchecked-check",
       address: "claimed-type#loops",
-      mechanism: ESLINT,
+      engine: ESLINT,
     });
   });
 });
@@ -363,7 +363,7 @@ describe("locateCheckSite, a finding", () => {
         name: "clock-sources",
         symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
       },
-      mechanism: AUDIT,
+      engine: AUDIT,
     });
   });
 
@@ -373,7 +373,7 @@ describe("locateCheckSite, a finding", () => {
     const branchFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "branch-in-a-test#test-body",
-      mechanism: AUDIT,
+      engine: AUDIT,
       anchor: { line: 22, column: 2 },
       snippet: "if (result.ok) {",
       remedy: { form: "branching-with-if" },
@@ -387,7 +387,7 @@ describe("locateCheckSite, a finding", () => {
     expect(site).toEqual({
       sited: "check",
       check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
-      mechanism: AUDIT,
+      engine: AUDIT,
     });
   });
 
@@ -397,7 +397,7 @@ describe("locateCheckSite, a finding", () => {
     const unformedFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "branch-in-a-test#missing",
-      mechanism: AUDIT,
+      engine: AUDIT,
       anchor: { line: 22, column: 2 },
       snippet: "if (result.ok) {",
     } satisfies Omit<CheckFinding, "file">;
@@ -410,17 +410,17 @@ describe("locateCheckSite, a finding", () => {
     expect(site).toEqual({
       sited: "unchecked-check",
       address: "branch-in-a-test#missing",
-      mechanism: AUDIT,
+      engine: AUDIT,
     });
   });
 
-  it("names the address and mechanism of a finding the catalogue has no check for", () => {
+  it("names the address and engine of a finding the catalogue has no check for", () => {
     const fixtures = createReportFixtures();
 
     const teamFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "outside-import-past-a-boundary#no-moment",
-      mechanism: ESLINT,
+      engine: ESLINT,
       anchor: { line: 1, column: 0 },
       snippet: "moment()",
     } satisfies Omit<CheckFinding, "file">;
@@ -433,45 +433,45 @@ describe("locateCheckSite, a finding", () => {
     expect(site).toEqual({
       sited: "unchecked-check",
       address: "outside-import-past-a-boundary#no-moment",
-      mechanism: ESLINT,
+      engine: ESLINT,
     });
   });
 
-  it("names the address and mechanism when the check runs on another engine", () => {
+  it("names the address and engine when the check runs on another engine", () => {
     const fixtures = createReportFixtures();
 
     const { site } = locateCheckSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
-      observation: { ...CLOCK_FINDING, mechanism: ESLINT },
+      observation: { ...CLOCK_FINDING, engine: ESLINT },
     });
 
     expect(site).toEqual({
       sited: "unchecked-check",
       address: "date-used-directly#clock-sources",
-      mechanism: ESLINT,
+      engine: ESLINT,
     });
   });
 });
 
-describe("checkSiteText", () => {
+describe("mapCheckSiteToText", () => {
   it("prints a check's address and its engine's name", () => {
-    const text = checkSiteText({
+    const text = mapCheckSiteToText({
       site: {
         sited: "check",
         check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
-        mechanism: AUDIT,
+        engine: AUDIT,
       },
     });
 
     expect(text).toBe("branch-in-a-test#test-body walker");
   });
 
-  it("prints the address and mechanism of an unregistered check", () => {
-    const text = checkSiteText({
+  it("prints the address and engine of an unregistered check", () => {
+    const text = mapCheckSiteToText({
       site: {
         sited: "unchecked-check",
         address: "outside-import-past-a-boundary#no-moment",
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
     });
 
@@ -493,12 +493,12 @@ describe("locateCheckSite, a held check", () => {
     const engines = createCheckEngines({ catalogues: [{ checks: [loops] }] });
 
     const bound = locateCheckSite({
-      observation: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "walker" },
+      observation: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "walker" },
       engines,
     });
 
     const unbound = locateCheckSite({
-      observation: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "eslint" },
+      observation: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "eslint" },
       engines,
     });
 
@@ -507,17 +507,17 @@ describe("locateCheckSite, a held check", () => {
         site: {
           sited: "check",
           check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          mechanism: "walker",
+          engine: "walker",
         },
         check: { outcome: "ok", value: loops },
       },
       {
-        site: { sited: "unchecked-check", address: "loop-keyword#loops", mechanism: "eslint" },
+        site: { sited: "unchecked-check", address: "loop-keyword#loops", engine: "eslint" },
         check: {
           outcome: "failed",
           error: {
             kind: "engine-unbound",
-            observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "eslint" },
+            observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "eslint" },
           },
         },
       },

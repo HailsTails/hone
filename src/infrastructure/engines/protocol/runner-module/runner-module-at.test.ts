@@ -57,7 +57,7 @@ describe("createRunnerModuleAt", () => {
         moduleExtension,
         modules: { load },
         path: POSIX_PATH,
-        mechanism: "eslint",
+        engine: "eslint",
       });
 
       expect({
@@ -99,7 +99,7 @@ describe("createRunnerModuleAt", () => {
       moduleExtension: ".js",
       modules: { load },
       path: POSIX_PATH,
-      mechanism: "eslint",
+      engine: "eslint",
     });
 
     expect({ loaded, loads: load.mock.calls }).toEqual({
@@ -150,7 +150,7 @@ describe("createRunnerModuleAt", () => {
       moduleExtension: ".js",
       modules: { load },
       path: POSIX_PATH,
-      mechanism: "eslint",
+      engine: "eslint",
     });
 
     expect({ loaded, loads: load.mock.calls }).toEqual({
@@ -203,7 +203,7 @@ describe("createRunnerModuleAt", () => {
       moduleExtension: ".js",
       modules: { load },
       path: POSIX_PATH,
-      mechanism: "eslint",
+      engine: "eslint",
     });
 
     expect({ loaded, loads: load.mock.calls }).toEqual({
@@ -231,9 +231,9 @@ describe("createRunnerModuleAt", () => {
     });
   });
 
-  it.each([{ mechanism: "walker" }, { mechanism: "oxlint" }] as const)(
-    "looks for no package and reads no typescript before loading the $mechanism runner, which imports none statically",
-    async ({ mechanism }) => {
+  it.each([{ engine: "walker" }, { engine: "oxlint" }] as const)(
+    "looks for no package and reads no typescript before loading the $engine runner, which imports none statically",
+    async ({ engine }) => {
       const installRoot = createAbsoluteRoot("/install");
       assert(installRoot.outcome === "ok");
       const load = vi
@@ -251,7 +251,7 @@ describe("createRunnerModuleAt", () => {
         moduleExtension: ".js",
         modules: { load },
         path: POSIX_PATH,
-        mechanism,
+        engine,
       });
 
       expect({ loaded, located: locate.mock.calls, read: typescript.mock.calls }).toEqual({

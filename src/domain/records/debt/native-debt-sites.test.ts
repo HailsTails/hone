@@ -292,7 +292,7 @@ const OTHER_FILE = "src/b.ts";
 
 const ESLINT_RUN: NamedGovernedRun = {
   unprojectedFolders: [],
-  mechanism: ESLINT,
+  engine: ESLINT,
   nativeExceptions: [],
   coverableKinds: ["config-override", "inline-disable"],
 };
@@ -300,7 +300,7 @@ const ESLINT_RUN: NamedGovernedRun = {
 const INLINE_DISABLE = {
   ruleSet: "hone",
   kind: "inline-disable",
-  mechanism: ESLINT,
+  engine: ESLINT,
   check: "claimed-type#cast-expressions",
   line: 3,
   text: "// eslint-disable-next-line x",
@@ -311,7 +311,7 @@ const INLINE_DISABLE = {
 const OPTION = {
   ruleSet: "hone",
   kind: "command-line-option",
-  mechanism: ESLINT,
+  engine: ESLINT,
   check: "claimed-type#cast-expressions",
   script: "lint",
   option: "--no-inline-config",
@@ -357,7 +357,7 @@ describe("createNativeDebtSites", () => {
     const castLeftInTheFile: CheckFinding = {
       ruleSet: "hone",
       check: "claimed-type#cast-expressions",
-      mechanism: ESLINT,
+      engine: ESLINT,
       file: aFile.value,
       anchor: { line: 9, column: 2 },
       snippet: "body as Event",
@@ -411,7 +411,7 @@ describe("createNativeDebtSites", () => {
           file: aFile.value,
           origin: "native-exception",
           findings: 0,
-          unprojected: { mechanism: ESLINT, folder: folder.value, selectionFolder: folder.value },
+          unprojected: { engine: ESLINT, folder: folder.value, selectionFolder: folder.value },
         },
       ],
       unrecordable: [],
@@ -428,7 +428,7 @@ describe("createNativeDebtSites", () => {
         {
           ruleSet: "hone",
           kind: "config-override",
-          mechanism: ESLINT,
+          engine: ESLINT,
           check: "claimed-type#cast-expressions",
           file: otherFile.value,
         },
@@ -493,7 +493,7 @@ describe("createNativeDebtSites", () => {
     const ignore = {
       ruleSet: "hone",
       kind: "ignore",
-      mechanism: ESLINT,
+      engine: ESLINT,
       check: "claimed-type#cast-expressions",
     } satisfies Omit<Extract<AttributedCheckException, { kind: "ignore" }>, "file">;
 
@@ -553,13 +553,13 @@ describe("createNativeDebtSites", () => {
     });
   });
 
-  it("names an exception of a mechanism that did not run by its kind", () => {
+  it("names an exception of an engine that did not run by its kind", () => {
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-      unrecorded: [{ ...INLINE_DISABLE, mechanism: "walker", file: aFile.value }],
+      unrecorded: [{ ...INLINE_DISABLE, engine: "walker", file: aFile.value }],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
     });

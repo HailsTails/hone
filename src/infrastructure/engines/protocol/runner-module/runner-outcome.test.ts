@@ -17,14 +17,14 @@ import { remedySchema } from "./runner-result-schema.ts";
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
 describe("createRunnerInvalid", () => {
-  it("gives the fault as an invalid runner of the mechanism", () => {
+  it("gives the fault as an invalid runner of the engine", () => {
     const fault = {
       kind: "module-unloadable",
       path: "/install/runner.js",
       detail: "no runner",
     } as const;
 
-    const invalid = createRunnerInvalid({ mechanism: "oxlint", fault });
+    const invalid = createRunnerInvalid({ engine: "oxlint", fault });
 
     expect(invalid).toStrictEqual({
       outcome: "failed",
@@ -34,9 +34,9 @@ describe("createRunnerInvalid", () => {
 });
 
 describe("createRunnerFailed", () => {
-  it("gives the failure as a failed runner of the mechanism", () => {
+  it("gives the failure as a failed runner of the engine", () => {
     const failed = createRunnerFailed({
-      mechanism: "oxlint",
+      engine: "oxlint",
       failures: [
         {
           kind: "team-config-unloadable",
@@ -66,7 +66,7 @@ describe("loadRunnerModule", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const location = {
-      mechanism: "oxlint",
+      engine: "oxlint",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: POSIX_PATH,
       installRoot: installRoot.value,
@@ -82,7 +82,7 @@ describe("loadRunnerModule", () => {
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(location);
   });
 
-  it("gives a module that cannot be loaded as an invalid runner of the location's mechanism", async () => {
+  it("gives a module that cannot be loaded as an invalid runner of the location's engine", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
@@ -93,7 +93,7 @@ describe("loadRunnerModule", () => {
     const loaded = await loadRunnerModule({
       runnerModuleOf,
       location: {
-        mechanism: "oxlint",
+        engine: "oxlint",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -134,7 +134,7 @@ describe("loadRunnerModule", () => {
     const loaded = await loadRunnerModule({
       runnerModuleOf,
       location: {
-        mechanism: "eslint",
+        engine: "eslint",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -153,7 +153,7 @@ describe("loadRunnerModule", () => {
     });
   });
 
-  it("gives a module not in the schema's shape as an invalid runner of the location's mechanism", async () => {
+  it("gives a module not in the schema's shape as an invalid runner of the location's engine", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi
@@ -163,7 +163,7 @@ describe("loadRunnerModule", () => {
     const loaded = await loadRunnerModule({
       runnerModuleOf,
       location: {
-        mechanism: "oxlint",
+        engine: "oxlint",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -199,7 +199,7 @@ describe("runRunnerCall", () => {
       .mockResolvedValue({ outcome: "ok", value: [{ kind: "remove", file: "a.ts" }] });
 
     const called = await runRunnerCall({
-      mechanism: "oxlint",
+      engine: "oxlint",
       call,
       schema: checksProjectResultSchema,
     });
@@ -208,7 +208,7 @@ describe("runRunnerCall", () => {
     expect(call).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it("gives the runner's own failure as a failed runner of the mechanism", async () => {
+  it("gives the runner's own failure as a failed runner of the engine", async () => {
     const call = vi.fn().mockResolvedValue({
       outcome: "failed",
       error: [
@@ -220,7 +220,7 @@ describe("runRunnerCall", () => {
     });
 
     const called = await runRunnerCall({
-      mechanism: "oxlint",
+      engine: "oxlint",
       call,
       schema: checksProjectResultSchema,
     });
@@ -240,11 +240,11 @@ describe("runRunnerCall", () => {
     });
   });
 
-  it("gives output not in the schema's shape as invalid output of the mechanism", async () => {
+  it("gives output not in the schema's shape as invalid output of the engine", async () => {
     const call = vi.fn().mockReturnValue({ outcome: "ok", value: "four" });
 
     const called = await runRunnerCall({
-      mechanism: "oxlint",
+      engine: "oxlint",
       call,
       schema: checksProjectResultSchema,
     });
@@ -273,11 +273,11 @@ describe("runRunnerCall", () => {
     });
   });
 
-  it("gives a call that rejects as invalid output of the mechanism", async () => {
+  it("gives a call that rejects as invalid output of the engine", async () => {
     const call = vi.fn().mockRejectedValue(new Error("gone"));
 
     const called = await runRunnerCall({
-      mechanism: "oxlint",
+      engine: "oxlint",
       call,
       schema: checksProjectResultSchema,
     });

@@ -263,7 +263,7 @@ describe("the lines hone record-debt prints", () => {
         ...SITE,
         file: orderFile.value,
         effect: "nested-configuration",
-        mechanism: "eslint",
+        engine: "eslint",
         folder: folder.value,
         selectionFolder: selectionFolder.value,
       },

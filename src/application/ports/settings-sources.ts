@@ -51,7 +51,7 @@ export type CheckPiece = PieceClause & {
 export type CheckPieceSource = (request: {
   readonly ruleSetRoot: AbsolutePath;
   readonly names: CheckNames;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
 }) => Result<CheckPiece, FileReadFailure | EngineFailure>;
 
 export type SettingsSources = {

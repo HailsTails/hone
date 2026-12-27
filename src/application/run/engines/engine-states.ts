@@ -43,9 +43,9 @@ const createRunMeasurement = (request: {
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
 }): RunMeasurement => {
-  const running = request.selected.filter(({ engine }) => engine === request.run.mechanism);
+  const running = request.selected.filter(({ engine }) => engine === request.run.engine);
   return {
-    mechanism: request.run.mechanism,
+    engine: request.run.engine,
     selected: running.map(({ address }) => address),
     generatedReaders: [...createGeneratedReaders({ checks: running })],
     measured: request.run.measured,
@@ -90,7 +90,7 @@ const listEngineNotRuns = (request: {
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] => {
-  const engine = { name: request.run.mechanism };
+  const engine = { name: request.run.engine };
   switch (request.run.projection) {
     case "missing":
       return [
@@ -135,8 +135,10 @@ const projectionProblemOf = (request: {
       ]
     : [];
 
-const problemOf = (request: { readonly run: NamedEngineRun }): readonly RunProjectionProblem[] => {
-  const engine = { name: request.run.mechanism };
+const mapRunToProblems = (request: {
+  readonly run: NamedEngineRun;
+}): readonly RunProjectionProblem[] => {
+  const engine = { name: request.run.engine };
   return [
     ...projectionProblemOf({ engine, run: request.run }),
     ...request.run.slices.map((problem): RunProjectionProblem =>
@@ -151,7 +153,7 @@ const mapRunToTypesNotRead = (run: NamedEngineRun): readonly TypesNotRead[] =>
   (run.withoutTypes ?? []).map((unread) => ({
     ...unread,
     kind: "types-not-read",
-    engine: { name: run.mechanism },
+    engine: { name: run.engine },
   }));
 
 export const listUnmeasuredEngines = (request: {
@@ -170,7 +172,7 @@ export const listUnmeasuredEngines = (request: {
 
 export const engineProblemsOf = (request: {
   readonly runs: readonly NamedEngineRun[];
-}): readonly RunProjectionProblem[] => request.runs.flatMap((run) => problemOf({ run }));
+}): readonly RunProjectionProblem[] => request.runs.flatMap((run) => mapRunToProblems({ run }));
 
 type RefreshableProjection = RunProjectionProblem | MissingProjection;
 

@@ -41,7 +41,7 @@ describe("mapEntryToInstallRoot", () => {
     expect(installRoot).toEqual({ outcome: "ok", value: "/install" });
   });
 
-  it("is the folder holding src/ above a runner entry under src/infrastructure/engines/<mechanism>/runner/", () => {
+  it("is the folder holding src/ above a runner entry under src/infrastructure/engines/<engine>/runner/", () => {
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
     const installRoot = mapEntryToInstallRoot({

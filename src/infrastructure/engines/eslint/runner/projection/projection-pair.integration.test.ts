@@ -276,7 +276,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     const bind = (address: CheckAddressText): CheckBinding => {
       const names = mapTextToCheckNames({ text: address });
       assert.isDefined(names);
-      const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, mechanism: ESLINT });
+      const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, engine: ESLINT });
       assert(piece.outcome === "ok");
       return bindPiece({ address, piece: piece.value });
     };
@@ -350,7 +350,7 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
       const bind = (address: CheckAddressText, scope: CheckScope): CheckBinding => {
         const names = mapTextToCheckNames({ text: address });
         assert.isDefined(names);
-        const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, mechanism: ESLINT });
+        const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, engine: ESLINT });
         assert(piece.outcome === "ok");
         return { ...bindPiece({ address, piece: piece.value }), scope };
       };

@@ -37,7 +37,7 @@ describe("the package manifest's peers", () => {
     });
   });
 
-  it("declares each toolchain package as the kind of peer the mechanism that loads it says it is", () => {
+  it("declares each toolchain package as the kind of peer the engine that loads it says it is", () => {
     const fileText = createDefaultFileTextPort({});
     const manifest = fileText.read({ path: `${import.meta.dirname}/../../../package.json` });
     assert(manifest.outcome === "ok");

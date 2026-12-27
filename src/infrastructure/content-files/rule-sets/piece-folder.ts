@@ -12,14 +12,14 @@ export const createEnginesFolderSegments = (request: RuleSetPlace): readonly str
 
 export const createNamedPieceFolderSegments = (
   request: RuleSetPlace & {
-    readonly mechanism: EngineId;
+    readonly engine: EngineId;
     readonly symptom: CatalogueName;
     readonly check: CatalogueName;
   },
 ): readonly string[] => [
   request.ruleSetRoot,
   ...createEnginesFolderSegments(request),
-  request.mechanism,
+  request.engine,
   request.symptom,
   request.check,
 ];

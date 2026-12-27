@@ -57,7 +57,7 @@ describe("createDebtCounts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
             generatedReaders: [],
             inapplicable: [],
@@ -125,7 +125,7 @@ describe("createDebtCounts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: ["loop-keyword#for-of"],
             generatedReaders: [],
             inapplicable: [],
@@ -176,7 +176,7 @@ describe("createDebtCounts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
             generatedReaders: [],
             inapplicable: [],
@@ -227,7 +227,7 @@ describe("createDebtCounts", () => {
         measurements: {
           runs: [
             {
-              mechanism: "walker",
+              engine: "walker",
               selected,
               generatedReaders,
               inapplicable: [],
@@ -272,7 +272,7 @@ describe("createDebtCounts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: SELECTED,
             generatedReaders: [],
             inapplicable: [{ check: "loop-keyword#while", file: order }],
@@ -317,7 +317,7 @@ describe("createDebtCounts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: ["loop-keyword#for-of"],
             generatedReaders: [],
             inapplicable: [],
@@ -373,7 +373,7 @@ describe("createDebtCounts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: ["loop-keyword#for-of"],
             generatedReaders: [],
             inapplicable: [],
@@ -433,7 +433,7 @@ describe("createUndercountedDebts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: SELECTED,
             generatedReaders: [],
             inapplicable: [],
@@ -483,7 +483,7 @@ describe("createUndercountedDebts", () => {
         measurements: {
           runs: [
             {
-              mechanism: "walker",
+              engine: "walker",
               selected: SELECTED,
               generatedReaders: [],
               inapplicable: [],
@@ -527,7 +527,7 @@ describe("createUndercountedDebts", () => {
       measurements: {
         runs: [
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: SELECTED,
             generatedReaders: [],
             inapplicable: [],

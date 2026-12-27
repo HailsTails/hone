@@ -310,7 +310,7 @@ const createCastHit = (request: { readonly file: RepoPath }): BoundCheckHit => (
 
 const createCastFinding = (request: { readonly file: RepoPath }) => ({
   ...createCastHit(request),
-  mechanism: ESLINT,
+  engine: ESLINT,
   ruleSet: TOOL_RULE_SET,
 });
 
@@ -336,7 +336,7 @@ const createEngineRun = (request: {
   readonly fileA: RepoPath;
   readonly projectionFile: RepoPath;
 }): NamedEngineRun => ({
-  mechanism: ESLINT,
+  engine: ESLINT,
   hits: request.hits,
   nativeExceptions: [],
   coverableKinds: ["config-override", "inline-disable"],
@@ -632,7 +632,7 @@ describe("createNamedRunReport, findings and records", () => {
     },
   );
 
-  it("reports a finding no record answers, naming its mechanism, with the note of its symptom", () => {
+  it("reports a finding no record answers, naming its engine, with the note of its symptom", () => {
     const fileA = createRepoPath("src/a.ts");
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath("src/b.ts");
@@ -879,7 +879,7 @@ describe("createNamedRunReport, findings and records", () => {
         createEngineRun({ ...repoPaths, hits: [castHit], projection: "current" }),
         {
           ...createEngineRun({ ...repoPaths, hits: [teamHit], projection: "none" }),
-          mechanism: "walker",
+          engine: "walker",
         },
       ],
     });
@@ -943,14 +943,14 @@ describe("createNamedRunReport, findings and records", () => {
             fileA: fileA.value,
             projectionFile: projectionFile.value,
           }),
-          mechanism: "walker",
+          engine: "walker",
         },
       ],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      findings: [{ ...clockHit, mechanism: "walker", ruleSet: TOOL_RULE_SET }],
+      findings: [{ ...clockHit, engine: "walker", ruleSet: TOOL_RULE_SET }],
       debtFindingCounts: createFindingCounts({ findings: [clockHit] }),
       symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
     });
@@ -1043,7 +1043,7 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      held: [{ exception: { ...disable, mechanism: ESLINT }, by: [location] }],
+      held: [{ exception: { ...disable, engine: ESLINT }, by: [location] }],
       debtFindingCounts: createFindingCounts({ findings: [disable] }),
       unjudged: [{ placed: location, cause: "base-not-measured" }],
       carried: [

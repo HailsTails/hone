@@ -122,7 +122,7 @@ type NamedPieceRequest = {
   readonly path: Pick<PathPort, "join">;
   readonly installRoot: string;
   readonly ruleSetRoot: string;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly symptom: CatalogueName;
   readonly check: CatalogueName;
 };
@@ -237,7 +237,7 @@ const readDeclaredPiece = (
   if (request.fileText.exists({ path }) === "absent") {
     return {
       outcome: "failed",
-      error: { kind: "check-missing", address, engine: request.mechanism },
+      error: { kind: "check-missing", address, engine: request.engine },
     };
   }
   return readPieceDeclaration({ fileText: request.fileText, path, address });
@@ -405,11 +405,11 @@ export const readNamedPiece = (
 };
 
 export const mapNamedPieceToCheckPiece = (request: {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly piece: NamedPiece;
 }): CheckPiece => {
-  const { mechanism, piece } = request;
-  const typeNeed = mapPieceToTypeNeed({ mechanism, settings: piece.settings });
+  const { engine, piece } = request;
+  const typeNeed = mapPieceToTypeNeed({ engine, settings: piece.settings });
   return {
     anchor: piece.anchor,
     exceptions: piece.exceptions,

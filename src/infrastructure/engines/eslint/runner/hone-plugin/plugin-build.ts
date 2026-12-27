@@ -17,7 +17,7 @@ import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
 import { loadInstalledEslintBoundary } from "../toolchain/eslint-boundary-load.ts";
 import { createInstalledReusedRulePeers } from "../toolchain/installed-reused-rules.ts";
 import { createReusedRuleSourcesPort } from "../toolchain/reused-rule-sources.ts";
-import { ESLINT_MECHANISM, type PluginCheck } from "./check-rule-id.ts";
+import { ESLINT_ENGINE, type PluginCheck } from "./check-rule-id.ts";
 import type { EditionedChecksPlugin } from "./checks-plugin.ts";
 import { buildHonePluginWithEditions } from "./hone-plugin.ts";
 
@@ -57,7 +57,7 @@ const readAvailableSources = async (
 
 const createBuildFailure = (failures: RunnerFailures): Result<never, EngineFailure> => ({
   outcome: "failed",
-  error: { kind: "engine-failed", engine: ESLINT_MECHANISM, failures },
+  error: { kind: "engine-failed", engine: ESLINT_ENGINE, failures },
 });
 
 export const createPluginWith = async (

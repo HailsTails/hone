@@ -120,7 +120,7 @@ const readVersionOneFindings = async (
     answered: mapRecordsToVersionOneAnsweredFiles({ names: names.value, records: request.records }),
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     runEngine: (loaded) =>
-      loaded.mechanism === "eslint" && projection !== undefined
+      loaded.name === "eslint" && projection !== undefined
         ? request.measureVersionOne({ run: loaded.run, projection })
         : runLoadedEngine(loaded),
   });
@@ -134,7 +134,7 @@ const readVersionOneFindings = async (
     ? versionOneObservationsOf({
         names: names.value,
         runs: ran.value.map(({ report }) => ({
-          mechanism: report.mechanism,
+          mechanism: report.engine,
           coverableKinds: report.coverableKinds,
           hits: report.hits.map(({ ruleSet: _ruleSet, ...hit }) => hit),
           nativeExceptions: report.nativeExceptions.map(

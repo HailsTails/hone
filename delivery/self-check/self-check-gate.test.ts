@@ -66,7 +66,7 @@ const NAMED_CLASS = {
   check: "class-declared#class-syntax",
   anchor: { line: 3, column: 0 },
   snippet: "class A {}",
-  mechanism: "walker",
+  engine: "walker",
 } satisfies Omit<CheckFinding, "file">;
 
 const DEBT_KIND: UnboundRecordKind = {
@@ -176,7 +176,7 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
       ruleSet: "hone",
       kind: "ignore",
       check: "class-declared#class-syntax",
-      mechanism: "eslint",
+      engine: "eslint",
     } satisfies Omit<AttributedCheckException, "file">;
 
     const outcome = versionTwoSelfCheckOutcomeOf({

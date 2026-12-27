@@ -39,7 +39,7 @@ const readEditionBindings = (
     ...names,
     installRoot: request.repoRoot,
     ruleSetRoot: request.repoRoot,
-    mechanism: request.engine,
+    engine: request.engine,
   });
   if (held.outcome === "failed") {
     return {

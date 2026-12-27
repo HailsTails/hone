@@ -35,10 +35,10 @@ export type LoadedEngine = {
   ) => Promise<Result<readonly ProjectionEntry[], NamedEngineFailure>>;
 };
 
-export type NamedEngineLocation = Omit<RunnerLocation, "mechanism"> &
+export type NamedEngineLocation = Omit<RunnerLocation, "engine"> &
   (
-    | { readonly mechanism: Exclude<RunnerLocation["mechanism"], "eslint"> }
-    | { readonly mechanism: "eslint"; readonly projectionKind: ProjectionKind }
+    | { readonly engine: Exclude<RunnerLocation["engine"], "eslint"> }
+    | { readonly engine: "eslint"; readonly projectionKind: ProjectionKind }
   );
 
 export type NamedEnginePort = {

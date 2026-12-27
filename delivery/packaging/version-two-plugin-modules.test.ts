@@ -330,7 +330,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
         path,
         installRoot,
         ruleSetRoot: installRoot,
-        mechanism: "eslint",
+        engine: "eslint",
         symptom,
         check,
       });

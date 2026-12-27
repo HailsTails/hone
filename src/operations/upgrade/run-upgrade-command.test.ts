@@ -2136,7 +2136,7 @@ describe("the debt the record commands record", () => {
   });
 
   const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
-    mechanism: "walker",
+    engine: "walker",
     hits: [
       {
         check: LOOP_ADDRESS,

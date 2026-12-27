@@ -586,7 +586,7 @@ const runOf = (request: {
   readonly hits: readonly BoundCheckHit[];
   readonly fileA: RepoPath;
 }): NamedEngineRun => ({
-  mechanism: ESLINT,
+  engine: ESLINT,
   hits: request.hits,
   nativeExceptions: [],
   coverableKinds: [],

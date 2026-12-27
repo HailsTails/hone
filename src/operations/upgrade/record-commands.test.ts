@@ -88,7 +88,7 @@ const LOOP_KEYWORD: Symptom = {
 };
 
 const CURRENT_ESLINT_RUN: NamedEngineRun = {
-  mechanism: "eslint",
+  engine: "eslint",
   hits: [],
   nativeExceptions: [],
   coverableKinds: [],

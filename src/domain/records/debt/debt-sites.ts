@@ -21,7 +21,7 @@ export type SitePlace = { readonly address: string; readonly file: RepoPath };
 export type OwnedSitePlace = SitePlace & { readonly ruleSet: RuleSetIdentity };
 
 export type UnprojectedDebtSite = UnprojectedFolderReport & {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
 };
 
 export type DebtSite = OwnedSitePlace &
@@ -96,7 +96,7 @@ export const createDebtSite = (
     file: site.file,
     origin: request.origin,
     findings: mapSiteToFindingCount(request),
-    ...(outside === undefined ? {} : { unprojected: { ...outside, mechanism: run.mechanism } }),
+    ...(outside === undefined ? {} : { unprojected: { ...outside, engine: run.engine } }),
   };
 };
 
@@ -105,7 +105,7 @@ export const sitesOfFinding = (request: {
   readonly finding: CheckFinding;
 }): readonly Site[] => findingSitesOf(request);
 
-const classifyFinding = (
+const mapFindingToDebtSites = (
   request: SiteCounts & {
     readonly engines: CheckEngines;
     readonly finding: CheckFinding;
@@ -118,7 +118,7 @@ const classifyFinding = (
   if (sites.length === 0) {
     return { recordable: [], unrecordable: [{ ...place, because: { kind: "no-check" } }] };
   }
-  const run = runs.find(({ mechanism }) => mechanism === finding.mechanism);
+  const run = runs.find(({ engine }) => engine === finding.engine);
   if (run === undefined) {
     return { recordable: [], unrecordable: [{ ...place, because: { kind: "no-run" } }] };
   }
@@ -135,7 +135,9 @@ export const createDebtSites = (
     readonly runs: readonly NamedGovernedRun[];
   },
 ): FindingDebtSites => {
-  const classified = request.findings.map((finding) => classifyFinding({ ...request, finding }));
+  const classified = request.findings.map((finding) =>
+    mapFindingToDebtSites({ ...request, finding }),
+  );
   return {
     recordable: inSiteOrder({ sites: classified.flatMap((entry) => entry.recordable) }),
     unrecordable: inSiteOrder({ sites: classified.flatMap(({ unrecordable }) => unrecordable) }),

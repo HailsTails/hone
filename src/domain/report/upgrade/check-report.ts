@@ -12,9 +12,9 @@ import type {
 } from "../../records/upgrade/version-one-observation-types.ts";
 import type { RecordsBaseAvailability } from "../../repository/records-base-availability.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { ClauseEditionReading } from "../../rule-set/edition-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
+import type { ClauseEditionReading } from "../../settings/upgrade/selection/selection.ts";
 
 export type Unmeasured =
   | {

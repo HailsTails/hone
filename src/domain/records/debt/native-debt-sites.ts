@@ -1,7 +1,7 @@
 import type { AttributedCheckException, NamedGovernedRun } from "../../finding/governance.ts";
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import { nativeSitesOf } from "../answering/answering.ts";
+import { mapExceptionToNativeSites } from "../answering/answering.ts";
 import { type DebtSite, createDebtSite, inSiteOrder, type SiteCounts } from "./debt-sites.ts";
 import type { UnrecordableBecause, UnrecordableSite } from "./unrecordable-site.ts";
 
@@ -38,11 +38,11 @@ const mapExceptionToDebtSites = (
     },
 ): NativeDebtSites => {
   const { exception, engines } = request;
-  const run = request.runs.find((candidate) => candidate.mechanism === exception.mechanism);
+  const run = request.runs.find((candidate) => candidate.engine === exception.engine);
   if (exception.kind === "config-override" || run === undefined) {
     return { recordable: [], unrecordable: [unrecordableOf({ exception })] };
   }
-  const sites = nativeSitesOf({ exception, run, engines });
+  const sites = mapExceptionToNativeSites({ exception, run, engines });
   return sites.length === 0
     ? { recordable: [], unrecordable: [unrecordableOf({ exception })] }
     : {

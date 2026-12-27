@@ -68,7 +68,7 @@ const createRunsIndex = (request: {
 const createEslintRun = (
   request: Pick<RunMeasurement, "selected" | "measured">,
 ): RunMeasurement => ({
-  mechanism: ESLINT,
+  engine: ESLINT,
   generatedReaders: [],
   inapplicable: [],
   ...request,
@@ -163,7 +163,7 @@ describe("mapPlaceToMeasurement", () => {
         runs: [
           createEslintRun({ selected: [OTHER_CHECK], measured: [] }),
           {
-            mechanism: "walker",
+            engine: "walker",
             selected: [CAST],
             generatedReaders: [],
             inapplicable: [],
@@ -360,7 +360,7 @@ describe("mapPlaceToMeasurement", () => {
 
       const measurements: RunMeasurements = {
         runs: [
-          { mechanism: ESLINT, selected: [CAST], generatedReaders, inapplicable: [], measured: [] },
+          { engine: ESLINT, selected: [CAST], generatedReaders, inapplicable: [], measured: [] },
         ],
         tracked: [fileA.value],
         nestedRepositories: [],

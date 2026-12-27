@@ -121,8 +121,8 @@ const auditRunnerWithoutTypescript = (request: { readonly pieces: ModuleLoaderPo
       }),
   });
 
-describe("a run whose adopter has not installed a toolchain peer the selected mechanism needs", () => {
-  it("fails the ESLint mechanism as toolchain-unavailable naming eslint and its supported range, before loading any piece", async () => {
+describe("a run whose adopter has not installed a toolchain peer the selected engine needs", () => {
+  it("fails the ESLint engine as toolchain-unavailable naming eslint and its supported range, before loading any piece", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
@@ -174,7 +174,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     );
   });
 
-  it("fails the audit mechanism as toolchain-unavailable naming typescript, before loading any piece", async () => {
+  it("fails the audit engine as toolchain-unavailable naming typescript, before loading any piece", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
@@ -217,7 +217,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     });
   });
 
-  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install", async () => {
+  it("fails the ESLint engine as toolchain-shadowed when eslint resolves from inside the core install", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();

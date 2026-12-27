@@ -11,14 +11,14 @@ import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { CheckFinding } from "./governance.ts";
 
 export type CheckSite =
-  | { readonly sited: "check"; readonly check: CheckAddress; readonly mechanism: EngineId }
+  | { readonly sited: "check"; readonly check: CheckAddress; readonly engine: EngineId }
   | {
       readonly sited: "unchecked-check";
       readonly address: CheckAddressText;
-      readonly mechanism: EngineId;
+      readonly engine: EngineId;
     };
 
-type CheckedAddress = Pick<CheckFinding, "check" | "mechanism" | "ruleSet">;
+type CheckedAddress = Pick<CheckFinding, "check" | "engine" | "ruleSet">;
 
 type SiteEngines<Held extends Check = Check> = Pick<CheckEngines<Held>, "checkOnEngine">;
 
@@ -28,11 +28,11 @@ const createCheckSite = (request: {
 }): CheckSite => {
   const {
     resolved,
-    observation: { mechanism, check: address, ruleSet },
+    observation: { engine, check: address, ruleSet },
   } = request;
   return resolved.outcome === "failed"
-    ? { sited: "unchecked-check", address: qualifiedAddressOf({ ruleSet, address }), mechanism }
-    : { sited: "check", check: mapCheckToAddress({ check: resolved.value }), mechanism };
+    ? { sited: "unchecked-check", address: qualifiedAddressOf({ ruleSet, address }), engine }
+    : { sited: "check", check: mapCheckToAddress({ check: resolved.value }), engine };
 };
 
 export const locateCheckSite = <Held extends Check>(request: {
@@ -46,5 +46,5 @@ export const locateCheckSite = <Held extends Check>(request: {
   return { site: createCheckSite({ resolved: check, observation: request.observation }), check };
 };
 
-export const checkSiteText = ({ site }: { readonly site: CheckSite }): string =>
-  `${site.sited === "check" ? qualifiedCheckAddressOf({ check: site.check }) : site.address} ${site.mechanism}`;
+export const mapCheckSiteToText = ({ site }: { readonly site: CheckSite }): string =>
+  `${site.sited === "check" ? qualifiedCheckAddressOf({ check: site.check }) : site.address} ${site.engine}`;

@@ -10,7 +10,7 @@ import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import { mapRunToGeneratedScope } from "./generated-scope.ts";
 
 const EMPTY_RUN: NamedEngineRun = {
-  mechanism: "walker",
+  engine: "walker",
   coverableKinds: [],
   projection: "none",
   coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },

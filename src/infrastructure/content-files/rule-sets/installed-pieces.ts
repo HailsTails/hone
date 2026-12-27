@@ -21,7 +21,7 @@ export type PieceFiles = InstallFiles & { readonly ruleSetRoot: AbsolutePath };
 
 export type InstalledPiece = {
   readonly check: CheckAddressText;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly examplesPath: string;
   readonly piece: NamedPiece;
 };
@@ -29,7 +29,7 @@ export type InstalledPiece = {
 export type InstallPieceRead = Result<InstalledPiece | undefined, CatalogueReadFailure>;
 
 export const readCheckPiece = (
-  request: PieceFiles & CheckNames & { readonly mechanism: EngineId },
+  request: PieceFiles & CheckNames & { readonly engine: EngineId },
 ): InstallPieceRead => {
   const piece = readNamedPiece(request);
   if (piece.outcome === "failed") {
@@ -42,7 +42,7 @@ export const readCheckPiece = (
     outcome: "ok",
     value: {
       check: mapCheckNamesToAddressText(request),
-      mechanism: request.mechanism,
+      engine: request.engine,
       examplesPath: piece.value.examplesPath,
       piece: piece.value,
     },
@@ -52,7 +52,7 @@ export const readCheckPiece = (
 export const readCheckForms = (
   request: PieceFiles & { readonly check: CheckNames },
 ): Result<readonly string[], CatalogueReadFailure> => {
-  const installed = readCheckPiece({ ...request, ...request.check, mechanism: "walker" });
+  const installed = readCheckPiece({ ...request, ...request.check, engine: "walker" });
   if (installed.outcome === "failed") {
     return installed;
   }

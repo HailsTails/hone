@@ -31,7 +31,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules,
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -55,7 +55,7 @@ describe("createImportSpecifierSitesLoader", () => {
       path: POSIX_PATH,
       installRoot: installRoot.value,
       moduleExtension: ".js",
-      mechanism: "walker",
+      engine: "walker",
     });
     expect(readSites).toHaveBeenCalledExactlyOnceWith({ file: scratch.value, text: SCRATCH_TEXT });
   });
@@ -77,7 +77,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "oxlint",
+        engine: "oxlint",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -133,7 +133,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -159,7 +159,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -194,7 +194,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -237,7 +237,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -271,7 +271,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
-        mechanism: "walker",
+        engine: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,

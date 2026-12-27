@@ -19,7 +19,7 @@ import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   checkRuleIdOf,
-  ESLINT_MECHANISM,
+  ESLINT_ENGINE,
   type PluginCheck,
   mapCheckToEslintRun,
 } from "./check-rule-id.ts";
@@ -58,7 +58,7 @@ const readPieceSource = async (
       error: { kind: "check-rule-missing", ruleId: checkRuleIdOf({ check }) },
     };
   }
-  const location = { ...request, ...names, mechanism: ESLINT_MECHANISM, ruleSetRoot: installRoot };
+  const location = { ...request, ...names, engine: ESLINT_ENGINE, ruleSetRoot: installRoot };
   const pieceFile = namedPiecePathOf(location);
   const piece = readNamedPiece(location);
   if (piece.outcome === "failed") {
@@ -128,7 +128,7 @@ export const mapBindingsToEditionFor = (request: {
     request.bindings
       .filter(
         (binding) =>
-          binding.engine === ESLINT_MECHANISM && createRuleSetFacts(binding).checks === "built-in",
+          binding.engine === ESLINT_ENGINE && createRuleSetFacts(binding).checks === "built-in",
       )
       .map((binding) => [binding.address, binding.edition]),
   );

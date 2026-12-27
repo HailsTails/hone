@@ -61,7 +61,7 @@ const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "../.."] }),
 );
 const REPO_ROOT = absolutePathSchema.parse(
-  path.join({ segments: [INSTALL_ROOT, "in-memory-single-mechanism-repository"] }),
+  path.join({ segments: [INSTALL_ROOT, "in-memory-single-engine-repository"] }),
 );
 
 const NAMING_CONVENTION = {
@@ -209,7 +209,7 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
       },
     },
   };
-  return async ({ mechanism }) => replies[mechanism];
+  return async ({ engine }) => replies[engine];
 };
 
 const createFixturePorts = (
@@ -363,7 +363,7 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
     });
   });
 
-  it("never loads the ESLint mechanism's module", async () => {
+  it("never loads the ESLint engine's module", async () => {
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const greeting = createRepoPath("src/greeting.ts");
@@ -446,7 +446,7 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 });
 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
-  it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
+  it("fails when the ESLint check runs, because the ESLint engine needs its peers", async () => {
     const projectionFiles = createEslintProjectionFiles();
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");

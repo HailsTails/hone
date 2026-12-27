@@ -15,7 +15,7 @@ const PIECE_PATH =
 const SUBJECT = {
   installRoot: "/install",
   ruleSetRoot: "/install",
-  mechanism: "walker" as const,
+  engine: "walker" as const,
 };
 
 describe("readNamedPiece", () => {
@@ -100,7 +100,7 @@ describe("readNamedPiece", () => {
       ...SUBJECT,
       symptom: positionalParameters.value,
       check: parameterCount.value,
-      mechanism: "oxlint",
+      engine: "oxlint",
       path: { join },
       fileText: { exists, read },
     });
@@ -151,7 +151,7 @@ describe("readNamedPiece", () => {
       ...SUBJECT,
       symptom: positionalParameters.value,
       check: parameterCount.value,
-      mechanism: "oxlint",
+      engine: "oxlint",
       path: { join },
       fileText: { exists, read },
     });
@@ -191,7 +191,7 @@ describe("readNamedPiece", () => {
 
     const piece = readNamedPiece({
       ...SUBJECT,
-      mechanism: "eslint",
+      engine: "eslint",
       symptom: nameOffItsCasing.value,
       check: filenameCase.value,
       path: { join },
@@ -284,7 +284,7 @@ describe("readNamedPiece", () => {
     const piece = readNamedPiece({
       installRoot: "/install",
       ruleSetRoot: "/team",
-      mechanism: "eslint",
+      engine: "eslint",
       symptom: positionalParameters.value,
       check: parameterCount.value,
       path: { join },
@@ -829,7 +829,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       examplesPath: EXAMPLES_PATH,
     };
 
-    const piece = mapNamedPieceToCheckPiece({ mechanism: "walker", piece: namedPiece });
+    const piece = mapNamedPieceToCheckPiece({ engine: "walker", piece: namedPiece });
 
     expect(piece).toEqual({
       anchor: { kind: "file" },

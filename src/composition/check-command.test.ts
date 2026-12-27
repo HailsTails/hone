@@ -360,7 +360,7 @@ const RECORDS: RecordsReading = {
 };
 
 const CLEAN_RUN: NamedEngineRun = {
-  mechanism: ESLINT,
+  engine: ESLINT,
   hits: [],
   nativeExceptions: [],
   coverableKinds: [],

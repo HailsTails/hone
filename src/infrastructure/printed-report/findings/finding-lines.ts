@@ -1,7 +1,7 @@
 import type { ShownPathOf } from "../../../application/ports/installation/shown-path-of.ts";
 import {
   type CheckSite,
-  checkSiteText,
+  mapCheckSiteToText,
   locateCheckSite,
 } from "../../../domain/finding/check-site.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
@@ -65,7 +65,7 @@ const createLocatedText = (request: {
   readonly site: CheckSite;
   readonly finding: CheckFinding;
 }): string =>
-  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}${mapFindingToAlsoWrittenInText(request)}`;
+  `${mapCheckSiteToText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}${mapFindingToAlsoWrittenInText(request)}`;
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 
@@ -243,7 +243,7 @@ export const mapExceptionToUnrecordedLine = (request: {
   readonly exception: AttributedCheckException;
 }): string => {
   const { site } = locateCheckSite({ engines: request.engines, observation: request.exception });
-  return `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`;
+  return `${mapCheckSiteToText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`;
 };
 
 export const mapHeldExceptionToLine = (request: {
@@ -252,5 +252,5 @@ export const mapHeldExceptionToLine = (request: {
 }): string => {
   const { exception, by } = request.held;
   const { site } = locateCheckSite({ engines: request.engines, observation: exception });
-  return `${checkSiteText({ site })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
+  return `${mapCheckSiteToText({ site })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
 };

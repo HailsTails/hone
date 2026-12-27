@@ -54,7 +54,7 @@ const sitesModuleSchema = z.object({
 
 const createCheckedSitesReader =
   (request: {
-    readonly mechanism: EngineId;
+    readonly engine: EngineId;
     readonly read: (request: unknown) => unknown;
   }): ReadImportSpecifierSites =>
   (sitesRequest) => {
@@ -63,7 +63,7 @@ const createCheckedSitesReader =
     const failure = createInvalidOutputFailure({
       fault: { kind: "output-refused", fields: sites.error },
     });
-    return createRunnerFailed({ mechanism: request.mechanism, failures: [failure.error] });
+    return createRunnerFailed({ engine: request.engine, failures: [failure.error] });
   };
 
 export const createImportSpecifierSitesLoader =
@@ -72,15 +72,15 @@ export const createImportSpecifierSitesLoader =
     readonly location: RunnerLocation;
   }): LoadImportSpecifierSites =>
   async () => {
-    const { mechanism } = ports.location;
+    const { engine } = ports.location;
     const module = await loadRunnerModule({ ...ports, schema: sitesModuleSchema });
     if (module.outcome === "failed") return module;
     const read = await runRunnerCall({
-      mechanism,
+      engine,
       call: module.value.loadImportSpecifierSites,
       schema: readSitesSchema,
     });
     return read.outcome === "failed"
       ? read
-      : { outcome: "ok", value: createCheckedSitesReader({ mechanism, read: read.value }) };
+      : { outcome: "ok", value: createCheckedSitesReader({ engine, read: read.value }) };
   };

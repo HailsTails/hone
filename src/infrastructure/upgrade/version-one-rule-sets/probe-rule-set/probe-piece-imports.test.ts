@@ -40,7 +40,7 @@ describe("FR-8 piece imports over a probe rule set piece", () => {
           {
             file: "./src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
             ruleSetRoot: "./src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set",
-            mechanism: "walker",
+            engine: "walker",
             discipline: "PD-1",
           },
         ],

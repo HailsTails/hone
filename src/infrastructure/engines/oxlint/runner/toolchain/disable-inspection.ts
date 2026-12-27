@@ -5,6 +5,6 @@ const DISABLE_INSPECTION_SEGMENTS = ["toolchain", "disable-inspection.json"] as 
 export const createDisableInspectionSegments = (request: {
   readonly installRoot: string;
 }): readonly string[] => [
-  ...createRunnerFolderSegments({ installRoot: request.installRoot, mechanism: "oxlint" }),
+  ...createRunnerFolderSegments({ installRoot: request.installRoot, engine: "oxlint" }),
   ...DISABLE_INSPECTION_SEGMENTS,
 ];

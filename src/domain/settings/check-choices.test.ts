@@ -159,11 +159,11 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: first.address,
-          choice: { state: "run", mechanism: "walker", settings: first },
+          choice: { state: "run", engine: "walker", settings: first },
         },
         {
           address: second.address,
-          choice: { state: "run", mechanism: "walker", settings: second },
+          choice: { state: "run", engine: "walker", settings: second },
         },
       ],
       available: [LOOPS_ADDRESS],
@@ -195,7 +195,7 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
-          choice: { state: "run", mechanism: "walker", settings: undefined },
+          choice: { state: "run", engine: "walker", settings: undefined },
         },
         {
           address: { ruleSet: "hone", check: "rebinding#test-body" },
@@ -222,7 +222,7 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: listed.address,
-          choice: { state: "run", mechanism: "walker", settings: undefined },
+          choice: { state: "run", engine: "walker", settings: undefined },
         },
       ],
       available: [LOOPS_ADDRESS],
@@ -249,11 +249,11 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: LISTED_TEST_BODY[0].address,
-          choice: { state: "run", mechanism: "walker", settings: undefined },
+          choice: { state: "run", engine: "walker", settings: undefined },
         },
         {
           address: LISTED_TEST_BODY[1].address,
-          choice: { state: "run", mechanism: "walker", settings },
+          choice: { state: "run", engine: "walker", settings },
         },
       ],
       available: [LOOPS_ADDRESS],
@@ -340,11 +340,11 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: LISTED_TEST_BODY[0].address,
-          choice: { state: "run", mechanism: "walker", settings: undefined },
+          choice: { state: "run", engine: "walker", settings: undefined },
         },
         {
           address: LISTED_TEST_BODY[1].address,
-          choice: { state: "run", mechanism: "walker", settings: undefined },
+          choice: { state: "run", engine: "walker", settings: undefined },
         },
         {
           address: LISTED_LOOPS.address,
@@ -505,13 +505,13 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: first.address,
-          choice: { state: "run", mechanism: "walker", settings: undefined },
+          choice: { state: "run", engine: "walker", settings: undefined },
         },
         {
           address: second.address,
           choice: {
             state: "run",
-            mechanism: "walker",
+            engine: "walker",
             settings: undefined,
             forfeiture: "no-new-findings",
           },

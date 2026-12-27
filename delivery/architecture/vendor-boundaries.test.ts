@@ -41,19 +41,19 @@ describe("VENDOR_BOUNDARIES", () => {
       form: "value",
     },
     {
-      boundary: "outside mechanisms",
+      boundary: "outside engines",
       file: "hone.eslint.d.mts",
       specifier: "eslint",
       form: "type-only",
     },
     {
-      boundary: "outside mechanisms",
+      boundary: "outside engines",
       file: "delivery/release/hone.eslint.d.mts",
       specifier: "eslint",
       form: "type-only",
     },
     {
-      boundary: "unlisted mechanisms",
+      boundary: "unlisted engines",
       file: "src/infrastructure/engines/walker/stray.ts",
       specifier: "zod",
       form: "value",

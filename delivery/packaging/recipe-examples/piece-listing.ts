@@ -59,7 +59,7 @@ const readListedPiece = (
     ...names,
     installRoot: repoRoot,
     ruleSetRoot: repoRoot,
-    mechanism: engine,
+    engine: engine,
   });
   return piece.outcome === "failed"
     ? { outcome: "failed", error: { kind: "piece-unread", check, engine, failure: piece.error } }

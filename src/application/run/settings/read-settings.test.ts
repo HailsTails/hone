@@ -465,7 +465,7 @@ describe("readNamedSettings and the settings document", () => {
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
       ruleSetRoot: installRoot.value,
       names: { symptom: "loop-keyword", check: "loops" },
-      mechanism: "walker",
+      engine: "walker",
     });
   });
 
@@ -1490,7 +1490,7 @@ describe("readNamedSettings", () => {
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
       names: { symptom: "loop-keyword", check: "new-loop-check" },
       ruleSetRoot: installRoot.value,
-      mechanism: "walker",
+      engine: "walker",
     });
   });
 
@@ -1553,7 +1553,7 @@ describe("readNamedSettings", () => {
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
       names: { symptom: "rebinding", check: "test-body" },
       ruleSetRoot: installRoot.value,
-      mechanism: "walker",
+      engine: "walker",
     });
   });
 

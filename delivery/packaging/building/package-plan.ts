@@ -77,7 +77,7 @@ export type DocumentAuthor = "release" | "maintainer";
 export const documentAuthorOf = (request: { readonly path: string }): DocumentAuthor =>
   RELEASE_WRITTEN_DOCUMENTS.has(request.path) ? "release" : "maintainer";
 
-const PACKAGE_IMPORTED_MECHANISMS: ReadonlySet<string> = new Set(["eslint", "oxlint"]);
+const PACKAGE_IMPORTED_ENGINES: ReadonlySet<string> = new Set(["eslint", "oxlint"]);
 
 export const TEST_FOLDERS: ReadonlySet<string> = new Set([
   "tests",
@@ -207,13 +207,11 @@ const createModuleFolder = (request: {
   }
   const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.path)?.[1]);
   if (moduleScope === "runner" && engine.success) {
-    return createRunnerFolderSegments({ installRoot: "", mechanism: engine.data })
-      .slice(1)
-      .join("/");
+    return createRunnerFolderSegments({ installRoot: "", engine: engine.data }).slice(1).join("/");
   }
   if (implementation === undefined) return request.folder;
-  const mechanismFolder = pieceFolderOf({ path: pieceFolderOf({ path: request.folder }) });
-  return `${mechanismFolder}/${implementation.symptom}/${implementation.check}`;
+  const engineFolder = pieceFolderOf({ path: pieceFolderOf({ path: request.folder }) });
+  return `${engineFolder}/${implementation.symptom}/${implementation.check}`;
 };
 
 const mapPieceToModules = (request: ParsedPiece): readonly string[] => {
@@ -230,10 +228,10 @@ const mapPieceToModules = (request: ParsedPiece): readonly string[] => {
   return modulesNamedIn({ settings: file.settings }).map((module) => `${moduleFolder}/${module}`);
 };
 
-type MechanismImport = "by-package-name" | "by-path";
+type EngineImport = "by-package-name" | "by-path";
 
-const mechanismImportOf = (request: ParsedPiece): MechanismImport =>
-  PACKAGE_IMPORTED_MECHANISMS.has(
+const mapPieceToImport = (request: ParsedPiece): EngineImport =>
+  PACKAGE_IMPORTED_ENGINES.has(
     (NAMED_PIECE_FILE.exec(request.piece.path) ?? PIECE_FILE.exec(request.piece.path))?.[1] ?? "",
   )
     ? "by-package-name"
@@ -254,10 +252,10 @@ const sharedEslintExport = (request: ParsedPiece): readonly ModuleExport[] => {
   ];
 };
 
-const exportedModulesOf = (request: {
+const mapPiecesToExports = (request: {
   readonly pieces: readonly ParsedPiece[];
 }): readonly ModuleExport[] => {
-  const pieces = request.pieces.filter((piece) => mechanismImportOf(piece) === "by-package-name");
+  const pieces = request.pieces.filter((piece) => mapPieceToImport(piece) === "by-package-name");
   return [
     ...new Set(pieces.flatMap(mapPieceToModules).map((path) => builtModulePath({ path }))),
     ...pieces.flatMap(sharedEslintExport),
@@ -371,7 +369,7 @@ export const packagePlanOf = (request: {
         path: piece.path,
         text: builtPieceText({ document }),
       })),
-      exported: exportedModulesOf({ pieces: pieces.value }),
+      exported: mapPiecesToExports({ pieces: pieces.value }),
     },
   };
 };

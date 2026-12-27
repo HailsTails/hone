@@ -53,7 +53,7 @@ const createRunNamedConfiguration =
   }): RunNamedConfiguration =>
   async ({ run, names }) => {
     const measured = await runRunnerCall({
-      mechanism: request.engine.mechanism,
+      engine: request.engine.engine,
       call: () => request.call({ run, names }),
       schema: namedConfigurationResultSchema,
     });
@@ -79,7 +79,7 @@ export const createNamedConfigurationRunLoader =
     return {
       outcome: "ok",
       value: createRunNamedConfiguration({
-        engine: { mechanism: ports.location.mechanism, ...loaded.value.namedChecksRunner },
+        engine: { engine: ports.location.engine, ...loaded.value.namedChecksRunner },
         call: loaded.value.namedConfigurationRun,
       }),
     };

@@ -5,7 +5,7 @@ import type { PieceFault } from "../../../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { mapRuleOptionsToTypeNeed } from "../../../protocol/plugin-settings/naming-type-filter.ts";
-import { ESLINT_MECHANISM } from "../hone-plugin/check-rule-id.ts";
+import { ESLINT_ENGINE } from "../hone-plugin/check-rule-id.ts";
 import { readEslintCheckOptions } from "./check-options.ts";
 import { createEslintPieceSettings } from "./eslint-piece-settings.ts";
 
@@ -55,6 +55,6 @@ export const createEslintBindings = (request: {
 }): Result<readonly EslintBinding[], EslintBindingFailure> =>
   gatheredOutcomes({
     outcomes: request.bindings
-      .filter((binding): binding is LintCheckBinding => binding.engine === ESLINT_MECHANISM)
+      .filter((binding): binding is LintCheckBinding => binding.engine === ESLINT_ENGINE)
       .map((binding) => listedOutcome({ outcome: createEslintBinding({ binding }) })),
   });

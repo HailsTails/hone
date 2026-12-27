@@ -12,7 +12,7 @@ export type RunnerLocation = {
   readonly moduleExtension: ModuleExtension;
   readonly modules: ModuleLoaderPort;
   readonly path: Pick<PathPort, "join">;
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
 };
 
 export type RunnerModuleLoad = Result<

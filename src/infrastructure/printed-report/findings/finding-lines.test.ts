@@ -322,7 +322,7 @@ const CLOCK_LOCATION_FILE = "hone-records/authorised-locations/date-used-directl
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
-  mechanism: AUDIT,
+  engine: AUDIT,
   anchor: { line: 14, column: 0 },
   snippet: "const chargedAt = clock.now();",
 } satisfies Omit<CheckFinding, "file">;
@@ -330,7 +330,7 @@ const CLOCK_FINDING = {
 const BRANCH_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#test-body",
-  mechanism: AUDIT,
+  engine: AUDIT,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {\n  return;",
   remedy: {
@@ -341,7 +341,7 @@ const BRANCH_FINDING = {
 const TEAM_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#no-moment",
-  mechanism: ESLINT,
+  engine: ESLINT,
   anchor: { line: 1, column: 0 },
   snippet: "moment()",
 } satisfies Omit<CheckFinding, "file">;
@@ -837,7 +837,7 @@ describe("mapFindingToLine", () => {
     },
   );
 
-  it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
+  it("leads with the check address and engine when the catalogue has no check for the finding, and names no symptom", () => {
     const unsited = {
       content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: NO_ITEMS }] }),
       engines: createCheckEngines({
@@ -1008,7 +1008,7 @@ describe("mapHeldExceptionToLine", () => {
           text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
           reach: "one-check",
           extent: "lines",
-          mechanism: ESLINT,
+          engine: ESLINT,
         },
         by: [debt, clockLocation],
       },
@@ -1061,7 +1061,7 @@ describe("mapHeldExceptionToLine", () => {
           text: "// eslint-disable-next-line",
           reach: "every-selected-check",
           extent: "lines",
-          mechanism: ESLINT,
+          engine: ESLINT,
         },
         by: [debt, clockLocation],
       },
@@ -1168,7 +1168,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         ruleSet: "hone",
         kind: "ignore",
         check: "claimed-type#cast-expressions",
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
     },
@@ -1178,7 +1178,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         ruleSet: "hone",
         kind: "config-override",
         check: "claimed-type#cast-expressions",
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint config-override src/adapters/stripe-webhook.ts",
     },
@@ -1192,7 +1192,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         text: "// eslint-disable-next-line no-restricted-syntax",
         reach: "one-check",
         extent: "lines",
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:4 // eslint-disable-next-line no-restricted-syntax",
     },
@@ -1206,7 +1206,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         text: "// eslint-disable-next-line",
         reach: "every-selected-check",
         extent: "lines",
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: expect.stringMatching(
         /^claimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:4 \/\/ eslint-disable-next-line ./u,
@@ -1220,7 +1220,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         check: "claimed-type#cast-expressions",
         line: 1,
         text: "/* eslint no-restricted-syntax: off */",
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint inline-rule-config src/adapters/stripe-webhook.ts:1 /* eslint no-restricted-syntax: off */",
     },
@@ -1250,7 +1250,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         check: "claimed-type#cast-expressions",
         file: webhookFile.value,
         location: suppressionsFile.value,
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
     });
 
@@ -1269,7 +1269,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         script: "lint",
         option: "--no-inline-config",
         cause: { kind: "weakens-run" },
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: expect.stringMatching(
         /^claimed-type#cast-expressions eslint command-line-option package\.json lint --no-inline-config \S.+: ./u,
@@ -1288,7 +1288,7 @@ describe("mapExceptionToUnrecordedLine", () => {
           command: "eslint",
           invocation: "eslint --rule x:off .",
         },
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: expect.stringMatching(
         /^claimed-type#cast-expressions eslint command-line-option package\.json lint --rule x:off: .*\beslint\b.*; .*"eslint --rule x:off \."/u,
@@ -1303,7 +1303,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         script: "lint",
         option: "--rule x:off",
         cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: expect.stringMatching(
         /^claimed-type#cast-expressions eslint command-line-option package\.json lint --rule x:off: .*"env".*\beslint\b/u,
@@ -1318,7 +1318,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         script: "lint",
         option: "eslint 'x",
         cause: { kind: "unreadable", command: "eslint" },
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
       line: expect.stringMatching(
         /^claimed-type#cast-expressions eslint command-line-option package\.json lint eslint 'x: .*\beslint\b.*; ./u,
@@ -1347,7 +1347,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         kind: "ignore",
         check: "outside-import-past-a-boundary#no-moment",
         file: orderFile.value,
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
     });
 
@@ -1375,7 +1375,7 @@ describe("mapExceptionToUnrecordedLine", () => {
         kind: "ignore",
         check: "claimed-type#cast-walker",
         file: webhookFile.value,
-        mechanism: ESLINT,
+        engine: ESLINT,
       },
     });
 
@@ -1432,7 +1432,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     const finding: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "strictness-weakened#no-unchecked-indexed-access",
-      mechanism: AUDIT,
+      engine: AUDIT,
       file: appConfig.value,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.noUncheckedIndexedAccess",
@@ -1503,7 +1503,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     const finding: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "strictness-weakened#strict",
-      mechanism: AUDIT,
+      engine: AUDIT,
       file: appConfig.value,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.strict",
@@ -1542,7 +1542,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
     const finding = {
       ruleSet: TOOL_RULE_SET,
       check: "strictness-weakened#strict",
-      mechanism: AUDIT,
+      engine: AUDIT,
       file: rootConfig,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.strict",

@@ -232,7 +232,7 @@ const createPassFixtures = (request: {
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({
         runnerModuleOf: runnerModuleAt,
         location: {
-          mechanism: "eslint",
+          engine: "eslint",
           installRoot: INSTALL_ROOT,
           moduleExtension: ".ts",
           modules,

@@ -28,8 +28,9 @@ describe("authored class ESLint declarations", () => {
     assert(staticMembersOnly.outcome === "ok");
     const path = createDefaultPathPort({});
     const installRoot = path.join({ segments: [import.meta.dirname, "../../../../../../"] });
+
     const piece = readNamedPiece({
-      mechanism: "eslint",
+      engine: "eslint",
       fileText: createDefaultFileTextPort({}),
       path,
       installRoot,

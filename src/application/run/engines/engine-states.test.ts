@@ -26,7 +26,7 @@ const ESLINT_ENGINE: Engine = { name: "eslint" };
 const PROJECTION_FILE = "hone.eslint.mjs";
 
 const ESLINT_RUN: NamedEngineRun = {
-  mechanism: ESLINT,
+  engine: ESLINT,
   projection: "current",
   hits: [],
   nativeExceptions: [],
@@ -39,7 +39,7 @@ const ESLINT_RUN: NamedEngineRun = {
   misnamedRuleIds: [],
 };
 
-const WALKER_RUN: NamedEngineRun = { ...ESLINT_RUN, mechanism: AUDIT, projection: "none" };
+const WALKER_RUN: NamedEngineRun = { ...ESLINT_RUN, engine: AUDIT, projection: "none" };
 
 const createMissingProjection = (projectionFile: RepoPath): NamedEngineRun => ({
   ...ESLINT_RUN,
@@ -142,7 +142,7 @@ describe("listUnmeasuredEngines", () => {
     assert(projectionFile.outcome === "ok");
 
     const engineUnmeasured = listUnmeasuredEngines({
-      runs: [{ ...createMissingProjection(projectionFile.value), mechanism: "oxlint" }],
+      runs: [{ ...createMissingProjection(projectionFile.value), engine: "oxlint" }],
       tracked: [source.value],
       selected: [],
     });
@@ -382,7 +382,7 @@ const FILE_B = "src/b.ts";
 const createEslintRun = (
   request: Pick<RunMeasurement, "selected" | "measured">,
 ): RunMeasurement => ({
-  mechanism: ESLINT,
+  engine: ESLINT,
   generatedReaders: [],
   inapplicable: [],
   ...request,
@@ -743,7 +743,7 @@ describe("createRunMeasurements", () => {
 
     expect(measurements.runs).toEqual([
       {
-        mechanism: AUDIT,
+        engine: AUDIT,
         selected: [CAST],
         generatedReaders: [],
         measured: [],
@@ -771,14 +771,14 @@ describe("createRunMeasurements", () => {
 
     expect(measurements.runs).toEqual([
       {
-        mechanism: ESLINT,
+        engine: ESLINT,
         selected: [naming, CAST],
         generatedReaders: [naming],
         inapplicable: [],
         measured: [],
       },
       {
-        mechanism: AUDIT,
+        engine: AUDIT,
         selected: [CAST],
         generatedReaders: [CAST],
         inapplicable: [],

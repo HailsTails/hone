@@ -32,7 +32,7 @@ export type EngineSettings = {
   readonly conventions: Conventions;
 };
 
-type EnginesRequest = Omit<RunnerLocation, "mechanism"> & {
+type EnginesRequest = Omit<RunnerLocation, "engine"> & {
   readonly settings: EngineSettings;
   readonly repoRoot: AbsolutePath;
   readonly tree: CheckedTree;
@@ -88,17 +88,17 @@ type CallEngine<Value> = {
   ) => Promise<Result<Value, NamedEngineFailure>>;
 };
 
-const callSelectedEngines = async <Value>(
-  request: Omit<RunnerLocation, "mechanism"> &
+const runSelectedEngines = async <Value>(
+  request: Omit<RunnerLocation, "engine"> &
     CallEngine<Value> & { readonly engineRequest: NamedEngineRunRequest },
 ): Promise<Result<readonly Value[], NamedEngineFailure>> => {
   const { engineRequest } = request;
-  const mechanisms = new Set(engineRequest.bindings.map(({ engine }) => engine));
+  const selected = new Set(engineRequest.bindings.map(({ engine }) => engine));
   const { installRoot, moduleExtension, modules, path } = request;
   const outcomes = await Promise.all(
-    [...mechanisms].map(async (mechanism) => {
+    [...selected].map(async (engine) => {
       const outcome = await request.call(
-        { installRoot, moduleExtension, modules, path, mechanism },
+        { installRoot, moduleExtension, modules, path, engine },
         engineRequest,
       );
       return listedOutcome({ outcome });
@@ -107,40 +107,40 @@ const callSelectedEngines = async <Value>(
   return gatheredOutcomes({ outcomes });
 };
 
-type MechanismEngine = {
-  readonly mechanism: EngineId;
+type NamedLoadedEngine = {
+  readonly name: EngineId;
   readonly engine: LoadedEngine;
 };
 
 type LoadedEngines = {
-  readonly engines: readonly MechanismEngine[];
+  readonly engines: readonly NamedLoadedEngine[];
   readonly engineRequest: NamedEngineRunRequest;
 };
 
 export type RunLoadedEngine = (
-  request: MechanismEngine & { readonly run: NamedEngineRunRequest },
+  request: NamedLoadedEngine & { readonly run: NamedEngineRunRequest },
 ) => Promise<Result<NamedEngineMeasurement, NamedEngineFailure>>;
 
 const loadNamedEngines = async (
   request: NamedEnginesRequest,
 ): Promise<Result<LoadedEngines, NamedEngineFailure>> => {
   const engineRequest = mapEnginesRequestToRunRequest(request);
-  const engines = await callSelectedEngines({
+  const engines = await runSelectedEngines({
     ...request,
     engineRequest,
-    call: async (location): Promise<Result<MechanismEngine, NamedEngineFailure>> => {
+    call: async (location): Promise<Result<NamedLoadedEngine, NamedEngineFailure>> => {
       const loaded = await request.engine.load(
-        location.mechanism === "eslint"
+        location.engine === "eslint"
           ? {
               ...location,
-              mechanism: "eslint",
+              engine: "eslint",
               projectionKind: request.settings.eslintProjectionKind,
             }
-          : { ...location, mechanism: location.mechanism },
+          : { ...location, engine: location.engine },
       );
       return loaded.outcome === "failed"
         ? loaded
-        : { outcome: "ok", value: { mechanism: location.mechanism, engine: loaded.value } };
+        : { outcome: "ok", value: { name: location.engine, engine: loaded.value } };
     },
   });
   return engines.outcome === "failed"

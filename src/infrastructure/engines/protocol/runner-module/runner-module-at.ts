@@ -2,7 +2,7 @@ import type { RunnerModuleOf } from "../../../../application/ports/engine/runner
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import { installFormOf, runnerModuleSegmentsOf } from "../../../node/modules/install-layout.ts";
+import { installFormOf, createRunnerModuleSegments } from "../../../node/modules/install-layout.ts";
 import {
   createDefaultPackageLocationPort,
   type PackageLocationPort,
@@ -77,7 +77,7 @@ const listFailures = (
 export const createRunnerModuleAt =
   (ports: RunnerModulePeerPorts): RunnerModuleOf =>
   async (location) => {
-    const peers = STATIC_PEERS[location.mechanism];
+    const peers = STATIC_PEERS[location.engine];
     const packages = ports.packageLocation({
       installRoot: location.installRoot,
       installForm: installFormOf({ moduleExtension: location.moduleExtension }),
@@ -93,7 +93,7 @@ export const createRunnerModuleAt =
         outcome: "failed",
         error: {
           kind: "engine-failed",
-          engine: location.mechanism,
+          engine: location.engine,
           failures: createGatheredFailures({
             failures: [failure, ...failures, ...listFailures(await Promise.all(alongside))],
           }),
@@ -102,9 +102,9 @@ export const createRunnerModuleAt =
     }
     return location.modules.load({
       path: location.path.join({
-        segments: runnerModuleSegmentsOf({
+        segments: createRunnerModuleSegments({
           installRoot: location.installRoot,
-          mechanism: location.mechanism,
+          engine: location.engine,
           moduleExtension: location.moduleExtension,
         }),
       }),

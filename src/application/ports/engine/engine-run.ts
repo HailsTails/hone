@@ -76,7 +76,7 @@ type EngineCoverage =
   | { readonly kind: "scope-unavailable" };
 
 export type NamedEngineRun = NamedEngineProjection & {
-  readonly mechanism: EngineId;
+  readonly engine: EngineId;
   readonly comparedOutputs: readonly RepoPath[];
   readonly coverage: EngineCoverage;
   readonly coverableKinds: readonly BoundCheckException["kind"][];
