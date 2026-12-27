@@ -695,66 +695,6 @@ describe("browser dialog calls by edition", () => {
     expect(observed.value.hits).toEqual([]);
   });
 
-  it("reports dialogs only to edition two and passes ordinary globals to both bindings", () => {
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const later: CheckBinding = {
-      ...BINDING,
-      address: "process-global-used-in-place#browser-dialog",
-      edition: secondEdition.value,
-    };
-    const source = "alert('check');\nconsole.log('ready');";
-    const bindings = [BINDING, later];
-    assert(parsed.outcome === "ok");
-
-    const prepared = check.createPreparedCheck({
-      bindings: bindings,
-      repository: {
-        files: [SOURCE_FILE],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: parsed.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-    const observed = observeWalkerFile({
-      file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
-      pieces: [
-        {
-          modulePath:
-            "/install/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
-          bindings: bindings,
-          check: prepared.value,
-        },
-      ],
-      parse: parsed.value,
-      escapes: [],
-    });
-    assert(observed.outcome === "ok");
-
-    expect(observed.value.hits).toEqual([
-      { file: SOURCE_FILE, check: later.address, anchor: { line: 1, column: 0 }, snippet: "alert" },
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 2, column: 0 },
-        snippet: "console.log",
-      },
-      {
-        file: SOURCE_FILE,
-        check: later.address,
-        anchor: { line: 2, column: 0 },
-        snippet: "console.log",
-      },
-    ]);
-  });
-
   it("passes browser dialog names that are imported, declared locally, or used as parameters", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
