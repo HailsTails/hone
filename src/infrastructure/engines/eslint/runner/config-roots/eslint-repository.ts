@@ -6,7 +6,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
-import { parsedJson } from "../../../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { type ChecksRepository, checksRepositoryOver } from "../checks-runner/checks-repository.ts";
 import { selectionLookupSchema } from "../native-exceptions/eslint-file-schemas.ts";
 import {
@@ -29,7 +29,7 @@ const createDeclaredLookup = (request: SettingsLookupRequest): EslintConfigLooku
   const text = request.fileText.read({
     path: request.path.join({ segments: [request.repoRoot, request.settingsFile] }),
   });
-  const json = text.outcome === "ok" ? parsedJson({ text: text.value }) : undefined;
+  const json = text.outcome === "ok" ? mapTextToJson({ text: text.value }) : undefined;
   const parsed = json?.outcome === "ok" ? selectionLookupSchema.safeParse(json.value) : undefined;
   return parsed?.success ? parsed.data.eslintConfigLookup : undefined;
 };

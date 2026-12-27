@@ -51,7 +51,7 @@ describe("installedVersionOf", () => {
     });
   });
 
-  it("is file-malformed when the install's package.json is not JSON", () => {
+  it("is file-malformed in the parser's words when the install's package.json is not JSON", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" });
 
     const version = installedVersionOf({
@@ -65,7 +65,7 @@ describe("installedVersionOf", () => {
       error: {
         kind: "file-malformed",
         path: PACKAGE_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });

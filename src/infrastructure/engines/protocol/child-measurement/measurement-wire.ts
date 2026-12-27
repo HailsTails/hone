@@ -9,7 +9,7 @@ import type { AbsolutePath } from "../../../../domain/repository/absolute-path-t
 import type { CheckedTree } from "../../../../domain/repository/checked-tree.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
-import { parsedJson } from "../../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../content-files/parsed-json.ts";
 import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import {
@@ -103,9 +103,9 @@ const mapMeasuredToReply = (request: {
       };
 
 const decodeTree = (request: { readonly input: string }): Result<CheckedTree, string> => {
-  const parsed = parsedJson({ text: request.input });
+  const parsed = mapTextToJson({ text: request.input });
   if (parsed.outcome === "failed") {
-    return { outcome: "failed", error: `the tree is not JSON: ${parsed.error}` };
+    return { outcome: "failed", error: `the tree is not JSON: ${parsed.error.text}` };
   }
   const tree = checkedTreeSchema.safeParse(parsed.value);
   return tree.success
@@ -158,9 +158,9 @@ export const runEnginesMeasurement = async (request: {
 };
 
 const decodeReply = (request: { readonly reply: string }): Result<MeasurementReply, string> => {
-  const parsed = parsedJson({ text: request.reply });
+  const parsed = mapTextToJson({ text: request.reply });
   if (parsed.outcome === "failed") {
-    return { outcome: "failed", error: `not JSON: ${parsed.error}` };
+    return { outcome: "failed", error: `not JSON: ${parsed.error.text}` };
   }
   const reply = measurementReplySchema.safeParse(parsed.value);
   return reply.success

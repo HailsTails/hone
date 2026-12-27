@@ -8,11 +8,6 @@
     },
     {
       "answers": "tangled-function#nested-ternary",
-      "file": "delivery/packaging/building/package-plan.ts",
-      "findings": 3
-    },
-    {
-      "answers": "tangled-function#nested-ternary",
       "file": "src/application/upgrade/record-answers/record-answers.ts",
       "findings": 1
     },

@@ -28,7 +28,7 @@ import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { Selection } from "../../domain/settings/selection/selection.ts";
 import {
   exceptionEntriesOfDocument,
-  exceptionEntriesOfText,
+  mapTextToExceptionEntries,
   parseExceptionEntries,
   mapEntriesToSingleFilePlaces,
 } from "./exception-records.ts";
@@ -3384,7 +3384,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       selection: createSelection({ classSyntax, noTmpFiles }),
       fileExceptionWhyChains: "required",
       baseline: baselineHolding({
-        entriesAtBase: exceptionEntriesOfText({ text: "{ not json" }),
+        entriesAtBase: mapTextToExceptionEntries({ text: "{ not json" }),
         sourceTextsAtBase: new Map(),
       }),
     });
@@ -3626,7 +3626,7 @@ describe("parseExceptionEntries over the entries of a discipline-exceptions.json
   ]
 }`;
     const entries = mapEntriesToSingleFilePlaces({
-      entries: exceptionEntriesOfText({ text: singleFileText }),
+      entries: mapTextToExceptionEntries({ text: singleFileText }),
       file: singleFile.value,
     });
 

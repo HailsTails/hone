@@ -100,7 +100,7 @@ describe("readVersionOneJson", () => {
       error: {
         kind: "file-malformed",
         path: "/piece.json",
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });
