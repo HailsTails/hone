@@ -134,4 +134,43 @@ describe("createRuleSetsInEffect", () => {
       },
     });
   });
+
+  it("refuses a shared check that is the second check its rule set holds", () => {
+    const acme = createRuleSetName("acme");
+    const zenith = createRuleSetName("zenith");
+    assert(acme.outcome === "ok");
+    assert(zenith.outcome === "ok");
+    const zenithLoops: Check = {
+      ...HONE_LOOPS,
+      name: "team-loops",
+      symptom: { ruleSet: { name: zenith.value }, name: "loop-keyword" },
+    };
+    const acmeLoops: Check = {
+      ...HONE_LOOPS,
+      name: "team-loops",
+      symptom: { ruleSet: { name: acme.value }, name: "loop-keyword" },
+    };
+    const acmeBodies: Check = { ...acmeLoops, name: "team-bodies" };
+    const listed: readonly RuleSetCatalogue[] = [
+      {
+        ruleSet: { name: acme.value },
+        catalogue: { ...EMPTY_CATALOGUE, checks: [acmeBodies, acmeLoops] },
+      },
+      {
+        ruleSet: { name: zenith.value },
+        catalogue: { ...EMPTY_CATALOGUE, checks: [zenithLoops] },
+      },
+    ];
+
+    const ruleSets = createRuleSetsInEffect({ tool: HONE_CATALOGUE, listed });
+
+    expect(ruleSets).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-sets-share-a-check",
+        check: "loop-keyword#team-loops",
+        ruleSets: ["acme", "zenith"],
+      },
+    });
+  });
 });

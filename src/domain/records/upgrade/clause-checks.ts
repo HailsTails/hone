@@ -11,16 +11,16 @@ export const mapClauseToChecks = <Each extends CheckAddress>(request: {
 }): readonly Each[] =>
   readClauseEntry({ index: request.clauseChecks, clause: request.clause }) ?? [];
 
-export type NamedCheck =
+export type NamedCheck<Each extends CheckAddress> =
   | { readonly named: "unnamed" }
-  | { readonly named: "check"; readonly check: Check }
+  | { readonly named: "check"; readonly check: Each }
   | { readonly named: "not-of-the-clause"; readonly address: string };
 
-export const mapAddressToNamedCheck = (request: {
-  readonly clauseChecks: ClauseChecks;
+export const mapAddressToNamedCheck = <Each extends CheckAddress>(request: {
+  readonly clauseChecks: ClauseChecks<Each>;
   readonly clause: ClauseAddress;
   readonly address: string | undefined;
-}): NamedCheck => {
+}): NamedCheck<Each> => {
   const { address } = request;
   if (address === undefined) {
     return { named: "unnamed" };
