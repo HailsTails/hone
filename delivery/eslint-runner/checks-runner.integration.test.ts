@@ -643,7 +643,7 @@ describe.each<EslintLineRow>([
       },
     },
     {
-      name: "reports a file as ignored, without loading its broken subfolder config, when the root config ignores that subfolder",
+      name: "reports a file as ignored, although its subfolder config fails to load, when the root config ignores that subfolder",
       folder: "broken-ignored-config",
       rootConfig: `import hone from "./hone.eslint.mjs";\nexport default [...hone, { ignores: ["sub/**"] }];\n`,
       rootProjection: PROJECTION,
@@ -714,6 +714,7 @@ describe.each<EslintLineRow>([
     const subTeamConfig = `import hone from "./hone.eslint.mjs";
 export default [{ files: ["**/*.ts"] }, ...hone];
 `;
+    const subKept = repoPathSchema.parse("sub/kept.ts");
     const answeredSubProjection = createChecksProjectionText({
       ...CLASS_ROOT_PROJECTION,
       checksImport: "../hone.eslint.checks.mjs",
@@ -723,7 +724,7 @@ export default [{ files: ["**/*.ts"] }, ...hone];
 
     const answeredPackageRootProjection = createChecksProjectionText({
       ...CLASS_ROOT_PROJECTION,
-      answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathSchema.parse("sub/kept.ts") }],
+      answered: [{ ...CLASS_CHECK_ANSWER, file: subKept }],
     });
     const subChecksFile = `import hone from "../../../src/eslint-plugin.ts";
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "sub/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
@@ -748,18 +749,16 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
     ];
     const runner = createRunner({ eslint, projectionFiles: createEslintProjectionFiles() });
-    const subKept = repoPathSchema.parse("sub/kept.ts");
-    const tracked = [
-      repoPathSchema.parse("eslint.config.mjs"),
-      repoPathSchema.parse("sub/eslint.config.mjs"),
-      subKept,
-    ];
 
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
       files: [subKept],
-      trackedPaths: tracked,
+      trackedPaths: [
+        repoPathSchema.parse("eslint.config.mjs"),
+        repoPathSchema.parse("sub/eslint.config.mjs"),
+        subKept,
+      ],
       bindings: createBindings(editionSchema.parse("1")),
       answered: [{ ...CLASS_CHECK_ANSWER, file: subKept }],
       declaredConfigLookup: "nearest-to-file",
