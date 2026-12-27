@@ -74,7 +74,9 @@ const readListedCatalogue = (
 export const createToolRuleContent = (
   request: CatalogueReading & { readonly tool: SymptomCatalogue },
 ): ToolRuleContent => ({
-  tool: createToolRuleSetInEffect({ tool: request.tool }),
+  get tool() {
+    return createToolRuleSetInEffect({ tool: request.tool });
+  },
   createRuleContent: ({ listed, readRuleSetRoot }) => {
     const held = everyOk({
       entries: listed,
