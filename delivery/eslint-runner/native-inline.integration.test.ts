@@ -513,10 +513,10 @@ describe.each<EslintLineRow>([
     assert(projected.outcome === "ok", "the projection is generated");
     const files = projected.value;
     const applied = applyProjectionEntries({ fileText, fileRemoval, path, repoRoot: repo, files });
-    assert(applied.outcome === "ok", "the projection is written");
 
     const outcome = await runner.run(request);
 
+    expect(applied).toMatchObject({ outcome: "ok" });
     assert(outcome.outcome === "ok");
     expect(outcome.value.hits).toEqual([
       {
@@ -570,10 +570,10 @@ describe.each<EslintLineRow>([
     assert(projected.outcome === "ok", "the projection is generated");
     const files = projected.value;
     const applied = applyProjectionEntries({ fileText, fileRemoval, path, repoRoot: repo, files });
-    assert(applied.outcome === "ok", "the projection is written");
 
     const outcome = await runner.run(request);
 
+    expect(applied).toMatchObject({ outcome: "ok" });
     assert(outcome.outcome === "ok");
     expect(outcome.value.nativeExceptions).toEqual([]);
     expect(outcome.value.projection).toBe("current");
