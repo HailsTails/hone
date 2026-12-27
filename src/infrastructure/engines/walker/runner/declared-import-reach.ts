@@ -1,5 +1,6 @@
 import type { ImportReach, OwnPackage } from "../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { mapManifestToWorkspaceMembership } from "../../../../domain/repository/workspace-membership.ts";
 import { mapEditionToReach } from "../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
@@ -8,6 +9,7 @@ import { createResolvedModuleReader, type ReadResolvedModule } from "./import-ta
 import { readOwnPackages } from "./own-packages.ts";
 import type { WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
+import { readWorkspaceGlobs } from "./workspace-globs.ts";
 
 export type TargetReach = ImportReach["reach"];
 
@@ -42,10 +44,11 @@ export const createDeclaredTargets = (request: {
     readOwnPackages: () => {
       const known = ownPackages.get("repository");
       if (known !== undefined) return known;
-      const read = readOwnPackages({
-        disk: repository.disk,
-        files: [...repository.files, ...request.uncheckedFiles],
-      });
+      const files = [...repository.files, ...request.uncheckedFiles];
+      const globs = readWorkspaceGlobs({ disk: repository.disk, files });
+      const read = readOwnPackages({ disk: repository.disk, files }).filter(
+        ({ manifest }) => mapManifestToWorkspaceMembership({ manifest, globs }) === "member",
+      );
       ownPackages.set("repository", read);
       return read;
     },

@@ -363,6 +363,7 @@ describe("layer-directions", () => {
       | "tsconfig.json"
       | "src/infrastructure/orders-file.ts"
       | "src/infrastructure/package.json"
+      | "package.json"
     )[];
     readonly texts: Readonly<Record<string, string>>;
     readonly snippet: string;
@@ -383,9 +384,10 @@ describe("layer-directions", () => {
     {
       name: "a workspace package whose manifest sits in an outer layer",
       source: 'import { readOrders } from "@acme/orders-file";\n',
-      declaredFiles: ["src/infrastructure/package.json"],
+      declaredFiles: ["package.json", "src/infrastructure/package.json"],
       texts: {
         "src/domain/order.ts": 'import { readOrders } from "@acme/orders-file";\n',
+        "package.json": '{ "workspaces": ["src/*"] }',
         "src/infrastructure/package.json": '{ "name": "@acme/orders-file" }',
       },
       snippet: "domain imports infrastructure, which it does not reach: @acme/orders-file",
@@ -533,6 +535,19 @@ describe("layer-directions", () => {
       hits: [],
     },
     {
+      name: "passes a package nothing resolves that only a fixture's manifest outside the workspace names",
+      source: 'import { v } from "vue";\n',
+      tracked: ["package.json", "test/fixtures/app/package.json"],
+      unchecked: [],
+      texts: {
+        "package.json": '{ "name": "app", "workspaces": ["packages/*"] }',
+        "test/fixtures/app/package.json": '{ "name": "vue" }',
+      },
+      links: {},
+      generated: [],
+      hits: [],
+    },
+    {
       name: "passes an alias to an untracked file a layer the importer reaches holds, below a named manifest",
       source: 'import { c } from "@/domain/gen-out/client";\n',
       tracked: ["packages/app/package.json", "packages/app/tsconfig.json"],
@@ -583,9 +598,12 @@ describe("layer-directions", () => {
     {
       name: "finds an import of an excluded package by its name",
       source: 'import { i } from "@acme/pkg";\n',
-      tracked: [],
+      tracked: ["package.json"],
       unchecked: ["pkg/package.json"],
-      texts: { "pkg/package.json": '{ "name": "@acme/pkg" }' },
+      texts: {
+        "package.json": '{ "workspaces": { "packages": ["pkg"] } }',
+        "pkg/package.json": '{ "name": "@acme/pkg" }',
+      },
       links: {},
       generated: [],
       hits: [

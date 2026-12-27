@@ -1,4 +1,4 @@
-import { isAlias, isMap, isScalar, LineCounter, parseDocument } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument } from "yaml";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -193,5 +193,23 @@ export const readPnpmCatalogSpecifiers = (
         },
       ];
     }),
+  };
+};
+
+export const readPnpmWorkspacePackages = (file: WalkerFile): ReadFile<readonly string[]> => {
+  const text = dependencySourceOf({ ...file, accepts: PNPM_WORKSPACE });
+  if (text.outcome === "failed") return text;
+  if (text.value === undefined) return { outcome: "ok", value: undefined };
+  const document = parseDocument(text.value);
+  const [error] = document.errors;
+  if (error !== undefined) return unparseableManifest(file, error.message);
+  const packages = document.get("packages", true);
+  return {
+    outcome: "ok",
+    value: isSeq(packages)
+      ? packages.items.flatMap((entry) =>
+          isScalar(entry) && typeof entry.value === "string" ? [entry.value] : [],
+        )
+      : [],
   };
 };

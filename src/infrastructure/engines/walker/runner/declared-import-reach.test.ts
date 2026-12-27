@@ -100,16 +100,21 @@ describe("createImportReach", () => {
 });
 
 describe("createDeclaredTargets", () => {
-  it("keeps the own packages of tracked and unchecked manifests it reads for every later import", () => {
+  it("keeps the workspace's own packages, read from tracked and unchecked files, for every later import", () => {
     const paths = everyOk({
-      entries: ["packages/orders/package.json", "packages/fixtures/package.json"] as const,
+      entries: [
+        "package.json",
+        "packages/orders/package.json",
+        "packages/fixtures/package.json",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [orders, fixtures] = paths.value;
+    const [root, orders, fixtures] = paths.value;
     const disk = textsDisk({
       root: "/repo",
       texts: {
+        "package.json": '{ "workspaces": ["packages/*"] }',
         "packages/orders/package.json": '{ "name": "@acme/orders" }',
         "packages/fixtures/package.json": '{ "name": "@acme/fixtures" }',
       },
@@ -123,7 +128,7 @@ describe("createDeclaredTargets", () => {
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
-      uncheckedFiles: [fixtures],
+      uncheckedFiles: [root, fixtures],
     });
 
     const first = targets.readOwnPackages();
