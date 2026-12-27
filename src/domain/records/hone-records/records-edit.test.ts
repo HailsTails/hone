@@ -151,11 +151,12 @@ describe("mapRepointingsToDocuments", () => {
 });
 
 describe("mapRecountsToDocuments", () => {
-  it("gives the read entry at each place its count, one document per file recounted in", () => {
+  it("uses the first count at each place and writes files in first request order", () => {
     const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
     assert(areRepoPaths(paths));
     const { debtFile, otherFile } = paths;
     const documents = [
+      { file: otherFile, entries: [{ kind: "read", place: { file: otherFile, index: 0 } }] },
       {
         file: debtFile,
         entries: [
@@ -163,7 +164,6 @@ describe("mapRecountsToDocuments", () => {
           { kind: "read", place: { file: debtFile, index: 1 } },
         ],
       },
-      { file: otherFile, entries: [{ kind: "read", place: { file: otherFile, index: 0 } }] },
     ] as const;
 
     const recounted = mapRecountsToDocuments({
@@ -171,6 +171,7 @@ describe("mapRecountsToDocuments", () => {
       recounts: [
         { place: { file: debtFile, index: 0 }, findings: 4 },
         { place: { file: otherFile, index: 0 }, findings: 2 },
+        { place: { file: debtFile, index: 0 }, findings: 9 },
       ],
     });
 
