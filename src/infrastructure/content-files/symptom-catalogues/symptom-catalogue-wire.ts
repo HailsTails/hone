@@ -807,9 +807,12 @@ const findCasesIndicatedTwice = (request: {
 const mapEntriesToNames = (entries: readonly { readonly name: string }[]): readonly string[] =>
   entries.map(({ name }) => name);
 
-const findRepeatFaults = (request: { readonly file: CatalogueFile }): readonly RepeatFault[] => {
-  const { file } = request;
-  return [
+const findRepeatFaults = (request: {
+  readonly file: CatalogueFile;
+  readonly additions: Pick<CatalogueAdditions, "findFormRepeats">;
+}): readonly CatalogueFault[] => {
+  const { file, additions } = request;
+  const declarations = [
     ...findNamesListedTwice({ listing: "principles", names: mapEntriesToNames(file.principles) }),
     ...findNamesListedTwice({ listing: "rules", names: mapEntriesToNames(file.rules) }),
     ...findNamesListedTwice({ listing: "cases", names: mapEntriesToNames(file.cases) }),
@@ -824,17 +827,25 @@ const findRepeatFaults = (request: { readonly file: CatalogueFile }): readonly R
     }),
     ...findFormsDeclaredTwice(request),
     ...findFixesDeclaredTwice(request),
+  ];
+  const examplesAndCases = [
     ...findExamplesListedTwice(request),
     ...findCasesIndicatedTwice(request),
   ];
+  return declarations.length + examplesAndCases.length === 0
+    ? []
+    : [...declarations, ...additions.findFormRepeats(), ...examplesAndCases];
 };
 
 export const mapCatalogueFileToContent = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
-  readonly additions: Pick<CatalogueAdditions, "reviewOnlyChecks" | "findFaults">;
+  readonly additions: Pick<
+    CatalogueAdditions,
+    "reviewOnlyChecks" | "findFormRepeats" | "findFaults"
+  >;
 }): Resolution<CatalogueContent> => {
-  const repeats = findRepeatFaults({ file: request.file });
+  const repeats = findRepeatFaults(request);
   return repeats.length > 0 ? { outcome: "failed", error: repeats } : createCatalogue(request);
 };

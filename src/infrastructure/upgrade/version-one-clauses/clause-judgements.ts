@@ -57,6 +57,17 @@ const mapSightToSeenNames = (request: { readonly sight: SightWire }): readonly s
 const mapSightToCheckableNames = (request: { readonly sight: SightWire }): readonly string[] =>
   request.sight.kind === "method" ? [] : [...new Set(mapSightToSeenNames(request))];
 
+export const findRepeatedClauseForms = (
+  request: Pick<JudgedClauses, "clauses">,
+): readonly CatalogueFault[] =>
+  request.clauses.flatMap(({ clause, sight }) =>
+    sight.kind === "symptom-by-form"
+      ? listRepeats({ entries: sight.forms, mapEntryToKey: ({ form }) => form }).map(
+          ({ form }): CatalogueFault => ({ kind: "form-listed-twice", clause, form }),
+        )
+      : [],
+  );
+
 const findRepeats = (
   request: Pick<JudgedClauses, "clauses"> & { readonly checks: readonly ClauseCheck[] },
 ): readonly CatalogueFault[] => [
@@ -72,13 +83,7 @@ const findRepeats = (
     symptom: check.symptom,
     clause,
   })),
-  ...request.clauses.flatMap(({ clause, sight }) =>
-    sight.kind === "symptom-by-form"
-      ? listRepeats({ entries: sight.forms, mapEntryToKey: ({ form }) => form }).map(
-          ({ form }): CatalogueFault => ({ kind: "form-listed-twice", clause, form }),
-        )
-      : [],
-  ),
+  ...findRepeatedClauseForms(request),
 ];
 
 const findUnheldNames = (

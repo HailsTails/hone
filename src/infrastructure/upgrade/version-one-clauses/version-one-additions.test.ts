@@ -31,13 +31,16 @@ describe("readVersionOneAdditions", () => {
     });
 
     assert(additions.outcome === "ok");
-    const { findFaults, ...listed } = additions.value;
+    const { findFaults, findFormRepeats, ...listed } = additions.value;
+    const formRepeats = findFormRepeats();
+
     expect(listed).toEqual({
       formatsOfToday: { debt: "file-carve-out" },
       namedChecks: ["rebinding#parameter-reassignment"],
       reviewOnlyChecks: ["loop-keyword#result-failures"],
     });
     expect(findFaults).toBeTypeOf("function");
+    expect(formRepeats).toEqual([]);
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({
       path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
     });
