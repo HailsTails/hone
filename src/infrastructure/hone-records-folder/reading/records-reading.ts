@@ -1,8 +1,6 @@
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
-import type {
-  Symptom,
-  SymptomCatalogue,
-} from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
+import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
 import type {
   BaseMeasurement,
@@ -41,7 +39,7 @@ type Judged =
   | { readonly placed: "refused"; readonly refused: RefusedRecord };
 
 type ReadingLookups = RecordLookups &
-  Pick<SymptomCatalogue, "symptoms"> & { readonly settingsFile: RepoPath };
+  Pick<RuleContent, "symptoms"> & { readonly settingsFile: RepoPath };
 
 const mapSymptomsToReadOwners = (request: {
   readonly symptoms: readonly Symptom[];

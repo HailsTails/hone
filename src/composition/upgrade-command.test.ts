@@ -28,6 +28,7 @@ import type { ToolInvocation, ToolPaths } from "./tool-ports.ts";
 import {
   createFoundTreeReach,
   UPGRADE_FILES,
+  createToolUpgradeReads,
   createUpgradeInput,
   createUpgradeReportPointers,
   createVersionOneReads,
@@ -441,6 +442,55 @@ describe("createUpgradeInput", () => {
         [{ path: "/repo/config/disciplines.json" }],
       ],
     });
+  });
+});
+
+describe("createUpgradeInput's upgrade content", () => {
+  it("reads Hone's own catalogue under the install root it is given", () => {
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    const paths = {
+      recordsFolder: "config/records",
+      versionOneSettingsFile: "config/disciplines.json",
+      exceptionsFile: "config/exceptions.json",
+      exceptionsFolder: "config/exceptions",
+    };
+    assert(areRepoPaths(paths));
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const ports = { ...command, ...createPortsAt(paths) };
+    const placed = { ports, command, located };
+    const input = createUpgradeInput({
+      ...placed,
+      pointers: createUpgradeReportPointers(placed),
+      settingsFile: settingsFile.value,
+      versionOneProjectionFile: settingsFile.value,
+    });
+
+    const content = input.readToolUpgradeContent();
+
+    expect(content).toEqual({
+      outcome: "failed",
+      error: { kind: "symptom-catalogue-absent", path: "/install/rules" },
+    });
+  });
+});
+
+describe("createToolUpgradeReads", () => {
+  it("reads every rule set's catalogue under the install root, through the ports' catalogue reader", () => {
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    assert(areRepoPaths(TOOL_PATHS));
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const ports = { ...command, ...createPortsAt(TOOL_PATHS) };
+
+    const reads = createToolUpgradeReads({ ports, located });
+
+    expect([reads.installRoot, reads.boundCatalogueOf]).toEqual([
+      "/install",
+      ports.boundCatalogueOf,
+    ]);
   });
 });
 

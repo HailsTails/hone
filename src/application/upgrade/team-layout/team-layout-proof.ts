@@ -1,4 +1,4 @@
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -20,9 +20,9 @@ export type TeamLayoutProofRequest = {
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly plan: TeamLayoutPlan;
-  readonly readTeamsAfterWriting: () => Result<readonly UpgradeCatalogue[], UpgradeLoadFailure>;
-  readonly proofOf: (
-    teams: readonly UpgradeCatalogue[],
+  readonly readVersionOneAfterWriting: () => Result<VersionOneContent, UpgradeLoadFailure>;
+  readonly runProof: (
+    versionOne: VersionOneContent,
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
 };
 
@@ -54,23 +54,23 @@ const writtenLayoutOf = (request: TeamLayoutProofRequest): Result<ProofWrites, P
     : written;
 };
 
-export const provenWithTeamLayout = async (
+export const runTeamLayoutProof = async (
   request: TeamLayoutProofRequest,
 ): Promise<Result<ProofCarriedOver, UpgradeStop>> => {
   const writes = writtenLayoutOf(request);
   if (writes.outcome === "failed") {
     return refused(writes.error);
   }
-  const teams = request.readTeamsAfterWriting();
-  if (teams.outcome === "failed") {
+  const versionOne = request.readVersionOneAfterWriting();
+  if (versionOne.outcome === "failed") {
     return refused({
       kind: "team-layout-unreadable",
-      failure: teams.error,
+      failure: versionOne.error,
       unrestored: rolledBackWrites({ effects: request.effects, writes: writes.value }),
       removedByVersionOne: [],
     });
   }
-  const carried = await request.proofOf(teams.value);
+  const carried = await request.runProof(versionOne.value);
   return carried.outcome === "failed"
     ? refused(
         restoredAfterRefusal({

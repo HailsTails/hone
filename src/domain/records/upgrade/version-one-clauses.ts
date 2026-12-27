@@ -20,7 +20,6 @@ import type {
   CheckContent,
   Symptom,
   SymptomAddress,
-  SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import { TOOL_IDENTITY } from "../../rule-set/tool-identity.ts";
@@ -62,7 +61,6 @@ export type HeldVersionOneContent<Field extends keyof Symptom = keyof Symptom> =
 };
 
 export type VersionOneContent = {
-  readonly toolCatalogue: SymptomCatalogue;
   readonly clauses: ClauseIndex<VersionOneClause>;
   readonly clauseChecks: ClauseChecks;
   readonly held: Result<HeldVersionOneContent, SymptomUnheld>;
@@ -112,7 +110,6 @@ export const createVersionOneContent = (request: {
   const content = createContentInEffect({ tool: tool.catalogue, teams });
   const versionOneClauses = [tool, ...teams].map((catalogue) => catalogue.versionOneClauses);
   return {
-    toolCatalogue: tool.catalogue,
     clauses: createMemberClauseIndex({
       members: versionOneClauses.flatMap((index) => readClauseEntries({ index })),
     }),

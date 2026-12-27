@@ -30,6 +30,11 @@ import type {
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { ToolRuleContent } from "../../application/run/tool-catalogue.ts";
+import {
+  readToolUpgradeContent,
+  type ToolUpgradeContent,
+  type UpgradeCatalogueReads,
+} from "../../application/upgrade/command/tool-upgrade-content.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import { createToolRuleSetInEffect } from "../../domain/language-layer/rule-sets-in-effect.ts";
@@ -256,6 +261,16 @@ const TOOL_CATALOGUE: ToolUpgradeCatalogue = {
   versionOneClauses: createMemberClauseIndex({ members: [] }),
 };
 
+const TOOL_CONTENT: ToolUpgradeContent = {
+  ruleContent: {
+    tool: createToolRuleSetInEffect({ tool: FOUND_TREE_CATALOGUE }),
+    createRuleContent: vi.fn<ToolRuleContent["createRuleContent"]>(),
+  },
+  toolRecordKinds: [],
+  toolChecks: [],
+  readVersionOneContent: vi.fn<ToolUpgradeContent["readVersionOneContent"]>(),
+};
+
 const EMPTY_TREE_REACH = {
   stages: {
     catalogue: () => ({
@@ -325,8 +340,10 @@ const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
 const createUpgradeInput = ({
   paths,
   git = createListingGit({ tracked: TRACKED }),
+  readToolCatalogue = () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
+  readTeamCatalogues = () => ({ outcome: "ok", value: [] }),
   ...request
-}: Partial<UpgradeInput> & {
+}: Partial<UpgradeInput & UpgradeCatalogueReads> & {
   readonly git?: GitPort | undefined;
   readonly path?: Partial<PathPort> | undefined;
   readonly located: { readonly repoRoot: AbsolutePath; readonly installRoot: AbsolutePath };
@@ -342,16 +359,24 @@ const createUpgradeInput = ({
     exclude: paths.vendor,
     settings: paths.versionOneSettings,
   });
+  const command = commandOver({ git, path: request.path });
+  const toolUpgradeContent = readToolUpgradeContent({
+    fileText: command.fileText,
+    path: command.path,
+    installRoot: request.located.installRoot,
+    boundCatalogueOf: PORTS.boundCatalogueOf,
+    readToolCatalogue,
+    readTeamCatalogues,
+  });
   return {
-    command: commandOver({ git, path: request.path }),
+    command,
     ports: PORTS,
     measureVersionOne: vi.fn<UpgradeInput["measureVersionOne"]>(),
     recordsFolder: paths.recordsFolder,
     runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
     settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
     settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
-    readToolCatalogue: () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
-    readTeamCatalogues: () => ({ outcome: "ok", value: [] }),
+    readToolUpgradeContent: () => toolUpgradeContent,
     versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
     createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>(),
     importsRewriterOf: vi
@@ -1730,7 +1755,7 @@ describe("runUpgrade", () => {
           exceptionRepository: { read: vi.fn() },
         },
         read: createVersionOneRead({ exclude: vendor.value, settings: versionOneSettings.value }),
-        tool: TOOL_CATALOGUE,
+        tool: TOOL_CONTENT,
         trackedPaths: [],
       },
       versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
@@ -1776,7 +1801,7 @@ describe("runUpgrade", () => {
           exclude: UPGRADE_PATHS.vendor,
           settings: UPGRADE_PATHS.versionOneSettings,
         }),
-        tool: TOOL_CATALOGUE,
+        tool: TOOL_CONTENT,
         trackedPaths: [],
       },
       versionOne,
@@ -1794,26 +1819,13 @@ describe("runUpgrade", () => {
     });
   });
 
-  it("gives its rule content the record kinds Hone's catalogue in the upgrade content gives", () => {
+  it("hands its named pass the rule content of the upgrade content", () => {
     const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
     assert(areAbsolutePaths(located));
     assert(areRepoPaths(UPGRADE_PATHS));
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
-    const boundCatalogueOf = vi
-      .fn<UpgradePorts["boundCatalogueOf"]>()
-      .mockReturnValue({ outcome: "ok", value: { held: "none" } });
-    const input = createUpgradeInput({
-      located,
-      paths: UPGRADE_PATHS,
-      ports: { ...PORTS, boundCatalogueOf },
-    });
-    const tool: ToolUpgradeCatalogue = {
-      catalogue: RECORD_KINDS_CATALOGUE,
-      versionOneClauses: createMemberClauseIndex({ members: [] }),
-    };
-    const versionOne = createVersionOneContent({ tool, teams: [] });
+    const input = createUpgradeInput({ located, paths: UPGRADE_PATHS });
+
     const beforeInput = createUpgradeBeforeInput({
       ...input,
       projectionFileText: command.fileText,
@@ -1831,25 +1843,13 @@ describe("runUpgrade", () => {
           exclude: UPGRADE_PATHS.vendor,
           settings: UPGRADE_PATHS.versionOneSettings,
         }),
-        tool: TOOL_CATALOGUE,
+        tool: TOOL_CONTENT,
         trackedPaths: [],
       },
-      versionOne,
+      versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
     });
 
-    beforeInput.ruleContent.createRuleContent({
-      listed: [{ name: acme.value }],
-      readRuleSetRoot: () => ({ outcome: "ok", value: located.repoRoot }),
-    });
-
-    expect(boundCatalogueOf).toHaveBeenCalledExactlyOnceWith({
-      fileText: input.command.fileText,
-      path: input.command.path,
-      ruleSetRoot: located.repoRoot,
-      ruleSet: { name: acme.value },
-      installRoot: located.installRoot,
-      inheritedRecordKinds: RECORD_KINDS_CATALOGUE.recordKinds,
-    });
+    expect(beforeInput.ruleContent).toBe(TOOL_CONTENT.ruleContent);
   });
 });
 
@@ -2003,7 +2003,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
     const readTeamCatalogues = vi
-      .fn<UpgradeInput["readTeamCatalogues"]>()
+      .fn<UpgradeCatalogueReads["readTeamCatalogues"]>()
       .mockReturnValue({ outcome: "ok", value: [] });
 
     await runUpgrade(

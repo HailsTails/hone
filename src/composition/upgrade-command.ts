@@ -5,6 +5,10 @@ import type { RecordsFolderContent } from "../application/ports/records/records-
 import type { CheckReportPointers } from "../application/ports/upgrade/proof-runs.ts";
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
+import {
+  readToolUpgradeContent,
+  type UpgradeCatalogueReads,
+} from "../application/upgrade/command/tool-upgrade-content.ts";
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
@@ -191,21 +195,17 @@ const createUpgradeImportsRewriter = (request: Placed) =>
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
   });
 
-export const createUpgradeInput = (
-  request: Placed &
-    UpgradeFiles & {
-      readonly pointers: CheckReportPointers;
-    },
-): UpgradeInput => {
-  const { ports, command, located, settingsFile } = request;
+export const createToolUpgradeReads = (request: {
+  readonly ports: Pick<UpgradeCommandPorts, "fileText" | "path" | "directory" | "boundCatalogueOf">;
+  readonly located: Placed["located"];
+}): UpgradeCatalogueReads => {
+  const { ports, located } = request;
   const { fileText, path } = ports;
   return {
-    command: { ...ports, moduleUrl: command.moduleUrl },
-    ports,
-    measureVersionOne: createUpgradeMeasurement(request),
-    located,
-    runSettingsOf: ({ repoRoot }) =>
-      readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
+    fileText,
+    path,
+    installRoot: located.installRoot,
+    boundCatalogueOf: ports.boundCatalogueOf,
     readToolCatalogue: () =>
       readShippedCatalogue({
         fileText,
@@ -221,6 +221,25 @@ export const createUpgradeInput = (
         directory: ports.directory,
         path,
       }),
+  };
+};
+
+export const createUpgradeInput = (
+  request: Placed &
+    UpgradeFiles & {
+      readonly pointers: CheckReportPointers;
+    },
+): UpgradeInput => {
+  const { ports, command, located, settingsFile } = request;
+  const { fileText, path } = ports;
+  return {
+    command: { ...ports, moduleUrl: command.moduleUrl },
+    ports,
+    measureVersionOne: createUpgradeMeasurement(request),
+    located,
+    runSettingsOf: ({ repoRoot }) =>
+      readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
+    readToolUpgradeContent: () => readToolUpgradeContent(createToolUpgradeReads(request)),
     versionOneTeamLayoutsOf: (teamRuleSets) =>
       versionOneTeamLayoutsOf({
         ...located,
