@@ -7,7 +7,7 @@ import {
   createSymptomAnsweredKey,
 } from "../../runner/answered-by-place.ts";
 import type { HoneRecord, PlacedRecord, RecordReach } from "../hone-records/hone-record.ts";
-import type { ResolvedSite } from "./record-reach.ts";
+import type { ResolvedSite } from "../hone-records/record-reach.ts";
 
 type ReachKey = AnsweredKey | `recipe:${string}`;
 

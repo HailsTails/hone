@@ -10,7 +10,7 @@ import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { GeneratedFiles } from "../../settings/conventions.ts";
 import { mapPairToGeneratedScope } from "../../settings/generated.ts";
-import type { ReachedPlace } from "../answering/record-reach.ts";
+import type { ReachedPlace } from "../hone-records/record-reach.ts";
 
 export type RunMeasurement = {
   readonly engine: EngineId;
