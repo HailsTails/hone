@@ -79,6 +79,20 @@
       "source": "declare const items: readonly string[];\nconst byIndex = (item: string, index: number) => index;\nexport const positions = items.map(byIndex);\n",
       "expectedLines": [],
       "edition": "2"
+    },
+    {
+      "name": "a function handed over as an object's property value, whose positions its caller sets",
+      "fileName": "src/label.ts",
+      "source": "declare const router: { readonly route: (entry: object) => void };\nfunction answer(request: Request, response: Response) {\n  return response;\n}\nrouter.route({ handler: answer });\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "a function handed over in a list, whose positions its caller sets",
+      "fileName": "src/label.ts",
+      "source": "const answer = (request: Request, response: Response) => response;\nexport const handlers = [answer];\n",
+      "expectedLines": [],
+      "edition": "2"
     }
   ]
 }

@@ -184,6 +184,30 @@ const CASES = [
     expectedLines: [],
   },
   {
+    name: "a const or a declaration handed over as an object's property value, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "function route(request: Request, response: Response) { return response; }\nrouter.route({ handler: route });\nconst health = (request: Request, response: Response) => response;\nexport const routes = { health };",
+    expectedLines: [],
+  },
+  {
+    name: "a const or a declaration handed over in a list, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "function route(request: Request, response: Response) { return response; }\nconst health = (request: Request, response: Response) => response;\nexport const steps = [route, health];",
+    expectedLines: [],
+  },
+  {
+    name: "a function called inside an object or a list, read as a computed key or assigned from an object, when own signatures are judged",
+    fileName: "src/label.ts",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'function pick(first: string, last: string) { return last; }\nexport const picked = { last: pick("a", "b") };\nconst join = (first: string, last: string) => last;\nexport const joined = [join("a", "b")];\nfunction key(first: string, last: string) { return last; }\nexport const keyed = { [key]: 1 };\nlet send = (first: string, last: string) => last;\n({ last: send } = source);',
+    expectedLines: [1, 3, 5, 7],
+  },
+  {
     name: "an object literal method, whose positions its holder's type may set, when own signatures are judged",
     fileName: "src/label.ts",
     options: [{ leading: "own-signatures" }],
