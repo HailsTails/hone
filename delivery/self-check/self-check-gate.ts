@@ -5,7 +5,7 @@ import {
 } from "../../src/composition/check-command.ts";
 import {
   type ToolEntry,
-  commandOf,
+  createCommandHandler,
   type Subcommands,
   createToolCommand,
 } from "../../src/composition/composed-command.ts";
@@ -37,7 +37,7 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   ...createToolSubcommands(ports),
   check: createNamedSettingsCommand({
     ports,
-    run: commandOf({
+    run: createCommandHandler({
       tool: {
         ...VERSION_TWO_CHECK,
         print: versionTwoSelfCheckOutcomeOf,

@@ -45,17 +45,16 @@ import {
   createRepositoryCommand,
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
+import { mapProjectionWritesToOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapRecordCommandToOutcome,
   mapSettingsFileWriteToOutcome,
-  splitRecordsCommandOutcome,
+  mapRecordsSplitToOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
-import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
 import { readVersionOneRepoRoot } from "../infrastructure/printed-report/check-locations.ts";
 import {
@@ -85,7 +84,6 @@ import {
   createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
-import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
   repoRootOf as resolvedRepoRootOf,
@@ -199,7 +197,7 @@ export const SPLIT_RECORDS: ToolCommand<
   Pick<ToolPorts, "path" | "fileText" | "exceptionRepositoryOf">
 > = {
   parse: parseSplitRecordsArguments,
-  run: ({ command, ports, parsed }) => {
+  run: ({ ports, parsed }) => {
     const { path, fileText } = ports;
     const repoRoot = readVersionOneRepoRoot({ path, fileText, repo: parsed.repo });
     if (repoRoot.outcome === "failed") {
@@ -207,22 +205,11 @@ export const SPLIT_RECORDS: ToolCommand<
     }
     return Promise.resolve(
       loadResultOf({
-        result: withShownPaths({
-          path,
-          fileText,
-          repoRoot: repoRoot.value,
-          installRoot: mapEntryToInstallRoot({
-            path,
-            moduleUrl: command.moduleUrl,
-            entry: "command",
-          }),
-          run: ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout(),
-        }),
+        result: ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout(),
       }),
     );
   },
-  print: ({ produced }) =>
-    splitRecordsCommandOutcome({ result: { outcome: "ok", value: produced } }),
+  print: ({ produced }) => mapRecordsSplitToOutcome({ split: produced }),
 };
 
 export const VERSION_TWO_NEEDED: ToolCommand<
@@ -289,7 +276,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       ? createCommandRunFailure({ failure: projected.error })
       : projected;
   },
-  print: ({ produced }) => projectCommandOutcome({ result: { outcome: "ok", value: produced } }),
+  print: ({ produced }) => mapProjectionWritesToOutcome({ writes: produced }),
 };
 
 export const VERSION_TWO_RECORD_DEBT: ToolCommand<
@@ -351,7 +338,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       },
     };
   },
-  print: ({ command, ports, produced }) =>
+  print: ({ command, ports, produced, shown }) =>
     mapRecordCommandToOutcome({
       lines: [
         ...mapResolvedBaseToLines(produced),
@@ -363,6 +350,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       projection: produced.projection,
       projectCommand: produced.projectCommand,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      shown,
     }),
 };
 
@@ -421,7 +409,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     });
     return { outcome: "ok", value: { ...pruned.value, projectCommand, projection } };
   },
-  print: ({ command, ports, produced }) =>
+  print: ({ command, ports, produced, shown }) =>
     mapSettingsFileWriteToOutcome({
       outcome: mapRecordCommandToOutcome({
         lines: [
@@ -435,9 +423,11 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         projection: produced.projection,
         projectCommand: produced.projectCommand,
         upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+        shown,
       }),
       settingsFile: produced.settingsFile,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      shown,
     }),
 };
 
@@ -495,7 +485,7 @@ export const AUTHORISE: ToolCommand<
       },
     };
   },
-  print: ({ command, ports, parsed, produced }) =>
+  print: ({ command, ports, parsed, produced, shown }) =>
     mapRecordCommandToOutcome({
       lines: mapAuthoriseOutcomeToLines({
         address: ownedNameText(parsed.authorising.answers),
@@ -505,5 +495,6 @@ export const AUTHORISE: ToolCommand<
       projection: produced.projection,
       projectCommand: produced.projectCommand,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      shown,
     }),
 };

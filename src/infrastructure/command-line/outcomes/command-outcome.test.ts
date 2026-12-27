@@ -4,11 +4,9 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   loadFailureOutcome,
-  projectCommandOutcome,
+  mapProjectionWritesToOutcome,
   versionCommandOutcome,
 } from "./command-outcome.ts";
-
-const WALKER = "walker" as const;
 
 describe("loadFailureOutcome", () => {
   it("exits 2 and prints the load failure line when an input could not be loaded", () => {
@@ -41,7 +39,7 @@ describe("loadFailureOutcome", () => {
     const outcome = loadFailureOutcome({
       failure: {
         kind: "runner-failed",
-        mechanism: WALKER,
+        mechanism: "walker",
         failures: [
           { kind: "runner-invalid-output", detail: { kind: "call-threw", detail: "run rejected" } },
         ],
@@ -57,9 +55,9 @@ describe("loadFailureOutcome", () => {
   });
 });
 
-describe("projectCommandOutcome", () => {
+describe("mapProjectionWritesToOutcome", () => {
   it("exits 0 and prints nothing when there are no projection writes", () => {
-    const outcome = projectCommandOutcome({ result: { outcome: "ok", value: [] } });
+    const outcome = mapProjectionWritesToOutcome({ writes: [] });
 
     expect(outcome).toEqual({ code: 0, text: "" });
   });
@@ -72,28 +70,17 @@ describe("projectCommandOutcome", () => {
     assert(paths.outcome === "ok");
     const [written, unchanged] = paths.value;
 
-    const outcome = projectCommandOutcome({
-      result: {
-        outcome: "ok",
-        value: [
-          { path: written, effect: "written" },
-          { path: unchanged, effect: "unchanged" },
-        ],
-      },
+    const outcome = mapProjectionWritesToOutcome({
+      writes: [
+        { path: written, effect: "written" },
+        { path: unchanged, effect: "unchanged" },
+      ],
     });
 
     expect(outcome).toEqual({
       code: 0,
       text: "eslint.discipline.config.mjs written\nconfig/eslint.discipline.mjs unchanged\n",
     });
-  });
-
-  it("exits 2 and prints the load failure line on a failure", () => {
-    const outcome = projectCommandOutcome({
-      result: { outcome: "failed", error: { kind: "runner-missing", mechanism: WALKER } },
-    });
-
-    expect(outcome).toEqual({ code: 2, text: "load failure: runner-missing walker\n" });
   });
 });
 

@@ -35,7 +35,10 @@ describe("createNamedSettingsCommand", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       };
@@ -68,7 +71,10 @@ describe("createNamedSettingsCommand", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -97,7 +103,10 @@ describe("createNamedSettingsCommand", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -138,7 +147,10 @@ describe("createNamedSettingsCommand", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -184,7 +196,10 @@ describe("settingsRequiringCommandOf", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -221,7 +236,10 @@ describe("settingsRequiringCommandOf", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -255,7 +273,10 @@ describe("settingsRequiringCommandOf", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -307,6 +328,7 @@ describe("createNotReadyCommand", () => {
     const handler = createNotReadyCommand({
       command: "prune-debt",
       settingsFile: settingsFile.value,
+      ports: { path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }) },
     });
 
     await handler(command);

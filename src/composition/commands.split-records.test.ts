@@ -10,7 +10,7 @@ import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { SPLIT_RECORDS } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 
 describe("SPLIT_RECORDS", () => {
   it("prints each rule file written and the single file removed, and exits 0", async () => {
@@ -38,13 +38,16 @@ describe("SPLIT_RECORDS", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -91,7 +94,7 @@ describe("SPLIT_RECORDS", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -143,13 +146,16 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -181,13 +187,16 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     const exists = vi.fn<FileTextPort["exists"]>();
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,

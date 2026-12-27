@@ -59,12 +59,12 @@ import {
   VERSION_TWO_RECORD_DEBT,
   type VersionTwoRecordPorts,
 } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const versionTwoRecordDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const recordDebtCommand = commandOf({
+    const recordDebtCommand = createCommandHandler({
       tool: VERSION_TWO_RECORD_DEBT,
       ports: { ...command, ...ports },
     });
@@ -73,7 +73,7 @@ const versionTwoRecordDebtCommandOf =
 
 const versionTwoPruneDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const pruneDebtCommand = commandOf({
+    const pruneDebtCommand = createCommandHandler({
       tool: VERSION_TWO_PRUNE_DEBT,
       ports: { ...command, ...ports },
     });
@@ -82,7 +82,10 @@ const versionTwoPruneDebtCommandOf =
 
 const versionTwoAuthoriseCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const authoriseCommand = commandOf({ tool: AUTHORISE, ports: { ...command, ...ports } });
+    const authoriseCommand = createCommandHandler({
+      tool: AUTHORISE,
+      ports: { ...command, ...ports },
+    });
     return authoriseCommand({ ...command, remedyInvocation: "installed-hone" });
   };
 
@@ -1083,6 +1086,40 @@ describe("versionTwoRecordDebtCommandOf", () => {
         [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
       ],
     });
+  });
+
+  it("prints the projection's failure with its path from the repository", async () => {
+    const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
+    const reportParts = createReport();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+      },
+    });
+
+    const ran = await runCommandHandler({
+      paths: { recordsFolder, settingsFile },
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect(ran.writes).toEqual([
+      [
+        {
+          text: expect.stringMatching(
+            /\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n$/u,
+          ),
+        },
+      ],
+    ]);
   });
 
   it("repoints a record held at a path git moved, prints the repoint, and records nothing", async () => {
@@ -2518,7 +2555,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         [
           {
             text: expect.stringMatching(
-              /^load failure: file-unwritable \/repo\/hone\.config\.json\b.*\bEACCES\b/su,
+              /^load failure: file-unwritable hone\.config\.json EACCES\n$/su,
             ),
           },
         ],

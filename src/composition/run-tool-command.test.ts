@@ -640,6 +640,10 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
                 .mockReturnValueOnce(config)
                 .mockReturnValueOnce(disciplines)
                 .mockReturnValue(config),
+              read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+                outcome: "failed",
+                error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+              }),
             },
           }),
           path,
@@ -717,7 +721,11 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
               value: '{ "phrase": "an authorised location" }\n',
             })
             .mockReturnValueOnce({ outcome: "ok", value: "# Debt\n" })
-            .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }\n' }),
+            .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }\n' })
+            .mockReturnValue({
+              outcome: "failed",
+              error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+            }),
         },
       });
       const directory = createRecordKindsDirectory();
