@@ -90,7 +90,7 @@ const HONE_CORE_PLUGIN = {
   },
 };
 
-const portWith = (request: { readonly createEslint: CreateEslint }): EslintPort =>
+const createPort = (request: { readonly createEslint: CreateEslint }): EslintPort =>
   createEslintPort({
     toolchain: {
       eslintVersion: "10.15.0",
@@ -196,7 +196,7 @@ describe("createQueryInstance", () => {
     assert(fileA.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
-    await portWith({ createEslint })
+    await createPort({ createEslint })
       .createQueryInstance({ repoRoot: repoRoot.value })
       .read({ files: [fileA.value], ruleIds: [] });
 
@@ -211,7 +211,7 @@ describe("createQueryInstance", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
-    const queryInstance = portWith({ createEslint }).createQueryInstance({
+    const queryInstance = createPort({ createEslint }).createQueryInstance({
       repoRoot: repoRoot.value,
     });
 
@@ -229,7 +229,7 @@ describe("createQueryInstance", () => {
 
     const calculateConfigForFile = vi.fn<EslintSurface["calculateConfigForFile"]>();
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         calculateConfigForFile,
@@ -256,7 +256,7 @@ describe("createQueryInstance", () => {
 
     const calculateConfigForFile = vi.fn<EslintSurface["calculateConfigForFile"]>();
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         calculateConfigForFile,
@@ -289,7 +289,7 @@ describe("createQueryInstance", () => {
       .mockResolvedValueOnce({ rules: { "cd/no-class": [2], "pd/no-tmp": [0, "strict"] } })
       .mockResolvedValueOnce({ rules: { "cd/no-class": [0] } });
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi
         .fn<CreateEslint>()
         .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
@@ -352,7 +352,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
       .createQueryInstance({ repoRoot: repoRoot.value })
@@ -381,7 +381,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         calculateConfigForFile: vi
@@ -425,7 +425,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         calculateConfigForFile: vi
@@ -465,7 +465,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         calculateConfigForFile: vi
@@ -506,7 +506,7 @@ describe("createQueryInstance", () => {
       .fn<EslintSurface["findConfigFile"]>()
       .mockResolvedValue("/repo/fixtures/broken/eslint.config.mjs");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, findConfigFile }),
     })
       .createQueryInstance({ repoRoot: repoRoot.value })
@@ -530,7 +530,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
       .createQueryInstance({ repoRoot: repoRoot.value })
@@ -553,7 +553,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         isPathIgnored: vi
@@ -594,7 +594,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         findConfigFile: vi
@@ -631,7 +631,7 @@ describe("createQueryInstance", () => {
       findConfigFile,
     };
 
-    const configFiles = await portWith({
+    const configFiles = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(surface),
     })
       .createQueryInstance({ repoRoot: repoRoot.value })
@@ -658,7 +658,7 @@ describe("createQueryInstance", () => {
       .fn<CreateEslint>()
       .mockThrow(new Error("Invalid Options: unknown option"));
 
-    const readings = await portWith({ createEslint })
+    const readings = await createPort({ createEslint })
       .createQueryInstance({ repoRoot: repoRoot.value })
       .read({ files: [fileA.value], ruleIds: ["cd/no-class"] });
 
@@ -689,7 +689,7 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const readings = await portWith({
+    const readings = await createPort({
       createEslint: vi.fn<CreateEslint>().mockThrow("the plugin threw a string"),
     })
       .createQueryInstance({ repoRoot: repoRoot.value })
@@ -721,7 +721,7 @@ describe("createGovernanceInstance", () => {
     assert(fileA.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
-    await portWith({ createEslint })
+    await createPort({ createEslint })
       .createGovernanceInstance({
         repoRoot: repoRoot.value,
         plugins: { cd: classAndFunctionPlugin },
@@ -753,7 +753,7 @@ describe("createGovernanceInstance", () => {
     assert(fileB.outcome === "ok");
     const lintFiles = vi.fn<EslintSurface["lintFiles"]>().mockResolvedValue([lintedA]);
 
-    const linted = await portWith({
+    const linted = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, lintFiles }),
     })
       .createGovernanceInstance({
@@ -773,7 +773,7 @@ describe("createGovernanceInstance", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const lintFiles = vi.fn<EslintSurface["lintFiles"]>().mockResolvedValue([lintedA]);
-    const governance = portWith({
+    const governance = createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, lintFiles }),
     }).createGovernanceInstance({
       repoRoot: repoRoot.value,
@@ -792,7 +792,7 @@ describe("createGovernanceInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const linted = await portWith({
+    const linted = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         lintFiles: vi
@@ -825,7 +825,7 @@ describe("lintSourceCases", () => {
     assert(noClass.outcome === "ok");
     const lintText = vi.fn<EslintSurface["lintText"]>().mockResolvedValue([]);
 
-    await portWith({
+    await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, lintText }),
     }).lintSourceCases({
       cwd: conformanceRoot,
@@ -850,7 +850,7 @@ describe("lintSourceCases", () => {
     assert(casesClass.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
-    await portWith({ createEslint }).lintSourceCases({
+    await createPort({ createEslint }).lintSourceCases({
       cwd: conformanceRoot,
       plugin: classAndFunctionPlugin,
       pluginNamespace: "cd",
@@ -878,7 +878,7 @@ describe("lintSourceCases", () => {
     const casesClass = createRepoPath("cases/class.ts");
     assert(casesClass.outcome === "ok");
 
-    const verdicts = await portWith({
+    const verdicts = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         lintText: vi.fn<EslintSurface["lintText"]>().mockResolvedValue([
@@ -918,7 +918,7 @@ describe("lintSourceCases", () => {
     const casesClass = createRepoPath("cases/class.ts");
     assert(casesClass.outcome === "ok");
 
-    const verdicts = await portWith({
+    const verdicts = await createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         lintText: vi.fn<EslintSurface["lintText"]>().mockResolvedValue([
@@ -968,7 +968,7 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
     const isPathIgnored = vi.fn<EslintSurface["isPathIgnored"]>().mockResolvedValue(true);
     const createEslint = vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, isPathIgnored });
 
-    const ignored = await portWith({ createEslint }).ignoredByConfig({
+    const ignored = await createPort({ createEslint }).ignoredByConfig({
       configFile: "/repo/eslint.config.mjs",
       cwd: repoRoot.value,
       path: "fixtures/bad/hone-folder-probe",
@@ -995,7 +995,7 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const ignoredByConfig = portWith({
+    const ignoredByConfig = createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     }).ignoredByConfig({
       configFile: "/repo/eslint.config.mjs",
@@ -1010,7 +1010,7 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const ignoredByConfig = portWith({
+    const ignoredByConfig = createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         isPathIgnored: vi
@@ -1043,7 +1043,7 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
     const packageFolder = createAbsoluteRoot("/repo/packages/a");
     assert(packageFolder.outcome === "ok");
 
-    const ignored = await portWith({ createEslint }).ignoredByPatterns({
+    const ignored = await createPort({ createEslint }).ignoredByPatterns({
       cwd: packageFolder.value,
       patterns: ["dist/**"],
       paths: ["src/a.ts", "dist/b.ts"],
@@ -1071,7 +1071,7 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const ignoredByPatterns = portWith({
+    const ignoredByPatterns = createPort({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
         isPathIgnored: vi

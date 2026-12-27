@@ -35,7 +35,7 @@ export const lintedFileOf = (lintResult: ESLint.LintResult): LintedFile => ({
   messages: lintResult.messages.map(lintedMessageOf),
 });
 
-const overrideConfigOf = (request: {
+const createOverrideConfig = (request: {
   readonly overrideConfig: NonNullable<EslintSurfaceOptions["overrideConfig"]>;
   readonly parser: TypescriptParser;
 }): ESLint.Options["overrideConfig"] => ({
@@ -60,7 +60,7 @@ const lookupOptionsOf = (request: {
     : {};
 };
 
-export const eslintOptionsOf = (request: {
+export const createEslintOptions = (request: {
   readonly nearestLookup: NearestLookupOptions;
   readonly parser: TypescriptParser;
   readonly options: EslintSurfaceOptions;
@@ -72,7 +72,7 @@ export const eslintOptionsOf = (request: {
     ...(ignorePatterns === undefined ? {} : { ignorePatterns: [...ignorePatterns] }),
     ...(overrideConfig === undefined
       ? {}
-      : { overrideConfig: overrideConfigOf({ overrideConfig, parser: request.parser }) }),
+      : { overrideConfig: createOverrideConfig({ overrideConfig, parser: request.parser }) }),
     ...(matchedFiles === undefined ? {} : { overrideConfig: { files: [...matchedFiles] } }),
   };
 };
@@ -85,7 +85,7 @@ export const createEslintOn =
   }): CreateEslint =>
   (create) => {
     const eslint = new request.eslintClass(
-      eslintOptionsOf({
+      createEslintOptions({
         nearestLookup: request.boundary.nearestLookup,
         parser: request.typescriptParser,
         options: create.options,
