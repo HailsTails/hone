@@ -2,7 +2,7 @@ import type {
   RecordsAtBase,
   RecordsAtRevision,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../../ports/upgrade/found-tree-records-source.ts";

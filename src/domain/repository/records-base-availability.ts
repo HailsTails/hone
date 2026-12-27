@@ -1,5 +1,5 @@
 import type { BaseRevisionAvailability } from "./base-revision-availability.ts";
-import type { FoundTreeFailure } from "./found-tree-failure.ts";
+import type { FoundTreeFailure } from "./upgrade/found-tree-failure.ts";
 
 export type RecordsBaseAvailability =
   | BaseRevisionAvailability

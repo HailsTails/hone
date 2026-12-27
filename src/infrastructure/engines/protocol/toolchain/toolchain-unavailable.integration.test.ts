@@ -166,7 +166,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected en
     assert(ran.outcome === "failed", "the run fails to load");
 
     const text = mapLoadFailureToText({
-      failure: { kind: "runner-failed", mechanism: "eslint", failures: ran.error },
+      failure: { kind: "engine-failed", engine: "eslint", failures: ran.error },
     });
 
     expect(text).toBe(
@@ -284,7 +284,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
 
     const text = mapLoadFailureToText({
-      failure: { kind: "runner-failed", mechanism: "walker", failures: ran.error },
+      failure: { kind: "engine-failed", engine: "walker", failures: ran.error },
     });
 
     expect(text).toBe(

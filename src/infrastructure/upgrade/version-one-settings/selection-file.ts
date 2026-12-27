@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
@@ -142,7 +142,7 @@ const mapRefusedFieldToFault = (field: FieldRefused): VersionOneSettingsFault =>
 
 const mapWireToDuplicateClause = (request: {
   readonly wire: SelectionWire;
-}): LoadFailure | undefined => {
+}): UpgradeLoadFailure | undefined => {
   const [repeated] = findRepeatedClauses({
     clauses: request.wire.clauses.map(([clause]) => clause),
   });
@@ -160,7 +160,7 @@ const mapWireToDuplicateClause = (request: {
 const createMalformed = (request: {
   readonly path: string;
   readonly faults: readonly VersionOneSettingsFault[];
-}): Result<never, LoadFailure> => ({
+}): Result<never, UpgradeLoadFailure> => ({
   outcome: "failed",
   error: {
     kind: "file-malformed",
@@ -172,7 +172,7 @@ const createMalformed = (request: {
 export const createSelectionFile = (request: {
   readonly document: unknown;
   readonly path: string;
-}): Result<ConsumerSelectionFile, LoadFailure> => {
+}): Result<ConsumerSelectionFile, UpgradeLoadFailure> => {
   const { path } = request;
   const reserved = createHoneReservedRuleSetNameFault({
     names: declaredRuleSetNamesSchema.parse(request.document),

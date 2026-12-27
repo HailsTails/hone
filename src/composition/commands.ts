@@ -56,7 +56,6 @@ import { createSettingsText } from "../infrastructure/hone-config-file/settings-
 import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
-import { readVersionOneRepoRoot } from "../infrastructure/printed-report/check-locations.ts";
 import {
   mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
@@ -68,6 +67,7 @@ import {
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { mapRemovedFixtureToLine } from "../infrastructure/printed-report/settings/fixture-lines.ts";
+import { readVersionOneRepoRoot } from "../infrastructure/upgrade/version-one-settings/version-one-repo-root.ts";
 import { projectAfterRecords } from "../operations/project/project-after-records.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
@@ -79,8 +79,8 @@ import {
 } from "../operations/version-two-record-commands.ts";
 import { createRequestedBase } from "./base-request.ts";
 import {
+  createUpgradeLoadFailure,
   loadFailed,
-  loadResultOf,
   createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
@@ -199,12 +199,11 @@ export const SPLIT_RECORDS: ToolCommand<
     const { path, fileText } = ports;
     const repoRoot = readVersionOneRepoRoot({ path, fileText, repo: parsed.repo });
     if (repoRoot.outcome === "failed") {
-      return Promise.resolve(loadFailed({ failure: repoRoot.error }));
+      return Promise.resolve(createUpgradeLoadFailure({ failure: repoRoot.error }));
     }
+    const split = ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout();
     return Promise.resolve(
-      loadResultOf({
-        result: ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout(),
-      }),
+      split.outcome === "failed" ? createUpgradeLoadFailure({ failure: split.error }) : split,
     );
   },
   print: ({ produced }) => mapRecordsSplitToOutcome({ split: produced }),

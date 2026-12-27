@@ -22,7 +22,6 @@ import type {
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { VersionOneReadFailure } from "../../../application/ports/upgrade/version-one-read.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
@@ -30,23 +29,21 @@ import {
   createRunLoadFailure,
   type RunLoadFailure,
 } from "../../../domain/report/run-load-failure.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
-import {
-  mapFailureToShown,
-  mapRunLoadFailureToShown,
-} from "../../command-line/installation/shown-failure.ts";
+import { mapRunLoadFailureToShown } from "../../command-line/installation/shown-failure.ts";
 import type { ShownRequest } from "../../command-line/installation/shown-path.ts";
+import { mapUpgradeLoadFailureToShown } from "../../command-line/upgrade/shown-upgrade-failure.ts";
 import {
   type FailureFieldsTable,
   mapFailureToText,
 } from "../load-failures/failure-fields-table.ts";
 import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
-import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
 import { createUnmeasuredLine } from "../run-state-lines.ts";
 import { mapInvalidRecordToLine } from "./invalid-record-text.ts";
@@ -57,6 +54,7 @@ import {
   UPGRADE_ISSUES_URL,
 } from "./mapping-refusal-text.ts";
 import { mapUnrestoredToRepair } from "./unrestored-repair.ts";
+import { mapUpgradeLoadFailureToLines } from "./upgrade-load-failure-text.ts";
 import { mapCommandsDoneToLines, mapDropToLine } from "./upgrade-success-text.ts";
 
 export type UpgradeFailureCode = 1 | 2 | 3;
@@ -108,13 +106,13 @@ export type RepositoryPlacement = ShownRequest & { readonly repoRoot: AbsolutePa
 type Placing = { readonly placement: RepositoryPlacement };
 
 const mapShownLoadFailureToLines = (
-  request: Placing & { readonly failure: LoadFailure | SymptomUnheld },
+  request: Placing & { readonly failure: UpgradeLoadFailure | SymptomUnheld },
 ): readonly string[] =>
-  mapLoadFailureToLines({
+  mapUpgradeLoadFailureToLines({
     failure:
       request.failure.kind === "symptom-unheld"
         ? request.failure
-        : mapFailureToShown({ ...request.placement, failure: request.failure }),
+        : mapUpgradeLoadFailureToShown({ ...request.placement, failure: request.failure }),
   });
 
 const mapShownRunLoadFailureToLines = (

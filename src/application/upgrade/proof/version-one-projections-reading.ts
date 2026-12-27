@@ -1,4 +1,4 @@
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
@@ -7,7 +7,7 @@ import type { ProofWrites } from "../proof-writes/proof-writes.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 
 export type ProjectionsRefusal =
-  | { readonly kind: "project-failed"; readonly failure: LoadFailure }
+  | { readonly kind: "project-failed"; readonly failure: UpgradeLoadFailure }
   | { readonly kind: "team-config-refused"; readonly refusal: TeamConfigRefusal }
   | { readonly kind: "slice-left-in-place"; readonly files: readonly RepoPath[] };
 
@@ -21,7 +21,7 @@ export type VersionOneProjectionsOf = () => Promise<VersionOneProjectionsReading
 
 export type VersionOneProjectionSources = {
   readonly writes: () => ProofWrites;
-  readonly project: () => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
+  readonly project: () => Promise<Result<readonly ProjectionWrite[], UpgradeLoadFailure>>;
   readonly teamConfigsOf: (request: {
     readonly projections: readonly RepoPath[];
   }) => Result<readonly VersionOneProjection[], TeamConfigRefusal>;

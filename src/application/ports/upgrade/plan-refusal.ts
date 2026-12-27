@@ -1,7 +1,7 @@
-import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
+import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { SpecifierRefusal, TeamDefinitionAddress } from "./version-one-team-layout.ts";
@@ -97,7 +97,11 @@ export type PlanRefusal =
       readonly split: PieceFolderSplitFault;
     }
   | ProjectionFailure
-  | { readonly kind: "imports-unread"; readonly folder: RepoPath; readonly failure: LoadFailure }
+  | {
+      readonly kind: "imports-unread";
+      readonly folder: RepoPath;
+      readonly failure: UpgradeLoadFailure;
+    }
   | ReplacementRefusal
   | { readonly kind: "mapping-refused"; readonly refusals: readonly UpgradeRefusal[] }
   | { readonly kind: "reach-beyond-entries"; readonly records: readonly ReachBeyondEntries[] }

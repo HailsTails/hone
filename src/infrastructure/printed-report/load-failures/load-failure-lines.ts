@@ -1,6 +1,4 @@
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import { onOneLine } from "../printed-text.ts";
-import { mapVersionOneSelectionFailureToFields } from "../upgrade/version-one-selection-fields.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
@@ -11,6 +9,11 @@ import {
   mapEngineFailureToFields,
 } from "./engine-failure-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
+import {
+  type LoadFailureDetails,
+  mapDetailsToLoadFailureLines,
+  mapFieldsToDetail,
+} from "./load-failure-details.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 import { mapProjectionFailureToFields } from "./projection-failure-fields.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
@@ -50,8 +53,6 @@ const CONTEXT_FIELDS: ContextFields = {
   projection: ({ failure }) => mapProjectionFailureToFields({ failure: failure.failure }),
   measurement: ({ failure }) =>
     mapFailureToFields({ table: MEASUREMENT_FAULT_FIELDS, wording: { failure: failure.failure } }),
-  "version-one": ({ failure }) =>
-    mapVersionOneSelectionFailureToFields({ failure: failure.failure }),
 };
 
 const mapRunLoadFailureToFields = <Each extends Context>(request: {
@@ -73,21 +74,15 @@ const mapRunLoadFailureToEachFailure = (failure: RunLoadFailure): EachRunLoadFai
   ];
 };
 
-export const mapDetailToLoadFailureLine = (request: { readonly detail: string }): string =>
-  `load failure: ${request.detail}`;
-
 const mapEachFailureToDetail = (request: {
   readonly failure: EachRunLoadFailure;
   readonly upgradeCommand: string | undefined;
-}): string =>
-  mapRunLoadFailureToFields(request)
-    .map((text) => onOneLine({ text }))
-    .join(" ");
+}): string => mapFieldsToDetail({ fields: mapRunLoadFailureToFields(request) });
 
 export const mapRunLoadFailureToDetails = (request: {
   readonly failure: RunLoadFailure;
   readonly upgradeCommand: string | undefined;
-}): readonly [string, ...string[]] => {
+}): LoadFailureDetails => {
   const [first, ...rest] = mapRunLoadFailureToEachFailure(request.failure);
   const { upgradeCommand } = request;
   return [
@@ -99,10 +94,5 @@ export const mapRunLoadFailureToDetails = (request: {
 export const mapRunLoadFailureToLines = (request: {
   readonly failure: RunLoadFailure;
   readonly upgradeCommand: string | undefined;
-}): readonly [string, ...string[]] => {
-  const [first, ...rest] = mapRunLoadFailureToDetails(request);
-  return [
-    mapDetailToLoadFailureLine({ detail: first }),
-    ...rest.map((detail) => mapDetailToLoadFailureLine({ detail })),
-  ];
-};
+}): LoadFailureDetails =>
+  mapDetailsToLoadFailureLines({ details: mapRunLoadFailureToDetails(request) });

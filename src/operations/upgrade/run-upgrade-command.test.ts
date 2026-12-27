@@ -29,7 +29,6 @@ import type {
   VersionOneTeamLayout,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
-import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
@@ -42,6 +41,7 @@ import {
   type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
+import type { UpgradeLoadFailure } from "../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
@@ -82,7 +82,7 @@ const TEAM_PATHS = {
   versionOneFile: "acme/rules/ACME-1/discipline.json",
 };
 
-const SELECTION_ABSENT: LoadFailure = { kind: "selection-absent", repo: "/repo" };
+const SELECTION_ABSENT: UpgradeLoadFailure = { kind: "selection-absent", repo: "/repo" };
 
 const SETTINGS_READ: ReturnType<RunSettingsOf> = {
   outcome: "ok",

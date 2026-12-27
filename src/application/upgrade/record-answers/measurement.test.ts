@@ -8,10 +8,10 @@ import type {
   VersionOneWhyChain,
 } from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/upgrade/found-tree-failure.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import type { ExceptionEntryParser } from "../../ports/upgrade/exception-entries.ts";

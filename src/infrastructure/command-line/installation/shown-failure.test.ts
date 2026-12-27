@@ -22,30 +22,6 @@ describe("mapFailureToShown", () => {
     },
     {
       failure: {
-        kind: "records-unsplittable",
-        path: "C:\\work\\my repo\\hone-records\\exceptions.json",
-        fault: { kind: "keys-without-place", keys: ["loops"] },
-      },
-      shown: {
-        kind: "records-unsplittable",
-        path: "hone-records/exceptions.json",
-        fault: { kind: "keys-without-place", keys: ["loops"] },
-      },
-    },
-    {
-      failure: {
-        kind: "records-in-both-layouts",
-        path: "C:\\work\\my repo\\hone-records\\exceptions.json",
-        folder: "C:\\work\\my repo\\hone-records\\debt",
-      },
-      shown: {
-        kind: "records-in-both-layouts",
-        path: "hone-records/exceptions.json",
-        folder: "hone-records/debt",
-      },
-    },
-    {
-      failure: {
         kind: "engine-invalid",
         engine: "eslint",
         fault: {
@@ -150,14 +126,14 @@ describe("mapFailureToShown", () => {
     },
   );
 
-  it("shows the paths every failure of a runner failure names", () => {
+  it("shows the paths every failure of an engine failure names", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
     const shownFailure = mapFailureToShown({
       failure: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           {
@@ -174,8 +150,8 @@ describe("mapFailureToShown", () => {
     });
 
     expect(shownFailure).toEqual({
-      kind: "runner-failed",
-      mechanism: "eslint",
+      kind: "engine-failed",
+      engine: "eslint",
       failures: [
         { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
         {
@@ -188,14 +164,14 @@ describe("mapFailureToShown", () => {
     });
   });
 
-  it("leaves a runner failure's repository path as it is", () => {
+  it("leaves an engine failure's repository path as it is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const unreadable = createRepoPath("src/a.ts");
     assert(unreadable.outcome === "ok");
     const failure = {
-      kind: "runner-failed",
-      mechanism: "walker",
+      kind: "engine-failed",
+      engine: "walker",
       failures: [{ kind: "file-unreadable", file: unreadable.value, detail: "EACCES" }],
     } as const;
 
