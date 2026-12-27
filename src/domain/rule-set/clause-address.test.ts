@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import {
   clauseAddressOf,
-  clauseAddressPartsOf,
   clauseAddressText,
   createClauseIndex,
   createGroupedClauseIndex,
@@ -58,25 +57,12 @@ describe("clauseAddressOf", () => {
     ["acme/CD-1#casts", { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "casts" }],
     ["Acme/CD-1#casts", "not-a-clause-address"],
     ["acme/cd-1#casts", "not-a-clause-address"],
+    ["CD-1#Casts", "not-a-clause-address"],
     ["CD-1", "not-a-clause-address"],
   ] as const)("reads %s", (text, expected) => {
     const address = clauseAddressOf({ text });
 
     expect(address).toEqual(expected);
-  });
-});
-
-describe("clauseAddressPartsOf", () => {
-  it.each([
-    ["CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
-    ["hone/CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
-    ["acme/CD-1#casts", { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "casts" }],
-    ["Acme/x#y", { ruleSet: { name: "Acme" }, discipline: "x", clause: "y" }],
-    ["CD-1", "not-a-clause-address"],
-  ] as const)("reads %s", (text, expected) => {
-    const parts = clauseAddressPartsOf({ text });
-
-    expect(parts).toEqual(expected);
   });
 });
 

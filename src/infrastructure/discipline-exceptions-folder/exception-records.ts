@@ -21,8 +21,13 @@ import type {
   InvalidRecord,
   RecordPlace,
 } from "../../domain/records/discipline-exceptions/exception-record.ts";
+import type {
+  ImportedKind,
+  ImportRefusal,
+} from "../../domain/records/discipline-exceptions/import-refusal.ts";
 import type { RecordedWhyChain } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { RecordFault } from "../../domain/records/hone-records/hone-record.ts";
+import type { FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import { basePathOf } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -36,15 +41,11 @@ import {
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
 import type { SelectedClause, Selection } from "../../domain/settings/selection/selection.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
 import { mapTextToJson } from "../content-files/parsed-json.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
-import {
-  mapImportRefusalToDetail,
-  type ImportedKind,
-  type ImportRefusal,
-} from "./import-refusal.ts";
 import { readLegacyWhyChain, readVersionOneWhyChain } from "./version-one-why-chain.ts";
 
 type IndexedRecord = {
@@ -90,13 +91,11 @@ export const isStructuralExceptionEntryEqual: Equal<
   StructuralExceptionEntry
 > = true;
 
-export const exceptionEntriesOfDocument = (request: {
+export const mapDocumentToExceptionEntries = (request: {
   readonly document: unknown;
-}): Result<readonly StructuralExceptionEntry[], { readonly detail: string }> => {
-  const parsed = exceptionsFileSchema.safeParse(request.document);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data.exceptions }
-    : { outcome: "failed", error: { detail: z.prettifyError(parsed.error) } };
+}): Result<readonly StructuralExceptionEntry[], readonly FieldRefused[]> => {
+  const read = readDocumentFields({ schema: exceptionsFileSchema, document: request.document });
+  return read.outcome === "ok" ? { outcome: "ok", value: read.value.exceptions } : read;
 };
 
 const RECORDS_DOCUMENT_KEYS: readonly string[] = Object.keys(exceptionsFileSchema.shape);
@@ -139,9 +138,10 @@ type LegacySource = {
   readonly index: number;
 };
 
-const recordedTextSchema = z
-  .string()
-  .refine((text) => text.trim().length > 0, { error: "must not be blank" });
+const recordedTextSchema = z.stringFormat<TextForm>(
+  "recorded-text",
+  (text) => text.trim().length > 0,
+);
 
 const existingAuthorisationProvenanceSchema = z.strictObject({
   kind: z.literal("existing-authorisation"),
@@ -316,10 +316,10 @@ const readLegacyListing = (request: {
 
 const refuseImport = (request: {
   readonly refusal: ImportRefusal;
-  readonly importedKind: ImportedKind;
+  readonly imported: ImportedKind;
 }): Result<never, EntryProblem> => ({
   outcome: "failed",
-  error: { kind: "import-unverified", detail: mapImportRefusalToDetail(request) },
+  error: { kind: "import-unverified", ...request },
 });
 
 const PATH_CHARACTER_BESIDES_DOT = "[\\p{L}\\p{N}\\p{M}_\\/\\-+~@＿／－＋～＠．]";
@@ -389,7 +389,7 @@ const importAgainstBase = <ImportedRecord>(request: {
   ) {
     return refuseImport({
       refusal: { kind: "edited" },
-      importedKind: request.identity.kind,
+      imported: request.identity.kind,
     });
   }
   const fileAtBase = basePathOf({
@@ -415,7 +415,7 @@ const importAgainstBase = <ImportedRecord>(request: {
           file: fileAtBase,
           listing: `${LEGACY_DIRECTORY_OF[request.provenance.kind]}/${request.discipline.toLowerCase()}.json`,
         },
-        importedKind: request.identity.kind,
+        imported: request.identity.kind,
       });
 };
 
@@ -511,7 +511,7 @@ const mapEntryToClauseSelection = (request: {
   if (!address.success) {
     return {
       outcome: "failed",
-      error: { kind: "clause-unparseable", detail: z.prettifyError(address.error) },
+      error: { kind: "clause-unparseable", clause: request.entry.clause },
     };
   }
   const clause = address.data;
@@ -572,12 +572,12 @@ const readFileRecord = <
   if (file.outcome === "failed") {
     return file;
   }
-  const evidence = request.schema.safeParse(entry);
-  return evidence.success
-    ? createFileRecord({ evidence: evidence.data, entry, ...selected, file: file.value, baseline })
+  const evidence = readDocumentFields({ schema: request.schema, document: entry });
+  return evidence.outcome === "ok"
+    ? createFileRecord({ evidence: evidence.value, entry, ...selected, file: file.value, baseline })
     : {
         outcome: "failed",
-        error: { kind: "evidence-refused", detail: z.prettifyError(evidence.error) },
+        error: { kind: "evidence-refused", fields: evidence.error },
       };
 };
 
@@ -789,7 +789,7 @@ export const mapTextToExceptionEntries = (request: {
   if (document.outcome === "failed") {
     return [];
   }
-  const entries = exceptionEntriesOfDocument({ document: document.value });
+  const entries = mapDocumentToExceptionEntries({ document: document.value });
   return entries.outcome === "ok" ? entries.value : [];
 };
 

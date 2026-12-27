@@ -33,8 +33,6 @@ describe("SPLIT_RECORDS", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      add: vi.fn<ExceptionRepository["add"]>(),
-      remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
     });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
@@ -84,8 +82,6 @@ describe("SPLIT_RECORDS", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      add: vi.fn<ExceptionRepository["add"]>(),
-      remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
     });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -140,8 +136,6 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      add: vi.fn<ExceptionRepository["add"]>(),
-      remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
     });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");

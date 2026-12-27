@@ -1,8 +1,9 @@
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { VersionTwoNamesFault } from "../../../domain/language-layer/version-two-names-fault.ts";
+import type { ExceptionsFileFault } from "../../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
-import { CLAUSE_ADDRESS_FORM, clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-names-fault.ts";
 import type {
   CheckSettingDeclarationRefusal,
@@ -76,7 +77,7 @@ const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "clause-address-malformed": ({ failure }) => [
     JSON.stringify(failure.clause),
-    `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
+    TEXT_FORM_REFUSALS["clause-address"],
   ],
   "check-address-malformed": ({ failure }) => [
     clauseAddressText({ address: failure.clause }),
@@ -132,6 +133,18 @@ const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefu
   ],
 };
 
+const EXCEPTIONS_FILE_FAULT_FIELDS: FailureFieldsTable<ExceptionsFileFault, unknown> = {
+  "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
+  "record-misplaced": ({ failure }) => [
+    `exceptions.${failure.index}`,
+    `is a ${failure.record} on ${failure.clause}, which belongs in`,
+    failure.belongsIn,
+  ],
+  "outside-record-folders": ({ failure }) => [
+    `is not a records file: ${failure.exceptionsFolder} holds only the folders ${failure.recordFolders.join(", ")}, each holding one <discipline>${failure.extension} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`,
+  ],
+};
+
 const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault, unknown> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "case-misnamed": CATALOGUE_FAULT_FIELDS["case-misnamed"],
@@ -169,6 +182,12 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
       return mapFailureToText({
         table: ITEM_FAULT_FIELDS,
         wording: { failure: detail.fault },
+      });
+    case "exceptions-file":
+      return mapTextsToLines({
+        texts: detail.faults.map((failure) =>
+          mapFailureToText({ table: EXCEPTIONS_FILE_FAULT_FIELDS, wording: { failure } }),
+        ),
       });
     case "version-one-names":
       return mapTextsToLines({

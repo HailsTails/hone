@@ -56,6 +56,38 @@ describe("mapMalformedDetailToText", () => {
     );
   });
 
+  it("gives each fault of a version 1 records file a line of its own, in order, with the data it carries", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "exceptions-file",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["exceptions", 3, "reason"],
+            refusal: { kind: "missing" },
+          },
+          {
+            kind: "record-misplaced",
+            index: 5,
+            record: "file-carve-out",
+            clause: "CD-19#boundaries",
+            belongsIn: "held/file-carve-outs/cd-19.json",
+          },
+          {
+            kind: "outside-record-folders",
+            exceptionsFolder: "config/held",
+            recordFolders: ["first-folder", "second-folder"],
+            extension: ".json5",
+          },
+        ],
+      },
+    });
+
+    expect(text).toMatch(
+      /^✖ exceptions\.3\.reason\b[^\n]*\n✖ exceptions\.5\b[^\n]*\bfile-carve-out\b[^\n]* CD-19#boundaries\b[^\n]* held\/file-carve-outs\/cd-19\.json\n✖ [^\n]*\bconfig\/held\b[^\n]*\bfirst-folder, second-folder\b[^\n]*<discipline>\.json5\b[^\n]*$/u,
+    );
+  });
+
   it("gives each fault of a catalogue a line of its own, in order", () => {
     const text = mapMalformedDetailToText({
       detail: {

@@ -1,7 +1,9 @@
+import type { FieldRefused } from "../../report/field-refused.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { RecordFault } from "../hone-records/hone-record.ts";
+import type { ImportedKind, ImportRefusal } from "./import-refusal.ts";
 import type { RecordedWhyChain } from "./version-one-why-chain.ts";
 
 export type ExistingAuthorisationProvenance = {
@@ -90,7 +92,7 @@ export type ChainJudgement = "as-stated" | "as-new-or-edited";
 export type InvalidRecord = {
   readonly place: RecordPlace;
   readonly problem:
-    | { readonly kind: "clause-unparseable"; readonly detail: string }
+    | { readonly kind: "clause-unparseable"; readonly clause: string }
     | { readonly kind: "clause-not-selected"; readonly clause: ClauseAddress }
     | { readonly kind: "clause-not-adopted"; readonly clause: ClauseAddress }
     | { readonly kind: "clause-not-run"; readonly clause: ClauseAddress }
@@ -100,8 +102,12 @@ export type InvalidRecord = {
         readonly judged: ChainJudgement;
         readonly faults: readonly RecordFault[];
       }
-    | { readonly kind: "evidence-refused"; readonly detail: string }
-    | { readonly kind: "import-unverified"; readonly detail: string }
+    | { readonly kind: "evidence-refused"; readonly fields: readonly FieldRefused[] }
+    | {
+        readonly kind: "import-unverified";
+        readonly imported: ImportedKind;
+        readonly refusal: ImportRefusal;
+      }
     | { readonly kind: "non-exemptible-clause"; readonly clause: ClauseAddress }
     | { readonly kind: "duplicate"; readonly of: RecordPlace };
 };

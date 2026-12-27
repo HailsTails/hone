@@ -1,11 +1,8 @@
 import { z } from "zod";
 
 import type { ClauseAddress, ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts";
-import {
-  CLAUSE_ADDRESS_FORM,
-  TOOL_RULE_SET,
-  clauseAddressPartsOf,
-} from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, clauseAddressOf } from "../../domain/rule-set/clause-address.ts";
+import { createReadTextSchema } from "../content-files/text-form-schema.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import {
   clauseIdSchema,
@@ -26,17 +23,10 @@ export const isClauseAddressObjectSchemaEqual: Equal<
   ClauseAddress
 > = true;
 
-export const clauseAddressSchema = z
-  .string()
-  .transform((text, context) => {
-    const parts = clauseAddressPartsOf({ text });
-    if (parts === "not-a-clause-address") {
-      context.addIssue({
-        code: "custom",
-        message: `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
-      });
-      return z.NEVER;
-    }
-    return parts;
-  })
-  .pipe(clauseAddressObjectSchema);
+export const clauseAddressSchema = createReadTextSchema({
+  form: "clause-address",
+  readText: (text): ClauseAddress | undefined => {
+    const address = clauseAddressOf({ text });
+    return address === "not-a-clause-address" ? undefined : address;
+  },
+});

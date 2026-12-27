@@ -87,14 +87,16 @@ describe("splitRecordsCommandOutcome", () => {
         error: {
           kind: "records-unsplittable",
           path: "discipline-exceptions.json",
-          detail: "exceptions[1] names no discipline",
+          fault: { kind: "keys-without-place", keys: ["notes"] },
         },
       },
     });
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: records-unsplittable discipline-exceptions.json exceptions[1] names no discipline\n",
+      text: expect.stringMatching(
+        /^load failure: records-unsplittable discipline-exceptions\.json [^\n]*"notes"[^\n]*\n$/u,
+      ),
     });
   });
 });

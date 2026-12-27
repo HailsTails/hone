@@ -11,6 +11,8 @@ type TextForms = readonly [
   "recorded-reach",
   "package-name",
   "outside-party",
+  "clause-address",
+  "recorded-text",
 ];
 
 export type TextForm = TextForms[number];
@@ -22,6 +24,8 @@ export const TEXT_FORMS: TextForms = [
   "recorded-reach",
   "package-name",
   "outside-party",
+  "clause-address",
+  "recorded-text",
 ];
 
 export type FieldRefusal =
