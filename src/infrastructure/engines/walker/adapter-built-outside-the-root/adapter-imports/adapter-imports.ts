@@ -70,18 +70,22 @@ const mapExpressionToRootName = (request: {
     : undefined;
 };
 
+const mapNodeToCallee = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): SyntaxNode | undefined => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isCallExpression(node) || syntaxApi.isNewExpression(node)) return node.expression;
+  return syntaxApi.isTaggedTemplateExpression(node) ? node.tag : undefined;
+};
+
 const mapNodeToCalleeSites = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
 }): readonly CalleeSite[] => {
   const { syntaxApi, tree, node } = request;
-  const callee =
-    syntaxApi.isCallExpression(node) || syntaxApi.isNewExpression(node)
-      ? node.expression
-      : syntaxApi.isTaggedTemplateExpression(node)
-        ? node.tag
-        : undefined;
+  const callee = mapNodeToCallee({ syntaxApi, node });
   if (callee === undefined) return [];
   const root = mapExpressionToRootName({ syntaxApi, expression: callee });
   return root === undefined ? [] : [{ name: root.text, position: root.getStart(tree) }];

@@ -4,6 +4,7 @@ export {
   mapFileToFolderScope,
   mapFileToScriptEligibility,
   mapTestFileToKind,
+  SCRIPT_FILE,
   testFileEligibility,
   type TestKind,
   typeScriptSourceEligibility,
