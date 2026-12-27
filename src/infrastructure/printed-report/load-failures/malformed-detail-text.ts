@@ -1,11 +1,11 @@
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { VersionTwoNamesFault } from "../../../domain/language-layer/version-two-names-fault.ts";
-import type { ExceptionsFileFault } from "../../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
+import type { ExceptionsFileFault } from "../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-names-fault.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import type { VersionOneNamesFault } from "../../../domain/rule-set/upgrade/version-one-names-fault.ts";
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import { CHECK_EXAMPLES_FAULT_FIELDS } from "./check-examples-fault-fields.ts";

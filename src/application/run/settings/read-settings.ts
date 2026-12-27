@@ -10,11 +10,11 @@ import type {
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import type { RuleSetsFailure } from "../../../domain/rule-set/rule-sets-failure.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";

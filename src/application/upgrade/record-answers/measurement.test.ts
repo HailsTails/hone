@@ -1,21 +1,21 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { ExceptionBaseline } from "../../../domain/records/discipline-exceptions/exception-baseline.ts";
-import type { StructuralExceptionEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionBaseline } from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
+import type { StructuralExceptionEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   LegacyWhyChain,
   VersionOneWhyChain,
-} from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
-import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { ExceptionEntryParser } from "../../ports/upgrade/exception-entries.ts";
+import type { FoundTreeExceptions } from "../../ports/upgrade/exception-repository.ts";
 import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
 import {
   readBaselineAtBase,

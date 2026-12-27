@@ -22,14 +22,14 @@ import type {
   SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
   createClauseIndex,
   createMemberClauseIndex,
   readClauseEntries,
   readClauseEntry,
-} from "../../rule-set/clause-address.ts";
+} from "../../rule-set/upgrade/clause-address.ts";
 import { mapRemedyToForm } from "../../runner/remedy-form.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import type { ClauseChecks } from "./clause-checks.ts";

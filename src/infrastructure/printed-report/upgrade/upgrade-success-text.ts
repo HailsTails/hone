@@ -6,8 +6,8 @@ import type { RecordLine } from "../../../domain/records/upgrade/records-mapping
 import type { UpgradeDrop } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
-import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/version-one-names-location.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/upgrade/version-one-names-location.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandOutcome } from "../../command-line/outcomes/command-outcome.ts";
 import {
@@ -108,12 +108,8 @@ export const mapCommandsDoneToLines = (
   ];
 };
 
-export const mapDropToLine = (request: { readonly drop: UpgradeDrop }): string => {
-  switch (request.drop.kind) {
-    case "file-exception-why-chains":
-      return `dropped fileExceptionWhyChains "${request.drop.value}": version 2 has no setting for it`;
-  }
-};
+export const mapDropToLine = (request: { readonly drop: UpgradeDrop }): string =>
+  `dropped fileExceptionWhyChains "${request.drop.value}": version 2 has no setting for it`;
 
 const NAMES_FILE_END = `/${RULE_SET_NAMES_SEGMENTS.join("/")}`;
 

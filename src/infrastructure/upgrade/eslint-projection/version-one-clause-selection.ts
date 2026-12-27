@@ -3,7 +3,7 @@ import type { Result } from "../../../domain/result.ts";
 import { resolveCheckOptions } from "../../../domain/rule-set/check-options.ts";
 import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
-import type { RunnerClause } from "../../../domain/settings/selection/selection.ts";
+import type { RunnerClause } from "../../../domain/settings/upgrade/selection/selection.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { eslintPieceSettingsSchema } from "../../engines/protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import type { EslintPieceSettings } from "../../engines/protocol/plugin-settings/eslint-piece-settings-types.ts";

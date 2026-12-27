@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 import { createLegacyWhyChain, createWhyChain } from "../../domain/records/create-why-chain.ts";
+import type { RecordFault } from "../../domain/records/hone-records/hone-record.ts";
 import type {
   LegacyWhyChain,
   VersionOneWhyChain,
-} from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import type { RecordFault } from "../../domain/records/hone-records/hone-record.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { Result } from "../../domain/result.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import {

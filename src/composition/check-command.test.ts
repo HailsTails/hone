@@ -9,10 +9,10 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitPrePushPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
+import type { ExceptionRepositoryOf } from "../application/ports/upgrade/exception-repository.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import {

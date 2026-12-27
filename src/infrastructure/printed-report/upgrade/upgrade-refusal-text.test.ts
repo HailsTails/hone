@@ -7,10 +7,10 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { UNLINKED } from "../../command-line/installation/package-link.ts";
 import { createPathPort } from "../../node/path-port.ts";

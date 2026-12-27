@@ -1,11 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import type { RunnerClause } from "../../../domain/settings/selection/selection.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { RunnerClause } from "../../../domain/settings/upgrade/selection/selection.ts";
 import { selectClause } from "./version-one-clause-selection.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";

@@ -1,7 +1,7 @@
 import type {
   ExceptionRepository,
   FoundTreeExceptions,
-} from "../../ports/records/exception-repository.ts";
+} from "../../ports/upgrade/exception-repository.ts";
 
 type EntriesReach = Pick<ExceptionRepository, "read">;
 

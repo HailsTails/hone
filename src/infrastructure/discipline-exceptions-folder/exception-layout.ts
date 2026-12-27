@@ -9,18 +9,18 @@ import type {
   ExceptionRepository,
   ExceptionRepositoryOf,
   RecordsSplit,
-} from "../../application/ports/records/exception-repository.ts";
+} from "../../application/ports/upgrade/exception-repository.ts";
 import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import type {
   ExceptionKind,
   PlacedEntry,
   StructuralExceptionEntry,
-} from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { RecordPlace } from "../../domain/records/discipline-exceptions/exception-record.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { RecordPlace } from "../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   ExceptionsFileFault,
   RecordsSplitFault,
-} from "../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";

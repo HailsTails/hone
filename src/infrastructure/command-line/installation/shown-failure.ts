@@ -5,7 +5,7 @@ import type {
   CatalogueUnread,
 } from "../../../domain/language-layer/catalogue-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import type { VersionOneLoadFailure } from "../../../domain/report/version-one-load-failure.ts";
+import type { VersionOneLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type {
   RuleSetLayoutFailure,
   RuleSetsFailure,

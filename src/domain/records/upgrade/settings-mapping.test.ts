@@ -2,12 +2,15 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Engine, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { createClauseIndex, createMemberClauseIndex } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
+import {
+  createClauseIndex,
+  createMemberClauseIndex,
+} from "../../rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
 import type { SettingsFile } from "../../settings/settings-file.ts";
+import type { ConsumerSelectionFile } from "../../settings/upgrade/selection/selection-file.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
 import { mapSelectionToCheckSettings } from "./settings-mapping.ts";
 

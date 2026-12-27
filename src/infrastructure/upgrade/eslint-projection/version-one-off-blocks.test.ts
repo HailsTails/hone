@@ -1,10 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { mapRecordsToOffBlocks } from "./version-one-off-blocks.ts";
 
 const createAuthorisedLocation = (request: {

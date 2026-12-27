@@ -1,7 +1,7 @@
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   CarveOutAnswer,
   LocationAnswer,

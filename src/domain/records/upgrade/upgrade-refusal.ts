@@ -1,7 +1,7 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import type { SymptomUnheld } from "../../language-layer/rule-content.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 
 export type UpgradeRefusal =
   | { readonly kind: "clause-without-check"; readonly clause: string }

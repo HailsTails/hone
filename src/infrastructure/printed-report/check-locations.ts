@@ -5,7 +5,7 @@ import type {
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { CommandLineFailure } from "../../domain/command-line/command-line-failure.ts";
-import type { VersionOneLoadFailure } from "../../domain/report/version-one-load-failure.ts";
+import type { VersionOneLoadFailure } from "../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { REPORT_OUTPUTS, type ReportOutput } from "../../domain/settings/report-output.ts";

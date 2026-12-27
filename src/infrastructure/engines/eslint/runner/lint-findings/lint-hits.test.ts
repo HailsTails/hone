@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { createNamedMessageReading } from "./lint-hits.ts";
 
 const FILE = "src/a.ts";

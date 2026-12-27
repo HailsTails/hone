@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
-import type { ExceptionsFileFault } from "../../../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
+import type { ExceptionsFileFault } from "../../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { SettingsFault } from "../../../../domain/settings/settings-fault.ts";
 import { malformedDetailSchema } from "./malformed-detail-schema.ts";

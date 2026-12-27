@@ -1,5 +1,4 @@
 import type { BaseFileText } from "../../../application/ports/git-port.ts";
-import type { FoundTreeExceptions } from "../../../application/ports/records/exception-repository.ts";
 import type {
   FoundTreeRecordsSourceOf,
   RecordsFolderRequest,
@@ -8,6 +7,7 @@ import type {
   FoundTreeRecordsSource,
   RecordsSource,
 } from "../../../application/ports/records/records-source.ts";
+import type { FoundTreeExceptions } from "../../../application/ports/upgrade/exception-repository.ts";
 import type {
   FoundTreeFileText,
   FoundTreeTextPort,

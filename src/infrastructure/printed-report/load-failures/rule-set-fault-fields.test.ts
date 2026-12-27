@@ -1,10 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 

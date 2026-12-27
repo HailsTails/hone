@@ -1,5 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 
 export type CheckedFile = {

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createMemberClauseIndex } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
+import { createMemberClauseIndex } from "../../rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
 import { mapBaseSelectionToConfined, mapConfinedToPackages } from "./confined-at-base.ts";
 
 describe("mapBaseSelectionToConfined", () => {

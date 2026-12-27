@@ -1,7 +1,7 @@
 import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import type { FieldRefusal, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
-import { CLAUSE_ADDRESS_FORM } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import { CLAUSE_ADDRESS_FORM } from "../../domain/rule-set/upgrade/clause-address.ts";
 import { JSON_KIND_NAMES } from "../../domain/settings/json-values/json-kind.ts";
 import { LISTED_ADDRESS_FORM } from "../../domain/settings/listed-address.ts";
 import {

@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
-import { createClauseIndex } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
+import { createClauseIndex } from "../../rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
 import { mapAddressToNamedCheck, mapClauseToChecks } from "./clause-checks.ts";
 
 describe("mapClauseToChecks", () => {

@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readInstallChecks } from "./install-checks.ts";
 

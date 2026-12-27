@@ -6,18 +6,18 @@ import type {
   ProjectionStepsOptions,
 } from "../../../application/ports/engine/projection-steps.ts";
 import type { ProjectionRequest } from "../../../application/ports/upgrade/version-one-projection-port.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import type { RunnerClause } from "../../../domain/settings/selection/selection.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { RunnerClause } from "../../../domain/settings/upgrade/selection/selection.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { mapProjectionStepsToVersionOnePort } from "./version-one-eslint-projection.ts";
 

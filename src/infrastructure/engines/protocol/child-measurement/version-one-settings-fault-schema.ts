@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CHECK_SETTINGS_LISTINGS } from "../../../../domain/settings/check-choices.ts";
-import type { VersionOneSettingsFault } from "../../../../domain/settings/selection/version-one-settings-fault.ts";
+import type { VersionOneSettingsFault } from "../../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { clauseSettingRefusalSchema } from "./check-setting-refusal-schema.ts";

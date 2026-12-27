@@ -8,12 +8,6 @@ import type { ProjectedFileTextPort } from "../../application/ports/file-system/
 import { moduleExtensionOf } from "../../application/ports/host/module-extension.ts";
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
-import type {
-  RecordsOnDiskOf,
-  VersionOneRead,
-  VersionOneReadOf,
-} from "../../application/ports/records/version-one-reading.ts";
-import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { ProofEffects, RemovalEffects } from "../../application/ports/upgrade/proof-effect.ts";
@@ -27,10 +21,17 @@ import type {
   ProofWritten,
 } from "../../application/ports/upgrade/proof-runs.ts";
 import type { RecordCommands } from "../../application/ports/upgrade/record-commands.ts";
+import type { RunSettingsOf } from "../../application/ports/upgrade/selection-repository.ts";
 import type { UpgradeCarriedOver } from "../../application/ports/upgrade/upgrade-carried-over.ts";
 import type { UpgradeStop } from "../../application/ports/upgrade/upgrade-stop.ts";
+import type { VersionOneCommandPorts } from "../../application/ports/upgrade/version-one-command-request.ts";
 import type { MeasureVersionOneProjection } from "../../application/ports/upgrade/version-one-measurement.ts";
 import type { VersionOneProjectionPortOf } from "../../application/ports/upgrade/version-one-projection-port.ts";
+import type {
+  RecordsOnDiskOf,
+  VersionOneRead,
+  VersionOneReadOf,
+} from "../../application/ports/upgrade/version-one-read.ts";
 import type {
   ImportsRewrittenOf,
   ImportsRewriterOf,
@@ -38,7 +39,6 @@ import type {
   TeamRuleSetsRequest,
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
-import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,

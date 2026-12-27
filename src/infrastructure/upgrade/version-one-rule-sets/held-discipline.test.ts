@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readHeldDiscipline } from "./held-discipline.ts";
 

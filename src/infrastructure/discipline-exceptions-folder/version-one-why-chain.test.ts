@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type {
   LegacyWhyChain,
   VersionOneWhyChain,
-} from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import { readLegacyWhyChain, readVersionOneWhyChain } from "./version-one-why-chain.ts";
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {

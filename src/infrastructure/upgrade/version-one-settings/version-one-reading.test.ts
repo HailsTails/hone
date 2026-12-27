@@ -1,18 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { ExceptionRepository } from "../../../application/ports/records/exception-repository.ts";
-import type { RecordsOnDisk } from "../../../application/ports/records/version-one-reading.ts";
-import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
-import type { PlacedEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
+import type { ExceptionRepository } from "../../../application/ports/upgrade/exception-repository.ts";
+import type { SelectionRepository } from "../../../application/ports/upgrade/selection-repository.ts";
+import type { RecordsOnDisk } from "../../../application/ports/upgrade/version-one-read.ts";
+import type { PlacedEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { SelectionReading } from "../../../domain/settings/upgrade/selection/selection.ts";
 import { readVersionOne, type VersionOneReadRequest } from "./version-one-reading.ts";
 
 const AUDIT = "walker" as const;

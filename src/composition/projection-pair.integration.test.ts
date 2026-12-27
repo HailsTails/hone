@@ -1,17 +1,17 @@
 import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
-import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionRecord } from "../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { areRepoPaths, type RepoPaths } from "../domain/repository/repo-paths.ts";
-import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
+import type { ClauseAddress } from "../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../domain/rule-set/upgrade/create-clause-address.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
-import type { RunnerClause } from "../domain/settings/selection/selection.ts";
 import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/settings-file.ts";
 import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
+import type { RunnerClause } from "../domain/settings/upgrade/selection/selection.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createProjectionSteps } from "../infrastructure/engines/eslint/runner/config-roots/projection-steps.ts";
 import { createEslintBindings } from "../infrastructure/engines/eslint/runner/pieces/eslint-binding.ts";

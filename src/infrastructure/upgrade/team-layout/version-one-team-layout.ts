@@ -22,7 +22,6 @@ import { createAbsolutePath } from "../../../domain/repository/create-absolute-p
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import { readClauseEntries } from "../../../domain/rule-set/clause-address.ts";
 import type {
   DisciplineId,
   EngineId,
@@ -30,11 +29,12 @@ import type {
 } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
+import { readClauseEntries } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   RuleSetLocation,
-} from "../../../domain/settings/selection/selection-file.ts";
+} from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import { createItemRoot } from "../../content-files/item-folders/item-root.ts";
 import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/read-symptom-catalogue.ts";

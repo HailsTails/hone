@@ -1,4 +1,3 @@
-import type { VersionOneReadFailure } from "../../../application/ports/records/version-one-reading.ts";
 import type {
   ConfigImportRefusal,
   PairingRefusal,
@@ -21,6 +20,7 @@ import type {
   RecordCommandName,
 } from "../../../application/ports/upgrade/record-commands.ts";
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
+import type { VersionOneReadFailure } from "../../../application/ports/upgrade/version-one-read.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
@@ -32,8 +32,8 @@ import {
 } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import {

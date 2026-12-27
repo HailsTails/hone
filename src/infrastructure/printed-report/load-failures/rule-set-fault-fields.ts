@@ -1,5 +1,5 @@
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { mapRefusedFieldsToLines, WHOLE_FILE } from "./refused-fields-text.ts";

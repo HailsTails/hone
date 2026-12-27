@@ -73,12 +73,6 @@
       }
     },
     {
-      "files": ["./src/domain/records/upgrade/records-mapping.ts"],
-      "rules": {
-        "typescript/no-unnecessary-condition": "off"
-      }
-    },
-    {
       "files": ["./src/infrastructure/content-files/document-fields.ts"],
       "rules": {
         "typescript/no-unnecessary-condition": "off"
@@ -110,12 +104,6 @@
     },
     {
       "files": ["./src/infrastructure/git/history-listing.ts"],
-      "rules": {
-        "typescript/no-unnecessary-condition": "off"
-      }
-    },
-    {
-      "files": ["./src/infrastructure/printed-report/upgrade/upgrade-success-text.ts"],
       "rules": {
         "typescript/no-unnecessary-condition": "off"
       }

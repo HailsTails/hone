@@ -3,7 +3,7 @@
   "records": [
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/selection/file-exception-why-chains.ts",
+      "file": "src/domain/settings/upgrade/selection/file-exception-why-chains.ts",
       "findings": 1
     }
   ]

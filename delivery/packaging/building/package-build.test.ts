@@ -3,8 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import { mapTextToCheckNames } from "../../../src/domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../src/domain/repository/absolute-path.ts";
-import { createMemberClauseIndex } from "../../../src/domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
+import { createMemberClauseIndex } from "../../../src/domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../src/domain/rule-set/upgrade/create-clause-address.ts";
 import type {
   NamedClause,
   VersionOneNames,

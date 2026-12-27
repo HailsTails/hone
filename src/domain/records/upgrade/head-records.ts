@@ -2,7 +2,7 @@ import type {
   ExceptionRecord,
   InvalidRecord,
   RecordPlace,
-} from "../discipline-exceptions/exception-record.ts";
+} from "./discipline-exceptions/exception-record.ts";
 import type { CarriedEntry, RecordInput } from "./records-mapping.ts";
 
 type RecordOf<Kind extends ExceptionRecord["kind"]> = Extract<

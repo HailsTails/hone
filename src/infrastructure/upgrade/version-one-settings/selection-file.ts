@@ -4,27 +4,27 @@ import type { StatedSetting } from "../../../application/ports/settings/settings
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   clauseAddressText,
   createMemberClauseIndex,
   findRepeatedClauses,
   readClauseEntry,
-} from "../../../domain/rule-set/clause-address.ts";
-import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { UnpinnedForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
-import type {
-  ClauseChoice,
-  ConsumerSelectionFile,
-} from "../../../domain/settings/selection/selection-file.ts";
-import type { VersionOneSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
 import {
   createHoneReservedRuleSetNameFault,
   createRuleSetNameCollisionFault,
 } from "../../../domain/settings/settings-file.ts";
+import type {
+  ClauseChoice,
+  ConsumerSelectionFile,
+} from "../../../domain/settings/upgrade/selection/selection-file.ts";
+import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import {
   clauseAddressSchema,

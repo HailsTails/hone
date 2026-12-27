@@ -18,9 +18,9 @@ import type {
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
-import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,

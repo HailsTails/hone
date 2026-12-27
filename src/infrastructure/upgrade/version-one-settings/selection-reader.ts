@@ -2,7 +2,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import {
   readVersionOneJson,
   readVersionOneJsonText,

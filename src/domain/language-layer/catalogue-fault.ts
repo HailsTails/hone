@@ -1,4 +1,4 @@
-import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../rule-set/upgrade/clause-address-types.ts";
 import type { RecordKindName } from "./authored-item-types.ts";
 import type { BindingFault } from "./binding-invariants.ts";
 import type { CaseNameFault } from "./case-name.ts";

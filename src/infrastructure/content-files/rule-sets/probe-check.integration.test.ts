@@ -10,7 +10,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-f
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { ClauseBinding } from "../../../domain/settings/selection/selection.ts";
+import type { ClauseBinding } from "../../../domain/settings/upgrade/selection/selection.ts";
 import { createWalkerRunner } from "../../engines/walker/runner/create-walker-runner.ts";
 import {
   defaultTypeScriptPeers,

@@ -2,8 +2,8 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Engine, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { createClauseIndex } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
+import { createClauseIndex } from "../../rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
 import type { CarriedEntry } from "./records-mapping.ts";

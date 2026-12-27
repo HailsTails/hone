@@ -1,4 +1,4 @@
-import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
+import type { ConsumerSelectionFile } from "../../settings/upgrade/selection/selection-file.ts";
 import { type ConfinedPackages, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
 export type BaseSelection =

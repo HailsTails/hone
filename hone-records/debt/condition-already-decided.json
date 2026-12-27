@@ -8,11 +8,6 @@
     },
     {
       "answers": "condition-already-decided#always-one-way",
-      "file": "src/domain/records/upgrade/records-mapping.ts",
-      "findings": 1
-    },
-    {
-      "answers": "condition-already-decided#always-one-way",
       "file": "src/infrastructure/content-files/document-fields.ts",
       "findings": 1
     },
@@ -35,11 +30,6 @@
       "answers": "condition-already-decided#always-one-way",
       "file": "src/infrastructure/git/history-listing.ts",
       "findings": 2
-    },
-    {
-      "answers": "condition-already-decided#always-one-way",
-      "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.ts",
-      "findings": 1
     }
   ]
 }

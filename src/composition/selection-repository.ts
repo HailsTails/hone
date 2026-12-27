@@ -1,7 +1,7 @@
 import type {
   SelectionRepository,
   SelectionRepositoryRequest,
-} from "../application/ports/selection/selection-repository.ts";
+} from "../application/ports/upgrade/selection-repository.ts";
 import { createAbsolutePath } from "../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createCachedRuleSetFiles } from "../infrastructure/content-files/rule-sets/cached-rule-set-files.ts";

@@ -10,12 +10,12 @@ import type {
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { areRepoPaths } from "../../repository/repo-paths.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { clauseAddressText, createClauseIndex } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import type { InheritedDebtProvenance } from "../discipline-exceptions/exception-record.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
+import { clauseAddressText, createClauseIndex } from "../../rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../rule-set/upgrade/create-clause-address.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
+import type { InheritedDebtProvenance } from "./discipline-exceptions/exception-record.ts";
 import {
   type AuthorisedClauseCheck,
   type CarriedEntry,

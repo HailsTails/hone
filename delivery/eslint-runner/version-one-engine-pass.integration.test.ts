@@ -1,7 +1,7 @@
 import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
 import type { GitPort } from "../../src/application/ports/git-port.ts";
-import type { ExceptionRepository } from "../../src/application/ports/records/exception-repository.ts";
+import type { ExceptionRepository } from "../../src/application/ports/upgrade/exception-repository.ts";
 import type { FileCarveOutRecord } from "../../src/application/ports/upgrade/record-answer-oracle.ts";
 import { createAnsweringOracle } from "../../src/application/upgrade/record-answers/answering-oracle.ts";
 import { createUpgradeBefore } from "../../src/application/upgrade/record-answers/upgrade-before.ts";
@@ -22,11 +22,11 @@ import type { ListedEntry } from "../../src/domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
-import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
-import { createMemberClauseIndex } from "../../src/domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
-import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
+import type { ClauseAddress } from "../../src/domain/rule-set/upgrade/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../src/domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../src/domain/rule-set/upgrade/create-clause-address.ts";
+import type { ConsumerSelectionFile } from "../../src/domain/settings/upgrade/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import {

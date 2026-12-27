@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { Finding } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { SelectionReading } from "../../../domain/settings/upgrade/selection/selection.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import { createVersionOneProofReport } from "./version-one-proof-report.ts";
 

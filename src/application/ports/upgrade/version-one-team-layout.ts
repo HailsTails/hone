@@ -4,7 +4,6 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { EngineId, RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import type {
@@ -12,10 +11,11 @@ import type {
   ClauseSettingDeclarations,
   SourceCase,
 } from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type {
   ConsumerSelectionFile,
   RuleSetLocation,
-} from "../../../domain/settings/selection/selection-file.ts";
+} from "../../../domain/settings/upgrade/selection/selection-file.ts";
 
 export type PieceFolderFile = { readonly file: RepoPath; readonly text: string };
 

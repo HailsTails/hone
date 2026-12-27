@@ -5,7 +5,7 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type {
   ExceptionRepository,
   ExceptionRepositoryOf,
-} from "../application/ports/records/exception-repository.ts";
+} from "../application/ports/upgrade/exception-repository.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";

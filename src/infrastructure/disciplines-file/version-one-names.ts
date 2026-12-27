@@ -12,7 +12,8 @@ import {
   type CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
+import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
   clauseAddressOf,
@@ -21,10 +22,9 @@ import {
   readClauseEntries,
   readClauseEntry,
   compareClauseAddresses,
-} from "../../domain/rule-set/clause-address.ts";
-import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
-import type { VersionOneNamesFault } from "../../domain/rule-set/version-one-names-fault.ts";
-import { RULE_SET_NAMES_SEGMENTS } from "../../domain/rule-set/version-one-names-location.ts";
+} from "../../domain/rule-set/upgrade/clause-address.ts";
+import type { VersionOneNamesFault } from "../../domain/rule-set/upgrade/version-one-names-fault.ts";
+import { RULE_SET_NAMES_SEGMENTS } from "../../domain/rule-set/upgrade/version-one-names-location.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import {
   anchorKindSchema,

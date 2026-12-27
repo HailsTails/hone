@@ -2,11 +2,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
-import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../node/path-port.ts";

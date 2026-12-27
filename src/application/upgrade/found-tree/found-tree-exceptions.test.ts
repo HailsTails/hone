@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
-import type { PlacedEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
+import type { PlacedEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
+import type { ExceptionRepository } from "../../ports/upgrade/exception-repository.ts";
 import { createFoundTreeExceptions } from "./found-tree-exceptions.ts";
 
 const ENTRY: PlacedEntry["entry"] = {

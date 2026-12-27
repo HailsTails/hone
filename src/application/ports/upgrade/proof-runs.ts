@@ -5,9 +5,9 @@ import type {
   RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { CheckReport } from "../../../domain/report/check-report.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
+import type { CheckReport } from "../../../domain/report/upgrade/check-report.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ShownPathOf } from "../installation/shown-path-of.ts";

@@ -3,7 +3,7 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { SpecifierRefusal, TeamDefinitionAddress } from "./version-one-team-layout.ts";
 
 export type ConfigImportRefusal =

@@ -1,7 +1,7 @@
 import type { FieldRefused } from "../report/field-refused.ts";
-import type { ClauseAddress } from "./clause-address-types.ts";
 import type { ClauseId, RuleSetName } from "./identifier-types.ts";
 import type { SourceCaseFault } from "./source-case-fault.ts";
+import type { ClauseAddress } from "./upgrade/clause-address-types.ts";
 
 export type RuleSetFault =
   | { readonly kind: "clause-cases-refused"; readonly faults: readonly SourceCaseFault[] }

@@ -12,7 +12,7 @@ import type {
   SplitRecordsArguments,
 } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
-import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
+import type { RecordsSplit } from "../application/ports/upgrade/exception-repository.ts";
 import { mapAuthoriseOutcomeToRecordsChange } from "../application/records/authorise-records-change.ts";
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";

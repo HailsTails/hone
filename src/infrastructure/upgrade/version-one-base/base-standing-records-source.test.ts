@@ -2,11 +2,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../../application/ports/git-port.ts";
+import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
 import type {
   CreateExceptionBaseReader,
   ExceptionBaseReader,
-} from "../../../application/ports/records/exception-repository.ts";
-import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
+} from "../../../application/ports/upgrade/exception-repository.ts";
 import {
   createRuleContent,
   type RuleSetContent,
@@ -27,15 +27,15 @@ import { createCommit } from "../../../domain/repository/commit.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { TeamRuleSet } from "../../../domain/rule-set/rule-set-identity-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import {
   createCarriedBase,
   createCarriedStanding,

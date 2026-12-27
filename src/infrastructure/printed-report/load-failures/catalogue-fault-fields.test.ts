@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CatalogueFault } from "../../../domain/language-layer/catalogue-fault.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 
