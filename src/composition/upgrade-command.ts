@@ -14,17 +14,15 @@ import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
-import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/upgrade/version-one-file-names.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file-path.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
-import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   mapVersionTwoUpgradeToOutcome,
@@ -39,6 +37,7 @@ import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/v
 import { readShippedCatalogue } from "../infrastructure/upgrade/version-one-clauses/shipped-catalogue.ts";
 import { readUpgradeRuleSetCatalogues } from "../infrastructure/upgrade/version-one-clauses/upgrade-rule-set-catalogues.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
+import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-files.ts";
 import { readVersionOne } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
@@ -264,8 +263,8 @@ export const createUpgradeInput = (
 };
 
 export const UPGRADE_FILES: UpgradeFiles = {
-  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
-  versionOneProjectionFile: repoPathSchema.parse(VERSION_ONE_PROJECTION_FILE_NAME),
+  settingsFile: SETTINGS_FILE,
+  versionOneProjectionFile: VERSION_ONE_FILES.versionOneProjectionFile,
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
