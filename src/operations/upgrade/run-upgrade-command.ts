@@ -70,7 +70,7 @@ import {
   type TeamLayoutPlan,
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
-import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
+import { runTeamLayoutProof } from "../../application/upgrade/team-layout/team-layout-proof.ts";
 import type { VersionOneContent } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { UpgradeLoadFailure } from "../../domain/report/upgrade/version-one-load-failure.ts";
@@ -474,13 +474,13 @@ export const runUpgrade = async (
     return plan;
   }
   const { selection } = prepared.value.read.reading;
-  const carried = await provenWithTeamLayout({
+  const carried = await runTeamLayoutProof({
     queries: proofQueriesOf(request),
     effects: createUpgradeEffects(request),
     repoRoot: request.located.repoRoot,
     plan: plan.value,
-    readTeamsAfterWriting: () => tool.readVersionOneContent({ selection }),
-    proofOf: (versionOne) =>
+    readVersionOneAfterWriting: () => tool.readVersionOneContent({ selection }),
+    runProof: (versionOne) =>
       request.proofOf(
         createProofRequest({
           ...request,

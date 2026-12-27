@@ -11,7 +11,7 @@ import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
 import type { ProofCarriedOver } from "../../ports/upgrade/proof-outcome.ts";
-import { provenWithTeamLayout, type TeamLayoutProofRequest } from "./team-layout-proof.ts";
+import { runTeamLayoutProof, type TeamLayoutProofRequest } from "./team-layout-proof.ts";
 
 const REPO = "/repo";
 
@@ -91,7 +91,7 @@ const createQueries = (request: {
   },
 });
 
-describe("provenWithTeamLayout", () => {
+describe("runTeamLayoutProof", () => {
   it("writes the team layout, reads the teams after writing it, proves over them, and names the layout first among the files written", async () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
@@ -112,17 +112,17 @@ describe("provenWithTeamLayout", () => {
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(createLayoutCreated(written.value));
     const undo = vi.fn<ProofEffects["undo"]>();
-    const proofOf = vi
-      .fn<TeamLayoutProofRequest["proofOf"]>()
+    const runProof = vi
+      .fn<TeamLayoutProofRequest["runProof"]>()
       .mockResolvedValue({ outcome: "ok", value: carried });
 
-    const proven = await provenWithTeamLayout({
+    const proven = await runTeamLayoutProof({
       queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: { apply, undo },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
-      proofOf,
+      readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
+      runProof,
     });
 
     expect(proven).toEqual({
@@ -151,20 +151,20 @@ describe("provenWithTeamLayout", () => {
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(createLayoutCreated(written.value));
     const undo = vi.fn<ProofEffects["undo"]>();
-    const proofOf = vi
-      .fn<TeamLayoutProofRequest["proofOf"]>()
+    const runProof = vi
+      .fn<TeamLayoutProofRequest["runProof"]>()
       .mockResolvedValue({ outcome: "ok", value: carried });
 
-    await provenWithTeamLayout({
+    await runTeamLayoutProof({
       queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: { apply, undo },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
-      proofOf,
+      readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
+      runProof,
     });
 
-    const [proofCall] = proofOf.mock.calls;
+    const [proofCall] = runProof.mock.calls;
     assert.isDefined(proofCall);
     const [proved] = proofCall;
 
@@ -195,10 +195,10 @@ describe("provenWithTeamLayout", () => {
         detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ]);
-    const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
+    const runProof = vi.fn<TeamLayoutProofRequest["runProof"]>();
     const loadFailure = { kind: "rule-set-not-upgraded", path: "/repo/acme" } as const;
 
-    const proven = await provenWithTeamLayout({
+    const proven = await runTeamLayoutProof({
       queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: {
         apply: vi
@@ -208,8 +208,8 @@ describe("provenWithTeamLayout", () => {
       },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
-      proofOf,
+      readVersionOneAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
+      runProof,
     });
 
     expect(proven).toEqual({
@@ -230,7 +230,7 @@ describe("provenWithTeamLayout", () => {
         },
       },
     });
-    expect([undo.mock.calls, proofOf.mock.calls]).toEqual([
+    expect([undo.mock.calls, runProof.mock.calls]).toEqual([
       [[{ writes: [{ kind: "file-created", path: written.value }] }]],
       [],
     ]);
@@ -253,7 +253,7 @@ describe("provenWithTeamLayout", () => {
     const config = createRepoPath(CONFIG_FILE);
     assert(config.outcome === "ok");
 
-    const proven = await provenWithTeamLayout({
+    const proven = await runTeamLayoutProof({
       queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: {
         apply: vi
@@ -263,8 +263,8 @@ describe("provenWithTeamLayout", () => {
       },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
-      proofOf: vi.fn<TeamLayoutProofRequest["proofOf"]>().mockResolvedValue({
+      readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
+      runProof: vi.fn<TeamLayoutProofRequest["runProof"]>().mockResolvedValue({
         outcome: "failed",
         error: {
           kind: "unplaceable-path",
@@ -304,9 +304,9 @@ describe("provenWithTeamLayout", () => {
     const folder = createRepoPath(LAYOUT_FOLDER);
     assert(folder.outcome === "ok");
     const apply = vi.fn<ProofEffects["apply"]>();
-    const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
+    const runProof = vi.fn<TeamLayoutProofRequest["runProof"]>();
 
-    const proven = await provenWithTeamLayout({
+    const proven = await runTeamLayoutProof({
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>(),
@@ -322,8 +322,8 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
-      proofOf,
+      readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
+      runProof,
     });
 
     expect(proven).toEqual({
@@ -338,6 +338,6 @@ describe("provenWithTeamLayout", () => {
         },
       },
     });
-    expect([apply.mock.calls, proofOf.mock.calls]).toEqual([[], []]);
+    expect([apply.mock.calls, runProof.mock.calls]).toEqual([[], []]);
   });
 });

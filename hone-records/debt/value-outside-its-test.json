@@ -25,11 +25,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/tool-command.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/tool-catalogue.test.ts",
-      "findings": 1
     }
   ]
 }

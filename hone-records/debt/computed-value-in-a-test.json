@@ -15,11 +15,6 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/application/run/tool-catalogue.test.ts",
-      "findings": 1
     }
   ]
 }

@@ -61,6 +61,14 @@ const CATALOGUE: SymptomCatalogue = {
       findingSpecifics: [],
       engines: [],
     },
+    {
+      symptom: { ruleSet: "hone", name: "direct-console" },
+      name: "console-errors",
+      page: "direct-console/console-errors.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [],
+    },
   ],
 };
 
@@ -108,7 +116,7 @@ describe("readToolUpgradeContent", () => {
           todaysFormat: "none-yet",
         },
       ],
-      ["direct-console#console-calls"],
+      ["direct-console#console-calls", "direct-console#console-errors"],
     ]);
   });
 
@@ -234,23 +242,90 @@ describe("readToolUpgradeContent", () => {
     });
   });
 
-  it("gives the version 1 clauses of each team catalogue it reads", () => {
+  it("gives the version 1 clauses of Hone's own catalogue beside a team catalogue's", () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const draft = createClauseAddress("acme/ACME-1#draft-calls");
-    assert(draft.outcome === "ok");
-    const teamClause: VersionOneClause = {
-      clause: draft.value,
+    const honeAddress = createClauseAddress("hone/CD-2#cast-expressions");
+    assert(honeAddress.outcome === "ok");
+    const acmeAddress = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(acmeAddress.outcome === "ok");
+    const honeClause: VersionOneClause = {
+      clause: honeAddress.value,
       sight: { kind: "sees-no-symptom" },
       checks: [],
     };
-    const team: UpgradeCatalogue = {
-      ruleSet: { name: acme.value },
-      catalogue: { ...CATALOGUE, cases: [], checks: [] },
-      versionOneClauses: createMemberClauseIndex({ members: [teamClause] }),
+    const acmeClause: VersionOneClause = { ...honeClause, clause: acmeAddress.value };
+    const content = readToolUpgradeContent({
+      fileText: FILE_TEXT,
+      path: { join: vi.fn() },
+      installRoot: install.value,
+      boundCatalogueOf: vi.fn<BoundCatalogueOf>(),
+      readToolCatalogue: () => ({
+        outcome: "ok",
+        value: {
+          catalogue: { ...CATALOGUE, checks: [] },
+          versionOneClauses: createMemberClauseIndex({ members: [honeClause] }),
+        },
+      }),
+      readTeamCatalogues: () => ({
+        outcome: "ok",
+        value: [
+          {
+            ruleSet: { name: acme.value },
+            catalogue: { ...CATALOGUE, cases: [], checks: [] },
+            versionOneClauses: createMemberClauseIndex({ members: [acmeClause] }),
+          },
+        ],
+      }),
+    });
+    assert(content.outcome === "ok");
+    const clauses = createMemberClauseIndex({ members: [honeClause, acmeClause] });
+    const clauseChecks = createClauseIndex({
+      entries: [
+        [honeAddress.value, []],
+        [acmeAddress.value, []],
+      ],
+    });
+
+    const versionOne = content.value.readVersionOneContent({ selection: SELECTION });
+
+    expect(versionOne).toEqual({
+      outcome: "ok",
+      value: {
+        clauses,
+        clauseChecks,
+        held: { outcome: "ok", value: { checks: [], clauseChecks } },
+      },
+    });
+  });
+
+  it("gives the version 1 clauses of every team catalogue it reads", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const acmeAddress = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(acmeAddress.outcome === "ok");
+    const betaAddress = createClauseAddress("beta/BETA-1#loose-calls");
+    assert(betaAddress.outcome === "ok");
+    const acmeClause: VersionOneClause = {
+      clause: acmeAddress.value,
+      sight: { kind: "sees-no-symptom" },
+      checks: [],
     };
+    const betaClause: VersionOneClause = { ...acmeClause, clause: betaAddress.value };
+    const teams: readonly UpgradeCatalogue[] = [
+      {
+        ruleSet: acmeAddress.value.ruleSet,
+        catalogue: { ...CATALOGUE, cases: [], checks: [] },
+        versionOneClauses: createMemberClauseIndex({ members: [acmeClause] }),
+      },
+      {
+        ruleSet: betaAddress.value.ruleSet,
+        catalogue: { ...CATALOGUE, cases: [], checks: [] },
+        versionOneClauses: createMemberClauseIndex({ members: [betaClause] }),
+      },
+    ];
     const content = readToolUpgradeContent({
       fileText: FILE_TEXT,
       path: { join: vi.fn() },
@@ -263,11 +338,16 @@ describe("readToolUpgradeContent", () => {
           versionOneClauses: createMemberClauseIndex({ members: [] }),
         },
       }),
-      readTeamCatalogues: () => ({ outcome: "ok", value: [team] }),
+      readTeamCatalogues: () => ({ outcome: "ok", value: teams }),
     });
     assert(content.outcome === "ok");
-    const clauses = createMemberClauseIndex({ members: [teamClause] });
-    const clauseChecks = createClauseIndex({ entries: [[draft.value, []]] });
+    const clauses = createMemberClauseIndex({ members: [acmeClause, betaClause] });
+    const clauseChecks = createClauseIndex({
+      entries: [
+        [acmeAddress.value, []],
+        [betaAddress.value, []],
+      ],
+    });
 
     const versionOne = content.value.readVersionOneContent({ selection: SELECTION });
 
