@@ -52,7 +52,12 @@ import {
   type VersionTwoUpgrade,
 } from "../operations/upgrade/run-version-two-upgrade.ts";
 import { createCheckCommands, createReportPages } from "./check-command.ts";
-import { loadFailed, createCommandRunFailure, type ToolCommand } from "./composed-command.ts";
+import {
+  createCommandRunFailure,
+  createUpgradeLoadFailure,
+  loadFailed,
+  type ToolCommand,
+} from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   createRepositoryLocated,

@@ -13,7 +13,7 @@ import type { Result } from "../../../domain/result.ts";
 import {
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-} from "../../../domain/settings/settings-file.ts";
+} from "../../../domain/settings/upgrade/version-one-file-names.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 
 const RECORDS_FILE_EXTENSION = ".json";
