@@ -9,7 +9,10 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
+import type { RecordsFormat } from "../../application/ports/records/records-format.ts";
+import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
 import type { HeldRecords } from "../../application/ports/records/records-source.ts";
+import type { VersionTwoSettingsFile } from "../../application/ports/settings/settings-file-format.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { TeamNameMissing } from "../../application/ports/upgrade/plan-refusal.ts";
@@ -479,6 +482,22 @@ const EMPTY_PROOF: ProofCarriedOver = {
 };
 
 const PROOF_CARRIED = { outcome: "ok", value: EMPTY_PROOF } as const;
+
+const PLANNED_SETTINGS: VersionTwoSettingsFile = {
+  exclude: [],
+  ruleSets: [],
+  checks: [],
+  checkSettings: [],
+  forfeiture: "this-run",
+  forfeitureOverrides: [],
+  reportOutput: "full",
+  checkEditions: "pinned",
+  eslintConfigLookup: { lookup: "detected" },
+  eslintConfigRoots: [],
+  eslintProjectionKind: "mjs",
+  target: undefined,
+  conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+};
 
 describe("runUpgrade", () => {
   it("stops on the run settings' load failure and lists no tracked files", async () => {
@@ -1585,21 +1604,7 @@ describe("runUpgrade", () => {
     const [proof] = proofCall;
 
     const projected = await proof.projectionFilesOf({
-      settings: {
-        exclude: [],
-        ruleSets: [],
-        checks: [],
-        checkSettings: [],
-        forfeiture: "this-run",
-        forfeitureOverrides: [],
-        reportOutput: "full",
-        checkEditions: "pinned",
-        eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [gone.value],
-        eslintProjectionKind: "mjs",
-        target: undefined,
-        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
-      },
+      settings: { ...PLANNED_SETTINGS, eslintConfigRoots: [gone.value] },
       documents: [],
     });
 
@@ -1617,6 +1622,58 @@ describe("runUpgrade", () => {
         },
       },
     });
+  });
+
+  it("hands the planned projection's records reader each planned document as the records format it was given writes it", async () => {
+    const located = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(located));
+    const paths = {
+      ...UPGRADE_PATHS,
+      debtFile: "hone-records/debt/loop-keyword.json",
+      locationFile: "hone-records/authorised-locations/loop-keyword.json",
+      source: "src/a.ts",
+    };
+    assert(areRepoPaths(paths));
+    const debt = {
+      file: paths.debtFile,
+      version: 2,
+      records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: paths.source }],
+    } as const;
+    const location = { ...debt, file: paths.locationFile };
+    const mapUpgradedToWritten = vi
+      .fn<RecordsFormat["mapUpgradedToWritten"]>()
+      .mockReturnValueOnce({ file: paths.debtFile, document: "the debt document" })
+      .mockReturnValueOnce({ file: paths.locationFile, document: "the location document" });
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "failed", error: [] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({ located, paths, proofOf });
+    await runUpgrade({
+      ...input,
+      ports: {
+        ...input.ports,
+        recordsFormat: { mapUpgradedToWritten, mapDocumentToText: vi.fn() },
+        recordsReader: { recordsReadingOf },
+      },
+    });
+    const [proofCall] = proofOf.mock.calls;
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
+
+    await proof.projectionFilesOf({ settings: PLANNED_SETTINGS, documents: [debt, location] });
+
+    const [readCall] = recordsReadingOf.mock.calls;
+    assert.isDefined(readCall);
+    const [read] = readCall;
+
+    expect(read.documents).toEqual([
+      { file: "hone-records/debt/loop-keyword.json", document: "the debt document" },
+      {
+        file: "hone-records/authorised-locations/loop-keyword.json",
+        document: "the location document",
+      },
+    ]);
   });
 
   it("writes the settings edit prune-debt makes to the settings file it was given, apart from the version 1 projection file", async () => {

@@ -109,7 +109,7 @@ const mapInputsToVersionTwo = (request: {
     : { outcome: "failed", error: { kind: "mapping-refused", refusals } };
 };
 
-const recordFilesOf = (request: {
+const mapDocumentsToRecordFiles = (request: {
   readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
   readonly recordsFormat: RecordsFormat;
 }): readonly PlannedRepoFile[] =>
@@ -168,7 +168,7 @@ export const createUpgradePlan = async (
             layoutText: request.reading.layoutText,
           }),
         },
-        ...recordFilesOf({ documents, recordsFormat: request.recordsFormat }),
+        ...mapDocumentsToRecordFiles({ documents, recordsFormat: request.recordsFormat }),
       ],
       projected: projected.value.projections,
       projectionEntries: projected.value.entries,
