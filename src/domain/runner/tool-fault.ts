@@ -80,7 +80,6 @@ type PackageScriptFault =
     };
 
 type ProjectionFileFault =
-  | { readonly kind: "projection-unread"; readonly file: RepoPath }
   | { readonly kind: "projection-unwritten"; readonly file: RepoPath; readonly detail: string }
   | { readonly kind: "projection-unremoved"; readonly file: RepoPath; readonly detail: string };
 

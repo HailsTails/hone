@@ -124,13 +124,13 @@ import {
   type EslintProjectionFiles,
   mapKindToChecksProjectionOutputs,
 } from "../projection/projection-kinds.ts";
-import { type ProjectionStates, readProjectionState } from "../projection/projection-states.ts";
 import {
   type GeneratedProjectionState as GeneratedState,
   createNamespacePluginImport,
   createReusedRulesImport,
   type PluginImport,
   pluginImportOf,
+  type ProjectionFiles,
   projectionState,
 } from "../projection/projection.ts";
 import type { GovernedPlugin, QueryInstance } from "../toolchain/eslint-instance.ts";
@@ -675,10 +675,10 @@ const createExpectedFiles = (request: SliceRequest): Result<ExpectedFiles, Runne
 };
 
 const readSliceState = (request: {
-  readonly states: ProjectionStates;
+  readonly projectionFiles: ProjectionFiles;
   readonly expected: ProjectedFile;
 }): Result<GeneratedState, RunnerFailure> => {
-  const current = readProjectionState({ states: request.states, file: request.expected.file });
+  const current = request.projectionFiles.readAt({ file: request.expected.file });
   return current.outcome === "failed"
     ? current
     : {
@@ -687,8 +687,8 @@ const readSliceState = (request: {
       };
 };
 
-const packageProblemOf = (request: {
-  readonly states: ProjectionStates;
+const readSliceProblems = (request: {
+  readonly projectionFiles: ProjectionFiles;
   readonly expected: ProjectedFile;
 }): Result<readonly ChecksSliceProblem[], RunnerFailure> => {
   const state = readSliceState(request);
@@ -711,20 +711,14 @@ const readCurrentProjectionStatus = (
     return expected;
   }
   const { root, checks, packages, declarations } = expected.value;
-  const repository = request.ports.repositoryAt({ repoRoot: request.run.repoRoot });
-  const states = repository.projectionFiles.currentOf({
-    files: [root, checks, ...packages, ...declarations].map(({ file }) => file),
-  });
-  if (states.outcome === "failed") {
-    return states;
-  }
-  const rootState = readSliceState({ states: states.value, expected: root });
+  const { projectionFiles } = request.ports.repositoryAt({ repoRoot: request.run.repoRoot });
+  const rootState = readSliceState({ projectionFiles, expected: root });
   if (rootState.outcome === "failed") {
     return rootState;
   }
   const problems = gatheredOutcomes({
-    outcomes: [checks, ...packages, ...declarations].map((file) =>
-      packageProblemOf({ states: states.value, expected: file }),
+    outcomes: [checks, ...packages, ...declarations].map((expected) =>
+      readSliceProblems({ projectionFiles, expected }),
     ),
   });
   if (problems.outcome === "failed") return problems;

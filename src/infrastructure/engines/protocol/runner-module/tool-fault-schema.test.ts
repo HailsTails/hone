@@ -65,7 +65,6 @@ describe("toolFaultSchema", () => {
       location: "../b.json",
       script: "lint",
     },
-    { kind: "projection-unread", file: "src/a.ts" },
     { kind: "projection-unwritten", detail: "EROFS", file: "src/a.ts" },
     { kind: "projection-unremoved", detail: "EPERM", file: "src/a.ts" },
     { kind: "inline-config-unreadable", file: "src/a.ts" },
@@ -89,7 +88,7 @@ describe("toolFaultSchema", () => {
   });
 
   it("refuses a file outside the repository", () => {
-    const fault = { kind: "projection-unread", file: "../a.ts" };
+    const fault = { kind: "projection-unwritten", detail: "EROFS", file: "../a.ts" };
 
     const parsed = toolFaultSchema.safeParse(fault);
 

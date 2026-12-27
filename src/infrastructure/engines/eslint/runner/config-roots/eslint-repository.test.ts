@@ -23,8 +23,6 @@ const PACKAGE_A = "packages/a";
 
 const SLICE = "packages/a/disciplines.eslint.mjs";
 
-const ROOT_PROJECTION = "disciplines.eslint.mjs";
-
 const SOURCE = "src/a.ts";
 
 const ESLINT_9_PACKAGE = '{ "version": "9.39.5" }';
@@ -257,13 +255,11 @@ describe("createEslintRepository, a folder's own ESLint config", () => {
 });
 
 describe("createEslintRepository, projection files", () => {
-  it("reads each asked projection under the repository root and gives its state keyed by its path", () => {
+  it("reads the asked projection under the repository root and gives its state", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
-    const rootProjection = createRepoPath(ROOT_PROJECTION);
-    assert(rootProjection.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: "export default [];\n" });
     const repository = createEslintRepository({
       settingsFile: SETTINGS_FILE,
@@ -273,19 +269,13 @@ describe("createEslintRepository, projection files", () => {
       repoRoot: repoRoot.value,
     });
 
-    const current = repository.projectionFiles.currentOf({
-      files: [rootProjection.value, slice.value],
-    });
+    const current = repository.projectionFiles.readAt({ file: slice.value });
 
     expect(current).toEqual({
       outcome: "ok",
-      value: new Map([
-        [ROOT_PROJECTION, { presence: "present", text: "export default [];\n" }],
-        [SLICE, { presence: "present", text: "export default [];\n" }],
-      ]),
+      value: { presence: "present", text: "export default [];\n" },
     });
-    expect(fileText.read).toHaveBeenNthCalledWith(1, { path: "/repo/disciplines.eslint.mjs" });
-    expect(fileText.read).toHaveBeenNthCalledWith(2, {
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({
       path: "/repo/packages/a/disciplines.eslint.mjs",
     });
   });
@@ -307,15 +297,12 @@ describe("createEslintRepository, projection files", () => {
       repoRoot: repoRoot.value,
     });
 
-    const current = repository.projectionFiles.currentOf({ files: [slice.value] });
+    const current = repository.projectionFiles.readAt({ file: slice.value });
 
-    expect(current).toEqual({
-      outcome: "ok",
-      value: new Map([[SLICE, { presence: "absent" }]]),
-    });
+    expect(current).toEqual({ outcome: "ok", value: { presence: "absent" } });
   });
 
-  it("fails as file-unreadable, naming the projection, when one asked projection cannot be read", () => {
+  it("fails as file-unreadable, naming the projection, when the asked projection cannot be read", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
@@ -328,7 +315,7 @@ describe("createEslintRepository, projection files", () => {
       repoRoot: repoRoot.value,
     });
 
-    const current = repository.projectionFiles.currentOf({ files: [slice.value] });
+    const current = repository.projectionFiles.readAt({ file: slice.value });
 
     expect(current).toEqual({
       outcome: "failed",
@@ -433,7 +420,7 @@ describe("createEslintRepository, projection files", () => {
     assert(repoRoot.outcome === "ok");
     const eslintSuppressions = createRepoPath("src/eslint-suppressions.json");
     assert(eslintSuppressions.outcome === "ok");
-    const rootProjection = createRepoPath(ROOT_PROJECTION);
+    const rootProjection = createRepoPath("disciplines.eslint.mjs");
     assert(rootProjection.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: "{}" });
     const repository = createEslintRepository({
@@ -444,7 +431,7 @@ describe("createEslintRepository, projection files", () => {
       repoRoot: repoRoot.value,
     });
 
-    repository.projectionFiles.currentOf({ files: [rootProjection.value] });
+    repository.projectionFiles.readAt({ file: rootProjection.value });
 
     repository.suppressionsAt({ location: eslintSuppressions.value });
 

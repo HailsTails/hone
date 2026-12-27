@@ -11,7 +11,6 @@ import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { mapRulesToNamespaceSources, type NamespaceSources } from "../pieces/namespace-sources.ts";
 import type { CoreInstall } from "../projection/core-install.ts";
-import { type ProjectionStates, readProjectionState } from "../projection/projection-states.ts";
 import { type ProjectedPiece, createProjectionText } from "../projection/projection-text.ts";
 import {
   createNamespacePluginImport,
@@ -248,27 +247,34 @@ export type SlicedProjection = SliceSource & {
   readonly trackedPaths: readonly RepoPath[];
 };
 
+type PlannedSlice = SliceSource & { readonly projectionFiles: ProjectionFiles };
+
 const createRootPlan = (
-  request: SliceSource & { readonly root: ConfigRoot },
+  request: PlannedSlice & { readonly root: ConfigRoot },
 ): RunnerOutcome<RootPlan> => {
+  const file = mapRootToSlicePath(request);
+  const current = request.projectionFiles.readAt({ file });
+  if (current.outcome === "failed") {
+    return current;
+  }
   const generated = sliceTextOf(request);
   return generated.outcome === "failed"
     ? generated
-    : { outcome: "ok", value: { file: mapRootToSlicePath(request), text: generated.value } };
+    : { outcome: "ok", value: { file, text: generated.value } };
 };
 
 const createOrphanPlan = (
-  request: SliceSource & { readonly states: ProjectionStates; readonly directory: RepoPath },
+  request: PlannedSlice & { readonly directory: RepoPath },
 ): RunnerOutcome<OrphanPlan> => {
   const root: ConfigRoot = { placement: "package", directory: request.directory };
   const file = mapRootToSlicePath({ ...request, root });
+  const current = request.projectionFiles.readAt({ file });
+  if (current.outcome === "failed") {
+    return current;
+  }
   const regenerated = sliceTextOf({ ...request, root });
   if (regenerated.outcome === "failed") {
     return regenerated;
-  }
-  const current = readProjectionState({ states: request.states, file });
-  if (current.outcome === "failed") {
-    return current;
   }
   return {
     outcome: "ok",
@@ -284,17 +290,6 @@ const createOrphanPlan = (
 
 const createSlicePlan = (request: SlicedProjection): RunnerOutcome<SlicePlan> => {
   const orphanDirectories = createOrphanedSliceDirectories(request);
-  const states = request.projectionFiles.currentOf({
-    files: [
-      ...request.roots.map((root) => mapRootToSlicePath({ ...request, root })),
-      ...orphanDirectories.map((directory) =>
-        mapRootToSlicePath({ ...request, root: { placement: "package", directory } }),
-      ),
-    ],
-  });
-  if (states.outcome === "failed") {
-    return states;
-  }
   const roots = gatheredOutcomes({
     outcomes: request.roots.map((root) =>
       listedOutcome({ outcome: createRootPlan({ ...request, root }) }),
@@ -305,7 +300,7 @@ const createSlicePlan = (request: SlicedProjection): RunnerOutcome<SlicePlan> =>
   }
   const orphans = gatheredOutcomes({
     outcomes: orphanDirectories.map((directory) =>
-      listedOutcome({ outcome: createOrphanPlan({ ...request, states: states.value, directory }) }),
+      listedOutcome({ outcome: createOrphanPlan({ ...request, directory }) }),
     ),
   });
   return orphans.outcome === "failed"
