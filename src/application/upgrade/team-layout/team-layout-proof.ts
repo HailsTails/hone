@@ -49,7 +49,7 @@ const writtenLayoutOf = (request: TeamLayoutProofRequest): Result<ProofWrites, P
   return written.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "write-refused", ...written.error, removedByVersionOne: [] },
+        error: { kind: "write-refused", ...written.error },
       }
     : written;
 };
@@ -68,7 +68,6 @@ export const runTeamLayoutProof = async (
       namesFiles: request.plan.namesFiles,
       failure: versionOne.error,
       unrestored: rolledBackWrites({ effects: request.effects, writes: writes.value }),
-      removedByVersionOne: [],
     });
   }
   const carried = await request.runProof(versionOne.value);

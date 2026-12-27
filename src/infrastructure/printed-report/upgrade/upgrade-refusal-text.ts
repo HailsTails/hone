@@ -75,18 +75,20 @@ const MAKE_IT_READABLE = `Make it readable, ${RERUN_UPGRADE}`;
 
 const PROJECT_COMMAND = "hone project";
 
-export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
-  "version 1's own project may have changed files before it failed; check version control for what it changed.";
-
-const UNRESTORED_DETAIL_FIELDS: FailureFieldsTable<UnrestoredDetail> = {
-  "undo-failed": ({ failure }) => [failure.detail],
-  "path-exists": () => ["it already exists"],
+type LeftToRepair = Unrestored & {
+  readonly detail: Exclude<UnrestoredDetail, { readonly kind: "text-alone-restored" }>;
 };
 
-const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): string => {
+const REPAIR_DETAIL_FIELDS: FailureFieldsTable<LeftToRepair["detail"]> = {
+  "undo-failed": ({ failure }) => [failure.detail],
+  "path-exists": () => ["it already exists"],
+  "link-lost": () => ["it was a link whose target was already gone"],
+};
+
+const mapUnrestoredToLine = (request: { readonly unrestored: LeftToRepair }): string => {
   const { written, path } = request.unrestored;
   const detail = mapFailureToText({
-    table: UNRESTORED_DETAIL_FIELDS,
+    table: REPAIR_DETAIL_FIELDS,
     wording: { failure: request.unrestored.detail },
   });
   switch (mapUnrestoredToRepair({ written })) {
@@ -98,8 +100,6 @@ const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): stri
       return `  restore ${path} from version control (${detail})`;
   }
 };
-
-type AfterVersionOne = { readonly removedByVersionOne: readonly RepoPath[] };
 
 export type RepositoryPlacement = ShownRequest & { readonly repoRoot: AbsolutePath };
 
@@ -123,30 +123,42 @@ const mapShownRunLoadFailureToLines = (
     upgradeCommand: undefined,
   });
 
-type Placed = AfterVersionOne & { readonly placement: RepositoryPlacement };
+const isLeftToRepair = (unrestored: Unrestored): unrestored is LeftToRepair =>
+  unrestored.detail.kind !== "text-alone-restored";
 
-const removedByVersionOneLinesOf = (request: Placed): readonly string[] =>
-  request.removedByVersionOne.length === 0
-    ? []
-    : [
-        "version 1's own project removed these files, and the upgrade does not put them back; restore them from version control:",
-        ...request.removedByVersionOne.map(
-          (file) =>
-            `  ${request.placement.path.join({ segments: [request.placement.repoRoot, file] })}`,
-        ),
-      ];
-
-type RefusalChanges = Placed & { readonly unrestored: readonly Unrestored[] };
-
-const mapRefusalChangesToLines = (request: RefusalChanges): readonly string[] => [
-  ...removedByVersionOneLinesOf(request),
-  ...(request.unrestored.length === 0
+const mapRepairsToLines = (request: {
+  readonly repairs: readonly LeftToRepair[];
+}): readonly string[] =>
+  request.repairs.length === 0
     ? []
     : [
         "These files could not be put back; put them right by hand:",
-        ...request.unrestored.map((unrestored) => mapUnrestoredToLine({ unrestored })),
-      ]),
-];
+        ...request.repairs.map((unrestored) => mapUnrestoredToLine({ unrestored })),
+      ];
+
+const mapTextRestoresToLines = (request: {
+  readonly paths: readonly AbsolutePath[];
+}): readonly string[] =>
+  request.paths.length === 0
+    ? []
+    : [
+        "These files were removed, then written again with the text they held. Restore from version control any that was a symlink or had its own permissions:",
+        ...request.paths.map((path) => `  ${path}`),
+      ];
+
+const mapRefusalChangesToLines = (request: {
+  readonly unrestored: readonly Unrestored[];
+}): readonly string[] =>
+  request.unrestored.length === 0
+    ? [NOTHING_CHANGED]
+    : [
+        ...mapRepairsToLines({ repairs: request.unrestored.filter(isLeftToRepair) }),
+        ...mapTextRestoresToLines({
+          paths: request.unrestored
+            .filter((unrestored) => !isLeftToRepair(unrestored))
+            .map(({ path }) => path),
+        }),
+      ];
 
 const folderTextOf = (request: { readonly folder: string }): string =>
   request.folder === "" ? "the repository root" : request.folder;
@@ -658,19 +670,14 @@ const mapPreRemovalRefusalToLines = (request: {
   readonly placement: RepositoryPlacement;
 }): readonly string[] => {
   const { failure, placement } = request;
-  const changes = mapRefusalChangesToLines({ ...failure, placement });
-  if (failure.kind === "version-one-project-failed") {
-    return [
-      `version 1's own project failed. ${FIX_EACH_LOAD_FAILURE}`,
-      ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
-      VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
-      ...changes,
-    ];
-  }
-  return [
-    ...mapRefusalReasonToLines({ placement, failure }),
-    ...(changes.length === 0 ? [NOTHING_CHANGED] : changes),
-  ];
+  const reasons =
+    failure.kind === "version-one-project-failed"
+      ? [
+          `version 1's own project failed. ${FIX_EACH_LOAD_FAILURE}`,
+          ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
+        ]
+      : mapRefusalReasonToLines({ placement, failure });
+  return [...reasons, ...mapRefusalChangesToLines(failure)];
 };
 
 const mapProofRefusalToLines = (request: {

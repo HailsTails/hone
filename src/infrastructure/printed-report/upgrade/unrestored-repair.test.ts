@@ -8,6 +8,7 @@ describe("mapUnrestoredToRepair", () => {
     { written: "directory-created", expected: "delete-folder" },
     { written: "file-replaced", expected: "restore-file" },
     { written: "file-removed", expected: "restore-file" },
+    { written: "broken-link-removed", expected: "restore-file" },
   ] as const)("asks for $expected after $written", ({ written, expected }) => {
     const repair = mapUnrestoredToRepair({ written });
 

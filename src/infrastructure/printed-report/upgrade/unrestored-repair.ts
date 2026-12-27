@@ -12,6 +12,7 @@ export const mapUnrestoredToRepair = (request: {
       return "delete-folder";
     case "file-replaced":
     case "file-removed":
+    case "broken-link-removed":
       return "restore-file";
   }
 };

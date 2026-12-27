@@ -169,7 +169,6 @@ describe("mapChangesToEffects", () => {
           detail: "EACCES",
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
     });
   });
@@ -203,7 +202,6 @@ describe("mapChangesToEffects", () => {
           kind: "unplaceable-path",
           file: "hone.eslint.mjs",
           unrestored: [],
-          removedByVersionOne: [],
         },
       },
       read: [],

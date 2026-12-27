@@ -172,11 +172,11 @@ const mapAnswerToDetail = (request: {
 const restoreRemovedFile = (request: {
   readonly ports: EffectPorts;
   readonly write: Extract<ProofWrite, { readonly kind: "file-removed" }>;
-}): UnrestoredDetail | undefined => {
+}): UnrestoredDetail => {
   const { ports, write } = request;
   const created = ports.fileCreation.createNew({ path: write.path, text: write.original });
   if (created.outcome === "ok") {
-    return undefined;
+    return { kind: "text-alone-restored" };
   }
   return created.error.kind === "already-exists"
     ? { kind: "path-exists" }
@@ -201,6 +201,8 @@ const undoWrite = (request: {
       });
     case "file-removed":
       return restoreRemovedFile({ ports, write });
+    case "broken-link-removed":
+      return { kind: "link-lost" };
   }
 };
 
@@ -215,13 +217,52 @@ const attemptUndo = (request: {
   }
 };
 
+const listWritesToUndo = (request: {
+  readonly latestFirst: readonly ProofWrite[];
+}): readonly ProofWrite[] => {
+  const { latestFirst } = request;
+  return latestFirst.filter((write) => {
+    const earliest = latestFirst.findLast(({ path }) => path === write.path);
+    if (earliest?.kind !== "file-created") {
+      return true;
+    }
+    const latest = latestFirst.find(({ path }) => path === write.path);
+    return write === earliest && latest?.kind !== "file-removed";
+  });
+};
+
+const undoInOrder = (request: {
+  readonly ports: EffectPorts;
+  readonly latestFirst: readonly ProofWrite[];
+  readonly unrestored: readonly Unrestored[];
+}): readonly Unrestored[] => {
+  const { ports, latestFirst, unrestored } = request;
+  const [write, ...older] = latestFirst;
+  if (write === undefined) {
+    return unrestored;
+  }
+  const detail = attemptUndo({ ports, write });
+  return undoInOrder({
+    ports,
+    latestFirst:
+      detail === undefined || detail.kind === "text-alone-restored"
+        ? older
+        : older.filter(({ path }) => path !== write.path),
+    unrestored:
+      detail === undefined
+        ? unrestored
+        : [...unrestored, { written: write.kind, path: write.path, detail }],
+  });
+};
+
 export const undoWrites = (request: {
   readonly ports: EffectPorts;
   readonly writes: readonly ProofWrite[];
 }): readonly Unrestored[] =>
-  request.writes.flatMap((write) => {
-    const detail = attemptUndo({ ports: request.ports, write });
-    return detail === undefined ? [] : [{ written: write.kind, path: write.path, detail }];
+  undoInOrder({
+    ports: request.ports,
+    latestFirst: listWritesToUndo({ latestFirst: request.writes }),
+    unrestored: [],
   });
 
 export const createProofEffects = (ports: EffectPorts): ProofEffects & RemovalEffects => ({

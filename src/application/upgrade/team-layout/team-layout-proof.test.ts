@@ -216,7 +216,6 @@ describe("runTeamLayoutProof", () => {
               detail: { kind: "undo-failed", detail: "EBUSY" },
             },
           ],
-          removedByVersionOne: [],
         },
       },
     });
@@ -255,7 +254,6 @@ describe("runTeamLayoutProof", () => {
           kind: "unplaceable-path",
           file: config.value,
           unrestored: [],
-          removedByVersionOne: [],
         },
       }),
     });
@@ -268,7 +266,6 @@ describe("runTeamLayoutProof", () => {
           kind: "unplaceable-path",
           file: CONFIG_FILE,
           unrestored: [],
-          removedByVersionOne: [],
         },
       },
     });
@@ -314,7 +311,6 @@ describe("runTeamLayoutProof", () => {
           kind: "write-refused",
           failure: { kind: "path-already-exists", path: written.value },
           unrestored: [],
-          removedByVersionOne: [],
         },
       },
     });

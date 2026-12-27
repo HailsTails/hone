@@ -156,15 +156,17 @@ describe("createRepositoryVersionOneProjections", () => {
         recorded,
         project,
         fileText,
-        trackedPaths: [config.value, projection.value],
+        trackedPaths: [config.value, projection.value, orphan.value],
       }),
     )();
+    const reads = vi.mocked(fileText.read).mock.calls;
 
     expect(projections).toEqual({
       written: recorded,
       removed: ["old/disciplines.eslint.mjs"],
       outcome: { outcome: "ok", value: FOUND },
     });
+    expect(reads).toEqual([[{ path: "/repo/eslint.config.mjs" }]]);
   });
 
   it("refuses naming the projection when no tracked file imports it", async () => {

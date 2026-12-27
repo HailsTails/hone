@@ -218,9 +218,9 @@ describe("applyEffects", () => {
 
 describe("undoWrites", () => {
   it("undoes each write through its port, going on past one that fails or throws, and names those", () => {
-    const roots = { folder: FOLDER, file: FILE };
+    const roots = { folder: FOLDER, file: FILE, config: "/repo/eslint.config.mjs" };
     assert(areAbsolutePaths(roots));
-    const { folder, file } = roots;
+    const { folder, file, config } = roots;
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(ok);
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
@@ -238,7 +238,7 @@ describe("undoWrites", () => {
     const undone = undoWrites({
       ports,
       writes: [
-        { kind: "file-replaced", path: file, original: "old" },
+        { kind: "file-replaced", path: config, original: "old" },
         { kind: "file-created", path: file },
         { kind: "directory-created", path: folder },
       ],
@@ -247,13 +247,13 @@ describe("undoWrites", () => {
     expect(undone).toEqual([
       {
         written: "file-replaced",
-        path: file,
+        path: config,
         detail: { kind: "undo-failed", detail: "the write threw" },
       },
       { written: "file-created", path: file, detail: { kind: "undo-failed", detail: "EBUSY" } },
     ]);
     expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
-      [[{ path: file, text: "old" }]],
+      [[{ path: config, text: "old" }]],
       [[{ path: file }]],
       [[{ path: folder }]],
     ]);
@@ -301,7 +301,31 @@ describe("undoWrites", () => {
 });
 
 describe("undoWrites of a removed file", () => {
-  it("puts it back with its original text", () => {
+  it("names a removed link whose target was gone, writing nothing in its place", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
+    const createNew = vi.fn<FileCreationPort["createNew"]>();
+    const write = vi.fn<FileTextPort["write"]>();
+    const ports = {
+      fileText: { write },
+      fileCreation: { createNew },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+      directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    };
+
+    const undone = undoWrites({
+      ports,
+      writes: [{ kind: "broken-link-removed", path: file.value }],
+    });
+
+    expect(undone).toEqual([
+      { written: "broken-link-removed", path: file.value, detail: { kind: "link-lost" } },
+    ]);
+    expect([createNew.mock.calls, write.mock.calls]).toEqual([[], []]);
+  });
+
+  it("puts its text back, and says that only the text is back", () => {
     const file = createAbsoluteRoot(FILE);
     assert(file.outcome === "ok");
     const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(ok);
@@ -318,7 +342,9 @@ describe("undoWrites of a removed file", () => {
       writes: [{ kind: "file-removed", path: file.value, original: "old" }],
     });
 
-    expect(undone).toEqual([]);
+    expect(undone).toEqual([
+      { written: "file-removed", path: file.value, detail: { kind: "text-alone-restored" } },
+    ]);
     expect(createNew).toHaveBeenCalledExactlyOnceWith({ path: file.value, text: "old" });
   });
 
@@ -364,6 +390,147 @@ describe("undoWrites of a removed file", () => {
     });
 
     expect(undone).toEqual(unrestored);
+  });
+});
+
+describe("undoWrites of a file the run replaced and then removed", () => {
+  it("leaves alone a file that has since taken its place, and goes on undoing other paths", () => {
+    const paths = { taken: "/repo/taken.json", free: "/repo/free.json" } as const;
+    assert(areAbsolutePaths(paths));
+    const createNew = vi
+      .fn<FileCreationPort["createNew"]>()
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "already-exists", path: paths.taken },
+      })
+      .mockReturnValueOnce(ok);
+    const write = vi.fn<FileTextPort["write"]>().mockReturnValue(ok);
+    const ports = {
+      fileText: { write },
+      fileCreation: { createNew },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+      directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    };
+
+    const undone = undoWrites({
+      ports,
+      writes: [
+        { kind: "file-removed", path: paths.taken, original: "patched" },
+        { kind: "file-removed", path: paths.free, original: "patched" },
+        { kind: "file-replaced", path: paths.taken, original: "committed" },
+        { kind: "file-replaced", path: paths.free, original: "committed" },
+      ],
+    });
+
+    expect(undone).toEqual([
+      { written: "file-removed", path: paths.taken, detail: { kind: "path-exists" } },
+      { written: "file-removed", path: paths.free, detail: { kind: "text-alone-restored" } },
+    ]);
+    expect(write).toHaveBeenCalledExactlyOnceWith({ path: paths.free, text: "committed" });
+  });
+
+  it.each([
+    {
+      removal: { kind: "broken-link-removed" },
+      detail: { kind: "link-lost" },
+    },
+    {
+      removal: { kind: "file-removed", original: "patched" },
+      detail: { kind: "undo-failed", detail: "EACCES" },
+    },
+  ] as const)(
+    "writes nothing older to a path whose removal it cannot undo, a $removal.kind",
+    ({ removal, detail }) => {
+      const paths = { lost: "/repo/lost.json" } as const;
+      assert(areAbsolutePaths(paths));
+      const write = vi.fn<FileTextPort["write"]>();
+      const ports = {
+        fileText: { write },
+        fileCreation: {
+          createNew: vi.fn<FileCreationPort["createNew"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "uncreatable", path: paths.lost, detail: "EACCES" },
+          }),
+        },
+        fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+        directory: {
+          list: vi.fn<DirectoryPort["list"]>(),
+          create: vi.fn<DirectoryPort["create"]>(),
+        },
+        directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+      };
+
+      const undone = undoWrites({
+        ports,
+        writes: [
+          { ...removal, path: paths.lost },
+          { kind: "file-replaced", path: paths.lost, original: "committed" },
+        ],
+      });
+
+      expect(undone).toEqual([{ written: removal.kind, path: paths.lost, detail }]);
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("undoWrites of a file the same run created", () => {
+  it("leaves it gone when the run removed it again, and removes it once when the run went on writing it", () => {
+    const paths = { pruned: "/repo/pruned.json", kept: "/repo/kept.json" } as const;
+    assert(areAbsolutePaths(paths));
+    const createNew = vi.fn<FileCreationPort["createNew"]>();
+    const write = vi.fn<FileTextPort["write"]>();
+    const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(ok);
+    const ports = {
+      fileText: { write },
+      fileCreation: { createNew },
+      fileRemoval: { remove },
+      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+      directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    };
+
+    const undone = undoWrites({
+      ports,
+      writes: [
+        { kind: "file-replaced", path: paths.kept, original: "first" },
+        { kind: "file-removed", path: paths.pruned, original: "second" },
+        { kind: "file-replaced", path: paths.pruned, original: "first" },
+        { kind: "file-created", path: paths.kept },
+        { kind: "file-created", path: paths.pruned },
+      ],
+    });
+
+    expect([undone, createNew.mock.calls, write.mock.calls]).toEqual([[], [], []]);
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ path: paths.kept });
+  });
+
+  it("puts a removed file's text back when the run then wrote a new one in its place", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
+    const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(ok);
+    const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(ok);
+    const ports = {
+      fileText: { write: vi.fn<FileTextPort["write"]>() },
+      fileCreation: { createNew },
+      fileRemoval: { remove },
+      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+      directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    };
+
+    const undone = undoWrites({
+      ports,
+      writes: [
+        { kind: "file-created", path: file.value },
+        { kind: "file-removed", path: file.value, original: "old" },
+      ],
+    });
+
+    expect(undone).toEqual([
+      { written: "file-removed", path: file.value, detail: { kind: "text-alone-restored" } },
+    ]);
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ path: file.value });
+    expect(createNew).toHaveBeenCalledExactlyOnceWith({ path: file.value, text: "old" });
   });
 });
 

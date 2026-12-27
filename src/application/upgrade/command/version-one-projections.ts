@@ -31,12 +31,13 @@ export const createRepositoryVersionOneProjections = (
   createVersionOneProjectionsReading({
     writes: request.writes,
     project: request.project,
-    teamConfigsOf: ({ projections }) =>
+    teamConfigsOf: ({ projections, removed }) =>
       teamConfigsOf({
         repoRoot: request.repoRoot,
         fileText: request.fileText,
         path: request.path,
         trackedPaths: request.trackedPaths,
         projections,
+        removed,
       }),
   });
