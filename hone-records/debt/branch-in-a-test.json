@@ -5,21 +5,6 @@
       "answers": "branch-in-a-test#test-body",
       "file": "vitest.config.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
-      "findings": 3
     }
   ]
 }

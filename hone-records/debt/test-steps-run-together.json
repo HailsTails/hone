@@ -8,26 +8,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/testing-named-checks.integration.test.ts",
       "findings": 1
     }

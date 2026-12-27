@@ -1,62 +1,71 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { defaultTypeScriptModules } from "../toolchain/typescript-parse.ts";
 import { sourceBindingsOf, sourceBindingsPerFile, sourceValueLookupOf } from "./source-bindings.ts";
 
-const loaded = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loaded.outcome === "ok");
-const { parse, syntaxApi } = loaded.value;
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 
 describe("sourceValueLookupOf", () => {
   it("ignores a global declaration supplied inside an ambient module block", () => {
-    const sourceFile = parse({
-      fileName: "src/a.ts",
-      source: "export {};\ndeclare global { var console: LogPort; }\nconsole();",
-    });
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/a.ts",
+      "export {};\ndeclare global { var console: LogPort; }\nconsole();",
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const use = sourceFile.statements[2];
     assert.isDefined(use);
-    assert(syntaxApi.isExpressionStatement(use));
-    assert(syntaxApi.isCallExpression(use.expression));
-    const lookup = sourceValueLookupOf({ syntaxApi, sourceFile });
-    expect(lookup(use.expression.expression)).toEqual([]);
+    assert(SYNTAX_API.isExpressionStatement(use));
+    assert(SYNTAX_API.isCallExpression(use.expression));
+
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const declarations = lookup(use.expression.expression);
+
+    expect(declarations).toEqual([]);
   });
 
   it("treats declarations from a TypeScript declaration file as ambient", () => {
-    const sourceFile = parse({
-      fileName: "src/runtime.d.ts",
-      source: "export const port: object;",
-    });
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/runtime.d.ts",
+      "export const port: object;",
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const [statement] = sourceFile.statements;
     assert.isDefined(statement);
-    assert(syntaxApi.isVariableStatement(statement));
+    assert(SYNTAX_API.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);
-    const lookup = sourceValueLookupOf({ syntaxApi, sourceFile });
-    expect(lookup(declaration.name)).toEqual([]);
+
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const declarations = lookup(declaration.name);
+
+    expect(declarations).toEqual([]);
   });
 
   it("retains declarations that supply local values", () => {
-    const sourceFile = parse({
-      fileName: "src/a.ts",
-      source: "declare const ambient: string;\nconst local = 1;",
-    });
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/a.ts",
+      "declare const ambient: string;\nconst local = 1;",
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const [ambientStatement, localStatement] = sourceFile.statements;
     assert.isDefined(ambientStatement);
-    assert(syntaxApi.isVariableStatement(ambientStatement));
+    assert(SYNTAX_API.isVariableStatement(ambientStatement));
     assert.isDefined(localStatement);
-    assert(syntaxApi.isVariableStatement(localStatement));
+    assert(SYNTAX_API.isVariableStatement(localStatement));
     const [ambient] = ambientStatement.declarationList.declarations;
     const [local] = localStatement.declarationList.declarations;
     assert.isDefined(ambient);
     assert.isDefined(local);
-    const lookup = sourceValueLookupOf({ syntaxApi, sourceFile });
-    expect(lookup(ambient.name)).toEqual([]);
-    expect(lookup(local.name)).toEqual([local]);
+
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const ambientDeclarations = lookup(ambient.name);
+    const localDeclarations = lookup(local.name);
+
+    expect(ambientDeclarations).toEqual([]);
+    expect(localDeclarations).toEqual([local]);
   });
 
   it.each([
@@ -64,70 +73,91 @@ describe("sourceValueLookupOf", () => {
     'import { type console } from "./ports";\nconsole();',
     'import type console = require("./ports");\nconsole();',
   ])("ignores the type-only binding in %s", (source) => {
-    const sourceFile = parse({ fileName: "src/a.ts", source });
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/a.ts",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const use = sourceFile.statements[1];
     assert.isDefined(use);
-    assert(syntaxApi.isExpressionStatement(use));
-    assert(syntaxApi.isCallExpression(use.expression));
-    const lookup = sourceValueLookupOf({ syntaxApi, sourceFile });
-    expect(lookup(use.expression.expression)).toEqual([]);
+    assert(SYNTAX_API.isExpressionStatement(use));
+    assert(SYNTAX_API.isCallExpression(use.expression));
+
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const declarations = lookup(use.expression.expression);
+
+    expect(declarations).toEqual([]);
   });
 
   it.each([
     "interface console {}\nconst console = available;\nconsole();",
     "type console = object;\nconst console = available;\nconsole();",
   ])("retains the local value beside %s", (source) => {
-    const sourceFile = parse({
-      fileName: "src/a.ts",
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/a.ts",
       source,
-    });
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const bindingStatement = sourceFile.statements[1];
     const use = sourceFile.statements[2];
     assert.isDefined(bindingStatement);
-    assert(syntaxApi.isVariableStatement(bindingStatement));
+    assert(SYNTAX_API.isVariableStatement(bindingStatement));
     assert.isDefined(use);
-    assert(syntaxApi.isExpressionStatement(use));
-    assert(syntaxApi.isCallExpression(use.expression));
-    const lookup = sourceValueLookupOf({ syntaxApi, sourceFile });
-    expect(lookup(use.expression.expression)).toEqual([
-      bindingStatement.declarationList.declarations[0],
-    ]);
+    assert(SYNTAX_API.isExpressionStatement(use));
+    assert(SYNTAX_API.isCallExpression(use.expression));
+
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const declarations = lookup(use.expression.expression);
+
+    expect(declarations).toEqual([bindingStatement.declarationList.declarations[0]]);
   });
 });
 
 describe("sourceBindingsOf", () => {
   it("resolves an import in the parsed file and leaves an ambient call unbound", () => {
-    const sourceFile = parse({
-      fileName: "src/a.test.ts",
-      source: 'import { test } from "vitest";\ntest();\nsuite();',
-    });
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/a.test.ts",
+      'import { test } from "vitest";\ntest();\nsuite();',
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const importedCall = sourceFile.statements[1];
     const ambientCall = sourceFile.statements[2];
     assert.isDefined(importedCall);
-    assert(syntaxApi.isExpressionStatement(importedCall));
+    assert(SYNTAX_API.isExpressionStatement(importedCall));
     assert.isDefined(ambientCall);
-    assert(syntaxApi.isExpressionStatement(ambientCall));
-    assert(syntaxApi.isCallExpression(importedCall.expression));
-    assert(syntaxApi.isCallExpression(ambientCall.expression));
+    assert(SYNTAX_API.isExpressionStatement(ambientCall));
+    assert(SYNTAX_API.isCallExpression(importedCall.expression));
+    assert(SYNTAX_API.isCallExpression(ambientCall.expression));
 
-    const bindings = sourceBindingsOf({ syntaxApi, sourceFile });
+    const bindings = sourceBindingsOf({ syntaxApi: SYNTAX_API, sourceFile });
     const imported = bindings.getSymbolAtLocation(importedCall.expression.expression);
+    const ambient = bindings.getSymbolAtLocation(ambientCall.expression.expression);
     assert.isDefined(imported);
-    expect(imported.getName()).toBe("test");
-    expect(bindings.getSymbolAtLocation(ambientCall.expression.expression)).toBeUndefined();
+    const importedName = imported.getName();
+
+    expect(importedName).toBe("test");
+    expect(ambient).toBeUndefined();
   });
 
   it("resolves the value in a shorthand property instead of the property declaration", () => {
-    const sourceFile = parse({
-      fileName: "src/a.ts",
-      source: "const present = 1;\nconst a = { present };\nconst b = { globalThis };",
-    });
-    const local = sourceFile.statements[1];
-    const ambient = sourceFile.statements[2];
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/a.ts",
+      "const present = 1;\nconst a = { present };\nconst b = { globalThis };",
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+    const [bound, local, ambient] = sourceFile.statements;
+    assert.isDefined(bound);
+    assert(SYNTAX_API.isVariableStatement(bound));
+    const [boundDeclaration] = bound.declarationList.declarations;
+    assert.isDefined(boundDeclaration);
     assert.isDefined(local);
-    assert(syntaxApi.isVariableStatement(local));
+    assert(SYNTAX_API.isVariableStatement(local));
     assert.isDefined(ambient);
-    assert(syntaxApi.isVariableStatement(ambient));
+    assert(SYNTAX_API.isVariableStatement(ambient));
     const [localDeclaration] = local.declarationList.declarations;
     const [ambientDeclaration] = ambient.declarationList.declarations;
     assert.isDefined(localDeclaration);
@@ -135,33 +165,46 @@ describe("sourceBindingsOf", () => {
     const first = localDeclaration.initializer;
     const second = ambientDeclaration.initializer;
     assert.isDefined(first);
-    assert(syntaxApi.isObjectLiteralExpression(first));
+    assert(SYNTAX_API.isObjectLiteralExpression(first));
     assert.isDefined(second);
-    assert(syntaxApi.isObjectLiteralExpression(second));
+    assert(SYNTAX_API.isObjectLiteralExpression(second));
     const present = first.properties[0];
     const global = second.properties[0];
     assert.isDefined(present);
-    assert(syntaxApi.isShorthandPropertyAssignment(present));
+    assert(SYNTAX_API.isShorthandPropertyAssignment(present));
     assert.isDefined(global);
-    assert(syntaxApi.isShorthandPropertyAssignment(global));
+    assert(SYNTAX_API.isShorthandPropertyAssignment(global));
 
-    const lookup = sourceValueLookupOf({ syntaxApi, sourceFile });
-    expect(lookup(present.name)).toEqual([
-      expect.objectContaining({ kind: syntaxApi.SyntaxKind.VariableDeclaration }),
-    ]);
-    expect(lookup(global.name)).toEqual([]);
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const presentDeclarations = lookup(present.name);
+    const globalDeclarations = lookup(global.name);
+
+    expect(presentDeclarations).toEqual([boundDeclaration]);
+    expect(globalDeclarations).toEqual([]);
   });
 });
 
 describe("sourceBindingsPerFile", () => {
   it("binds each parsed file once and keeps other files apart", () => {
-    const first = parse({ fileName: "src/a.test.ts", source: "test();" });
-    const second = parse({ fileName: "src/b.test.ts", source: "test();" });
+    const first = SYNTAX_API.createSourceFile(
+      "src/a.test.ts",
+      "test();",
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+    const second = SYNTAX_API.createSourceFile(
+      "src/b.test.ts",
+      "test();",
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
     const bindingsOf = sourceBindingsPerFile();
 
-    const firstBindings = bindingsOf({ syntaxApi, sourceFile: first });
+    const firstBindings = bindingsOf({ syntaxApi: SYNTAX_API, sourceFile: first });
+    const firstAgain = bindingsOf({ syntaxApi: SYNTAX_API, sourceFile: first });
+    const secondBindings = bindingsOf({ syntaxApi: SYNTAX_API, sourceFile: second });
 
-    expect(bindingsOf({ syntaxApi, sourceFile: first })).toBe(firstBindings);
-    expect(bindingsOf({ syntaxApi, sourceFile: second })).not.toBe(firstBindings);
+    expect(firstAgain).toBe(firstBindings);
+    expect(secondBindings).not.toBe(firstBindings);
   });
 });
