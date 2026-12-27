@@ -7,12 +7,13 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { RuleSetIdentity } from "../../rule-set/rule-set-identity-types.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
+import type { ScriptOptionCause } from "../../runner/runner-result-types.ts";
 import type { UnprojectedFolderReport } from "../../runner/unprojected-folder.ts";
 import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { WrittenCount } from "../hone-records/hone-record.ts";
 import type { Site } from "../hone-records/record-reach.ts";
-import type { UnrecordableSite } from "./unrecordable-site.ts";
+import type { UnrecordableBecause, UnrecordableSite } from "./unrecordable-site.ts";
 
 export type DebtOrigin = "finding" | "native-exception";
 
@@ -47,12 +48,32 @@ export const siteAddressText = (request: { readonly site: SitePlace | OwnedSiteP
 const addressOf = (request: { readonly site: Site }): string =>
   mapCheckToAddressText({ check: request.site.check });
 
+const mapCauseToKeyParts = (cause: ScriptOptionCause): readonly string[] => {
+  switch (cause.kind) {
+    case "weakens-run":
+      return [cause.kind];
+    case "after-another-command":
+      return [cause.kind, cause.command, cause.invocation];
+    case "wrapped":
+      return [cause.kind, cause.command, cause.wrapper];
+    case "unreadable":
+      return [cause.kind, cause.command];
+    case "unreadable-form":
+      return [cause.kind, cause.command, cause.form];
+  }
+};
+
+const mapBecauseToKeyParts = (because: UnrecordableBecause): readonly string[] =>
+  because.kind === "command-line-option"
+    ? [because.kind, ...mapCauseToKeyParts(because.cause)]
+    : [because.kind];
+
 const siteKey = (request: { readonly site: SitePlace | UnrecordableSite }): string => {
   const { site } = request;
   return [
     site.file,
     siteAddressText({ site }),
-    ...("because" in site ? [JSON.stringify(site.because)] : []),
+    ...("because" in site ? mapBecauseToKeyParts(site.because) : []),
   ].join("\n");
 };
 
