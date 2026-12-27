@@ -26,6 +26,7 @@ import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-l
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
 import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
+import type { CheckedFile } from "../native-exceptions/checks-rule-effects.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
@@ -40,7 +41,8 @@ import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 import {
   type EslintPort,
   type GovernanceInstance,
-  type QueryInstance,
+  type FileReading,
+  QueryInstance,
   type Rule,
   type SourceCode,
   WHOLE_FILE_LISTENER,
@@ -415,28 +417,33 @@ const createRepositoryHolding = (request: {
   sourceLines: vi.fn<ChecksRepository["sourceLines"]>(),
 });
 
-const queryInstanceOver = (ruleState: RuleState): QueryInstance => ({
-  ignoredState: vi
-    .fn<QueryInstance["ignoredState"]>()
-    .mockResolvedValue({ outcome: "ok", value: "checked" }),
-  ruleState: vi
-    .fn<QueryInstance["ruleState"]>()
-    .mockResolvedValue({ outcome: "ok", value: ruleState }),
-  configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
+const createCheckedReading = (states: CheckedFile["states"]): FileReading => ({
+  configFile: { kind: "none" },
+  setting: { outcome: "ok", value: { ignored: "checked", states } },
 });
 
-const createQueryInstanceChanging = (answers: {
-  readonly from: RuleState;
-  readonly to: RuleState;
-}): QueryInstance => ({
-  ignoredState: vi
-    .fn<QueryInstance["ignoredState"]>()
-    .mockResolvedValue({ outcome: "ok", value: "checked" }),
-  ruleState: vi
-    .fn<QueryInstance["ruleState"]>()
-    .mockResolvedValueOnce({ outcome: "ok", value: answers.from })
-    .mockResolvedValue({ outcome: "ok", value: answers.to }),
-  configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
+const CLASS_RULE_ON = createCheckedReading([
+  { ruleId: "hone/authored-class-or-this#class-keyword", state: CONFIGURED_ON },
+]);
+
+const CLASS_RULE_ABSENT = createCheckedReading([
+  { ruleId: "hone/authored-class-or-this#class-keyword", state: RULE_ABSENT },
+]);
+
+const NAMED_CLASS_RULE_ABSENT = createCheckedReading([
+  { ruleId: "cd14/no-class", state: RULE_ABSENT },
+]);
+
+const IGNORED_READING: FileReading = {
+  configFile: { kind: "none" },
+  setting: { outcome: "ok", value: { ignored: "ignored" } },
+};
+
+const createQueryReading = (
+  readings: readonly (readonly [RepoPath, FileReading])[],
+): QueryInstance => ({
+  read: vi.fn<QueryInstance["read"]>().mockResolvedValue(new Map(readings)),
+  readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>(),
 });
 
 const lintingNothing = (): GovernanceInstance => ({
@@ -502,15 +509,15 @@ const createQueryRunner = (stubs: Parameters<typeof createQueryRequest>[0]) =>
 const createProjectionReadingRunner = (stubs: {
   readonly projectionFiles: EslintProjectionFiles;
   readonly currents: ReadonlyMap<RepoPath, CurrentProjection>;
-  readonly ruleState: RuleState;
+  readonly readings: Parameters<typeof createQueryReading>[0];
   readonly governance: GovernanceInstance;
   readonly fileText: FileTextPort;
-}) => createQueryRunner({ ...stubs, query: queryInstanceOver(stubs.ruleState) });
+}) => createQueryRunner({ ...stubs, query: createQueryReading(stubs.readings) });
 
 const createProjectionRunner = (stubs: {
   readonly projectionFiles: EslintProjectionFiles;
   readonly currents: ReadonlyMap<RepoPath, CurrentProjection>;
-  readonly ruleState: RuleState;
+  readonly readings: Parameters<typeof createQueryReading>[0];
   readonly governance: GovernanceInstance;
 }) => createProjectionReadingRunner({ ...stubs, fileText: createDefaultFileTextPort({}) });
 
@@ -540,7 +547,10 @@ describe("runNamedConfiguration, run against the projection at the configuration
       }),
       governance: lintingNothing(),
       fileText: createDefaultFileTextPort({}),
-      query: createQueryInstanceChanging({ from: CONFIGURED_ON, to: RULE_ABSENT }),
+      query: createQueryReading([
+        [kept, createCheckedReading([{ ruleId: "cd14/no-class", state: CONFIGURED_ON }])],
+        [source, NAMED_CLASS_RULE_ABSENT],
+      ]),
     });
 
     const measured = await runNamedConfiguration({
@@ -592,7 +602,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
       governance: lintingNothing(),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(RULE_ABSENT),
+      query: createQueryReading([[webSource, NAMED_CLASS_RULE_ABSENT]]),
     });
 
     const measured = await runNamedConfiguration({
@@ -636,7 +646,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
       governance: lintingNothing(),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(RULE_ABSENT),
+      query: createQueryReading([[kept, NAMED_CLASS_RULE_ABSENT]]),
     });
 
     const measured = await runNamedConfiguration({
@@ -696,7 +706,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
       projectionFiles,
       currents: new Map(),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
       governance,
       repository: {
         projectionFiles: {
@@ -750,7 +760,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
         [paths.typedProjection, { presence: "present", text: "export default [];\n" }],
         [typedChecks, TYPED_CHECKS_PRESENT],
       ]),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     });
 
@@ -789,7 +799,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
         [typedChecks, { presence: "absent" }],
         [paths.checksProjection, { presence: "present", text: "export default [];\n" }],
       ]),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     });
 
@@ -849,7 +859,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createClassCheckRequest(paths),
@@ -886,7 +896,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createClassCheckRequest(paths),
@@ -923,7 +933,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createClassCheckRequest(paths),
@@ -959,7 +969,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
       governance: lintingNothing(),
       repository: {
         suppressionsAt: vi.fn<ChecksRepository["suppressionsAt"]>().mockReturnValue({
@@ -1020,7 +1030,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([]),
       governance: lintingNothing(),
       repository: { packageScriptsAt, suppressionsAt },
     }).run({
@@ -1056,6 +1066,43 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     });
   });
 
+  it("finds no exception in a script naming the config that governs every checked file", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.checks.mjs;
+    const built = { kept: "kept.ts", manifest: "package.json" } as const;
+    assert(areRepoPaths(built));
+    const paths = { checksProjection, checksDeclaration, kept: built.kept };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const packageScriptsAt = vi
+      .fn<ChecksRepository["packageScriptsAt"]>()
+      .mockReturnValue({ outcome: "ok", value: { lint: "eslint --config eslint.config.mjs ." } });
+    const reading: FileReading = {
+      ...CLASS_RULE_ON,
+      configFile: { kind: "found", path: `${SCRATCH_REPO_ROOT}/eslint.config.mjs` },
+    };
+
+    const outcome = await createQueryRunner({
+      projectionFiles,
+      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+      fileText: createDefaultFileTextPort({}),
+      query: createQueryReading([[built.kept, reading]]),
+      governance: lintingNothing(),
+      repository: { packageScriptsAt },
+    }).run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      trackedPaths: [built.manifest],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_FOUND, projection: "current", slices: [] },
+    });
+    expect(packageScriptsAt).toHaveBeenCalledOnce();
+  });
+
   it("reports the exceptions the query finds before the inline directives the governance lint finds", async () => {
     const projectionFiles = createEslintProjectionFiles();
     const { configuration: checksProjection, declaration: checksDeclaration } =
@@ -1065,10 +1112,6 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const paths = { checksProjection, checksDeclaration, kept: built.kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const ignoredState = vi
-      .fn<QueryInstance["ignoredState"]>()
-      .mockResolvedValueOnce({ outcome: "ok", value: "ignored" })
-      .mockResolvedValueOnce({ outcome: "ok", value: "checked" });
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
       outcome: "ok",
       value: [{ filePath: `${SCRATCH_REPO_ROOT}/kept.ts`, messages: [INLINE_CLASS_DISABLE] }],
@@ -1078,7 +1121,10 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: { ...queryInstanceOver(CONFIGURED_ON), ignoredState },
+      query: createQueryReading([
+        [built.ignored, IGNORED_READING],
+        [built.kept, CLASS_RULE_ON],
+      ]),
       governance: { lintFiles },
     }).run({
       ...createClassCheckRequest(paths),
@@ -1123,7 +1169,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
       governance: { lintFiles },
       repository: { suppressionsAt },
     }).run({
@@ -1183,7 +1229,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
       governance: { lintFiles },
     }).run({
       ...createClassCheckRequest(paths),
@@ -1232,7 +1278,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
       governance: { lintFiles },
     }).run({
       ...createClassCheckRequest(paths),
@@ -1276,15 +1322,18 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       assert(firstEdition.outcome === "ok");
       const governance = lintingNothing();
       const lintFiles = vi.mocked(governance.lintFiles);
-      const ruleState = vi
-        .fn<QueryInstance["ruleState"]>()
-        .mockResolvedValue({ outcome: "failed", error: failure });
+      const query = createQueryReading([
+        [
+          paths.kept,
+          { configFile: { kind: "none" }, setting: { outcome: "failed", error: failure } },
+        ],
+      ]);
 
       const outcome = await createQueryRunner({
         projectionFiles,
         currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
         fileText: createDefaultFileTextPort({}),
-        query: { ...queryInstanceOver(CONFIGURED_ON), ruleState },
+        query,
         governance,
       }).run({
         ...createClassCheckRequest(paths),
@@ -1316,7 +1365,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance: lintingNothing(),
     }).run({
       ...createClassCheckRequest(paths),
@@ -1345,7 +1394,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
-      ruleState: RULE_ABSENT,
+      readings: [[paths.kept, CLASS_RULE_ABSENT]],
       governance,
     }).run({
       ...createClassCheckRequest(paths),
@@ -1382,7 +1431,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: RULE_ABSENT,
+      readings: [[paths.kept, CLASS_RULE_ABSENT]],
       governance,
     }).run({
       ...createClassCheckRequest(paths),
@@ -1422,7 +1471,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionReadingRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: RULE_ABSENT,
+      readings: [[paths.kept, CLASS_RULE_ABSENT]],
       governance: lintingNothing(),
       fileText: {
         ...createDefaultFileTextPort({}),
@@ -1474,7 +1523,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     const outcome = await createProjectionReadingRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.nestedSource, CLASS_RULE_ON]],
       governance: lintingNothing(),
       fileText: {
         ...fileText,
@@ -1583,7 +1632,7 @@ const runOverSlices = (request: {
   createProjectionRunner({
     projectionFiles: request.projectionFiles,
     currents: createSliceProjections(request),
-    ruleState: CONFIGURED_ON,
+    readings: [[request.paths.kept, CLASS_RULE_ON]],
     governance: lintingNothing(),
   }).run({
     ...createPackageConfigRequest(request.paths),
@@ -1705,7 +1754,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_THAT_DIFFERS,
       }),
-      ruleState: RULE_ABSENT,
+      readings: [[paths.kept, CLASS_RULE_ABSENT]],
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
@@ -1887,7 +1936,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents,
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
@@ -1946,7 +1995,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents,
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
@@ -1981,20 +2030,17 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(areRepoPaths(built));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
-    const {
-      kept,
-      webConfig,
-      walkerProjection,
-      strayDeclaration,
-      oldDeclaration,
-      packageSlice,
-      packageDeclaration,
-    } = built;
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const authored = [kept, walkerProjection, strayDeclaration, oldDeclaration];
+    const authored = [kept, built.walkerProjection, built.strayDeclaration, built.oldDeclaration];
     const governance = lintingNothing();
-    const query = queryInstanceOver(CONFIGURED_ON);
+    const query = createQueryReading([
+      [kept, CLASS_RULE_ON],
+      [built.walkerProjection, CLASS_RULE_ON],
+      [built.strayDeclaration, CLASS_RULE_ON],
+      [built.oldDeclaration, CLASS_RULE_ON],
+    ]);
     const projecting = createQueryRunner({
       projectionFiles,
       currents: createSliceProjections({
@@ -2019,7 +2065,10 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       outcome: { outcome: "ok", value: { ...NOTHING_FOUND, projection: "current", slices: [] } },
       linted: [[{ files: authored }]],
     });
-    expect(query.ignoredState).toHaveBeenCalledTimes(4);
+    expect(query.read).toHaveBeenCalledWith({
+      files: authored,
+      ruleIds: ["hone/authored-class-or-this#class-keyword"],
+    });
   });
 
   it("names a declaration it compares out of date when it was altered, and lints it when it is given as an input", async () => {
@@ -2056,7 +2105,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const projecting = createProjectionRunner({
       projectionFiles,
       currents,
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.checksDeclaration, CLASS_RULE_ON]],
       governance,
     });
 
@@ -2094,7 +2143,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const projecting = createProjectionRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
+      readings: [],
       governance,
     });
 
@@ -2151,7 +2200,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_NOT_WRITTEN,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
@@ -2204,7 +2253,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_THAT_DIFFERS,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
@@ -2261,7 +2310,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_NOT_WRITTEN,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance: lintingNothing(),
     }).run(request);
 
@@ -2311,7 +2360,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run(request);
     const linted = vi.mocked(governance.lintFiles).mock.calls;
@@ -2381,7 +2430,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance: lintingNothing(),
       fileText: present,
     }).run(request);
@@ -2469,7 +2518,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
-      ruleState: CONFIGURED_ON,
+      readings: [[kept, CLASS_RULE_ON]] as const,
       governance: lintingNothing(),
     };
 
@@ -2552,6 +2601,10 @@ const READING_NO_SOURCE: ReusedRulePort = {
   read: (request) => ({ outcome: "failed", error: { kind: "source-unread", ...request } }),
 };
 
+const NAMING_RULE_ON = createCheckedReading([
+  { ruleId: "hone/name-off-its-casing#naming-convention", state: CONFIGURED_ON },
+]);
+
 const createSourceRecordingRunner = (request: {
   readonly projectionFiles: EslintProjectionFiles;
   readonly kept: RepoPath;
@@ -2577,7 +2630,7 @@ const createSourceRecordingRunner = (request: {
       },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
-        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+        .mockReturnValue(createQueryReading([[paths.kept, NAMING_RULE_ON]])),
       createGovernanceInstance: vi
         .fn<EslintPort["createGovernanceInstance"]>()
         .mockReturnValue(lintingNothing()),
@@ -2651,7 +2704,7 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
     const runner = createProjectionReadingRunner({
       projectionFiles,
       currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance: lintingNothing(),
       fileText: fileTextWithPresence(
         new Map([
@@ -3299,7 +3352,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const outcome = await createProjectionRunner({
       projectionFiles,
       currents,
-      ruleState: CONFIGURED_ON,
+      readings: [[paths.kept, CLASS_RULE_ON]],
       governance,
     }).run({
       ...createClassCheckRequest(paths),
@@ -3368,6 +3421,15 @@ describe("createRequestChecksRunner, over Hone's naming check bound at an editio
 });
 
 describe("createRequestChecksRunner, over a team's check whose piece reuses an outside rule", () => {
+  const ACME_RULES_ON = createCheckedReading([
+    { ruleId: "acme/no-reassign", state: CONFIGURED_ON },
+    { ruleId: "acme/no-rebind", state: CONFIGURED_ON },
+  ]);
+
+  const REUSED_RULE_ON = createCheckedReading([
+    { ruleId: "acme/no-param-reassign", state: CONFIGURED_ON },
+  ]);
+
   const createReusingCheck = (request: { readonly acme: TeamRuleSet }): EngineCheck => ({
     name: "no-reassign",
     symptom: { ruleSet: request.acme, name: "team-only", title: "Team only" },
@@ -3468,7 +3530,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
           readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
           read: () => Promise.resolve({ outcome: "ok", value: { read } }),
         },
-        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createQueryInstance: () => createQueryReading([[request.paths.kept, REUSED_RULE_ON]]),
         createGovernanceInstance,
       },
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
@@ -3501,7 +3563,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
-        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+        .mockReturnValue(createQueryReading([[request.paths.kept, REUSED_RULE_ON]])),
       createGovernanceInstance,
     };
     const repository = createRepositoryHolding({
@@ -3578,7 +3640,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       }),
       eslint: {
         ...eslint,
-        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createQueryInstance: () => createQueryReading([[paths.kept, ACME_RULES_ON]]),
         createGovernanceInstance,
       },
       modules: { load },
@@ -3609,7 +3671,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     });
   });
 
-  const createClassGovernanceRunner = () => {
+  const createClassGovernanceRunner = (request: { readonly kept: RepoPath }) => {
     const projectionFiles = createEslintProjectionFiles();
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
@@ -3629,7 +3691,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       }),
       eslint: {
         ...eslint,
-        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createQueryInstance: () => createQueryReading([[request.kept, CLASS_RULE_ON]]),
         createGovernanceInstance,
       },
       modules: { load },
@@ -3642,7 +3704,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     assert(kept.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const { runner, createGovernanceInstance } = createClassGovernanceRunner();
+    const { runner, createGovernanceInstance } = createClassGovernanceRunner({ kept: kept.value });
     const loc = { start: { line: 2, column: 0 }, end: { line: 2, column: 40 } };
     const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValue([
       {
@@ -3705,7 +3767,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       }),
       eslint: {
         ...eslint,
-        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createQueryInstance: () => createQueryReading([[paths.kept, ACME_RULES_ON]]),
         createGovernanceInstance,
       },
       modules: { load },
@@ -3769,7 +3831,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       }),
       eslint: {
         ...eslint,
-        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createQueryInstance: () => createQueryReading([[paths.kept, ACME_RULES_ON]]),
         createGovernanceInstance,
       },
       modules: { load },
@@ -4005,7 +4067,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
         read: readSources,
       },
-      createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+      createQueryInstance: () => createQueryReading([[paths.kept, CLASS_RULE_ON]]),
       createGovernanceInstance,
     };
     const repository = createRepositoryHolding({
@@ -4401,7 +4463,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
         [configuration, { presence: "present", text: "" }],
         [declaration, DECLARATION_PRESENT],
       ]),
-      ruleState: CONFIGURED_ON,
+      readings: [[kept.value, CLASS_RULE_ON]],
       governance: lintingNothing(),
       fileText: fileTextWithPresence(
         new Map([[path.join({ segments: [SCRATCH_REPO_ROOT, "team.checks.ts"] }), "present"]]),
@@ -4505,7 +4567,10 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       projectionFiles,
       currents: new Map(),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([
+        [test, CLASS_RULE_ON],
+        [production, CLASS_RULE_ON],
+      ]),
       governance: { lintFiles },
       repository: createScopedRepository({ projectionFiles, slices: [] }),
     }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
@@ -4545,11 +4610,10 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       projectionFiles,
       currents: new Map(),
       fileText: createDefaultFileTextPort({}),
-      query: {
-        ignoredState: () => Promise.resolve({ outcome: "ok", value: "ignored" }),
-        ruleState: vi.fn<QueryInstance["ruleState"]>(),
-        configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
-      },
+      query: createQueryReading([
+        [test, IGNORED_READING],
+        [production, IGNORED_READING],
+      ]),
       governance: lintingNothing(),
       repository: createScopedRepository({ projectionFiles, slices: [] }),
     }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
@@ -4583,7 +4647,10 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       projectionFiles,
       currents: new Map(),
       fileText: createDefaultFileTextPort({}),
-      query: createQueryInstanceChanging({ from: RULE_ABSENT, to: CONFIGURED_ON }),
+      query: createQueryReading([
+        [test, CLASS_RULE_ABSENT],
+        [production, CLASS_RULE_ON],
+      ]),
       governance,
       repository: createScopedRepository({ projectionFiles, slices: [] }),
     }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
@@ -4624,7 +4691,10 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       currents: new Map(),
       governance: lintingNothing(),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(RULE_ABSENT),
+      query: createQueryReading([
+        [test, NAMED_CLASS_RULE_ABSENT],
+        [production, NAMED_CLASS_RULE_ABSENT],
+      ]),
     });
 
     const measured = await runNamedConfiguration({
@@ -4671,7 +4741,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       projectionFiles,
       currents: new Map(),
       fileText: createDefaultFileTextPort({}),
-      query: queryInstanceOver(CONFIGURED_ON),
+      query: createQueryReading([[kept, CLASS_RULE_ON]]),
       governance: lintingNothing(),
       repository: createScopedRepository({
         projectionFiles,

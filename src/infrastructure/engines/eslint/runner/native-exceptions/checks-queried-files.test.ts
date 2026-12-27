@@ -3,7 +3,9 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
@@ -15,14 +17,15 @@ import type { GoverningIgnores } from "../config-roots/governing-config.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 import type {
   ConfigFileSearch,
-  IgnoredState,
+  FileReading,
+  FileSetting,
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
   createProjectionEffect,
   listProjectionMisses,
   mapProjectionToJudgedMiss,
-  queriedFiles,
+  readConfiguredFiles,
   createNamedQueryExceptions,
 } from "./checks-queried-files.ts";
 import type { CheckedFile } from "./checks-rule-effects.ts";
@@ -72,7 +75,7 @@ const BROKEN_CONFIG: ConfigFileSearch = {
   path: "/repo/fixtures/bad/eslint.config.mjs",
 };
 
-const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
+const CONFIG_UNLOADABLE: Result<FileSetting, RunnerFailure> = {
   outcome: "failed",
   error: {
     kind: "team-config-unloadable",
@@ -92,36 +95,60 @@ const createLocation = (request: {
 
 const IGNORES_NOTHING = vi.fn<GoverningIgnores>().mockResolvedValue("not-ignored");
 
-describe("queriedFiles", () => {
+describe("readConfiguredFiles", () => {
   it("splits the files into ignored ones and checked ones with the state of each selected rule", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
-    const a = createRepoPath(A);
-    assert(a.outcome === "ok");
-    const b = createRepoPath(B);
-    assert(b.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi
-        .fn<QueryInstance["ignoredState"]>()
-        .mockResolvedValueOnce({ outcome: "ok", value: "ignored" })
-        .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
-      ruleState: vi
-        .fn<QueryInstance["ruleState"]>()
-        .mockResolvedValueOnce({ outcome: "ok", value: ENFORCED }),
-      configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
-    };
+    const paths = { a: A, b: B };
+    assert(areRepoPaths(paths));
+    const { a, b } = paths;
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          a,
+          {
+            configFile: { kind: "none" },
+            setting: { outcome: "ok", value: { ignored: "ignored" } },
+          },
+        ],
+        [
+          b,
+          {
+            configFile: { kind: "found", path: "/repo/src/eslint.config.mjs" },
+            setting: {
+              outcome: "ok",
+              value: {
+                ignored: "checked",
+                states: [{ ruleId: EXPLICIT_ANY.ruleId, state: ENFORCED }],
+              },
+            },
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
-      files: [a.value, b.value],
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
+      files: [a, b],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
     });
 
     expect(queried).toEqual({
       outcome: "ok",
-      value: { ignored: [a.value], checked: [checkedWith({ file: b.value, state: ENFORCED })] },
+      value: {
+        ignored: [a],
+        checked: [
+          {
+            ...checkedWith({ file: b, state: ENFORCED }),
+            configFile: { kind: "found", path: "/repo/src/eslint.config.mjs" },
+          },
+        ],
+      },
     });
+    expect(read.mock.calls).toEqual([
+      [{ files: ["src/a.ts", "src/b.ts"], ruleIds: ["hone/untyped-value#explicit-any"] }],
+    ]);
   });
 
   it("fails when the query fails", async () => {
@@ -129,20 +156,26 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
-        outcome: "failed",
-        error: {
-          kind: "team-config-unloadable",
-          detail: { kind: "parser-text", parser: "eslint", text: "broken" },
-        },
-      }),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "unknown" }),
-    };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          aPath.value,
+          {
+            configFile: { kind: "unknown" },
+            setting: {
+              outcome: "failed",
+              error: {
+                kind: "team-config-unloadable",
+                detail: { kind: "parser-text", parser: "eslint", text: "broken" },
+              },
+            },
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
@@ -166,21 +199,27 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const brokenFixtureFile = createRepoPath(BROKEN_FIXTURE_FILE);
     assert(brokenFixtureFile.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi
-        .fn<QueryInstance["configFileOf"]>()
-        .mockResolvedValueOnce(BROKEN_CONFIG)
-        .mockResolvedValueOnce({ kind: "found", path: "/repo/eslint.config.mjs" }),
-    };
+    const fixtures = createRepoPath("fixtures/bad");
+    assert(fixtures.outcome === "ok");
+    const read = vi
+      .fn<QueryInstance["read"]>()
+      .mockResolvedValueOnce(
+        new Map<RepoPath, FileReading>([
+          [brokenFixtureFile.value, { configFile: BROKEN_CONFIG, setting: CONFIG_UNLOADABLE }],
+        ]),
+      );
+    const readConfigFiles = vi
+      .fn<QueryInstance["readConfigFiles"]>()
+      .mockResolvedValueOnce(
+        new Map([[fixtures.value, { kind: "found", path: "/repo/eslint.config.mjs" }]]),
+      );
     const location = createLocation({
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
       repoRoot: repoRoot.value,
     });
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles },
       files: [brokenFixtureFile.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location,
@@ -190,6 +229,52 @@ describe("queriedFiles", () => {
       outcome: "ok",
       value: { ignored: [brokenFixtureFile.value], checked: [] },
     });
+    expect(readConfigFiles.mock.calls).toEqual([[{ folders: ["fixtures/bad", "fixtures"] }]]);
+  });
+
+  it("asks about the folders of every broken config, so each file below one is ignored", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const paths = {
+      badFile: BROKEN_FIXTURE_FILE,
+      badFolder: "fixtures/bad",
+      otherFile: "samples/worse/c.ts",
+      otherFolder: "samples/worse",
+    };
+    assert(areRepoPaths(paths));
+    const otherConfig: ConfigFileSearch = {
+      kind: "found",
+      path: "/repo/samples/worse/eslint.config.mjs",
+    };
+    const rootConfig: ConfigFileSearch = { kind: "found", path: "/repo/eslint.config.mjs" };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [paths.badFile, { configFile: BROKEN_CONFIG, setting: CONFIG_UNLOADABLE }],
+        [paths.otherFile, { configFile: otherConfig, setting: CONFIG_UNLOADABLE }],
+      ]),
+    );
+    const readConfigFiles = vi.fn<QueryInstance["readConfigFiles"]>().mockResolvedValueOnce(
+      new Map([
+        [paths.badFolder, rootConfig],
+        [paths.otherFolder, rootConfig],
+      ]),
+    );
+    const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("ignored");
+
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles },
+      files: [paths.badFile, paths.otherFile],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "ok",
+      value: { ignored: ["fixtures/bad/b.ts", "samples/worse/c.ts"], checked: [] },
+    });
+    expect(readConfigFiles.mock.calls).toEqual([
+      [{ folders: ["fixtures/bad", "fixtures", "samples/worse", "samples"] }],
+    ]);
   });
 
   it("fails naming the broken config and how to repair it when the governing config does not ignore its folder", async () => {
@@ -197,14 +282,23 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const brokenFixtureFile = createRepoPath(BROKEN_FIXTURE_FILE);
     assert(brokenFixtureFile.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(BROKEN_CONFIG),
-    };
+    const fixtures = createRepoPath("fixtures/bad");
+    assert(fixtures.outcome === "ok");
+    const read = vi
+      .fn<QueryInstance["read"]>()
+      .mockResolvedValueOnce(
+        new Map<RepoPath, FileReading>([
+          [brokenFixtureFile.value, { configFile: BROKEN_CONFIG, setting: CONFIG_UNLOADABLE }],
+        ]),
+      );
+    const readConfigFiles = vi
+      .fn<QueryInstance["readConfigFiles"]>()
+      .mockResolvedValueOnce(
+        new Map([[fixtures.value, { kind: "found", path: "/repo/eslint.config.mjs" }]]),
+      );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles },
       files: [brokenFixtureFile.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
@@ -232,16 +326,20 @@ describe("queriedFiles", () => {
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi
-        .fn<QueryInstance["configFileOf"]>()
-        .mockResolvedValue({ kind: "found", path: "/repo/eslint.config.mjs" }),
-    };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          aPath.value,
+          {
+            configFile: { kind: "found", path: "/repo/eslint.config.mjs" },
+            setting: CONFIG_UNLOADABLE,
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf, repoRoot: repoRoot.value }),
@@ -267,16 +365,20 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi
-        .fn<QueryInstance["configFileOf"]>()
-        .mockResolvedValue({ kind: "found", path: "/workspace/eslint.config.mjs" }),
-    };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          aPath.value,
+          {
+            configFile: { kind: "found", path: "/workspace/eslint.config.mjs" },
+            setting: CONFIG_UNLOADABLE,
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
@@ -301,16 +403,20 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi
-        .fn<QueryInstance["configFileOf"]>()
-        .mockResolvedValue({ kind: "found", path: "D:\\eslint.config.mjs" }),
-    };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          aPath.value,
+          {
+            configFile: { kind: "found", path: "D:\\eslint.config.mjs" },
+            setting: CONFIG_UNLOADABLE,
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: {
@@ -340,21 +446,30 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
-    const configFileOf = vi.fn<QueryInstance["configFileOf"]>();
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
-        outcome: "failed",
-        error: {
-          kind: "plugin-conflict",
-          detail: { kind: "parser-text", parser: "eslint", text: 'Cannot redefine plugin "hone"' },
-        },
-      }),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf,
-    };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          aPath.value,
+          {
+            configFile: { kind: "none" },
+            setting: {
+              outcome: "failed",
+              error: {
+                kind: "plugin-conflict",
+                detail: {
+                  kind: "parser-text",
+                  parser: "eslint",
+                  text: 'Cannot redefine plugin "hone"',
+                },
+              },
+            },
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
@@ -367,7 +482,7 @@ describe("queriedFiles", () => {
         detail: { kind: "parser-text", parser: "eslint", text: 'Cannot redefine plugin "hone"' },
       },
     });
-    expect(configFileOf).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("gives back unchanged an invalid output the query meets reading a rule's state", async () => {
@@ -375,23 +490,30 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
-    const configFileOf = vi.fn<QueryInstance["configFileOf"]>();
-    const query: QueryInstance = {
-      ignoredState: vi
-        .fn<QueryInstance["ignoredState"]>()
-        .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
-      ruleState: vi.fn<QueryInstance["ruleState"]>().mockResolvedValueOnce({
-        outcome: "failed",
-        error: {
-          kind: "runner-invalid-output",
-          detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
-        },
-      }),
-      configFileOf,
-    };
+    const read = vi.fn<QueryInstance["read"]>().mockResolvedValueOnce(
+      new Map<RepoPath, FileReading>([
+        [
+          aPath.value,
+          {
+            configFile: { kind: "none" },
+            setting: {
+              outcome: "failed",
+              error: {
+                kind: "runner-invalid-output",
+                detail: {
+                  kind: "case-without-one-verdict",
+                  check: "loops#counted",
+                  caseName: "class",
+                },
+              },
+            },
+          },
+        ],
+      ]),
+    );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
@@ -404,7 +526,7 @@ describe("queriedFiles", () => {
         detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
       },
     });
-    expect(configFileOf).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("names the configured projection file to spread when no ESLint config applies to a file", async () => {
@@ -412,14 +534,16 @@ describe("queriedFiles", () => {
     assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
-    const query: QueryInstance = {
-      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
-      ruleState: vi.fn<QueryInstance["ruleState"]>(),
-      configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "none" }),
-    };
+    const read = vi
+      .fn<QueryInstance["read"]>()
+      .mockResolvedValueOnce(
+        new Map<RepoPath, FileReading>([
+          [aPath.value, { configFile: { kind: "none" }, setting: CONFIG_UNLOADABLE }],
+        ]),
+      );
 
-    const queried = await queriedFiles({
-      query,
+    const queried = await readConfiguredFiles({
+      query: { read, readConfigFiles: vi.fn<QueryInstance["readConfigFiles"]>() },
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: {

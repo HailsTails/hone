@@ -8,6 +8,7 @@ import type {
   ConfigFileSearch,
   EslintPort,
   IgnoredState,
+  FolderConfigFiles,
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 
@@ -27,7 +28,7 @@ export type GoverningIgnores = (question: GoverningIgnoreQuestion) => Promise<Go
 export type GoverningVerdict = "ignored-by-governing-config" | "not-ignored";
 
 export type GoverningLookup = {
-  readonly query: QueryInstance;
+  readonly folderConfigFiles: FolderConfigFiles;
   readonly governingIgnoreOf: GoverningIgnores;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
@@ -82,9 +83,9 @@ export const cachedGoverningIgnores = (request: {
   };
 };
 
-const repositoryFolderOf = (request: {
-  readonly folder: string;
-}): RepoPath | "repository-root" | "outside-repository" => {
+type RepositoryFolder = RepoPath | "repository-root" | "outside-repository";
+
+const mapPathToRepositoryFolder = (request: { readonly folder: string }): RepositoryFolder => {
   if (request.folder === REPOSITORY_ROOT_FOLDER) {
     return "repository-root";
   }
@@ -116,7 +117,7 @@ const placedGoverningConfig = (request: {
   if (placed.relation === "different-root") {
     return undefined;
   }
-  const repositoryFolder = repositoryFolderOf({
+  const repositoryFolder = mapPathToRepositoryFolder({
     folder: request.lookup.path.repositoryDirectoryOf({ path: placed.path }),
   });
   const folder = request.lookup.path.resolve({
@@ -147,20 +148,20 @@ const targetOf = (request: {
   return parsed.success ? { kind: request.kind, path: parsed.data } : undefined;
 };
 
-const verdictAbove = (request: {
+const readVerdictAbove = (request: {
   readonly lookup: GoverningLookup;
   readonly governing: PlacedGoverningConfig;
   readonly file: RepoPath;
 }): Promise<GoverningVerdict> =>
   request.governing.repositoryFolder === "repository-root"
     ? Promise.resolve("not-ignored")
-    : governingVerdict({
+    : readGoverningVerdict({
         lookup: request.lookup,
         boundary: request.governing.repositoryFolder,
         file: request.file,
       });
 
-const fileVerdict = (request: {
+const readFileVerdict = (request: {
   readonly lookup: GoverningLookup;
   readonly governing: PlacedGoverningConfig;
   readonly file: RepoPath;
@@ -179,7 +180,7 @@ const fileVerdict = (request: {
     );
 };
 
-const verdictOfGoverning = (request: {
+const readBoundaryVerdict = (request: {
   readonly lookup: GoverningLookup;
   readonly governing: PlacedGoverningConfig;
   readonly boundary: RepoPath;
@@ -195,44 +196,77 @@ const verdictOfGoverning = (request: {
       target,
     })
     .then((answer): Promise<GoverningVerdict> =>
-      answer === "ignored" ? fileVerdict(request) : verdictAbove(request),
+      answer === "ignored" ? readFileVerdict(request) : readVerdictAbove(request),
     );
 };
 
-const governingVerdict = (request: {
+const readGoverningVerdict = (request: {
   readonly lookup: GoverningLookup;
   readonly boundary: RepoPath;
   readonly file: RepoPath;
-}): Promise<GoverningVerdict> =>
-  request.lookup.query
-    .configFileOf({ file: request.boundary })
-    .then((search): GoverningVerdict | Promise<GoverningVerdict> => {
-      const governing = placedGoverningConfig({
-        lookup: request.lookup,
-        search,
-        boundary: request.boundary,
-      });
-      return governing === undefined
-        ? "not-ignored"
-        : verdictOfGoverning({ ...request, governing });
-    });
+}): Promise<GoverningVerdict> => {
+  const search = request.lookup.folderConfigFiles.get(request.boundary);
+  if (search === undefined) return Promise.resolve("not-ignored");
+  const governing = placedGoverningConfig({
+    lookup: request.lookup,
+    search,
+    boundary: request.boundary,
+  });
+  return governing === undefined
+    ? Promise.resolve("not-ignored")
+    : readBoundaryVerdict({ ...request, governing });
+};
 
-export const brokenConfigVerdict = (request: {
+type RepositoryPlace = Pick<GoverningLookup, "path" | "repoRoot">;
+
+const mapConfigToFolder = (
+  request: RepositoryPlace & { readonly brokenConfig: string },
+): RepositoryFolder => {
+  const placed = request.path.relative({ from: request.repoRoot, to: request.brokenConfig });
+  return placed.relation === "different-root"
+    ? "outside-repository"
+    : mapPathToRepositoryFolder({
+        folder: request.path.repositoryDirectoryOf({ path: placed.path }),
+      });
+};
+
+const listEnclosingFolders = (
+  request: Pick<RepositoryPlace, "path"> & {
+    readonly folder: RepositoryFolder;
+  },
+): readonly RepoPath[] => {
+  const { folder, path } = request;
+  if (folder === "repository-root" || folder === "outside-repository") return [];
+  const above = mapPathToRepositoryFolder({ folder: path.repositoryDirectoryOf({ path: folder }) });
+  return [folder, ...listEnclosingFolders({ path, folder: above })];
+};
+
+export const readConfigFilesAbove = (
+  request: RepositoryPlace & {
+    readonly query: Pick<QueryInstance, "readConfigFiles">;
+    readonly brokenConfigs: readonly string[];
+  },
+): Promise<FolderConfigFiles> => {
+  const folders = new Set(
+    request.brokenConfigs.flatMap((brokenConfig) =>
+      listEnclosingFolders({
+        path: request.path,
+        folder: mapConfigToFolder({ ...request, brokenConfig }),
+      }),
+    ),
+  );
+  return folders.size === 0
+    ? Promise.resolve(new Map())
+    : request.query.readConfigFiles({ folders: [...folders] });
+};
+
+export const readBrokenConfigVerdict = (request: {
   readonly lookup: GoverningLookup;
   readonly brokenConfig: string;
   readonly file: RepoPath;
 }): Promise<GoverningVerdict> => {
-  const placed = request.lookup.path.relative({
-    from: request.lookup.repoRoot,
-    to: request.brokenConfig,
-  });
-  if (placed.relation === "different-root") {
-    return Promise.resolve("not-ignored");
-  }
-  const boundary = repositoryFolderOf({
-    folder: request.lookup.path.repositoryDirectoryOf({ path: placed.path }),
-  });
+  const boundary = mapConfigToFolder({ ...request.lookup, brokenConfig: request.brokenConfig });
   return boundary === "repository-root" || boundary === "outside-repository"
     ? Promise.resolve("not-ignored")
-    : governingVerdict({ lookup: request.lookup, boundary, file: request.file });
+    : readGoverningVerdict({ lookup: request.lookup, boundary, file: request.file });
 };

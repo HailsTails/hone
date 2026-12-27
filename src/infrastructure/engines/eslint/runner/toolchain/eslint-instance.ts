@@ -150,7 +150,7 @@ export type ConfigFileSearch =
 
 const CONFIG_UNKNOWN: ConfigFileSearch = { kind: "unknown" };
 
-const searchedConfigFile = (request: {
+const mapFoundToConfigFileSearch = (request: {
   readonly found: Result<string | undefined, RunnerFailure>;
 }): ConfigFileSearch => {
   if (request.found.outcome === "failed") {
@@ -161,15 +161,30 @@ const searchedConfigFile = (request: {
     : { kind: "found", path: request.found.value };
 };
 
+export type FileSetting =
+  | { readonly ignored: "ignored" }
+  | {
+      readonly ignored: "checked";
+      readonly states: readonly { readonly ruleId: string; readonly state: RuleState }[];
+    };
+
+export type FileReading = {
+  readonly configFile: ConfigFileSearch;
+  readonly setting: Result<FileSetting, RunnerFailure>;
+};
+
+export type FileReadings = ReadonlyMap<RepoPath, FileReading>;
+
+export type FolderConfigFiles = ReadonlyMap<RepoPath, ConfigFileSearch>;
+
 export type QueryInstance = {
-  readonly ignoredState: (request: {
-    readonly file: RepoPath;
-  }) => Promise<Result<IgnoredState, RunnerFailure>>;
-  readonly ruleState: (request: {
-    readonly file: RepoPath;
-    readonly ruleId: string;
-  }) => Promise<Result<RuleState, RunnerFailure>>;
-  readonly configFileOf: (request: { readonly file: RepoPath }) => Promise<ConfigFileSearch>;
+  readonly read: (request: {
+    readonly files: readonly RepoPath[];
+    readonly ruleIds: readonly string[];
+  }) => Promise<FileReadings>;
+  readonly readConfigFiles: (request: {
+    readonly folders: readonly RepoPath[];
+  }) => Promise<FolderConfigFiles>;
 };
 
 export type GovernanceInstance = {
@@ -462,48 +477,84 @@ const mapResolvedToFileConfig = (request: {
       };
 };
 
-const createFileConfigReader = (request: {
-  readonly surface: Promise<Result<EslintSurface, RunnerFailure>>;
-}): ((file: RepoPath) => Promise<FileConfig>) => {
-  const read = new Map<RepoPath, Promise<FileConfig>>();
-  return (file) => {
-    const previous = read.get(file);
-    if (previous !== undefined) return previous;
-    const config = onSurface({
-      surface: request.surface,
-      act: (eslint) => eslint.calculateConfigForFile({ filePath: file }),
-      onRejected: createQueryFailure,
-    }).then((resolved) => mapResolvedToFileConfig({ file, resolved }));
-    read.set(file, config);
-    return config;
+type SharedSurface = { readonly surface: Promise<Result<EslintSurface, RunnerFailure>> };
+
+type SurfaceQuery = SharedSurface & {
+  readonly file: RepoPath;
+  readonly ruleIds: readonly string[];
+};
+
+const readCheckedSetting = async (
+  request: SurfaceQuery,
+): Promise<Result<FileSetting, RunnerFailure>> => {
+  if (request.ruleIds.length === 0) {
+    return { outcome: "ok", value: { ignored: "checked", states: [] } };
+  }
+  const resolved = await onSurface({
+    surface: request.surface,
+    act: (eslint) => eslint.calculateConfigForFile({ filePath: request.file }),
+    onRejected: createQueryFailure,
+  });
+  const config = mapResolvedToFileConfig({ file: request.file, resolved });
+  if (config.outcome === "failed") return config;
+  return {
+    outcome: "ok",
+    value: {
+      ignored: "checked",
+      states: request.ruleIds.map((ruleId) => ({
+        ruleId,
+        state: ruleStateOf({ resolved: config.value, ruleId }),
+      })),
+    },
   };
 };
 
-const mapSurfaceToQuery = (request: {
-  readonly surface: Promise<Result<EslintSurface, RunnerFailure>>;
-}): QueryInstance => {
-  const readFileConfig = createFileConfigReader(request);
-  return {
-    ignoredState: (query) =>
-      onSurface({
-        surface: request.surface,
-        act: (eslint) => ignoredStateOf({ eslint, file: query.file }),
-        onRejected: createQueryFailure,
-      }),
-    ruleState: (query) =>
-      readFileConfig(query.file).then((config): Result<RuleState, RunnerFailure> =>
-        config.outcome === "failed"
-          ? config
-          : { outcome: "ok", value: ruleStateOf({ resolved: config.value, ruleId: query.ruleId }) },
-      ),
-    configFileOf: (query) =>
-      onSurface({
-        surface: request.surface,
-        act: (eslint) => eslint.findConfigFile({ filePath: query.file }),
-        onRejected: createToolFailure,
-      }).then((found) => searchedConfigFile({ found })),
-  };
+const readFileSetting = async (
+  request: SurfaceQuery,
+): Promise<Result<FileSetting, RunnerFailure>> => {
+  const ignored = await onSurface({
+    surface: request.surface,
+    act: (eslint) => ignoredStateOf({ eslint, file: request.file }),
+    onRejected: createQueryFailure,
+  });
+  if (ignored.outcome === "failed") return ignored;
+  switch (ignored.value) {
+    case "ignored":
+      return { outcome: "ok", value: { ignored: "ignored" } };
+    case "checked":
+      return readCheckedSetting(request);
+  }
 };
+
+const readConfigFile = (
+  request: SharedSurface & { readonly path: RepoPath },
+): Promise<ConfigFileSearch> =>
+  onSurface({
+    surface: request.surface,
+    act: (eslint) => eslint.findConfigFile({ filePath: request.path }),
+    onRejected: createToolFailure,
+  }).then((found) => mapFoundToConfigFileSearch({ found }));
+
+const readFile = async (request: SurfaceQuery): Promise<readonly [RepoPath, FileReading]> => {
+  const setting = await readFileSetting(request);
+  const configFile = await readConfigFile({ surface: request.surface, path: request.file });
+  return [request.file, { configFile, setting }];
+};
+
+const createQueryOnSurface = (request: SharedSurface): QueryInstance => ({
+  read: ({ files, ruleIds }) =>
+    Promise.all(files.map((file) => readFile({ ...request, file, ruleIds }))).then(
+      (readings) => new Map(readings),
+    ),
+  readConfigFiles: ({ folders }) =>
+    Promise.all(
+      folders.map((folder) =>
+        readConfigFile({ ...request, path: folder }).then(
+          (configFile): readonly [RepoPath, ConfigFileSearch] => [folder, configFile],
+        ),
+      ),
+    ).then((configFiles) => new Map(configFiles)),
+});
 
 const lintedCaseOf = (request: {
   readonly eslint: EslintSurface;
@@ -628,7 +679,7 @@ export const createEslintPort = (options: {
   boundary: options.toolchain.boundary,
   reusedRuleSources: options.reusedRuleSources,
   createQueryInstance: (request) =>
-    mapSurfaceToQuery({
+    createQueryOnSurface({
       surface: createSurface({
         createEslint: options.toolchain.createEslint,
         options:
