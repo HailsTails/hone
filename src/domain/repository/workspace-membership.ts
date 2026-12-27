@@ -6,10 +6,35 @@ const ROOT_MANIFEST = "package.json";
 
 const LEADING_CURRENT_FOLDER = /^\.\//;
 
-const mapGlobToManifestExpression = (glob: string): RegExp =>
-  createGlobExpression(
-    `${glob.replace(LEADING_CURRENT_FOLDER, "").replace(TRAILING_SEPARATORS, "")}/${ROOT_MANIFEST}`,
+const INNERMOST_BRACES = /\{([^{}]*)\}/;
+
+const createBraceExpansions = (glob: string): readonly string[] => {
+  const braces = INNERMOST_BRACES.exec(glob);
+  if (braces === null) return [glob];
+  const [written, choices = ""] = braces;
+  return choices
+    .split(",")
+    .flatMap((choice) =>
+      createBraceExpansions(
+        `${glob.slice(0, braces.index)}${choice}${glob.slice(braces.index + written.length)}`,
+      ),
+    );
+};
+
+const mapGlobToManifestExpressions = (glob: string): readonly RegExp[] =>
+  createBraceExpansions(glob).map((expanded) =>
+    createGlobExpression(
+      `${expanded.replace(LEADING_CURRENT_FOLDER, "").replace(TRAILING_SEPARATORS, "")}/${ROOT_MANIFEST}`,
+    ),
   );
+
+const mapGlobToHolding = (request: {
+  readonly glob: string;
+  readonly manifest: RepoPath;
+}): "held" | "unheld" =>
+  mapGlobToManifestExpressions(request.glob).some((expression) => expression.test(request.manifest))
+    ? "held"
+    : "unheld";
 
 export const mapManifestToWorkspaceMembership = (request: {
   readonly manifest: RepoPath;
@@ -18,9 +43,11 @@ export const mapManifestToWorkspaceMembership = (request: {
   if (request.manifest === ROOT_MANIFEST) return "member";
   const included = request.globs
     .filter((glob) => !glob.startsWith("!"))
-    .some((glob) => mapGlobToManifestExpression(glob).test(request.manifest));
+    .some((glob) => mapGlobToHolding({ glob, manifest: request.manifest }) === "held");
   const excluded = request.globs
     .filter((glob) => glob.startsWith("!"))
-    .some((glob) => mapGlobToManifestExpression(glob.slice(1)).test(request.manifest));
+    .some(
+      (glob) => mapGlobToHolding({ glob: glob.slice(1), manifest: request.manifest }) === "held",
+    );
   return included && !excluded ? "member" : "outside";
 };

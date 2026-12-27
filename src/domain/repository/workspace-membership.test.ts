@@ -18,6 +18,19 @@ describe("mapManifestToWorkspaceMembership", () => {
       globs: ["packages/*", "!packages/legacy"],
       membership: "outside",
     },
+    {
+      manifest: "packages/core/package.json",
+      globs: ["packages/{fixtures,core}"],
+      membership: "member",
+    },
+    { manifest: "apps/web/package.json", globs: ["{apps,packages}/*"], membership: "member" },
+    { manifest: "apps/web/package.json", globs: ["{apps,{tools,libs}}/*"], membership: "member" },
+    { manifest: "libs/ui/package.json", globs: ["{apps,{tools,libs}}/*"], membership: "member" },
+    {
+      manifest: "packages/orders/fixtures/vue/package.json",
+      globs: ["packages/**", "!**/{fixtures,tests}/**"],
+      membership: "outside",
+    },
   ] as const)(
     "names $manifest under $globs a workspace $membership",
     ({ manifest, globs, membership }) => {

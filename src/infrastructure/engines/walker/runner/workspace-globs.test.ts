@@ -34,12 +34,24 @@ describe("readWorkspaceGlobs", () => {
       globs: ["tools/*", "packages/*", "!packages/legacy"],
     },
     {
-      name: "nothing from a manifest with no workspaces or an unparseable declaration",
+      name: "nothing from a manifest with no workspaces or an unparseable pnpm-workspace.yaml",
       files: ["package.json", "pnpm-workspace.yaml"],
       texts: {
         "package.json": '{ "name": "app" }',
         "pnpm-workspace.yaml": "packages:\n  - a/*\n  - 'b\n",
       },
+      globs: [],
+    },
+    {
+      name: "nothing from an unparseable package.json",
+      files: ["package.json"],
+      texts: { "package.json": '{ "workspaces": [' },
+      globs: [],
+    },
+    {
+      name: "nothing from declarations it cannot read",
+      files: ["package.json", "pnpm-workspace.yaml"],
+      texts: {},
       globs: [],
     },
   ])("reads $name", ({ files, texts, globs }) => {
