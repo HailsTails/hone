@@ -1,5 +1,5 @@
 import { mapTextToPattern } from "../../../domain/pattern-text.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { VersionOneProjectionFailure } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -21,7 +21,7 @@ const VERSION_ONE_ESLINT_PROJECTION = /(?:^|\/)disciplines\.eslint\.mjs$/;
 export type VersionOneImportsMapping = (request: {
   readonly file: RepoPath;
   readonly text: string;
-}) => Promise<Result<VersionTwoImports, UpgradeLoadFailure>>;
+}) => Promise<Result<VersionTwoImports, VersionOneProjectionFailure>>;
 
 export type ProjectionPatchRequest = {
   readonly mapImports: VersionOneImportsMapping;

@@ -1,7 +1,7 @@
 import type { AnchorKind } from "../../../domain/finding/anchor.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeclaredEditions } from "../../../domain/rule-set/edition-types.ts";
@@ -34,7 +34,7 @@ export type SpecifierRefusal = {
   readonly line: number;
 };
 
-export type SitesUnread = { readonly reason: "sites-unread"; readonly failure: UpgradeLoadFailure };
+export type SitesUnread = { readonly reason: "sites-unread"; readonly failure: UpgradeReadFailure };
 
 export type ImportsRewrittenOf = (request: {
   readonly text: string;
@@ -44,7 +44,7 @@ export type ImportsRewrittenOf = (request: {
   readonly moved: ReadonlyMap<RepoPath, RepoPath>;
 }) => Result<string, SpecifierRefusal | SitesUnread>;
 
-export type ImportsRewriterOf = () => Promise<Result<ImportsRewrittenOf, UpgradeLoadFailure>>;
+export type ImportsRewriterOf = () => Promise<Result<ImportsRewrittenOf, UpgradeReadFailure>>;
 
 export type ClauseNaming =
   | { readonly naming: "named"; readonly check: CheckNames; readonly title: string }
@@ -96,4 +96,4 @@ export type TeamRuleSetsRequest = {
 
 export type VersionOneTeamLayoutsOf = (
   request: TeamRuleSetsRequest,
-) => Result<readonly VersionOneTeamLayout[], UpgradeLoadFailure>;
+) => Result<readonly VersionOneTeamLayout[], UpgradeReadFailure>;

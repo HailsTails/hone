@@ -11,7 +11,7 @@ import { createFindingCounts } from "../../../domain/records/answering/finding-c
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { CheckReport } from "../../../domain/report/upgrade/check-report.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { createProofRuns } from "./proof-runs.ts";
@@ -89,7 +89,6 @@ describe("createProofRuns", () => {
       doublyHeld: [],
       invalidRecords: [],
       unmeasured: [],
-      projectionProblems: [],
       assessment: [],
     };
 
@@ -107,7 +106,11 @@ describe("createProofRuns", () => {
   });
 
   it("carries a version 1 failure as it was", async () => {
-    const failure: UpgradeLoadFailure = { kind: "selection-absent", repo: "/repo" };
+    const failure: FileUnreadable = {
+      kind: "file-unreadable",
+      path: "/repo/disciplines.json",
+      detail: "EACCES",
+    };
     const runs = createProofRuns({
       versionOne: vi
         .fn<ProofRunSources["versionOne"]>()

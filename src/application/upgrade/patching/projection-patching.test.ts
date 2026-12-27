@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -324,9 +324,10 @@ describe("patchedProjectionsOf", () => {
     const projection = createRepoPath(PROJECTION);
     assert(projection.outcome === "ok");
     const apply = vi.fn<ProofEffects["apply"]>();
-    const unmapped: UpgradeLoadFailure = {
-      kind: "unexpected-error",
-      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+    const unmapped: FileUnreadable = {
+      kind: "file-unreadable",
+      path: "/repo/disciplines.json",
+      detail: "EACCES",
     };
 
     const patched = await patchedProjectionsOf({

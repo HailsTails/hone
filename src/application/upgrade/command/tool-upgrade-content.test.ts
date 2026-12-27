@@ -6,7 +6,7 @@ import type {
   UpgradeCatalogue,
   VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import {
@@ -85,7 +85,11 @@ const SELECTION: ConsumerSelectionFile = {
   checkEditions: "pinned",
 };
 
-const UNREADABLE: UpgradeLoadFailure = { kind: "selection-absent", repo: "/repo" };
+const UNREADABLE: FileUnreadable = {
+  kind: "file-unreadable",
+  path: "/repo/disciplines.json",
+  detail: "EACCES",
+};
 
 describe("readToolUpgradeContent", () => {
   it("gives the record kinds and the checks of Hone's own catalogue", () => {

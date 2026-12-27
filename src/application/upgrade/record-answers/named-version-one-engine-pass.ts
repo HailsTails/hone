@@ -74,20 +74,8 @@ const mapMeasurementsToProjectionProblem = (request: {
   const problem = request.measurements
     .map(({ report }) => report)
     .find(
-      (
-        report,
-      ): report is Extract<
-        NamedEngineRun,
-        {
-          readonly projection: Exclude<
-            NamedEngineRun["projection"],
-            "none" | "current" | "current-with-file"
-          >;
-        }
-      > =>
-        report.projection !== "none" &&
-        report.projection !== "current" &&
-        report.projection !== "current-with-file",
+      (report): report is Extract<NamedEngineRun, { readonly projection: "not-included" }> =>
+        report.projection === "not-included",
     );
   return problem === undefined
     ? undefined

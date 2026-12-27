@@ -2,7 +2,10 @@ import type {
   PlacedEntry,
   StructuralExceptionEntry,
 } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type {
+  ExceptionRecordsReadFailure,
+  ExceptionRecordsSplitFailure,
+} from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
@@ -17,8 +20,8 @@ export type RecordsSplit =
   | { readonly effect: "already-split" | "no-records"; readonly path: RepoPath };
 
 export type ExceptionRepository = {
-  readonly read: () => Result<readonly PlacedEntry[], UpgradeLoadFailure>;
-  readonly moveToSplitLayout: () => Result<RecordsSplit, UpgradeLoadFailure>;
+  readonly read: () => Result<readonly PlacedEntry[], ExceptionRecordsReadFailure>;
+  readonly moveToSplitLayout: () => Result<RecordsSplit, ExceptionRecordsSplitFailure>;
 };
 
 export type FoundTreeExceptions = {

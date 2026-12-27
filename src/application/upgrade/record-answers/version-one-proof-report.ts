@@ -43,7 +43,6 @@ export const createVersionOneProofReport = async (
       uncovered: request.selection.selection.uncovered,
       invalidRecords: request.exceptions.invalid,
       unmeasured: request.unmeasured,
-      projectionProblems: [],
       assessment: request.assessment,
     },
   };

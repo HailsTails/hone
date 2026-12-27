@@ -1,4 +1,4 @@
-import type { ExceptionKind } from "./exception-entry.ts";
+import type { ExceptionKind } from "./exception-kind.ts";
 
 export type ImportedKind = Exclude<ExceptionKind, "clause-wide-carve-out">;
 

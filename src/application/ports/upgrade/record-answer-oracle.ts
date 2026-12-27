@@ -10,7 +10,7 @@ import type {
   UpgradeRefusals,
 } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { VersionTwoReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { VersionOneProjectionFailure } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
@@ -30,12 +30,7 @@ export type CarveOutAnswered = {
   readonly answer: CarveOutAnswer;
 };
 
-export type ProjectionNotCurrentState =
-  | "out-of-date"
-  | "missing"
-  | "not-applied"
-  | "not-included"
-  | "unconfigured";
+export type ProjectionNotCurrentState = "not-included" | "not-applied";
 
 export type LocationAnswered = {
   readonly kind: "authorised-location";
@@ -58,7 +53,10 @@ export type OracleFailure =
   | { readonly kind: "check-without-projected-rule"; readonly check: CheckAddressText }
   | { readonly kind: "version-one-settings-refused"; readonly refusals: UpgradeRefusals }
   | { readonly kind: "version-one-names-refused"; readonly refusals: ClauseNameRefusals }
-  | { readonly kind: "version-one-unloaded"; readonly failure: UpgradeLoadFailure | SymptomUnheld }
+  | {
+      readonly kind: "version-one-unloaded";
+      readonly failure: VersionOneProjectionFailure | SymptomUnheld;
+    }
   | {
       readonly kind: "projection-not-current";
       readonly file: RepoPath;
