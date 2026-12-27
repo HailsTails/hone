@@ -1999,8 +1999,8 @@ describe("createWalkerRunner conform", () => {
     ]);
   });
 
-  it("hands a case a reader with no base to compare with when its piece reads vendored", async () => {
-    const paths = { config: CONFIG };
+  it("hands a case its declared vendored folders as changes since the base when its piece reads vendored", async () => {
+    const paths = { file: "vendor/acme/client.ts", folder: "vendor/acme" };
     assert(areRepoPaths(paths));
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2008,6 +2008,7 @@ describe("createWalkerRunner conform", () => {
       ...createBinding({ address: FIRST, module: "shared.ts", edition: firstEdition.value }),
       conventions: ["vendored"],
     } satisfies CheckBinding;
+    const acme = { folder: paths.folder, outsideParty: "acme", version: "2.1.0" };
     const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
@@ -2015,7 +2016,15 @@ describe("createWalkerRunner conform", () => {
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       bindings: [reading],
-      cases: [{ name: "config", fileName: paths.config, source: "{}", expectedLines: [] }],
+      cases: [
+        {
+          name: "edit",
+          fileName: paths.file,
+          source: "",
+          expectedLines: [1],
+          vendored: [{ ...acme, versionAtBase: "2.1.0" }],
+        },
+      ],
     });
     const [checkCall] = createPreparedCheck.mock.calls;
     assert.isDefined(checkCall);
@@ -2023,7 +2032,10 @@ describe("createWalkerRunner conform", () => {
     assert.isDefined(readVendoredChanges);
     const changes = readVendoredChanges();
 
-    expect(changes).toEqual({ measured: "no", base: { state: "not-given" } });
+    expect(changes).toEqual({
+      measured: "yes",
+      folders: [{ ...acme, since: "same-version", files: [paths.file] }],
+    });
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {

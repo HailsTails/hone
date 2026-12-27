@@ -168,6 +168,12 @@ describe("createNamedCheckExamplesRepository", () => {
       ],
     },
     {
+      name: "an example declaring vendored folders when its check does not read vendored",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1]}],"allow":[{"check":"branch-in-a-test#test-body","name":"bump","fileName":"vendor/acme/a.ts","source":"","expectedLines":[],"vendored":[{"folder":"vendor/acme","outsideParty":"acme","version":"2.0.0","versionAtBase":"1.0.0"}]}]}',
+      faults: [{ kind: "example-convention-unread", example: "bump", convention: "vendored" }],
+    },
+    {
       name: "a tag that is not a check address, beside a flagged example that names no line",
       document:
         '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"a.ts","source":"","expectedLines":[]}],"allow":[{"check":"rebinding","name":"plain","fileName":"a.ts","source":"","expectedLines":[]}]}',

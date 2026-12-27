@@ -1,5 +1,6 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { GeneratedFiles, Layer } from "../settings/conventions.ts";
+import type { VendoredFolderSinceBase } from "../settings/vendored.ts";
 import type { Edition } from "./edition-types.ts";
 
 export type {
@@ -21,5 +22,6 @@ export type SourceCase = {
   readonly edition?: Edition | undefined;
   readonly layers?: readonly Layer[] | undefined;
   readonly generated?: Pick<GeneratedFiles, "outsideParty"> | undefined;
+  readonly vendored?: readonly VendoredFolderSinceBase[] | undefined;
   readonly alongside?: readonly [AlongsideFile, ...AlongsideFile[]] | undefined;
 };

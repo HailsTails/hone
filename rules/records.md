@@ -13,7 +13,7 @@ Hone has four record kinds.
 - **Answers:** A symptom whose correct use a case makes right at one place. Each symptom's correct uses are on [its page](typescript/symptoms/).
 - **States:** The symptom and check; the site; where the correct use binds an outside party, that party; the case that makes it correct here and the rule or principle that case owes; a why-chain whose root, if it changed, would remove the need; an owner. It is refused on a symptom with no authorised-location correct use. Otherwise what it lacks is [noted](#what-is-noted-never-refused), and a note changes no verdict. A why that only restates the symptom is [refused](#what-is-refused).
 - **Scope:** One check of one symptom in one file.
-- **Stale or paid when:** Stale when the symptom is no longer at the site. A vendored edit is also re-tested when the vendored version moves. A person removes it.
+- **Stale or paid when:** Stale when the symptom is no longer at the site. A record of a vendored edit is reviewed when the folder's declared `version` changes. A person removes it.
 - **Industry name:** suppression with justification, as .NET's `SuppressMessage` justification does.
 
 ### Deviation
@@ -57,7 +57,7 @@ Only the tool, and only debt ("record-debt", today); the check's forfeiture deci
 ## What is not a record
 
 - **Scope.** "Exclude is any codebases choice to say this is not in scope. It's never bound by any rules."
-- **Adopter config:** layer folders, casing, test-file naming and folder-scoped conventions. Each is declared in `hone.config.json`, as `layers`, `casing` and `testFiles`. "A simple manifest of top level folders is config. Not hand kept manifest." A folder setting never switches a rule off.
+- **Adopter config:** layer folders, casing, test-file naming, vendored folders and folder-scoped conventions. Each is declared in `hone.config.json`, as `layers`, `casing`, `testFiles` and `vendored`. "A simple manifest of top level folders is config. Not hand kept manifest." A folder setting never switches a rule off.
 - **A threshold.** "Line and complexity are symptoms that flag many things." Where a symptom fires is a check setting.
 - **A named ban.** A library the owner bans by name. No record makes it correct. Existing use is still held as debt, like any symptom: "All rules have to allow the checks to be debt. As existing repos need the opportunity to adopt and improve. Debt is debt. Not blockers."
 - **A tracked pointer.** A TODO is tracked when it holds a reference to an issue or spec, in the form the adopter's config declares for its tracker (`#42`, `owner/repo#42`, `PROJ-7`), and nothing else. It is a pointer, not an explanation. A TODO beside a breach does not hold the breach: the breach still needs a record of its own.

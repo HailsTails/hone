@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { readDocumentFields } from "../content-files/document-fields.ts";
-import { mapSettingsTextToVendored, mapVendoredToFaults, vendoredWireSchema } from "./vendored.ts";
+import {
+  mapSettingsTextToVendored,
+  mapVendoredToFaults,
+  vendoredSinceBaseWireSchema,
+  vendoredWireSchema,
+} from "./vendored.ts";
 
 describe("vendoredWireSchema", () => {
   it.each([
@@ -48,6 +53,19 @@ describe("vendoredWireSchema", () => {
     expect(read).toEqual({
       outcome: "failed",
       error: [{ kind: "field-refused", path, refusal }],
+    });
+  });
+});
+
+describe("vendoredSinceBaseWireSchema", () => {
+  it("refuses an entry that does not say the version at the base", () => {
+    const wire = [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }];
+
+    const read = readDocumentFields({ schema: vendoredSinceBaseWireSchema, document: wire });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: [0, "versionAtBase"], refusal: { kind: "missing" } }],
     });
   });
 });

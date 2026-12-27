@@ -11,6 +11,7 @@ import type {
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
 import { layersWireSchema, mapLayersToFaults } from "../../hone-config-file/layers.ts";
+import { vendoredSinceBaseWireSchema } from "../../hone-config-file/vendored.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { editionSchema } from "../edition.ts";
 
@@ -35,6 +36,7 @@ export const sourceCaseSchema = z.object({
   edition: editionSchema.optional(),
   layers: layersWireSchema.optional(),
   generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
+  vendored: vendoredSinceBaseWireSchema.optional(),
   alongside: alongsideFilesSchema.optional(),
 });
 

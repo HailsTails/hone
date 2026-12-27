@@ -6,14 +6,16 @@ import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { mapValuesToRepeated } from "./repeated-values.ts";
 
-export const vendoredWireSchema = z
-  .array(
-    z.strictObject({
-      folder: literalRepoPathSchema,
-      outsideParty: z.string().min(1),
-      version: z.string().min(1),
-    }),
-  )
+const vendoredFolderSchema = z.strictObject({
+  folder: literalRepoPathSchema,
+  outsideParty: z.string().min(1),
+  version: z.string().min(1),
+});
+
+export const vendoredWireSchema = z.array(vendoredFolderSchema).min(1);
+
+export const vendoredSinceBaseWireSchema = z
+  .array(vendoredFolderSchema.extend({ versionAtBase: z.string().min(1) }))
   .min(1);
 
 export const mapVendoredToFaults = (
