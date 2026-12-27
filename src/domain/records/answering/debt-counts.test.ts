@@ -73,6 +73,7 @@ describe("createDebtCounts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
     const counts = createFindingCounts({
@@ -139,6 +140,7 @@ describe("createDebtCounts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -191,6 +193,7 @@ describe("createDebtCounts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -243,6 +246,7 @@ describe("createDebtCounts", () => {
           excluded: [],
           fixtures: [],
           vendored: [],
+          vendoredEdits: { readers: [], files: [] },
         },
       });
 
@@ -289,6 +293,7 @@ describe("createDebtCounts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -335,6 +340,7 @@ describe("createDebtCounts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -391,6 +397,7 @@ describe("createDebtCounts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -452,6 +459,7 @@ describe("createUndercountedDebts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -503,6 +511,7 @@ describe("createUndercountedDebts", () => {
           excluded: [],
           fixtures: [],
           vendored: [],
+          vendoredEdits: { readers: [], files: [] },
         },
       });
 
@@ -548,6 +557,7 @@ describe("createUndercountedDebts", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 

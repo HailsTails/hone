@@ -32,6 +32,7 @@ describe("createBoundObservations", () => {
     const ruleSet = { name: acme.value };
     const requested = {
       files: [file.value],
+      vendoredPaths: [],
       bindings: [{ ...BINDING, ruleSet, edition: edition.value }],
     };
     const hit: CheckHit = {
@@ -77,7 +78,11 @@ describe("createBoundObservations", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const ruleSet = { name: acme.value };
-    const requested = { files: [], bindings: [{ ...BINDING, ruleSet, edition: edition.value }] };
+    const requested = {
+      files: [],
+      vendoredPaths: [],
+      bindings: [{ ...BINDING, ruleSet, edition: edition.value }],
+    };
     const stopped: FilesWithoutTypes = {
       reason: "program-failed",
       stop: {
@@ -117,7 +122,7 @@ describe("createBoundObservations", () => {
     };
 
     const checked = createBoundObservations({
-      requested: { files: [], bindings: [] },
+      requested: { files: [], vendoredPaths: [], bindings: [] },
       report: { ...NOTHING_REPORTED, withoutTypes: [loose] },
     });
 
@@ -137,7 +142,11 @@ describe("createBoundObservations", () => {
     assert(other.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = {
+      files: [file.value],
+      vendoredPaths: [],
+      bindings: [{ ...BINDING, edition: edition.value }],
+    };
     const measured: CheckMeasurement[] = [{ check: BINDING.address, file: other.value }];
 
     const checked = createBoundObservations({
@@ -159,13 +168,73 @@ describe("createBoundObservations", () => {
     });
   });
 
+  it("accepts a hit on a changed vendored path from a check that reads vendored", () => {
+    const paths = { file: "src/sample.ts", removed: "vendor/acme/client.ts" };
+    assert(areRepoPaths(paths));
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const hit: CheckHit = {
+      check: BINDING.address,
+      file: paths.removed,
+      anchor: { line: 1, column: 0 },
+      snippet: paths.removed,
+    };
+
+    const checked = createBoundObservations({
+      requested: {
+        files: [paths.file],
+        vendoredPaths: [paths.removed],
+        bindings: [{ ...BINDING, edition: edition.value, conventions: ["vendored"] }],
+      },
+      report: { ...NOTHING_REPORTED, hits: [hit] },
+    });
+
+    expect(checked).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_REPORTED, hits: [{ ...hit, ruleSet: "hone" }] },
+    });
+  });
+
+  it("refuses a hit on a changed vendored path from a check that does not read vendored", () => {
+    const paths = { file: "src/sample.ts", removed: "vendor/acme/client.ts" };
+    assert(areRepoPaths(paths));
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const hit: CheckHit = {
+      check: BINDING.address,
+      file: paths.removed,
+      anchor: { line: 1, column: 0 },
+      snippet: paths.removed,
+    };
+
+    const checked = createBoundObservations({
+      requested: {
+        files: [paths.file],
+        vendoredPaths: [paths.removed],
+        bindings: [{ ...BINDING, edition: edition.value, conventions: ["generated"] }],
+      },
+      report: { ...NOTHING_REPORTED, hits: [hit] },
+    });
+
+    expect(checked).toHaveProperty("error.detail", {
+      kind: "pair-not-requested",
+      observed: "hit",
+      check: BINDING.address,
+      file: paths.removed,
+    });
+  });
+
   it("refuses a hit on an unrequested file", () => {
     const paths = { file: "src/sample.ts", beside: "beside.ts" };
     assert(areRepoPaths(paths));
     const { file, beside } = paths;
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = {
+      files: [file],
+      vendoredPaths: [],
+      bindings: [{ ...BINDING, edition: edition.value }],
+    };
     const hits: CheckHit[] = [
       {
         check: BINDING.address,
@@ -199,7 +268,11 @@ describe("createBoundObservations", () => {
     assert(file.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = {
+      files: [file.value],
+      vendoredPaths: [],
+      bindings: [{ ...BINDING, edition: edition.value }],
+    };
     const nativeExceptions: CheckNativeException[] = [
       { kind: "ignore", check: "branch-in-a-test#test-body", file: file.value },
     ];
@@ -226,7 +299,11 @@ it("refuses an applicability claim outside the requested files", () => {
   assert(outside.outcome === "ok");
   const edition = createEdition("1");
   assert(edition.outcome === "ok");
-  const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+  const requested = {
+    files: [file.value],
+    vendoredPaths: [],
+    bindings: [{ ...BINDING, edition: edition.value }],
+  };
   const report = {
     hits: [],
     nativeExceptions: [],

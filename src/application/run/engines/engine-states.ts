@@ -2,6 +2,7 @@ import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts
 import type {
   RunMeasurement,
   RunMeasurements,
+  VendoredEdits,
 } from "../../../domain/records/measurement/measured-at.ts";
 import type {
   EngineNotRun,
@@ -13,10 +14,14 @@ import type {
 import { typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import { excludeProjectionOutputs } from "../../../domain/repository/projection-outputs.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import {
+  listVendoredEdits,
+  type VendoredChanges,
+} from "../../../domain/repository/vendored-changes.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import { createConventionReaders } from "../../../domain/settings/checks-reading-convention.ts";
 import type { GeneratedFiles } from "../../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../../domain/settings/folder-fixtures.ts";
-import { createGeneratedReaders } from "../../../domain/settings/generated.ts";
 import type { VendoredFolder } from "../../../domain/settings/vendored.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 
@@ -49,9 +54,22 @@ const createRunMeasurement = (request: {
   return {
     engine: request.run.engine,
     selected: running.map(({ address }) => address),
-    generatedReaders: [...createGeneratedReaders({ checks: running })],
+    generatedReaders: [...createConventionReaders({ checks: running, convention: "generated" })],
     measured: request.run.measured,
     inapplicable: request.run.coverage.kind === "scoped" ? request.run.coverage.inapplicable : [],
+  };
+};
+
+const createVendoredEdits = (request: {
+  readonly selected: readonly SelectedEngineCheck[];
+  readonly readVendoredChanges: () => VendoredChanges;
+}): VendoredEdits => {
+  const readers = [
+    ...createConventionReaders({ checks: request.selected, convention: "vendored" }),
+  ];
+  return {
+    readers,
+    files: readers.length === 0 ? [] : listVendoredEdits(request.readVendoredChanges()),
   };
 };
 
@@ -64,6 +82,7 @@ export const createRunMeasurements = (request: {
   readonly vendored: readonly VendoredFolder[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
+  readonly readVendoredChanges: () => VendoredChanges;
 }): RunMeasurements => ({
   runs: request.runs.map((run) => createRunMeasurement({ run, selected: request.selected })),
   tracked: request.tracked,
@@ -72,6 +91,7 @@ export const createRunMeasurements = (request: {
   vendored: request.vendored,
   generated: request.generated,
   nestedRepositories: request.nestedRepositories,
+  vendoredEdits: createVendoredEdits(request),
 });
 
 const measuredNothingOf = (request: {

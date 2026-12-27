@@ -18,6 +18,14 @@ export const VENDORED_CHANGES_WITHOUT_BASE: VendoredChanges = {
   base: { state: "not-given" },
 };
 
+export const listVendoredChangePaths = (changes: VendoredChanges): readonly RepoPath[] =>
+  changes.measured === "yes" ? changes.folders.flatMap(({ files }) => files) : [];
+
+export const listVendoredEdits = (changes: VendoredChanges): readonly RepoPath[] =>
+  changes.measured === "yes"
+    ? changes.folders.flatMap(({ since, files }) => (since === "same-version" ? files : []))
+    : [];
+
 export const mapPathsToVendoredFolderChanges = (request: {
   readonly paths: Iterable<RepoPath>;
   readonly vendored: readonly VendoredFolder[];

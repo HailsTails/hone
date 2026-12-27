@@ -1,10 +1,14 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RunMeasurement } from "../../../domain/records/measurement/measured-at.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
+import {
+  VENDORED_CHANGES_WITHOUT_BASE,
+  type VendoredChanges,
+} from "../../../domain/repository/vendored-changes.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
@@ -711,6 +715,7 @@ describe("createRunMeasurements", () => {
       vendored,
       generated,
       nestedRepositories,
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     expect(measurements).toEqual({
@@ -721,6 +726,7 @@ describe("createRunMeasurements", () => {
       vendored,
       generated,
       nestedRepositories,
+      vendoredEdits: { readers: [], files: [] },
     });
   });
 
@@ -743,6 +749,7 @@ describe("createRunMeasurements", () => {
       vendored: [],
       generated: [],
       nestedRepositories: [],
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     expect(measurements.runs).toEqual([
@@ -772,6 +779,7 @@ describe("createRunMeasurements", () => {
       vendored: [],
       generated: [],
       nestedRepositories: [],
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     expect(measurements.runs).toEqual([
@@ -790,5 +798,69 @@ describe("createRunMeasurements", () => {
         measured: [],
       },
     ]);
+  });
+
+  it("names the selected checks that read vendored, and the files edited in a folder whose version stayed", () => {
+    const paths = {
+      kept: "vendor/acme",
+      edited: "vendor/acme/client.ts",
+      bumped: "vendor/payments",
+      replaced: "vendor/payments/sdk.ts",
+    };
+    assert(areRepoPaths(paths));
+    const drift = "edit-inside-vendored-code#vendored-changes";
+
+    const measurements = createRunMeasurements({
+      runs: [],
+      selected: [
+        { address: drift, engine: WALKER, conventions: ["vendored"] },
+        { address: CAST, engine: WALKER, conventions: ["generated"] },
+      ],
+      tracked: [],
+      excluded: [],
+      fixtures: [],
+      vendored: [],
+      generated: [],
+      nestedRepositories: [],
+      readVendoredChanges: () => ({
+        measured: "yes",
+        folders: [
+          {
+            folder: paths.kept,
+            outsideParty: "acme",
+            version: "2.1.0",
+            since: "same-version",
+            files: [paths.edited],
+          },
+          {
+            folder: paths.bumped,
+            outsideParty: "payments",
+            version: "4.0.0",
+            since: "new-version",
+            files: [paths.replaced],
+          },
+        ],
+      }),
+    });
+
+    expect(measurements.vendoredEdits).toEqual({ readers: [drift], files: [paths.edited] });
+  });
+
+  it("leaves the vendored changes unread when no selected check reads vendored", () => {
+    const readVendoredChanges = vi.fn<() => VendoredChanges>();
+
+    createRunMeasurements({
+      runs: [],
+      selected: [{ address: CAST, engine: WALKER }],
+      tracked: [],
+      excluded: [],
+      fixtures: [],
+      vendored: [],
+      generated: [],
+      nestedRepositories: [],
+      readVendoredChanges,
+    });
+
+    expect(readVendoredChanges).not.toHaveBeenCalled();
   });
 });

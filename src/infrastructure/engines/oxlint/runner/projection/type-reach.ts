@@ -1,9 +1,7 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { createConventionReaders } from "../../../../../domain/settings/checks-reading-convention.ts";
 import type { GeneratedFiles } from "../../../../../domain/settings/conventions.ts";
-import {
-  createGeneratedReaders,
-  mapPairToGeneratedScope,
-} from "../../../../../domain/settings/generated.ts";
+import { mapPairToGeneratedScope } from "../../../../../domain/settings/generated.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
 
 export type TypeReach = "reads-types" | "reads-no-types" | "generated";
@@ -18,7 +16,10 @@ export const createTypeReach = (request: {
   readonly generated: readonly GeneratedFiles[];
 }): MapPairToTypeReach => {
   const { generated } = request;
-  const readers = createGeneratedReaders({ checks: request.rules.map(({ binding }) => binding) });
+  const readers = createConventionReaders({
+    convention: "generated",
+    checks: request.rules.map(({ binding }) => binding),
+  });
   return ({ entry, file }) => {
     if (entry.rule.kind !== "typed") return "reads-no-types";
     const scope = mapPairToGeneratedScope({
