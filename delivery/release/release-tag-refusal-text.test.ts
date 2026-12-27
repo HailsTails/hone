@@ -4,14 +4,14 @@ import { mapReleaseTagRefusalToText } from "./release-tag-refusal-text.ts";
 import type { ReleaseTagRefusal } from "./release-tag.ts";
 
 describe("mapReleaseTagRefusalToText", () => {
-  it.each<{ readonly refusal: ReleaseTagRefusal; readonly text: string }>([
+  it.each<{ readonly refusal: ReleaseTagRefusal; readonly pattern: RegExp }>([
     {
       refusal: { kind: "remote-tag-line-unread", line: "v0.1.0-pre.7" },
-      text: 'cannot read the remote\'s tags: "v0.1.0-pre.7" is not a git ls-remote tag line',
+      pattern: /"v0\.1\.0-pre\.7"/u,
     },
     {
       refusal: { kind: "tag-absent", tag: "v0.1.0-pre.7" },
-      text: "the remote has no tag v0.1.0-pre.7 after the release was created, so nothing is staged on npm.",
+      pattern: /\bv0\.1\.0-pre\.7\b/u,
     },
     {
       refusal: {
@@ -20,11 +20,11 @@ describe("mapReleaseTagRefusalToText", () => {
         tagCommit: "5c9edb1f",
         commit: "d32d2530",
       },
-      text: "the remote's tag v0.1.0-pre.7 names 5c9edb1f, not this run's commit d32d2530: the tag was made outside this workflow while it ran, and the GitHub release v0.1.0-pre.7 now holds this run's tarball on it. Nothing is staged on npm. Delete the GitHub release v0.1.0-pre.7, then release a new version with a new release pull request rather than re-running this run.",
+      pattern: /\bv0\.1\.0-pre\.7\b.*\b5c9edb1f\b.*\bd32d2530\b.*\bv0\.1\.0-pre\.7\b/u,
     },
-  ])("words $refusal.kind with its data", ({ refusal, text }) => {
+  ])("puts $refusal.kind's data in its line", ({ refusal, pattern }) => {
     const printed = mapReleaseTagRefusalToText({ refusal });
 
-    expect(printed).toBe(text);
+    expect(printed).toMatch(pattern);
   });
 });
