@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
-import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
-import type { GivenSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { clauseSettingsSchema, mapGivenToClauseSettings } from "./clause-settings.ts";
 
@@ -87,12 +85,7 @@ describe("mapGivenToClauseSettings", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly declarations: ClauseSettingDeclarations;
-    readonly given: ClauseSettingValues;
-    readonly refusal: GivenSettingRefusal;
-  }>([
+  it.each([
     {
       name: "a piece that declares no keys",
       declarations: {},
@@ -106,16 +99,6 @@ describe("mapGivenToClauseSettings", () => {
       refusal: {
         kind: "setting-not-taken",
         setting: "naming",
-        taken: ["confinedPackages", "convention"],
-      },
-    },
-    {
-      name: "an undeclared key that every object has",
-      declarations: DECLARATIONS,
-      given: { toString: "camelCase" },
-      refusal: {
-        kind: "setting-not-taken",
-        setting: "toString",
         taken: ["confinedPackages", "convention"],
       },
     },
@@ -149,12 +132,31 @@ describe("mapGivenToClauseSettings", () => {
         choices: ["camelCase", "snake_case"],
       },
     },
-  ])("refuses $name, naming the key and what is accepted", ({ declarations, given, refusal }) => {
+  ] as const)(
+    "refuses $name, naming the key and what is accepted",
+    ({ declarations, given, refusal }) => {
+      const settled = mapGivenToClauseSettings({
+        declarations,
+        given,
+      });
+
+      expect(settled).toEqual({ outcome: "failed", error: refusal });
+    },
+  );
+
+  it("refuses an undeclared key that every object has", () => {
     const settled = mapGivenToClauseSettings({
-      declarations,
-      given,
+      declarations: DECLARATIONS,
+      given: { toString: "camelCase" },
     });
 
-    expect(settled).toEqual({ outcome: "failed", error: refusal });
+    expect(settled).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "setting-not-taken",
+        setting: "toString",
+        taken: ["confinedPackages", "convention"],
+      },
+    });
   });
 });
