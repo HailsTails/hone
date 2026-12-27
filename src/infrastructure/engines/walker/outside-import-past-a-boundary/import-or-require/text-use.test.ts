@@ -294,15 +294,35 @@ it.each([
   {
     place: "a file with no outside import and no JSON",
     source: "items.parse(a);\nconst value = other(b);\n",
+    side: "outside",
+    lookups: 0,
+  },
+  {
+    place: "a file that imports only our own modules",
+    source:
+      'import { parse } from "./own.ts";\nimport own = require("./own.ts");\nparse(a);\nown.parse(b);\n',
+    side: "ours",
+    lookups: 0,
+  },
+  {
+    place: "a file that imports another name from outside",
+    source: 'import { join } from "node:path";\njoin(a);\n',
+    side: "outside",
     lookups: 0,
   },
   {
     place: "a file that imports parse from outside",
     source: 'import { parse } from "yaml";\nother(a);\nparse(b);\n',
+    side: "outside",
     lookups: 1,
   },
-  { place: "a file that uses JSON", source: "other(a);\nJSON.parse(b);\n", lookups: 2 },
-] as const)("looks up $lookups names in $place", ({ source, lookups }) => {
+  {
+    place: "a file that uses JSON",
+    source: "other(a);\nJSON.parse(b);\n",
+    side: "outside",
+    lookups: 2,
+  },
+] as const)("looks up $lookups names in $place", ({ source, side, lookups }) => {
   const sourceFile = syntaxApi.createSourceFile(
     "src/domain/order.ts",
     source,
@@ -318,7 +338,7 @@ it.each([
     sourceFile,
     report: vi.fn<ReportConfinedUse>(),
     declarationsOf,
-    mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>().mockReturnValue("outside"),
+    mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>().mockReturnValue(side),
   });
   const read = (node: SyntaxNode): void => {
     readNode(node);
@@ -328,4 +348,47 @@ it.each([
   read(sourceFile);
 
   expect(declarationsOf).toHaveBeenCalledTimes(lookups);
+});
+
+it("reads a JavaScript module's imports and parameters", () => {
+  const sourceFile = syntaxApi.createSourceFile(
+    "src/domain/order.mjs",
+    'import { parse } from "yaml";\nimport YAML from "yaml";\nexport const f = (JSON) => JSON.parse(t);\nparse(a);\nYAML.parse(b);\n',
+    syntaxApi.ScriptTarget.Latest,
+    true,
+  );
+  const report = vi.fn<ReportConfinedUse>();
+  const { readNode } = createTextReader({
+    parties: [{ binding, packageNames: [], reading: "every-form" }],
+    role: "domain",
+    testFile: "skipped",
+    syntaxApi,
+    sourceFile,
+    report,
+    declarationsOf: sourceValueLookupOf({ syntaxApi, sourceFile }),
+    mapSpecifierToSide: vi.fn<(specifier: string) => ImportSide>().mockReturnValue("outside"),
+  });
+  const read = (node: SyntaxNode): void => {
+    readNode(node);
+    node.forEachChild(read);
+  };
+
+  read(sourceFile);
+
+  expect(report.mock.calls).toEqual([
+    [
+      {
+        bindings: [binding],
+        position: 97,
+        evidence: { snippet: "text parsed or built outside its adapter: parse" },
+      },
+    ],
+    [
+      {
+        bindings: [binding],
+        position: 107,
+        evidence: { snippet: "text parsed or built outside its adapter: YAML.parse" },
+      },
+    ],
+  ]);
 });

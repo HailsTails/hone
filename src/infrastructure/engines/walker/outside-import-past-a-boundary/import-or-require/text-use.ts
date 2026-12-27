@@ -20,6 +20,8 @@ type Site = {
 
 const TEXT_VERBS: ReadonlySet<string> = new Set(["parse", "stringify"]);
 
+const TEXT_IMPORTS: ReadonlySet<string> = new Set([...TEXT_VERBS, "default"]);
+
 const mapImportToReach = (
   site: Site,
   request: { readonly declaration: SyntaxNode; readonly imported: string },
@@ -157,7 +159,9 @@ const mapImportToNames = (
       : [];
   const elementNames =
     namedBindings !== undefined && syntaxApi.isNamedImports(namedBindings)
-      ? namedBindings.elements.map((element) => element.name.text)
+      ? namedBindings.elements
+          .filter((element) => TEXT_IMPORTS.has((element.propertyName ?? element.name).text))
+          .map((element) => element.name.text)
       : [];
   return [...defaultNames, ...namespaceNames, ...elementNames];
 };
