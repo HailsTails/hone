@@ -111,7 +111,7 @@ describe("readHeldDiscipline", () => {
       error: {
         kind: "file-malformed",
         path: TM_1_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });

@@ -196,13 +196,16 @@ const mapClassToOwnership = (classSite: SyntaxNode | undefined): "owned" | "shar
     ? "owned"
     : "shared";
 
-const mapReferenceToHandOver = (reference: Reference): "argument" | "other" => {
-  const { identifier } = reference;
-  const call = identifier.parent;
-  return (call.type === "CallExpression" || call.type === "NewExpression") &&
-    readNodes(call["arguments"]).includes(identifier)
-    ? "argument"
-    : "other";
+const mapReferenceToHandOver = ({ identifier }: Reference): "handed-over" | "other" => {
+  const holder = identifier.parent;
+  const isHandedOver =
+    ((holder.type === "CallExpression" || holder.type === "NewExpression") &&
+      readNodes(holder["arguments"]).includes(identifier)) ||
+    (holder.type === "Property" &&
+      holder["value"] === identifier &&
+      readNode(holder["parent"])?.type === "ObjectExpression") ||
+    holder.type === "ArrayExpression";
+  return isHandedOver ? "handed-over" : "other";
 };
 
 const mapBindingToOwnership = (request: {
@@ -214,7 +217,7 @@ const mapBindingToOwnership = (request: {
     .some(
       ({ defs, references }) =>
         defs.every(({ type }) => type !== "Parameter") &&
-        references.some((reference) => mapReferenceToHandOver(reference) === "argument"),
+        references.some((reference) => mapReferenceToHandOver(reference) === "handed-over"),
     )
     ? "shared"
     : "owned";
