@@ -99,7 +99,7 @@ type ResolvedCheck = {
 };
 
 type ContentRequest = {
-  readonly content: Pick<RuleSetsInEffect, "check" | "catalogue">;
+  readonly content: Pick<RuleSetsInEffect, "check" | "checks">;
 };
 
 const LISTING_REFUSALS = {

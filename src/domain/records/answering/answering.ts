@@ -108,7 +108,7 @@ export type UnreportedBinding = {
 export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: UnjudgedCause };
 
 type Catalogued = {
-  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
+  readonly content: Pick<RuleContent, "symptom" | "namedBans">;
   readonly engines: CheckEngines<HeldCheck<"recipes">>;
 };
 

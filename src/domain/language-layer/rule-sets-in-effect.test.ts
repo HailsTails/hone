@@ -48,7 +48,7 @@ describe("createContentInEffect", () => {
       teams: [{ ruleSet: acme, catalogue: { ...EMPTY_CATALOGUE, checks: [teamLoops] } }],
     });
 
-    expect(content.catalogue).toEqual({ ...EMPTY_CATALOGUE, checks: [HONE_LOOPS, teamLoops] });
+    expect(content.checks).toEqual([HONE_LOOPS, teamLoops]);
   });
 });
 
@@ -56,7 +56,15 @@ describe("createToolRuleSetInEffect", () => {
   it("gives the content of Hone's catalogue alone", () => {
     const ruleSets = createToolRuleSetInEffect({ tool: HONE_CATALOGUE });
 
-    expect(ruleSets.catalogue).toEqual(HONE_CATALOGUE);
+    expect({
+      checks: ruleSets.checks,
+      symptoms: ruleSets.symptoms,
+      namedBans: ruleSets.namedBans,
+    }).toEqual({
+      checks: HONE_CATALOGUE.checks,
+      symptoms: HONE_CATALOGUE.symptoms,
+      namedBans: HONE_CATALOGUE.namedBans,
+    });
   });
 });
 
@@ -80,10 +88,7 @@ describe("createRuleSetsInEffect", () => {
     const ruleSets = createRuleSetsInEffect({ tool: HONE_CATALOGUE, listed });
 
     assert(ruleSets.outcome === "ok");
-    expect(ruleSets.value.catalogue).toEqual({
-      ...EMPTY_CATALOGUE,
-      checks: [HONE_LOOPS, teamLoops],
-    });
+    expect(ruleSets.value.checks).toEqual([HONE_LOOPS, teamLoops]);
   });
 
   it("gives Hone's content when only a team is listed", () => {
@@ -96,7 +101,15 @@ describe("createRuleSetsInEffect", () => {
     const ruleSets = createRuleSetsInEffect({ tool: HONE_CATALOGUE, listed });
 
     assert(ruleSets.outcome === "ok");
-    expect(ruleSets.value.catalogue).toEqual(HONE_CATALOGUE);
+    expect({
+      checks: ruleSets.value.checks,
+      symptoms: ruleSets.value.symptoms,
+      namedBans: ruleSets.value.namedBans,
+    }).toEqual({
+      checks: HONE_CATALOGUE.checks,
+      symptoms: HONE_CATALOGUE.symptoms,
+      namedBans: HONE_CATALOGUE.namedBans,
+    });
   });
 
   it("refuses two listed rule sets that hold a check at the same address, in the order listed", () => {

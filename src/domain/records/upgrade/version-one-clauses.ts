@@ -85,11 +85,11 @@ const createClauseChecks = <Each extends CheckContent>(request: {
   });
 
 export const createHeldVersionOneContent = (request: {
-  readonly content: Pick<RuleContent<keyof Symptom, Check>, "symptom" | "catalogue">;
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "symptom" | "checks">;
   readonly versionOneClauses: readonly ClauseIndex<VersionOneClause>[];
 }): Result<HeldVersionOneContent, SymptomUnheld> => {
   const { content, versionOneClauses } = request;
-  const held = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
+  const held = mapChecksToHeldChecks({ content, checks: content.checks });
   return held.outcome === "failed"
     ? held
     : {

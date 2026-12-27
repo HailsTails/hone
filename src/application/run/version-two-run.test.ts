@@ -684,7 +684,7 @@ describe("runVersionTwo", () => {
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
     assert(run.outcome === "ok");
-    expect(run.value.content.catalogue).toEqual(reportCatalogue);
+    expect(run.value.content.symptoms).toEqual(reportCatalogue.symptoms);
     expect(run.value.output).toEqual("actionable");
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
@@ -1199,7 +1199,7 @@ describe("runVersionTwo", () => {
       renamed: renamedCalls,
       engines: enginesCalls,
     }).toEqual({
-      settings: [[{ catalogue: settings.content.catalogue }]],
+      settings: [[{ catalogue: createReportFixtures().reportCatalogue }]],
       base: [[{ request: GIVEN_BASE.base }]],
       reads: [[{ base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" } }]],
       records: [[{ content: settings.content, recordsAtBase: BASE_READS.records }]],
@@ -1986,7 +1986,7 @@ describe("readSettledCatalogue", () => {
     assert(catalogue.outcome === "ok");
     expect({
       catalogue,
-      symptoms: catalogue.value.content.catalogue.symptoms,
+      symptoms: catalogue.value.content.symptoms,
       recordsCalls,
     }).toEqual({
       catalogue: { outcome: "ok", value: settledSettings },

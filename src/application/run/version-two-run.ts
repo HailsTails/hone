@@ -212,7 +212,7 @@ export const createVersionTwoInputs = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const held = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
+  const held = mapChecksToHeldChecks({ content, checks: content.checks });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { context: "catalogue", failure: held.error } };
   }

@@ -4,7 +4,7 @@ import {
   type RuleContent,
   type SymptomUnheld,
 } from "../../../domain/language-layer/rule-content.ts";
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineCheck } from "../../ports/engine/engine-run.ts";
 
@@ -22,12 +22,10 @@ export const mapHeldChecksToEngineChecks = (request: {
   }));
 
 export const mapContentToEngineChecks = (request: {
-  readonly content: Pick<RuleContent, "symptom"> & {
-    readonly catalogue: Pick<SymptomCatalogue, "checks">;
-  };
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "symptom" | "checks">;
 }): Result<readonly EngineCheck[], SymptomUnheld> => {
   const { content } = request;
-  const checks = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
+  const checks = mapChecksToHeldChecks({ content, checks: content.checks });
   return checks.outcome === "failed"
     ? checks
     : { outcome: "ok", value: mapHeldChecksToEngineChecks({ checks: checks.value }) };

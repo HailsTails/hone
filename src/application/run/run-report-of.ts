@@ -57,7 +57,7 @@ import {
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
-  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
+  readonly content: Pick<RuleContent, "symptom" | "namedBans" | "checks">;
   readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
@@ -143,10 +143,8 @@ const mapBindingToConfinedPackageNotes = (binding: CheckBinding): readonly Setti
     .map((name) => ({ kind: "invalid-confined-package", name }));
 };
 
-const mapCatalogueToFormNotes = (
-  catalogue: ReportInputs["content"]["catalogue"],
-): readonly SettingsNote[] =>
-  catalogue.checks.flatMap((check) =>
+const mapChecksToFormNotes = (checks: RuleContent["checks"]): readonly SettingsNote[] =>
+  checks.flatMap((check) =>
     check.forms.flatMap((form): readonly SettingsNote[] =>
       "missing" in form
         ? [
@@ -212,7 +210,7 @@ const createRunReport = (
     "settings-notes": [
       ...request.notes,
       ...request.bindings.flatMap(mapBindingToConfinedPackageNotes),
-      ...mapCatalogueToFormNotes(request.content.catalogue),
+      ...mapChecksToFormNotes(request.content.checks),
       ...request.unmatchedFixtures.map((name): SettingsNote => ({
         kind: "unmatched-fixture",
         name,
