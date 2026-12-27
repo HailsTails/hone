@@ -52,6 +52,17 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
   it.each([
     { kind: "parser-text", parser: "json", text: "Unexpected token }" },
     { kind: "unconverted", text: "form a names unregistered check b#c" },
+    { kind: "checks-unrun", checks: ["rebinding#test-body", "loop-keyword#loops"] },
+    { kind: "form-check-unregistered", form: "a-let", check: "rebinding#test-body" },
+    {
+      kind: "examples-shared-without-form",
+      check: "rebinding#test-body",
+      owner: "branch-in-a-test#test-body",
+    },
+    {
+      kind: "check-examples",
+      faults: [{ kind: "shared-example-without-check", example: "a-branch" }],
+    },
   ])("reads a malformed file's $kind back whole", (detail) => {
     const failure = {
       context: "shared",

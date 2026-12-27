@@ -13,6 +13,7 @@ describe("fieldRefusedSchema", () => {
     { kind: "missing" },
     { kind: "text-too-short", minimum: 7 },
     { kind: "list-too-short", minimum: 7 },
+    { kind: "list-too-long", maximum: 7 },
     { kind: "number-too-small", minimum: 7 },
     { kind: "value-not-allowed", allowed: [1, "none-yet"] },
     { kind: "fits-no-form" },

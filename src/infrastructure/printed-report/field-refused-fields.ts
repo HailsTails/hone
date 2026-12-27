@@ -43,6 +43,7 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
   "wrong-type": ({ failure }) => ["must be of type", failure.type],
   "text-too-short": ({ failure }) => [`needs ${failure.minimum} or more characters`],
   "list-too-short": ({ failure }) => [`needs ${failure.minimum} or more entries`],
+  "list-too-long": ({ failure }) => [`holds more than ${failure.maximum} entries`],
   "number-too-small": ({ failure }) => [`must be ${failure.minimum} or more`],
   "value-not-allowed": ({ failure }) => [
     "must be",

@@ -5,6 +5,17 @@ import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 describe("ruleSetFaultSchema", () => {
   it.each([
     { kind: "unconverted", text: "two clauses share an id" },
+    {
+      kind: "clause-cases-refused",
+      faults: [
+        { kind: "field-refused", path: ["flag"], refusal: { kind: "missing" } },
+        {
+          kind: "case-layers-refused",
+          sourceCase: "two-cores",
+          fault: { kind: "layer-named-twice", layer: "core" },
+        },
+      ],
+    },
     { kind: "folder-unresolvable", ruleSet: "acme" },
     {
       kind: "clause-without-piece",

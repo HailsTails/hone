@@ -10,10 +10,15 @@ import {
   mapCheckNamesToAddressText,
   mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
+import type { TextForm } from "../../../domain/report/field-refused.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { AuthoredExamples } from "../../../domain/rule-set/authored-rule-set-types.ts";
+import {
+  type AuthoredExamples,
+  EXAMPLE_LISTS,
+} from "../../../domain/rule-set/authored-rule-set-types.ts";
+import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples-fault.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { ConventionKey } from "../../../domain/settings/conventions.ts";
 import {
@@ -25,8 +30,13 @@ import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
+import { readDocumentFields } from "../document-fields.ts";
 import { mapTextToJson } from "../parsed-json.ts";
-import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-documents.ts";
+import {
+  allowCaseSchema,
+  flagCaseSchema,
+  mapDocumentToLayersFaults,
+} from "./rule-set-documents.ts";
 
 const EXAMPLE_CONVENTIONS = ["layers", "generated"] as const satisfies readonly ConventionKey[];
 
@@ -34,16 +44,13 @@ type FilePorts = { readonly fileText: FileTextPort; readonly path: Pick<PathPort
 
 type Lookup = Parameters<NamedCheckExamplesRepository["read"]>[0];
 
-const taggedExampleSchema = sourceCaseSchema.extend({
-  check: z
-    .string()
-    .refine((text) => mapTextToCheckNames({ text }) !== undefined)
-    .optional(),
-});
+const checkTagSchema = z
+  .stringFormat<TextForm>("check-address", (text) => mapTextToCheckNames({ text }) !== undefined)
+  .optional();
 
 const examplesSchema = z.strictObject({
-  flag: z.array(taggedExampleSchema),
-  allow: z.array(taggedExampleSchema),
+  flag: z.array(flagCaseSchema.extend({ check: checkTagSchema })),
+  allow: z.array(allowCaseSchema.extend({ check: checkTagSchema })),
 });
 
 export const isAuthoredExamplesSchemaEqual: Equal<
@@ -53,7 +60,9 @@ export const isAuthoredExamplesSchemaEqual: Equal<
 
 type ExamplesDocument = z.output<typeof examplesSchema>;
 
-const malformed = (request: {
+type Example = ExamplesDocument["flag"][number];
+
+const createMalformedFailure = (request: {
   readonly path: string;
   readonly detail: MalformedDetail;
 }): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
@@ -75,12 +84,16 @@ const readExamplesDocument = (request: {
   }
   const document = mapTextToJson({ text: read.value });
   if (document.outcome === "failed") {
-    return malformed({ path, detail: document.error });
+    return createMalformedFailure({ path, detail: document.error });
   }
-  const parsed = examplesSchema.safeParse(document.value);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : malformed({ path, detail: { kind: "unconverted", text: z.prettifyError(parsed.error) } });
+  const parsed = readDocumentFields({ schema: examplesSchema, document: document.value });
+  const faults = [
+    ...(parsed.outcome === "failed" ? parsed.error : []),
+    ...mapDocumentToLayersFaults({ document: document.value }),
+  ];
+  return parsed.outcome === "failed" || faults.length > 0
+    ? createMalformedFailure({ path, detail: { kind: "check-examples", faults } })
+    : parsed;
 };
 
 const listExampleChecks = (
@@ -94,31 +107,53 @@ const listExampleChecks = (
       : [];
   const addresses = new Set<string>([ownerAddress, ...formHomes]);
   if (!addresses.has(request.check)) {
-    return malformed({
+    return createMalformedFailure({
       path: request.piece.declarationPath,
       detail: {
-        kind: "unconverted",
-        text: `${request.check} shares examples without a form on ${ownerAddress}`,
+        kind: "examples-shared-without-form",
+        check: request.check,
+        owner: ownerAddress,
       },
     });
   }
   return { outcome: "ok", value: addresses };
 };
 
-const tagProblemIn = (request: {
-  readonly document: ExamplesDocument;
+const mapTagsToFaults = (request: {
+  readonly examples: readonly Example[];
   readonly checks: ReadonlySet<string>;
-}): string | undefined => {
-  const rows = [...request.document.flag, ...request.document.allow];
-  const unknown = rows.find(({ check }) => check !== undefined && !request.checks.has(check));
-  if (unknown !== undefined) {
-    return `example ${unknown.name} names unknown check ${unknown.check}`;
-  }
-  const untagged =
-    request.checks.size > 1 ? rows.find(({ check }) => check === undefined) : undefined;
-  return untagged === undefined
-    ? undefined
-    : `shared example ${untagged.name} requires a check tag`;
+}): readonly CheckExamplesFault[] =>
+  request.examples.flatMap(({ name: example, check }): readonly CheckExamplesFault[] => {
+    if (check === undefined) {
+      return request.checks.size > 1 ? [{ kind: "shared-example-without-check", example }] : [];
+    }
+    return request.checks.has(check) ? [] : [{ kind: "example-of-unknown-check", example, check }];
+  });
+
+const mapExampleToFaults = (request: {
+  readonly example: Example;
+  readonly piece: NamedPiece;
+}): readonly CheckExamplesFault[] => {
+  const { name: example, edition } = request.example;
+  const { conventions, editions } = request.piece;
+  const unread = EXAMPLE_CONVENTIONS.filter(
+    (convention) => request.example[convention] !== undefined && !conventions.includes(convention),
+  ).map((convention): CheckExamplesFault => ({
+    kind: "example-convention-unread",
+    example,
+    convention,
+  }));
+  return edition === undefined || editions.declared.includes(edition)
+    ? unread
+    : [
+        {
+          kind: "example-edition-undeclared",
+          example,
+          edition,
+          declared: editions.declared,
+        },
+        ...unread,
+      ];
 };
 
 const mapDocumentToCheckExamples = (request: {
@@ -128,60 +163,29 @@ const mapDocumentToCheckExamples = (request: {
   readonly document: ExamplesDocument;
   readonly checks: ReadonlySet<string>;
 }): Result<NamedCheckExamples, VersionTwoLoadFailure> => {
-  const path = request.piece.examplesPath;
-  const problem = tagProblemIn(request);
-  if (problem !== undefined) {
-    return malformed({ path, detail: { kind: "unconverted", text: problem } });
+  const { check, piece, document, checks } = request;
+  const path = piece.examplesPath;
+  const tagFaults = mapTagsToFaults({ examples: [...document.flag, ...document.allow], checks });
+  if (tagFaults.length > 0) {
+    return createMalformedFailure({ path, detail: { kind: "check-examples", faults: tagFaults } });
   }
-  const fromCheck = ({ check }: { readonly check?: string | undefined }) =>
-    check === undefined || check === request.check;
-  const examples = clauseCasesSchema.safeParse({
-    flag: request.document.flag.filter(fromCheck),
-    allow: request.document.allow.filter(fromCheck),
-  });
-  if (!examples.success) {
-    return malformed({
-      path,
-      detail: { kind: "unconverted", text: z.prettifyError(examples.error) },
-    });
-  }
-  const selected = [...examples.data.flag, ...examples.data.allow];
-  const { declared } = request.piece.editions;
-  const unsupported = selected.find(
-    ({ edition }) => edition !== undefined && !declared.includes(edition),
-  );
-  if (unsupported !== undefined) {
-    return malformed({
-      path,
-      detail: {
-        kind: "unconverted",
-        text: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,
-      },
-    });
-  }
-  const unread = EXAMPLE_CONVENTIONS.filter(
-    (convention) => !request.piece.conventions.includes(convention),
-  ).flatMap((convention) =>
-    selected
-      .filter((example) => example[convention] !== undefined)
-      .map(({ name }) => ({ name, convention })),
-  );
-  const [first] = unread;
-  return first === undefined
-    ? {
+  const isOfCheck = (example: Example) => example.check === undefined || example.check === check;
+  const examples = EXAMPLE_LISTS.flatMap((list) => document[list].filter(isOfCheck));
+  const faults = [
+    ...EXAMPLE_LISTS.filter((list) => !document[list].some(isOfCheck)).map(
+      (list): CheckExamplesFault => ({ kind: "check-without-example", check, list }),
+    ),
+    ...examples.flatMap((example) => mapExampleToFaults({ example, piece })),
+  ];
+  return faults.length > 0
+    ? createMalformedFailure({ path, detail: { kind: "check-examples", faults } })
+    : {
         outcome: "ok",
         value: {
-          piece: mapNamedPieceToCheckPiece({ mechanism: request.engine, piece: request.piece }),
-          examples: selected,
+          piece: mapNamedPieceToCheckPiece({ mechanism: request.engine, piece }),
+          examples: examples.map(({ check: _check, ...example }) => example),
         },
-      }
-    : malformed({
-        path,
-        detail: {
-          kind: "unconverted",
-          text: `example ${first.name} declares ${first.convention} its check does not read`,
-        },
-      });
+      };
 };
 
 const readExamples = (

@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts";
@@ -21,7 +19,7 @@ import {
   installedPiecesFor,
   readInstalledNames,
 } from "./installed-pieces.ts";
-import { clauseCasesSchema, readVersionOneJson } from "./rule-set-documents.ts";
+import { readClauseCases, readVersionOneJson } from "./rule-set-documents.ts";
 
 type InstallSource = {
   readonly fileText: FileTextPort;
@@ -40,7 +38,7 @@ const createRuleSetInvalid = (request: {
   error: { kind: "rule-set-invalid", path: request.path, fault: request.fault },
 });
 
-const readClauseCases = (
+const readPieceCases = (
   request: InstallSource & {
     readonly clause: ClauseAddress;
     readonly examplesPaths: readonly string[];
@@ -60,12 +58,12 @@ const readClauseCases = (
   if (document.outcome === "failed") {
     return document;
   }
-  const cases = clauseCasesSchema.safeParse(document.value);
-  return cases.success
-    ? { outcome: "ok", value: cases.data }
+  const cases = readClauseCases({ document: document.value });
+  return cases.outcome === "ok"
+    ? cases
     : createRuleSetInvalid({
         path,
-        fault: { kind: "unconverted", text: z.prettifyError(cases.error) },
+        fault: { kind: "clause-cases-refused", faults: cases.error },
       });
 };
 
@@ -97,7 +95,7 @@ const readClauseDefinition = (
       fault: { kind: "clause-without-piece", clause: named.clause },
     });
   }
-  const cases = readClauseCases({
+  const cases = readPieceCases({
     ...request,
     clause: named.clause,
     examplesPaths: running.value.map((piece) => piece.examplesPath),

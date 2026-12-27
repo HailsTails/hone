@@ -3,11 +3,16 @@ import { z } from "zod";
 import type { RuleSetFault } from "../../../../domain/rule-set/rule-set-fault.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { clauseIdSchema, ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
-import type { DeepReadonly, Equal } from "../runner-module/type-equality.ts";
+import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { unconvertedTextSchema } from "./passed-on-text-schema.ts";
+import { sourceCaseFaultSchema } from "./source-case-fault-schema.ts";
 
 export const ruleSetFaultSchema = z.discriminatedUnion("kind", [
   unconvertedTextSchema,
+  z.strictObject({
+    kind: z.literal("clause-cases-refused"),
+    faults: z.array(sourceCaseFaultSchema).readonly(),
+  }),
   z.strictObject({ kind: z.literal("folder-unresolvable"), ruleSet: ruleSetNameSchema }),
   z.strictObject({ kind: z.literal("clause-without-piece"), clause: clauseAddressObjectSchema }),
   z.strictObject({ kind: z.literal("clause-without-examples"), clause: clauseAddressObjectSchema }),
@@ -22,6 +27,6 @@ export const ruleSetFaultSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const isRuleSetFaultSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof ruleSetFaultSchema>>,
+  DeepReadonlyKeepingTuples<z.output<typeof ruleSetFaultSchema>>,
   RuleSetFault
 > = true;

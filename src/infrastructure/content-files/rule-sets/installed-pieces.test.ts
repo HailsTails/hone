@@ -30,6 +30,8 @@ const ASSERTION_PIECE_JSON =
 const TEST_BODY_ASSERTION_PIECE =
   '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
 
+const FORMLESS_PIECE = '{"version":2,"anchor":{"kind":"file"},"settings":{}}';
+
 const POINTED_FORM_PIECE =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"},"a-call-passed-to-expect":{"symptom":"call-inside-an-assertion","check":"test-body"}}}';
 
@@ -89,8 +91,9 @@ describe("readPieceSights", () => {
         kind: "file-malformed",
         path: BRANCH_PIECE_JSON,
         detail: {
-          kind: "unconverted",
-          text: "form branching-with-if names unregistered check branch-in-a-test#unknown",
+          kind: "form-check-unregistered",
+          form: "branching-with-if",
+          check: "branch-in-a-test#unknown",
         },
       },
     });
@@ -111,10 +114,9 @@ describe("readPieceSights", () => {
     };
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
-        outcome: "ok",
-        value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}',
-      }),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: FORMLESS_PIECE }),
       write: vi.fn<FileTextPort["write"]>(),
     };
 
@@ -233,10 +235,7 @@ describe("readPieceSights", () => {
           outcome: "ok",
           value: '{"version":2,"implementation":{"symptom":"rebinding","check":"test-body"}}',
         })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}',
-        }),
+        .mockReturnValueOnce({ outcome: "ok", value: FORMLESS_PIECE }),
       write: vi.fn<FileTextPort["write"]>(),
     };
 
@@ -266,8 +265,9 @@ describe("readPieceSights", () => {
         kind: "file-malformed",
         path: BRANCH_PIECE_JSON,
         detail: {
-          kind: "unconverted",
-          text: "form a-call-passed-to-expect names unregistered check call-inside-an-assertion#test-body",
+          kind: "form-check-unregistered",
+          form: "a-call-passed-to-expect",
+          check: "call-inside-an-assertion#test-body",
         },
       },
     });

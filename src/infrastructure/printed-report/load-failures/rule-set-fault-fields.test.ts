@@ -23,6 +23,21 @@ describe("RULE_SET_FAULT_FIELDS", () => {
       carried: /^two clauses share an id$/u,
     },
     {
+      name: "each refused case of a clause, on a line of its own",
+      createFault: () => ({
+        kind: "clause-cases-refused",
+        faults: [
+          { kind: "field-refused", path: ["flag", 3], refusal: { kind: "missing" } },
+          {
+            kind: "case-layers-refused",
+            sourceCase: "two-cores",
+            fault: { kind: "layer-named-twice", layer: "core" },
+          },
+        ],
+      }),
+      carried: /^✖ flag\.3\b[^\n]*\n✖ [^\n]*\btwo-cores\b[^\n]*\bcore\b[^\n]*$/u,
+    },
+    {
       name: "a folder that resolves to no path",
       createFault: ({ ruleSet }) => ({ kind: "folder-unresolvable", ruleSet }),
       carried: /\bacme\b/u,

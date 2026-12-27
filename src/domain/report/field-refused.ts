@@ -74,6 +74,7 @@ export type FieldRefusal =
   | { readonly kind: "wrong-type"; readonly type: FieldType }
   | { readonly kind: "text-too-short"; readonly minimum: number }
   | { readonly kind: "list-too-short"; readonly minimum: number }
+  | { readonly kind: "list-too-long"; readonly maximum: number }
   | { readonly kind: "number-too-small"; readonly minimum: number }
   | { readonly kind: "value-not-allowed"; readonly allowed: readonly (string | number)[] }
   | { readonly kind: "text-misformed"; readonly form: TextForm }

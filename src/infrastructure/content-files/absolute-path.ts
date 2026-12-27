@@ -7,12 +7,9 @@ import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { createBrandedTextSchema } from "./branded-schema.ts";
 
 export const absolutePathSchema = createBrandedTextSchema({
-  text: z.string().check(
-    z.stringFormat<TextForm>("absolute-path", isAbsolutePath, {
-      error: "not an absolute path",
-      abort: true,
-    }),
-  ),
+  text: z
+    .string()
+    .check(z.stringFormat<TextForm>("absolute-path", isAbsolutePath, { abort: true })),
   isBranded: isAbsolutePath,
   form: "absolute-path",
 });

@@ -279,8 +279,19 @@ describe("readInstallDiscipline", () => {
         kind: "rule-set-invalid",
         path: SHARED_CASES_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ a mechanical clause has no flag case\n  → at flag\n✖ a mechanical clause has no allow case\n  → at allow",
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["flag"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+            {
+              kind: "field-refused",
+              path: ["allow"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
         },
       },
     });

@@ -134,8 +134,9 @@ const refuseUnpointedForm = (
           kind: "file-malformed",
           path: request.declarationPath,
           detail: {
-            kind: "unconverted",
-            text: `form ${request.form} names unregistered check ${mapCheckNamesToAddressText(request.check)}`,
+            kind: "form-check-unregistered",
+            form: request.form,
+            check: mapCheckNamesToAddressText(request.check),
           },
         },
       };

@@ -31,6 +31,15 @@ export type AuthoredExamples = {
   readonly allow: readonly AuthoredExample[];
 };
 
+type ExampleLists = readonly [
+  Extract<keyof AuthoredExamples, "flag">,
+  Extract<keyof AuthoredExamples, "allow">,
+];
+
+export type ExampleList = ExampleLists[number];
+
+export const EXAMPLE_LISTS: ExampleLists = ["flag", "allow"];
+
 type CheckSettingKinds = readonly ["text-list", "pattern-list", "value"];
 
 export type CheckSettingKind = CheckSettingKinds[number];
