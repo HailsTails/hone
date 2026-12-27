@@ -1,8 +1,7 @@
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
+import { mapPairToKey } from "../../runner/measurement-key.ts";
 
 export type FindingCounts = ReadonlyMap<string, number>;
-
-export const mapPairToKey = ({ check, file }: CheckMeasurement): string => `${check}:${file}`;
 
 export const createFindingCounts = (request: {
   readonly findings: readonly CheckMeasurement[];

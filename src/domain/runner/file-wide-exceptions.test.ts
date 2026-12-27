@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 
-import { createRepoPath } from "../../repository/repo-path.ts";
+import { createRepoPath } from "../repository/repo-path.ts";
 import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 
 it("keeps only the inline disables that reach to the end of the file", () => {

@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
@@ -8,6 +7,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import { createAnsweredByPlace } from "../../../../../domain/runner/answered-by-place.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -572,7 +572,7 @@ describe("createNamedQueryExceptions", () => {
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: { ignored: [a.value], checked: [checkedWith({ file: b.value, state: OFF })] },
     });
 
@@ -589,7 +589,7 @@ describe("createNamedQueryExceptions", () => {
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
@@ -607,7 +607,7 @@ describe("createNamedQueryExceptions", () => {
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: {
@@ -633,7 +633,7 @@ describe("createNamedQueryExceptions", () => {
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [{ ...EXPLICIT_ANY, ruleSet: { name: team.value } }],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
@@ -651,7 +651,7 @@ describe("createNamedQueryExceptions", () => {
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ENFORCED })] },
     });
 
@@ -670,7 +670,7 @@ describe("createNamedQueryExceptions", () => {
     const namedQueryExceptions = createNamedQueryExceptions({
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: {
         ignored: [a.value, aTest.value],
         checked: [
@@ -695,7 +695,7 @@ describe("createProjectionEffect", () => {
     const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
@@ -711,7 +711,7 @@ describe("createProjectionEffect", () => {
     const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: { ignored: [a.value], checked: [] },
     });
 
@@ -725,7 +725,7 @@ describe("createProjectionEffect", () => {
     const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
     });
 
@@ -739,7 +739,7 @@ describe("createProjectionEffect", () => {
     const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: { ignored: [], checked: [checkedWith({ file: b.value, state: ENFORCED })] },
@@ -757,7 +757,7 @@ describe("createProjectionEffect", () => {
     const projectionEffect = createProjectionEffect({
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: {
         ignored: [],
         checked: [
@@ -779,7 +779,7 @@ describe("createProjectionEffect", () => {
     const projectionEffect = createProjectionEffect({
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: {
@@ -804,7 +804,7 @@ describe("listProjectionMisses", () => {
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [
           { ...UNTYPED_VALUE_ANSWER, file: a.value },
           { ...UNTYPED_VALUE_ANSWER, file: b.value },
@@ -823,7 +823,7 @@ describe("listProjectionMisses", () => {
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
       testFiles: DEFAULT_TEST_FILES,
     });
@@ -841,7 +841,7 @@ describe("listProjectionMisses", () => {
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: {
@@ -871,7 +871,7 @@ describe("listProjectionMisses", () => {
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: {
@@ -910,7 +910,7 @@ describe("a projection that misses twice", () => {
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY, NON_NULL_ASSERTIONS],
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: {
@@ -944,7 +944,7 @@ describe("a projection that misses twice", () => {
 
     const judged = mapProjectionToJudgedMiss({
       selected: [EXPLICIT_ANY, NON_NULL_ASSERTIONS],
-      answeredByPlace: answeredByPlaceOf({
+      answeredByPlace: createAnsweredByPlace({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: {
@@ -974,7 +974,7 @@ describe("a projection that misses twice", () => {
 
     const judged = mapProjectionToJudgedMiss({
       selected: [EXPLICIT_ANY],
-      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      answeredByPlace: createAnsweredByPlace({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: b.value, state: ENFORCED })] },
       testFiles: DEFAULT_TEST_FILES,
     });

@@ -12,10 +12,7 @@ import {
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
-import {
-  createLandingPairs,
-  type LandingEscape,
-} from "../../domain/records/answering/landing-escapes.ts";
+import { createLandingPairs } from "../../domain/records/answering/landing-escapes.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
@@ -35,6 +32,7 @@ import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
+import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
 import {
   type AssessingRun,
   type AssessmentRequest,

@@ -9,15 +9,15 @@ import {
   type CheckAddressText,
   mapTextToCheckNames,
 } from "../../../../../domain/language-layer/check-address-text.ts";
-import {
-  type AnsweredByPlace,
-  answeredByPlaceOf,
-} from "../../../../../domain/records/answering/records-by-place.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { exclusionOf } from "../../../../../domain/repository/exclusion.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
+import {
+  type AnsweredByPlace,
+  createAnsweredByPlace,
+} from "../../../../../domain/runner/answered-by-place.ts";
 import type {
   ProjectedFile,
   ProjectionEntry,
@@ -1016,7 +1016,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
   }
   const inspected = {
     selected: projectionSelected,
-    answeredByPlace: answeredByPlaceOf({ answered: request.run.answered }),
+    answeredByPlace: createAnsweredByPlace({ answered: request.run.answered }),
     queried: queried.value,
     testFiles: request.run.testFiles,
   };

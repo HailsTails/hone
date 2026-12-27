@@ -13,7 +13,6 @@ import type {
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
 import { mapDebtCountsToNotes } from "../../domain/records/answering/debt-counts.ts";
-import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
@@ -43,6 +42,7 @@ import {
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
+import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
 import type { AssessingRun } from "../../domain/settings/assessment.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
 import { mapListedAddressToCheckAddress } from "../../domain/settings/listed-address.ts";

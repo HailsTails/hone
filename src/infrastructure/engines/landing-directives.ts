@@ -4,12 +4,12 @@ import type {
 } from "../../application/ports/engine/landing-directives-port.ts";
 import type { RunnerInvalid } from "../../application/ports/engine/runner-location.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
-import { filterFileWideExceptions } from "../../domain/records/answering/file-wide-exceptions.ts";
-import { mapPairToKey } from "../../domain/records/answering/finding-counts.ts";
-import type { LandingEscape, LandingPair } from "../../domain/records/answering/landing-escapes.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { CheckNativeException } from "../../domain/runner/check-observations.ts";
+import { filterFileWideExceptions } from "../../domain/runner/file-wide-exceptions.ts";
+import type { LandingEscape, LandingPair } from "../../domain/runner/landing-escape.ts";
+import { mapPairToKey } from "../../domain/runner/measurement-key.ts";
 import { mapLandingToOxlintDirectives } from "./oxlint/runner/projection/landing-directives.ts";
 import type {
   LandingReaders,

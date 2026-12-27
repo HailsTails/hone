@@ -1,4 +1,4 @@
-import type { CheckNativeException } from "../../runner/check-observations.ts";
+import type { CheckNativeException } from "./check-observations.ts";
 
 type FileWideException = Extract<CheckNativeException, { readonly kind: "inline-disable" }>;
 
