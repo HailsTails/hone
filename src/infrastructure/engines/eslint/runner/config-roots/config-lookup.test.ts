@@ -4,25 +4,16 @@ import type {
   FileReadResult,
   FileTextPort,
 } from "../../../../../application/ports/file-system/file-text-port.ts";
-import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { FilePresence } from "../../../../../domain/repository/file-presence.ts";
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { configLookupDeclaring, createConfigLookup } from "./config-lookup.ts";
+import { createConfigLookup, readConfigLookup } from "./config-lookup.ts";
 
 const REPO = "/repo";
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
-
-const NEAREST = { outcome: "ok", value: { kind: "nearest-to-file" } };
-
-const ROOT_LOOKUP = {
-  outcome: "ok",
-  value: { kind: "repository-root", configFile: "/repo/eslint.config.mjs" },
-};
 
 const ESLINT_9 = { outcome: "ok", value: '{ "version": "9.39.5" }' } satisfies FileReadResult;
 
@@ -31,11 +22,6 @@ const ESLINT_10 = { outcome: "ok", value: '{ "version": "10.11.0" }' } satisfies
 const UNREAD = {
   outcome: "failed",
   error: { kind: "unreadable", path: "/repo", detail: "absent" },
-} satisfies FileReadResult;
-
-const PLAIN_LINT = {
-  outcome: "ok",
-  value: '{ "scripts": { "lint": "eslint ." } }',
 } satisfies FileReadResult;
 
 const createFileTextPort = (request: {
@@ -55,45 +41,75 @@ const createFileTextPort = (request: {
     write: vi.fn<FileTextPort["write"]>(),
   }) satisfies FileTextPort;
 
-const runLookup = (request: {
-  readonly fileText: FileTextPort;
-  readonly packageManifest: RepoPath;
-  readonly declared: EslintConfigLookup | undefined;
-  readonly repoRoot: AbsolutePath;
-}) => {
-  const lookupRequest = {
-    fileText: request.fileText,
-    path,
-    repoRoot: request.repoRoot,
-    trackedPaths: [request.packageManifest],
-  };
-  return createConfigLookup({
-    ...lookupRequest,
-    settingsFile: "hone.config.json",
-    lookup: configLookupDeclaring({ ...lookupRequest, declared: request.declared }),
-  });
-};
-
 describe("createConfigLookup", () => {
+  it("looks configs up nearest to each file for a nearest-to-file lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const fileText = createFileTextPort({
+      eslintPackage: UNREAD,
+      packageManifest: UNREAD,
+      rootConfig: "present",
+    });
+
+    const lookup = createConfigLookup({
+      fileText,
+      path,
+      repoRoot: repoRoot.value,
+      trackedPaths: [],
+      settingsFile: "hone.config.json",
+      lookup: "nearest-to-file",
+    });
+
+    expect(lookup).toEqual({ outcome: "ok", value: { kind: "nearest-to-file" } });
+  });
+
+  it("names the first root config file it finds for a repository-root lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const fileText = createFileTextPort({
+      eslintPackage: UNREAD,
+      packageManifest: UNREAD,
+      rootConfig: "present",
+    });
+
+    const lookup = createConfigLookup({
+      fileText,
+      path,
+      repoRoot: repoRoot.value,
+      trackedPaths: [],
+      settingsFile: "hone.config.json",
+      lookup: "repository-root",
+    });
+
+    expect(lookup).toEqual({
+      outcome: "ok",
+      value: { kind: "repository-root", configFile: "/repo/eslint.config.mjs" },
+    });
+    expect(fileText.exists.mock.calls).toEqual([
+      [{ path: "/repo/eslint.config.js" }],
+      [{ path: "/repo/eslint.config.mjs" }],
+    ]);
+  });
+
   it("names the settings file it was given when the repository root has no config for a root-only lookup", () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
-    const packageManifest = createRepoPath("package.json");
-    assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
-      eslintPackage: ESLINT_9,
+      eslintPackage: UNREAD,
       packageManifest: UNREAD,
       rootConfig: "absent",
     });
 
-    const declaringLookup = runLookup({
+    const lookup = createConfigLookup({
       fileText,
-      packageManifest: packageManifest.value,
-      declared: undefined,
+      path,
       repoRoot: repoRoot.value,
+      trackedPaths: [],
+      settingsFile: "hone.config.json",
+      lookup: "repository-root",
     });
 
-    expect(declaringLookup).toEqual({
+    expect(lookup).toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -101,7 +117,9 @@ describe("createConfigLookup", () => {
       },
     });
   });
+});
 
+describe("readConfigLookup", () => {
   it.each([
     { name: "ESLint 10", eslintPackage: ESLINT_10, packageManifest: UNREAD },
     {
@@ -133,14 +151,15 @@ describe("createConfigLookup", () => {
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({ ...answers, rootConfig: "present" });
 
-    const lookup = runLookup({
+    const lookup = readConfigLookup({
       fileText,
-      packageManifest: packageManifest.value,
-      declared: undefined,
+      path,
       repoRoot: repoRoot.value,
+      trackedPaths: [packageManifest.value],
+      declared: undefined,
     });
 
-    expect(lookup).toEqual(NEAREST);
+    expect(lookup).toEqual({ outcome: "ok", value: "nearest-to-file" });
   });
 
   it("looks only at the root config for ESLint 9 started without the lookup flag", () => {
@@ -150,97 +169,110 @@ describe("createConfigLookup", () => {
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
-      packageManifest: PLAIN_LINT,
+      packageManifest: {
+        outcome: "ok",
+        value: '{ "scripts": { "lint": "eslint ." } }',
+      },
       rootConfig: "present",
     });
 
-    const lookup = runLookup({
+    const lookup = readConfigLookup({
       fileText,
-      packageManifest: packageManifest.value,
-      declared: undefined,
+      path,
       repoRoot: repoRoot.value,
+      trackedPaths: [packageManifest.value],
+      declared: undefined,
     });
 
-    expect(lookup).toEqual(ROOT_LOOKUP);
+    expect(lookup).toEqual({ outcome: "ok", value: "repository-root" });
     expect(fileText.read.mock.calls).toEqual([
       [{ path: "/repo/node_modules/eslint/package.json" }],
       [{ path: "/repo/package.json" }],
     ]);
-    expect(fileText.exists.mock.calls).toEqual([
-      [{ path: "/repo/eslint.config.js" }],
-      [{ path: "/repo/eslint.config.mjs" }],
-    ]);
   });
 
-  it("fails as an unloadable team config when ESLint 9 would find no root config", () => {
+  it("fails as the tool's own, naming the file, when a tracked package.json does not parse", () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
-    const packageManifest = createRepoPath("package.json");
+    const packageManifest = createRepoPath("packages/app/package.json");
     assert(packageManifest.outcome === "ok");
+    const parserWords = mapTextToJson({ text: "{" });
+    assert(parserWords.outcome === "failed");
     const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
-      packageManifest: PLAIN_LINT,
-      rootConfig: "absent",
+      packageManifest: { outcome: "ok", value: "{" },
+      rootConfig: "present",
     });
 
-    const lookup = runLookup({
+    const lookup = readConfigLookup({
       fileText,
-      packageManifest: packageManifest.value,
-      declared: undefined,
+      path,
       repoRoot: repoRoot.value,
+      trackedPaths: [packageManifest.value],
+      declared: undefined,
     });
 
     expect(lookup).toEqual({
       outcome: "failed",
       error: {
-        kind: "team-config-unloadable",
-        detail: { kind: "root-config-missing", settingsFile: "hone.config.json" },
+        kind: "tool-failed",
+        detail: {
+          kind: "package-manifest-unparseable",
+          file: "packages/app/package.json",
+          detail: parserWords.error,
+        },
       },
     });
   });
 
-  it("lets a declared nearest-to-file win over detecting a plain ESLint 9 run", () => {
+  it("fails as file-unreadable, naming the file, when a tracked package.json cannot be read", () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
-    const packageManifest = createRepoPath("package.json");
+    const packageManifest = createRepoPath("packages/app/package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
-      packageManifest: {
-        outcome: "ok",
-        value: '{ "scripts": { "lint": "turbo run lint" } }',
-      },
+      packageManifest: UNREAD,
       rootConfig: "present",
     });
 
-    const declaringLookup = runLookup({
+    const lookup = readConfigLookup({
       fileText,
-      packageManifest: packageManifest.value,
-      declared: "nearest-to-file",
+      path,
       repoRoot: repoRoot.value,
+      trackedPaths: [packageManifest.value],
+      declared: undefined,
     });
 
-    expect(declaringLookup).toEqual(NEAREST);
+    expect(lookup).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "packages/app/package.json", detail: "absent" },
+    });
   });
 
-  it("lets a declared repository-root win over detecting ESLint 10", () => {
+  it.each([
+    { declared: "nearest-to-file", eslintPackage: ESLINT_9 },
+    { declared: "repository-root", eslintPackage: ESLINT_10 },
+  ] as const)("lets a declared $declared win without reading anything", (answers) => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
-      eslintPackage: ESLINT_10,
-      packageManifest: PLAIN_LINT,
+      eslintPackage: answers.eslintPackage,
+      packageManifest: { outcome: "ok", value: "{" },
       rootConfig: "present",
     });
 
-    const declaringLookup = runLookup({
+    const lookup = readConfigLookup({
       fileText,
-      packageManifest: packageManifest.value,
-      declared: "repository-root",
+      path,
       repoRoot: repoRoot.value,
+      trackedPaths: [packageManifest.value],
+      declared: answers.declared,
     });
 
-    expect(declaringLookup).toEqual(ROOT_LOOKUP);
+    expect(lookup).toEqual({ outcome: "ok", value: answers.declared });
+    expect(fileText.read.mock.calls).toEqual([]);
   });
 });

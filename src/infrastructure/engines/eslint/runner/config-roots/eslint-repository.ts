@@ -17,10 +17,10 @@ import {
 import { selectionLookupSchema } from "../native-exceptions/eslint-file-schemas.ts";
 import {
   type ConfigLookup,
-  configLookupDeclaring,
   type FolderConfiguration,
   folderConfigurationOf,
   createConfigLookup,
+  readConfigLookup,
 } from "./config-lookup.ts";
 
 type SettingsLookupRequest = {
@@ -40,21 +40,26 @@ const createDeclaredLookup = (request: SettingsLookupRequest): EslintConfigLooku
   return parsed?.success ? parsed.data.eslintConfigLookup : undefined;
 };
 
-const createSettingsConfigLookup = (request: SettingsLookupRequest): EslintConfigLookup =>
-  configLookupDeclaring({ ...request, declared: createDeclaredLookup(request) });
-
-const createSettingsTeamConfigLookup = (
+const readSettingsConfigLookup = (
   request: SettingsLookupRequest,
-): Result<ConfigLookup, RunnerFailure> =>
-  createConfigLookup({
-    ...request,
-    lookup: createSettingsConfigLookup(request),
-  });
+): Result<EslintConfigLookup, RunnerFailure> =>
+  readConfigLookup({ ...request, declared: createDeclaredLookup(request) });
+
+const readSettingsTeamConfigLookup = (
+  request: SettingsLookupRequest,
+): Result<ConfigLookup, RunnerFailure> => {
+  const lookup = readSettingsConfigLookup(request);
+  return lookup.outcome === "failed"
+    ? lookup
+    : createConfigLookup({ ...request, lookup: lookup.value });
+};
 
 export type TrackedPathsRequest = { readonly trackedPaths: readonly RepoPath[] };
 
 export type EslintRepository = ChecksRepository & {
-  readonly configLookup: (request: TrackedPathsRequest) => EslintConfigLookup;
+  readonly configLookup: (
+    request: TrackedPathsRequest,
+  ) => Result<EslintConfigLookup, RunnerFailure>;
   readonly teamConfigLookup: (request: TrackedPathsRequest) => Result<ConfigLookup, RunnerFailure>;
   readonly folderConfiguration: (request: { readonly folder: RepoPath }) => FolderConfiguration;
 };
@@ -67,8 +72,8 @@ export const createEslintRepository = (request: {
   readonly repoRoot: AbsolutePath;
 }): EslintRepository => ({
   ...createChecksRepository(request),
-  configLookup: ({ trackedPaths }) => createSettingsConfigLookup({ ...request, trackedPaths }),
+  configLookup: ({ trackedPaths }) => readSettingsConfigLookup({ ...request, trackedPaths }),
   teamConfigLookup: ({ trackedPaths }) =>
-    createSettingsTeamConfigLookup({ ...request, trackedPaths }),
+    readSettingsTeamConfigLookup({ ...request, trackedPaths }),
   folderConfiguration: ({ folder }) => folderConfigurationOf({ ...request, folder }),
 });

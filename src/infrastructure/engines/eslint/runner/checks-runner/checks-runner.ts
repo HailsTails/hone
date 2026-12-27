@@ -56,9 +56,9 @@ import {
   createChecksSlices,
 } from "../config-roots/checks-slices.ts";
 import {
-  configLookupDeclaring,
   folderConfigurationOf,
   createConfigLookup,
+  readConfigLookup,
 } from "../config-roots/config-lookup.ts";
 import { cachedGoverningIgnores } from "../config-roots/governing-config.ts";
 import { findLeftOverProjectionFiles } from "../config-roots/projection-removals.ts";
@@ -230,11 +230,11 @@ const lookupRequestOf = (request: {
   trackedPaths: request.run.trackedPaths,
 });
 
-const lookupOf = (request: {
+const readRunConfigLookup = (request: {
   readonly run: NamedEngineRunRequest;
   readonly platform: EslintPlatformPorts;
-}): EslintConfigLookup =>
-  configLookupDeclaring({
+}): Result<EslintConfigLookup, RunnerFailure> =>
+  readConfigLookup({
     ...lookupRequestOf(request),
     declared: request.run.declaredConfigLookup,
   });
@@ -1149,7 +1149,11 @@ const createProjectedRun = async (request: ProjectedRunRequest): Promise<Measure
       ? mapFailureToFailures(selected)
       : measurementOf({ result: reportAs({ projection: { projection: "current" }, slices: [] }) });
   }
-  const lookup = lookupOf(request);
+  const runLookup = readRunConfigLookup(request);
+  if (runLookup.outcome === "failed") {
+    return mapFailureToFailures(runLookup);
+  }
+  const lookup = runLookup.value;
   const slices = createRunSlices({ run, lookup, configuration: request.names.configuration });
   const read = readProjectionStatus({ ...request, projected: projected.value, slices });
   if (read.outcome === "failed") {
@@ -1212,9 +1216,13 @@ const createProjectedFiles = (request: {
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed" ? selected : { outcome: "ok", value: [] };
   }
+  const lookup = readRunConfigLookup(request);
+  if (lookup.outcome === "failed") {
+    return lookup;
+  }
   const slices = createRunSlices({
     run: request.run,
-    lookup: lookupOf(request),
+    lookup: lookup.value,
     configuration: mapKindToChecksProjectionOutputs({
       kind: request.run.projectionKind,
       files: request.projectionFiles,

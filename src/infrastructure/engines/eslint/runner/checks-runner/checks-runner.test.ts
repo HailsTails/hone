@@ -2491,6 +2491,54 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       detected: [[{ path: installedEslintPackageJson }], [{ path: classPieceJson }]],
     });
   });
+
+  it("fails naming a tracked package.json it cannot read while choosing the config lookup", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.checks.mjs;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webManifest: "packages/web/package.json",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
+    } as const;
+    assert(areRepoPaths(built));
+    const { kept, webConfig, webManifest, packageSlice, packageDeclaration } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileText = createDefaultFileTextPort({});
+    vi.spyOn(fileText, "read")
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "version": "9.39.5" }' })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/packages/web/package.json", detail: "EACCES" },
+      });
+    const runner = createProjectionReadingRunner({
+      projectionFiles,
+      currents: createSliceProjections({
+        paths: { checksDeclaration, checksProjection, packageDeclaration, packageSlice },
+        projectionFiles,
+        root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
+        web: PACKAGE_PROJECTION_PRESENT,
+      }),
+      ruleState: CONFIGURED_ON,
+      governance: lintingNothing(),
+      fileText,
+    });
+
+    const outcome = await runner.run({
+      ...createPackageConfigRequest({ kept, webConfig }),
+      trackedPaths: [kept, webConfig, webManifest],
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      declaredConfigLookup: undefined,
+    });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: [{ kind: "file-unreadable", file: "packages/web/package.json", detail: "EACCES" }],
+    });
+  });
 });
 
 const createProjectingRunner = (request: {
@@ -2836,6 +2884,35 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       });
     },
   );
+
+  it("fails to project naming a tracked package.json it cannot read while choosing the config lookup", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    const built = { kept: "kept.ts", webManifest: "packages/web/package.json" } as const;
+    assert(areRepoPaths(built));
+    const { kept, webManifest } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileText = createDefaultFileTextPort({});
+    vi.spyOn(fileText, "read")
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "version": "9.39.5" }' })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/packages/web/package.json", detail: "EACCES" },
+      });
+    const { runnerOver } = createProjectingRunner({ projectionFiles, fileText });
+
+    const projected = await runnerOver.project({
+      ...createClassCheckRequest({ kept }),
+      trackedPaths: [kept, webManifest],
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      declaredConfigLookup: undefined,
+    });
+
+    expect(projected).toEqual({
+      outcome: "failed",
+      error: [{ kind: "file-unreadable", file: "packages/web/package.json", detail: "EACCES" }],
+    });
+  });
 
   it("gives exactly the text a run compares against, for hone.eslint.mjs, and touches no repository", async () => {
     const projectionFiles = createEslintProjectionFiles();

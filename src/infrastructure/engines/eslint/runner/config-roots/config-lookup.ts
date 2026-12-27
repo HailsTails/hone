@@ -6,11 +6,13 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
+import { eslintVersionFileSchema } from "../native-exceptions/eslint-file-schemas.ts";
 import {
-  eslintVersionFileSchema,
-  packageJsonSchema,
-} from "../native-exceptions/eslint-file-schemas.ts";
-import { eslintInvocationsInScript } from "../native-exceptions/package-script-scanner.ts";
+  createPackageScriptsReader,
+  eslintInvocationsInScript,
+  type PackageScripts,
+  trackedPackagePaths,
+} from "../native-exceptions/package-script-scanner.ts";
 
 export type ConfigLookup =
   | { readonly kind: "nearest-to-file" }
@@ -21,8 +23,6 @@ type EslintMajor = number | "unknown";
 const ROOT_LOOKUP_MAJOR = 9;
 
 const ESLINT_PACKAGE_JSON = ["node_modules", "eslint", "package.json"];
-
-const PACKAGE_JSON_NAME = "package.json";
 
 const FLAG_OPTION = "--flag";
 
@@ -75,26 +75,34 @@ const flagsNamedBy = (request: { readonly options: readonly string[] }): readonl
     return option === FLAG_OPTION && next !== undefined ? [next] : [];
   });
 
-const readPackageScripts = (
-  request: LookupRequest & { readonly packagePath: RepoPath },
-): readonly string[] => {
-  const text = request.fileText.read({
-    path: request.path.join({ segments: [request.repoRoot, request.packagePath] }),
-  });
-  const json = text.outcome === "ok" ? mapTextToJson({ text: text.value }) : undefined;
-  const parsed = json?.outcome === "ok" ? packageJsonSchema.safeParse(json.value) : undefined;
-  return parsed?.success ? Object.values(parsed.data.scripts ?? {}) : [];
-};
+type ScriptsLookup = "selects-nearest" | "selects-root";
 
-const lintScriptsSelectNearest = (request: LookupRequest): "selects-nearest" | "selects-root" =>
-  request.trackedPaths
-    .filter((path) => path.split("/").at(-1) === PACKAGE_JSON_NAME)
-    .flatMap((packagePath) => readPackageScripts({ ...request, packagePath }))
+const mapScriptsToLookup = (request: { readonly scripts: PackageScripts }): ScriptsLookup =>
+  Object.values(request.scripts)
     .flatMap((script) => eslintInvocationsInScript({ script }))
     .flatMap((invocation) => flagsNamedBy({ options: invocation.options }))
     .some((flag) => NEAREST_LOOKUP_FLAGS.has(flag))
     ? "selects-nearest"
     : "selects-root";
+
+const readScriptsLookup = (request: LookupRequest): Result<ScriptsLookup, RunnerFailure> => {
+  const readScripts = createPackageScriptsReader(request);
+  return trackedPackagePaths(request.trackedPaths).reduce<Result<ScriptsLookup, RunnerFailure>>(
+    (lookup, packagePath) => {
+      if (lookup.outcome === "failed") {
+        return lookup;
+      }
+      const scripts = readScripts({ packagePath });
+      if (scripts.outcome === "failed") {
+        return scripts;
+      }
+      return lookup.value === "selects-nearest"
+        ? lookup
+        : { outcome: "ok", value: mapScriptsToLookup({ scripts: scripts.value }) };
+    },
+    { outcome: "ok", value: "selects-root" },
+  );
+};
 
 const rootConfigFile = (
   request: Pick<LookupRequest, "fileText" | "path" | "repoRoot">,
@@ -117,15 +125,26 @@ export const folderConfigurationOf = (
     ? "configured"
     : "unconfigured";
 
-const detectedLookup = (request: LookupRequest): EslintConfigLookup =>
-  readInstalledEslintMajor(request) !== ROOT_LOOKUP_MAJOR ||
-  lintScriptsSelectNearest(request) === "selects-nearest"
-    ? "nearest-to-file"
-    : "repository-root";
+const readDetectedLookup = (request: LookupRequest): Result<EslintConfigLookup, RunnerFailure> => {
+  if (readInstalledEslintMajor(request) !== ROOT_LOOKUP_MAJOR) {
+    return { outcome: "ok", value: "nearest-to-file" };
+  }
+  const scripts = readScriptsLookup(request);
+  if (scripts.outcome === "failed") {
+    return scripts;
+  }
+  return {
+    outcome: "ok",
+    value: scripts.value === "selects-nearest" ? "nearest-to-file" : "repository-root",
+  };
+};
 
-export const configLookupDeclaring = (
+export const readConfigLookup = (
   request: LookupRequest & { readonly declared: EslintConfigLookup | undefined },
-): EslintConfigLookup => request.declared ?? detectedLookup(request);
+): Result<EslintConfigLookup, RunnerFailure> =>
+  request.declared === undefined
+    ? readDetectedLookup(request)
+    : { outcome: "ok", value: request.declared };
 
 export const createConfigLookup = (
   request: LookupRequest & { readonly lookup: EslintConfigLookup; readonly settingsFile: string },
