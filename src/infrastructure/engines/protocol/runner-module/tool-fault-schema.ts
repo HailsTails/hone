@@ -73,6 +73,22 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
     location: repoPathSchema,
     key: z.string(),
   }),
+  z.strictObject({
+    kind: z.literal("package-manifest-unparseable"),
+    file: repoPathSchema,
+    detail: jsonTextSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("package-manifest-refused"),
+    file: repoPathSchema,
+    fields: z.array(fieldRefusedSchema).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("suppressions-location-outside-repository"),
+    file: repoPathSchema,
+    script: z.string(),
+    location: z.string(),
+  }),
   z.strictObject({ kind: z.literal("projection-unread"), file: repoPathSchema }),
   z.strictObject({
     kind: z.literal("projection-unwritten"),

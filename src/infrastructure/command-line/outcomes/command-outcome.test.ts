@@ -43,14 +43,16 @@ describe("loadFailureOutcome", () => {
         kind: "runner-failed",
         mechanism: WALKER,
         failures: [
-          { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "run rejected" } },
+          { kind: "runner-invalid-output", detail: { kind: "call-threw", detail: "run rejected" } },
         ],
       },
     });
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: runner-failed walker runner-invalid-output run rejected\n",
+      text: expect.stringMatching(
+        /^load failure: runner-failed walker runner-invalid-output .*\brun rejected\n$/u,
+      ),
     });
   });
 });

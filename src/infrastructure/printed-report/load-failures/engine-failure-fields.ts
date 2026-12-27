@@ -2,6 +2,7 @@ import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
+import { RUNNER_MODULE_FAULT_FIELDS } from "./runner-module-fault-fields.ts";
 
 type EngineFailedLoad = Extract<EngineFailure, { readonly kind: "engine-failed" }>;
 
@@ -11,7 +12,14 @@ export type EachEngineFailure =
 
 const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EachEngineFailure, object> = {
   "engine-missing": ({ failure }) => [failure.kind, failure.engine],
-  "engine-invalid": ({ failure }) => [failure.kind, failure.engine, failure.detail],
+  "engine-invalid": ({ failure }) => [
+    failure.kind,
+    failure.engine,
+    ...mapFailureToFields({
+      table: RUNNER_MODULE_FAULT_FIELDS,
+      wording: { failure: failure.fault },
+    }),
+  ],
   "engine-failed": ({ failure }) => [
     failure.kind,
     failure.engine,

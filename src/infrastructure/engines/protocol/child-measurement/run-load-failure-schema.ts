@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
-import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
 import { EXCEPTION_KINDS } from "../../../../domain/records/discipline-exceptions/exception-entry.ts";
 import {
@@ -18,6 +17,7 @@ import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
+import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
@@ -124,8 +124,6 @@ const exceptionsFileFaultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-const checkAddressTextSchema = z.string().refine(isCheckAddressText);
-
 const caseMisnamedSchema = z.strictObject({
   kind: z.literal("case-misnamed"),
   name: z.string(),
@@ -187,13 +185,13 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
     kind: z.literal("check-unheld"),
     recipe: z.string(),
     example: z.string(),
-    check: checkAddressTextSchema,
+    check: checkAddressSchema,
   }),
   z.strictObject({
     kind: z.literal("example-not-indicated"),
     recipe: z.string(),
     example: z.string(),
-    check: checkAddressTextSchema,
+    check: checkAddressSchema,
     symptom: z.string(),
     serves: z.array(z.string()).readonly(),
   }),
@@ -215,18 +213,18 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("check-out-of-sight"),
-    check: checkAddressTextSchema,
+    check: checkAddressSchema,
     clause: clauseAddressObjectSchema,
     symptom: z.string(),
   }),
   z.strictObject({
     kind: z.literal("form-without-a-fix"),
-    check: checkAddressTextSchema,
+    check: checkAddressSchema,
     form: z.string(),
   }),
   z.strictObject({
     kind: z.literal("fix-for-an-undeclared-form"),
-    check: checkAddressTextSchema,
+    check: checkAddressSchema,
     form: z.string(),
   }),
   z.strictObject({
@@ -241,7 +239,7 @@ const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
   caseMisnamedSchema,
   pointUnowedSchema,
   z.strictObject({ kind: z.literal("clause-key-malformed"), clause: z.string() }),
-  z.strictObject({ kind: z.literal("check-named-twice"), check: checkAddressTextSchema }),
+  z.strictObject({ kind: z.literal("check-named-twice"), check: checkAddressSchema }),
 ]);
 
 const settingsFaultSchema = z.discriminatedUnion("kind", [

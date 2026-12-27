@@ -1,5 +1,6 @@
 import type { Result } from "../result.ts";
 import type { RunnerFailure, RunnerFailures } from "./runner-failure-types.ts";
+import type { RunnerOutputFault } from "./runner-output-fault.ts";
 
 export type {
   FoundPeer,
@@ -13,13 +14,10 @@ export type {
 } from "./runner-failure-types.ts";
 
 export const createInvalidOutputFailure = (request: {
-  readonly detail: string;
+  readonly fault: RunnerOutputFault;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
   outcome: "failed",
-  error: {
-    kind: "runner-invalid-output",
-    detail: { kind: "unconverted", text: request.detail },
-  },
+  error: { kind: "runner-invalid-output", detail: request.fault },
 });
 
 export const createToolFailure = (request: {
@@ -32,12 +30,10 @@ export const createToolFailure = (request: {
 const thrownMessage = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 
-export const rejectedCall = (request: {
+export const createRejectedCallFailure = (request: {
   readonly thrown: unknown;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } =>
-  createInvalidOutputFailure({
-    detail: `the runner call threw or rejected: ${thrownMessage(request)}`,
-  });
+  createInvalidOutputFailure({ fault: { kind: "call-threw", detail: thrownMessage(request) } });
 
 export const mapFailureToFailures = <Value>(
   single: Result<Value, RunnerFailure>,

@@ -4,6 +4,7 @@ import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RuleSetFault } from "../rule-set/rule-set-fault.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
+import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
 import type { GitFailedDetail } from "./git-failed-detail.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
 
@@ -48,7 +49,11 @@ export type LoadFailure =
       readonly mechanism: EngineId;
     }
   | { readonly kind: "runner-missing"; readonly mechanism: EngineId }
-  | { readonly kind: "runner-invalid"; readonly mechanism: EngineId; readonly detail: string }
+  | {
+      readonly kind: "runner-invalid";
+      readonly mechanism: EngineId;
+      readonly fault: RunnerModuleFault;
+    }
   | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId }
   | { readonly kind: "rule-set-invalid"; readonly path: string; readonly fault: RuleSetFault }
   | { readonly kind: "rule-set-not-upgraded"; readonly path: string }

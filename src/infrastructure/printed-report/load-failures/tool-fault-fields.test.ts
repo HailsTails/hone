@@ -113,6 +113,30 @@ describe("TOOL_FAULT_FIELDS", () => {
       carried: /\bsrc\/a\.ts\b.*\bEPERM$/u,
     },
     { fault: { kind: "inline-config-unreadable" }, carried: /^src\/a\.ts:/u },
+    {
+      fault: {
+        kind: "package-manifest-unparseable",
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected end" },
+      },
+      carried: /^src\/a\.ts: Unexpected end$/u,
+    },
+    {
+      fault: {
+        kind: "package-manifest-refused",
+        fields: [
+          { kind: "field-refused", path: ["scripts", "lint"], refusal: { kind: "missing" } },
+        ],
+      },
+      carried: /^src\/a\.ts:.*\bscripts\b.*\blint\b/su,
+    },
+    {
+      fault: {
+        kind: "suppressions-location-outside-repository",
+        script: "lint",
+        location: "../b.json",
+      },
+      carried: /"lint" in src\/a\.ts\b.*\.\.\/b\.json\b/u,
+    },
   ] as const)("gives $fault.kind with its file and the data it carries", ({ fault, carried }) => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");

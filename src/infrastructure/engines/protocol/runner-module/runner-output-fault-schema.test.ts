@@ -4,7 +4,26 @@ import { runnerOutputFaultSchema } from "./runner-output-fault-schema.ts";
 
 describe("runnerOutputFaultSchema", () => {
   it.each([
-    { kind: "unconverted", text: "rules: expected array" },
+    { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
+    {
+      kind: "module-refused",
+      fields: [{ kind: "field-refused", path: ["conform"], refusal: { kind: "missing" } }],
+    },
+    { kind: "call-threw", detail: "boom" },
+    {
+      kind: "output-refused",
+      fields: [{ kind: "field-refused", path: ["value"], refusal: { kind: "missing" } }],
+    },
+    { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
+    { kind: "verdict-on-unknown-case", check: "loops#counted", caseName: "class" },
+    {
+      kind: "pair-not-requested",
+      observed: "inapplicable",
+      check: "loops#counted",
+      file: "src/a.ts",
+    },
+    { kind: "exception-not-requested", check: "loops#counted" },
+    { kind: "options-off-not-requested", check: "loops#counted" },
     {
       kind: "file-config-refused",
       file: "src/a.ts",

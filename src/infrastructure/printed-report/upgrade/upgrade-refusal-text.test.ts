@@ -1286,7 +1286,11 @@ describe("upgradeFailureOutcomeOf", () => {
       refusal: {
         kind: "imports-unread",
         folder: pieceFolder.value,
-        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+        failure: {
+          kind: "runner-invalid",
+          mechanism: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
+        },
       },
       unrestored: [],
       removedByVersionOne: [],
@@ -1300,7 +1304,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: runner-invalid walker no readSites\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bno readSites\n[^\n]+\n$/u,
       ),
     });
   });

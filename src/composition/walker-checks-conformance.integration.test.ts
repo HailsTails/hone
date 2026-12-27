@@ -25,6 +25,7 @@ import { createDefaultFileTextPort } from "../infrastructure/node/file-system/fi
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapTeamRuleSetFaultToText } from "../infrastructure/printed-report/team-rule-set-fault-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -148,6 +149,7 @@ describe("the shipped walker runner conforms to its named examples", () => {
           path,
         }),
         mapLoadFailureToDetail,
+        mapTeamRuleSetFaultToText,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()
@@ -195,6 +197,7 @@ describe("the shipped walker runner conforms to its named examples on TypeScript
           path,
         }),
         mapLoadFailureToDetail,
+        mapTeamRuleSetFaultToText,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()

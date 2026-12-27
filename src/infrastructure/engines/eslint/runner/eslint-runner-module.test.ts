@@ -45,7 +45,7 @@ const UNLOADED = {
   error: [
     {
       kind: "runner-invalid-output",
-      detail: { kind: "unconverted", text: "eslint could not be loaded" },
+      detail: { kind: "call-threw", detail: "eslint could not be loaded" },
     },
   ],
 } as const;

@@ -4,16 +4,14 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import {
-  createTeamRuleSet,
-  RULE_SET_SUFFIX_SEPARATOR,
-} from "../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
+import type { TeamRuleSetFault } from "../../domain/rule-set/team-rule-set-fault.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../ports/engine/runner-location.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
+import type { MapTeamRuleSetFaultToText } from "../ports/report/team-rule-set-fault-text.ts";
 import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
@@ -34,49 +32,48 @@ type ExamplesRequest = CheckRequest & {
   readonly path: Pick<PathPort, "resolve">;
   readonly examples: NamedCheckExamplesRepository;
   readonly mapLoadFailureToDetail: LoadFailureDetail;
+  readonly mapTeamRuleSetFaultToText: MapTeamRuleSetFaultToText;
 };
 
 type PlacedRuleSet = { readonly identity: RuleSetIdentity; readonly root: AbsolutePath };
 
 type ExamplesRead = NamedCheckExamples & { readonly ruleSet: RuleSetIdentity };
 
-const createRuleSetInvalid = (request: {
-  readonly detail: string;
-}): Result<never, ConformanceSetupFailure> => ({
-  outcome: "failed",
-  error: { kind: "rule-set-invalid", detail: request.detail },
-});
-
 const mapTeamRuleSetToPlacedRuleSet = (request: {
   readonly ruleSet: TeamRuleSetUnderTest;
   readonly path: Pick<PathPort, "resolve">;
-}): Result<PlacedRuleSet, ConformanceSetupFailure> => {
+}): Result<PlacedRuleSet, TeamRuleSetFault> => {
   const { name, root } = request.ruleSet;
   const identity = createTeamRuleSet({ name });
   if (identity === undefined) {
-    return createRuleSetInvalid({
-      detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and neither ${TOOL_RULE_SET} nor a name starting ${TOOL_RULE_SET}${RULE_SET_SUFFIX_SEPARATOR}`,
-    });
+    return { outcome: "failed", error: { kind: "name-refused", name } };
   }
   if (!isRepoPath(root)) {
-    return createRuleSetInvalid({
-      detail: `the root ${root} of rule set ${name} is not a path inside the repository`,
-    });
+    return { outcome: "failed", error: { kind: "root-outside-repository", name, root } };
   }
   const resolved = request.path.resolve({ path: root });
   return resolved.outcome === "failed"
-    ? createRuleSetInvalid({
-        detail: `the root ${root} of rule set ${name} does not resolve, because the working directory cannot be used`,
-      })
+    ? { outcome: "failed", error: { kind: "root-unresolved", name, root } }
     : { outcome: "ok", value: { identity, root: resolved.value } };
 };
 
 const mapRuleSetToPlacedRuleSet = (
   request: ExamplesRequest,
-): Result<PlacedRuleSet, ConformanceSetupFailure> =>
-  typeof request.ruleSet === "object"
-    ? mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path })
-    : { outcome: "ok", value: { identity: request.ruleSet, root: request.installRoot } };
+): Result<PlacedRuleSet, ConformanceSetupFailure> => {
+  if (typeof request.ruleSet !== "object") {
+    return { outcome: "ok", value: { identity: request.ruleSet, root: request.installRoot } };
+  }
+  const placed = mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path });
+  return placed.outcome === "ok"
+    ? placed
+    : {
+        outcome: "failed",
+        error: {
+          kind: "rule-set-invalid",
+          detail: request.mapTeamRuleSetFaultToText({ fault: placed.error }),
+        },
+      };
+};
 
 const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
   if (mapTextToCheckNames({ text: request.check }) === undefined) {

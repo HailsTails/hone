@@ -108,7 +108,12 @@ it.each([
     failure: {
       kind: "runner-invalid",
       mechanism: "walker",
-      detail: expect.stringContaining("loadLandingDirectives"),
+      fault: {
+        kind: "module-refused",
+        fields: [
+          { kind: "field-refused", path: ["loadLandingDirectives"], refusal: { kind: "missing" } },
+        ],
+      },
     },
   },
   {
@@ -119,7 +124,7 @@ it.each([
       failures: [
         {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: expect.stringContaining("compiler missing") },
+          detail: { kind: "call-threw", detail: "compiler missing" },
         },
       ],
     },

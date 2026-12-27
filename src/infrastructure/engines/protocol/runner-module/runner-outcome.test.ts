@@ -17,12 +17,18 @@ import { remedySchema } from "./runner-result-schema.ts";
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
 describe("createRunnerInvalid", () => {
-  it("gives the detail as an invalid runner of the mechanism", () => {
-    const invalid = createRunnerInvalid({ mechanism: "oxlint", detail: "no runner" });
+  it("gives the fault as an invalid runner of the mechanism", () => {
+    const fault = {
+      kind: "module-unloadable",
+      path: "/install/runner.js",
+      detail: "no runner",
+    } as const;
+
+    const invalid = createRunnerInvalid({ mechanism: "oxlint", fault });
 
     expect(invalid).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no runner" },
+      error: { kind: "runner-invalid", mechanism: "oxlint", fault },
     });
   });
 });
@@ -98,7 +104,11 @@ describe("loadRunnerModule", () => {
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no such file" },
+      error: {
+        kind: "runner-invalid",
+        mechanism: "oxlint",
+        fault: { kind: "module-unloadable", path: "/install/runner.js", detail: "no such file" },
+      },
     });
   });
 
@@ -167,7 +177,16 @@ describe("loadRunnerModule", () => {
       error: {
         kind: "runner-invalid",
         mechanism: "oxlint",
-        detail: "✖ Invalid input: expected string, received number\n  → at form",
+        fault: {
+          kind: "module-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["form"],
+              refusal: { kind: "wrong-type", type: "string" },
+            },
+          ],
+        },
       },
     });
   });
@@ -238,7 +257,16 @@ describe("runRunnerCall", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: { kind: "unconverted", text: "✖ Invalid input" },
+            detail: {
+              kind: "output-refused",
+              fields: [
+                {
+                  kind: "field-refused",
+                  path: ["value"],
+                  refusal: { kind: "wrong-type", type: "array" },
+                },
+              ],
+            },
           },
         ],
       },
@@ -262,7 +290,7 @@ describe("runRunnerCall", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: { kind: "unconverted", text: "the runner call threw or rejected: gone" },
+            detail: { kind: "call-threw", detail: "gone" },
           },
         ],
       },

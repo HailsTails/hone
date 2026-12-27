@@ -7,6 +7,7 @@ import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
+import type { MapTeamRuleSetFaultToText } from "../ports/report/team-rule-set-fault-text.ts";
 import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
@@ -31,6 +32,7 @@ describe("readCheckUnderTest", () => {
       path: { resolve: vi.fn() },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     });
 
     expect(checkUnderTest).toEqual({
@@ -61,6 +63,7 @@ describe("readCheckUnderTest", () => {
       path: { resolve: vi.fn() },
       examples,
       mapLoadFailureToDetail,
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     });
 
     expect(checkUnderTest).toEqual({
@@ -91,6 +94,7 @@ describe("readCheckUnderTest", () => {
       path: { resolve: vi.fn() },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     } as const;
 
     const checked = readCheckUnderTest(request);
@@ -182,6 +186,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       path: { resolve },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     });
 
     expect(resolve).toHaveBeenCalledExactlyOnceWith({ path: "tools/acme" });
@@ -201,6 +206,9 @@ describe("readCheckUnderTest on a team's rule set", () => {
       const examples: NamedCheckExamplesRepository = {
         read: vi.fn<NamedCheckExamplesRepository["read"]>(),
       };
+      const mapTeamRuleSetFaultToText = vi
+        .fn<MapTeamRuleSetFaultToText>()
+        .mockReturnValueOnce("the worded fault");
 
       const checkUnderTest = readCheckUnderTest({
         ruleSet: { name, root: "tools/acme" },
@@ -210,50 +218,58 @@ describe("readCheckUnderTest on a team's rule set", () => {
         path: { resolve: vi.fn() },
         examples,
         mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+        mapTeamRuleSetFaultToText,
       });
 
       expect(checkUnderTest).toEqual({
         outcome: "failed",
-        error: { kind: "rule-set-invalid", detail: expect.stringContaining(name) },
+        error: { kind: "rule-set-invalid", detail: "the worded fault" },
+      });
+      expect(mapTeamRuleSetFaultToText).toHaveBeenCalledExactlyOnceWith({
+        fault: { kind: "name-refused", name },
       });
       expect(examples.read).not.toHaveBeenCalled();
     },
   );
 
-  it.each([
-    {
-      root: "../elsewhere",
-      detail: "the root ../elsewhere of rule set acme is not a path inside the repository",
-    },
-    {
-      root: "/abs/acme",
-      detail: "the root /abs/acme of rule set acme is not a path inside the repository",
-    },
-  ])("refuses the root $root outside the repository before resolving it", ({ root, detail }) => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const resolve = vi.fn<PathPort["resolve"]>();
+  it.each([{ root: "../elsewhere" }, { root: "/abs/acme" }])(
+    "refuses the root $root outside the repository before resolving it",
+    ({ root }) => {
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const resolve = vi.fn<PathPort["resolve"]>();
+      const mapTeamRuleSetFaultToText = vi
+        .fn<MapTeamRuleSetFaultToText>()
+        .mockReturnValueOnce("the worded fault");
 
-    const checkUnderTest = readCheckUnderTest({
-      ruleSet: { name: "acme", root },
-      check: "scratch-file#scratch-files",
-      engine: "walker",
-      installRoot: installRoot.value,
-      path: { resolve },
-      examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
-    });
+      const checkUnderTest = readCheckUnderTest({
+        ruleSet: { name: "acme", root },
+        check: "scratch-file#scratch-files",
+        engine: "walker",
+        installRoot: installRoot.value,
+        path: { resolve },
+        examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
+        mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+        mapTeamRuleSetFaultToText,
+      });
 
-    expect(checkUnderTest).toEqual({
-      outcome: "failed",
-      error: { kind: "rule-set-invalid", detail },
-    });
-    expect(resolve).not.toHaveBeenCalled();
-  });
+      expect(checkUnderTest).toEqual({
+        outcome: "failed",
+        error: { kind: "rule-set-invalid", detail: "the worded fault" },
+      });
+      expect(mapTeamRuleSetFaultToText).toHaveBeenCalledExactlyOnceWith({
+        fault: { kind: "root-outside-repository", name: "acme", root },
+      });
+      expect(resolve).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a root that does not resolve", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
+    const mapTeamRuleSetFaultToText = vi
+      .fn<MapTeamRuleSetFaultToText>()
+      .mockReturnValueOnce("the worded fault");
 
     const checkUnderTest = readCheckUnderTest({
       ruleSet: { name: "acme", root: "tools/acme" },
@@ -268,15 +284,18 @@ describe("readCheckUnderTest on a team's rule set", () => {
       },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText,
     });
 
     expect(checkUnderTest).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
-        detail:
-          "the root tools/acme of rule set acme does not resolve, because the working directory cannot be used",
+        detail: "the worded fault",
       },
+    });
+    expect(mapTeamRuleSetFaultToText).toHaveBeenCalledExactlyOnceWith({
+      fault: { kind: "root-unresolved", name: "acme", root: "tools/acme" },
     });
   });
 });
@@ -307,7 +326,6 @@ describe("readCheckUnderTest binding", () => {
         },
       }),
     };
-
     const request = {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -318,6 +336,7 @@ describe("readCheckUnderTest binding", () => {
       },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     } as const;
 
     const checked = readCheckUnderTest(request);
@@ -373,6 +392,7 @@ describe("runCheckConformance", () => {
       examples,
       enginePort,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     });
 
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
@@ -424,6 +444,7 @@ describe("runCheckConformance", () => {
       examples,
       enginePort,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
+      mapTeamRuleSetFaultToText: vi.fn<MapTeamRuleSetFaultToText>(),
     });
 
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({

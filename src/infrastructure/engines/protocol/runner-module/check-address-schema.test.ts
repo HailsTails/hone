@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { checkAddressSchema } from "./check-address-schema.ts";
 
 describe("checkAddressSchema", () => {
@@ -9,9 +10,20 @@ describe("checkAddressSchema", () => {
     expect(parsed).toEqual({ success: true, data: "loop-keyword#loop-statement" });
   });
 
-  it("refuses text with no check named after the symptom", () => {
-    const parsed = checkAddressSchema.safeParse("loop-keyword");
+  it("refuses text with no check named after the symptom, as no check address", () => {
+    const document = "loop-keyword";
 
-    expect(parsed.success).toBe(false);
+    const read = readDocumentFields({ schema: checkAddressSchema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [],
+          refusal: { kind: "text-misformed", form: "check-address" },
+        },
+      ],
+    });
   });
 });

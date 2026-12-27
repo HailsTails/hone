@@ -20,7 +20,10 @@ describe("runnerFailureSchema", () => {
       kind: "team-config-unloadable",
       detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.js threw" },
     },
-    { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "hit has no snippet" } },
+    {
+      kind: "runner-invalid-output",
+      detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
+    },
     { kind: "file-unparseable", file: "src/a.ts", detail: "unexpected token" },
     {
       kind: "setting-undeclared",

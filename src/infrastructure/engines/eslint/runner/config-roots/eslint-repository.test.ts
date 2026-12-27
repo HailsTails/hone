@@ -140,8 +140,9 @@ describe("createEslintRepository, package scripts", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "packages/a/package.json: Unexpected end of JSON input",
+          kind: "package-manifest-unparseable",
+          file: "packages/a/package.json",
+          detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
         },
       },
     });

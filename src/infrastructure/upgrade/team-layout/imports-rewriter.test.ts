@@ -58,7 +58,7 @@ describe("createImportsRewriterOf", () => {
           failures: [
             {
               kind: "runner-invalid-output",
-              detail: { kind: "unconverted", text: "typescript could not be loaded" },
+              detail: { kind: "call-threw", detail: "typescript could not be loaded" },
             },
           ],
         },
@@ -76,7 +76,7 @@ describe("createImportsRewriterOf", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: { kind: "unconverted", text: "typescript could not be loaded" },
+            detail: { kind: "call-threw", detail: "typescript could not be loaded" },
           },
         ],
       },

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { NamedEngineFailure } from "../../../../application/ports/engine/engine-port.ts";
 import type {
@@ -9,19 +9,21 @@ import type {
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import {
-  rejectedCall,
-  type RunnerFailures,
   createInvalidOutputFailure,
+  createRejectedCallFailure,
+  type RunnerFailures,
 } from "../../../../domain/runner/runner-failure.ts";
+import type { RunnerModuleFault } from "../../../../domain/runner/runner-module-fault.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 
 export type RunnerFailed = Extract<NamedEngineFailure, { readonly kind: "runner-failed" }>;
 
 export const createRunnerInvalid = (request: {
   readonly mechanism: EngineId;
-  readonly detail: string;
+  readonly fault: RunnerModuleFault;
 }): Result<never, RunnerInvalid> => ({
   outcome: "failed",
-  error: { kind: "runner-invalid", mechanism: request.mechanism, detail: request.detail },
+  error: { kind: "runner-invalid", mechanism: request.mechanism, fault: request.fault },
 });
 
 export const createRunnerFailed = (request: {
@@ -42,12 +44,12 @@ export const loadRunnerModule = async <Module>(request: {
   if (loaded.outcome === "failed") {
     return loaded.error.kind === "runner-failed"
       ? { outcome: "failed", error: loaded.error }
-      : createRunnerInvalid({ mechanism, detail: loaded.error.detail });
+      : createRunnerInvalid({ mechanism, fault: loaded.error });
   }
-  const parsed = request.schema.safeParse(loaded.value);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : createRunnerInvalid({ mechanism, detail: z.prettifyError(parsed.error) });
+  const read = readDocumentFields({ schema: request.schema, document: loaded.value });
+  return read.outcome === "ok"
+    ? read
+    : createRunnerInvalid({ mechanism, fault: { kind: "module-refused", fields: read.error } });
 };
 
 export const runRunnerCall = async <Value>(request: {
@@ -58,13 +60,18 @@ export const runRunnerCall = async <Value>(request: {
   const { mechanism } = request;
   const returned = await Promise.resolve()
     .then(() => request.call())
-    .catch((thrown: unknown) => ({ outcome: "failed", error: [rejectedCall({ thrown }).error] }));
-  const parsed = request.schema.safeParse(returned);
-  if (!parsed.success) {
-    const failure = createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }).error;
-    return createRunnerFailed({ mechanism, failures: [failure] });
+    .catch((thrown: unknown) => ({
+      outcome: "failed",
+      error: [createRejectedCallFailure({ thrown }).error],
+    }));
+  const read = readDocumentFields({ schema: request.schema, document: returned });
+  if (read.outcome === "failed") {
+    const failure = createInvalidOutputFailure({
+      fault: { kind: "output-refused", fields: read.error },
+    });
+    return createRunnerFailed({ mechanism, failures: [failure.error] });
   }
-  return parsed.data.outcome === "failed"
-    ? createRunnerFailed({ mechanism, failures: parsed.data.error })
-    : parsed.data;
+  return read.value.outcome === "failed"
+    ? createRunnerFailed({ mechanism, failures: read.value.error })
+    : read.value;
 };

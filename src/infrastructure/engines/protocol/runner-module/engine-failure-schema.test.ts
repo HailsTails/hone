@@ -5,7 +5,16 @@ import { engineFailureSchema } from "./engine-failure-schema.ts";
 describe("engineFailureSchema", () => {
   it.each([
     { kind: "engine-missing", engine: "eslint" },
-    { kind: "engine-invalid", engine: "walker", detail: "no runner export" },
+    {
+      kind: "engine-invalid",
+      engine: "walker",
+      fault: {
+        kind: "module-refused",
+        fields: [
+          { kind: "field-refused", path: ["namedChecksRunner"], refusal: { kind: "missing" } },
+        ],
+      },
+    },
     {
       kind: "engine-failed",
       engine: "eslint",

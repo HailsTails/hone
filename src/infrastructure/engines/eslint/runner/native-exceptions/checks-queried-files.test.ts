@@ -384,7 +384,7 @@ describe("queriedFiles", () => {
         outcome: "failed",
         error: {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: "rules: expected array" },
+          detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
         },
       }),
       configFileOf,
@@ -401,7 +401,7 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail: { kind: "unconverted", text: "rules: expected array" },
+        detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
       },
     });
     expect(configFileOf).not.toHaveBeenCalled();

@@ -14,6 +14,7 @@ import { mapEntryToInstallRoot } from "./infrastructure/node/modules/install-roo
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
 import { mapLoadFailureToDetail } from "./infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapTeamRuleSetFaultToText } from "./infrastructure/printed-report/team-rule-set-fault-text.ts";
 
 export type { CheckBinding } from "./domain/runner/check-binding.ts";
 
@@ -55,6 +56,7 @@ export const readCheckUnderTest: ReadCheckUnderTest = (request) =>
         path,
         examples,
         mapLoadFailureToDetail,
+        mapTeamRuleSetFaultToText,
       });
 
 export const runCheckConformance: RunCheckConformance = (request) =>
@@ -71,6 +73,7 @@ export const runCheckConformance: RunCheckConformance = (request) =>
         installRoot: installRoot.value,
         examples,
         mapLoadFailureToDetail,
+        mapTeamRuleSetFaultToText,
         path,
         modules,
         enginePort: { load, conform: runBindingConformance },

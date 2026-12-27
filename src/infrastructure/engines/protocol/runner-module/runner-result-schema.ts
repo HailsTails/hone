@@ -107,10 +107,10 @@ export const runnerResultSchema = <Value extends z.ZodType>(request: { readonly 
     z.object({ outcome: z.literal("failed"), error: runnerFailureSchema }).readonly(),
   ]);
 
-export const runnerCallResultSchema = <Value extends z.ZodType>(request: {
+export const createRunnerCallResultSchema = <Value extends z.ZodType>(request: {
   readonly value: Value;
 }) =>
-  z.union([
+  z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
     z.object({ outcome: z.literal("failed"), error: runnerFailuresSchema }).readonly(),
   ]);

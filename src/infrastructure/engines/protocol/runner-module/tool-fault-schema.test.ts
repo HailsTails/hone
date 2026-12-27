@@ -40,6 +40,22 @@ describe("toolFaultSchema", () => {
     { kind: "check-not-on-eslint", address: "loops#counted" },
     { kind: "linted-outside-repository", path: "/elsewhere/a.ts" },
     { kind: "case-inline-config-unreadable", caseName: "class" },
+    {
+      kind: "package-manifest-unparseable",
+      detail: { kind: "parser-text", parser: "json", text: "Unexpected end" },
+      file: "package.json",
+    },
+    {
+      kind: "package-manifest-refused",
+      fields: [{ kind: "field-refused", path: ["scripts", "lint"], refusal: { kind: "missing" } }],
+      file: "package.json",
+    },
+    {
+      kind: "suppressions-location-outside-repository",
+      file: "package.json",
+      location: "../b.json",
+      script: "lint",
+    },
     { kind: "projection-unread", file: "src/a.ts" },
     { kind: "projection-unwritten", detail: "EROFS", file: "src/a.ts" },
     { kind: "projection-unremoved", detail: "EPERM", file: "src/a.ts" },

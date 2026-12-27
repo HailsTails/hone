@@ -1,21 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createInvalidOutputFailure,
+  createRejectedCallFailure,
   createToolFailure,
   mapFailureToFailures,
-  rejectedCall,
-  createInvalidOutputFailure,
 } from "./runner-failure.ts";
 
 describe("createInvalidOutputFailure", () => {
-  it("is a failed runner-invalid-output carrying the detail it is given", () => {
-    const detail = "x";
+  it("is a failed runner-invalid-output carrying the fault it is given", () => {
+    const fault = {
+      kind: "case-without-one-verdict",
+      check: "loops#counted",
+      caseName: "class",
+    } as const;
 
-    const failure = createInvalidOutputFailure({ detail });
+    const failure = createInvalidOutputFailure({ fault });
 
     expect(failure).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "x" } },
+      error: { kind: "runner-invalid-output", detail: fault },
     });
   });
 });
@@ -33,17 +37,17 @@ describe("createToolFailure", () => {
   });
 });
 
-describe("rejectedCall", () => {
+describe("createRejectedCallFailure", () => {
   it("is runner-invalid-output naming the message of a thrown Error", () => {
     const thrown = new Error("boom");
 
-    const failure = rejectedCall({ thrown });
+    const failure = createRejectedCallFailure({ thrown });
 
     expect(failure).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail: { kind: "unconverted", text: "the runner call threw or rejected: boom" },
+        detail: { kind: "call-threw", detail: "boom" },
       },
     });
   });
@@ -51,13 +55,13 @@ describe("rejectedCall", () => {
   it("is runner-invalid-output naming the text of a thrown value that is not an Error", () => {
     const thrown = 7;
 
-    const failure = rejectedCall({ thrown });
+    const failure = createRejectedCallFailure({ thrown });
 
     expect(failure).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail: { kind: "unconverted", text: "the runner call threw or rejected: 7" },
+        detail: { kind: "call-threw", detail: "7" },
       },
     });
   });

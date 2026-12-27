@@ -21,14 +21,18 @@ describe("createRunFailure", () => {
     const source: RunFailureSource = {
       kind: "runner-invalid",
       mechanism: "eslint",
-      detail: "no run",
+      fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
     };
 
     const failure = createRunFailure({ source });
 
     expect(failure).toEqual({
       context: "engines",
-      failure: { kind: "engine-invalid", engine: "eslint", detail: "no run" },
+      failure: {
+        kind: "engine-invalid",
+        engine: "eslint",
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no run" },
+      },
     });
   });
 });
