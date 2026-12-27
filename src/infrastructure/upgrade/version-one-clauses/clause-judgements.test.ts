@@ -100,8 +100,8 @@ describe("findClauseFaults", () => {
       ],
       checks: [],
       faults: [
-        { kind: "name-unheld", listing: "clauses", name: "loop-keyword" },
-        { kind: "name-unheld", listing: "clauses", name: "dead-code" },
+        { kind: "seen-name-unheld", name: "loop-keyword" },
+        { kind: "seen-name-unheld", name: "dead-code" },
       ],
     },
     {
@@ -114,8 +114,8 @@ describe("findClauseFaults", () => {
       ],
       checks: [],
       faults: [
-        { kind: "name-unheld", listing: "clauses", name: "guard-clauses" },
-        { kind: "name-unheld", listing: "clauses", name: "loop-keyword" },
+        { kind: "seen-name-unheld", name: "guard-clauses" },
+        { kind: "seen-name-unheld", name: "loop-keyword" },
       ],
     },
     {

@@ -23,6 +23,7 @@ describe("clauseCatalogueFaultSchema", () => {
       kind: "clause-unheld",
       clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
     },
+    { kind: "seen-name-unheld", name: "dead-code" },
     {
       kind: "check-out-of-sight",
       check: "loop-keyword#loops",

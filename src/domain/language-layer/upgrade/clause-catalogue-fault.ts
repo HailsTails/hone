@@ -13,6 +13,7 @@ export type ClauseRepeatFault =
 export type ClauseCatalogueFault =
   | ClauseRepeatFault
   | { readonly kind: "clause-unheld"; readonly clause: ClauseAddress }
+  | { readonly kind: "seen-name-unheld"; readonly name: string }
   | {
       readonly kind: "check-out-of-sight";
       readonly check: CheckAddressText;

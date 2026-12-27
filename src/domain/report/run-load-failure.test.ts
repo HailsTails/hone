@@ -54,14 +54,20 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
       source: {
         kind: "rule-set-invalid",
         path: "/repo/acme/names.json",
-        fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
+        fault: {
+          kind: "fields-refused",
+          fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+        },
       },
       failure: {
         context: "rule-sets",
         failure: {
           kind: "rule-set-invalid",
           path: "/repo/acme/names.json",
-          fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
+          fault: {
+            kind: "fields-refused",
+            fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+          },
         },
       },
     },

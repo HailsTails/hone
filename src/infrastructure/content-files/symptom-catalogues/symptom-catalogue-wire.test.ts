@@ -641,7 +641,7 @@ describe("mapCatalogueFileToContent", () => {
 
   it("refuses with the faults its additions find among the symptoms and recipes it holds", () => {
     const file = catalogueFileSchema.parse({ ...DOCUMENT, checks: [] });
-    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
+    const fault: CatalogueFault = { kind: "seen-name-unheld", name: "rebinding" };
     const findFaults = vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValueOnce([fault]);
 
     const content = mapCatalogueFileToContent({
@@ -678,7 +678,7 @@ describe("mapCatalogueFileToContent", () => {
         },
       ],
     });
-    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
+    const fault: CatalogueFault = { kind: "seen-name-unheld", name: "rebinding" };
 
     const content = mapCatalogueFileToContent({
       ruleSet: TOOL_RULE_SET,
@@ -698,7 +698,7 @@ describe("mapCatalogueFileToContent", () => {
       ...SYMPTOM_HOLDING_DOCUMENT,
       checks: [{ name: "test-body", symptom: "rebinding" }],
     });
-    const added: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "dead-code" };
+    const added: CatalogueFault = { kind: "seen-name-unheld", name: "dead-code" };
 
     const content = mapCatalogueFileToContent({
       ruleSet: TOOL_RULE_SET,

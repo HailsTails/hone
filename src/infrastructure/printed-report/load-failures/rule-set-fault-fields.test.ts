@@ -34,9 +34,9 @@ describe("RULE_SET_FAULT_FIELDS", () => {
       carried: /\bacme\b/u,
     },
     {
-      name: "a clause no piece runs",
+      name: "a clause with no forms",
       createFault: ({ clause }: { readonly clause: ClauseAddress }): RuleSetFault => ({
-        kind: "clause-without-piece",
+        kind: "clause-without-forms",
         clause,
       }),
       carried: /\bacme\/AC-7#drafts\b/u,

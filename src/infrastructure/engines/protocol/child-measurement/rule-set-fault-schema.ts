@@ -2,12 +2,12 @@ import { z } from "zod";
 
 import type { RuleSetFault } from "../../../../domain/rule-set/rule-set-fault.ts";
 import { ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
-import { versionOneRuleSetFaultSchema } from "../../../upgrade/child-measurement/version-one-rule-set-fault-schema.ts";
+import { clauseWithoutFormsSchema } from "../../../upgrade/child-measurement/clause-without-forms-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 
 export const ruleSetFaultSchema = z.discriminatedUnion("kind", [
-  ...versionOneRuleSetFaultSchema.options,
+  clauseWithoutFormsSchema,
   z.strictObject({
     kind: z.literal("fields-refused"),
     fields: z.array(fieldRefusedSchema).readonly(),

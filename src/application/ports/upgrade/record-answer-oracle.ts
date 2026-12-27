@@ -5,7 +5,7 @@ import type {
   CarveOutAnswer,
   LocationAnswer,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
+import type { VersionTwoReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   ClauseNameRefusals,
   UpgradeRefusals,
@@ -48,7 +48,7 @@ export type RecordAnswered = CarveOutAnswered | LocationAnswered;
 export type OracleFailure =
   | {
       readonly kind: "version-one-bindings-unread";
-      readonly failure: UpgradeReadFailure | CheckChoiceRefusal | UpgradeNeeded;
+      readonly failure: VersionTwoReadFailure | CheckChoiceRefusal | UpgradeNeeded;
     }
   | {
       readonly kind: "check-without-version-one-clause";

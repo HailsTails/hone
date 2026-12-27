@@ -1,30 +1,30 @@
 import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import type { FieldRefusal, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
-import { CLAUSE_ADDRESS_FORM } from "../../domain/rule-set/upgrade/clause-address.ts";
 import { JSON_KIND_NAMES } from "../../domain/settings/json-values/json-kind.ts";
 import { LISTED_ADDRESS_FORM } from "../../domain/settings/listed-address.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
 } from "./load-failures/failure-fields-table.ts";
+import {
+  CLAUSE_UNDECLARED_FIELDS,
+  VERSION_ONE_TEXT_FORM_REFUSALS,
+} from "./upgrade/version-one-field-refusal-fields.ts";
 
 export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
+  ...VERSION_ONE_TEXT_FORM_REFUSALS,
   "catalogue-name": "is not a lower-case hyphenated name",
   "check-address": `is not a check address of the form ${CHECK_ADDRESS_FORM}`,
   "repo-path": "is not a repo-relative path",
   "recorded-reach": `is not a symptom's name, or a symptom's name and one of its checks written ${CHECK_ADDRESS_FORM}`,
   "package-name": "is not the name of one direct outside dependency",
   "outside-party": "is not a package's name, a module such as node:fs, or a scheme such as node:",
-  "clause-address": `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
   "recorded-text": "is blank",
   "repo-path-without-wildcards": "is a glob, and only a repo-relative path is read here",
   "listed-address": `is not a check address of the form ${LISTED_ADDRESS_FORM}`,
   "rule-set-name":
     "is not a rule set's name: a lower-case letter, then lower-case letters, digits and hyphens",
-  "discipline-id": "is not a discipline's id, such as CD-14",
-  "clause-id":
-    "is not a clause's name: a lower-case letter, then lower-case letters, digits and hyphens",
   edition: "is not an edition: a whole number from 1, written as text",
   commit: "is not a complete lower-case commit name",
   "absolute-path": "is not an absolute path",
@@ -41,6 +41,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
 };
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
+  ...CLAUSE_UNDECLARED_FIELDS,
   missing: () => ["is missing"],
   "wrong-type": ({ failure }) => ["must be of type", failure.type],
   "text-too-short": ({ failure }) => [`needs ${failure.minimum} or more characters`],
@@ -71,7 +72,6 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal> = {
   ],
   "value-repeated": ({ failure }) => [`repeats entry ${failure.first}`],
   "differs-from-folder": ({ failure }) => ["differs from its folder name", failure.folder],
-  "clause-undeclared": ({ failure }) => ["is not declared by discipline", failure.discipline],
   "case-edition-undeclared": ({ failure }) => [
     `lacks edition ${failure.edition}, which case ${failure.sourceCase} runs under`,
   ],

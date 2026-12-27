@@ -10,13 +10,15 @@ describe("mapRuleSetsFailureToFields", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/names.json",
-        fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
+        fault: {
+          kind: "fields-refused",
+          fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+        },
       },
       fields: [
         "rule-set-invalid",
         "/repo/acme/names.json",
-        "/elsewhere/names.json",
-        expect.any(String),
+        expect.stringMatching(/^✖ names\b[^\n]*$/u),
       ],
     },
     {

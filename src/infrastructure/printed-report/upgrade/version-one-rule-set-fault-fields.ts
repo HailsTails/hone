@@ -1,5 +1,8 @@
 import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import type { VersionOneRuleSetFault } from "../../../domain/rule-set/upgrade/version-one-rule-set-fault.ts";
+import type {
+  ClauseWithoutForms,
+  VersionOneRuleSetFault,
+} from "../../../domain/rule-set/upgrade/version-one-rule-set-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "../load-failures/failure-fields-table.ts";
 import { mapSourceCaseFaultsToLines } from "../load-failures/source-case-fault-fields.ts";
@@ -15,10 +18,6 @@ export const VERSION_ONE_RULE_SET_FAULT_FIELDS: FailureFieldsTable<VersionOneRul
     clauseAddressText({ address: failure.clause }),
     "holds its examples",
   ],
-  "clause-without-forms": ({ failure }) => [
-    "no piece declares the forms of",
-    clauseAddressText({ address: failure.clause }),
-  ],
   "path-not-in-repository": ({ failure }) => [failure.file, TEXT_FORM_REFUSALS["repo-path"]],
   "piece-module-missing": ({ failure }) => [
     "the settings of",
@@ -29,5 +28,12 @@ export const VERSION_ONE_RULE_SET_FAULT_FIELDS: FailureFieldsTable<VersionOneRul
     failure.name,
     "names no mechanical clause of rule set",
     failure.ruleSet,
+  ],
+};
+
+export const CLAUSE_WITHOUT_FORMS_FIELDS: FailureFieldsTable<ClauseWithoutForms> = {
+  "clause-without-forms": ({ failure }) => [
+    "no piece declares the forms of",
+    clauseAddressText({ address: failure.clause }),
   ],
 };

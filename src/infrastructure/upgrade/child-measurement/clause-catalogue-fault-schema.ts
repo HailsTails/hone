@@ -21,6 +21,7 @@ export const clauseCatalogueFaultSchema = z.discriminatedUnion("kind", [
     form: z.string(),
   }),
   z.strictObject({ kind: z.literal("clause-unheld"), clause: clauseAddressObjectSchema }),
+  z.strictObject({ kind: z.literal("seen-name-unheld"), name: z.string() }),
   z.strictObject({
     kind: z.literal("check-out-of-sight"),
     check: checkAddressSchema,

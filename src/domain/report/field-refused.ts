@@ -1,4 +1,9 @@
+import {
+  VERSION_ONE_TEXT_FORMS,
+  type VersionOneTextForms,
+} from "../rule-set/upgrade/version-one-identifiers.ts";
 import type { JsonKind } from "../settings/json-values/json-kind.ts";
+import type { ClauseUndeclared } from "./upgrade/clause-undeclared.ts";
 
 type FieldTypes = readonly ["string", "array", "object", "number", "integer", "function"];
 
@@ -14,19 +19,17 @@ export const FIELD_TYPES: FieldTypes = [
 ];
 
 type TextForms = readonly [
+  ...VersionOneTextForms,
   "catalogue-name",
   "check-address",
   "repo-path",
   "recorded-reach",
   "package-name",
   "outside-party",
-  "clause-address",
   "recorded-text",
   "repo-path-without-wildcards",
   "listed-address",
   "rule-set-name",
-  "discipline-id",
-  "clause-id",
   "edition",
   "commit",
   "absolute-path",
@@ -45,19 +48,17 @@ type TextForms = readonly [
 export type TextForm = TextForms[number];
 
 export const TEXT_FORMS: TextForms = [
+  ...VERSION_ONE_TEXT_FORMS,
   "catalogue-name",
   "check-address",
   "repo-path",
   "recorded-reach",
   "package-name",
   "outside-party",
-  "clause-address",
   "recorded-text",
   "repo-path-without-wildcards",
   "listed-address",
   "rule-set-name",
-  "discipline-id",
-  "clause-id",
   "edition",
   "commit",
   "absolute-path",
@@ -93,7 +94,7 @@ export type FieldRefusal =
   | { readonly kind: "left-out-when-types-read" }
   | { readonly kind: "value-repeated"; readonly first: number }
   | { readonly kind: "differs-from-folder"; readonly folder: string }
-  | { readonly kind: "clause-undeclared"; readonly discipline: string }
+  | ClauseUndeclared
   | {
       readonly kind: "case-edition-undeclared";
       readonly edition: string;

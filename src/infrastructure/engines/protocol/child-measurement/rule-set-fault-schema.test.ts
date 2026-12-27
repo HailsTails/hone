@@ -16,7 +16,7 @@ describe("ruleSetFaultSchema", () => {
     },
     { kind: "folder-unresolvable", ruleSet: "acme" },
     {
-      kind: "clause-without-piece",
+      kind: "clause-without-forms",
       clause: { ruleSet: "hone", discipline: "CD-6", clause: "naming" },
     },
   ])("reads a rule set fault of $kind back with its data", (fault) => {

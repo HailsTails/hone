@@ -38,6 +38,37 @@ describe("mapUpgradeLoadFailureToText", () => {
     );
   });
 
+  it("prints file-malformed with the version 1 file and its fault", () => {
+    const failureText = mapUpgradeLoadFailureToText({
+      failure: {
+        kind: "file-malformed",
+        path: "disciplines.json",
+        detail: {
+          kind: "version-one-settings",
+          faults: [{ kind: "field-refused", path: ["clauses"], refusal: { kind: "missing" } }],
+        },
+      },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: file-malformed disciplines\.json ✖ clauses\b[^\n]*\n$/u,
+    );
+  });
+
+  it("prints rule-set-invalid with the version 1 file and its fault", () => {
+    const failureText = mapUpgradeLoadFailureToText({
+      failure: {
+        kind: "rule-set-invalid",
+        path: "acme/names.json",
+        fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
+      },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: rule-set-invalid acme\/names\.json \/elsewhere\/names\.json [^\n]+\n$/u,
+    );
+  });
+
   it("prints a duplicate-clause failure's bare then prefixed address", () => {
     const failureText = mapUpgradeLoadFailureToText({
       failure: {

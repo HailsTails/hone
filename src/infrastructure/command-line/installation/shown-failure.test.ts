@@ -60,12 +60,18 @@ describe("mapFailureToShown", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
-        fault: { kind: "path-not-in-repository", file: "x" },
+        fault: {
+          kind: "fields-refused",
+          fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+        },
       },
       shown: {
         kind: "rule-set-invalid",
         path: "team/rules/TM-1/discipline.json",
-        fault: { kind: "path-not-in-repository", file: "x" },
+        fault: {
+          kind: "fields-refused",
+          fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+        },
       },
     },
     {
@@ -208,7 +214,10 @@ describe("mapRunLoadFailureToShown", () => {
         failure: {
           kind: "rule-set-invalid",
           path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
-          fault: { kind: "path-not-in-repository", file: "x" },
+          fault: {
+            kind: "fields-refused",
+            fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+          },
         },
       },
       shown: {
@@ -216,7 +225,10 @@ describe("mapRunLoadFailureToShown", () => {
         failure: {
           kind: "rule-set-invalid",
           path: "team/rules/TM-1/discipline.json",
-          fault: { kind: "path-not-in-repository", file: "x" },
+          fault: {
+            kind: "fields-refused",
+            fields: [{ kind: "field-refused", path: ["names"], refusal: { kind: "missing" } }],
+          },
         },
       },
     },

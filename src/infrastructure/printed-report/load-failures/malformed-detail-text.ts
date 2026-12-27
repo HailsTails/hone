@@ -1,11 +1,9 @@
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
-import type { VersionTwoNamesFault } from "../../../domain/language-layer/version-two-names-fault.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
-import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
-import { VERSION_ONE_MALFORMED_DETAIL_FIELDS } from "../upgrade/version-one-malformed-detail-fields.ts";
+import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
+import { VERSION_ONE_NAMES_MALFORMED_FIELDS } from "../upgrade/version-one-malformed-detail-fields.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import { CHECK_EXAMPLES_FAULT_FIELDS } from "./check-examples-fault-fields.ts";
-import { mapCheckNamedTwiceToFields } from "./check-named-twice-fields.ts";
 import {
   mapCheckSettingRefusedToFields,
   mapSettingDeclarationRefusedToFields,
@@ -64,20 +62,9 @@ const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault> = {
   ],
 };
 
-const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault> = {
-  "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
-  "case-misnamed": CATALOGUE_FAULT_FIELDS["case-misnamed"],
-  "point-unowed": CATALOGUE_FAULT_FIELDS["point-unowed"],
-  "clause-key-malformed": ({ failure }) => [
-    JSON.stringify(failure.clause),
-    "is not a clause of the form <ID>#<clause>",
-  ],
-  "check-named-twice": mapCheckNamedTwiceToFields,
-};
-
 const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail> = {
   ...PIECE_DECLARATION_FAULT_FIELDS,
-  ...VERSION_ONE_MALFORMED_DETAIL_FIELDS,
+  ...VERSION_ONE_NAMES_MALFORMED_FIELDS,
   "parser-text": ({ failure }) => [failure.text],
   unconverted: ({ failure }) => [failure.text],
   "check-setting-refused": ({ failure }) => mapCheckSettingRefusedToFields({ refused: failure }),
@@ -118,13 +105,6 @@ const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail> = {
   ],
   "fields-refused": ({ failure }) => [
     mapRefusedFieldsToLines({ fields: failure.fields, whole: WHOLE_FILE }),
-  ],
-  "version-two-names": ({ failure: detail }) => [
-    mapTextsToLines({
-      texts: detail.faults.map((failure) =>
-        mapFailureToText({ table: VERSION_TWO_NAMES_FAULT_FIELDS, wording: { failure } }),
-      ),
-    }),
   ],
 };
 

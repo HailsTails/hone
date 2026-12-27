@@ -182,20 +182,6 @@ describe("malformedDetailSchema", () => {
     expect(parsed).toEqual({ success: true, data: detail });
   });
 
-  it.each([
-    { kind: "field-refused", path: ["rules"], refusal: { kind: "missing" } },
-    { kind: "case-misnamed", name: "two-ports", title: "Uses 2 ports", titled: "uses-2-ports" },
-    { kind: "point-unowed", symptom: "late-guard", case: "checks-first", point: "fail-fast" },
-    { kind: "clause-key-malformed", clause: "console-calls" },
-    { kind: "check-named-twice", check: "loop-keyword#loops" },
-  ])("reads the version 2 names' fault $kind back with its data", (fault) => {
-    const detail = { kind: "version-two-names", faults: [fault] };
-
-    const parsed = malformedDetailSchema.safeParse(detail);
-
-    expect(parsed).toEqual({ success: true, data: detail });
-  });
-
   it.each(CATALOGUE_LISTINGS)(
     "reads back a name %s lists twice, and one it does not hold",
     (listing) => {
@@ -270,20 +256,6 @@ describe("malformedDetailSchema", () => {
     { kind: "folder-in-two-roles", folder: "__tests__" },
   ])("reads the settings file fault $kind back whole", (fault) => {
     const detail = { kind: "settings-file", faults: [fault] };
-
-    const parsed = malformedDetailSchema.safeParse(detail);
-
-    expect(parsed).toEqual({ success: true, data: detail });
-  });
-
-  it("reads the faults of the version 1 settings back whole", () => {
-    const detail = {
-      kind: "version-one-settings",
-      faults: [
-        { kind: "field-refused", path: ["clauses"], refusal: { kind: "missing" } },
-        { kind: "assessment-unknown", concern: "lint", taken: ["forfeiture"] },
-      ],
-    };
 
     const parsed = malformedDetailSchema.safeParse(detail);
 

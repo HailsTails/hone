@@ -43,6 +43,11 @@ describe("CLAUSE_CATALOGUE_FAULT_FIELDS", () => {
       carried: / CD-1#first\b/u,
     },
     {
+      kind: "seen-name-unheld",
+      createFault: (): ClauseCatalogueFault => ({ kind: "seen-name-unheld", name: "dead-code" }),
+      carried: /\bdead-code\b/u,
+    },
+    {
       kind: "check-out-of-sight",
       createFault: (clause: ClauseAddress): ClauseCatalogueFault => ({
         kind: "check-out-of-sight",

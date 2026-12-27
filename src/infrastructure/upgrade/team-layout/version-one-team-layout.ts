@@ -24,9 +24,9 @@ import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId, RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import { readClauseEntries } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { DisciplineId } from "../../../domain/rule-set/upgrade/version-one-identifier-types.ts";
+import type { VersionOneRuleSetFault } from "../../../domain/rule-set/upgrade/version-one-rule-set-fault.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
@@ -88,7 +88,7 @@ const PATH_SEPARATOR = "/";
 
 const createRuleSetInvalid = (request: {
   readonly path: string;
-  readonly fault: RuleSetFault;
+  readonly fault: VersionOneRuleSetFault;
 }): Read<never> => ({
   outcome: "failed",
   error: { kind: "rule-set-invalid", path: request.path, fault: request.fault },

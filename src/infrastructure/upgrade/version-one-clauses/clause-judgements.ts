@@ -95,7 +95,7 @@ const findUnheldNames = (
     [
       ...(sight.kind === "method" && !recipes.has(sight.recipe) ? [sight.recipe] : []),
       ...mapSightToSeenNames({ sight }).filter((name) => !symptoms.has(name)),
-    ].map((name): CatalogueFault => ({ kind: "name-unheld", listing: "clauses", name })),
+    ].map((name): CatalogueFault => ({ kind: "seen-name-unheld", name })),
   );
 };
 
