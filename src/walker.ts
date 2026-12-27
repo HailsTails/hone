@@ -3,6 +3,7 @@ import * as ruleSetIdentifiers from "./domain/rule-set/identifiers.ts";
 import * as testFiles from "./domain/settings/test-files.ts";
 import type { TestFiles } from "./domain/settings/test-files.ts";
 import * as checkSetting from "./infrastructure/engines/walker/runner/pieces/check-setting.ts";
+import * as confinement from "./infrastructure/engines/walker/runner/pieces/confinement.ts";
 import * as sourceScope from "./infrastructure/engines/walker/runner/pieces/source-scope.ts";
 
 export type { CheckBinding } from "./domain/runner/check-binding.ts";
@@ -44,6 +45,8 @@ export type {
 } from "./infrastructure/engines/walker/runner/pieces/walker-piece.ts";
 
 export const mapFileToFolderScope = sourceScope.mapFileToFolderScope;
+
+export const createConfinedGlobalCallCheck = confinement.createConfinedGlobalCallCheck;
 
 export const readCheckSetting = checkSetting.readCheckSetting;
 

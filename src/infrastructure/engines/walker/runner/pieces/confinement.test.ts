@@ -8,6 +8,7 @@ import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { check } from "../../process-global-used-in-place/direct-global-use/process-global-used-in-place.ts";
 import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { createConfinedGlobalCallCheck } from "./confinement.ts";
 import { textsDisk } from "./walker-disk.ts";
 
 it("reports dialogs only to edition two and passes ordinary globals to both bindings", async () => {
@@ -58,4 +59,47 @@ it("reports dialogs only to edition two and passes ordinary globals to both bind
     { file, check: first.address, anchor: { line: 2, column: 0 }, snippet: "console.log" },
     { file, check: later.address, anchor: { line: 2, column: 0 }, snippet: "console.log" },
   ]);
+});
+
+it("names the binding whose additional calls setting is undeclared", async () => {
+  const pieceRoot = "/rules/engines/walker/payment-outside-adapter/direct-call";
+  const address = "payment-outside-adapter#direct-call";
+  const binding: CheckBinding = {
+    pieceRoot,
+    address,
+    engine: "walker",
+    anchor: { kind: "file" },
+    ruleSet: "hone",
+    settings: { module: "calls.ts" },
+    edition: FIRST_EDITION,
+    settingValues: {},
+  };
+  const installRoot = `${import.meta.dirname}/../../../../../..`;
+  const peers = defaultTypeScriptPeers({ installRoot, installForm: "source" });
+  const parsed = await loadParsePort({ peers });
+  assert(parsed.outcome === "ok");
+  const check = createConfinedGlobalCallCheck({ name: "charge", setting: "extraCalls" });
+
+  const prepared = check.createPreparedCheck({
+    bindings: [binding],
+    syntaxApi: parsed.value.syntaxApi,
+    repository: {
+      files: [],
+      readPresence: () => "absent",
+      disk: textsDisk({ root: "/repo", texts: {} }),
+      testFiles: DEFAULT_TEST_FILES,
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    },
+  });
+
+  expect(prepared).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "setting-undeclared",
+      pieceRoot,
+      check: address,
+      setting: "extraCalls",
+      settingKind: "text-list",
+    },
+  });
 });

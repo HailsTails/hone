@@ -1,13 +1,18 @@
+import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
+import type { Result } from "../../../../../domain/result.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { SyntaxApi, SyntaxNode } from "../toolchain/typescript-parse.ts";
+import { readCheckSetting } from "./check-setting.ts";
 import { builtInImportOf } from "./node-built-in-import.ts";
 import { sourceValueLookupOf } from "./source-bindings.ts";
 import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { joinSnippetLines } from "./source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
+import type { PieceHit, PreparedWalkerCheck, WalkerPiece } from "./walker-piece.ts";
 
-type Party = { readonly introducedIn: WrittenEdition } & (
+type Party =
   | { readonly kind: "global"; readonly name: string }
   | {
       readonly kind: "member";
@@ -15,8 +20,7 @@ type Party = { readonly introducedIn: WrittenEdition } & (
       readonly members: "all" | readonly string[];
     }
   | { readonly kind: "call"; readonly receiver: string; readonly members: readonly string[] }
-  | { readonly kind: "global-call"; readonly names: readonly string[] }
-);
+  | { readonly kind: "global-call"; readonly names: readonly string[] };
 
 type Site = {
   readonly syntaxApi: SyntaxApi;
@@ -166,7 +170,49 @@ const readUse = (site: Site, party: Party): SyntaxNode | undefined => {
   }
 };
 
-export const createConfinementCheck = (parties: readonly Party[]): WalkerPiece => ({
+type ActiveParty = { readonly party: Party; readonly bindings: readonly CheckBinding[] };
+
+const createPreparedConfinement = ({
+  active,
+  syntaxApi,
+}: {
+  readonly active: readonly ActiveParty[];
+  readonly syntaxApi: SyntaxApi;
+}): PreparedWalkerCheck => ({
+  createFileCheck: ({ file }) => {
+    if (typeScriptSourceEligibility({ file }) === "skipped")
+      return { outcome: "ok", value: { kind: "skipped" } };
+    return {
+      outcome: "ok",
+      value: {
+        kind: "syntax",
+        createObservers: ({ sourceFile, createAnchor }) => {
+          const hits: PieceHit[] = [];
+          const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
+          return {
+            readNode: ({ node }) => {
+              const site = { syntaxApi, node, declarationsOf };
+              active.forEach(({ party, bindings: reached }) => {
+                if (reached.length === 0) return;
+                const use = readUse(site, party);
+                if (use === undefined) return;
+                const anchor = createAnchor({ position: use.getStart(sourceFile) });
+                const snippet = joinSnippetLines(use.getText(sourceFile));
+                hits.push(...reached.map(({ address }) => ({ check: address, anchor, snippet })));
+              });
+            },
+            readHits: () => hits,
+          };
+        },
+      },
+    };
+  },
+  readHits: () => ({ outcome: "ok", value: [] }),
+});
+
+export const createConfinementCheck = (
+  parties: readonly (Party & { readonly introducedIn: WrittenEdition })[],
+): WalkerPiece => ({
   createPreparedCheck: ({ bindings, syntaxApi }) => {
     const active = parties.map((party) => ({
       party,
@@ -175,41 +221,30 @@ export const createConfinementCheck = (parties: readonly Party[]): WalkerPiece =
           mapEditionToReach({ edition, introducedIn: party.introducedIn }) === "reached",
       ),
     }));
-    return {
-      outcome: "ok",
-      value: {
-        createFileCheck: ({ file }) => {
-          if (typeScriptSourceEligibility({ file }) === "skipped")
-            return { outcome: "ok", value: { kind: "skipped" } };
-          return {
-            outcome: "ok",
-            value: {
-              kind: "syntax",
-              createObservers: ({ sourceFile, createAnchor }) => {
-                const hits: PieceHit[] = [];
-                const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
-                return {
-                  readNode: ({ node }) => {
-                    const site = { syntaxApi, node, declarationsOf };
-                    active.forEach(({ party, bindings: reached }) => {
-                      if (reached.length === 0) return;
-                      const use = readUse(site, party);
-                      if (use === undefined) return;
-                      const anchor = createAnchor({ position: use.getStart(sourceFile) });
-                      const snippet = joinSnippetLines(use.getText(sourceFile));
-                      hits.push(
-                        ...reached.map(({ address }) => ({ check: address, anchor, snippet })),
-                      );
-                    });
-                  },
-                  readHits: () => hits,
-                };
-              },
-            },
-          };
-        },
-        readHits: () => ({ outcome: "ok", value: [] }),
-      },
-    };
+
+    return { outcome: "ok", value: createPreparedConfinement({ active, syntaxApi }) };
+  },
+});
+
+export const createConfinedGlobalCallCheck = (request: {
+  readonly name: string;
+  readonly setting: string;
+}): WalkerPiece => ({
+  createPreparedCheck: ({ bindings, syntaxApi }) => {
+    const active = gatheredOutcomes({
+      outcomes: bindings.map((binding): Result<readonly ActiveParty[], PieceFailure> => {
+        const names = readCheckSetting({
+          binding,
+          name: request.setting,
+          kind: "text-list",
+        });
+        if (names.outcome === "failed") return names;
+        const party: Party = { kind: "global-call", names: [request.name, ...names.value] };
+        return { outcome: "ok", value: [{ party, bindings: [binding] }] };
+      }),
+    });
+    return active.outcome === "failed"
+      ? active
+      : { outcome: "ok", value: createPreparedConfinement({ active: active.value, syntaxApi }) };
   },
 });
