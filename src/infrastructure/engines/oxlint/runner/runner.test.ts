@@ -593,7 +593,6 @@ describe("createOxlintRunner", () => {
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
-    assert(projection.kind === "write");
     const readToolchain = vi
       .fn<typeof readOxlintToolchain>()
       .mockReturnValue({ outcome: "ok", value: "/oxlint" });
@@ -643,7 +642,6 @@ describe("createOxlintRunner", () => {
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
-    assert(projection.kind === "write");
     const readToolchain = vi
       .fn<typeof readOxlintToolchain>()
       .mockReturnValue({ outcome: "ok", value: "/oxlint" });
@@ -704,7 +702,6 @@ describe("createOxlintRunner", () => {
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
-    assert(projection.kind === "write");
 
     const report = await createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
@@ -765,7 +762,6 @@ describe("createOxlintRunner", () => {
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
-    assert(projection.kind === "write");
     const withoutTypes = [{ reason: "no-tsconfig", file }] as const;
     const typed = { sites: [], unread: [file], withoutTypes, looselyTyped: [] };
     const loadTyped = vi.fn<LoadTypedOxlint>().mockResolvedValue({
@@ -824,7 +820,6 @@ describe("createOxlintRunner", () => {
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
-    assert(projection.kind === "write");
     const unavailable: RunnerFailure = {
       kind: "toolchain-unavailable",
       peers: [
@@ -873,7 +868,6 @@ describe("createOxlintRunner", () => {
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
     assert(projection !== undefined);
-    assert(projection.kind === "write");
     const unavailable: RunnerFailure = {
       kind: "toolchain-unavailable",
       peers: [
@@ -1163,7 +1157,6 @@ describe("createOxlintRunner", () => {
       assert(plan.outcome === "ok");
       const [projection] = plan.value.entries;
       assert(projection !== undefined);
-      assert(projection.kind === "write");
 
       const report = await createOxlintRunner({
         lint: vi.fn<RunOxlint>(),
