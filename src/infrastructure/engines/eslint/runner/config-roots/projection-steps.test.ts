@@ -1230,7 +1230,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
             'import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";',
           ],
           plugin:
-            'piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } })',
+            'piece0_create({ namespace: "hone", plugins: [piece0_0, piece0_1], selected: {"no-class-authoring":0,"no-for-of":1} })',
           rules: ["no-class-authoring", "no-for-of"],
         },
       ],
@@ -1274,7 +1274,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
           imports: [
             'import piece0_create from "./node_modules/@hailstails/hone/src/namespace-plugin.ts";',
           ],
-          plugin: 'piece0_create({ namespace: "hone-cd2", rules: {  } })',
+          plugin: 'piece0_create({ namespace: "hone-cd2", plugins: [], selected: {} })',
           rules: [],
         },
       ],

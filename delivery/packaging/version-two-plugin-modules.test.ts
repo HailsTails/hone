@@ -512,7 +512,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         },
       ],
       versionTwoText:
-        'import piece0_create from "@hailstails/hone/namespace-plugin";\nimport piece0_0 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.js";\nimport piece0_1 from "@hailstails/hone/reused-rules/typescript-eslint";\nconst piece0 = piece0_create({ namespace: "hone-cd1", rules: { "implicit-any-let": piece0_0.rules["implicit-any-let"], "no-explicit-any": piece0_1.rules["no-explicit-any"] } });\nexport default [];\n',
+        'import piece0_create from "@hailstails/hone/namespace-plugin";\nimport piece0_0 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.js";\nimport piece0_1 from "@hailstails/hone/reused-rules/typescript-eslint";\nconst piece0 = piece0_create({ namespace: "hone-cd1", plugins: [piece0_0, piece0_1], selected: {"implicit-any-let":0,"no-explicit-any":1} });\nexport default [];\n',
     },
     {
       versionOneText:
@@ -642,7 +642,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         },
       ],
       versionTwoText:
-        'import piece0_create from "@hailstails/hone/namespace-plugin";\nimport piece0_0 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js";\nimport piece0_1 from "@hailstails/hone/reused-rules/typescript-eslint";\nconst piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-extraneous-class": piece0_1.rules["no-extraneous-class"] } });\nexport default [];\n',
+        'import piece0_create from "@hailstails/hone/namespace-plugin";\nimport piece0_0 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js";\nimport piece0_1 from "@hailstails/hone/reused-rules/typescript-eslint";\nconst piece0 = piece0_create({ namespace: "hone", plugins: [piece0_0, piece0_1], selected: {"no-class-authoring":0,"no-extraneous-class":1} });\nexport default [];\n',
     },
     {
       versionOneText:

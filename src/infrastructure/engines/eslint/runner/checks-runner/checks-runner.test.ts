@@ -3151,7 +3151,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     expect(outcome.value[1]).toEqual({
       kind: "write",
       file: paths.checksProjection,
-      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_create from "../../src/namespace-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone, "acme": plugin0_create({ namespace: \"acme\", rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } }) }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
+      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_create from "../../src/namespace-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone, "acme": plugin0_create({ namespace: \"acme\", plugins: [plugin0_0, plugin0_1], selected: {\"no-first\":0,\"no-second\":1} }) }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
     });
   });
 
