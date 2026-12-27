@@ -98,28 +98,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -154,11 +134,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
       "findings": 1
     },
     {

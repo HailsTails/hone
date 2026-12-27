@@ -1,30 +1,28 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { defaultTypeScriptModules } from "../toolchain/typescript-parse.ts";
 import { outermostParenthesesOf, withoutParentheses } from "./syntax-parentheses.ts";
 
-const loadedParse = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParse.outcome === "ok");
-const { syntaxApi } = loadedParse.value;
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 
 describe("syntax parentheses", () => {
   it("steps between a nested expression and its outermost parentheses", () => {
-    const source = syntaxApi.createSourceFile(
+    const source = SYNTAX_API.createSourceFile(
       "input.ts",
       "((readOrder()));",
-      syntaxApi.ScriptTarget.Latest,
+      SYNTAX_API.ScriptTarget.Latest,
       true,
     );
     const [statement] = source.statements;
-    assert(statement !== undefined && syntaxApi.isExpressionStatement(statement));
+    assert.isDefined(statement);
+    assert(SYNTAX_API.isExpressionStatement(statement));
     const outer = statement.expression;
-    const unwrapped = withoutParentheses({ syntaxApi, node: outer });
-    expect(unwrapped.getText(source)).toBe("readOrder()");
-    expect(outermostParenthesesOf({ syntaxApi, node: unwrapped })).toBe(outer);
+
+    const unwrapped = withoutParentheses({ syntaxApi: SYNTAX_API, node: outer });
+    const unwrappedText = unwrapped.getText(source);
+    const outermost = outermostParenthesesOf({ syntaxApi: SYNTAX_API, node: unwrapped });
+
+    expect(unwrappedText).toBe("readOrder()");
+    expect(outermost).toBe(outer);
   });
 });
