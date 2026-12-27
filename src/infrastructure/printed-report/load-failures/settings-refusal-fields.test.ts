@@ -4,7 +4,7 @@ import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
 
 describe("mapSettingsRefusalToFields", () => {
-  it.each<{ readonly failure: SettingsRefusal; readonly fields: readonly string[] }>([
+  it.each([
     {
       failure: { kind: "landing-revision-required" },
       fields: [
@@ -139,7 +139,7 @@ describe("mapSettingsRefusalToFields", () => {
         expect.stringMatching(/\blayers\b.*\bhone\.config\.json\b/u),
       ],
     },
-  ])("words $failure.kind", ({ failure, fields }) => {
+  ] as const)("words $failure.kind", ({ failure, fields }) => {
     const worded = mapSettingsRefusalToFields({ failure, upgradeCommand: undefined });
 
     expect(worded).toEqual(fields);
@@ -165,7 +165,7 @@ describe("mapSettingsRefusalToFields", () => {
 });
 
 describe("mapSettingsRefusalToFields, the settings file's own failures", () => {
-  it.each<{ readonly failure: SettingsRefusal; readonly fields: readonly string[] }>([
+  it.each([
     {
       failure: { kind: "reserved-rule-set-name", name: "hone" },
       fields: ["reserved-rule-set-name", "hone"],
@@ -206,7 +206,7 @@ describe("mapSettingsRefusalToFields, the settings file's own failures", () => {
         "layers is in its earlier form, an object of three folder lists; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites it as an ordered list of named layers, and commit what it writes",
       ],
     },
-  ])("words $failure.kind", ({ failure, fields }) => {
+  ] as const)("words $failure.kind", ({ failure, fields }) => {
     const worded = mapSettingsRefusalToFields({
       failure,
       upgradeCommand:

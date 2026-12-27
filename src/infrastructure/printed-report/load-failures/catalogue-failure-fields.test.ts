@@ -5,11 +5,7 @@ import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name
 import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
 
 describe("mapCatalogueFailureToFields", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: CatalogueFailure;
-    readonly fields: readonly string[];
-  }>([
+  it.each([
     {
       name: "an absent catalogue",
       failure: {
@@ -84,7 +80,7 @@ describe("mapCatalogueFailureToFields", () => {
         "this item holds its facts in a fenced json block, the layout before 3.0; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which moves them into a .json file beside the page, and commit what it writes",
       ],
     },
-  ])("words $name", ({ failure, fields }) => {
+  ] as const)("words $name", ({ failure, fields }) => {
     const worded = mapCatalogueFailureToFields({
       failure,
       upgradeCommand:

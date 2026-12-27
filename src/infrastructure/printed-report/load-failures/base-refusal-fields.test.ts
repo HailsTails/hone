@@ -4,11 +4,7 @@ import type { BaseRefusal } from "../../../domain/repository/base-refusal.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 
 describe("mapBaseRefusalToFields", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: BaseRefusal;
-    readonly fields: readonly string[];
-  }>([
+  it.each([
     {
       name: "a target that is not a commit in the clone",
       failure: { kind: "target-unreadable", target: "origin/main" },
@@ -80,7 +76,7 @@ describe("mapBaseRefusalToFields", () => {
         expect.stringContaining("git fetch --unshallow"),
       ],
     },
-  ])("names $name", ({ failure, fields }) => {
+  ] as const)("names $name", ({ failure, fields }) => {
     const mapped = mapBaseRefusalToFields({ failure });
 
     expect(mapped).toEqual(fields);

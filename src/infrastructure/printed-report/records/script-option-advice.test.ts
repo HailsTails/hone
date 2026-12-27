@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
-import { type ScriptOptionAdvice, scriptOptionAdviceOf } from "./script-option-advice.ts";
+import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
 describe("scriptOptionAdviceOf", () => {
-  it.each<{
-    readonly name: string;
-    readonly cause: ScriptOptionCause;
-    readonly advice: ScriptOptionAdvice;
-  }>([
+  it.each([
     {
       name: "an option that weakens the whole run",
       cause: { kind: "weakens-run" },
@@ -61,7 +56,7 @@ describe("scriptOptionAdviceOf", () => {
         fix: expect.any(String),
       },
     },
-  ])("gives, for $name, the problem and the fix", ({ cause, advice }) => {
+  ] as const)("gives, for $name, the problem and the fix", ({ cause, advice }) => {
     const given = scriptOptionAdviceOf({ cause });
 
     expect(given).toEqual(advice);

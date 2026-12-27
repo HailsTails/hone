@@ -8,11 +8,7 @@ const UPGRADE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
 
 describe("mapRunLoadFailureToLines, one failure", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: RunLoadFailure;
-    readonly line: RegExp;
-  }>([
+  it.each([
     {
       name: "a refused base",
       failure: {
@@ -102,7 +98,7 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       },
       line: /^load failure: catalogue-not-read \/work\/shop\/node_modules\/@hailstails\/hone\/rules\/typescript rule-set-not-upgraded .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
     },
-  ])("prints $name", ({ failure, line }) => {
+  ] as const)("prints $name", ({ failure, line }) => {
     const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 
     expect(printed).toEqual([expect.stringMatching(line)]);

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { RecordFault } from "../../../domain/records/hone-records/hone-record.ts";
 import { mapFaultsToText } from "./record-fault-fields.ts";
 
 describe("mapFaultsToText", () => {
-  it.each<{ readonly fault: RecordFault; readonly given: RegExp }>([
+  it.each([
     {
       fault: { kind: "field-refused", path: ["held"], refusal: { kind: "missing" } },
       given: /^held /u,
@@ -43,7 +42,7 @@ describe("mapFaultsToText", () => {
       fault: { kind: "readback-symptom-unnamed", symptom: ["event", "cast"] },
       given: /^whyChain\.readback .*\(event, cast\)$/u,
     },
-  ])("gives $fault.kind at its place with its data", ({ fault, given }) => {
+  ] as const)("gives $fault.kind at its place with its data", ({ fault, given }) => {
     const text = mapFaultsToText({ faults: [fault], rootEvidence: "rootEvidence" });
 
     expect(text).toMatch(given);

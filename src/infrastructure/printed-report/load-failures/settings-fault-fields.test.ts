@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import type { SettingsFault } from "../../../domain/settings/settings-fault.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 
 describe("SETTINGS_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: SettingsFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: {
         kind: "field-refused",
@@ -41,7 +40,7 @@ describe("SETTINGS_FAULT_FIELDS", () => {
       carried: /^testFiles\.integrationSuffixes: e2e\b/u,
     },
     { fault: { kind: "folder-in-two-roles", folder: "held" }, carried: /^fixtures: held\b/u },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({
       table: SETTINGS_FAULT_FIELDS,
       wording: { failure: fault, whole: "the settings" },

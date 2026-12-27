@@ -8,7 +8,7 @@ import {
 } from "./engine-failure-fields.ts";
 
 describe("mapEngineFailureToFields", () => {
-  it.each<{ readonly failure: EachEngineFailure; readonly fields: readonly string[] }>([
+  it.each([
     {
       failure: { kind: "engine-missing", engine: "eslint" },
       fields: ["engine-missing", "eslint"],
@@ -33,7 +33,7 @@ describe("mapEngineFailureToFields", () => {
       },
       fields: ["engine-failed", "eslint", "tool-failed", "ESLint exited 2"],
     },
-  ])("words $failure.kind", ({ failure, fields }) => {
+  ] as const)("words $failure.kind", ({ failure, fields }) => {
     const worded = mapEngineFailureToFields({ failure });
 
     expect(worded).toEqual(fields);

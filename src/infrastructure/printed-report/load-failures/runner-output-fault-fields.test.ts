@@ -2,12 +2,11 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { OBSERVED_PAIRS } from "../../../domain/runner/check-observations.ts";
-import type { RunnerOutputFault } from "../../../domain/runner/runner-output-fault.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 import { RUNNER_OUTPUT_FAULT_FIELDS } from "./runner-output-fault-fields.ts";
 
 describe("RUNNER_OUTPUT_FAULT_FIELDS", () => {
-  it.each<{ readonly fault: RunnerOutputFault; readonly carried: RegExp }>([
+  it.each([
     {
       fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
       carried: /\/install\/runner\.ts\b.*\bENOENT$/u,
@@ -47,7 +46,7 @@ describe("RUNNER_OUTPUT_FAULT_FIELDS", () => {
       },
       carried: /\bclass\b.*'\{' expected; '\)' expected$/u,
     },
-  ])("gives $fault.kind with the data it carries", ({ fault, carried }) => {
+  ] as const)("gives $fault.kind with the data it carries", ({ fault, carried }) => {
     const text = mapFailureToText({
       table: RUNNER_OUTPUT_FAULT_FIELDS,
       wording: { failure: fault },
