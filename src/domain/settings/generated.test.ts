@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { GeneratedFiles } from "./conventions.ts";
-import {
-  createGeneratedReaders,
-  mapFileToGeneratedFiles,
-  mapPairToGeneratedScope,
-} from "./generated.ts";
+import { mapFileToGeneratedFiles, mapPairToGeneratedScope } from "./generated.ts";
 
 describe("mapFileToGeneratedFiles", () => {
   it("names the entry whose glob holds the file", () => {
@@ -40,20 +36,6 @@ describe("mapFileToGeneratedFiles", () => {
     });
 
     expect(owner).toBe(openapi);
-  });
-});
-
-describe("createGeneratedReaders", () => {
-  it("names the checks that list the generated convention", () => {
-    const checks = [
-      { address: "prose-in-code#comment-prose", conventions: ["generated"] },
-      { address: "inner-layer-imports-outer#layer-directions", conventions: ["layers"] },
-      { address: "loop-keyword#loop-statement" },
-    ] as const;
-
-    const readers = createGeneratedReaders({ checks });
-
-    expect(readers).toEqual(new Set(["prose-in-code#comment-prose"]));
   });
 });
 

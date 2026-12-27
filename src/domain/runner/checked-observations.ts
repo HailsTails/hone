@@ -25,12 +25,30 @@ type CheckObservations = {
 
 type ObservationRequest = {
   readonly files: readonly RepoPath[];
+  readonly vendoredPaths: readonly RepoPath[];
   readonly bindings: readonly CheckBinding[];
 };
 
 type RequestedChecks = {
   readonly checks: ReadonlyMap<CheckAddressText, CheckBinding>;
   readonly files: ReadonlySet<RepoPath>;
+};
+
+type NameablePaths = RequestedChecks & { readonly vendoredPaths: ReadonlySet<RepoPath> };
+
+type PathRequest = "requested" | "not-requested";
+
+const mapPathToRequest = (
+  request: Omit<NameablePaths, "checks"> & {
+    readonly binding: CheckBinding;
+    readonly file: RepoPath;
+  },
+): PathRequest => {
+  const { files, vendoredPaths, binding, file } = request;
+  if (files.has(file)) return "requested";
+  return vendoredPaths.has(file) && binding.conventions?.includes("vendored") === true
+    ? "requested"
+    : "not-requested";
 };
 
 type BoundObservations = {
@@ -42,7 +60,7 @@ type BoundObservations = {
 };
 
 const bindFileObservations = <Observation extends CheckMeasurement>(
-  request: RequestedChecks & {
+  request: NameablePaths & {
     readonly observed: ObservedPair;
     readonly observations: readonly Observation[];
   },
@@ -51,7 +69,8 @@ const bindFileObservations = <Observation extends CheckMeasurement>(
     outcomes: request.observations.map((observation) => {
       const { check, file } = observation;
       const binding = request.checks.get(check);
-      return binding === undefined || !request.files.has(file)
+      return binding === undefined ||
+        mapPathToRequest({ ...request, binding, file }) === "not-requested"
         ? createInvalidOutputFailure({
             fault: { kind: "pair-not-requested", observed: request.observed, check, file },
           })
@@ -91,13 +110,21 @@ export const createBoundObservations = (request: {
   const { requested, report } = request;
   const checks = new Map(requested.bindings.map((binding) => [binding.address, binding]));
   const files = new Set(requested.files);
-  const hits = bindFileObservations({ observed: "hit", observations: report.hits, checks, files });
+  const vendoredPaths = new Set(requested.vendoredPaths);
+  const hits = bindFileObservations({
+    observed: "hit",
+    observations: report.hits,
+    checks,
+    files,
+    vendoredPaths,
+  });
   if (hits.outcome === "failed") return hits;
   const measured = bindFileObservations({
     observed: "measured",
     observations: report.measured,
     checks,
     files,
+    vendoredPaths,
   });
   if (measured.outcome === "failed") return measured;
   const inapplicable = bindFileObservations({
@@ -105,6 +132,7 @@ export const createBoundObservations = (request: {
     observations: report.inapplicable,
     checks,
     files,
+    vendoredPaths,
   });
   if (inapplicable.outcome === "failed") return inapplicable;
   const nativeExceptions = gatheredOutcomes({

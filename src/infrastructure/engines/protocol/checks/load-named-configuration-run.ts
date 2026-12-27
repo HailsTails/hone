@@ -62,6 +62,7 @@ const createRunNamedConfiguration =
       engine: request.engine,
       requested: run,
       report: measured.value.report,
+      vendoredPaths: [],
     });
     return report.outcome === "failed"
       ? report

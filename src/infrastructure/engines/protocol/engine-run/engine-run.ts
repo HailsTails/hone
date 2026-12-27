@@ -16,10 +16,13 @@ import type {
   RunnerLocation,
   RunnerModuleOf,
 } from "../../../../application/ports/engine/runner-location.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { listVendoredChangePaths } from "../../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { createBoundObservations } from "../../../../domain/runner/checked-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
+import { createConventionReaders } from "../../../../domain/settings/checks-reading-convention.ts";
 import {
   checksProjectResultSchema,
   decodeUnscopedChecksReport,
@@ -81,11 +84,12 @@ export const mapReportToEngineRun = (request: {
   readonly engine: ReportingEngine;
   readonly requested: NamedEngineRunRequest;
   readonly report: NamedChecksRunReport;
+  readonly vendoredPaths: readonly RepoPath[];
 }): NamedOutcome<NamedEngineRun> => {
-  const { engine, requested, report } = request;
+  const { engine, requested, report, vendoredPaths } = request;
   const files = filesInScope(engine.fileScope, requested);
   const checked = createBoundObservations({
-    requested: { ...requested, files },
+    requested: { ...requested, files, vendoredPaths },
     report,
   });
   if (checked.outcome === "failed") {
@@ -105,6 +109,12 @@ export const mapReportToEngineRun = (request: {
   };
 };
 
+const mapCallToVendoredPaths = ({ request }: NamedEngineCall): readonly RepoPath[] =>
+  "readVendoredChanges" in request &&
+  createConventionReaders({ checks: request.bindings, convention: "vendored" }).size > 0
+    ? listVendoredChangePaths(request.readVendoredChanges())
+    : [];
+
 const runNamedEngine = async (call: NamedEngineCall): Promise<NamedOutcome<NamedEngineRun>> => {
   const requested = mapCallToRunnerRequest(call);
   const report = await runRunnerCall({
@@ -121,6 +131,7 @@ const runNamedEngine = async (call: NamedEngineCall): Promise<NamedOutcome<Named
     },
     requested,
     report: report.value,
+    vendoredPaths: mapCallToVendoredPaths(call),
   });
 };
 

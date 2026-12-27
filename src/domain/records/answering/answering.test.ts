@@ -549,6 +549,7 @@ const NOTHING_MEASURED: RunMeasurements = {
   excluded: [],
   fixtures: [],
   vendored: [],
+  vendoredEdits: { readers: [], files: [] },
 };
 
 const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement => ({
@@ -3119,6 +3120,7 @@ const answerRecord = (request: {
       excluded: request.excluded,
       fixtures: request.fixtures,
       vendored: request.vendored,
+      vendoredEdits: { readers: [], files: [] },
     },
   });
 
@@ -3629,6 +3631,7 @@ describe("answerFindings, what the runs measured", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -3663,6 +3666,7 @@ describe("answerFindings, what the runs measured", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -3728,6 +3732,7 @@ describe("answerFindings, what the runs measured", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       },
     });
 
@@ -4783,6 +4788,7 @@ const createHeldFileAnswering = (request: {
       excluded: [],
       fixtures: [],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [counted] },

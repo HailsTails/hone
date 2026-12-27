@@ -1,6 +1,5 @@
 import { createGlobExpression } from "../glob-expression.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { CheckBinding } from "../runner/check-binding.ts";
 import type { GeneratedFiles } from "./conventions.ts";
 
 export const mapFileToGeneratedFiles = (request: {
@@ -9,15 +8,6 @@ export const mapFileToGeneratedFiles = (request: {
 }): GeneratedFiles | undefined =>
   request.generated.find(({ files }) =>
     files.some((glob) => createGlobExpression(glob).test(request.file)),
-  );
-
-export const createGeneratedReaders = (request: {
-  readonly checks: readonly Pick<CheckBinding, "address" | "conventions">[];
-}): ReadonlySet<CheckAddressText> =>
-  new Set(
-    request.checks
-      .filter(({ conventions }) => conventions?.includes("generated") === true)
-      .map(({ address }) => address),
   );
 
 export const mapPairToGeneratedScope = (request: {

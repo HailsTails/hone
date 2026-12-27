@@ -16,10 +16,8 @@ import {
 } from "../../../domain/runner/runner-failure.ts";
 import type { RunnerOutputFault } from "../../../domain/runner/runner-output-fault.ts";
 import type { CheckCaseVerdict } from "../../../domain/runner/runner-result-types.ts";
-import {
-  createGeneratedReaders,
-  mapPairToGeneratedScope,
-} from "../../../domain/settings/generated.ts";
+import { createConventionReaders } from "../../../domain/settings/checks-reading-convention.ts";
+import { mapPairToGeneratedScope } from "../../../domain/settings/generated.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import {
   checkCaseVerdictSchema,
@@ -90,7 +88,7 @@ const mapCaseToGeneratedScope = (request: {
   return sourceCase.generated === undefined
     ? "authored"
     : mapPairToGeneratedScope({
-        readers: createGeneratedReaders({ checks: [binding] }),
+        readers: createConventionReaders({ convention: "generated", checks: [binding] }),
         generated: [{ files: [sourceCase.fileName], ...sourceCase.generated }],
         check: binding.address,
         file: sourceCase.fileName,

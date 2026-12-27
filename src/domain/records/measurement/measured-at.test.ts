@@ -62,6 +62,7 @@ const createRunsIndex = (request: {
       excluded: [],
       fixtures: [],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     },
     engines: ENGINES,
   });
@@ -189,13 +190,6 @@ describe("mapPlaceToMeasurement", () => {
       createSetting: (folder) => ({ fixtures: [{ folders: ["."], names: [folder] }] }),
     },
     {
-      expected: "vendored",
-      createSetting: (folder) => ({
-        fixtures: [{ folders: ["."], names: [folder] }],
-        vendored: [{ folder, outsideParty: "acme", version: "2.1.0" }],
-      }),
-    },
-    {
       expected: "nested-repository",
       createSetting: (folder) => ({ nestedRepositories: [folder] }),
     },
@@ -213,6 +207,7 @@ describe("mapPlaceToMeasurement", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
         ...createSetting(folder),
       };
 
@@ -224,6 +219,94 @@ describe("mapPlaceToMeasurement", () => {
       expect(measurement).toBe(expected);
     },
   );
+
+  it("says measured for an edited vendored path, also when it is gone, to a check that reads vendored", () => {
+    const paths = { folder: "src", file: FILE_A, other: FILE_B };
+    assert(areRepoPaths(paths));
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+      fixtures: [],
+      vendored: [{ folder: paths.folder, outsideParty: "acme", version: "2.1.0" }],
+      vendoredEdits: { readers: [CAST], files: [paths.file] },
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+      reached: { ...AT_FILE_A, file: paths.file },
+    });
+
+    expect(measurement).toBe("measured");
+  });
+
+  it("says inapplicable for a vendored path nobody edited, also when it is gone, to a check that reads vendored", () => {
+    const paths = { folder: "src", file: FILE_A, other: FILE_B };
+    assert(areRepoPaths(paths));
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+      fixtures: [],
+      vendored: [{ folder: paths.folder, outsideParty: "acme", version: "2.1.0" }],
+      vendoredEdits: { readers: [CAST], files: [paths.other] },
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+      reached: { ...AT_FILE_A, file: paths.file },
+    });
+
+    expect(measurement).toBe("inapplicable");
+  });
+
+  it("says vendored, not fixture, for an edited vendored path to a check that does not read vendored", () => {
+    const paths = { folder: "src", file: FILE_A, other: FILE_B };
+    assert(areRepoPaths(paths));
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+      fixtures: [{ folders: ["."], names: ["src"] }],
+      vendored: [{ folder: paths.folder, outsideParty: "acme", version: "2.1.0" }],
+      vendoredEdits: { readers: [OTHER_CHECK], files: [paths.file] },
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+      reached: { ...AT_FILE_A, file: paths.file },
+    });
+
+    expect(measurement).toBe("vendored");
+  });
+
+  it("says not-run for a vendored path when no run selected the check", () => {
+    const paths = { folder: "src", file: FILE_A, other: FILE_B };
+    assert(areRepoPaths(paths));
+    const measurements: RunMeasurements = {
+      runs: [],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+      fixtures: [],
+      vendored: [{ folder: paths.folder, outsideParty: "acme", version: "2.1.0" }],
+      vendoredEdits: { readers: [], files: [] },
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+      reached: { ...AT_FILE_A, file: paths.file },
+    });
+
+    expect(measurement).toBe("not-run");
+  });
 
   it("says gone when the run selected the check and the place is no longer in the tree", () => {
     const fileA = createRepoPath(FILE_A);
@@ -239,6 +322,7 @@ describe("mapPlaceToMeasurement", () => {
       excluded: [],
       fixtures: [],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -263,6 +347,7 @@ describe("mapPlaceToMeasurement", () => {
       excluded: [fileA.value],
       fixtures: [],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -287,6 +372,7 @@ describe("mapPlaceToMeasurement", () => {
       excluded: [srcFolder.value],
       fixtures: [],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -309,6 +395,7 @@ describe("mapPlaceToMeasurement", () => {
       excluded: [],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -333,6 +420,7 @@ describe("mapPlaceToMeasurement", () => {
       excluded: [srcFolder.value],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -357,6 +445,7 @@ describe("mapPlaceToMeasurement", () => {
       excluded: [],
       fixtures: [],
       vendored: [],
+      vendoredEdits: { readers: [], files: [] },
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -386,6 +475,7 @@ describe("mapPlaceToMeasurement", () => {
         excluded: [],
         fixtures: [],
         vendored: [],
+        vendoredEdits: { readers: [], files: [] },
       };
 
       const measurement = mapPlaceToMeasurement({
@@ -415,6 +505,7 @@ describe("mapPlaceToMeasurement", () => {
           excluded: [],
           fixtures: [],
           vendored: [],
+          vendoredEdits: { readers: [], files: [] },
         },
         engines: ENGINES,
       }),

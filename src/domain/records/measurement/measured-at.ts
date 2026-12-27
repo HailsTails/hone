@@ -23,6 +23,11 @@ export type RunMeasurement = {
   readonly inapplicable: readonly CheckMeasurement[];
 };
 
+export type VendoredEdits = {
+  readonly readers: readonly CheckAddressText[];
+  readonly files: readonly RepoPath[];
+};
+
 export type RunMeasurements = {
   readonly runs: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
@@ -31,6 +36,7 @@ export type RunMeasurements = {
   readonly vendored: readonly VendoredFolder[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
+  readonly vendoredEdits: VendoredEdits;
 };
 
 export type Measurement =
@@ -64,6 +70,7 @@ export type MeasurementIndex = {
   readonly vendored: readonly VendoredFolder[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
+  readonly vendoredEdits: VendoredEdits;
 };
 
 const mapPairsToFilesByCheck = (pairs: readonly CheckMeasurement[]): FilesByCheck =>
@@ -96,7 +103,20 @@ export const createMeasurementIndex = (request: {
   vendored: request.measurements.vendored,
   generated: request.measurements.generated,
   nestedRepositories: request.measurements.nestedRepositories,
+  vendoredEdits: request.measurements.vendoredEdits,
 });
+
+const mapVendoredPlaceToMeasurement = (request: {
+  readonly measurements: Pick<MeasurementIndex, "vendoredEdits">;
+  readonly running: readonly IndexedRun[];
+  readonly named: CheckAddressText;
+  readonly file: RepoPath;
+}): Measurement => {
+  const { measurements, running, named, file } = request;
+  if (running.length === 0) return "not-run";
+  if (!measurements.vendoredEdits.readers.includes(named)) return "vendored";
+  return measurements.vendoredEdits.files.includes(file) ? "measured" : "inapplicable";
+};
 
 export const mapPlaceToMeasurement = (request: {
   readonly measurements: MeasurementIndex;
@@ -121,7 +141,7 @@ export const mapPlaceToMeasurement = (request: {
     return "nested-repository";
   }
   if (mapNameToVendoredPlace({ name: file, vendored: measurements.vendored }) === "vendored") {
-    return "vendored";
+    return mapVendoredPlaceToMeasurement({ measurements, running, named, file });
   }
   if (mapPathToFixturePlace({ path: file, fixtures: measurements.fixtures }) === "fixture") {
     return "fixture";
