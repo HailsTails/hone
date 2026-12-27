@@ -18,10 +18,6 @@ import { readSettingsAbsentFailure } from "../application/upgrade/command/settin
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
-import {
-  mapPruneOutcomeToRecordsChange,
-  mapRecordedDebtToRecordsChange,
-} from "../domain/records/debt/records-change.ts";
 import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
@@ -64,8 +60,11 @@ import {
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { mapRemovedFixtureToLine } from "../infrastructure/printed-report/settings/fixture-lines.ts";
-import { readVersionOneRepoRoot } from "../infrastructure/upgrade/version-one-settings/version-one-repo-root.ts";
-import { projectAfterRecords } from "../operations/project/project-after-records.ts";
+import {
+  projectAfterPrunedDebt,
+  projectAfterRecordedDebt,
+  projectAfterRecords,
+} from "../operations/project/project-after-records.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
   type PrunedDebtRun,
@@ -296,13 +295,13 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     if (recorded.outcome === "failed") {
       return createCommandRunFailure({ failure: recorded.error });
     }
-    const projection = await projectAfterRecords({
+    const projection = await projectAfterRecordedDebt({
       stages: input.stages,
       fileText: ports.fileText,
       fileRemoval: ports.fileRemoval,
       path: ports.path,
       repoRoot: input.repoRoot,
-      change: mapRecordedDebtToRecordsChange(recorded.value),
+      recorded: recorded.value,
     });
     return {
       outcome: "ok",
@@ -378,13 +377,13 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (pruned.outcome === "failed") {
       return createCommandRunFailure({ failure: pruned.error });
     }
-    const projection = await projectAfterRecords({
+    const projection = await projectAfterPrunedDebt({
       stages: input.stages,
       fileText: ports.fileText,
       fileRemoval: ports.fileRemoval,
       path: ports.path,
       repoRoot: input.repoRoot,
-      change: mapPruneOutcomeToRecordsChange(pruned.value),
+      pruned: pruned.value,
     });
     return { outcome: "ok", value: { ...pruned.value, projectCommand, projection } };
   },
