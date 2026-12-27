@@ -1,26 +1,11 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import type { IdentifierKind } from "../settings/casing.ts";
 import { mapEditionToReach } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
 import { createRuleSetFacts } from "./rule-set-facts.ts";
 import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./rule-set-identity-types.ts";
 
-type NamingPatterns = {
-  readonly constant: string;
-  readonly variable: string;
-  readonly function: string;
-  readonly globalFunction: string;
-  readonly parameter: string;
-  readonly type: string;
-  readonly enumMember: string;
-  readonly classMember: string;
-  readonly staticMember: string;
-  readonly objectProperty: string;
-  readonly objectMethod: string;
-  readonly typeProperty: string;
-  readonly typeMethod: string;
-  readonly defaultImport: string;
-  readonly namespaceImport: string;
-};
+type NamingPatterns = Readonly<Record<IdentifierKind, string>>;
 
 export type NamingOptions = {
   readonly kind: "naming-convention";

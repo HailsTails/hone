@@ -6,9 +6,14 @@ export type LayersFault =
   | { readonly kind: "later-layer-reached"; readonly layer: string; readonly reached: string }
   | { readonly kind: "layer-reached-twice"; readonly layer: string; readonly reached: string };
 
+export type CasingFault =
+  | { readonly kind: "casing-folder-listed-twice"; readonly folder: string }
+  | { readonly kind: "casing-unchosen"; readonly folders: readonly string[] };
+
 export type ConventionsFault =
   | FieldRefused
   | LayersFault
+  | CasingFault
   | { readonly kind: "suffix-in-two-roles"; readonly suffix: string }
   | { readonly kind: "folder-in-two-roles"; readonly folder: string };
 

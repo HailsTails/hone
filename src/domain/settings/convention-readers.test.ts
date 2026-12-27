@@ -6,7 +6,7 @@ import { DEFAULT_CONVENTIONS } from "./conventions.ts";
 
 describe("mapConventionReadersToSettingsOutcome", () => {
   it("notes each declared convention no check reads, leaving out the test files and the fixture folders, which the run reads", () => {
-    const declared = ["generated", "layers", "testFiles", "fixtures"] as const;
+    const declared = ["generated", "layers", "testFiles", "fixtures", "casing"] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
       reading: { conventions: DEFAULT_CONVENTIONS, declared },
@@ -18,6 +18,7 @@ describe("mapConventionReadersToSettingsOutcome", () => {
       value: [
         { kind: "declared-not-read", key: "generated" },
         { kind: "declared-not-read", key: "layers" },
+        { kind: "declared-not-read", key: "casing" },
       ],
     });
   });

@@ -488,6 +488,7 @@ describe("readNamedSettings and the settings document", () => {
         integrationSuffixes: ["integration"],
       },
       fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      casing: [],
     };
 
     const settingsRead = readNamedSettings({
