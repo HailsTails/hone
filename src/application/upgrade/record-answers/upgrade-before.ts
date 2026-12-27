@@ -58,7 +58,7 @@ type BeforeInput = Pick<
   readonly check: VersionOneCheckInput;
   readonly projection: VersionOneProjectionPort;
   readonly projectionFile: RepoPath;
-  readonly settingsFile: RepoPath;
+  readonly versionOneSettingsFile: RepoPath;
 };
 
 type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree };
@@ -67,7 +67,7 @@ const ESLINT = "eslint";
 
 const readSelectionAndTree = (request: {
   readonly check: VersionOneCheckInput;
-  readonly settingsFile: RepoPath;
+  readonly versionOneSettingsFile: RepoPath;
 }): Result<Ready, SelectedTreeFailure> => {
   const { check } = request;
   const read = check.selectionRepository.read();
@@ -77,7 +77,7 @@ const readSelectionAndTree = (request: {
     excluded: read.value.excluded,
     conventions: DEFAULT_CONVENTIONS,
     eslintConfigRoots: read.value.eslintConfigRoots,
-    settingsFile: request.settingsFile,
+    settingsFile: request.versionOneSettingsFile,
   });
   return tree.outcome === "failed"
     ? tree

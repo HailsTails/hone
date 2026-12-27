@@ -34,14 +34,18 @@ const importsRewritten = vi
   .fn<ImportsRewrittenOf>()
   .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
 
+const createFactsText = (): string => "facts\n";
+
 const TITLED_PLAN_INPUTS = {
   toolChecks: [],
+  createFactsText,
   createItemFileTexts: mapTitleToItemFileTexts,
   importsRewrittenOf: importsRewritten,
 } satisfies Omit<TeamLayoutPlanRequest, "layouts">;
 
 const UNREAD_PLAN_INPUTS = {
   toolChecks: [],
+  createFactsText,
   createItemFileTexts: () => ITEM_FILE_TEXTS,
   importsRewrittenOf: importsRewritten,
 } satisfies Omit<TeamLayoutPlanRequest, "layouts">;
@@ -364,15 +368,15 @@ describe("teamLayoutPlanOf", () => {
       { file: "acme/rules/typescript/symptoms/direct-console/draft-calls.json", text: "{}\n" },
       {
         file: "acme/rules/version-one-names.json",
-        text: '{\n  "version": 1,\n  "clauses": [\n    {\n      "clause": "acme/ACME-1#console-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#console-calls"\n      ],\n      "anchor": {\n        "kind": "keyword",\n        "keyword": "console"\n      }\n    },\n    {\n      "clause": "acme/ACME-1#draft-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#draft-calls"\n      ],\n      "anchor": {\n        "kind": "file"\n      }\n    }\n  ],\n  "recordKinds": {}\n}\n',
+        text: "facts\n",
       },
       {
         file: "acme/engines/eslint/direct-console/console-calls/piece.json",
-        text: '{\n  "version": 2,\n  "exceptions": "allowed",\n  "checkSettings": {},\n  "anchor": {\n    "kind": "keyword",\n    "keyword": "console"\n  },\n  "settings": {\n    "pluginNamespace": "acme",\n    "pluginModule": "plugin.ts",\n    "rule": "no-console"\n  },\n  "editions": [\n    "1"\n  ]\n}\n',
+        text: "facts\n",
       },
       {
         file: "acme/engines/eslint/direct-console/console-calls/console-calls.examples.json",
-        text: '{\n  "flag": [\n    {\n      "name": "log",\n      "fileName": "src/a.ts",\n      "source": "console.log(1);\\n",\n      "expectedLines": [\n        1\n      ]\n    }\n  ],\n  "allow": []\n}\n',
+        text: "facts\n",
       },
       {
         file: "acme/engines/eslint/direct-console/console-calls/plugin.ts",
@@ -381,6 +385,169 @@ describe("teamLayoutPlanOf", () => {
       {
         file: "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
         text: "rewritten\n",
+      },
+    ]);
+  });
+
+  it("states the names of each clause as the facts of the version 1 names file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    assert(areRepoPaths(TEAM_FILES));
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      edition: firstEdition.value,
+      acme: acme.value,
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: TEAM_FILES,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
+    const createFacts = vi.fn<TeamLayoutPlanRequest["createFactsText"]>().mockReturnValue("");
+
+    teamLayoutPlanOf({
+      layouts: [layout],
+      ...TITLED_PLAN_INPUTS,
+      createFactsText: createFacts,
+    });
+
+    const [statedNames] = createFacts.mock.calls;
+
+    expect(statedNames).toEqual([
+      {
+        facts: {
+          version: 1,
+          clauses: [
+            {
+              clause: "acme/ACME-1#console-calls",
+              sight: { kind: "one-symptom", symptom: "direct-console" },
+              checks: ["direct-console#console-calls"],
+              anchor: { kind: "keyword", keyword: "console" },
+            },
+            {
+              clause: "acme/ACME-1#draft-calls",
+              sight: { kind: "one-symptom", symptom: "direct-console" },
+              checks: ["direct-console#draft-calls"],
+              anchor: { kind: "file" },
+            },
+          ],
+          recordKinds: {},
+        },
+      },
+    ]);
+  });
+
+  it("states the piece of a check as the facts of its settings file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    assert(areRepoPaths(TEAM_FILES));
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      edition: firstEdition.value,
+      acme: acme.value,
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: TEAM_FILES,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
+    const createFacts = vi.fn<TeamLayoutPlanRequest["createFactsText"]>().mockReturnValue("");
+
+    teamLayoutPlanOf({
+      layouts: [layout],
+      ...TITLED_PLAN_INPUTS,
+      createFactsText: createFacts,
+    });
+
+    const [, statedPiece] = createFacts.mock.calls;
+
+    expect(statedPiece).toEqual([
+      {
+        facts: {
+          version: 2,
+          exceptions: "allowed",
+          checkSettings: {},
+          anchor: { kind: "keyword", keyword: "console" },
+          settings: { pluginNamespace: "acme", pluginModule: "plugin.ts", rule: "no-console" },
+          editions: ["1"],
+        },
+      },
+    ]);
+  });
+
+  it("states the examples of a check as the facts of their file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const draftClause = createClauseAddress("acme/ACME-1#draft-calls");
+    assert(draftClause.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    assert(areRepoPaths(TEAM_FILES));
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const layout = createNamedLayout({
+      edition: firstEdition.value,
+      acme: acme.value,
+      consoleClause: consoleClause.value,
+      draftClause: draftClause.value,
+      paths: TEAM_FILES,
+      directConsole: directConsole.value,
+      consoleCalls: consoleCalls.value,
+      draftCalls: draftCalls.value,
+    });
+    const createFacts = vi.fn<TeamLayoutPlanRequest["createFactsText"]>().mockReturnValue("");
+
+    teamLayoutPlanOf({
+      layouts: [layout],
+      ...TITLED_PLAN_INPUTS,
+      createFactsText: createFacts,
+    });
+
+    const [, , statedExamples] = createFacts.mock.calls;
+
+    expect(statedExamples).toEqual([
+      {
+        facts: {
+          flag: [
+            {
+              name: "log",
+              fileName: "src/a.ts",
+              source: "console.log(1);\n",
+              expectedLines: [1],
+            },
+          ],
+          allow: [],
+        },
       },
     ]);
   });
@@ -416,6 +583,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
+      createFactsText,
       createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
@@ -436,6 +604,34 @@ describe("teamLayoutPlanOf", () => {
       "acme/mechanisms/eslint",
       "acme/rules",
       "acme/mechanisms",
+    ]);
+  });
+
+  it("names the names file of every rule set it lays out", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const acmeNames = createRepoPath("acme/version-two-names.json");
+    assert(acmeNames.outcome === "ok");
+    const web = createRuleSetName("web");
+    assert(web.outcome === "ok");
+    const webNames = createRepoPath("web/version-two-names.json");
+    assert(webNames.outcome === "ok");
+    const acmeLayout = { ...LAYOUT, ruleSet: { name: acme.value }, namesFile: acmeNames.value };
+    const webLayout = { ...LAYOUT, ruleSet: { name: web.value }, namesFile: webNames.value };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [
+        { ...acmeLayout, location: { location: "repo-root" }, versionOneFiles: [], clauses: [] },
+        { ...webLayout, location: { location: "repo-root" }, versionOneFiles: [], clauses: [] },
+      ],
+      ...TITLED_PLAN_INPUTS,
+    });
+
+    assert(plan.outcome === "ok");
+
+    expect(plan.value.namesFiles).toEqual([
+      "acme/version-two-names.json",
+      "web/version-two-names.json",
     ]);
   });
 
@@ -471,7 +667,7 @@ describe("teamLayoutPlanOf", () => {
       { file: "rules/typescript/symptoms/direct-console.json", text: "{}\n" },
       {
         file: "rules/version-one-names.json",
-        text: '{\n  "version": 1,\n  "clauses": [],\n  "recordKinds": {}\n}\n',
+        text: "facts\n",
       },
     ]);
   });
@@ -571,6 +767,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [{ ...layout, definitions: [PRINCIPLE, CASE] }],
       toolChecks: [],
+      createFactsText,
       createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
@@ -733,6 +930,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],
+      createFactsText,
       createItemFileTexts: () => ITEM_FILE_TEXTS,
       importsRewrittenOf: vi
         .fn<ImportsRewrittenOf>()
@@ -784,6 +982,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: ["direct-console#console-calls"],
+      createFactsText,
       createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
@@ -835,6 +1034,7 @@ describe("teamLayoutPlanOf", () => {
     teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
+      createFactsText,
       createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
@@ -867,13 +1067,14 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [],
       toolChecks: [],
+      createFactsText,
       createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
     expect(plan).toEqual({
       outcome: "ok",
-      value: { files: [], removed: [], folders: [] },
+      value: { namesFiles: [], files: [], removed: [], folders: [] },
     });
   });
 });

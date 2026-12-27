@@ -12,6 +12,7 @@ import type { RuleSetLocation } from "../../../domain/settings/upgrade/selection
 import type { PlanRefusal, TeamNameMissing } from "../../ports/upgrade/plan-refusal.ts";
 import type {
   ImportsRewrittenOf,
+  CreateFactsText,
   CreateItemFileTexts,
   TeamDefinition,
   TeamDefinitionAddress,
@@ -24,6 +25,7 @@ import type { PlannedRepoFile } from "../proof/planned-repo-file.ts";
 import { pieceFolderFilesOf } from "./piece-folders.ts";
 
 export type TeamLayoutPlan = {
+  readonly namesFiles: readonly RepoPath[];
   readonly files: readonly PlannedRepoFile[];
   readonly removed: readonly RepoPath[];
   readonly folders: readonly RepoPath[];
@@ -33,6 +35,7 @@ export type TeamLayoutPlanRequest = {
   readonly layouts: readonly VersionOneTeamLayout[];
   readonly toolChecks: readonly CheckAddressText[];
   readonly createItemFileTexts: CreateItemFileTexts;
+  readonly createFactsText: CreateFactsText;
   readonly importsRewrittenOf: ImportsRewrittenOf;
 };
 
@@ -44,6 +47,7 @@ type LayoutTexts = {
   readonly layout: VersionOneTeamLayout;
   readonly clauses: readonly NamedClause[];
   readonly createItemFileTexts: CreateItemFileTexts;
+  readonly createFactsText: CreateFactsText;
 };
 
 const RULES_FOLDER = "rules";
@@ -60,8 +64,6 @@ const PIECE_VERSION = 2;
 
 const NAMES_VERSION = 1;
 
-const JSON_INDENT = 2;
-
 const PATH_SEPARATOR = "/";
 
 const DEFINITION_FOLDERS: Readonly<Record<Exclude<TeamDefinitionKind, "symptom">, string>> = {
@@ -69,9 +71,6 @@ const DEFINITION_FOLDERS: Readonly<Record<Exclude<TeamDefinitionKind, "symptom">
   rule: "rules",
   case: "cases",
 };
-
-const documentTextOf = (document: unknown): string =>
-  `${JSON.stringify(document, null, JSON_INDENT)}\n`;
 
 const definitionKeyOf = (address: TeamDefinitionAddress): string =>
   `${address.kind}${PATH_SEPARATOR}${address.name}`;
@@ -209,17 +208,21 @@ const createCheckTexts = (request: LayoutTexts): readonly PlannedText[] =>
     }),
   );
 
-const createNamesText = (request: { readonly clauses: readonly NamedClause[] }): PlannedText => ({
+const createNamesText = (
+  request: Pick<LayoutTexts, "clauses" | "createFactsText">,
+): PlannedText => ({
   segments: RULE_SET_NAMES_SEGMENTS,
-  text: documentTextOf({
-    version: NAMES_VERSION,
-    clauses: request.clauses.map(({ clause, check, anchor }) => ({
-      clause: clauseAddressText({ address: clause }),
-      sight: { kind: "one-symptom", symptom: check.symptom },
-      checks: [mapCheckNamesToAddressText(check)],
-      anchor,
-    })),
-    recordKinds: {},
+  text: request.createFactsText({
+    facts: {
+      version: NAMES_VERSION,
+      clauses: request.clauses.map(({ clause, check, anchor }) => ({
+        clause: clauseAddressText({ address: clause }),
+        sight: { kind: "one-symptom", symptom: check.symptom },
+        checks: [mapCheckNamesToAddressText(check)],
+        anchor,
+      })),
+      recordKinds: {},
+    },
   }),
 });
 
@@ -235,18 +238,23 @@ const pieceDeclarationOf = (request: {
   editions: request.piece.editions.declared,
 });
 
-const pieceTextsOf = (request: { readonly clause: NamedClause }): readonly PlannedText[] =>
+const createPieceTexts = (request: {
+  readonly clause: NamedClause;
+  readonly createFactsText: CreateFactsText;
+}): readonly PlannedText[] =>
   request.clause.pieces.flatMap((piece) => {
     const { check } = request.clause;
     const folder = [ENGINES_FOLDER, piece.mechanism, check.symptom, check.check];
     return [
       {
         segments: [...folder, "piece.json"],
-        text: documentTextOf(pieceDeclarationOf({ clause: request.clause, piece })),
+        text: request.createFactsText({
+          facts: pieceDeclarationOf({ clause: request.clause, piece }),
+        }),
       },
       {
         segments: [...folder, `${check.check}.examples.json`],
-        text: documentTextOf(request.clause.cases),
+        text: request.createFactsText({ facts: request.clause.cases }),
       },
     ];
   });
@@ -255,7 +263,9 @@ const layoutTextsOf = (request: LayoutTexts): readonly PlannedText[] => [
   ...createDefinitionTexts(request),
   ...createCheckTexts(request),
   createNamesText(request),
-  ...request.clauses.flatMap((clause) => pieceTextsOf({ clause })),
+  ...request.clauses.flatMap((clause) =>
+    createPieceTexts({ clause, createFactsText: request.createFactsText }),
+  ),
 ];
 
 const rootSegmentsOf = (request: { readonly location: RuleSetLocation }): readonly string[] =>
@@ -322,8 +332,9 @@ const pieceFilesRemovedOf = (request: {
 const plannedLayoutOf = (request: {
   readonly layout: VersionOneTeamLayout;
   readonly createItemFileTexts: CreateItemFileTexts;
+  readonly createFactsText: CreateFactsText;
   readonly importsRewrittenOf: ImportsRewrittenOf;
-}): Result<TeamLayoutPlan, PlanRefusal> => {
+}): Result<Omit<TeamLayoutPlan, "namesFiles">, PlanRefusal> => {
   const { location } = request.layout;
   const clauses = namedClausesOf(request);
   const texts = firstRefusalOf(
@@ -370,6 +381,7 @@ export const teamLayoutPlanOf = (
   return {
     outcome: "ok",
     value: {
+      namesFiles: request.layouts.map(({ namesFile }) => namesFile),
       files: planned.value.flatMap(({ files }) => files),
       removed: [...new Set(planned.value.flatMap(({ removed }) => removed))],
       folders: [...new Set(planned.value.flatMap(({ folders }) => folders))].toSorted(

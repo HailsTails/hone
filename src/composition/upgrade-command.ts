@@ -33,6 +33,7 @@ import { readRecordsOnDisk } from "../infrastructure/upgrade/discipline-exceptio
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { VERSION_ONE_PROJECTION_FILE } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
 import { createProofRuns } from "../infrastructure/upgrade/proof/proof-runs.ts";
+import { createFactsText } from "../infrastructure/upgrade/rule-set-items/facts-text.ts";
 import { runRuleSetItemsUpgrade } from "../infrastructure/upgrade/rule-set-items/rule-set-items-upgrade.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { createItemFileTexts } from "../infrastructure/upgrade/team-layout/item-file-texts.ts";
@@ -249,6 +250,7 @@ export const createUpgradeInput = (
         path,
       }),
     createItemFileTexts,
+    createFactsText,
     importsRewriterOf: createUpgradeImportsRewriter(request),
     ...createVersionOneReads(ports),
     proofRunsOf: createProofRuns,
