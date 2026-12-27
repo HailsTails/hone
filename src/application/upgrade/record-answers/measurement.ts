@@ -11,8 +11,7 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import { whyChainFormOf } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { PartialAssessment, Unmeasured } from "../../../domain/report/check-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { createGitFailedAvailability } from "../../../domain/repository/git-failed-availability.ts";
-import type { GitFailure } from "../../../domain/repository/git-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -23,7 +22,6 @@ import type {
 import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
 import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
 import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
-import { FOUND_TREE_REVISION } from "../found-tree/found-tree-reach.ts";
 
 export type BaselineReach = {
   readonly repoRoot: AbsolutePath;
@@ -107,7 +105,7 @@ export const unmeasuredOf = (request: {
 const readFoundTreeTexts = (request: {
   readonly reach: BaselineReach;
   readonly files: readonly RepoPath[];
-}): Result<ReadonlyMap<RepoPath, string>, GitFailure> => {
+}): Result<ReadonlyMap<RepoPath, string>, FoundTreeFailure> => {
   const readings = request.files.map((file) => ({
     file,
     reading: request.reach.foundTree.readText({ repoRoot: request.reach.repoRoot, file }),
@@ -155,17 +153,14 @@ export const readBaselineAtBase = (request: {
   if (entriesAtBase.outcome === "failed") {
     return {
       measured: "no",
-      base: createGitFailedAvailability({
-        revision: FOUND_TREE_REVISION,
-        failure: entriesAtBase.error,
-      }),
+      base: { state: "found-tree-unreadable", failure: entriesAtBase.error },
     };
   }
   const texts = readFoundTreeTexts({ reach: request.reach, files: request.sources });
   if (texts.outcome === "failed") {
     return {
       measured: "no",
-      base: createGitFailedAvailability({ revision: FOUND_TREE_REVISION, failure: texts.error }),
+      base: { state: "found-tree-unreadable", failure: texts.error },
     };
   }
   return {

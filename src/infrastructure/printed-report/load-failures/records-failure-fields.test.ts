@@ -90,17 +90,6 @@ describe("mapHoneRecordsFailureToFields, a records folder that could not be read
       expect.any(String),
     ]);
   });
-
-  it("words git failing to list the folder", () => {
-    const failure: HoneRecordsFailure = {
-      kind: "records-folder",
-      failure: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
-    };
-
-    const worded = mapHoneRecordsFailureToFields({ failure });
-
-    expect(worded).toEqual(["git-failed", "not a git repository"]);
-  });
 });
 
 describe("mapHoneRecordsFailureToFields, records documents refused", () => {

@@ -47,7 +47,11 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
   });
 
   it.each([
-    { kind: "unconverted", text: "git ls-files: not a git repository" },
+    {
+      kind: "git-failed",
+      command: "git ls-files",
+      fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+    },
     { kind: "pushed-refs-unreadable" },
     { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
     { kind: "tracked-file-skipped", file: "src/hidden.ts" },

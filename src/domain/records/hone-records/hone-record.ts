@@ -4,7 +4,7 @@ import type {
   PointAddress,
   SymptomAddress,
 } from "../../language-layer/symptom-catalogue.ts";
-import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
+import type { RecordsBaseAvailability } from "../../repository/records-base-availability.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetName } from "../../rule-set/identifier-types.ts";
 import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
@@ -167,7 +167,7 @@ export type RecordsAtRevision = {
 
 export type RecordsAtBase =
   | ({ readonly measured: "yes" } & RecordsAtRevision)
-  | { readonly measured: "no"; readonly base: BaseRevisionAvailability };
+  | { readonly measured: "no"; readonly base: RecordsBaseAvailability };
 
 export type CarriedListing = {
   readonly place: RecordPlace;
@@ -178,7 +178,7 @@ export type CarriedListing = {
 export type BaseMeasurement =
   | { readonly measured: "yes"; readonly placements: readonly PlacedRecord[] }
   | { readonly measured: "partial"; readonly placements: readonly PlacedRecord[] }
-  | { readonly measured: "no"; readonly base: BaseRevisionAvailability };
+  | { readonly measured: "no"; readonly base: RecordsBaseAvailability };
 
 export type RecordNote = { readonly place: RecordPlace; readonly note: CatalogueNote };
 

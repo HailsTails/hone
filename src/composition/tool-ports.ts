@@ -13,7 +13,6 @@ import type {
   FoundTreeRecordsSourceOf,
   RecordsSourceOf,
 } from "../application/ports/records/records-source-of.ts";
-import type { LoadFailureDetail } from "../application/ports/report/load-failure-detail.ts";
 import type {
   CheckPieceSourceOf,
   SettingsSourcesOf,
@@ -58,7 +57,6 @@ export type ToolPorts = VersionOneToolPorts &
     readonly fileRemoval: FileRemovalPort;
     readonly directoryRemoval: DirectoryRemovalPort;
     readonly entryKind: EntryKindPort;
-    readonly mapLoadFailureToDetail: LoadFailureDetail;
     readonly boundCatalogueOf: BoundCatalogueOf;
     readonly settingsFormat: SettingsFileFormat;
     readonly settingsSourcesOf: SettingsSourcesOf;

@@ -1,7 +1,7 @@
 import type { BaseRefusal } from "../../../domain/repository/base-refusal.ts";
 import { mapRemoteToDefaultBranch } from "../../../domain/repository/base-request.ts";
 import { TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
-import { quoted } from "../printed-text.ts";
+import { mapGitFaultToReasonText } from "../git-fault-text.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const SHALLOW_CLONE_NEEDS_HISTORY =
@@ -21,7 +21,7 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
   "target-git-failed": ({ failure }) => [
     failure.kind,
     failure.target,
-    `git could not find its branch point with HEAD and said ${quoted({ text: failure.gitMessage })}`,
+    `git could not find its branch point with HEAD ${mapGitFaultToReasonText(failure.failure)}`,
   ],
   "default-branch-unreadable": ({ failure }) => [
     failure.kind,
@@ -36,7 +36,7 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
   "default-branch-git-failed": ({ failure }) => [
     failure.kind,
     mapRemoteToDefaultBranch(failure),
-    `git could not find its branch point with HEAD and said ${quoted({ text: failure.gitMessage })}`,
+    `git could not find its branch point with HEAD ${mapGitFaultToReasonText(failure.failure)}`,
   ],
   "base-revision-outside-history": ({ failure }) => [
     failure.kind,

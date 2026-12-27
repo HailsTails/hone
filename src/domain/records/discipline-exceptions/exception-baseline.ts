@@ -1,11 +1,11 @@
-import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
+import type { RecordsBaseAvailability } from "../../repository/records-base-availability.ts";
 import type { RenamedPaths } from "../../repository/renamed-path.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { StructuralExceptionEntry } from "./exception-entry.ts";
 import { whyChainFormOf } from "./version-one-why-chain.ts";
 
 export type ExceptionBaseline =
-  | { readonly measured: "no"; readonly base: BaseRevisionAvailability }
+  | { readonly measured: "no"; readonly base: RecordsBaseAvailability }
   | {
       readonly measured: "yes";
       readonly entriesAtBase: readonly StructuralExceptionEntry[];

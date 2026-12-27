@@ -255,7 +255,11 @@ describe("readRecordsAtBase", () => {
       source: {
         readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git ls-tree", detail: "fatal: bad object\nmore" },
+          error: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object\nmore" },
+          },
         }),
       },
       recordsAt: recordsAtCommit.value,
@@ -268,7 +272,11 @@ describe("readRecordsAtBase", () => {
         base: {
           state: "git-failed",
           revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          gitMessage: "fatal: bad object",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object\nmore" },
+          },
         },
       },
     });
@@ -285,7 +293,7 @@ describe("createRecordsAtBase", () => {
         outcome: "failed",
         error: { kind: "records-file-not-json", file: file.value, detail: "Unexpected end" },
       },
-      revision: "the tree the upgrade found",
+      revision: "origin/main",
     });
 
     expect(atBase).toEqual({
@@ -301,9 +309,13 @@ describe("createRecordsAtBase", () => {
     const atBase = createRecordsAtBase({
       read: {
         outcome: "failed",
-        error: { kind: "git-failed", command: "read", detail: "EACCES" },
+        error: {
+          kind: "git-failed",
+          command: "read",
+          fault: { kind: "parser-text", parser: "git", text: "EACCES" },
+        },
       },
-      revision: "the tree the upgrade found",
+      revision: "origin/main",
     });
 
     expect(atBase).toEqual({
@@ -312,8 +324,12 @@ describe("createRecordsAtBase", () => {
         measured: "no",
         base: {
           state: "git-failed",
-          revision: "the tree the upgrade found",
-          gitMessage: "EACCES",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "read",
+            fault: { kind: "parser-text", parser: "git", text: "EACCES" },
+          },
         },
       },
     });
@@ -397,7 +413,15 @@ describe("readingFollowingRenames", () => {
       reading: createReadingHolding(debt),
       renamed: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object\nmore" },
+          },
+        },
       },
       moved: [],
     });
@@ -408,7 +432,15 @@ describe("readingFollowingRenames", () => {
       notes: [],
       base: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object\nmore" },
+          },
+        },
       },
     });
   });

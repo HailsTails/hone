@@ -67,7 +67,6 @@ const RECORDS_FOLDER_FAILURE_FIELDS: FailureFieldsTable<RecordsFolderFailure, ob
     `${quoted({ text: failure.name })}:`,
     "no repository path can hold that name; rename it",
   ],
-  "git-failed": ({ failure }) => [failure.kind, failure.detail],
 };
 
 const HONE_RECORDS_FAILURE_FIELDS: FailureFieldsTable<HoneRecordsFailure, object> = {

@@ -14,6 +14,8 @@ import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { TARGET_OPTION, TYPED_CHECKS_OPTION } from "../command-line/arguments/command-line.ts";
 import { mapCheckToLine } from "./findings/finding-lines.ts";
+import { mapFoundTreeFailureToText } from "./found-tree-failure-text.ts";
+import { mapGitFaultToReasonText } from "./git-fault-text.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
@@ -53,7 +55,9 @@ const createRecordsUnmeasuredLine = (request: {
     case "not-given":
       return `${kind} no-base-revision: no base was given, so ${needs.unchecked}; ${needs.nextStep}`;
     case "git-failed":
-      return `${kind} base-git-failed ${quoted({ text: base.revision })}: git could not ${needs.gitAttempt} and said ${quoted({ text: base.gitMessage })}; ${needs.needs}`;
+      return `${kind} base-git-failed ${quoted({ text: base.revision })}: git could not ${needs.gitAttempt} ${mapGitFaultToReasonText(base.failure)}; ${needs.needs}`;
+    case "found-tree-unreadable":
+      return `${kind} found-tree-unreadable: ${mapFoundTreeFailureToText(base)}, so ${needs.unchecked}`;
     case "without-merge-base":
       return `${kind} base-without-merge-base ${quoted({ text: base.revision })}: that revision shares no history with HEAD in this clone, so ${needs.unchecked}; a shallow clone needs more history, such as from git fetch --unshallow`;
   }

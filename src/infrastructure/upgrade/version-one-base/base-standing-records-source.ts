@@ -4,7 +4,6 @@ import type {
   RecordsSourceOf,
 } from "../../../application/ports/records/records-source-of.ts";
 import type { RecordsAtRevision } from "../../../domain/records/hone-records/hone-record.ts";
-import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
@@ -121,12 +120,12 @@ const readVersionOne = (request: {
   return held.outcome === "ok" ? held.value : NO_VERSION_ONE;
 };
 
-export const createBaseStandingDocuments = (request: {
+export const createBaseStandingDocuments = <Failure>(request: {
   readonly recordsFolder: RepoPath;
-  readonly base: Result<RecordsAtRevision, RecordsFolderFailure>;
-  readonly entries: VersionOneEntries;
+  readonly base: Result<RecordsAtRevision, Failure>;
+  readonly entries: VersionOneEntries<Failure>;
   readonly folder: ToolFolder;
-}): Result<RecordsAtRevision, RecordsFolderFailure> => {
+}): Result<RecordsAtRevision, Failure> => {
   const { base } = request;
   if (base.outcome === "failed") {
     return base;

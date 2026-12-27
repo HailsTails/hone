@@ -53,7 +53,11 @@ describe("mapLoadFailureToText", () => {
     const failureText = mapLoadFailureToText({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
       },
     });
 
@@ -186,12 +190,20 @@ describe("mapLoadFailureToText", () => {
     const failureText = mapLoadFailureToText({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: "refused path src/a\nb.ts\rverdict: pass" },
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: {
+            kind: "parser-text",
+            parser: "git",
+            text: "refused path src/a\nb.ts\rverdict: pass",
+          },
+        },
       },
     });
 
     expect(failureText).toBe(
-      "load failure: git-failed refused path src/a\\nb.ts\\rverdict: pass\n",
+      "load failure: git-failed git ls-files: refused path src/a\\nb.ts\\rverdict: pass\n",
     );
   });
 

@@ -8,7 +8,7 @@ import type {
   VersionOneWhyChain,
 } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import type { GitFailure } from "../../../domain/repository/git-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
@@ -178,13 +178,6 @@ const CARVE_OUT_ENTRY: StructuralExceptionEntry = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 };
 
-const REASON_ONLY_LOCATION_ENTRY: StructuralExceptionEntry = {
-  kind: "authorised-location",
-  clause: "CD-14#class-syntax",
-  file: "src/factory.ts",
-  reason: "the wrapping factory for the library",
-};
-
 const IMPORTED_LOCATION_ENTRY: StructuralExceptionEntry = {
   kind: "authorised-location",
   clause: "CD-14#class-syntax",
@@ -204,23 +197,30 @@ const LEGACY_CHAIN_ENTRY: StructuralExceptionEntry = {
   whyChain: LEGACY_WHY_CHAIN,
 };
 
-const GIT_FAILURE: GitFailure = {
-  kind: "git-failed",
-  command: "git ls-tree",
-  detail: "fatal: not a tree object",
+const ENTRIES_FAILURE: FoundTreeFailure = {
+  kind: "found-tree-records-unreadable",
+  failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
 };
 
-const SOURCE_FAILURE: GitFailure = {
-  kind: "git-failed",
-  command: "git show",
-  detail: "fatal: bad object main:cd-14.json",
-};
+const createSourceFailure = (file: RepoPath): FoundTreeFailure => ({
+  kind: "found-tree-file-unreadable",
+  file,
+  detail: "EISDIR",
+});
 
 const UNMEASURED_NOT_GIVEN = { measured: "no", base: { state: "not-given" } } as const;
 
 const UNMEASURED_GIT_FAILED = {
   measured: "no",
-  base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+  base: {
+    state: "git-failed",
+    revision: "main",
+    failure: {
+      kind: "git-failed",
+      command: "git ls-tree",
+      fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+    },
+  },
 } as const;
 
 const MEASURED_NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
@@ -283,7 +283,15 @@ describe("unmeasuredOf", () => {
     expect(unmeasured).toEqual([
       {
         kind: "forfeiture-unmeasured",
-        base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+        base: {
+          state: "git-failed",
+          revision: "main",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+          },
+        },
       },
     ]);
   });
@@ -384,7 +392,15 @@ describe("unmeasuredOf", () => {
     expect(unmeasured).toEqual([
       {
         kind: "import-unmeasured",
-        base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+        base: {
+          state: "git-failed",
+          revision: "main",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+          },
+        },
       },
     ]);
   });
@@ -485,11 +501,27 @@ describe("unmeasuredOf", () => {
     expect(unmeasured).toEqual([
       {
         kind: "import-unmeasured",
-        base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+        base: {
+          state: "git-failed",
+          revision: "main",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+          },
+        },
       },
       {
         kind: "legacy-chain-unmeasured",
-        base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+        base: {
+          state: "git-failed",
+          revision: "main",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+          },
+        },
       },
     ]);
   });
@@ -601,7 +633,15 @@ describe("createBaselineNeed", () => {
   it("settles on unmeasured when no entry is imported or holds a legacy chain", () => {
     const need = createBaselineNeed({
       exceptionEntryParser: NOTHING_IMPORTED,
-      entries: [CARVE_OUT_ENTRY, REASON_ONLY_LOCATION_ENTRY],
+      entries: [
+        CARVE_OUT_ENTRY,
+        {
+          kind: "authorised-location",
+          clause: "CD-14#class-syntax",
+          file: "src/factory.ts",
+          reason: "the wrapping factory for the library",
+        },
+      ],
     });
 
     expect(need).toEqual({
@@ -622,11 +662,9 @@ describe("createBaselineNeed", () => {
       exceptionEntryParser,
       entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY],
     });
+    const sourcesAskedOf = vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls;
 
-    expect({
-      need,
-      sourcesAskedOf: vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls,
-    }).toEqual({
+    expect({ need, sourcesAskedOf }).toEqual({
       need: { kind: "read-at-base", sources: [sourceFile.value] },
       sourcesAskedOf: [[{ entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY] }]],
     });
@@ -658,12 +696,10 @@ describe("readBaselineAtBase", () => {
       reach: { repoRoot: repoRoot.value, foundTree, exceptions },
       sources: [sourceFile.value],
     });
+    const readAt = vi.mocked(exceptions.readAt).mock.calls;
+    const readText = vi.mocked(foundTree.readText).mock.calls;
 
-    expect({
-      baseline,
-      readAt: vi.mocked(exceptions.readAt).mock.calls,
-      readText: vi.mocked(foundTree.readText).mock.calls,
-    }).toEqual({
+    expect({ baseline, readAt, readText }).toEqual({
       baseline: {
         measured: "yes",
         entriesAtBase: [CARVE_OUT_ENTRY],
@@ -714,8 +750,9 @@ describe("readBaselineAtBase", () => {
       },
       sources: [],
     });
+    const readText = vi.mocked(foundTree.readText).mock.calls;
 
-    expect({ baseline, readText: vi.mocked(foundTree.readText).mock.calls }).toEqual({
+    expect({ baseline, readText }).toEqual({
       baseline: {
         measured: "yes",
         entriesAtBase: [LEGACY_CHAIN_ENTRY],
@@ -739,7 +776,7 @@ describe("readBaselineAtBase", () => {
           outcome: "ok",
           value: { presence: "absent-from-tree" },
         }),
-        exceptions: createAnsweringExceptions({ outcome: "failed", error: GIT_FAILURE }),
+        exceptions: createAnsweringExceptions({ outcome: "failed", error: ENTRIES_FAILURE }),
       },
       sources: [sourceFile.value],
     });
@@ -747,9 +784,8 @@ describe("readBaselineAtBase", () => {
     expect(baseline).toEqual({
       measured: "no",
       base: {
-        state: "git-failed",
-        revision: "the tree the upgrade found",
-        gitMessage: "fatal: not a tree object",
+        state: "found-tree-unreadable",
+        failure: ENTRIES_FAILURE,
       },
     });
   });
@@ -759,11 +795,12 @@ describe("readBaselineAtBase", () => {
     assert(repoRoot.outcome === "ok");
     const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
     assert(sourceFile.outcome === "ok");
+    const sourceFailure = createSourceFailure(sourceFile.value);
 
     const baseline = readBaselineAtBase({
       reach: {
         repoRoot: repoRoot.value,
-        foundTree: createAnsweringFoundTree({ outcome: "failed", error: SOURCE_FAILURE }),
+        foundTree: createAnsweringFoundTree({ outcome: "failed", error: sourceFailure }),
         exceptions: createAnsweringExceptions({ outcome: "ok", value: [] }),
       },
       sources: [sourceFile.value],
@@ -772,9 +809,8 @@ describe("readBaselineAtBase", () => {
     expect(baseline).toEqual({
       measured: "no",
       base: {
-        state: "git-failed",
-        revision: "the tree the upgrade found",
-        gitMessage: "fatal: bad object main:cd-14.json",
+        state: "found-tree-unreadable",
+        failure: sourceFailure,
       },
     });
   });
@@ -784,12 +820,13 @@ describe("readBaselineAtBase", () => {
     assert(repoRoot.outcome === "ok");
     const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
     assert(sourceFile.outcome === "ok");
+    const sourceFailure = createSourceFailure(sourceFile.value);
 
     const baseline = readBaselineAtBase({
       reach: {
         repoRoot: repoRoot.value,
-        foundTree: createAnsweringFoundTree({ outcome: "failed", error: SOURCE_FAILURE }),
-        exceptions: createAnsweringExceptions({ outcome: "failed", error: GIT_FAILURE }),
+        foundTree: createAnsweringFoundTree({ outcome: "failed", error: sourceFailure }),
+        exceptions: createAnsweringExceptions({ outcome: "failed", error: ENTRIES_FAILURE }),
       },
       sources: [sourceFile.value],
     });
@@ -797,9 +834,8 @@ describe("readBaselineAtBase", () => {
     expect(baseline).toEqual({
       measured: "no",
       base: {
-        state: "git-failed",
-        revision: "the tree the upgrade found",
-        gitMessage: "fatal: not a tree object",
+        state: "found-tree-unreadable",
+        failure: ENTRIES_FAILURE,
       },
     });
   });

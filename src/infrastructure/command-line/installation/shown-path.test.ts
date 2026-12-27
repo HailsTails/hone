@@ -156,8 +156,22 @@ describe("mapFailureToShown", () => {
       shown: { kind: "item-facts-in-page", path: "team/rules/one-owner.md" },
     },
     {
-      failure: { kind: "git-failed", detail: { kind: "unconverted", text: "C:\\work" } },
-      shown: { kind: "git-failed", detail: { kind: "unconverted", text: "C:\\work" } },
+      failure: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "C:\\work" },
+        },
+      },
+      shown: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "C:\\work" },
+        },
+      },
     },
   ] as const)(
     "shows the paths of a $failure.kind failure as the report shows paths",

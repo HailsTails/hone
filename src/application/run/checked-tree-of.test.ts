@@ -272,7 +272,11 @@ describe("readCheckedTree", () => {
     const failing: Pick<GitPort, "trackedEntries"> = {
       trackedEntries: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
+        error: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a repository" },
+        },
       }),
     };
 
@@ -290,7 +294,11 @@ describe("readCheckedTree", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: "git ls-files: not a repository" },
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a repository" },
+        },
       },
     });
   });

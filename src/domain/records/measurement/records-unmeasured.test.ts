@@ -109,7 +109,15 @@ describe("unmeasured records", () => {
       records: [carriedLocation],
       base: {
         measured: "no",
-        base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+        base: {
+          state: "git-failed",
+          revision: "main",
+          failure: {
+            kind: "git-failed",
+            command: "git diff",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+          },
+        },
       },
       touched: { measured: "yes", paths: new Set() },
     };
@@ -122,7 +130,15 @@ describe("unmeasured records", () => {
       carriedRecords: [
         {
           kind: "import-unmeasured",
-          base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
+          base: {
+            state: "git-failed",
+            revision: "main",
+            failure: {
+              kind: "git-failed",
+              command: "git diff",
+              fault: { kind: "parser-text", parser: "git", text: "fatal: not a tree object" },
+            },
+          },
         },
       ],
     });
@@ -263,7 +279,11 @@ describe("unmeasured records", () => {
     const gitFailed = {
       state: "git-failed",
       revision: "origin/main",
-      gitMessage: "fatal: bad object",
+      failure: {
+        kind: "git-failed",
+        command: "git diff",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+      },
     } as const;
     const request: Parameters<typeof unmeasuredCarriedRecords>[0] = {
       records: [carriedLocation],

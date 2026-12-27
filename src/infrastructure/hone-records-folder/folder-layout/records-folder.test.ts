@@ -638,7 +638,11 @@ describe("createRecordsFolder, readAt", () => {
         list: vi.fn<DirectoryPort["list"]>(),
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
+          error: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "bad revision" },
+          },
         }),
         textInBase: vi.fn<GitPort["textInBase"]>(),
       }),
@@ -650,7 +654,11 @@ describe("createRecordsFolder, readAt", () => {
 
     expect(exceptions).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-tree",
+        fault: { kind: "parser-text", parser: "git", text: "bad revision" },
+      },
     });
   });
 
