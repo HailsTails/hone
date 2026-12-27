@@ -18,7 +18,9 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { ruleSetNameSchema } from "../../hone-config-file/identifiers.ts";
 import { createPathPort } from "../../node/path-port.ts";
+import { absolutePathSchema } from "../absolute-path.ts";
 import { createSymptomCatalogueRepository } from "./read-symptom-catalogue.ts";
 
 const INSTALL_ROOT = "/install";
@@ -890,6 +892,68 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     expect(held).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/team-rules/rules", detail: "EACCES" },
+    });
+  });
+
+  it("gives a team's check the forms its walker piece in the team's engines folder names it for", () => {
+    const teamRuleSet: TeamRuleSet = { name: ruleSetNameSchema.parse("team") };
+    const teamPiece = "/repo/team-rules/engines/walker/rebinding/reassigned/piece.json";
+    const pieceText =
+      '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"reassigned"}}}';
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{ "version": 1, "clauses": [{ "clause": "team/TM-1#reassigned", "sight": "piece-forms", "checks": ["rebinding#reassigned"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: pieceText })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: "# reassigned\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "fixes": { "a-let": "Bind a new name." } }' })
+      .mockReturnValueOnce({ outcome: "ok", value: pieceText });
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read,
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const { directory } = createTeamClausePorts();
+
+    const held = readTeamCatalogue({
+      team: teamRuleSet,
+      fileText,
+      directory,
+      ruleSetRoot: absolutePathSchema.parse(TEAM_ROOT),
+      installRoot: absolutePathSchema.parse(INSTALL_ROOT),
+    });
+
+    expect({ held, pieceReads: [read.mock.calls[1], read.mock.calls[10]] }).toEqual({
+      pieceReads: [[{ path: teamPiece }], [{ path: teamPiece }]],
+      held: {
+        outcome: "ok",
+        value: {
+          held: "catalogue",
+          content: createContentNamedByTheTeam({
+            team: teamRuleSet,
+            language: "typescript",
+            reviewOnlyChecks: [],
+            checks: [
+              {
+                name: "reassigned",
+                symptom: { ruleSet: teamRuleSet, name: "rebinding" },
+                page: "/repo/team-rules/rules/typescript/symptoms/rebinding/reassigned.md",
+                forms: [{ name: "a-let", fix: "Bind a new name." }],
+                findingSpecifics: [],
+              },
+            ],
+          }),
+        },
+      },
     });
   });
 });

@@ -10,7 +10,7 @@ import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts"
 import { mapCheckSettingDeclarationsToAuthored } from "../../../domain/settings/clause-settings/check-setting-declarations.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
-  firstInstalledPieceFor,
+  readClausePiece,
   readInstalledNames,
 } from "../../content-files/rule-sets/installed-pieces.ts";
 import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
@@ -39,7 +39,7 @@ const readInstalledPieceFile = (
       (clause) => clause.kind === "mechanical" && clause.mechanisms.includes(request.mechanism),
     ),
     resolve: ({ id }): Result<LocatedPieceEntry | undefined, UpgradeReadFailure> => {
-      const installed = firstInstalledPieceFor({
+      const installed = readClausePiece({
         ...request,
         names: names.value,
         clause: { ruleSet: TOOL_RULE_SET, discipline: request.discipline.id, clause: id },

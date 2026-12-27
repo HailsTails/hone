@@ -51,7 +51,7 @@ export const readInstalledNames = (
     ruleSet: TOOL_RULE_SET,
   });
 
-const installedPieceOf = (
+const readCheckPiece = (
   request: PieceFiles & CheckNames & { readonly mechanism: EngineId },
 ): InstallPieceRead => {
   const piece = readNamedPiece(request);
@@ -72,7 +72,7 @@ const installedPieceOf = (
   };
 };
 
-const firstPieceFrom = (
+const readFirstCheckPiece = (
   request: PieceFiles & {
     readonly checks: readonly CheckNames[];
     readonly mechanism: EngineId;
@@ -82,21 +82,21 @@ const firstPieceFrom = (
   if (check === undefined) {
     return { outcome: "ok", value: undefined };
   }
-  const held = installedPieceOf({ ...request, ...check });
+  const held = readCheckPiece({ ...request, ...check });
   return held.outcome === "failed" || held.value !== undefined
     ? held
-    : firstPieceFrom({ ...request, checks: remaining });
+    : readFirstCheckPiece({ ...request, checks: remaining });
 };
 
-export const firstInstalledPieceFor = (
+export const readClausePiece = (
   request: PieceFiles & {
     readonly names: Pick<VersionOneNames, "namedClauses">;
     readonly clause: ClauseAddress;
     readonly mechanism: EngineId;
   },
-): InstallPieceRead => firstPieceFrom({ ...request, checks: mapClauseToNamedChecks(request) });
+): InstallPieceRead => readFirstCheckPiece({ ...request, checks: mapClauseToNamedChecks(request) });
 
-export const installedPiecesFor = (
+export const readInstalledClausePieces = (
   request: InstallFiles & {
     readonly names: Pick<VersionOneNames, "namedClauses">;
     readonly clause: ClauseAddress;
@@ -106,7 +106,7 @@ export const installedPiecesFor = (
   const held = everyOk({
     entries: request.mechanisms,
     resolve: (mechanism) =>
-      firstInstalledPieceFor({ ...request, ruleSetRoot: request.installRoot, mechanism }),
+      readClausePiece({ ...request, ruleSetRoot: request.installRoot, mechanism }),
   });
   return held.outcome === "failed"
     ? held
@@ -121,7 +121,7 @@ const refuseUnpointedForm = (
     readonly declarationPath: string;
   },
 ): Result<undefined, CatalogueReadFailure> => {
-  const pointer = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
+  const pointer = readCheckPiece({ ...request, ...request.check, mechanism: "walker" });
   if (pointer.outcome === "failed") {
     return pointer;
   }
@@ -148,7 +148,7 @@ const refuseUnpointedForm = (
 export const readCheckForms = (
   request: PieceFiles & { readonly check: CheckNames },
 ): Result<readonly string[], CatalogueReadFailure> => {
-  const installed = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
+  const installed = readCheckPiece({ ...request, ...request.check, mechanism: "walker" });
   if (installed.outcome === "failed") {
     return installed;
   }
@@ -169,7 +169,7 @@ export const readPieceSights = (
   const claimed = everyOk({
     entries: request.names.claimsPieceForms,
     resolve: (clause): Result<CatalogueFile["clauses"][number], CatalogueReadFailure> => {
-      const first = firstInstalledPieceFor({ ...request, clause, mechanism: "walker" });
+      const first = readClausePiece({ ...request, clause, mechanism: "walker" });
       if (first.outcome === "failed") {
         return first;
       }

@@ -16,7 +16,7 @@ import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedClause, VersionOneNames } from "../../disciplines-file/version-one-names.ts";
 import {
   installedNamesPathOf,
-  installedPiecesFor,
+  readInstalledClausePieces,
   readInstalledNames,
 } from "./installed-pieces.ts";
 import { readClauseCases, readVersionOneJson } from "./rule-set-documents.ts";
@@ -81,7 +81,7 @@ const readClauseDefinition = (
       value: { kind: "judgement", id: named.clause.clause, enforcedBy: "review" },
     };
   }
-  const running = installedPiecesFor({
+  const running = readInstalledClausePieces({
     ...request,
     clause: named.clause,
     mechanisms: VERSION_ONE_ENGINE_IDS,

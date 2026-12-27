@@ -116,6 +116,54 @@ describe("readVersionOneClauses", () => {
     });
   });
 
+  it("reads a team's piece-forms clause from the walker piece in the team's engines folder", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    const ruleSetRoot = createAbsoluteRoot("/repo/team");
+    const team = createRuleSetName("team");
+    const reassigned = createClauseAddress("team/TM-1#reassigned");
+    assert(installRoot.outcome === "ok");
+    assert(ruleSetRoot.outcome === "ok");
+    assert(team.outcome === "ok");
+    assert(reassigned.outcome === "ok");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: `{ "version": 1, "recordKinds": {}, "clauses": [{ "clause": "team/TM-1#reassigned", "sight": "piece-forms", "checks": ["rebinding#reassigned"], "anchor": { "kind": "file" } }] }`,
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"reassigned"}}}',
+      });
+    const rebinding = { ruleSet: { name: team.value }, name: "rebinding" };
+    const versionOneClauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: reassigned.value,
+          sight: { kind: "symptom-by-form", forms: [{ form: "a-let", symptom: rebinding }] },
+          checks: [{ name: "reassigned", symptom: rebinding }],
+        },
+      ],
+    });
+
+    const clauses = readVersionOneClauses({
+      fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"), read },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
+      ruleSet: { name: team.value },
+    });
+
+    expect({ clauses, read: read.mock.calls }).toEqual({
+      clauses: { outcome: "ok", value: versionOneClauses },
+      read: [
+        [{ path: "/repo/team/rules/version-one-names.json" }],
+        [{ path: "/repo/team/engines/walker/rebinding/reassigned/piece.json" }],
+      ],
+    });
+  });
+
   it("reads no clause where the rule set holds no version 1 names", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
