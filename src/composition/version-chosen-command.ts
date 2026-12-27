@@ -1,7 +1,7 @@
+import type { Subcommand } from "../domain/command-line/command-options.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
-import type { Subcommand } from "../infrastructure/command-line/arguments/command-line.ts";
 import { createUpgradeRemedy } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { commandRunPathOf } from "../infrastructure/command-line/run-path/command-run-path.ts";

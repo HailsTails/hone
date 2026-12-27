@@ -8,6 +8,7 @@ import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
+import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
@@ -72,7 +73,7 @@ const mapNameToFields = (request: {
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
   ...MEASUREMENT_FAULT_FIELDS,
-  "arguments-invalid": mapDetailToFields,
+  "arguments-invalid": ({ failure }) => [failure.kind, mapArgumentProblemToText(failure)],
   "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "unexpected-error": mapDetailToFields,
   "install-root-unresolvable": ({ failure }) => [

@@ -57,7 +57,7 @@ describe("checkLocationsFor", () => {
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail: expect.stringMatching(/\bhone check\b.*"--fix".*\bhone check --help\b/u),
+        problem: { kind: "option-unknown", subcommand: "check", given: "--fix" },
       },
     });
   });

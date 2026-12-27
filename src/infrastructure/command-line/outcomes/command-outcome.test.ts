@@ -28,12 +28,12 @@ describe("loadFailureOutcome", () => {
 
   it("exits 2 and prints the load failure line when the arguments are invalid", () => {
     const outcome = loadFailureOutcome({
-      failure: { kind: "arguments-invalid", detail: "--repo is required" },
+      failure: { kind: "arguments-invalid", problem: { kind: "repo-unresolvable", given: "src" } },
     });
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: arguments-invalid --repo is required\n",
+      text: expect.stringMatching(/^load failure: arguments-invalid --repo src\b.*\n$/u),
     });
   });
 

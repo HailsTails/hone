@@ -20,6 +20,7 @@ import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-s
 import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
+import { argumentProblemSchema } from "./argument-problem-schema.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
 import { checkExamplesFaultSchema } from "./check-examples-fault-schema.ts";
@@ -339,7 +340,7 @@ const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   ...catalogueReadFailureSchema.options,
   ...measurementFaultSchema.options,
-  z.strictObject({ kind: z.literal("arguments-invalid"), detail: z.string() }),
+  z.strictObject({ kind: z.literal("arguments-invalid"), problem: argumentProblemSchema }),
   z.strictObject({
     kind: z.literal("install-root-unresolvable"),
     url: z.string(),

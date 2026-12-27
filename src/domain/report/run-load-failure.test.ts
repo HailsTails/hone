@@ -42,10 +42,10 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
   it.each<TaggedRow>([
     {
       name: "arguments-invalid",
-      source: { kind: "arguments-invalid", detail: "--repo needs a value" },
+      source: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
       failure: {
         context: "shared",
-        failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
+        failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
       },
     },
     {

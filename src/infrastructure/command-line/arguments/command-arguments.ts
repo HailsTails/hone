@@ -9,16 +9,24 @@ import type {
   SplitRecordsArguments,
   UpgradeArguments,
 } from "../../../application/ports/command/command-arguments.ts";
+import type {
+  CommandOption,
+  Subcommand,
+  SwitchOption,
+  SwitchOptionName,
+  ValueOption,
+  ValueOptionName,
+} from "../../../domain/command-line/command-options.ts";
+import type { ArgumentProblem } from "../../../domain/report/argument-problem.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ASSESSING_RUNS, FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
-import { type ArgumentProblem, argumentsInvalid } from "./argument-problem.ts";
+import { argumentsInvalid } from "./argument-problem.ts";
 import {
   BASE_REVISION_OPTION,
   COMMANDS,
-  type CommandOption,
   FORFEITURE_OPTION,
   HELP_FLAGS,
   type HelpTopic,
@@ -30,13 +38,8 @@ import {
   VERSION_ONE_REPO_OPTION,
   REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
-  type Subcommand,
   TARGET_OPTION,
   subcommandOf,
-  type SwitchOption,
-  type SwitchOptionName,
-  type ValueOption,
-  type ValueOptionName,
   VERSION_FLAG,
   TYPED_CHECKS_OPTION,
 } from "./command-line.ts";
@@ -231,13 +234,7 @@ const mapOptionValuesToBaseOptions = (request: {
   const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
   const target = singleValue({ option: TARGET_OPTION, values: request.values });
   return baseRevision !== undefined && target !== undefined
-    ? {
-        outcome: "failed",
-        error: {
-          kind: "arguments-invalid",
-          detail: `Give ${TARGET_OPTION.name} or ${BASE_REVISION_OPTION.name}, not both. ${TARGET_OPTION.name} measures from the branch point with HEAD; ${BASE_REVISION_OPTION.name} from the revision itself.`,
-        },
-      }
+    ? failedWith({ problem: { kind: "target-with-base-revision" } })
     : { outcome: "ok", value: { baseRevision, target } };
 };
 
@@ -317,13 +314,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
             ...choices.value,
           },
         }
-      : {
-          outcome: "failed",
-          error: {
-            kind: "arguments-invalid",
-            detail: `Give ${PRE_PUSH_OPTION.name} or ${BASE_REVISION_OPTION.name}. The pre-push hook resolves its own base.`,
-          },
-        };
+      : failedWith({ problem: { kind: "pre-push-with-base-revision" } });
   }
   return { outcome: "ok", value: { repo, ...base.value, ...choices.value } };
 };

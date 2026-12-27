@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { ArgumentProblem } from "../../../domain/report/argument-problem.ts";
 import {
   REPORT_OUTPUTS,
   VERSION_TWO_REPORT_OUTPUTS,
 } from "../../../domain/settings/report-output.ts";
-import { mapArgumentProblemToText } from "./argument-problem.ts";
 import {
   parseAuthoriseArguments,
   parseCheckArguments,
@@ -25,11 +25,12 @@ import {
   REPO_OPTION,
   REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
+  TYPED_CHECKS_OPTION,
 } from "./command-line.ts";
 
-const invalid = (request: { readonly detail: string }) => ({
+const invalid = (request: { readonly problem: ArgumentProblem }) => ({
   outcome: "failed",
-  error: { kind: "arguments-invalid", detail: request.detail },
+  error: { kind: "arguments-invalid", problem: request.problem },
 });
 
 describe("parseInvocation", () => {
@@ -96,7 +97,7 @@ describe("parseInvocation", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseInvocation({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 });
 
@@ -169,7 +170,14 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
     });
 
     expect(parsed).toEqual(
-      invalid({ detail: '--typed-checks takes this-run or elsewhere, not "never"' }),
+      invalid({
+        problem: {
+          kind: "choice-invalid",
+          option: TYPED_CHECKS_OPTION,
+          choices: ["this-run", "elsewhere"],
+          given: "never",
+        },
+      }),
     );
   });
 
@@ -181,8 +189,12 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail:
-          '--report-output takes full, actionable, actionable-with-counts, counts or verdict-only, not "failures-only"',
+        problem: {
+          kind: "choice-invalid",
+          option: REPORT_OUTPUT_OPTION,
+          choices: VERSION_TWO_REPORT_OUTPUTS,
+          given: "failures-only",
+        },
       }),
     );
   });
@@ -250,7 +262,7 @@ describe("parseCheckArguments refusing what it cannot read", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 });
 
@@ -275,7 +287,7 @@ describe("parseProjectArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseProjectArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 });
 
@@ -311,7 +323,7 @@ describe("parseExplainArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseExplainArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 });
 
@@ -333,7 +345,7 @@ describe("parseSplitRecordsArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseSplitRecordsArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 });
 
@@ -394,7 +406,7 @@ describe("parseRecordDebtArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseRecordDebtArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 
   it.each([
@@ -466,7 +478,7 @@ describe("parsePruneDebtArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parsePruneDebtArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
+    expect(parsed).toEqual(invalid({ problem }));
   });
 });
 
@@ -529,9 +541,7 @@ describe("parseAuthoriseArguments", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail: mapArgumentProblemToText({
-          problem: { kind: "option-repeated", option: REPOINT_OPTION },
-        }),
+        problem: { kind: "option-repeated", option: REPOINT_OPTION },
       }),
     );
   });
@@ -543,9 +553,7 @@ describe("parseAuthoriseArguments", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail: mapArgumentProblemToText({
-          problem: { kind: "option-unknown", subcommand: "authorise", given: "--root-check" },
-        }),
+        problem: { kind: "option-unknown", subcommand: "authorise", given: "--root-check" },
       }),
     );
   });
@@ -557,9 +565,7 @@ describe("parseAuthoriseArguments", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail: mapArgumentProblemToText({
-          problem: { kind: "option-unknown", subcommand: "authorise", given: "--symptom" },
-        }),
+        problem: { kind: "option-unknown", subcommand: "authorise", given: "--symptom" },
       }),
     );
   });
@@ -667,11 +673,7 @@ it("lets the pre-push check resolve its own revision and refuses an explicit bas
       forfeiture: "no-new-findings",
     },
   });
-  expect(both).toEqual(
-    invalid({
-      detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
-    }),
-  );
+  expect(both).toEqual(invalid({ problem: { kind: "pre-push-with-base-revision" } }));
 });
 
 it("refuses --target beside --base-revision for every command that takes a base", () => {
@@ -683,10 +685,7 @@ it("refuses --target beside --base-revision for every command that takes a base"
     recordDebt: parseRecordDebtArguments({ arguments: given }),
   };
 
-  const conflict = invalid({
-    detail:
-      "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
-  });
+  const conflict = invalid({ problem: { kind: "target-with-base-revision" } });
 
   expect(parsed).toEqual({ check: conflict, pruneDebt: conflict, recordDebt: conflict });
 });

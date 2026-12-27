@@ -1,50 +1,19 @@
 import type { AuthoriseRequest } from "../../../application/ports/authorising.ts";
 import type { Why } from "../../../domain/records/why-chain.ts";
+import type { ArgumentProblem } from "../../../domain/report/argument-problem.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type OwnedName, ownedNameOf } from "../../../domain/rule-set/rule-set-identity.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
-
-export type AuthoriseOptionName =
-  | "repo"
-  | "answers"
-  | "file"
-  | "outsideParty"
-  | "targetType"
-  | "flaggedName"
-  | "pattern"
-  | "case"
-  | "owes"
-  | "why"
-  | "because"
-  | "evidence"
-  | "rootCause"
-  | "rootEvidence"
-  | "readback"
-  | "owner";
-
-export const AUTHORISE_OPTIONS: Readonly<Record<AuthoriseOptionName, string>> = {
-  repo: "--repo",
-  answers: "--answers",
-  file: "--file",
-  outsideParty: "--outside-party",
-  targetType: "--target-type",
-  flaggedName: "--flagged-name",
-  pattern: "--pattern",
-  case: "--case",
-  owes: "--owes",
-  why: "--why",
-  because: "--because",
-  evidence: "--evidence",
-  rootCause: "--root-cause",
-  rootEvidence: "--root-evidence",
-  readback: "--readback",
-  owner: "--owner",
-};
+import {
+  AUTHORISE_OPTIONS,
+  AUTHORISE_SUBCOMMAND,
+  type AuthoriseOptionName,
+} from "./command-line.ts";
 
 export type AuthoriseArgumentsInvalid = {
   readonly kind: "arguments-invalid";
-  readonly detail: string;
+  readonly problem: ArgumentProblem;
 };
 
 export type OptionValues = ReadonlyMap<string, readonly string[]>;
@@ -53,28 +22,28 @@ type Read<Value> = Result<Value, AuthoriseArgumentsInvalid>;
 
 type Reading = { readonly values: OptionValues };
 
-const COMMAND = "hone authorise";
-
-const invalid = (request: { readonly detail: string }): Read<never> => ({
+const invalid = (request: { readonly problem: ArgumentProblem }): Read<never> => ({
   outcome: "failed",
-  error: { kind: "arguments-invalid", detail: `${COMMAND} ${request.detail}` },
+  error: { kind: "arguments-invalid", problem: request.problem },
 });
 
 const onceOf = (request: Reading & { readonly option: AuthoriseOptionName }): Read<string> => {
-  const name = AUTHORISE_OPTIONS[request.option];
-  const [only, ...rest] = request.values.get(name) ?? [];
+  const option = AUTHORISE_OPTIONS[request.option];
+  const [only, ...rest] = request.values.get(option.name) ?? [];
   if (only === undefined) {
-    return invalid({ detail: `needs ${name}` });
+    return invalid({
+      problem: { kind: "option-required", subcommand: AUTHORISE_SUBCOMMAND, option },
+    });
   }
   return rest.length > 0
-    ? invalid({ detail: `takes ${name} once` })
+    ? invalid({ problem: { kind: "option-repeated", option } })
     : { outcome: "ok", value: only };
 };
 
 const whysOf = (request: Reading): Read<readonly Why[]> => {
-  const questions = request.values.get(AUTHORISE_OPTIONS.why) ?? [];
-  const answers = request.values.get(AUTHORISE_OPTIONS.because) ?? [];
-  const evidence = request.values.get(AUTHORISE_OPTIONS.evidence) ?? [];
+  const questions = request.values.get(AUTHORISE_OPTIONS.why.name) ?? [];
+  const answers = request.values.get(AUTHORISE_OPTIONS.because.name) ?? [];
+  const evidence = request.values.get(AUTHORISE_OPTIONS.evidence.name) ?? [];
   const whys = questions.flatMap((why, position) => {
     const because = answers[position];
     const proof = evidence[position];
@@ -85,9 +54,7 @@ const whysOf = (request: Reading): Read<readonly Why[]> => {
     answers.length !== questions.length ||
     evidence.length !== questions.length
   ) {
-    return invalid({
-      detail: `needs ${AUTHORISE_OPTIONS.why}, ${AUTHORISE_OPTIONS.because} and ${AUTHORISE_OPTIONS.evidence} the same number of times, one of each for every why`,
-    });
+    return invalid({ problem: { kind: "whys-unpaired" } });
   }
   return { outcome: "ok", value: whys };
 };
@@ -95,16 +62,16 @@ const whysOf = (request: Reading): Read<readonly Why[]> => {
 type Specified = Pick<AuthoriseRequest, "outsideParty" | "targetType" | "pattern">;
 
 const readOptional = (request: Reading & { readonly option: keyof Specified }): Read<Specified> => {
-  const name = AUTHORISE_OPTIONS[request.option];
-  const [only, ...rest] = request.values.get(name) ?? [];
+  const option = AUTHORISE_OPTIONS[request.option];
+  const [only, ...rest] = request.values.get(option.name) ?? [];
   if (rest.length > 0) {
-    return invalid({ detail: `takes ${name} once` });
+    return invalid({ problem: { kind: "option-repeated", option } });
   }
   return { outcome: "ok", value: only === undefined ? {} : { [request.option]: only } };
 };
 
 const readFlaggedNames = (request: Reading): Pick<AuthoriseRequest, "flaggedNames"> => {
-  const [first, ...rest] = request.values.get(AUTHORISE_OPTIONS.flaggedName) ?? [];
+  const [first, ...rest] = request.values.get(AUTHORISE_OPTIONS.flaggedName.name) ?? [];
   return first === undefined ? {} : { flaggedNames: [first, ...rest] };
 };
 
@@ -117,7 +84,7 @@ const fileOf = (request: Reading): Read<RepoPath> => {
   return file.success
     ? { outcome: "ok", value: file.data }
     : invalid({
-        detail: `takes one file inside the repository, written relative to it, for ${AUTHORISE_OPTIONS.file}, not ${JSON.stringify(given.value)}`,
+        problem: { kind: "path-invalid", option: AUTHORISE_OPTIONS.file, given: given.value },
       });
 };
 
@@ -132,9 +99,7 @@ const answersOf = (request: Reading): Read<OwnedName> => {
   }
   const owned = ownedNameOf({ text: given.value });
   return owned === "not-an-owned-name"
-    ? invalid({
-        detail: `takes a symptom or check address for ${AUTHORISE_OPTIONS.answers}, after its rule set and a slash when a team's rule set holds it, not ${JSON.stringify(given.value)}`,
-      })
+    ? invalid({ problem: { kind: "answers-unowned", given: given.value } })
     : { outcome: "ok", value: owned };
 };
 
