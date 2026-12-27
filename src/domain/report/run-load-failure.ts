@@ -2,6 +2,7 @@ import type { SymptomUnheld } from "../language-layer/rule-content.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
@@ -19,12 +20,7 @@ type KeptKind =
   | "unsupported-version"
   | "reserved-rule-set-name"
   | "rule-set-name-collision"
-  | "rule-sets-share-a-check"
-  | "unknown-rule-set"
-  | "rule-set-invalid"
-  | "rule-set-not-upgraded"
   | "item-facts-in-page"
-  | "rule-set-half-upgraded"
   | "mechanism-not-allowed"
   | "piece-missing"
   | "git-failed"
@@ -89,15 +85,15 @@ export type RunLoadFailure =
   | { readonly context: "settings"; readonly failure: SettingsRefusal }
   | { readonly context: "engines"; readonly failure: EngineFailure }
   | { readonly context: "change"; readonly failure: BaseRefusal }
+  | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };
 
 export const createRunLoadFailure = (request: {
   readonly source: RunLoadFailureSource;
 }): RunLoadFailure => {
-  const { source } = request;
-  switch (source.kind) {
+  switch (request.source.kind) {
     case "revision-without-merge-base":
-      return { context: "change", failure: source };
+      return { context: "change", failure: request.source };
     case "selection-absent":
     case "unknown-discipline":
     case "unknown-clause":
@@ -107,7 +103,7 @@ export const createRunLoadFailure = (request: {
     case "runner-missing":
     case "runner-invalid":
     case "runner-failed":
-      return mapVersionOneSourceToFailure({ source });
+      return mapVersionOneSourceToFailure({ source: request.source });
     case "unknown-check":
     case "review-only-listed":
     case "engine-not-allowed":
@@ -117,10 +113,16 @@ export const createRunLoadFailure = (request: {
     case "forfeiture-override-refused":
     case "check-settings-differ":
     case "convention-undeclared":
-      return { context: "settings", failure: source };
+      return { context: "settings", failure: request.source };
     case "records-folder":
     case "records-documents":
-      return { context: "records", failure: source };
+      return { context: "records", failure: request.source };
+    case "rule-sets-share-a-check":
+    case "unknown-rule-set":
+    case "rule-set-invalid":
+    case "rule-set-not-upgraded":
+    case "rule-set-half-upgraded":
+      return { context: "rule-sets", failure: request.source };
     case "arguments-invalid":
     case "install-root-unresolvable":
     case "file-unreadable":
@@ -129,12 +131,7 @@ export const createRunLoadFailure = (request: {
     case "unsupported-version":
     case "reserved-rule-set-name":
     case "rule-set-name-collision":
-    case "rule-sets-share-a-check":
-    case "unknown-rule-set":
-    case "rule-set-invalid":
-    case "rule-set-not-upgraded":
     case "item-facts-in-page":
-    case "rule-set-half-upgraded":
     case "mechanism-not-allowed":
     case "piece-missing":
     case "git-failed":
@@ -143,6 +140,6 @@ export const createRunLoadFailure = (request: {
     case "catalogue-not-read":
     case "upgrade-needed":
     case "symptom-unheld":
-      return { context: "shared", failure: source };
+      return { context: "shared", failure: request.source };
   }
 };

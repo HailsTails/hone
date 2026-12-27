@@ -35,7 +35,7 @@ import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { pieceDeclarationFaultSchema } from "./piece-declaration-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
-import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
+import { ruleSetLayoutFailureSchema, ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
 import { layersFaultSchema } from "./source-case-fault-schema.ts";
 import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
 
@@ -324,7 +324,7 @@ const gitFailedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("tracked-name-unheld"), name: z.string() }),
 ]);
 
-const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
+const catalogueFileFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("file-unreadable"), path: z.string(), detail: z.string() }),
   z.strictObject({
     kind: z.literal("file-malformed"),
@@ -332,17 +332,16 @@ const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
     detail: malformedDetailSchema,
   }),
   z.strictObject({ kind: z.literal("unsupported-version"), path: z.string(), found: z.unknown() }),
-  z.strictObject({
-    kind: z.literal("rule-set-invalid"),
-    path: z.string(),
-    fault: ruleSetFaultSchema,
-  }),
-  z.strictObject({ kind: z.literal("rule-set-not-upgraded"), path: z.string() }),
   z.strictObject({ kind: z.literal("item-facts-in-page"), path: z.string() }),
 ]);
 
+const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
+  ...catalogueFileFailureSchema.options,
+  ...ruleSetLayoutFailureSchema.options,
+]);
+
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
-  ...catalogueReadFailureSchema.options,
+  ...catalogueFileFailureSchema.options,
   ...measurementFaultSchema.options,
   z.strictObject({ kind: z.literal("arguments-invalid"), problem: argumentProblemSchema }),
   z.strictObject({
@@ -357,17 +356,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     kind: z.literal("rule-set-name-collision"),
     name: z.string(),
     other: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("rule-sets-share-a-check"),
-    check: z.string(),
-    ruleSets: z.tuple([z.string(), z.string()]).readonly(),
-  }),
-  z.strictObject({ kind: z.literal("unknown-rule-set"), name: z.string() }),
-  z.strictObject({
-    kind: z.literal("rule-set-half-upgraded"),
-    path: z.string(),
-    files: z.array(z.string()).readonly(),
   }),
   z.strictObject({
     kind: z.literal("mechanism-not-allowed"),
@@ -422,6 +410,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("settings"), failure: settingsRefusalSchema }),
   z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
   z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
+  z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
 ]);
 

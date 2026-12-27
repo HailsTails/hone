@@ -1,3 +1,4 @@
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type {
   CatalogueNotRead,
   OutdatedForm,
@@ -17,9 +18,8 @@ import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
-import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
-
-type UpgradeWording = { readonly upgradeCommand: string | undefined };
+import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
+import { mapUpgradeWordingToCommand, type UpgradeWording } from "./upgrade-wording.ts";
 
 const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
@@ -40,22 +40,35 @@ const mapCatalogueNotReadToFields = (
       return [
         failure.kind,
         failure.path,
-        ...mapSharedLoadFailureToFields({ ...request, failure: failure.reason.failure }),
+        ...mapCatalogueReadFailureToFields({ ...request, failure: failure.reason.failure }),
       ];
   }
 };
 
-const upgradeCommandText = (request: UpgradeWording): string =>
-  request.upgradeCommand ?? "hone upgrade";
+const mapCatalogueReadFailureToFields = (
+  request: UpgradeWording & { readonly failure: CatalogueReadFailure },
+): readonly string[] => {
+  const { failure, upgradeCommand } = request;
+  switch (failure.kind) {
+    case "rule-set-invalid":
+    case "rule-set-not-upgraded":
+      return mapRuleSetsFailureToFields({ failure, upgradeCommand });
+    case "file-unreadable":
+    case "file-malformed":
+    case "unsupported-version":
+    case "item-facts-in-page":
+      return mapSharedLoadFailureToFields({ failure, upgradeCommand });
+  }
+};
 
 const mapOutdatedFormToText = (
   request: UpgradeWording & { readonly outdated: OutdatedForm },
 ): string => {
   switch (request.outdated) {
     case "version-one-file":
-      return `this is a version 1 file; run ${upgradeCommandText(request)}, which rewrites every version 1 file for this version, and commit what it writes`;
+      return `this is a version 1 file; run ${mapUpgradeWordingToCommand(request)}, which rewrites every version 1 file for this version, and commit what it writes`;
     case "layers-object-form":
-      return `layers is in its earlier form, an object of three folder lists; run ${upgradeCommandText(request)}, which rewrites it as an ordered list of named layers, and commit what it writes`;
+      return `layers is in its earlier form, an object of three folder lists; run ${mapUpgradeWordingToCommand(request)}, which rewrites it as an ordered list of named layers, and commit what it writes`;
   }
 };
 
@@ -88,11 +101,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     mapMalformedDetailToText(failure),
   ],
   "file-unwritable": mapPathAndDetailToFields,
-  "rule-set-invalid": ({ failure }) => [
-    failure.kind,
-    failure.path,
-    ...mapFailureToFields({ table: RULE_SET_FAULT_FIELDS, wording: { failure: failure.fault } }),
-  ],
   "file-unremovable": ({ failure }) => [
     failure.kind,
     failure.file,
@@ -105,13 +113,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     String(JSON.stringify(failure.found)),
   ],
   "reserved-rule-set-name": mapNameToFields,
-  "unknown-rule-set": mapNameToFields,
   "rule-set-name-collision": ({ failure }) => [failure.kind, failure.name, failure.other],
-  "rule-sets-share-a-check": ({ failure }) => [
-    failure.kind,
-    `${failure.check}:`,
-    `rule sets ${failure.ruleSets.join(" and ")} both hold this check, so its findings and records would be credited to the wrong one; rename the check in one of them`,
-  ],
   "mechanism-not-allowed": ({ failure }) => [
     ENGINE_NOT_ALLOWED,
     failure.address,
@@ -150,21 +152,10 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     `${request.failure.path}:`,
     mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
   ],
-  "rule-set-not-upgraded": (request) => [
-    request.failure.kind,
-    `${request.failure.path}:`,
-    `this rule set is in the version 1 layout; run ${upgradeCommandText(request)}, which rewrites it for this version, and commit what it writes`,
-  ],
   "item-facts-in-page": (request) => [
     request.failure.kind,
     `${request.failure.path}:`,
-    `this item holds its facts in a fenced json block, the layout before 3.0; run ${upgradeCommandText(request)}, which moves them into a .json file beside the page, and commit what it writes`,
-  ],
-  "rule-set-half-upgraded": ({ failure }) => [
-    failure.kind,
-    `${failure.path}:`,
-    "this rule set holds both version 1 discipline files and items of this version, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
-    ...failure.files,
+    `this item holds its facts in a fenced json block, the layout before 3.0; run ${mapUpgradeWordingToCommand(request)}, which moves them into a .json file beside the page, and commit what it writes`,
   ],
   "symptom-unheld": ({ failure }) => [failure.kind, mapSymptomUnheldToText({ failure })],
 };
