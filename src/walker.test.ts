@@ -1,6 +1,18 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "./domain/repository/changed-files.ts";
+import { FIRST_EDITION } from "./infrastructure/content-files/edition.ts";
+import { observeWalkerFile } from "./infrastructure/engines/walker/runner/observe-walker-file.ts";
+import { textsDisk } from "./infrastructure/engines/walker/runner/pieces/walker-disk.ts";
 import {
+  defaultTypeScriptPeers,
+  loadParsePort,
+} from "./infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
+import { repoPathSchema } from "./infrastructure/hone-records-folder/repo-path.ts";
+import {
+  type CheckBinding,
+  type WalkerRepository,
+  createConfinedGlobalCallCheck,
   DEFAULT_TEST_FILES,
   isEdition,
   isRuleSetName,
@@ -92,4 +104,57 @@ describe("the walker entry's readCheckSetting", () => {
 
     expect(read).toEqual({ outcome: "ok", value: [/^\(OPS-\d+\)$/u] });
   });
+});
+
+it("keeps a team's fixed call and applies extra names only to their binding", async () => {
+  const name = "acme";
+  assert(isRuleSetName(name));
+  const file = repoPathSchema.parse("src/pay.ts");
+  const first: CheckBinding = {
+    address: "payment-outside-adapter#direct-call",
+    ruleSet: { name },
+    engine: "walker",
+    anchor: { kind: "file" },
+    pieceRoot: "/team/engines/walker/payment-outside-adapter/direct-call",
+    settings: { module: "calls.ts" },
+    edition: FIRST_EDITION,
+    settingValues: { extraCalls: { kind: "text-list", value: [] } },
+  };
+  const second: CheckBinding = {
+    ...first,
+    address: "billing-outside-adapter#direct-call",
+    settingValues: { extraCalls: { kind: "text-list", value: ["charge", "refund", "refund"] } },
+  };
+  const bindings = [first, second];
+  const installRoot = `${import.meta.dirname}/..`;
+  const peers = defaultTypeScriptPeers({ installRoot, installForm: "source" });
+  const parsed = await loadParsePort({ peers });
+  assert(parsed.outcome === "ok");
+  const check = createConfinedGlobalCallCheck({ name: "charge", setting: "extraCalls" });
+  const repository = {
+    files: [file],
+    readPresence: () => "present",
+    disk: textsDisk({ root: "/repo", texts: {} }),
+    testFiles: DEFAULT_TEST_FILES,
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+  } satisfies WalkerRepository;
+  const source = "charge();\nrefund();\nfunction local(charge, refund) { charge(); refund(); }";
+  const { syntaxApi } = parsed.value;
+
+  const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
+  assert(prepared.outcome === "ok");
+  const modulePath = `${first.pieceRoot}/calls.ts`;
+  const observed = observeWalkerFile({
+    file: { file, readText: () => ({ outcome: "ok", value: source }) },
+    pieces: [{ modulePath, bindings, check: prepared.value }],
+    parse: parsed.value,
+    escapes: [],
+  });
+
+  assert(observed.outcome === "ok");
+  expect(observed.value.hits).toEqual([
+    { file, check: first.address, anchor: { line: 1, column: 0 }, snippet: "charge" },
+    { file, check: second.address, anchor: { line: 1, column: 0 }, snippet: "charge" },
+    { file, check: second.address, anchor: { line: 2, column: 0 }, snippet: "refund" },
+  ]);
 });
