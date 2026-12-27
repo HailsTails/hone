@@ -3,9 +3,9 @@ import { z } from "zod";
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
-import { EXCEPTION_KINDS } from "../../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { MalformedDetail } from "../../../../domain/report/malformed-detail.ts";
-import { clauseAddressObjectSchema } from "../../../upgrade/discipline-exceptions-folder/clause-address.ts";
+import { clauseCatalogueFaultSchema } from "../../../upgrade/child-measurement/clause-catalogue-fault-schema.ts";
+import { versionOneMalformedDetailSchema } from "../../../upgrade/child-measurement/version-one-malformed-detail-schema.ts";
 import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { checkExamplesFaultSchema } from "./check-examples-fault-schema.ts";
@@ -17,7 +17,6 @@ import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { pieceDeclarationFaultSchema } from "./piece-declaration-fault-schema.ts";
 import { layersFaultSchema } from "./source-case-fault-schema.ts";
-import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
 
 const itemFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("title-missing") }),
@@ -51,41 +50,6 @@ const itemFaultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
-  fieldRefusedSchema,
-  z.strictObject({ kind: z.literal("clause-address-malformed"), clause: z.string() }),
-  z.strictObject({
-    kind: z.literal("check-address-malformed"),
-    clause: clauseAddressObjectSchema,
-    check: z.string(),
-  }),
-  z.strictObject({ kind: z.literal("check-named-twice"), check: z.string() }),
-  z.strictObject({ kind: z.literal("clause-listed-twice"), clause: clauseAddressObjectSchema }),
-  z.strictObject({ kind: z.literal("check-without-anchor"), clause: clauseAddressObjectSchema }),
-  z.strictObject({ kind: z.literal("anchor-without-check"), clause: clauseAddressObjectSchema }),
-  z.strictObject({
-    kind: z.literal("clause-of-another-rule-set"),
-    clause: clauseAddressObjectSchema,
-  }),
-]);
-
-const exceptionsFileFaultSchema = z.discriminatedUnion("kind", [
-  fieldRefusedSchema,
-  z.strictObject({
-    kind: z.literal("record-misplaced"),
-    index: z.number(),
-    record: z.enum(EXCEPTION_KINDS),
-    clause: z.string(),
-    belongsIn: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("outside-record-folders"),
-    exceptionsFolder: z.string(),
-    recordFolders: z.array(z.string()).readonly(),
-    extension: z.string(),
-  }),
-]);
-
 const caseMisnamedSchema = z.strictObject({
   kind: z.literal("case-misnamed"),
   name: z.string(),
@@ -101,6 +65,7 @@ const pointUnowedSchema = z.strictObject({
 });
 
 const catalogueFaultSchema = z.discriminatedUnion("kind", [
+  ...clauseCatalogueFaultSchema.options,
   caseMisnamedSchema,
   pointUnowedSchema,
   z.strictObject({
@@ -108,19 +73,8 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
     listing: z.enum(CATALOGUE_LISTINGS),
     name: z.string(),
   }),
-  z.strictObject({ kind: z.literal("clause-listed-twice"), clause: clauseAddressObjectSchema }),
-  z.strictObject({
-    kind: z.literal("clause-checked-twice"),
-    symptom: z.string(),
-    clause: clauseAddressObjectSchema,
-  }),
   z.strictObject({ kind: z.literal("form-declared-twice"), form: z.string() }),
   z.strictObject({ kind: z.literal("fix-declared-twice"), fix: z.string() }),
-  z.strictObject({
-    kind: z.literal("form-listed-twice"),
-    clause: clauseAddressObjectSchema,
-    form: z.string(),
-  }),
   z.strictObject({
     kind: z.literal("example-listed-twice"),
     recipe: z.string(),
@@ -168,16 +122,9 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
     listing: z.enum(CATALOGUE_LISTINGS),
     name: z.string(),
   }),
-  z.strictObject({ kind: z.literal("clause-unheld"), clause: clauseAddressObjectSchema }),
   z.strictObject({
     kind: z.literal("record-kind-missing"),
     recordKind: z.enum(RECORD_KIND_NAMES),
-  }),
-  z.strictObject({
-    kind: z.literal("check-out-of-sight"),
-    check: checkAddressSchema,
-    clause: clauseAddressObjectSchema,
-    symptom: z.string(),
   }),
   z.strictObject({
     kind: z.literal("form-without-a-fix"),
@@ -188,11 +135,6 @@ const catalogueFaultSchema = z.discriminatedUnion("kind", [
     kind: z.literal("fix-for-an-undeclared-form"),
     check: checkAddressSchema,
     form: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("sighting-unchecked"),
-    clause: clauseAddressObjectSchema,
-    symptom: z.string(),
   }),
 ]);
 
@@ -216,6 +158,7 @@ const settingsFaultSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const malformedDetailSchema = z.discriminatedUnion("kind", [
+  ...versionOneMalformedDetailSchema.options,
   ...pieceDeclarationFaultSchema.options,
   jsonTextSchema,
   unconvertedTextSchema,
@@ -251,18 +194,6 @@ export const malformedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("settings-file"),
     faults: z.array(settingsFaultSchema).readonly(),
-  }),
-  z.strictObject({
-    kind: z.literal("version-one-settings"),
-    faults: z.array(versionOneSettingsFaultSchema).readonly(),
-  }),
-  z.strictObject({
-    kind: z.literal("exceptions-file"),
-    faults: z.array(exceptionsFileFaultSchema).readonly(),
-  }),
-  z.strictObject({
-    kind: z.literal("version-one-names"),
-    faults: z.array(versionOneNamesFaultSchema).readonly(),
   }),
   z.strictObject({
     kind: z.literal("fields-refused"),

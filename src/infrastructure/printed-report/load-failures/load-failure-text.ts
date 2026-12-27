@@ -6,6 +6,7 @@ import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { onOneLine } from "../printed-text.ts";
+import { RECORDS_SPLIT_FAULT_FIELDS } from "../upgrade/records-split-fault-fields.ts";
 import {
   type EachEngineFailure,
   mapEngineFailureToEachFailure,
@@ -13,7 +14,6 @@ import {
 } from "./engine-failure-fields.ts";
 import { mapFailureToFields } from "./failure-fields-table.ts";
 import { mapDetailToLoadFailureLine, mapRunLoadFailureToDetails } from "./load-failure-lines.ts";
-import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
 type RunnerFailedLoad = Extract<VersionOneLoadFailure, { readonly kind: "runner-failed" }>;

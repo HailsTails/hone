@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHECK_SETTINGS_LISTINGS } from "../../../../domain/settings/check-choices.ts";
+import { CHECK_SETTINGS_LISTINGS } from "../../../domain/settings/check-choices.ts";
 import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
 
 describe("versionOneSettingsFaultSchema", () => {

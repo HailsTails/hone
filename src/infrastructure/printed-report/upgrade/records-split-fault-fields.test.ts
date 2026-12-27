@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapFailureToText } from "./failure-fields-table.ts";
+import { mapFailureToText } from "../load-failures/failure-fields-table.ts";
 import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
 
 describe("RECORDS_SPLIT_FAULT_FIELDS", () => {

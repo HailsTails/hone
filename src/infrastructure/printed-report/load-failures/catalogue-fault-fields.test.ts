@@ -1,7 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { CatalogueFault } from "../../../domain/language-layer/catalogue-fault.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
@@ -111,69 +109,15 @@ describe("CATALOGUE_FAULT_FIELDS", () => {
     expect(text).toMatch(carried);
   });
 
-  it.each([
-    {
-      kind: "clause-listed-twice",
-      createFault: (clause: ClauseAddress): CatalogueFault => ({
-        kind: "clause-listed-twice",
-        clause,
-      }),
-      carried: / CD-1#first\b/u,
-    },
-    {
-      kind: "clause-checked-twice",
-      createFault: (clause: ClauseAddress): CatalogueFault => ({
-        kind: "clause-checked-twice",
-        clause,
-        symptom: "rebinding",
-      }),
-      carried: /\brebinding\b.* CD-1#first\b/u,
-    },
-    {
-      kind: "form-listed-twice",
-      createFault: (clause: ClauseAddress): CatalogueFault => ({
-        kind: "form-listed-twice",
-        clause,
-        form: "a-let",
-      }),
-      carried: / CD-1#first\b.*\ba-let\b/u,
-    },
-    {
-      kind: "clause-unheld",
-      createFault: (clause: ClauseAddress): CatalogueFault => ({ kind: "clause-unheld", clause }),
-      carried: / CD-1#first\b/u,
-    },
-    {
-      kind: "check-out-of-sight",
-      createFault: (clause: ClauseAddress): CatalogueFault => ({
-        kind: "check-out-of-sight",
-        clause,
-        check: "loop-keyword#loops",
-        symptom: "rebinding",
-      }),
-      carried: /\bloop-keyword#loops\b.* CD-1#first\b.*\brebinding\b/u,
-    },
-    {
-      kind: "sighting-unchecked",
-      createFault: (clause: ClauseAddress): CatalogueFault => ({
-        kind: "sighting-unchecked",
-        clause,
-        symptom: "rebinding",
-      }),
-      carried: /^CD-1#first\b.*\brebinding\b/u,
-    },
-  ] as const)(
-    "gives the fault $kind with its clause and the data beside it",
-    ({ createFault, carried }) => {
-      const clause = createClauseAddress("CD-1#first");
-      assert(clause.outcome === "ok");
+  it("gives a fault that names a clause of version 1 with its clause", () => {
+    const clause = createClauseAddress("CD-1#first");
+    assert(clause.outcome === "ok");
 
-      const text = mapFailureToText({
-        table: CATALOGUE_FAULT_FIELDS,
-        wording: { failure: createFault(clause.value) },
-      });
+    const text = mapFailureToText({
+      table: CATALOGUE_FAULT_FIELDS,
+      wording: { failure: { kind: "clause-unheld", clause: clause.value } },
+    });
 
-      expect(text).toMatch(carried);
-    },
-  );
+    expect(text).toMatch(/ CD-1#first\b/u);
+  });
 });
