@@ -51,7 +51,7 @@ describe("installedVersionOf", () => {
     });
   });
 
-  it("is file-malformed when the install's package.json is not JSON", () => {
+  it("is file-malformed in the parser's words when the install's package.json is not JSON", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" });
 
     const version = installedVersionOf({
@@ -65,7 +65,7 @@ describe("installedVersionOf", () => {
       error: {
         kind: "file-malformed",
         path: PACKAGE_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });
@@ -86,7 +86,42 @@ describe("installedVersionOf", () => {
       error: {
         kind: "file-malformed",
         path: PACKAGE_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: {
+          kind: "fields-refused",
+          fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+        },
+      },
+    });
+  });
+});
+
+describe("installedVersionOf with a version of the wrong type", () => {
+  it("is file-malformed naming the version as a field that must be text", () => {
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: '{"name":"@hailstails/hone","version":3}' });
+
+    const version = installedVersionOf({
+      fileText: createFileText({ read }),
+      path: PATH,
+      moduleUrl: MODULE_URL,
+    });
+
+    expect(version).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PACKAGE_PATH,
+        detail: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["version"],
+              refusal: { kind: "wrong-type", type: "string" },
+            },
+          ],
+        },
       },
     });
   });

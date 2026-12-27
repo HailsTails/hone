@@ -952,7 +952,13 @@ describe("createWalkerRunner run", () => {
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: refused.error }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
     expect(modules.load).not.toHaveBeenCalled();
   });
@@ -1050,7 +1056,13 @@ describe("createWalkerRunner run", () => {
 
     expect(runOutcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "readHits broke" }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: "readHits broke" },
+        },
+      ],
     });
   });
   it("names every piece on version 2 names across files in one failure, each piece once", async () => {
@@ -1395,7 +1407,13 @@ describe("createWalkerRunner run, type directives several bindings or conform me
 
     expect(directiveOutcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 });

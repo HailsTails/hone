@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Result } from "../../../../../domain/result.ts";
+import type { EslintMajorUnsupported } from "../../../../../domain/runner/tool-fault.ts";
 import type { DeepReadonly, Equal } from "../../../protocol/runner-module/type-equality.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
@@ -22,23 +23,21 @@ export const isBoundaryModuleSchemaEqual: Equal<
 
 const SUPPORTED_MAJORS: ReadonlySet<number> = new Set([9, 10]);
 
-export const eslintBoundaryFor = async (request: {
+export const loadEslintBoundary = async (request: {
   readonly version: string;
-}): Promise<Result<EslintMajorBoundary, string>> => {
+}): Promise<Result<EslintMajorBoundary, EslintMajorUnsupported>> => {
   const major = Number.parseInt(request.version, 10);
   if (!SUPPORTED_MAJORS.has(major)) {
-    return { outcome: "failed", error: `no ESLint boundary exists for ESLint ${request.version}` };
+    return {
+      outcome: "failed",
+      error: { kind: "eslint-major-unsupported", version: request.version },
+    };
   }
   const folder = `eslint-${major}`;
   const loaded: unknown = await import(`./${folder}/eslint-${major}-boundary.ts`);
-  const boundary = boundaryModuleSchema.safeParse(loaded);
-  return boundary.success
-    ? { outcome: "ok", value: boundary.data.eslintBoundary }
-    : {
-        outcome: "failed",
-        error: `the ESLint ${major} boundary is malformed: ${z.prettifyError(boundary.error)}`,
-      };
+  return { outcome: "ok", value: boundaryModuleSchema.parse(loaded).eslintBoundary };
 };
 
-export const loadInstalledEslintBoundary = (): Promise<Result<EslintMajorBoundary, string>> =>
-  eslintBoundaryFor({ version: installedEslint.ESLint.version });
+export const loadInstalledEslintBoundary = (): Promise<
+  Result<EslintMajorBoundary, EslintMajorUnsupported>
+> => loadEslintBoundary({ version: installedEslint.ESLint.version });

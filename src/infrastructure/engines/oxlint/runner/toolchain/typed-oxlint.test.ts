@@ -38,7 +38,7 @@ describe("createRunTypedOxlint", () => {
     const folder = absolutePathSchema.parse(`${REPO_ROOT}/web`);
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    const run = vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    const run = vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":1,"line":2,"length":7}}]}],"number_of_files":1,"number_of_rules":1}',
@@ -80,7 +80,7 @@ describe("createRunTypedOxlint", () => {
   it("places a finding in a file with a byte order mark, which the type checker doesn't count", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"web/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":7}}]}],"number_of_files":1,"number_of_rules":1}',
@@ -119,7 +119,7 @@ describe("createRunTypedOxlint", () => {
       limit: 1,
       measureOperand: () => 1,
     });
-    vi.spyOn(command, "runTypedOxlintCommand")
+    vi.spyOn(command, "runTypedOxlintProcess")
       .mockReturnValueOnce({
         outcome: "ok",
         value:
@@ -159,14 +159,39 @@ describe("createRunTypedOxlint", () => {
   });
 
   it.each([
-    { name: "the temporary folder can't be made", kind: "temporary-directory-failed" },
-    { name: "its configuration can't be written there", kind: "tool-failed" },
-  ] as const)("fails as the tool when $name", ({ kind }) => {
+    {
+      name: "the temporary folder can't be made",
+      error: {
+        kind: "temporary-directory-failed",
+        failure: { kind: "parser-text", parser: "node", text: "no space left on device" },
+      },
+      detail: {
+        kind: "temporary-directory-failed",
+        failure: { kind: "parser-text", parser: "node", text: "no space left on device" },
+      },
+    },
+    {
+      name: "its configuration can't be written there",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "oxlint-workspace-file-unwritten",
+          path: "/tmp/hone-1/.oxlintrc.json",
+          detail: "no space left on device",
+        },
+      },
+      detail: {
+        kind: "oxlint-workspace-file-unwritten",
+        path: "/tmp/hone-1/.oxlintrc.json",
+        detail: "no space left on device",
+      },
+    },
+  ] as const)("fails as the tool when $name", ({ error, detail }) => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(temporaryDirectory, "withTemporaryDirectory").mockReturnValue({
+    vi.spyOn(temporaryDirectory, "runInTemporaryDirectory").mockReturnValue({
       outcome: "failed",
-      error: { kind, detail: "no space left on device" },
+      error,
     });
     const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
 
@@ -180,14 +205,14 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "no space left on device" },
+      error: { kind: "tool-failed", detail },
     });
   });
 
   it("leaves a file no tsconfig covers unread, and starts no Oxlint for it", () => {
     const file = createRepoPath("tools/build.ts");
     assert(file.outcome === "ok");
-    const run = vi.spyOn(command, "runTypedOxlintCommand");
+    const run = vi.spyOn(command, "runTypedOxlintProcess");
     const runTyped = createRunTypedOxlint({ readTsconfig: () => undefined });
 
     const observed = runTyped({
@@ -217,7 +242,7 @@ describe("createRunTypedOxlint", () => {
     });
     assert(paths.outcome === "ok");
     const [api, web, secondWeb] = paths.value;
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"web/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","help":"Option baseUrl is removed","labels":[]},{"filename":"api/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":3}}]}],"number_of_files":3,"number_of_rules":1}',
@@ -245,7 +270,7 @@ describe("createRunTypedOxlint", () => {
           {
             reason: "tsconfig-invalid",
             tsconfig: "web/tsconfig.json",
-            detail: "Option baseUrl is removed",
+            refusal: { kind: "parser-text", parser: "oxlint", text: "Option baseUrl is removed" },
             files: 2,
           },
         ],
@@ -258,7 +283,7 @@ describe("createRunTypedOxlint", () => {
     const paths = everyOk({ entries: ["web/a.ts", "api/a.ts"] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [loose, strict] = paths.value;
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"web/a.ts","code":"typescript(no-unnecessary-condition)","message":"Always true","labels":[{"span":{"offset":0,"line":1,"length":3}}]},{"filename":"web/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":3}}]},{"filename":"api/a.ts","code":"typescript(no-unnecessary-condition)","message":"Always true","labels":[{"span":{"offset":0,"line":1,"length":3}}]}],"number_of_files":2,"number_of_rules":2}',
@@ -320,7 +345,7 @@ describe("createRunTypedOxlint", () => {
   it("names a loose tsconfig once for two checks that share a rule", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value: '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}',
     });
@@ -366,7 +391,7 @@ describe("createRunTypedOxlint", () => {
   it("names a file the type checker didn't read once, not also for the options its tsconfig leaves off", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"web/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","help":"Option baseUrl is removed","labels":[]}],"number_of_files":1,"number_of_rules":1}',
@@ -396,7 +421,7 @@ describe("createRunTypedOxlint", () => {
           {
             reason: "tsconfig-invalid",
             tsconfig: "web/tsconfig.json",
-            detail: "Option baseUrl is removed",
+            refusal: { kind: "parser-text", parser: "oxlint", text: "Option baseUrl is removed" },
             files: 1,
           },
         ],
@@ -408,7 +433,7 @@ describe("createRunTypedOxlint", () => {
   it("leaves every file unread when the type checker refused a config that covers none of them", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"/elsewhere/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","labels":[]}],"number_of_files":1,"number_of_rules":1}',
@@ -431,7 +456,11 @@ describe("createRunTypedOxlint", () => {
         withoutTypes: [
           {
             reason: "program-failed",
-            detail: "/elsewhere/tsconfig.json: Invalid tsconfig",
+            stop: {
+              kind: "refused-elsewhere",
+              file: "/elsewhere/tsconfig.json",
+              refusal: { kind: "parser-text", parser: "oxlint", text: "Invalid tsconfig" },
+            },
             files: 1,
           },
         ],
@@ -443,9 +472,12 @@ describe("createRunTypedOxlint", () => {
   it("leaves every file unread when the type checker stopped", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "failed",
-      error: { kind: "stopped", detail: "out of memory" },
+      error: {
+        kind: "oxlint-said",
+        said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+      },
     });
     const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
 
@@ -462,7 +494,16 @@ describe("createRunTypedOxlint", () => {
       value: {
         sites: [],
         unread: [file.value],
-        withoutTypes: [{ reason: "program-failed", detail: "out of memory", files: 1 }],
+        withoutTypes: [
+          {
+            reason: "program-failed",
+            stop: {
+              kind: "oxlint-said",
+              said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+            },
+            files: 1,
+          },
+        ],
         looselyTyped: [],
       },
     });
@@ -474,7 +515,7 @@ describe("createRunTypedOxlint", () => {
   ])("fails as the tool when Oxlint measured fewer $name than asked", ({ output }) => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({ outcome: "ok", value: output });
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({ outcome: "ok", value: output });
     const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
 
     const observed = runTyped({
@@ -487,7 +528,7 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.stringMatching(/^Oxlint\b/u) },
+      error: { kind: "tool-failed", detail: { kind: "oxlint-typed-rules-unmeasured" } },
     });
   });
 
@@ -507,7 +548,10 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "unreadable config" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "oxlint-tsconfigs-unread", detail: "unreadable config" },
+      },
     });
   });
 
@@ -515,7 +559,7 @@ describe("createRunTypedOxlint", () => {
     const paths = everyOk({ entries: ["web/a.ts", "web/b.ts"] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [first, second] = paths.value;
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value:
         '{"diagnostics":[{"filename":"web/b.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":7}}]}],"number_of_files":2,"number_of_rules":1}',
@@ -543,7 +587,7 @@ describe("createRunTypedOxlint", () => {
   it("fails as the tool when Oxlint's output cannot be read", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value: '{"diagnostics":[',
     });
@@ -559,14 +603,17 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: '{"diagnostics":[' },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "oxlint", text: '{"diagnostics":[' },
+      },
     });
   });
 
   it("names a refused tsconfig that the type checker names by its whole path", () => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value: `{"diagnostics":[{"filename":"${SLASHED_ROOT}/web/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","labels":[]}],"number_of_files":1,"number_of_rules":1}`,
     });
@@ -580,14 +627,14 @@ describe("createRunTypedOxlint", () => {
       sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
     });
 
-    const detail = "Invalid tsconfig";
+    const refusal = { kind: "parser-text", parser: "oxlint", text: "Invalid tsconfig" };
     const tsconfig = "web/tsconfig.json";
     expect(observed).toEqual({
       outcome: "ok",
       value: {
         sites: [],
         unread: [file.value],
-        withoutTypes: [{ reason: "tsconfig-invalid", tsconfig, detail, files: 1 }],
+        withoutTypes: [{ reason: "tsconfig-invalid", tsconfig, refusal, files: 1 }],
         looselyTyped: [],
       },
     });
@@ -600,7 +647,7 @@ describe("createRunTypedOxlint", () => {
     });
     assert(paths.outcome === "ok");
     const [web, api, secondWeb] = paths.value;
-    const run = vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+    const run = vi.spyOn(command, "runTypedOxlintProcess").mockReturnValue({
       outcome: "ok",
       value: '{"diagnostics":[],"number_of_files":3,"number_of_rules":1}',
     });

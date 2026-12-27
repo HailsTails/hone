@@ -157,6 +157,30 @@ describe("createSettledCheckSettings", () => {
     });
   });
 
+  it("keeps the default of a setting the file leaves out", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const editions = { declared: [first.value], default: first.value, latest: first.value };
+
+    const settled = createSettledCheckSettings({
+      given: givenOn({ mode: "loose" }),
+      declarations: { ...MODE, ...CONFINED },
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual({
+      outcome: "ok",
+      value: {
+        checkSettings: {
+          mode: { kind: "value", value: "loose" },
+          confinedOutsideDependencies: { kind: "text-list", value: [] },
+        },
+        edition: first.value,
+      },
+    });
+  });
+
   it("keeps a value setting given within its choices", () => {
     const first = createEdition("1");
     assert(first.outcome === "ok");
@@ -181,8 +205,9 @@ describe("createSettledCheckSettings", () => {
       createGiven: (): GivenCheckSettings["values"] => ({ edition: "3" }),
       declarations: {},
       refusal: {
-        kind: "unconverted",
-        text: `checkSettings for ${ADDRESS}: edition must be one of "1", "2"`,
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: { kind: "edition-undeclared", declared: ["1", "2"] },
       },
     },
     {
@@ -190,17 +215,23 @@ describe("createSettledCheckSettings", () => {
       createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: {},
       refusal: {
-        kind: "unconverted",
-        text: `checkSettings for ${ADDRESS}: its check takes no settings`,
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: { kind: "settings-not-taken" },
       },
     },
     {
-      name: "a setting the piece does not declare, naming those it takes in version 2's words",
+      name: "a setting the piece does not declare, naming those it takes",
       createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: CONFINED,
       refusal: {
-        kind: "unconverted",
-        text: `checkSettings for ${ADDRESS}: its check takes no mode; it takes confinedOutsideDependencies`,
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: {
+          kind: "setting-not-taken",
+          setting: "mode",
+          taken: ["confinedOutsideDependencies"],
+        },
       },
     },
     {
@@ -208,8 +239,9 @@ describe("createSettledCheckSettings", () => {
       createGiven: (): GivenCheckSettings["values"] => ({ mode: 3 }),
       declarations: MODE,
       refusal: {
-        kind: "unconverted",
-        text: `checkSettings for ${ADDRESS}: mode must be a string, as its default is`,
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: { kind: "setting-of-another-kind", setting: "mode", expected: "string" },
       },
     },
     {
@@ -252,8 +284,9 @@ describe("createSettledCheckSettings", () => {
       createGiven: (): GivenCheckSettings["values"] => ({ mode: "lax" }),
       declarations: MODE,
       refusal: {
-        kind: "unconverted",
-        text: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"`,
+        kind: "check-setting-refused",
+        check: ADDRESS,
+        refusal: { kind: "setting-not-a-choice", setting: "mode", choices: ["strict", "loose"] },
       },
     },
   ] as const)("refuses $name", ({ createGiven, declarations, refusal }) => {

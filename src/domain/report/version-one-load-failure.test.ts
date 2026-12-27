@@ -17,7 +17,7 @@ describe("mapVersionOneSourceToFailure, a failure the version 1 settings path na
     {
       name: "the absent settings file",
       source: { kind: "selection-absent", repo: "/work/shop" },
-      failure: { context: "shared", failure: { kind: "config-absent", repo: "/work/shop" } },
+      failure: { context: "settings", failure: { kind: "config-absent", repo: "/work/shop" } },
     },
     {
       name: "an unknown discipline",
@@ -68,26 +68,22 @@ describe("mapVersionOneSourceToFailure, a failure the version 1 settings path na
       failure: { context: "engines", failure: { kind: "engine-missing", engine: "walker" } },
     },
     {
-      name: "an invalid runner",
-      source: { kind: "runner-invalid", mechanism: "walker", detail: "no runner export" },
-      failure: {
-        context: "engines",
-        failure: { kind: "engine-invalid", engine: "walker", detail: "no runner export" },
-      },
-    },
-    {
       name: "a failed runner",
       source: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint exited 2" } },
+        ],
       },
       failure: {
         context: "engines",
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
+          failures: [
+            { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint exited 2" } },
+          ],
         },
       },
     },

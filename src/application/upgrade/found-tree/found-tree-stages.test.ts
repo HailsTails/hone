@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
@@ -74,7 +75,11 @@ describe("createFoundTreeStages", () => {
     });
   });
 
-  it("leaves the records at the base unmeasured, naming the found tree, when its entries cannot be read", () => {
+  it("leaves the records at the base unmeasured, with the failure whole, when its entries cannot be read", () => {
+    const unreadable: FoundTreeFailure = {
+      kind: "found-tree-records-unreadable",
+      failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+    };
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "ok", value: READING });
@@ -83,11 +88,7 @@ describe("createFoundTreeStages", () => {
         read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
         readAt: vi.fn<FoundTreeRecordsSource["readAt"]>().mockReturnValue({
           outcome: "failed",
-          error: {
-            kind: "git-failed",
-            command: "read the tree the upgrade found",
-            detail: "EACCES",
-          },
+          error: unreadable,
         }),
       }),
       recordsReader: { recordsReadingOf },
@@ -108,9 +109,8 @@ describe("createFoundTreeStages", () => {
             base: {
               measured: "no",
               base: {
-                state: "git-failed",
-                revision: "the tree the upgrade found",
-                gitMessage: "EACCES",
+                state: "found-tree-unreadable",
+                failure: unreadable,
               },
             },
           },

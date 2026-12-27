@@ -8,7 +8,7 @@ import {
 } from "../pieces/eslint-plugin-schema.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
-import { checksPluginOf, inSymptomWords, reportInSymptomWords } from "./checks-plugin.ts";
+import { createChecksPlugin, inSymptomWords, reportInSymptomWords } from "./checks-plugin.ts";
 
 const DECLARATION_TEXT =
   "declare const projection: readonly unknown[];\nexport default projection;\n";
@@ -72,12 +72,12 @@ const CD_40_SOURCE = {
   plugin: cd40Plugin,
 };
 
-const PLUGIN = checksPluginOf({
+const PLUGIN = createChecksPlugin({
   sources: [CD_2_SOURCE, CD_27_SOURCE, CD_40_SOURCE],
   boundary: SILENT_BOUNDARY,
 });
 
-describe("checksPluginOf", () => {
+describe("createChecksPlugin", () => {
   it("holds one rule for each check on ESLint, named <symptom>#<check>, and none for a check that runs elsewhere", () => {
     expect(PLUGIN).toEqual({
       outcome: "ok",
@@ -111,7 +111,7 @@ describe("checksPluginOf", () => {
   });
 
   it("fails naming the piece file and rule a piece's plugin module does not hold", () => {
-    const checksPlugin = checksPluginOf({
+    const checksPlugin = createChecksPlugin({
       sources: [{ ...CD_27_SOURCE, plugin: cd40Plugin }],
       boundary: SILENT_BOUNDARY,
     });
@@ -119,9 +119,9 @@ describe("checksPluginOf", () => {
     expect(checksPlugin).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-rule-missing",
+        kind: "piece-unbuilt",
         pieceFile: "/install/mechanisms/eslint/CD-27/piece.json",
-        rule: "skipped-tests",
+        fault: { kind: "piece-rule-missing", rule: "skipped-tests" },
       },
     });
   });

@@ -5,9 +5,14 @@ import type { ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts"
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
+import type { ConformanceSetupFailure } from "../../domain/runner/conformance-setup-failure-types.ts";
 import type { CheckConformanceFailure } from "../../domain/runner/conformance-types.ts";
 
 export type { CheckConformanceFailure } from "../../domain/runner/conformance-types.ts";
+export type {
+  ConformanceSetupFailure,
+  ConformanceSetupFailureKind,
+} from "../../domain/runner/conformance-setup-failure-types.ts";
 
 export type TeamRuleSetUnderTest = { readonly name: string; readonly root: string };
 
@@ -17,20 +22,6 @@ export type CheckRequest = {
   readonly ruleSet: RuleSetUnderTest;
   readonly check: CheckAddressText;
   readonly engine: EngineId;
-};
-
-export type ConformanceSetupFailureKind =
-  | "address-invalid"
-  | "check-missing"
-  | "file-invalid"
-  | "rule-set-invalid"
-  | "rule-set-unloadable"
-  | "runner-unloadable"
-  | "runner-refused";
-
-export type ConformanceSetupFailure = {
-  readonly kind: ConformanceSetupFailureKind;
-  readonly detail: string;
 };
 
 export type CaseUnderTest = {

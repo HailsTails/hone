@@ -25,7 +25,7 @@ describe("createChildEnginesStage", () => {
           status: 0,
           stderr: "",
           reply:
-            '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/repo"}}}',
+            '{"outcome":"not-loaded","failure":{"context":"settings","failure":{"kind":"config-absent","repo":"/repo"}}}',
         },
       }),
     };
@@ -47,7 +47,7 @@ describe("createChildEnginesStage", () => {
 
     expect(runs).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
     expect(execution.run).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
@@ -56,7 +56,7 @@ describe("createChildEnginesStage", () => {
     });
   });
 
-  it("fails as an unexpected error when the child does not finish", async () => {
+  it("fails with the child's own failure when it does not finish", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
@@ -65,11 +65,9 @@ describe("createChildEnginesStage", () => {
         outcome: "failed",
         error: {
           kind: "launch-failed",
-          detail: "spawn ENOENT",
+          parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
           stdout: "",
-          stderr: "",
-          code: "ENOENT",
-          signal: undefined,
+          stderr: "out of memory",
         },
       }),
     };
@@ -86,10 +84,15 @@ describe("createChildEnginesStage", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
-          kind: "unexpected-error",
-          detail: "the measurement process did not finish: spawn ENOENT",
+          kind: "measurement-unfinished",
+          failure: {
+            kind: "launch-failed",
+            parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
+            stdout: "",
+            stderr: "out of memory",
+          },
         },
       },
     });

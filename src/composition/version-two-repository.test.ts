@@ -71,7 +71,7 @@ describe("repoRootOf", () => {
 
     expect(root).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "--repo shop resolves to no absolute path" },
+      error: { kind: "arguments-invalid", problem: { kind: "repo-unresolvable", given: "shop" } },
     });
   });
 });
@@ -105,7 +105,7 @@ describe("createRepositoryLocated", () => {
       error: {
         kind: "install-root-unresolvable",
         url: "https://example.com/tool-command.js",
-        detail: expect.any(String),
+        cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
       },
     });
   });
@@ -218,7 +218,11 @@ describe("createRepositoryStages", () => {
     const [repoRoot, installRoot] = roots.value;
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+      error: {
+        kind: "git-failed",
+        command: "git rev-parse",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+      },
     });
     const built = createRepositoryStages({
       ports: {
@@ -243,7 +247,15 @@ describe("createRepositoryStages", () => {
         outcome: "ok",
         value: {
           measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+          base: {
+            state: "git-failed",
+            revision: "origin/main",
+            failure: {
+              kind: "git-failed",
+              command: "git rev-parse",
+              fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+            },
+          },
         },
       },
       readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],

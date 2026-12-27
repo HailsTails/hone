@@ -2,13 +2,13 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
-import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import {
   type TeamRuleSet,
   findUsedTeamRuleSets,
@@ -28,9 +28,9 @@ type Sources = {
 
 const readTeamUpgradeCatalogue = (
   request: Sources & { readonly ruleSet: TeamRuleSet },
-): Result<readonly UpgradeCatalogue[], LoadFailure> => {
+): Result<readonly UpgradeCatalogue[], UpgradeReadFailure> => {
   const ruleSet = { name: request.ruleSet.name };
-  const root = ruleSetRootOf({ ...request, ruleSet, ruleSets: [request.ruleSet] });
+  const root = mapRuleSetToRoot({ ...request, ruleSet, ruleSets: [request.ruleSet] });
   if (root.outcome === "failed") return root;
   const held = readBoundCatalogue({
     ...request,
@@ -48,9 +48,9 @@ const readTeamUpgradeCatalogue = (
   };
 };
 
-export const upgradeRuleSetCataloguesOf = (
+export const readUpgradeRuleSetCatalogues = (
   request: Sources,
-): Result<readonly UpgradeCatalogue[], LoadFailure> => {
+): Result<readonly UpgradeCatalogue[], UpgradeReadFailure> => {
   const read = everyOk({
     entries: findUsedTeamRuleSets(request.selection),
     resolve: (ruleSet) => readTeamUpgradeCatalogue({ ...request, ruleSet }),

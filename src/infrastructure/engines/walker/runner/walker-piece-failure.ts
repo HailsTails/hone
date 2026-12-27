@@ -1,3 +1,4 @@
+import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { mapMembersToRenamed, type WalkerContractMember } from "./walker-contract-renames.ts";
 
@@ -8,8 +9,17 @@ export const createPieceInvalidFailure = (request: {
   readonly detail: string;
 }): FailedPiece => ({
   outcome: "failed",
-  error: { kind: "piece-invalid", pieceRoot: request.pieceRoot, detail: request.detail },
+  error: {
+    kind: "piece-invalid",
+    pieceRoot: request.pieceRoot,
+    detail: { kind: "unconverted", text: request.detail },
+  },
 });
+
+export const mapPieceFailureToRunnerFailure = (failure: PieceFailure): RunnerFailure =>
+  failure.kind === "piece-invalid"
+    ? { ...failure, detail: { kind: "piece-text", text: failure.detail } }
+    : failure;
 
 export const createPiecesOnOldNamesFailure = (request: {
   readonly pieces: readonly PieceOnOldNames[];

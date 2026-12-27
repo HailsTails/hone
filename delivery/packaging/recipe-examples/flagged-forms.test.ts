@@ -96,7 +96,7 @@ describe("createFlaggedFormsPort", () => {
     const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
@@ -142,7 +142,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/recipe-example.test.ts"),
@@ -197,7 +197,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
@@ -217,7 +217,7 @@ describe("createFlaggedFormsPort", () => {
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
-  it("names each failure of the walker's run on its own line", async () => {
+  it("fails with every failure of the walker's run", async () => {
     const blockFile = createRepoPath("examples/block.test.ts");
     assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
@@ -225,8 +225,11 @@ describe("createFlaggedFormsPort", () => {
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
       error: [
-        { kind: "tool-failed", detail: "broken" },
-        { kind: "plugin-conflict", detail: "two plugins named acme" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } },
+        {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+        },
       ],
     });
     const path = {
@@ -247,7 +250,16 @@ describe("createFlaggedFormsPort", () => {
 
     expect(named).toEqual({
       outcome: "failed",
-      error: "the walker run failed: tool-failed\nthe walker run failed: plugin-conflict",
+      error: {
+        kind: "walker-run-failed",
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } },
+          {
+            kind: "plugin-conflict",
+            detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+          },
+        ],
+      },
     });
   });
 
@@ -267,7 +279,7 @@ describe("createFlaggedFormsPort", () => {
     const createRunner = vi.fn<CreateBlockRunner>().mockReturnValue({
       run: vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
         outcome: "failed",
-        error: [{ kind: "tool-failed", detail: "broken" }],
+        error: [{ kind: "tool-failed", detail: { kind: "check-rule-missing", ruleId: "broken" } }],
       }),
     });
 
@@ -312,7 +324,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: thirdEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "check-rule-missing", ruleId: "broken" } }],
     });
 
     await createFlaggedFormsPort({
@@ -418,7 +430,7 @@ describe("createConfigFlagsPort", () => {
     };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "check-rule-missing", ruleId: "broken" } }],
     });
 
     await createConfigFlagsPort({

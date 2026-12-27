@@ -276,7 +276,7 @@ describe("observeWalkerFile", () => {
     });
   });
 
-  it("preserves an explicit createFileCheck failure without reading or creating syntax observers", () => {
+  it("reports a file check's failure in its piece's words without reading or creating syntax observers", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -290,7 +290,11 @@ describe("observeWalkerFile", () => {
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       createFileCheck: vi.fn().mockReturnValue({
         outcome: "failed",
-        error: { kind: "team-config-unloadable", detail: "invalid piece configuration" },
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: FIRST_CLAUSE.pieceRoot,
+          detail: "the banned list is empty",
+        },
       }),
     });
     const second = preparedPiece({
@@ -311,7 +315,11 @@ describe("observeWalkerFile", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "team-config-unloadable", detail: "invalid piece configuration" },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: FIRST_CLAUSE.pieceRoot,
+        detail: { kind: "piece-text", text: "the banned list is empty" },
+      },
     });
     expect(readText).not.toHaveBeenCalled();
     expect(parse.parse).not.toHaveBeenCalled();
@@ -555,7 +563,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -591,10 +599,9 @@ describe("observeWalkerFile", () => {
         error: {
           kind: "piece-invalid",
           pieceRoot: FIRST_CLAUSE.pieceRoot,
-          detail: expect.stringContaining("Invalid input: expected function, received number"),
+          detail: { kind: "unconverted", text: expect.stringContaining(observer) },
         },
       });
-      expect(observed).toHaveProperty("error.detail", expect.stringContaining(observer));
     },
   );
 
@@ -666,7 +673,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: "observer failed",
+        detail: { kind: "unconverted", text: "observer failed" },
       },
     });
     expect(readHits).not.toHaveBeenCalled();
@@ -1134,7 +1141,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: "code lines failed",
+        detail: { kind: "unconverted", text: "code lines failed" },
       },
     });
   });
@@ -1245,7 +1252,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -1276,7 +1283,7 @@ describe("observeWalkerFile", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: FIRST_CLAUSE.pieceRoot,
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });

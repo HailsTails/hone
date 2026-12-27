@@ -2,7 +2,7 @@ import type { NamedEngineRunRequest } from "../../../../../application/ports/eng
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
+import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { listReportedSpecifics } from "../../../../../domain/runner/check-binding.ts";
@@ -12,8 +12,12 @@ import type {
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { FilesWithoutTypes } from "../../../../../domain/runner/checks-run-report.ts";
+import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import { mapCommittedToCurrency } from "../../../../../domain/runner/projection-currency.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
@@ -41,8 +45,6 @@ const path = createDefaultPathPort({});
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
-export type ScopeOverriding = { readonly config: RepoPath; readonly override: OxlintOverride };
-
 type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
@@ -58,7 +60,7 @@ export type ScopeObservation =
   | (ObservedScope & { readonly state: EmptyState })
   | (ObservedScope & {
       readonly state: "not-included";
-      readonly overriding: ScopeOverriding | undefined;
+      readonly cause: NotIncludedCause;
     });
 
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles" | "generated"> & {
@@ -102,7 +104,7 @@ const readSource = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "tool-failed", detail: `${request.file}: ${read.error.detail}` },
+        error: { kind: "file-unreadable", file: request.file, detail: read.error.detail },
       }
     : {
         outcome: "ok",
@@ -274,13 +276,9 @@ const mapScopeObservations = (
     else disables.push({ file, line, text });
   });
   if (unrequested.length > 0) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: `Oxlint reported a disable in an unrequested file: ${unrequested.join(", ")}`,
-      },
-    };
+    return createToolFailure({
+      fault: { kind: "oxlint-disable-unrequested", files: unrequested },
+    });
   }
   const { measured, inapplicable, nativeExceptions } = createSourceObservations({
     ...request,
@@ -317,6 +315,19 @@ const mapScopeObservations = (
   };
 };
 
+const mapOverrideToCause = (request: {
+  readonly config: RepoPath;
+  readonly override: OxlintOverride | undefined;
+}): NotIncludedCause =>
+  request.override === undefined
+    ? { kind: "oxlint-projection-not-extended" }
+    : {
+        kind: "oxlint-override-after-projection",
+        config: request.config,
+        rules: request.override.rules,
+        files: request.override.files,
+      };
+
 const createNotIncludedObservation = (request: {
   readonly file: RepoPath;
   readonly config: RepoPath;
@@ -329,7 +340,7 @@ const createNotIncludedObservation = (request: {
       ...NOTHING_OBSERVED,
       state: "not-included",
       file,
-      overriding: override === undefined ? undefined : { config, override },
+      cause: mapOverrideToCause({ config, override }),
     },
   };
 };
@@ -350,13 +361,12 @@ const readScopeInput = (request: ScopeRequest): Result<ScopeInput, RunnerFailure
   if (read.outcome === "failed") return read;
   const toolchain = request.resolveCli();
   if (toolchain.outcome === "failed") return toolchain;
-  const folder = path.join({ segments: [request.repoRoot, scope.directory ?? ""] });
-  return isAbsolutePath(folder)
-    ? { outcome: "ok", value: { cli: toolchain.value, folder, sources: read.value } }
-    : {
-        outcome: "failed",
-        error: { kind: "tool-failed", detail: `Expected an absolute path: ${folder}` },
-      };
+  const { repoRoot } = request;
+  const folder =
+    scope.directory === undefined
+      ? repoRoot
+      : createAbsolutePath({ root: repoRoot, file: scope.directory });
+  return { outcome: "ok", value: { cli: toolchain.value, folder, sources: read.value } };
 };
 
 type IncludedScope = {

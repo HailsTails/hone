@@ -134,7 +134,12 @@ describe("runEnginesMeasurement", () => {
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
+          failures: [
+            {
+              kind: "team-config-unloadable",
+              detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.mjs threw" },
+            },
+          ],
         },
       },
     });
@@ -156,68 +161,37 @@ describe("runEnginesMeasurement", () => {
     expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}]}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":{"kind":"parser-text","parser":"eslint","text":"eslint.config.mjs threw"}}]}}}',
         },
       ],
     ]);
   });
 
   it.each([
-    { name: "a root is not absolute", arguments: ["/install", "repo"] },
-    { name: "a third argument follows the roots", arguments: ["/install", "/repo", "origin/main"] },
-  ])(
-    "replies with invalid arguments as the run's load failure, and measures nothing, when $name",
-    async (given) => {
-      const measure = vi.fn<MeasureEngines>();
-      const request: RequestPort = {
-        read: vi
-          .fn<RequestPort["read"]>()
-          .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
-      };
-      const write = vi.fn<ReplyPort["write"]>();
-      const reply: ReplyPort = { write };
-
-      await runEnginesMeasurement({
-        process: { arguments: given.arguments },
-        request,
-        reply,
-        measure,
-      });
-
-      expect({
-        measuring: measure.mock.calls,
-        replied: write.mock.calls,
-      }).toEqual({
-        measuring: [],
-        replied: [
-          [
-            {
-              text: expect.stringMatching(
-                /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
-              ),
-            },
-          ],
-        ],
-      });
-    },
-  );
-});
-
-describe("runEnginesMeasurement over a tree that does not parse", () => {
-  it.each([
-    { name: "it is not JSON", input: "" },
     {
-      name: "it is no tree",
-      input: '{"tracked":["../outside.ts"],"unchecked":[],"declaredConfigRoots":[]}',
+      name: "a root is not absolute",
+      arguments: ["/install", "repo"],
+      replied:
+        '{"outcome":"not-loaded","failure":{"context":"measurement","failure":{"kind":"measurement-arguments-refused","fields":[{"kind":"field-refused","path":[1],"refusal":{"kind":"text-misformed","form":"absolute-path"}}]}}}',
     },
-  ])("replies with invalid arguments, and measures nothing, when $name", async ({ input }) => {
+    {
+      name: "a third argument follows the roots",
+      arguments: ["/install", "/repo", "origin/main"],
+      replied:
+        '{"outcome":"not-loaded","failure":{"context":"measurement","failure":{"kind":"measurement-arguments-refused","fields":[{"kind":"field-refused","path":[],"refusal":{"kind":"list-too-long","maximum":2}}]}}}',
+    },
+  ])("replies with the refused argument, and measures nothing, when $name", async (given) => {
     const measure = vi.fn<MeasureEngines>();
-    const request: RequestPort = { read: vi.fn<RequestPort["read"]>().mockReturnValue(input) };
+    const request: RequestPort = {
+      read: vi
+        .fn<RequestPort["read"]>()
+        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
+    };
     const write = vi.fn<ReplyPort["write"]>();
     const reply: ReplyPort = { write };
 
     await runEnginesMeasurement({
-      process: ROOT_PROCESS,
+      process: { arguments: given.arguments },
       request,
       reply,
       measure,
@@ -231,9 +205,55 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
       replied: [
         [
           {
+            text: given.replied,
+          },
+        ],
+      ],
+    });
+  });
+});
+
+describe("runEnginesMeasurement over a tree that does not parse", () => {
+  it("replies with the JSON parser's words, and measures nothing, when it is not JSON", async () => {
+    const measure = vi.fn<MeasureEngines>();
+    const request: RequestPort = { read: vi.fn<RequestPort["read"]>().mockReturnValue("") };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
+
+    await runEnginesMeasurement({ process: ROOT_PROCESS, request, reply, measure });
+
+    expect({ measuring: measure.mock.calls, replied: write.mock.calls }).toEqual({
+      measuring: [],
+      replied: [
+        [
+          {
             text: expect.stringMatching(
-              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
+              /^\{"outcome":"not-loaded","failure":\{"context":"measurement","failure":\{"kind":"measurement-tree-unparseable","detail":\{"kind":"parser-text","parser":"json","text":".+"\}\}\}\}$/u,
             ),
+          },
+        ],
+      ],
+    });
+  });
+
+  it("replies with the refused field, and measures nothing, when it is no tree", async () => {
+    const measure = vi.fn<MeasureEngines>();
+    const request: RequestPort = {
+      read: vi
+        .fn<RequestPort["read"]>()
+        .mockReturnValue('{"tracked":["../outside.ts"],"unchecked":[],"declaredConfigRoots":[]}'),
+    };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
+
+    await runEnginesMeasurement({ process: ROOT_PROCESS, request, reply, measure });
+
+    expect({ measuring: measure.mock.calls, replied: write.mock.calls }).toEqual({
+      measuring: [],
+      replied: [
+        [
+          {
+            text: '{"outcome":"not-loaded","failure":{"context":"measurement","failure":{"kind":"measurement-tree-refused","fields":[{"kind":"field-refused","path":["tracked",0],"refusal":{"kind":"text-misformed","form":"repo-path"}}]}}}',
           },
         ],
       ],
@@ -397,41 +417,47 @@ describe("decodeMeasuredRuns", () => {
       status: 2,
       stderr: "warning: slow disk",
       reply:
-        '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"upgrade-needed","path":"disciplines.json","outdated":"version-one-file"}}}',
+        '{"outcome":"not-loaded","failure":{"context":"settings","failure":{"kind":"upgrade-needed","path":"disciplines.json","outdated":"version-one-file"}}}',
     });
 
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "settings",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
     });
   });
 
-  it("fails as an unexpected error when a run carries a failed result in place of its report", () => {
+  it("refuses a reply whose run carries a failed result in place of its report", () => {
     const runs = decodeMeasuredRuns({
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":{"kind":"parser-text","parser":"eslint","text":"eslint.config.mjs threw"}}},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
-          kind: "unexpected-error",
-          detail: expect.stringMatching(
-            /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
-          ),
+          kind: "measurement-reply-refused",
+          status: 0,
+          stderr: "",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["runs", 0, "report", "projection"],
+              refusal: { kind: "missing" },
+            },
+          ],
         },
       },
     });
   });
 
-  it("fails as an unexpected error naming the exit status and error output when the reply is not JSON", () => {
+  it("carries the exit status and error output of a reply that is not JSON", () => {
     const runs = decodeMeasuredRuns({
       status: 1,
       stderr: "TypeError: boom",
@@ -441,33 +467,39 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
-          kind: "unexpected-error",
-          detail: expect.stringMatching(
-            /^the measurement reply could not be decoded \(exit status 1\): .+; error output: TypeError: boom$/,
-          ),
+          kind: "measurement-reply-unparseable",
+          status: 1,
+          stderr: "TypeError: boom",
+          detail: { kind: "parser-text", parser: "json", text: expect.stringMatching(/\S/u) },
         },
       },
     });
   });
 
-  it("fails as an unexpected error when the reply is JSON but no measurement reply", () => {
+  it("carries the exit status and error output of JSON that is no measurement reply", () => {
     const runs = decodeMeasuredRuns({
-      status: 0,
-      stderr: "",
+      status: 3,
+      stderr: "warning: slow disk",
       reply: '{"outcome":"finished"}',
     });
 
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
-          kind: "unexpected-error",
-          detail: expect.stringMatching(
-            /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
-          ),
+          kind: "measurement-reply-refused",
+          status: 3,
+          stderr: "warning: slow disk",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["outcome"],
+              refusal: { kind: "value-not-allowed", allowed: ["measured", "not-loaded"] },
+            },
+          ],
         },
       },
     });

@@ -205,7 +205,10 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "rule-set-invalid",
         path: NAMES_PATH,
-        detail: "no piece runs CD-14#class-syntax",
+        fault: {
+          kind: "clause-without-piece",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+        },
       },
     });
   });
@@ -236,7 +239,10 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "rule-set-invalid",
         path: NAMES_PATH,
-        detail: "no piece that runs CD-14#class-syntax holds its examples",
+        fault: {
+          kind: "clause-without-examples",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+        },
       },
     });
   });
@@ -272,8 +278,21 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "rule-set-invalid",
         path: SHARED_CASES_PATH,
-        detail:
-          "✖ a mechanical clause has no flag case\n  → at flag\n✖ a mechanical clause has no allow case\n  → at allow",
+        fault: {
+          kind: "clause-cases-refused",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["flag"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+            {
+              kind: "field-refused",
+              path: ["allow"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
+        },
       },
     });
   });
@@ -303,8 +322,19 @@ describe("readInstallDiscipline", () => {
         kind: "file-malformed",
         path: AUDIT_PIECE_PATH,
         detail: {
-          kind: "unconverted",
-          text: expect.stringContaining("authored-class-or-this#class-keyword"),
+          kind: "piece-declaration-refused",
+          check: "authored-class-or-this#class-keyword",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["version"],
+              refusal: { kind: "value-not-allowed", allowed: [2] },
+            },
+            { kind: "field-refused", path: ["anchor"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["settings"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["discipline"], refusal: { kind: "key-not-allowed" } },
+            { kind: "field-refused", path: ["mechanism"], refusal: { kind: "key-not-allowed" } },
+          ],
         },
       },
     });

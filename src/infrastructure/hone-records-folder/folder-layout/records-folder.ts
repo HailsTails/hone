@@ -12,9 +12,10 @@ import type { RecordsFolderFailure } from "../../../domain/records/records-folde
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
+import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 
 type FolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;
@@ -24,6 +25,8 @@ type FolderRequest = RecordsFolderPorts & {
 type Listed = Result<readonly RepoPath[], RecordsFolderFailure>;
 
 type Documents = Result<readonly RecordsDocument[], RecordsFolderFailure>;
+
+type DocumentsAtBase = Result<readonly RecordsDocument[], RecordsFolderFailure | GitFailure>;
 
 const inPathOrder = (request: { readonly files: readonly RepoPath[] }): readonly RepoPath[] =>
   request.files.toSorted((left, right) => compareCodeUnits({ left, right }));
@@ -132,21 +135,26 @@ const readRecordsFolderFiles = (request: FolderRequest): Listed => {
       });
 };
 
-const listedDocument = (request: { readonly file: RepoPath; readonly text: string }): Documents => {
-  const parsed = parsedJson({ text: request.text });
+const mapFileToDocuments = (request: {
+  readonly file: RepoPath;
+  readonly text: string;
+}): Documents => {
+  const parsed = mapTextToJson({ text: request.text });
   return parsed.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "records-file-not-json", file: request.file, detail: parsed.error },
+        error: { kind: "records-file-not-json", file: request.file, detail: parsed.error.text },
       }
     : { outcome: "ok", value: [{ file: request.file, document: parsed.value }] };
 };
 
-const documentsOf = (request: {
+const readEachDocument = <Failure>(request: {
   readonly files: readonly RepoPath[];
-  readonly documentsAt: (at: { readonly file: RepoPath }) => Documents;
-}): Documents =>
-  request.files.reduce<Documents>(
+  readonly documentsAt: (at: {
+    readonly file: RepoPath;
+  }) => Result<readonly RecordsDocument[], Failure>;
+}): Result<readonly RecordsDocument[], Failure> =>
+  request.files.reduce<Result<readonly RecordsDocument[], Failure>>(
     (sofar, file) => {
       if (sofar.outcome === "failed") {
         return sofar;
@@ -171,7 +179,7 @@ const readWorkingDocument = (request: FolderRequest & { readonly file: RepoPath 
         outcome: "failed",
         error: { kind: "records-file-unreadable", file: request.file, detail: text.error.detail },
       }
-    : listedDocument({ file: request.file, text: text.value });
+    : mapFileToDocuments({ file: request.file, text: text.value });
 };
 
 const readWorkingDocuments = (request: FolderRequest): Documents => {
@@ -185,7 +193,7 @@ const readWorkingDocuments = (request: FolderRequest): Documents => {
   const files = readRecordsFolderFiles(request);
   return files.outcome === "failed"
     ? files
-    : documentsOf({
+    : readEachDocument({
         files: inPathOrder({ files: files.value }),
         documentsAt: (at) => readWorkingDocument({ ...request, file: at.file }),
       });
@@ -193,7 +201,7 @@ const readWorkingDocuments = (request: FolderRequest): Documents => {
 
 const readBaseDocumentsAt = (
   request: FolderRequest & { readonly commit: Commit; readonly file: RepoPath },
-): Documents => {
+): DocumentsAtBase => {
   const text = request.git.textInBase({
     repoRoot: request.repoRoot,
     commit: request.commit,
@@ -203,11 +211,13 @@ const readBaseDocumentsAt = (
     return text;
   }
   return text.value.presence === "present-in-base"
-    ? listedDocument({ file: request.file, text: text.value.text })
+    ? mapFileToDocuments({ file: request.file, text: text.value.text })
     : { outcome: "ok", value: [] };
 };
 
-const readBaseDocuments = (request: FolderRequest & { readonly commit: Commit }): Documents => {
+const readBaseDocuments = (
+  request: FolderRequest & { readonly commit: Commit },
+): DocumentsAtBase => {
   const paths = request.gitTree.pathsAt({ repoRoot: request.repoRoot, commit: request.commit });
   if (paths.outcome === "failed") {
     return paths;
@@ -217,7 +227,7 @@ const readBaseDocuments = (request: FolderRequest & { readonly commit: Commit })
       mapRecordsFileToStanding({ recordsFolder: request.recordsFolder, file }).standing !==
       "not-a-records-file",
   );
-  return documentsOf({
+  return readEachDocument({
     files: inPathOrder({ files }),
     documentsAt: (at) => readBaseDocumentsAt({ ...request, file: at.file }),
   });

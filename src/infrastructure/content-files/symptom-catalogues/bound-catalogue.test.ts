@@ -125,8 +125,8 @@ describe("readBoundCatalogue", () => {
       kind: "file-malformed",
       path: "/install/rules",
       detail: {
-        kind: "unconverted",
-        text: "no piece runs the clause of rebinding#parameter-reassignment",
+        kind: "checks-unrun",
+        checks: ["rebinding#parameter-reassignment"],
       },
     });
   });

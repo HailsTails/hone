@@ -1,4 +1,5 @@
 import type { ItemFileText } from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import type { FactsBlockFault, PageFault } from "../../../domain/language-layer/item-fault.ts";
 import { LINE_BREAK } from "../../../domain/line-break.ts";
 import type { Result } from "../../../domain/result.ts";
 import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
@@ -7,9 +8,7 @@ export type ItemTexts = { readonly page: string; readonly facts: string };
 
 export type ItemPage = { readonly title: string; readonly prose: string };
 
-export type PageRefusal =
-  | { readonly kind: "facts-in-page" }
-  | { readonly kind: "malformed"; readonly detail: string };
+export type PageRefusal = PageFault | { readonly kind: "facts-in-page" };
 
 type OpenFence = { readonly language: string; readonly opening: number };
 
@@ -61,7 +60,7 @@ const mapLinesToFenceRefusal = (request: {
 }): PageRefusal | undefined => {
   const scan = mapLinesToScan(request);
   if (scan.open !== undefined) {
-    return { kind: "malformed", detail: "has a fenced block that is never closed" };
+    return { kind: "fence-unclosed" };
   }
   return scan.blocks.some(({ language }) => language === FACTS_LANGUAGE)
     ? { kind: "facts-in-page" }
@@ -77,7 +76,7 @@ export const mapTextToItemPage = (request: {
   if (title === undefined) {
     return {
       outcome: "failed",
-      error: { kind: "malformed", detail: "does not start with a title line, # <title>" },
+      error: { kind: "title-missing" },
     };
   }
   const refusal = mapLinesToFenceRefusal({ lines });
@@ -105,20 +104,20 @@ export const createItemFileTexts = (request: {
 
 export const mapFactsPageToItemTexts = (request: {
   readonly text: string;
-}): Result<ItemTexts, string> => {
+}): Result<ItemTexts, FactsBlockFault> => {
   const lines = request.text.split(LINE_BREAK);
   const facts = mapLinesToScan({ lines }).blocks.find(
     ({ language }) => language === FACTS_LANGUAGE,
   );
   if (facts === undefined) {
-    return { outcome: "failed", error: "holds no closed json block of facts" };
+    return { outcome: "failed", error: { kind: "facts-block-missing" } };
   }
   const { opening, closing } = facts;
   const [title, ...between] = lines.slice(0, opening).filter((line) => line.trim().length > 0);
   if (title === undefined || TITLE_LINE.exec(title) === null || between.length > 0) {
     return {
       outcome: "failed",
-      error: "holds more than its title line above its json block of facts",
+      error: { kind: "text-above-facts" },
     };
   }
   const prose = mapLinesToBody({ lines: lines.slice(closing + 1) });

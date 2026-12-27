@@ -157,7 +157,7 @@ describe("symptomsPageOf", () => {
 
     expect(symptomsPage).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\bcases\b.*\bunheld-case\b/u),
+      error: { kind: "entry-missing", listing: "cases", name: "unheld-case" },
     });
   });
 
@@ -185,7 +185,7 @@ describe("symptomsPageOf", () => {
 
     expect(symptomsPage).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\brecord kinds\b.*\bdeviation\b/u),
+      error: { kind: "entry-missing", listing: "record kinds", name: "deviation" },
     });
   });
 

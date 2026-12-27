@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { CheckPiece, PieceClause } from "../../application/ports/settings-sources.ts";
+import type { ContentFileFailure } from "../../domain/content-files/content-file-failure.ts";
 import { isCatalogueName, type CatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import {
   mapCheckNamesToAddressText,
@@ -10,9 +11,8 @@ import {
   mapCheckToAddressText,
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import type { SettingDeclarationRefused } from "../../domain/report/malformed-detail.ts";
-import type { UnconvertedText } from "../../domain/report/unconverted-text.ts";
+import type { FieldRefused } from "../../domain/report/field-refused.ts";
+import type { ParserText } from "../../domain/report/parser-text.ts";
 import type { Result } from "../../domain/result.ts";
 import type {
   AuthoredPieceDeclaration,
@@ -26,17 +26,26 @@ import {
   type PieceSettings,
 } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import type { PieceDeclarationFault } from "../../domain/rule-set/piece-declaration-fault.ts";
+import type { EngineFailure } from "../../domain/runner/engine-failure.ts";
 import {
   createCheckSettingDeclarations,
   type CheckSettingDeclarations,
 } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
+import type { SettingDeclarationRefused } from "../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
-import { clauseEditionsSchema, editionSchema } from "../content-files/edition.ts";
-import { parsedJson } from "../content-files/parsed-json.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
+import {
+  clauseEditionsSchema,
+  editionSchema,
+  mapEditionsToRefusedFields,
+} from "../content-files/edition.ts";
+import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
 import {
   anchorKindSchema,
   clauseSettingDeclarationsSchema,
+  mapSettingDeclarationsToRefusedFields,
 } from "../content-files/rule-sets/rule-set-documents.ts";
 import {
   createRunnerFolderSegments,
@@ -97,21 +106,14 @@ const SHARED_SETTING_FIELDS: ReadonlySet<string> = new Set([
 const pointerSchema = z.strictObject({
   ...checkDeclaration,
   anchor: anchorKindSchema.optional(),
-  settings: z
-    .record(z.string(), z.json())
-    .refine((settings) => Object.keys(settings).every((key) => !SHARED_SETTING_FIELDS.has(key)), {
-      error: "implementation settings belong to the referenced declaration",
-    })
-    .default({}),
+  settings: z.record(z.string(), z.json()).default({}),
   implementation: namedPieceImplementationSchema,
   editions: z.union([z.undefined(), clauseEditionsSchema]),
   examples: z.literal("with-implementation").optional(),
 });
 
-const namedPieceSchema = z.union([implementationSchema, pointerSchema]);
-
 export const isAuthoredPieceDeclarationSchemaEqual: Equal<
-  DeepReadonly<z.input<typeof namedPieceSchema>>,
+  DeepReadonly<z.input<typeof implementationSchema> | z.input<typeof pointerSchema>>,
   AuthoredPieceDeclaration
 > = true;
 
@@ -126,16 +128,63 @@ type NamedPieceRequest = {
 };
 
 export type NamedPieceFailure =
-  | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
-  | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
-      readonly detail: UnconvertedText | SettingDeclarationRefused;
+  | Extract<ContentFileFailure, { readonly kind: "file-unreadable" }>
+  | Extract<EngineFailure, { readonly kind: "check-missing" }>
+  | (Extract<ContentFileFailure, { readonly kind: "file-malformed" }> & {
+      readonly detail: ParserText<"json"> | SettingDeclarationRefused | PieceDeclarationFault;
     });
+
+type PieceImplementation = z.output<typeof implementationSchema>;
+
+type PieceDeclaration = PieceImplementation | z.output<typeof pointerSchema>;
+
+const mapHeldSettingsToRefusedFields = (request: {
+  readonly declaration: PieceDeclaration;
+}): readonly FieldRefused[] =>
+  "implementation" in request.declaration
+    ? Object.keys(request.declaration.settings)
+        .filter((key) => SHARED_SETTING_FIELDS.has(key))
+        .map((key): FieldRefused => ({
+          kind: "field-refused",
+          path: ["settings", key],
+          refusal: { kind: "setting-held-by-implementation" },
+        }))
+    : [];
+
+const mapDeclarationToRefusedFields = (request: {
+  readonly declaration: PieceDeclaration;
+}): readonly FieldRefused[] => {
+  const { editions, checkSettings } = request.declaration;
+  return [
+    ...mapSettingDeclarationsToRefusedFields({
+      path: ["checkSettings"],
+      declarations: checkSettings,
+    }),
+    ...(editions === undefined ? [] : mapEditionsToRefusedFields({ editions, path: ["editions"] })),
+    ...mapHeldSettingsToRefusedFields(request),
+  ];
+};
+
+const readDeclarationFields = (request: {
+  readonly document: unknown;
+}): Result<PieceDeclaration, readonly FieldRefused[]> => {
+  const { document } = request;
+  const read: Result<PieceDeclaration, readonly FieldRefused[]> =
+    typeof document === "object" && document !== null && "implementation" in document
+      ? readDocumentFields({ schema: pointerSchema, document })
+      : readDocumentFields({ schema: implementationSchema, document });
+  if (read.outcome === "failed") {
+    return read;
+  }
+  const refused = mapDeclarationToRefusedFields({ declaration: read.value });
+  return refused.length > 0 ? { outcome: "failed", error: refused } : read;
+};
 
 const readPieceDeclaration = (request: {
   readonly fileText: Pick<FileTextPort, "read">;
   readonly path: string;
   readonly address: string;
-}): Result<z.output<typeof namedPieceSchema>, NamedPieceFailure> => {
+}): Result<PieceDeclaration, NamedPieceFailure> => {
   const text = request.fileText.read({ path: request.path });
   if (text.outcome === "failed") {
     return {
@@ -147,28 +196,29 @@ const readPieceDeclaration = (request: {
       },
     };
   }
-  const document = parsedJson({ text: text.value });
+  const document = mapTextToJson({ text: text.value });
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: request.path,
-        detail: { kind: "unconverted", text: `${request.address}: ${document.error}` },
+        detail: document.error,
       },
     };
   }
-  const piece = namedPieceSchema.safeParse(document.value);
-  return piece.success
-    ? { outcome: "ok", value: piece.data }
+  const piece = readDeclarationFields({ document: document.value });
+  return piece.outcome === "ok"
+    ? piece
     : {
         outcome: "failed",
         error: {
           kind: "file-malformed",
           path: request.path,
           detail: {
-            kind: "unconverted",
-            text: `${request.address}: ${z.prettifyError(piece.error)}`,
+            kind: "piece-declaration-refused",
+            check: request.address,
+            fields: piece.error,
           },
         },
       };
@@ -176,8 +226,6 @@ const readPieceDeclaration = (request: {
 
 export const namedPiecePathOf = (request: Omit<NamedPieceRequest, "fileText">): string =>
   request.path.join({ segments: [...createNamedPieceFolderSegments(request), "piece.json"] });
-
-type PieceDeclaration = z.output<typeof namedPieceSchema>;
 
 const readDeclaredPiece = (
   request: NamedPieceRequest & { readonly declarationPath: string },
@@ -189,27 +237,25 @@ const readDeclaredPiece = (
   if (request.fileText.exists({ path }) === "absent") {
     return {
       outcome: "failed",
-      error: { kind: "piece-missing", address, mechanism: request.mechanism },
+      error: { kind: "check-missing", address, engine: request.mechanism },
     };
   }
   return readPieceDeclaration({ fileText: request.fileText, path, address });
 };
 
-type PieceImplementation = z.output<typeof implementationSchema>;
-
-const sharedPieceAt = (
+const readSharedPiece = (
   request: NamedPieceRequest,
 ): Result<PieceImplementation, NamedPieceFailure> => {
   const declarationPath = namedPiecePathOf(request);
   const shared = readDeclaredPiece({ ...request, declarationPath });
   if (shared.outcome === "failed") {
-    return shared.error.kind === "piece-missing"
+    return shared.error.kind === "check-missing"
       ? {
           outcome: "failed",
           error: {
             kind: "file-malformed",
             path: declarationPath,
-            detail: { kind: "unconverted", text: "referenced implementation is missing" },
+            detail: { kind: "implementation-missing" },
           },
         }
       : shared;
@@ -220,10 +266,7 @@ const sharedPieceAt = (
         error: {
           kind: "file-malformed",
           path: declarationPath,
-          detail: {
-            kind: "unconverted",
-            text: "an implementation reference must point to a piece declaring its implementation",
-          },
+          detail: { kind: "implementation-held-elsewhere" },
         },
       }
     : { outcome: "ok", value: shared.value };
@@ -288,10 +331,7 @@ const createModuleOutsidePieceFailure = (request: {
   error: {
     kind: "file-malformed",
     path: request.declarationPath,
-    detail: {
-      kind: "unconverted",
-      text: "a team piece must keep its module in its own piece folder",
-    },
+    detail: { kind: "team-module-shared" },
   },
 });
 
@@ -322,7 +362,7 @@ export const readNamedPiece = (
   const implementation = "implementation" in piece ? piece.implementation : localCheck;
   const shared: Result<PieceImplementation, NamedPieceFailure> =
     "implementation" in piece
-      ? sharedPieceAt({ ...request, ...implementation })
+      ? readSharedPiece({ ...request, ...implementation })
       : { outcome: "ok", value: piece };
   if (shared.outcome === "failed") return shared;
   const owner = shared.value;

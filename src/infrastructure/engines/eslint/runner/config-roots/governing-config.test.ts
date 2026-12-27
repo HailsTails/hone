@@ -54,12 +54,7 @@ const PACKAGE_GOVERNING = {
   configFile: "/repo/packages/a/eslint.config.mjs",
 } satisfies Omit<GoverningConfig, "folder">;
 
-const FILE_CHECKED: Result<IgnoredState, RunnerFailure> = { outcome: "ok", value: "checked" };
 const FILE_IGNORED: Result<IgnoredState, RunnerFailure> = { outcome: "ok", value: "ignored" };
-const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
-  outcome: "failed",
-  error: { kind: "team-config-unloadable", detail: "Unexpected token ';'" },
-};
 
 const teamQuery = (configs: Readonly<Record<string, ConfigFileSearch>>): QueryInstance => ({
   ignoredState: vi.fn<QueryInstance["ignoredState"]>(),
@@ -131,7 +126,9 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
     const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const srcW = createRepoPath("src/w.ts");
     assert(srcW.outcome === "ok");
-    const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_CHECKED);
+    const ignoredByConfig = vi
+      .fn<EslintPort["ignoredByConfig"]>()
+      .mockResolvedValue({ outcome: "ok", value: "checked" });
 
     const answer = await governingConfigIgnores({
       eslint: portOver(ignoredByConfig),
@@ -160,8 +157,16 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
 
+    const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+      },
+    });
+
     const ignores = governingConfigIgnores({
-      eslint: portOver(vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(CONFIG_UNLOADABLE)),
+      eslint: portOver(ignoredByConfig),
       governing: rootGoverning,
       target: { kind: "file", path: fixtureFile.value },
     });
@@ -210,7 +215,9 @@ describe("cachedGoverningIgnores", () => {
 
   it("asks nothing until a question comes", () => {
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>();
+
     cachedGoverningIgnores({ eslint: portOver(ignoredByConfig) });
+
     expect(ignoredByConfig.mock.calls).toEqual([]);
   });
 });

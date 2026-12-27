@@ -1,11 +1,12 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { PROJECTION_WRITE_EFFECTS } from "../../../../domain/runner/runner-result-types.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import {
   checkCaseVerdictSchema,
   projectionWriteSchema,
+  createRunnerCallResultSchema,
   remedySchema,
-  runnerCallResultSchema,
   runnerResultSchema,
 } from "./runner-result-schema.ts";
 
@@ -182,12 +183,15 @@ describe("runnerResultSchema", () => {
   it("parses a failed envelope carrying a runner failure", () => {
     const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "eslint exited 2" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
     });
 
     expect(parsed).toEqual({
       success: true,
-      data: { outcome: "failed", error: { kind: "tool-failed", detail: "eslint exited 2" } },
+      data: {
+        outcome: "failed",
+        error: { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
+      },
     });
   });
 
@@ -210,25 +214,40 @@ describe("runnerResultSchema", () => {
   });
 });
 
-describe("runnerCallResultSchema", () => {
+describe("createRunnerCallResultSchema", () => {
+  it("names the field refused inside the outcome a result gives", () => {
+    const schema = createRunnerCallResultSchema({ value: projectionWriteSchema });
+    const document = { outcome: "ok", value: { path: "eslint.config.js" } };
+
+    const read = readDocumentFields({ schema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["value", "effect"], refusal: { kind: "missing" } }],
+    });
+  });
+
   it("accepts a failed envelope carrying several runner failures", () => {
     const failed = {
       outcome: "failed",
       error: [
-        { kind: "tool-failed", detail: "crashed" },
-        { kind: "plugin-conflict", detail: "two plugins named acme" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
+        {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+        },
       ],
     } as const;
 
-    const parsed = runnerCallResultSchema({ value: projectionWriteSchema }).safeParse(failed);
+    const parsed = createRunnerCallResultSchema({ value: projectionWriteSchema }).safeParse(failed);
 
     expect(parsed).toEqual({ success: true, data: failed });
   });
 
   it("refuses a failed envelope carrying one runner failure that is not in a list", () => {
-    const parsed = runnerCallResultSchema({ value: projectionWriteSchema }).safeParse({
+    const parsed = createRunnerCallResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "crashed" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
     });
 
     expect(parsed.success).toBe(false);

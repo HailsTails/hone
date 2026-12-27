@@ -322,11 +322,9 @@ describe("createTargetCopyPort read", () => {
       outcome: "failed",
       error: {
         kind: "launch-failed",
-        detail: "spawn git ENOENT",
+        parserText: { kind: "parser-text", parser: "node", text: "spawn git ENOENT" },
         stdout: "",
         stderr: "",
-        code: "ENOENT",
-        signal: undefined,
       },
     });
     const copies = createTargetCopyPort({

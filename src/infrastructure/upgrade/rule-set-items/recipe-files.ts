@@ -81,13 +81,19 @@ const mapMovedToRefusal = (
   const factsHolder = request.factsPlace === "in-the-page" ? files.page : files.facts;
   const repeated = findRepeated({ names });
   if (repeated !== undefined) {
-    return { path: factsHolder, refusal: `holds the example ${repeated} twice` };
+    return {
+      path: factsHolder,
+      detail: { kind: "item", fault: { kind: "example-held-twice", example: repeated } },
+    };
   }
   const clashing = placed.find(({ standing }) => standing === "clashing");
   if (clashing !== undefined) {
     return {
       path: factsHolder,
-      refusal: `holds the example ${clashing.name}, which ${clashing.page} already holds with other text; keep one of the two`,
+      detail: {
+        kind: "item",
+        fault: { kind: "example-page-differs", example: clashing.name, page: clashing.page },
+      },
     };
   }
   const { examples, headings } = mapPageToUnmatched({ page: request.texts.page, examples: names });
@@ -99,7 +105,7 @@ const mapMovedToRefusal = (
     ? undefined
     : {
         path: files.page,
-        refusal: `has no heading for its example ${example}, and its heading "${heading}" names no example; make the heading and the example's anchor agree`,
+        detail: { kind: "item", fault: { kind: "example-heading-differs", example, heading } },
       };
 };
 
@@ -110,7 +116,13 @@ export const mapRecipeToFiles = (
   const split = mapRecipeToSplit(texts);
   if (split.outcome === "failed") {
     const path = factsPlace === "in-the-page" ? files.page : files.facts;
-    return { outcome: "failed", error: { path, refusal: split.error } };
+    return {
+      outcome: "failed",
+      error: {
+        path,
+        detail: { kind: "item", fault: { kind: "facts-refused", fields: split.error } },
+      },
+    };
   }
   const { examples, recipe } = split.value;
   if (examples.length === 0) {

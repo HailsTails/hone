@@ -6,6 +6,7 @@ import { createSettingsSources } from "./infrastructure/hone-config-file/setting
 import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
+import { mapChainFailureToReadingFailure } from "./infrastructure/printed-report/chains/chain-reading-failure.ts";
 
 export type {
   AuthoredExample as Example,
@@ -61,10 +62,14 @@ const PORTS = {
 export const readRuleChains = (request: {
   readonly repo: string;
   readonly name: string;
-}): Result<readonly Chain[], ChainReadingFailure> =>
-  readChains({
+}): Result<readonly Chain[], ChainReadingFailure> => {
+  const chains = readChains({
     path: PORTS.path,
     catalogueStagesOver: ({ locations }) => createCatalogueStages({ ports: PORTS, locations }),
     moduleUrl: import.meta.url,
     ...request,
   });
+  return chains.outcome === "ok"
+    ? chains
+    : { outcome: "failed", error: mapChainFailureToReadingFailure({ failure: chains.error }) };
+};

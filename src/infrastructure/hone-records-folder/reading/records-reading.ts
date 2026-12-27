@@ -25,10 +25,9 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type RuleSetFacts, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { recordsDocumentSchema } from "../records-wire.ts";
 import { type CarriedBase, createCarriedBase } from "./carried-standing.ts";
-import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
+import { readEntries } from "./records-entries.ts";
 
 type PlacedEntry = {
   readonly place: RecordPlace;
@@ -40,7 +39,8 @@ type Judged =
   | { readonly placed: "record"; readonly record: PlacedRecord }
   | { readonly placed: "refused"; readonly refused: RefusedRecord };
 
-type ReadingLookups = RecordLookups & Pick<SymptomCatalogue, "symptoms">;
+type ReadingLookups = RecordLookups &
+  Pick<SymptomCatalogue, "symptoms"> & { readonly settingsFile: RepoPath };
 
 const mapSymptomsToReadOwners = (request: {
   readonly symptoms: readonly Symptom[];
@@ -49,6 +49,7 @@ const mapSymptomsToReadOwners = (request: {
 
 const mapDocumentToEntries = (request: {
   readonly recordsFolder: RepoPath;
+  readonly settingsFile: RepoPath;
   readonly document: RecordsDocument;
   readonly ruleSetsRead: ReadonlySet<RuleSetFacts["owner"]>;
 }): Result<readonly PlacedEntry[], RecordsDocumentRefusal> => {
@@ -60,22 +61,23 @@ const mapDocumentToEntries = (request: {
   const facts =
     standing.standing === "named" ? createRuleSetFacts({ ruleSet: standing.ruleSet }) : undefined;
   if (facts?.read === "with-its-checks" && !request.ruleSetsRead.has(facts.owner)) {
-    return { outcome: "failed", error: { kind: "unknown-rule-set", file, ruleSet: facts.owner } };
-  }
-  const parsed = recordsDocumentSchema.safeParse(request.document.document);
-  if (!parsed.success) {
     return {
       outcome: "failed",
       error: {
-        kind: "document-refused",
+        kind: "unknown-rule-set",
         file,
-        issues: mapZodIssuesToRecordIssues({ issues: parsed.error.issues }),
+        ruleSet: facts.owner,
+        settingsFile: request.settingsFile,
       },
     };
   }
+  const entries = readEntries(request);
+  if (entries.outcome === "failed") {
+    return entries;
+  }
   return {
     outcome: "ok",
-    value: parsed.data.records.map((entry, index) => ({
+    value: entries.value.map((entry, index) => ({
       place: { file, index },
       filedUnder:
         standing.standing === "named"
@@ -196,7 +198,12 @@ const createBaseMeasurement = (request: {
   if (base.measured === "no") return { measured: "no", base: base.base };
   const ruleSetsRead = mapSymptomsToReadOwners(lookups);
   const listed = base.documents.map((document) =>
-    mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
+    mapDocumentToEntries({
+      recordsFolder: lookups.recordsFolder,
+      settingsFile: lookups.settingsFile,
+      document,
+      ruleSetsRead,
+    }),
   );
   const judged = listed.flatMap((entries) =>
     entries.outcome === "ok"
@@ -247,7 +254,12 @@ export const readRecords = (
   const { documents, base, ...lookups } = request;
   const ruleSetsRead = mapSymptomsToReadOwners(lookups);
   const entries = documents.map((document) =>
-    mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
+    mapDocumentToEntries({
+      recordsFolder: lookups.recordsFolder,
+      settingsFile: lookups.settingsFile,
+      document,
+      ruleSetsRead,
+    }),
   );
   const refusals = entries.flatMap((listed) => (listed.outcome === "failed" ? [listed.error] : []));
   if (refusals.length > 0) {
@@ -269,10 +281,12 @@ export const readRecords = (
 
 export const createRecordsReader = (request: {
   readonly recordsFolder: RepoPath;
+  readonly settingsFile: RepoPath;
 }): RecordsReader => ({
   recordsReadingOf: ({ documents, content, base }) =>
     readRecords({
       recordsFolder: request.recordsFolder,
+      settingsFile: request.settingsFile,
       documents,
       base,
       content,

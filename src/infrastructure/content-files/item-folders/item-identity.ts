@@ -1,22 +1,21 @@
 import { isCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
+import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
+import type { ItemDetail } from "../../../domain/report/malformed-detail.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { Result } from "../../../domain/result.ts";
 import { recordKindNameSchema } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 
-export type ItemKind =
-  | "principle"
-  | "rule"
-  | "case"
-  | "recipe"
-  | "example"
-  | "record-kind"
-  | "symptom"
-  | "check";
+type OwnFolderKind = "principle" | "rule" | "case" | "recipe" | "record-kind" | "symptom";
 
-export type ItemIdentity = {
-  readonly kind: ItemKind;
-  readonly name: string;
-  readonly within: string | undefined;
-};
+type HeldWithinKind = "example" | "check";
+
+export type ItemKind = OwnFolderKind | HeldWithinKind;
+
+export type ItemPlace =
+  | { readonly kind: OwnFolderKind }
+  | { readonly kind: HeldWithinKind; readonly within: string };
+
+export type ItemIdentity = ItemPlace & { readonly name: string };
 
 export type FileRole = "page" | "facts" | "other";
 
@@ -27,9 +26,12 @@ export type ItemFiles = {
   readonly factsFile: "present" | "absent";
 };
 
-export type ItemFileRefusal = { readonly path: string; readonly refusal: string };
+export type ItemFileRefusal = {
+  readonly path: string;
+  readonly detail: ParserText<"json"> | ItemDetail;
+};
 
-type Placement = Result<ItemIdentity, { readonly refusal: string }>;
+type Placement = Result<ItemIdentity, ItemFault>;
 
 export const PAGE_EXTENSION = ".md";
 
@@ -47,43 +49,40 @@ const LIST_PAGE_FILE = "README.md";
 
 const SEGMENT_SEPARATOR = "/";
 
-const ROOT_KIND_FOLDERS: ReadonlyMap<string, ItemKind> = new Map<string, ItemKind>([
+const ROOT_KIND_FOLDERS: ReadonlyMap<string, OwnFolderKind> = new Map<string, OwnFolderKind>([
   ["principles", "principle"],
   ["rules", "rule"],
   ["cases", "case"],
   ["record-kinds", "record-kind"],
 ]);
 
-const LANGUAGE_KIND_FOLDERS: ReadonlyMap<string, ItemKind> = new Map<string, ItemKind>([
+const LANGUAGE_KIND_FOLDERS: ReadonlyMap<string, OwnFolderKind> = new Map<string, OwnFolderKind>([
   ["symptoms", "symptom"],
   ["recipes", "recipe"],
 ]);
 
-type HeldWithin = { readonly kind: "check" | "example"; readonly place: string };
+type HeldWithin = {
+  readonly kind: HeldWithinKind;
+  readonly folderFault: "symptom-folder-malformed" | "recipe-folder-malformed";
+};
 
 const LANGUAGE_FOLDERS_HOLDING_WITHIN: ReadonlyMap<string, HeldWithin> = new Map<
   string,
   HeldWithin
 >([
-  ["symptoms", { kind: "check", place: "a check sits in the folder of its symptom" }],
-  ["recipes", { kind: "example", place: "an example sits in the folder of its recipe" }],
+  ["symptoms", { kind: "check", folderFault: "symptom-folder-malformed" }],
+  ["recipes", { kind: "example", folderFault: "recipe-folder-malformed" }],
 ]);
 
-const NOT_A_NAME = "is not a lower-case hyphenated name";
-
-const placed = (identity: ItemIdentity): Placement => ({ outcome: "ok", value: identity });
-
-const refused = (refusal: string): Placement => ({ outcome: "failed", error: { refusal } });
-
-const nameRefusalOf = (request: {
+const mapNameToFault = (request: {
   readonly kind: ItemKind;
   readonly name: string;
-}): string | undefined => {
+}): ItemFault | undefined => {
   switch (request.kind) {
     case "record-kind":
       return recordKindNameSchema.safeParse(request.name).success
         ? undefined
-        : `${request.name} is not the name of a record kind`;
+        : { kind: "record-kind-unknown", name: request.name };
     case "principle":
     case "rule":
     case "case":
@@ -91,13 +90,17 @@ const nameRefusalOf = (request: {
     case "example":
     case "symptom":
     case "check":
-      return isCatalogueName(request.name) ? undefined : `${request.name} ${NOT_A_NAME}`;
+      return isCatalogueName(request.name)
+        ? undefined
+        : { kind: "item-name-malformed", name: request.name };
   }
 };
 
-const named = (request: ItemIdentity): Placement => {
-  const refusal = nameRefusalOf(request);
-  return refusal === undefined ? placed(request) : refused(refusal);
+const createIdentity = (identity: ItemIdentity): Placement => {
+  const fault = mapNameToFault(identity);
+  return fault === undefined
+    ? { outcome: "ok", value: identity }
+    : { outcome: "failed", error: fault };
 };
 
 const mapFolderToPlacement = (request: {
@@ -107,11 +110,11 @@ const mapFolderToPlacement = (request: {
 }): Placement => {
   const { folder, held, stem } = request;
   return isCatalogueName(folder)
-    ? named({ kind: held.kind, name: stem, within: folder })
-    : refused(`${folder} ${NOT_A_NAME}, and ${held.place}`);
+    ? createIdentity({ kind: held.kind, name: stem, within: folder })
+    : { outcome: "failed", error: { kind: held.folderFault, folder } };
 };
 
-const placementOfFolders = (request: {
+const mapFoldersToIdentity = (request: {
   readonly folders: readonly string[];
   readonly stem: string;
 }): Placement => {
@@ -119,16 +122,16 @@ const placementOfFolders = (request: {
   const rootKind = first === undefined ? undefined : ROOT_KIND_FOLDERS.get(first);
   const languageKind = second === undefined ? undefined : LANGUAGE_KIND_FOLDERS.get(second);
   if (request.folders.length === 1 && rootKind !== undefined) {
-    return named({ kind: rootKind, name: request.stem, within: undefined });
+    return createIdentity({ kind: rootKind, name: request.stem });
   }
   if (request.folders.length === 2 && languageKind !== undefined) {
-    return named({ kind: languageKind, name: request.stem, within: undefined });
+    return createIdentity({ kind: languageKind, name: request.stem });
   }
   const held = second === undefined ? undefined : LANGUAGE_FOLDERS_HOLDING_WITHIN.get(second);
   if (request.folders.length === 3 && held !== undefined && third !== undefined) {
     return mapFolderToPlacement({ held, stem: request.stem, folder: third });
   }
-  return refused("sits where no kind of item is kept");
+  return { outcome: "failed", error: { kind: "outside-item-folders" } };
 };
 
 const segmentsOf = (request: { readonly path: string }): readonly string[] =>
@@ -162,7 +165,7 @@ const mapFileToStem = (request: { readonly file: string }): string => {
 };
 
 export const mapPathToIdentity = (request: { readonly path: string }): Placement =>
-  placementOfFolders({
+  mapFoldersToIdentity({
     folders: segmentsOf(request).slice(0, -1),
     stem: mapFileToStem({ file: fileOf(request) }),
   });
@@ -179,7 +182,10 @@ const mapPageToItemFiles = (request: {
 }): Result<ItemFiles, ItemFileRefusal> => {
   const identity = mapPathToIdentity({ path: request.page });
   if (identity.outcome === "failed") {
-    return { outcome: "failed", error: { path: request.page, refusal: identity.error.refusal } };
+    return {
+      outcome: "failed",
+      error: { path: request.page, detail: { kind: "item", fault: identity.error } },
+    };
   }
   const facts = createFactsPath({ page: request.page });
   return {
@@ -205,7 +211,13 @@ export const mapPathsToItemFiles = (request: {
       outcome: "failed",
       error: {
         path: orphan,
-        refusal: `has no ${fileOf({ path: createPagePath({ facts: orphan }) })} beside it to hold its title and prose`,
+        detail: {
+          kind: "item",
+          fault: {
+            kind: "page-missing",
+            page: fileOf({ path: createPagePath({ facts: orphan }) }),
+          },
+        },
       },
     };
   }
@@ -223,6 +235,3 @@ export const mapPathsToItemFiles = (request: {
 
 export const createFactsFileName = (request: { readonly files: ItemFiles }): string =>
   fileOf({ path: request.files.facts });
-
-export const createAbsentFactsRefusal = (request: { readonly files: ItemFiles }): string =>
-  `has no ${createFactsFileName(request)} beside it to hold its facts`;

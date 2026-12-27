@@ -1,9 +1,9 @@
+import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
 import type {
   CatalogueHolding,
   ContentHolding,
   RecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { CatalogueReadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";

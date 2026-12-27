@@ -6,7 +6,7 @@ import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../settings/every-ok.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { CheckHit, CheckMeasurement, CheckNativeException } from "./check-observations.ts";
-import { checkedObservations } from "./checked-observations.ts";
+import { createBoundObservations } from "./checked-observations.ts";
 import type { FilesWithoutTypes } from "./checks-run-report.ts";
 
 const BINDING = {
@@ -21,7 +21,7 @@ const BINDING = {
 
 const NOTHING_REPORTED = { hits: [], measured: [], inapplicable: [], nativeExceptions: [] };
 
-describe("checkedObservations", () => {
+describe("createBoundObservations", () => {
   it("keeps the selected rule-set owner of hits, pairs and inline exceptions", () => {
     const file = createRepoPath("src/sample.ts");
     assert(file.outcome === "ok");
@@ -56,7 +56,7 @@ describe("checkedObservations", () => {
       inapplicable: [{ check: BINDING.address, file: file.value }],
     };
 
-    const observed = checkedObservations({ requested, report });
+    const observed = createBoundObservations({ requested, report });
 
     expect(observed).toEqual({
       outcome: "ok",
@@ -80,7 +80,10 @@ describe("checkedObservations", () => {
     const requested = { files: [], bindings: [{ ...BINDING, ruleSet, edition: edition.value }] };
     const stopped: FilesWithoutTypes = {
       reason: "program-failed",
-      detail: "out of memory",
+      stop: {
+        kind: "oxlint-said",
+        said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+      },
       files: 2,
     };
     const loose: FilesWithoutTypes = {
@@ -91,7 +94,7 @@ describe("checkedObservations", () => {
       files: 3,
     };
 
-    const checked = checkedObservations({
+    const checked = createBoundObservations({
       requested,
       report: { ...NOTHING_REPORTED, withoutTypes: [stopped, loose] },
     });
@@ -113,14 +116,17 @@ describe("checkedObservations", () => {
       files: 3,
     };
 
-    const checked = checkedObservations({
+    const checked = createBoundObservations({
       requested: { files: [], bindings: [] },
       report: { ...NOTHING_REPORTED, withoutTypes: [loose] },
     });
 
     expect(checked).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: expect.stringContaining(BINDING.address) },
+      error: {
+        kind: "runner-invalid-output",
+        detail: { kind: "options-off-not-requested", check: BINDING.address },
+      },
     });
   });
 
@@ -136,7 +142,7 @@ describe("checkedObservations", () => {
     const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
     const measured: CheckMeasurement[] = [{ check: BINDING.address, file: other }];
 
-    const checked = checkedObservations({
+    const checked = createBoundObservations({
       requested,
       report: { hits: [], measured, nativeExceptions: [], inapplicable: [] },
     });
@@ -145,8 +151,50 @@ describe("checkedObservations", () => {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail:
-          "a measured pair names rebinding#test-body in other.ts, which the request did not hold",
+        detail: {
+          kind: "pair-not-requested",
+          observed: "measured",
+          check: "rebinding#test-body",
+          file: "other.ts",
+        },
+      },
+    });
+  });
+
+  it("refuses a hit on an unrequested file", () => {
+    const paths = everyOk({
+      entries: ["src/sample.ts", "beside.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, beside] = paths.value;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
+    const hits: CheckHit[] = [
+      {
+        check: BINDING.address,
+        file: beside,
+        anchor: { line: 1, column: 0 },
+        snippet: "let beside = 1",
+      },
+    ];
+
+    const checked = createBoundObservations({
+      requested,
+      report: { hits, measured: [], nativeExceptions: [], inapplicable: [] },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-invalid-output",
+        detail: {
+          kind: "pair-not-requested",
+          observed: "hit",
+          check: "rebinding#test-body",
+          file: "beside.ts",
+        },
       },
     });
   });
@@ -161,7 +209,7 @@ describe("checkedObservations", () => {
       { kind: "ignore", check: "branch-in-a-test#test-body", file: file.value },
     ];
 
-    const checked = checkedObservations({
+    const checked = createBoundObservations({
       requested,
       report: { hits: [], measured: [], nativeExceptions, inapplicable: [] },
     });
@@ -170,8 +218,7 @@ describe("checkedObservations", () => {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail:
-          "a native exception names branch-in-a-test#test-body, which the request did not hold",
+        detail: { kind: "exception-not-requested", check: "branch-in-a-test#test-body" },
       },
     });
   });
@@ -194,14 +241,18 @@ it("refuses an applicability claim outside the requested files", () => {
     inapplicable: [{ check: BINDING.address, file: outside }],
   };
 
-  const checked = checkedObservations({ requested, report });
+  const checked = createBoundObservations({ requested, report });
 
   expect(checked).toEqual({
     outcome: "failed",
     error: {
       kind: "runner-invalid-output",
-      detail:
-        "an inapplicable pair names rebinding#test-body in outside.ts, which the request did not hold",
+      detail: {
+        kind: "pair-not-requested",
+        observed: "inapplicable",
+        check: "rebinding#test-body",
+        file: "outside.ts",
+      },
     },
   });
 });

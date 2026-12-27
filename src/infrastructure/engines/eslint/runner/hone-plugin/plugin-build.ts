@@ -2,9 +2,9 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { moduleExtensionOf } from "../../../../../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../../../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import type { EngineFailure } from "../../../../../domain/runner/engine-failure.ts";
 import type { RunnerFailures } from "../../../../../domain/runner/runner-failure.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
 import {
@@ -19,7 +19,7 @@ import { createInstalledReusedRulePeers } from "../toolchain/installed-reused-ru
 import { createReusedRuleSourcesPort } from "../toolchain/reused-rule-sources.ts";
 import { ESLINT_MECHANISM, type PluginCheck } from "./check-rule-id.ts";
 import type { EditionedChecksPlugin } from "./checks-plugin.ts";
-import { honePluginFailureText, honePluginWithEditionsAt } from "./hone-plugin.ts";
+import { buildHonePluginWithEditions } from "./hone-plugin.ts";
 
 type PluginBuildRequest = {
   readonly checks: readonly PluginCheck[];
@@ -55,14 +55,14 @@ const readAvailableSources = async (
     : { outcome: "ok", value: createSourcelessRulePort(held.value) };
 };
 
-const createBuildFailure = (failures: RunnerFailures): Result<never, LoadFailure> => ({
+const createBuildFailure = (failures: RunnerFailures): Result<never, EngineFailure> => ({
   outcome: "failed",
-  error: { kind: "runner-failed", mechanism: ESLINT_MECHANISM, failures },
+  error: { kind: "engine-failed", engine: ESLINT_MECHANISM, failures },
 });
 
 export const createPluginWith = async (
   request: PluginBuildRequest & { readonly reusedRuleSources: ReusedRuleSourcesPort },
-): Promise<Result<EditionedChecksPlugin, LoadFailure>> => {
+): Promise<Result<EditionedChecksPlugin, EngineFailure>> => {
   const boundary = await loadInstalledEslintBoundary();
   if (boundary.outcome === "failed") {
     return createBuildFailure([{ kind: "tool-failed", detail: boundary.error }]);
@@ -71,21 +71,19 @@ export const createPluginWith = async (
   if (reusedRules.outcome === "failed") {
     return createBuildFailure(reusedRules.error);
   }
-  const plugin = await honePluginWithEditionsAt({
+  const plugin = await buildHonePluginWithEditions({
     ...request,
     boundary: boundary.value,
     reusedRulesFor: () => reusedRules.value,
   });
   return plugin.outcome === "failed"
-    ? createBuildFailure([
-        { kind: "tool-failed", detail: honePluginFailureText({ failure: plugin.error }) },
-      ])
+    ? createBuildFailure([{ kind: "tool-failed", detail: plugin.error }])
     : plugin;
 };
 
 export const createPluginAt = (
   request: PluginBuildRequest,
-): Promise<Result<EditionedChecksPlugin, LoadFailure>> =>
+): Promise<Result<EditionedChecksPlugin, EngineFailure>> =>
   createPluginWith({
     ...request,
     reusedRuleSources: createReusedRuleSourcesPort(

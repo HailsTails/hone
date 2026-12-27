@@ -1,6 +1,7 @@
 import type { RuleSetIdentity } from "../../../../domain/rule-set/clause-address-types.ts";
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../domain/rule-set/tool-identity.ts";
+import type { NamespaceReserved, NamespaceUnowned } from "../../../../domain/runner/piece-fault.ts";
 
 export const PLUGIN_NAMESPACE_SHAPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
@@ -25,29 +26,29 @@ const mapNamespaceToClaim = (request: {
 export const createNamespaceOwnershipRefusal = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly pluginNamespace: string;
-}): string | undefined => {
+}): NamespaceUnowned | undefined => {
   const facts = createRuleSetFacts(request);
   if (facts.checks === "built-in") return undefined;
   const { owner } = facts;
-  const permitted = `${owner} or ${owner}${NAMESPACE_SEPARATOR}<name>`;
-  if (
-    mapNamespaceToClaim({
-      owner: TOOL_IDENTITY.ownRuleSet,
-      pluginNamespace: request.pluginNamespace,
-    }) === "claimed"
-  ) {
-    return `the plugin namespace ${request.pluginNamespace} belongs to ${TOOL_IDENTITY.name}; the rule set ${owner} must use ${permitted}`;
+  const { pluginNamespace } = request;
+  const unowned = {
+    namespace: pluginNamespace,
+    ruleSet: owner,
+    prefix: `${owner}${NAMESPACE_SEPARATOR}`,
+  };
+  if (mapNamespaceToClaim({ owner: TOOL_IDENTITY.ownRuleSet, pluginNamespace }) === "claimed") {
+    return { kind: "namespace-held-by-hone", ...unowned };
   }
-  return mapNamespaceToClaim({ owner, pluginNamespace: request.pluginNamespace }) === "claimed"
+  return mapNamespaceToClaim({ owner, pluginNamespace }) === "claimed"
     ? undefined
-    : `the plugin namespace ${request.pluginNamespace} is not owned by the rule set ${owner}; use ${permitted}`;
+    : { kind: "namespace-not-owned", ...unowned };
 };
 
 export const createNamespaceRegistrationRefusal = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly pluginNamespace: string;
-}): string | undefined =>
+}): NamespaceReserved | undefined =>
   createRuleSetFacts(request).checks === "pieces" &&
   REGISTERED_NAMESPACES.includes(request.pluginNamespace)
-    ? `the plugin namespace ${request.pluginNamespace} is reserved for ${TOOL_IDENTITY.name}'s own rules`
+    ? { kind: "namespace-reserved", namespace: request.pluginNamespace }
     : undefined;

@@ -33,7 +33,11 @@ describe("createDefaultPackageManifestPort read through node", () => {
       outcome: "failed",
       error: {
         kind: "package-manifest-unresolved",
-        detail: expect.stringContaining("hone-absent-package/package.json"),
+        detail: {
+          kind: "parser-text",
+          parser: "node",
+          text: expect.stringContaining("hone-absent-package/package.json"),
+        },
       },
     });
   });

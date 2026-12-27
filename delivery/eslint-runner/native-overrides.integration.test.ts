@@ -181,13 +181,12 @@ describe.each<EslintLineRow>([
     });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const keptFile = createRepoPath("kept.ts");
     assert(keptFile.outcome === "ok");
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-re-enabled-answered`);
     const setup = createRunSetup({
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const written = writeRepo({ repo, declarationText: setup.declarationText });
 
@@ -208,10 +207,10 @@ describe.each<EslintLineRow>([
           misnamedRuleIds: [],
           projection: "not-included",
           projectionFile: "hone.eslint.mjs",
-          recovery: {
-            kind: "engine-instructions",
-            detail:
-              "the eslint configuration leaves the projection out of effect: kept.ts has a record that turns hone/authored-class-or-this#class-keyword off, but the configuration leaves hone/authored-class-or-this#class-keyword on there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+          cause: {
+            kind: "eslint-recorded-rule-on",
+            recordedFile: "kept.ts",
+            ruleId: "hone/authored-class-or-this#class-keyword",
           },
           slices: [],
         },

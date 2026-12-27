@@ -57,7 +57,7 @@ const createNotIncludedProjection = (projectionFile: RepoPath): NamedEngineRun =
   ...ESLINT_RUN,
   projection: "not-included",
   projectionFile,
-  recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+  cause: { kind: "eslint-file-outside-projection" },
 });
 
 const TRACKED = "src/a.ts";
@@ -107,7 +107,7 @@ describe("listUnmeasuredEngines", () => {
         engine: ESLINT_ENGINE,
         projection: "not-included",
         file: projectionFile,
-        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+        cause: { kind: "eslint-file-outside-projection" },
       },
     ]);
   });
@@ -348,7 +348,16 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
       runs: [
         {
           ...createMissingProjection(projectionFile),
-          withoutTypes: [{ reason: "program-failed", detail: "out of memory", files: 2 }],
+          withoutTypes: [
+            {
+              reason: "program-failed",
+              stop: {
+                kind: "oxlint-said",
+                said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+              },
+              files: 2,
+            },
+          ],
         },
       ],
       tracked: [source],
@@ -366,7 +375,10 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
         kind: "types-not-read",
         engine: ESLINT_ENGINE,
         reason: "program-failed",
-        detail: "out of memory",
+        stop: {
+          kind: "oxlint-said",
+          said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+        },
         files: 2,
       },
     ]);
@@ -504,11 +516,7 @@ describe("engineProblemsOf", () => {
         {
           file: sliceC,
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "packages/a has no eslint configuration file on disk",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
         },
       ],
     };
@@ -532,11 +540,7 @@ describe("engineProblemsOf", () => {
         scope: "slice",
         engine: ESLINT_ENGINE,
         state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail: "packages/a has no eslint configuration file on disk",
-          afterwards: "check",
-        },
+        cause: { kind: "eslint-config-absent" },
         file: "packages/c/hone.eslint.mjs",
       },
     ]);
@@ -622,11 +626,7 @@ describe("refreshableProjectionOf", () => {
           scope: "slice",
           engine: ESLINT_ENGINE,
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "packages/a has no eslint configuration file on disk",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
           file: slice.value,
         },
       ],
@@ -649,7 +649,7 @@ describe("refreshableProjectionOf", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile.value,
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+          cause: { kind: "eslint-file-outside-projection" },
         },
       ],
     });
@@ -701,11 +701,7 @@ describe("refreshableProjectionOf", () => {
           scope: "slice",
           engine: ESLINT_ENGINE,
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "packages/a has no eslint configuration file on disk",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
           file: slice.value,
         },
         problem,

@@ -2,18 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import {
-  bundledPackageCodeOf,
   listDeadLinks,
   listUnshippedTargets,
-  misplacedEntriesOf,
-  undeclaredImportsOf,
+  listMisplacedEntries,
+  listUndeclaredImports,
   mapPinsToLockProblems,
-  versionMentionsOf,
+  listVersionMentions,
 } from "./package-guards.ts";
 
-describe("undeclaredImportsOf", () => {
+describe("listUndeclaredImports", () => {
   it("accepts imports of node: builtins, of each declared peer and dependency and of each one's subpaths", () => {
-    const undeclaredImports = undeclaredImportsOf({
+    const undeclaredImports = listUndeclaredImports({
       outputs: [
         {
           path: "chunks/chunk-A.js",
@@ -38,7 +37,7 @@ describe("undeclaredImportsOf", () => {
   });
 
   it("names each output that imports a package declared neither as a peer nor as a dependency, and a bare builtin", () => {
-    const undeclaredImports = undeclaredImportsOf({
+    const undeclaredImports = listUndeclaredImports({
       outputs: [
         {
           path: "chunks/chunk-A.js",
@@ -59,17 +58,17 @@ describe("undeclaredImportsOf", () => {
     });
 
     expect(undeclaredImports).toEqual([
-      "chunks/chunk-A.js imports levn",
-      "src/hone.js imports fs",
-      "src/hone.js imports zod-extra",
-      "src/hone.js imports eslint-plugin-x",
+      { output: "chunks/chunk-A.js", specifier: "levn" },
+      { output: "src/hone.js", specifier: "fs" },
+      { output: "src/hone.js", specifier: "zod-extra" },
+      { output: "src/hone.js", specifier: "eslint-plugin-x" },
     ]);
   });
 });
 
-describe("misplacedEntriesOf", () => {
+describe("listMisplacedEntries", () => {
   it("accepts entries emitted at their own path holding their own code", () => {
-    const misplacedEntries = misplacedEntriesOf({
+    const misplacedEntries = listMisplacedEntries({
       entryPoints: ["mechanisms/eslint/runner/runner.ts"],
       outputs: [
         {
@@ -86,7 +85,7 @@ describe("misplacedEntriesOf", () => {
   });
 
   it("names an entry whose code another entry pulled into a shared chunk, and an entry with no output at its path", () => {
-    const misplacedEntries = misplacedEntriesOf({
+    const misplacedEntries = listMisplacedEntries({
       entryPoints: ["mechanisms/eslint/runner/runner.ts", "src/hone.ts"],
       outputs: [
         {
@@ -107,8 +106,11 @@ describe("misplacedEntriesOf", () => {
     });
 
     expect(misplacedEntries).toEqual([
-      "mechanisms/eslint/runner/runner.ts is not emitted with its own code at mechanisms/eslint/runner/runner.js",
-      "src/hone.ts is not emitted with its own code at src/hone.js",
+      {
+        entryPoint: "mechanisms/eslint/runner/runner.ts",
+        built: "mechanisms/eslint/runner/runner.js",
+      },
+      { entryPoint: "src/hone.ts", built: "src/hone.js" },
     ]);
   });
 });
@@ -133,8 +135,8 @@ describe("mapPinsToLockProblems", () => {
     const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
 
     expect(problems).toEqual([
-      "zod is pinned to 4.4.2, not the locked 4.4.3",
-      "@eslint/plugin-kit is pinned to 0.7.4, not the locked 0.7.3",
+      { kind: "pin-not-locked", name: "zod", pin: "4.4.2", locked: "4.4.3" },
+      { kind: "pin-not-locked", name: "@eslint/plugin-kit", pin: "0.7.4", locked: "0.7.3" },
     ]);
   });
 
@@ -144,8 +146,8 @@ describe("mapPinsToLockProblems", () => {
     const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
 
     expect(problems).toEqual([
-      "zod is pinned to ^4.4.3, not the locked 4.4.3",
-      "@eslint/plugin-kit is pinned to >=0.7.3, not the locked 0.7.3",
+      { kind: "pin-not-locked", name: "zod", pin: "^4.4.3", locked: "4.4.3" },
+      { kind: "pin-not-locked", name: "@eslint/plugin-kit", pin: ">=0.7.3", locked: "0.7.3" },
     ]);
   });
 
@@ -154,28 +156,7 @@ describe("mapPinsToLockProblems", () => {
 
     const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
 
-    expect(problems).toEqual([
-      "levn is pinned to 0.4.1, but the lock's root importer holds no version of it",
-    ]);
-  });
-});
-
-describe("bundledPackageCodeOf", () => {
-  it("accepts a bundle that carries no installed package's code", () => {
-    const bundledPackageCode = bundledPackageCodeOf({ packageRoots: [] });
-
-    expect(bundledPackageCode).toEqual([]);
-  });
-
-  it("names each installed package whose code the bundle carries", () => {
-    const bundledPackageCode = bundledPackageCodeOf({
-      packageRoots: ["node_modules/zod", "../../node_modules/levn"],
-    });
-
-    expect(bundledPackageCode).toEqual([
-      "node_modules/zod is bundled into the package",
-      "../../node_modules/levn is bundled into the package",
-    ]);
+    expect(problems).toEqual([{ kind: "pin-unheld", name: "levn", pin: "0.4.1" }]);
   });
 });
 
@@ -208,9 +189,9 @@ describe("listDeadLinks", () => {
     });
 
     expect(deadLinks).toEqual([
-      "README.md links to tests/test-fixtures/walkthrough",
-      "README.md links to MIGRATING.md",
-      "rules/CD-1/README.md links to mechanisms/eslint/CD-1/README.md",
+      { page: "README.md", target: "tests/test-fixtures/walkthrough" },
+      { page: "README.md", target: "MIGRATING.md" },
+      { page: "rules/CD-1/README.md", target: "mechanisms/eslint/CD-1/README.md" },
     ]);
   });
 
@@ -223,7 +204,7 @@ describe("listDeadLinks", () => {
       paths: ["rules/README.md"],
     });
 
-    expect(dead).toEqual(["rules/README.md links to rules/walkthrough.md"]);
+    expect(dead).toEqual([{ page: "rules/README.md", target: "rules/walkthrough.md" }]);
   });
 
   it.each([
@@ -252,7 +233,7 @@ describe("listDeadLinks", () => {
 
     const dead = listDeadLinks({ pages, paths: ["README.md"] });
 
-    expect(dead).toEqual(["README.md links to after.md"]);
+    expect(dead).toEqual([{ page: "README.md", target: "after.md" }]);
   });
 
   it("reads a fence that is never closed as code to the end of the page", () => {
@@ -262,7 +243,7 @@ describe("listDeadLinks", () => {
 
     const dead = listDeadLinks({ pages, paths: ["README.md"] });
 
-    expect(dead).toEqual(["README.md links to before.md"]);
+    expect(dead).toEqual([{ page: "README.md", target: "before.md" }]);
   });
 
   it("accepts a link to a listed file whose text it was not given", () => {
@@ -275,9 +256,9 @@ describe("listDeadLinks", () => {
   });
 });
 
-describe("versionMentionsOf", () => {
+describe("listVersionMentions", () => {
   it("accepts pages naming a placeholder tarball, older versions in prose, toolchain versions and other packages' tarballs", () => {
-    const versionMentions = versionMentionsOf({
+    const versionMentions = listVersionMentions({
       files: [
         {
           path: "README.md",
@@ -301,7 +282,7 @@ describe("versionMentionsOf", () => {
   });
 
   it("names each versioned tarball of the package a shipped page names, at any version", () => {
-    const versionMentions = versionMentionsOf({
+    const versionMentions = listVersionMentions({
       files: [
         { path: "README.md", text: "wrote artefacts/hailstails-hone-0.0.0.tgz" },
         { path: "ADOPTING.md", text: "vendor/hailstails-hone/hailstails-hone-0.1.0-pre.3.tgz" },
@@ -311,13 +292,13 @@ describe("versionMentionsOf", () => {
     });
 
     expect(versionMentions).toEqual([
-      "README.md names hailstails-hone-0.0.0.tgz",
-      "ADOPTING.md names hailstails-hone-0.1.0-pre.3.tgz",
+      { file: "README.md", mention: "hailstails-hone-0.0.0.tgz" },
+      { file: "ADOPTING.md", mention: "hailstails-hone-0.1.0-pre.3.tgz" },
     ]);
   });
 
   it("names each shipped page that names the package's current version, with or without a v", () => {
-    const versionMentions = versionMentionsOf({
+    const versionMentions = listVersionMentions({
       files: [
         { path: "README.md", text: "The current version, `0.1.0`, is stable; so is 0.1.0." },
         {
@@ -331,10 +312,10 @@ describe("versionMentionsOf", () => {
     });
 
     expect(versionMentions).toEqual([
-      "README.md names 0.1.0",
-      "README.md names 0.1.0",
-      "ADOPTING.md names v0.1.0",
-      "ADOPTING.md names v0.1.0",
+      { file: "README.md", mention: "0.1.0" },
+      { file: "README.md", mention: "0.1.0" },
+      { file: "ADOPTING.md", mention: "v0.1.0" },
+      { file: "ADOPTING.md", mention: "v0.1.0" },
     ]);
   });
 });

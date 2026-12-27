@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import type { ExecutionFailure } from "../../src/domain/process/execution-failure.ts";
 import type { Result } from "../../src/domain/result.ts";
-import type {
-  ExecutionExit,
-  ExecutionFailure,
-} from "../../src/infrastructure/node/process/execution-port.ts";
+import type { ExecutionExit } from "../../src/infrastructure/node/process/execution-port.ts";
 import { mapExecutionToCommandResult } from "./command-result.ts";
 
 describe("mapExecutionToCommandResult", () => {
@@ -38,11 +36,9 @@ describe("mapExecutionToCommandResult", () => {
       outcome: "failed",
       error: {
         kind: "launch-failed",
-        detail: "spawn git ENOENT",
+        parserText: { kind: "parser-text", parser: "node", text: "spawn git ENOENT" },
         stdout: "",
         stderr: "",
-        code: "ENOENT",
-        signal: undefined,
       },
     };
 

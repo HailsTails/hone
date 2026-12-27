@@ -27,6 +27,7 @@ import type {
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
@@ -39,7 +40,6 @@ import {
   type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -69,6 +69,14 @@ const DEFAULT_FILES = [
   "hone-records",
   "hone.config.json",
   "disciplines.eslint.mjs",
+  "vendor",
+  "disciplines.json",
+] as const;
+
+const MOVED_SETTINGS_FILES = [
+  "hone-records",
+  "config/hone.config.json",
+  "packages/a/disciplines.eslint.mjs",
   "vendor",
   "disciplines.json",
 ] as const;
@@ -125,8 +133,16 @@ const commandOver = (request: {
 });
 
 const PORTS: UpgradePorts = {
-  recordsReader: { recordsReadingOf: vi.fn() },
-  boundCatalogueOf: vi.fn(),
+  recordsReader: {
+    recordsReadingOf: () => ({
+      outcome: "ok",
+      value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+    }),
+  },
+  boundCatalogueOf: () => ({
+    outcome: "ok",
+    value: { held: "catalogue", catalogue: TOOL_CATALOGUE.catalogue },
+  }),
   settingsFormat: {
     fileOf: vi.fn(),
     mapSettingsToDocument: vi.fn(),
@@ -134,7 +150,7 @@ const PORTS: UpgradePorts = {
     readLayersObjectForm: vi.fn(),
     mapLayersToDocument: vi.fn(),
   },
-  settingsSourcesOf: vi.fn(),
+  settingsSourcesOf: () => ({ settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() }),
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
@@ -143,7 +159,6 @@ const PORTS: UpgradePorts = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  mapLoadFailureToDetail: vi.fn(),
   recordsEditor: {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
@@ -194,7 +209,7 @@ const CONFIG_ABSENT_REACH = {
   stages: {
     catalogue: () => ({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     }),
     settings: vi.fn(),
     base: vi.fn(),
@@ -449,7 +464,11 @@ describe("runUpgrade", () => {
     const git = createListingGit({
       tracked: {
         outcome: "failed",
-        error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
+        error: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
       },
     });
 
@@ -467,7 +486,11 @@ describe("runUpgrade", () => {
         stopped: "load-failed",
         failure: {
           kind: "git-failed",
-          detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+          detail: {
+            kind: "git-failed",
+            command: "git ls-files",
+            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+          },
         },
       },
     });
@@ -844,23 +867,23 @@ describe("runUpgrade", () => {
           { kind: "create-directory", path: folder },
           { kind: "create-file", path: file, text: "settings" },
           { kind: "replace-file", path: file, text: "new", original: "old" },
+          { kind: "remove-restorable-file", path: file, original: "old" },
+        ],
+      });
+      proofRequest.effects.remove({
+        effects: [
           { kind: "remove-file", path: file },
           { kind: "remove-directory-if-empty", path: folder },
         ],
       });
 
-      expect([
-        create.mock.calls,
-        createNew.mock.calls,
-        write.mock.calls,
-        remove.mock.calls,
-        list.mock.calls,
-        removeEmpty.mock.calls,
-      ]).toEqual([
+      expect([create.mock.calls, createNew.mock.calls, write.mock.calls]).toEqual([
         [[{ path: folder }]],
         [[{ path: file, text: "settings" }]],
         [[{ path: file, text: "new" }]],
-        [[{ path: file }]],
+      ]);
+      expect([remove.mock.calls, list.mock.calls, removeEmpty.mock.calls]).toEqual([
+        [[{ path: file }], [{ path: file }]],
         [[{ path: folder }]],
         [[{ path: folder }]],
       ]);
@@ -1095,7 +1118,7 @@ describe("runUpgrade", () => {
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
   });
 
@@ -1315,7 +1338,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         kind: "run-failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       },
     });
   });
@@ -1382,16 +1405,7 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "packages/a/disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
+    const files = everyOk({ entries: MOVED_SETTINGS_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
@@ -1405,6 +1419,56 @@ describe("runUpgrade", () => {
     const [[proof]] = proofOf.mock.calls;
 
     expect(proof.settingsFile).toBe(settingsFile);
+  });
+
+  it("hands the planned projection the settings file it was given, for an untracked config root to name", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: MOVED_SETTINGS_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const gone = createRepoPath("packages/gone");
+    assert(gone.outcome === "ok");
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      path: { join: () => "/install/rules" },
+      proofOf,
+    });
+    await runUpgrade(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    const projected = await proof.projectionFilesOf({
+      settings: {
+        exclude: [],
+        ruleSets: [],
+        checks: [],
+        checkSettings: [],
+        forfeiture: "this-run",
+        forfeitureOverrides: [],
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [gone.value],
+        eslintProjectionKind: "mjs",
+        target: undefined,
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      },
+      documents: [],
+    });
+
+    expect(projected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projection-failed",
+        failure: {
+          context: "repository",
+          failure: { kind: "config-root-untracked", root: gone.value, settingsFile },
+        },
+      },
+    });
   });
 
   it("writes the settings edit prune-debt makes to the settings file it was given, apart from the version 1 projection file", async () => {
@@ -1479,20 +1543,11 @@ describe("runUpgrade", () => {
     ]);
   });
 
-  it("hands the version 1 check the projection file it was given, apart from the settings file", () => {
+  it("hands the version 1 check the projection file and the settings file it was given, each apart", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "packages/a/disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
+    const files = everyOk({ entries: MOVED_SETTINGS_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
@@ -1521,7 +1576,10 @@ describe("runUpgrade", () => {
       versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
     });
 
-    expect(beforeInput.projectionFile).toBe(projectionFile);
+    expect([beforeInput.projectionFile, beforeInput.settingsFile]).toEqual([
+      projectionFile,
+      settingsFile,
+    ]);
   });
 
   it("hands the version 1 check the upgrade content, and its settings sources the record kinds Hone's catalogue in it gives", () => {

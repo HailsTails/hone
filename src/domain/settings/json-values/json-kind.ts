@@ -1,6 +1,10 @@
 import type { ReadonlyJsonValue } from "./json-value.ts";
 
-export type JsonKind = "string" | "number" | "boolean" | "null" | "array" | "object";
+type JsonKinds = readonly ["string", "number", "boolean", "null", "array", "object"];
+
+export const JSON_KINDS: JsonKinds = ["string", "number", "boolean", "null", "array", "object"];
+
+export type JsonKind = JsonKinds[number];
 
 export type JsonSameness = "same" | "different";
 

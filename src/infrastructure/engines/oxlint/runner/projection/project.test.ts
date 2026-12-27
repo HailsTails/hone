@@ -88,7 +88,10 @@ describe("createProjectionPlan", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "More than one Oxlint config governs packages/app" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "oxlint-configs-share-folder", folder: "packages/app" },
+      },
     });
   });
 

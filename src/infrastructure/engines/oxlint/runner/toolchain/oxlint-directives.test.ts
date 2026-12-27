@@ -36,14 +36,17 @@ describe("createSourcesWithoutDisables", () => {
       outcome: "ok",
       value: new Map([["sources/0/value.ts", Buffer.from("//               \nconst value = 1;")]]),
     });
-    expect(run).toHaveBeenCalledWith(
-      expect.objectContaining({
-        config: "/config/disable-inspection.json",
-        targets: ["sources/0/value.ts"],
-        rules: 0,
-        purpose: "directive-discovery",
-      }),
-    );
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      cli: "/oxlint",
+      folder: "/repo",
+      files: ["sources/0/value.ts"],
+      config: "/config/disable-inspection.json",
+      targets: ["sources/0/value.ts"],
+      sources: new Map([["sources/0/value.ts", source]]),
+      options: ["--report-unused-disable-directives"],
+      rules: 0,
+      purpose: "directive-discovery",
+    });
     expect(sourceText).toBe("// oxlint-disable\nconst value = 1;");
   });
 });
@@ -55,8 +58,11 @@ it("reports the unreadable file when discovering authored disables", () => {
     outcome: "failed",
     error: {
       kind: "tool-failed",
-      detail:
-        'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      detail: {
+        kind: "parser-text",
+        parser: "oxlint",
+        text: 'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      },
     },
   });
   const inspection = createDisableInspection(run);
@@ -74,8 +80,54 @@ it("reports the unreadable file when discovering authored disables", () => {
     outcome: "failed",
     error: {
       kind: "tool-failed",
-      detail:
-        'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      detail: {
+        kind: "parser-text",
+        parser: "oxlint",
+        text: 'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      },
     },
+  });
+});
+
+it.each([
+  {
+    name: "a message about something else, with Oxlint's words",
+    message: "Expected a semicolon",
+    length: 17,
+    fault: {
+      kind: "oxlint-message-unplaced",
+      file: "src/value.ts",
+      message: { kind: "parser-text", parser: "oxlint", text: "Expected a semicolon" },
+    },
+  },
+  {
+    name: "a directive whose comment holds no disable",
+    message: "Unused eslint-disable directive",
+    length: 2,
+    fault: { kind: "oxlint-directive-unknown", file: "src/value.ts" },
+  },
+])("fails as the tool on $name", ({ message, length, fault }) => {
+  const repoRoot = createAbsoluteRoot("/repo");
+  assert(repoRoot.outcome === "ok");
+  const run = vi.fn<typeof runOxlintProcess>().mockReturnValue({
+    outcome: "ok",
+    value: [
+      { filename: "src\\value.ts", message, labels: [{ span: { offset: 0, line: 1, length } }] },
+    ],
+  });
+  const inspection = createDisableInspection(run);
+
+  const directives = inspection.read({
+    cli: "/oxlint",
+    folder: repoRoot.value,
+    files: ["src/value.ts"],
+    config: "/config/disable-inspection.json",
+    targets: ["src/value.ts"],
+    sources: new Map([["src/value.ts", Buffer.from("// oxlint-disable")]]),
+  });
+
+  expect(directives).toEqual({
+    outcome: "failed",
+    error: { kind: "tool-failed", detail: fault },
   });
 });

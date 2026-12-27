@@ -5,7 +5,7 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../ports/symptom-catalogue-repository.ts";
-import { toolCatalogueOf } from "./tool-catalogue.ts";
+import { readToolCatalogue } from "./tool-catalogue.ts";
 
 const INSTALL = "/install";
 
@@ -21,7 +21,7 @@ const FILE_TEXT: FileTextPort = {
   write: vi.fn<FileTextPort["write"]>(),
 };
 
-describe("toolCatalogueOf", () => {
+describe("readToolCatalogue", () => {
   it("gives the install's catalogue, bound under the install root as Hone's own rule set through the port it is given", () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
@@ -48,7 +48,7 @@ describe("toolCatalogueOf", () => {
       .fn<BoundCatalogueOf>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "catalogue", catalogue: installed } });
 
-    const catalogue = toolCatalogueOf({
+    const catalogue = readToolCatalogue({
       boundCatalogueOf,
       fileText: FILE_TEXT,
       path: POSIX,
@@ -73,7 +73,7 @@ describe("toolCatalogueOf", () => {
       .fn<BoundCatalogueOf>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "none" } });
 
-    const catalogue = toolCatalogueOf({
+    const catalogue = readToolCatalogue({
       boundCatalogueOf,
       fileText: FILE_TEXT,
       path: POSIX,
@@ -83,7 +83,7 @@ describe("toolCatalogueOf", () => {
     expect(catalogue).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: { kind: "catalogue-not-read", path: CATALOGUE_PATH, reason: { reason: "absent" } },
       },
     });
@@ -101,7 +101,7 @@ describe("toolCatalogueOf", () => {
       },
     });
 
-    const catalogue = toolCatalogueOf({
+    const catalogue = readToolCatalogue({
       boundCatalogueOf,
       fileText: FILE_TEXT,
       path: POSIX,
@@ -111,7 +111,7 @@ describe("toolCatalogueOf", () => {
     expect(catalogue).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: {
           kind: "catalogue-not-read",
           path: CATALOGUE_PATH,

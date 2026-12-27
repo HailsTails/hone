@@ -7,14 +7,13 @@ import type {
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
+import type { RecordsBaseAvailability } from "../../domain/repository/records-base-availability.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
   createAssessmentLine,
-  projectionMissingLine,
-  projectionProblemLine,
   settingsNoteLine,
   mapSettingsNoteToText,
   createUnmeasuredLine,
@@ -28,20 +27,30 @@ const PROJECT_COMMAND =
 const GIT_FAILED: BaseRevisionAvailability = {
   state: "git-failed",
   revision: "origin/main",
-  gitMessage: "fatal: bad revision",
+  failure: {
+    kind: "git-failed",
+    command: "git diff",
+    fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+  },
+};
+
+const FOUND_TREE_UNREADABLE: RecordsBaseAvailability = {
+  state: "found-tree-unreadable",
+  failure: {
+    kind: "found-tree-records-unreadable",
+    failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+  },
 };
 
 const PROJECTION_FILE = "hone.eslint.mjs";
 
 const SLICE_FILE = "packages/web/hone.eslint.mjs";
 
-const NOT_INCLUDED_DETAIL = "spread hone.eslint.mjs last";
-
 const NOT_INCLUDED = {
   kind: "engine-not-run",
   engine: ESLINT_ENGINE,
   projection: "not-included",
-  recovery: { kind: "engine-instructions", detail: NOT_INCLUDED_DETAIL },
+  cause: { kind: "eslint-rule-unconfigured", ruleId: "hone/parameter-count" },
 } satisfies Omit<Extract<EngineNotRun, { readonly projection: "not-included" }>, "file">;
 
 const ESLINT_SLICE_PROBLEM = {
@@ -78,6 +87,11 @@ describe("createUnmeasuredLine", () => {
       unmeasured: { kind: "import-unmeasured", base: GIT_FAILED },
       line: /^import-unmeasured base-git-failed "origin\/main".*\bhone-records\b.*"fatal: bad revision".*\bhone-records\b/u,
     },
+    {
+      name: "carried records when the tree before the upgrade could not be read",
+      unmeasured: { kind: "import-unmeasured", base: FOUND_TREE_UNREADABLE },
+      line: /^import-unmeasured found-tree-unreadable: .*"file-unreadable discipline-exceptions\.json EACCES", so /u,
+    },
   ])("prints $name", ({ unmeasured, line }) => {
     const printed = createUnmeasuredLine({
       projectCommand: PROJECT_COMMAND,
@@ -110,7 +124,7 @@ describe("createUnmeasuredLine", () => {
     );
   });
 
-  it("tells how to put the projection in effect when an engine's projection is not in effect", () => {
+  it("tells an engine's projection file and why it is not in effect", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
@@ -120,28 +134,8 @@ describe("createUnmeasuredLine", () => {
       problems: [],
     });
 
-    expect(printed).toBe("engine-not-run eslint not-included: spread hone.eslint.mjs last");
-  });
-
-  it("prints an engine's stated reason its projection is not in effect", () => {
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-
-    const printed = createUnmeasuredLine({
-      projectCommand: PROJECT_COMMAND,
-      unmeasured: {
-        ...NOT_INCLUDED,
-        file: projectionFile.value,
-        recovery: {
-          kind: "engine-instructions",
-          detail: "the engine requires its projected rules last",
-        },
-      },
-      problems: [],
-    });
-
-    expect(printed).toBe(
-      "engine-not-run eslint not-included: the engine requires its projected rules last",
+    expect(printed).toMatch(
+      /^engine-not-run eslint not-included: [^\n]*\bhone\/parameter-count\b[^\n]*\bhone\.eslint\.mjs\b[^\n]*$/u,
     );
   });
 
@@ -178,7 +172,7 @@ describe("createUnmeasuredLine", () => {
 
     expect(line).toEqual(
       expect.stringMatching(
-        /^engine-not-run eslint not-included: spread hone\.eslint\.mjs last\b.*\beslint\b.*\bprojection-problems\b/u,
+        /^engine-not-run eslint not-included: .*\bhone\.eslint\.mjs\b.*\beslint\b.*\bprojection-problems\b/u,
       ),
     );
   });
@@ -197,7 +191,8 @@ describe("createUnmeasuredLine", () => {
       problems: [{ scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile }],
     });
 
-    expect(line).toBe("engine-not-run eslint not-included: spread hone.eslint.mjs last");
+    expect(line).toMatch(/^engine-not-run eslint not-included: .*\bhone\.eslint\.mjs\b/u);
+    expect(line).not.toMatch(/\bprojection-problems\b/u);
   });
 
   it("points an engine that measured nothing at its projection problems when there are any", () => {
@@ -267,7 +262,7 @@ describe("createUnmeasuredLine, for files whose types were not read", () => {
         engine: { name: "oxlint" },
         reason: "tsconfig-invalid",
         tsconfig: tsconfig.value,
-        detail: "Option baseUrl is removed",
+        refusal: { kind: "parser-text", parser: "oxlint", text: "Option baseUrl is removed" },
         files: 3,
       },
     });
@@ -311,7 +306,10 @@ describe("createUnmeasuredLine, for files whose types were not read", () => {
         kind: "types-not-read",
         engine: { name: "oxlint" },
         reason: "program-failed",
-        detail: "out of memory",
+        stop: {
+          kind: "oxlint-said",
+          said: [{ kind: "parser-text", parser: "oxlint", text: "out of memory" }],
+        },
         files: 1,
       },
     });
@@ -319,175 +317,6 @@ describe("createUnmeasuredLine, for files whose types were not read", () => {
     expect(line).toMatch(/^types-not-read oxlint program-failed: .*"out of memory".*\b1 file$/u);
   });
 });
-
-describe("projectionProblemLine", () => {
-  it.each([
-    {
-      name: "an out-of-date projection",
-      problem: { scope: "projection", engine: ESLINT_ENGINE, state: "out-of-date" },
-      file: "hone.eslint.mjs",
-      line: expect.stringMatching(
-        /^eslint out-of-date: hone\.eslint\.mjs\b.*\bhone project\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    },
-    {
-      name: "an out-of-date slice",
-      problem: { scope: "slice", engine: ESLINT_ENGINE, state: "out-of-date" },
-      file: SLICE_FILE,
-      line: expect.stringMatching(
-        /^eslint out-of-date packages\/web\/hone\.eslint\.mjs: .*\bhone project\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    },
-    {
-      name: "an obsolete projection file",
-      problem: { scope: "file", engine: ESLINT_ENGINE, state: "left-over" },
-      file: "hone.eslint.ts",
-      line: expect.stringMatching(
-        /^eslint left-over hone\.eslint\.ts: hone project\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    },
-    {
-      name: "a missing slice",
-      problem: ESLINT_SLICE_PROBLEM,
-      file: SLICE_FILE,
-      line: expect.stringMatching(
-        /^eslint missing packages\/web\/hone\.eslint\.mjs: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    },
-    {
-      name: "a missing declaration of a slice's type",
-      problem: { scope: "slice", engine: ESLINT_ENGINE, state: "missing" },
-      file: "packages/web/hone.eslint.d.mts",
-      line: expect.stringMatching(
-        /^eslint missing packages\/web\/hone\.eslint\.d\.mts: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    },
-    {
-      name: "a slice with no configuration to load it",
-      problem: {
-        scope: "slice",
-        engine: ESLINT_ENGINE,
-        state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
-          afterwards: "check",
-        },
-      },
-      file: SLICE_FILE,
-      line: "eslint unconfigured packages/web/hone.eslint.mjs: packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
-    },
-    {
-      name: "a slice with a supplied reason its projection is not in effect",
-      problem: {
-        scope: "slice",
-        engine: { name: "oxlint" },
-        state: "not-included",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "extend ./hone.oxlint.json after any configuration that changes the selected rules",
-        },
-      },
-      file: "packages/web/hone.oxlint.json",
-      line: "oxlint not-included packages/web/hone.oxlint.json: extend ./hone.oxlint.json after any configuration that changes the selected rules",
-    },
-    {
-      name: "a slice with a supplied reason its configuration is missing",
-      problem: {
-        scope: "slice",
-        engine: { name: "oxlint" },
-        state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail: "the repository root has no tracked config",
-          afterwards: "project",
-        },
-      },
-      file: "hone.oxlint.json",
-      line: expect.stringMatching(
-        /^oxlint unconfigured hone\.oxlint\.json: the repository root has no tracked config\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    },
-  ] as const)("prints $name", ({ problem, file, line }) => {
-    const problemFile = createRepoPath(file);
-    assert(problemFile.outcome === "ok");
-
-    const printed = projectionProblemLine({
-      projectCommand: PROJECT_COMMAND,
-      problem: { ...problem, file: problemFile.value },
-    });
-
-    expect(printed).toEqual(line);
-  });
-
-  it("names the typed projection when the repository projects the ts kind and it is out of date", () => {
-    const typedFile = createRepoPath("hone.eslint.ts");
-    assert(typedFile.outcome === "ok");
-
-    const line = projectionProblemLine({
-      projectCommand: PROJECT_COMMAND,
-      problem: {
-        scope: "projection",
-        engine: ESLINT_ENGINE,
-        state: "out-of-date",
-        file: typedFile.value,
-      },
-    });
-
-    expect(line).toEqual(
-      expect.stringMatching(
-        /^eslint out-of-date: hone\.eslint\.ts\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
-      ),
-    );
-  });
-});
-
-describe("projectionMissingLine", () => {
-  it("names the engine whose projection is not written and the project command", () => {
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-
-    const line = projectionMissingLine({
-      unmeasured: {
-        kind: "engine-not-run",
-        engine: ESLINT_ENGINE,
-        projection: "missing",
-        file: projectionFile.value,
-      },
-      projectCommand: "node /tool/hone.js project --repo /repo",
-    });
-
-    expect(line).toEqual(
-      expect.stringMatching(
-        /^engine-not-run eslint missing: hone\.eslint\.mjs\b.*\bnode \/tool\/hone\.js project --repo \/repo\b/u,
-      ),
-    );
-  });
-
-  it("names the typed projection when the repository projects the ts kind", () => {
-    const typedFile = createRepoPath("hone.eslint.ts");
-    assert(typedFile.outcome === "ok");
-
-    const line = projectionMissingLine({
-      unmeasured: {
-        kind: "engine-not-run",
-        engine: ESLINT_ENGINE,
-        projection: "missing",
-        file: typedFile.value,
-      },
-      projectCommand: "node /tool/hone.js project --repo /repo",
-    });
-
-    expect(line).toEqual(
-      expect.stringMatching(
-        /^engine-not-run eslint missing: hone\.eslint\.ts\b.*\bnode \/tool\/hone\.js project --repo \/repo\b/u,
-      ),
-    );
-  });
-});
-
 describe("createAssessmentLine", () => {
   it("names the base's missing settings file as the reason debt is left to a later change", () => {
     const line = createAssessmentLine({

@@ -7,7 +7,7 @@ import {
   everyRendered,
   factLines,
   itemPaths,
-  namedEntryOf,
+  readNamedEntry,
   pageOf,
   pointedTitleOf,
   principleOfPointed,
@@ -244,7 +244,7 @@ describe("pointedTitleOf", () => {
 
     expect(pointedTitle).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
+      error: { kind: "entry-missing", listing: "rules", name: "unheld-rule" },
     });
   });
 
@@ -253,7 +253,7 @@ describe("pointedTitleOf", () => {
 
     expect(pointedTitle).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\bprinciples\b.*\bunheld-principle\b/u),
+      error: { kind: "entry-missing", listing: "principles", name: "unheld-principle" },
     });
   });
 });
@@ -282,14 +282,14 @@ describe("principleOfPointed", () => {
 
     expect(principle).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
+      error: { kind: "entry-missing", listing: "rules", name: "unheld-rule" },
     });
   });
 });
 
-describe("namedEntryOf", () => {
+describe("readNamedEntry", () => {
   it("gives the entry of that name", () => {
-    const namedEntry = namedEntryOf({
+    const namedEntry = readNamedEntry({
       entries: FILE.principles,
       name: "one-place-decides",
       listing: "principles",
@@ -302,7 +302,7 @@ describe("namedEntryOf", () => {
   });
 
   it("fails naming the listing and the name it does not hold", () => {
-    const namedEntry = namedEntryOf({
+    const namedEntry = readNamedEntry({
       entries: FILE.principles,
       name: "unheld",
       listing: "principles",
@@ -310,7 +310,7 @@ describe("namedEntryOf", () => {
 
     expect(namedEntry).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\bprinciples\b.*\bunheld\b/u),
+      error: { kind: "entry-missing", listing: "principles", name: "unheld" },
     });
   });
 });
@@ -333,7 +333,7 @@ describe("everyRendered", () => {
 
     expect(rendered).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
+      error: { kind: "entry-missing", listing: "rules", name: "unheld-rule" },
     });
   });
 });

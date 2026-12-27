@@ -18,19 +18,16 @@ const measureInProcess = async (request: {
   readonly moduleUrl: string;
   readonly measuring: Measuring;
 }): Promise<Result<readonly NamedEngineRun[], RunLoadFailure>> => {
-  if (INSTALLED_PORTS.outcome === "failed") {
-    return { outcome: "failed", error: { context: "shared", failure: INSTALLED_PORTS.error } };
-  }
   const { tree, ...locations } = request.measuring;
   const stages = {
-    ...INSTALLED_PORTS.value.stagesOver({
-      ports: INSTALLED_PORTS.value,
+    ...INSTALLED_PORTS.stagesOver({
+      ports: INSTALLED_PORTS,
       locations: {
         ...locations,
         moduleExtension: moduleExtensionOf({ moduleUrl: request.moduleUrl }),
       },
     }),
-    base: createBaseStage({ git: INSTALLED_PORTS.value.gitCommit, repoRoot: locations.repoRoot }),
+    base: createBaseStage({ git: INSTALLED_PORTS.gitCommit, repoRoot: locations.repoRoot }),
   };
   const inputs = createVersionTwoInputs({ stages, requested: NO_BASE_REQUESTED });
   if (inputs.outcome === "failed") return inputs;

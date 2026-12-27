@@ -1,8 +1,8 @@
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { ContentFileFailure } from "../../../domain/content-files/content-file-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 
 export type SettingsTextFailure = Extract<
-  LoadFailure,
+  ContentFileFailure,
   { readonly kind: "file-unreadable" } | { readonly kind: "file-unwritable" }
 >;
 

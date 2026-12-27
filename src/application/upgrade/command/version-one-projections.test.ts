@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -222,7 +222,11 @@ describe("createRepositoryVersionOneProjections", () => {
     const recorded = createRecorded(projectionFile);
     const failure: LoadFailure = {
       kind: "git-failed",
-      detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+      detail: {
+        kind: "git-failed",
+        command: "git ls-files",
+        fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+      },
     };
     const project = vi
       .fn<VersionOneProject>()

@@ -1,24 +1,23 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
+import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
+import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/edition-pin.ts";
-import {
-  JSON_KIND_NAMES,
-  jsonKindOf,
-  sameJsonValue,
-} from "../../../domain/settings/json-values/json-kind.ts";
+import { jsonKindOf, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
-import { layersWireSchema } from "../../hone-config-file/layers.ts";
+import { layersWireSchema, mapLayersToFaults } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { readDocumentFields } from "../document-fields.ts";
 import { editionSchema } from "../edition.ts";
-import { parsedJson } from "../parsed-json.ts";
+import { mapTextToJson } from "../parsed-json.ts";
 
 export const SUPPORTED_VERSION = 1;
 
@@ -38,15 +37,11 @@ export const readVersionOneJsonText = (request: {
       error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
     };
   }
-  const parsed = parsedJson({ text: text.value });
+  const parsed = mapTextToJson({ text: text.value });
   if (parsed.outcome === "failed") {
     return {
       outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: request.path,
-        detail: { kind: "unconverted", text: parsed.error },
-      },
+      error: { kind: "file-malformed", path: request.path, detail: parsed.error },
     };
   }
   const document = parsed.value;
@@ -72,9 +67,6 @@ export const readVersionOneJson = (request: {
   return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.document };
 };
 
-export const mapEntriesToCount = (entries: readonly unknown[]): "empty" | "some" =>
-  entries.length > 0 ? "some" : "empty";
-
 const alongsideFileSchema = z.object({ fileName: repoPathSchema, source: z.string() });
 
 type AlongsideFiles = readonly [AlongsideFile, ...AlongsideFile[]];
@@ -83,10 +75,8 @@ const alongsideFilesSchema = z
   .array(alongsideFileSchema)
   .transform((files, context): AlongsideFiles => {
     const [first, ...rest] = files;
-    if (first !== undefined) {
-      return [first, ...rest];
-    }
-    context.addIssue({ code: "custom", message: "names no file; leave alongside out instead" });
+    if (first !== undefined) return [first, ...rest];
+    context.addIssue({ code: "too_small", origin: "array", minimum: 1, input: files });
     return z.NEVER;
   });
 
@@ -101,67 +91,127 @@ export const sourceCaseSchema = z.object({
   alongside: alongsideFilesSchema.optional(),
 });
 
-const flagCaseSchema = sourceCaseSchema.refine(
-  (sourceCase) => mapEntriesToCount(sourceCase.expectedLines) === "some",
-  { error: "a flag case names no expected line" },
-);
+export const flagCaseSchema = sourceCaseSchema.extend({
+  expectedLines: z.array(z.number()).min(1),
+});
 
-const allowCaseSchema = sourceCaseSchema.refine(
-  (sourceCase) => mapEntriesToCount(sourceCase.expectedLines) === "empty",
-  { error: "an allow case names expected lines" },
-);
+export const allowCaseSchema = sourceCaseSchema.extend({
+  expectedLines: z.array(z.number()).max(0),
+});
 
 export const anchorKindSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("keyword"), keyword: z.string() }),
   z.object({ kind: z.literal("file") }),
 ]);
 
-export const clauseCasesSchema = z.object({
-  flag: z.array(flagCaseSchema).refine((entries) => mapEntriesToCount(entries) === "some", {
-    error: "a mechanical clause has no flag case",
-  }),
-  allow: z.array(allowCaseSchema).refine((entries) => mapEntriesToCount(entries) === "some", {
-    error: "a mechanical clause has no allow case",
-  }),
+const clauseCasesSchema = z.object({
+  flag: z.array(flagCaseSchema).min(1),
+  allow: z.array(allowCaseSchema).min(1),
 });
+
+const layeredCasesSchema = z
+  .array(z.object({ name: z.string(), layers: layersWireSchema }).nullable().catch(null))
+  .catch([]);
+
+const layeredCaseListsSchema = z
+  .object({ flag: layeredCasesSchema, allow: layeredCasesSchema })
+  .catch({ flag: [], allow: [] });
+
+export const mapDocumentToLayersFaults = (request: {
+  readonly document: unknown;
+}): readonly SourceCaseFault[] => {
+  const { flag, allow } = layeredCaseListsSchema.parse(request.document);
+  return [...flag, ...allow]
+    .filter((layered) => layered !== null)
+    .flatMap(({ name, layers }) =>
+      mapLayersToFaults(layers).map((fault): SourceCaseFault => ({
+        kind: "case-layers-refused",
+        sourceCase: name,
+        fault,
+      })),
+    );
+};
+
+export const readClauseCases = (request: {
+  readonly document: unknown;
+}): Result<z.output<typeof clauseCasesSchema>, readonly SourceCaseFault[]> => {
+  const layersFaults = mapDocumentToLayersFaults(request);
+  const cases = readDocumentFields({ schema: clauseCasesSchema, document: request.document });
+  if (cases.outcome === "failed") {
+    return { outcome: "failed", error: [...cases.error, ...layersFaults] };
+  }
+  return layersFaults.length > 0 ? { outcome: "failed", error: layersFaults } : cases;
+};
 
 export const isSourceCaseSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof sourceCaseSchema>>,
   SourceCase
 > = true;
 
-const clauseSettingDeclarationSchema = z
-  .strictObject({
-    kind: z.enum(CHECK_SETTING_KINDS).optional(),
-    default: z.json(),
-    choices: z.array(z.json()).min(1).optional(),
-  })
-  .superRefine((declaration, context) => {
-    if (declaration.choices === undefined) return;
-    const defaultKind = jsonKindOf({ value: declaration.default });
-    if (declaration.choices.some((choice) => jsonKindOf({ value: choice }) !== defaultKind)) {
-      context.addIssue({
-        code: "custom",
-        path: ["choices"],
-        message: `every choice must be ${JSON_KIND_NAMES[defaultKind]}, as the default is`,
-      });
-    }
-    if (
-      !declaration.choices.some(
-        (choice) => sameJsonValue({ left: choice, right: declaration.default }) === "same",
-      )
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["default"],
-        message: "the default must be one of the choices",
-      });
-    }
-  });
+const clauseSettingDeclarationSchema = z.strictObject({
+  kind: z.enum(CHECK_SETTING_KINDS).optional(),
+  default: z.json(),
+  choices: z.array(z.json()).min(1).optional(),
+});
 
 export const clauseSettingDeclarationsSchema = z
   .record(z.string().min(1), clauseSettingDeclarationSchema)
-  .default({})
-  .refine((declarations) => !Object.hasOwn(declarations, RESERVED_EDITION_SETTING), {
-    error: `${RESERVED_EDITION_SETTING} is reserved for the clause's editions; declare them under editions`,
-  });
+  .default({});
+
+type ClauseSettingDeclarationWire = z.output<typeof clauseSettingDeclarationSchema>;
+
+const mapDeclarationToRefusedFields = (request: {
+  readonly path: FieldPath;
+  readonly declaration: ClauseSettingDeclarationWire;
+}): readonly FieldRefused[] => {
+  const { choices, default: declared } = request.declaration;
+  if (choices === undefined) {
+    return [];
+  }
+  const expected = jsonKindOf({ value: declared });
+  const unlike = choices.flatMap((choice, index): readonly FieldRefused[] =>
+    jsonKindOf({ value: choice }) === expected
+      ? []
+      : [
+          {
+            kind: "field-refused",
+            path: [...request.path, "choices", index],
+            refusal: { kind: "kind-unlike-default", expected },
+          },
+        ],
+  );
+  return choices.some((choice) => sameJsonValue({ left: choice, right: declared }) === "same")
+    ? unlike
+    : [
+        ...unlike,
+        {
+          kind: "field-refused",
+          path: [...request.path, "default"],
+          refusal: { kind: "default-not-a-choice" },
+        },
+      ];
+};
+
+export const mapSettingDeclarationsToRefusedFields = (request: {
+  readonly path: FieldPath;
+  readonly declarations: z.output<typeof clauseSettingDeclarationsSchema>;
+}): readonly FieldRefused[] => {
+  const reserved: readonly FieldRefused[] = Object.hasOwn(
+    request.declarations,
+    RESERVED_EDITION_SETTING,
+  )
+    ? [
+        {
+          kind: "field-refused",
+          path: [...request.path, RESERVED_EDITION_SETTING],
+          refusal: { kind: "setting-reserved-for-editions" },
+        },
+      ]
+    : [];
+  return [
+    ...reserved,
+    ...Object.entries(request.declarations).flatMap(([name, declaration]) =>
+      mapDeclarationToRefusedFields({ path: [...request.path, name], declaration }),
+    ),
+  ];
+};

@@ -1,14 +1,15 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { type VersionOneReads, createVersionOneEntries } from "./version-one-entries.ts";
 
 const createEntriesReading = (request: {
-  readonly read: ReturnType<VersionOneReads["readEntries"]>;
-}): VersionOneReads["readEntries"] =>
-  vi.fn<VersionOneReads["readEntries"]>().mockReturnValue(request.read);
+  readonly read: ReturnType<VersionOneReads<GitFailure>["readEntries"]>;
+}): VersionOneReads<GitFailure>["readEntries"] =>
+  vi.fn<VersionOneReads<GitFailure>["readEntries"]>().mockReturnValue(request.read);
 
 describe("createVersionOneEntries", () => {
   it("gives the entries the version 1 repository reads at the base, with each as the JSON value it carries", () => {
@@ -37,7 +38,7 @@ describe("createVersionOneEntries", () => {
           ],
         },
       }),
-      readText: vi.fn<VersionOneReads["readText"]>(),
+      readText: vi.fn<VersionOneReads<GitFailure>["readText"]>(),
     }).atBase();
 
     expect(entries).toEqual({
@@ -96,7 +97,7 @@ describe("createVersionOneEntries", () => {
           ],
         },
       }),
-      readText: vi.fn<VersionOneReads["readText"]>(),
+      readText: vi.fn<VersionOneReads<GitFailure>["readText"]>(),
     }).atBase();
 
     expect(entries).toEqual({ outcome: "ok", value: [] });
@@ -111,15 +112,23 @@ describe("createVersionOneEntries", () => {
       readEntries: createEntriesReading({
         read: {
           outcome: "failed",
-          error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
+          error: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "unknown revision" },
+          },
         },
       }),
-      readText: vi.fn<VersionOneReads["readText"]>(),
+      readText: vi.fn<VersionOneReads<GitFailure>["readText"]>(),
     }).atBase();
 
     expect(entries).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-tree",
+        fault: { kind: "parser-text", parser: "git", text: "unknown revision" },
+      },
     });
   });
 });
@@ -132,7 +141,7 @@ describe("createVersionOneEntries reading the selection at the base", () => {
       assert(selectionFile.outcome === "ok");
       const importBoundaries = createClauseAddress("CD-19#import-boundaries");
       assert(importBoundaries.outcome === "ok");
-      const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+      const readText = vi.fn<VersionOneReads<GitFailure>["readText"]>().mockReturnValue({
         outcome: "ok",
         value: {
           presence: "present-in-base",
@@ -141,7 +150,7 @@ describe("createVersionOneEntries reading the selection at the base", () => {
       });
       const entries = createVersionOneEntries({
         selectionFile: selectionFile.value,
-        readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+        readEntries: vi.fn<VersionOneReads<GitFailure>["readEntries"]>(),
         readText,
       });
       const clauses = createMemberClauseIndex({
@@ -192,9 +201,9 @@ describe("createVersionOneEntries reading the selection at the base", () => {
     assert(selectionFile.outcome === "ok");
     const entries = createVersionOneEntries({
       selectionFile: selectionFile.value,
-      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readEntries: vi.fn<VersionOneReads<GitFailure>["readEntries"]>(),
       readText: vi
-        .fn<VersionOneReads["readText"]>()
+        .fn<VersionOneReads<GitFailure>["readText"]>()
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
     });
 
@@ -206,13 +215,13 @@ describe("createVersionOneEntries reading the selection at the base", () => {
   it("reads the base's disciplines.json that is not JSON as unreadable, never failing", () => {
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
-    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+    const readText = vi.fn<VersionOneReads<GitFailure>["readText"]>().mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", text: "{" },
     });
     const entries = createVersionOneEntries({
       selectionFile: selectionFile.value,
-      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readEntries: vi.fn<VersionOneReads<GitFailure>["readEntries"]>(),
       readText,
     });
 
@@ -229,13 +238,13 @@ describe("createVersionOneEntries reading the selection at the base", () => {
     (text) => {
       const selectionFile = createRepoPath("disciplines.json");
       assert(selectionFile.outcome === "ok");
-      const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+      const readText = vi.fn<VersionOneReads<GitFailure>["readText"]>().mockReturnValue({
         outcome: "ok",
         value: { presence: "present-in-base", text },
       });
       const entries = createVersionOneEntries({
         selectionFile: selectionFile.value,
-        readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+        readEntries: vi.fn<VersionOneReads<GitFailure>["readEntries"]>(),
         readText,
       });
 
@@ -248,13 +257,17 @@ describe("createVersionOneEntries reading the selection at the base", () => {
   it("passes on the git failure that stopped it reading the base's disciplines.json", () => {
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
-    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+    const readText = vi.fn<VersionOneReads<GitFailure>["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git show", detail: "unknown revision" },
+      error: {
+        kind: "git-failed",
+        command: "git show",
+        fault: { kind: "parser-text", parser: "git", text: "unknown revision" },
+      },
     });
     const entries = createVersionOneEntries({
       selectionFile: selectionFile.value,
-      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readEntries: vi.fn<VersionOneReads<GitFailure>["readEntries"]>(),
       readText,
     });
 
@@ -262,7 +275,11 @@ describe("createVersionOneEntries reading the selection at the base", () => {
 
     expect(selection).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git show", detail: "unknown revision" },
+      error: {
+        kind: "git-failed",
+        command: "git show",
+        fault: { kind: "parser-text", parser: "git", text: "unknown revision" },
+      },
     });
   });
 });

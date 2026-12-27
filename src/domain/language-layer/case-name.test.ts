@@ -32,7 +32,7 @@ describe("findCaseNameFaults", () => {
     });
 
     expect(faults).toEqual([
-      "cases names uses-ports, which its title Uses 2 ports names uses-2-ports",
+      { kind: "case-misnamed", name: "uses-ports", title: "Uses 2 ports", titled: "uses-2-ports" },
     ]);
   });
 });

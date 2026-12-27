@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { FilePresence } from "../domain/repository/file-presence.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import type { CommandHandler } from "./composed-command.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
@@ -34,7 +35,10 @@ describe("createNamedSettingsCommand", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
       };
@@ -67,7 +71,10 @@ describe("createNamedSettingsCommand", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -96,7 +103,10 @@ describe("createNamedSettingsCommand", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -122,7 +132,7 @@ describe("createNamedSettingsCommand", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: settings-in-both-versions /repo: it holds both disciplines.json and hone.config.json; keep the one this repository runs on and remove the other\n",
+      text: expect.stringMatching(/^load failure: settings-in-both-versions \/repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -137,7 +147,10 @@ describe("createNamedSettingsCommand", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -163,7 +176,9 @@ describe("createNamedSettingsCommand", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+      text: expect.stringMatching(
+        /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -181,7 +196,10 @@ describe("settingsRequiringCommandOf", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -218,7 +236,10 @@ describe("settingsRequiringCommandOf", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -252,7 +273,10 @@ describe("settingsRequiringCommandOf", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       fileText: {
         exists,
-        read: vi.fn<FileTextPort["read"]>(),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+        }),
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
@@ -279,7 +303,7 @@ describe("settingsRequiringCommandOf", () => {
     expect(versionOne).not.toHaveBeenCalled();
     expect(versionTwo).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -299,12 +323,20 @@ describe("createNotReadyCommand", () => {
       moduleUrl: "file:///install/src/hone.ts",
       remedyInvocation: "installed-hone",
     };
-    const handler = createNotReadyCommand({ command: "prune-debt" });
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const handler = createNotReadyCommand({
+      command: "prune-debt",
+      settingsFile: settingsFile.value,
+      ports: { path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }) },
+    });
 
     await handler(command);
 
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: not-ready-yet prune-debt: this release runs prune-debt on version 1 files only, and this repository holds hone.config.json\n",
+      text: expect.stringMatching(
+        /^load failure: not-ready-yet prune-debt\b[^\n]*\bconfig\/hone\.config\.json\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

@@ -2,13 +2,13 @@ import { createToolRuleSetInEffect } from "../../../domain/language-layer/rule-s
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineCheck } from "../../ports/engine/engine-run.ts";
-import { toolCatalogueOf } from "../tool-catalogue.ts";
+import { readToolCatalogue } from "../tool-catalogue.ts";
 import { mapContentToEngineChecks } from "./engine-checks.ts";
 
 export const mapToolCatalogueToEngineChecks = (
-  request: Parameters<typeof toolCatalogueOf>[0],
+  request: Parameters<typeof readToolCatalogue>[0],
 ): Result<readonly EngineCheck[], RunLoadFailure> => {
-  const catalogue = toolCatalogueOf(request);
+  const catalogue = readToolCatalogue(request);
   if (catalogue.outcome === "failed") {
     return catalogue;
   }
@@ -16,6 +16,6 @@ export const mapToolCatalogueToEngineChecks = (
     content: createToolRuleSetInEffect({ tool: catalogue.value }),
   });
   return checks.outcome === "failed"
-    ? { outcome: "failed", error: { context: "shared", failure: checks.error } }
+    ? { outcome: "failed", error: { context: "catalogue", failure: checks.error } }
     : checks;
 };

@@ -1,6 +1,7 @@
 import type { EngineBindingsRepository } from "../../application/ports/engine-bindings-repository.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
+import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
 import {
   type AddressedCheck,
   type CheckAddressText,
@@ -8,7 +9,6 @@ import {
   mapTextToCheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { CatalogueReadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { EngineBindings } from "../../domain/rule-set/engine-bindings.ts";
@@ -62,7 +62,7 @@ const namedBindingOf = (request: {
     return { outcome: "ok", value: [{ address, engine: request.engine }] };
   }
   const { error } = piece;
-  return error.kind === "piece-missing"
+  return error.kind === "check-missing"
     ? { outcome: "ok", value: [] }
     : { outcome: "failed", error };
 };

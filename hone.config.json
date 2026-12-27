@@ -111,6 +111,9 @@
     "failure-shaped-as-success#unread-outcome": {
       "edition": "2"
     },
+    "loop-keyword#loop-statement": {
+      "edition": "2"
+    },
     "name-off-its-casing#naming-convention": {
       "edition": "2"
     },
@@ -152,6 +155,9 @@
       "edition": "2"
     },
     "throw-or-catch-in-a-test#try-block": {
+      "edition": "2"
+    },
+    "wide-input#unread-parameter": {
       "edition": "2"
     }
   },

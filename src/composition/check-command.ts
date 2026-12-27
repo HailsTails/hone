@@ -2,7 +2,7 @@ import type { CheckArguments } from "../application/ports/command/command-argume
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { GitPrePushPort, PrePushScope } from "../application/ports/git-port.ts";
 import type { VersionTwoRun } from "../application/run/version-two-run.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import { runVerdictOf } from "../domain/report/report-sections.ts";
 import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { Result } from "../domain/result.ts";
@@ -10,6 +10,7 @@ import {
   VERSION_TWO_REPORT_OUTPUTS,
   type VersionTwoReportOutput,
 } from "../domain/settings/report-output.ts";
+import { createArgumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import {
   type ParsedCheckArguments,
   parseCheckArguments,
@@ -22,7 +23,10 @@ import {
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createDefaultGitPrePushPort } from "../infrastructure/git/git-port.ts";
-import { readStandardInput } from "../infrastructure/node/process/standard-input.ts";
+import {
+  readStandardInput,
+  type StandardInput,
+} from "../infrastructure/node/process/standard-input.ts";
 import {
   type RunReportTextRequest,
   renderRunReportText,
@@ -140,13 +144,7 @@ export const VERSION_TWO_CHECK: ToolCommand<
   parse: (request) => {
     const parsed = parseVersionTwoCheck(request);
     return parsed.outcome === "ok" && "prePushRemote" in parsed.value
-      ? {
-          outcome: "failed",
-          error: {
-            kind: "arguments-invalid",
-            detail: "Run hone check --pre-push from the Git hook.",
-          },
-        }
+      ? createArgumentsInvalid({ problem: { kind: "pre-push-outside-hook" } })
       : parsed;
   },
   run: (request) => {
@@ -167,7 +165,7 @@ type CheckCommandRun =
 
 type PrePushCheckPorts = {
   readonly git: GitPrePushPort;
-  readonly read: () => Promise<string>;
+  readonly read: () => Promise<StandardInput>;
 };
 
 const runCheck = async (
@@ -194,19 +192,22 @@ export const createVersionTwoCheck = (
     if (!("prePushRemote" in parsed)) {
       return runCheck({ ...request, located: located.value, fallback: { kind: "none" } });
     }
+    const input = await prePush.read();
+    if (input.kind === "terminal") {
+      return loadFailed({
+        failure: { kind: "arguments-invalid", problem: { kind: "pre-push-outside-hook" } },
+      });
+    }
     const basis = prePush.git.resolveScope({
       repoRoot: located.value.repoRoot,
       remote: parsed.prePushRemote,
-      updates: await prePush.read(),
+      updates: input.text,
     });
     if (basis.outcome === "failed") {
       return loadFailed({
         failure: {
           kind: "git-failed",
-          detail:
-            basis.error.kind === "git-failed"
-              ? { kind: "unconverted", text: basis.error.detail }
-              : basis.error,
+          detail: basis.error,
         },
       });
     }

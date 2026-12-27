@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
@@ -6,7 +6,8 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../../content-files/parsed-json.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { suppressionsFileSchema } from "./eslint-file-schemas.ts";
 import { type CheckSubject, repoPathResolved, type ScannedRule } from "./package-script-scanner.ts";
 
@@ -52,7 +53,11 @@ const createAppendedExceptions = (request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `${request.location}: key ${request.key} names no file inside the repository`,
+        detail: {
+          kind: "suppression-outside-repository",
+          location: request.location,
+          key: request.key,
+        },
       },
     };
   }
@@ -81,28 +86,42 @@ export type SuppressionsReader = (request: {
   readonly location: RepoPath;
 }) => Result<SuppressionsFile, RunnerFailure>;
 
-export const suppressionsFileOf = (request: {
+export const mapTextToSuppressionsFile = (request: {
   readonly location: RepoPath;
   readonly text: string;
 }): Result<SuppressionsFile, RunnerFailure> => {
-  const json = parsedJson({ text: request.text });
+  const json = mapTextToJson({ text: request.text });
   if (json.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.location}: ${json.error}` },
-    };
-  }
-  const suppressions = suppressionsFileSchema.safeParse(json.value);
-  if (!suppressions.success) {
     return {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `${request.location}: ${z.prettifyError(suppressions.error)}`,
+        detail: {
+          kind: "suppressions-unparseable",
+          location: request.location,
+          detail: json.error,
+        },
       },
     };
   }
-  return { outcome: "ok", value: suppressions.data };
+  const suppressions = readDocumentFields({
+    schema: suppressionsFileSchema,
+    document: json.value,
+  });
+  if (suppressions.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "suppressions-refused",
+          location: request.location,
+          fields: suppressions.error,
+        },
+      },
+    };
+  }
+  return suppressions;
 };
 
 export const mapSuppressionsToExceptions = (request: {
@@ -128,9 +147,9 @@ export const mapSuppressionsToExceptions = (request: {
   );
 };
 
-export const suppressionsReaderOf =
+export const createSuppressionsReader =
   (request: {
-    readonly fileText: FileTextPort;
+    readonly fileText: Pick<FileTextPort, "read">;
     readonly path: PathPort;
     readonly repoRoot: AbsolutePath;
   }): SuppressionsReader =>
@@ -144,5 +163,5 @@ export const suppressionsReaderOf =
         error: { kind: "file-unreadable", file: location, detail: text.error.detail },
       };
     }
-    return suppressionsFileOf({ location, text: text.value });
+    return mapTextToSuppressionsFile({ location, text: text.value });
   };

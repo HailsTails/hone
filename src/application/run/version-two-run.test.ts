@@ -1256,7 +1256,7 @@ describe("runVersionTwo", () => {
       run: {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "symptom-unheld",
             symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
@@ -1355,7 +1355,7 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const catalogueUnread: RunLoadFailure = {
-      context: "shared",
+      context: "catalogue",
       failure: {
         kind: "catalogue-not-read",
         path: "/install/rules/typescript/symptoms.json",
@@ -1508,7 +1508,7 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settingsAbsent: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const stages = createStubStages({
@@ -1567,9 +1567,15 @@ describe("runVersionTwo", () => {
     assert(firstEdition.outcome === "ok");
     const webRoot = createRepoPath("packages/web");
     assert(webRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const untracked: RunLoadFailure = {
-      context: "shared",
-      failure: { kind: "config-root-untracked", root: webRoot.value },
+      context: "repository",
+      failure: {
+        kind: "config-root-untracked",
+        root: webRoot.value,
+        settingsFile: settingsFile.value,
+      },
     };
     const stages = createStubStages({
       edition: firstEdition.value,
@@ -1602,7 +1608,12 @@ describe("runVersionTwo", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "tool-failed", detail: "ESLint could not check the file" }],
+        failures: [
+          {
+            kind: "tool-failed",
+            detail: { kind: "unconverted", text: "ESLint could not check the file" },
+          },
+        ],
       },
     };
     const stages = createStubStages({
@@ -1747,7 +1758,12 @@ describe("measureEngines", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.mjs threw" },
+          },
+        ],
       },
     };
     const stages = createStubStages({

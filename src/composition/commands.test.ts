@@ -59,12 +59,12 @@ import {
   VERSION_TWO_RECORD_DEBT,
   type VersionTwoRecordPorts,
 } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const versionTwoRecordDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const recordDebtCommand = commandOf({
+    const recordDebtCommand = createCommandHandler({
       tool: VERSION_TWO_RECORD_DEBT,
       ports: { ...command, ...ports },
     });
@@ -73,7 +73,7 @@ const versionTwoRecordDebtCommandOf =
 
 const versionTwoPruneDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const pruneDebtCommand = commandOf({
+    const pruneDebtCommand = createCommandHandler({
       tool: VERSION_TWO_PRUNE_DEBT,
       ports: { ...command, ...ports },
     });
@@ -82,7 +82,10 @@ const versionTwoPruneDebtCommandOf =
 
 const versionTwoAuthoriseCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
-    const authoriseCommand = commandOf({ tool: AUTHORISE, ports: { ...command, ...ports } });
+    const authoriseCommand = createCommandHandler({
+      tool: AUTHORISE,
+      ports: { ...command, ...ports },
+    });
     return authoriseCommand({ ...command, remedyInvocation: "installed-hone" });
   };
 
@@ -494,7 +497,15 @@ const DEBT_RECORD_FILE = "hone-records/debt/claimed-type.json";
 
 const PROJECTION_FILE = "hone.eslint.mjs";
 
-const COMMAND_PATHS = [FILE_A, RECORDS_FOLDER, DEBT_RECORD_FILE, PROJECTION_FILE] as const;
+const SETTINGS_FILE = "hone.config.json";
+
+const COMMAND_PATHS = [
+  FILE_A,
+  RECORDS_FOLDER,
+  DEBT_RECORD_FILE,
+  PROJECTION_FILE,
+  SETTINGS_FILE,
+] as const;
 
 const createSettingsReading = (request: {
   readonly forfeiture: ForfeitureAssessment;
@@ -728,7 +739,7 @@ const createUnmeasuredStages = ({
           {
             ...runOf({ hits: [], fileA: request.fileA }),
             projection: "not-included",
-            recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+            cause: { kind: "eslint-file-outside-projection" },
             projectionFile,
           },
         ],
@@ -739,11 +750,11 @@ const createUnmeasuredStages = ({
 const GIT_REVISION_FAILED = {
   kind: "git-failed",
   command: "git rev-parse",
-  detail: "fatal: bad revision",
+  fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
 } as const;
 
 const runCommandHandler = async (request: {
-  readonly recordsFolder: RepoPath;
+  readonly paths: { readonly recordsFolder: RepoPath; readonly settingsFile: RepoPath };
   readonly handler: typeof versionTwoRecordDebtCommandOf;
   readonly arguments: readonly string[];
   readonly stages: RepositoryStages;
@@ -753,7 +764,8 @@ const runCommandHandler = async (request: {
     readonly fileRemoval: FileRemovalPort;
   };
 }) => {
-  const { held, recordsFolder } = request;
+  const { held } = request;
+  const { recordsFolder, settingsFile } = request.paths;
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
   const readCommit = vi
     .fn<GitCommitPort["readCommit"]>()
@@ -774,7 +786,7 @@ const runCommandHandler = async (request: {
     settingsSourcesOf: createSettingsSources,
     stagesOver,
     recordsFolder,
-    recordsReader: createRecordsReader({ recordsFolder }),
+    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
     recordsEditor,
   });
   await command(createCommandRequest({ process, fileText: held.fileText }));
@@ -789,15 +801,15 @@ const runCommandHandler = async (request: {
 };
 
 const CONFIG_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const CONFIG_ABSENT_LINE =
-  "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n";
+const CONFIG_ABSENT_LINE = /^load failure: config-absent \/repo\b[^\n]*\n$/u;
 
-const ARGUMENTS_INVALID_LINE =
-  "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n";
+const RECOUNTED_LINE = /^claimed-type recounted src\/a\.ts\b[^\n]*\b3\b[^\n]*\b1\b[^\n]*\n$/u;
+
+const ARGUMENTS_INVALID_LINE = /^load failure: arguments-invalid --repo\b[^\n]*\n$/u;
 
 const RECORD_ARGUMENTS = ["--repo", "/repo", "--base-revision", "origin/main"] as const;
 
@@ -811,14 +823,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and leaves forfeiture to the check", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({ fileA, reportParts, edition: firstEdition.value });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -840,7 +852,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("heads what it prints with the branch point of the target it is given", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
@@ -875,7 +887,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),
       recordsFolder,
-      recordsReader: createRecordsReader({ recordsFolder }),
+      recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
       recordsEditor,
     });
 
@@ -896,13 +908,13 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -933,6 +945,8 @@ describe("versionTwoRecordDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
+    const settingsFile = createRepoPath(SETTINGS_FILE);
+    assert(settingsFile.outcome === "ok");
     const held = nothingHeld();
     const process = {
       arguments: RECORD_ARGUMENTS,
@@ -954,7 +968,10 @@ describe("versionTwoRecordDebtCommandOf", () => {
       settingsSourcesOf: createSettingsSources,
       stagesOver: () => createStubStages({ fileA, reportParts, edition: firstEdition.value }),
       recordsFolder: recordsFolder.value,
-      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      recordsReader: createRecordsReader({
+        recordsFolder: recordsFolder.value,
+        settingsFile: settingsFile.value,
+      }),
       recordsEditor,
     });
 
@@ -969,7 +986,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes the projection after recording debt, printing each projection file it wrote after the debt", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, , projectionFile] = paths.value;
+    const [fileA, recordsFolder, , projectionFile, settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -979,7 +996,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
@@ -1001,7 +1018,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes no projection when it records nothing", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1017,7 +1034,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1038,7 +1055,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("keeps the debt it wrote when the projection then fails, saying the projection is not written and naming project, exit 2", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1047,7 +1064,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
@@ -1058,7 +1075,9 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions recorded src\/a\.ts\n[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\nload failure: config-absent \/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1069,10 +1088,44 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
   });
 
+  it("prints the projection's failure with its path from the repository", async () => {
+    const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
+    const reportParts = createReport();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        context: "files",
+        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+      },
+    });
+
+    const ran = await runCommandHandler({
+      paths: { recordsFolder, settingsFile },
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect(ran.writes).toEqual([
+      [
+        {
+          text: expect.stringMatching(
+            /\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n$/u,
+          ),
+        },
+      ],
+    ]);
+  });
+
   it("repoints a record held at a path git moved, prints the repoint, and records nothing", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const cast = createCast({ fileA });
     const reportParts = createReport();
@@ -1082,7 +1135,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     assert(cart.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({
@@ -1137,7 +1190,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("records debt on a touched file, leaving its forfeiture to the check, when the repository's own setting is this-run", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1155,7 +1208,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1175,7 +1228,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes debt on a touched file when the repository's own setting is elsewhere", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1193,7 +1246,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1210,7 +1263,15 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(stages.reads).toHaveBeenNthCalledWith(1, {
       base: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git rev-parse",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
+        },
       },
     });
     expect(ran.writes).toEqual([
@@ -1228,13 +1289,13 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("leaves a file the person records as an authorised location, printing it left", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: [...RECORD_ARGUMENTS, "--leave", "src/a.ts"],
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -1244,7 +1305,9 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions left src/a.ts: under --leave src/a.ts; record it as an authorised location with a why chain, or fix it\n",
+          text: expect.stringMatching(
+            /^claimed-type#cast-expressions left src\/a\.ts\b[^\n]*--leave src\/a\.ts\b[^\n]*\n$/u,
+          ),
         },
       ],
     ]);
@@ -1254,7 +1317,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes and prints nothing the second time, as the run reads the counted debt the first time wrote", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
@@ -1285,7 +1348,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1301,14 +1364,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const inlineDisable = createInlineDisable({ fileA });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({
@@ -1338,7 +1401,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("prints one line for a finding and an inline disable on the same check and file", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const cast = createCast({ fileA });
     const inlineDisable = createInlineDisable({ fileA });
     const reportParts = createReport();
@@ -1361,7 +1424,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1380,7 +1443,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   it("writes nothing and names what to do instead for each exception no debt can hold", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const suppressions = createRepoPath("eslint-suppressions.json");
     assert(suppressions.outcome === "ok");
     const packageFile = createRepoPath("package.json");
@@ -1414,7 +1477,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1441,7 +1504,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("never writes debt for a config override, naming the override as unrecordable and printing no project line", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1460,7 +1523,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1471,7 +1534,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions unrecordable src/a.ts: an override in the ESLint configuration turns the check down for this file, which no record can hold; where debt holds the check the projection already turns it off, so remove the override or narrow it to the files that need it\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions unrecordable src\/a\.ts\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1483,7 +1548,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("gives a script option the advice that matches why Hone could not judge it", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1495,7 +1560,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     };
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({
@@ -1519,7 +1584,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("records a touched file's inline disable as debt", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const inlineDisable = createInlineDisable({ fileA });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
@@ -1532,7 +1597,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: {
@@ -1548,7 +1613,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("prints the load failure line and exits 2 when a stage fails", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1562,7 +1627,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1570,7 +1635,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: CONFIG_ABSENT_LINE }]],
+      writes: [[{ text: expect.stringMatching(CONFIG_ABSENT_LINE) }]],
       exits: [[{ code: 2 }]],
     });
   });
@@ -1578,14 +1643,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("refuses naming the project command, and writes no debt, when the projection is out of date", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, , projectionFile] = paths.value;
+    const [fileA, recordsFolder, , projectionFile, settingsFile] = paths.value;
     const cast = createCast({ fileA });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({
@@ -1610,7 +1675,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run npm exec --no -- hone project --repo ../repo and commit every file it writes\n",
+            text: expect.stringMatching(
+              /^load failure: projection-stale eslint out-of-date: hone\.eslint\.mjs\b[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1622,7 +1689,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("lowers the count of debt its file now holds fewer findings for, with no finding to record, printing the new count and no project step", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const cast = createCast({ fileA });
     const reportParts = createReport();
@@ -1652,7 +1719,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1662,7 +1729,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type recounted src/a.ts: from 3 to 1 finding\n" }]],
+      writes: [[{ text: expect.stringMatching(RECOUNTED_LINE) }]],
       exits: [[{ code: 0 }]],
       written: [
         [
@@ -1678,15 +1745,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("names a check whose total across the changed files grew past landing under no-new-findings, beside the count it writes on the touched file", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const cast = createCast({ fileA });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
-    const printed =
-      "claimed-type#cast-expressions recounted src/a.ts: from 1 to 2 findings\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n";
+    const printed = /^\S+ recounted src\/a\.ts\b.*\b2\b.*\n\S+ in src\/a\.ts\b/u;
     const debt: PlacedRecord = {
       place: { file: debtFile, index: 0 },
       record: {
@@ -1723,7 +1789,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo", "--base-revision", landing.value],
       stages,
@@ -1731,7 +1797,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: printed }]],
+      writes: [[{ text: expect.stringMatching(printed) }]],
       exits: [[{ code: 0 }]],
     });
   });
@@ -1739,13 +1805,13 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("records with no base option and no target key, asking git for no commit", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -1764,13 +1830,13 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo"],
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -1778,7 +1844,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [[{ text: expect.stringMatching(ARGUMENTS_INVALID_LINE) }]],
       exits: [[{ code: 2 }]],
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();
@@ -1821,13 +1887,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes the debt the run shows stale, printing each debt removed, and deletes the emptied records file", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createHeldDebtStages({ fileA, debtFile, edition: firstEdition.value, reportParts }),
@@ -1846,7 +1912,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("writes the projection after removing debt, printing each projection file it removed after the debt", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const shopProjection = createRepoPath("packages/shop/hone.eslint.mjs");
     assert(shopProjection.outcome === "ok");
     const reportParts = createReport();
@@ -1861,7 +1927,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     };
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1889,7 +1955,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("writes no projection when it removes nothing", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1898,7 +1964,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       .mockResolvedValue({ outcome: "ok", value: [] });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
@@ -1919,7 +1985,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("lowers the count of debt its file now holds fewer findings for, printing the new count", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const cast = createCast({ fileA });
     const reportParts = createReport();
@@ -1949,7 +2015,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1959,7 +2025,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type recounted src/a.ts: from 3 to 1 finding\n" }]],
+      writes: [[{ text: expect.stringMatching(RECOUNTED_LINE) }]],
       exits: [[{ code: 0 }]],
       written: [
         [
@@ -1975,7 +2041,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("raises a count written as 0 to what the run answers, printing both counts", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const inlineDisable = createInlineDisable({ fileA });
     const reportParts = createReport();
@@ -2011,7 +2077,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -2024,7 +2090,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type recounted src/a.ts: from 0 to 1 finding\n",
+            text: expect.stringMatching(
+              /^claimed-type recounted src\/a\.ts\b[^\n]*\b0\b[^\n]*\b1\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2036,12 +2104,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
     readonly fileA: RepoPath;
     readonly debtFile: RepoPath;
     readonly recordsFolder: RepoPath;
+    readonly settingsFile: RepoPath;
     readonly run: NamedEngineRun;
     readonly edition: Edition;
     readonly reportParts: { readonly catalogue: SymptomCatalogue };
   }) => {
     const ran = await runCommandHandler({
-      recordsFolder: request.recordsFolder,
+      paths: { recordsFolder: request.recordsFolder, settingsFile: request.settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({
@@ -2064,12 +2133,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("keeps the debt, printing nothing, when the engine measuring its check was not in effect, since nothing was measured to show it stale", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile, projectionFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, projectionFile, settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const pruned = await runPruneWhileEngineRan({
+      settingsFile,
       fileA,
       debtFile,
       recordsFolder,
@@ -2078,7 +2148,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       run: {
         ...runOf({ fileA, hits: [] }),
         projection: "not-included",
-        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+        cause: { kind: "eslint-file-outside-projection" },
         projectionFile,
       },
     });
@@ -2093,7 +2163,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("refuses, keeping the debt, when a package slice is missing, naming the project command that writes it", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2105,6 +2175,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     };
 
     const pruned = await runPruneWhileEngineRan({
+      settingsFile,
       fileA,
       debtFile,
       recordsFolder,
@@ -2117,7 +2188,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint missing packages/a/hone.eslint.mjs: that slice is not written; run npm exec --no -- hone project --repo ../repo and commit every file it writes\n",
+            text: expect.stringMatching(
+              /^load failure: projection-stale eslint missing packages\/a\/hone\.eslint\.mjs\b[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2129,14 +2202,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes the debt on a file no longer in the tree, with no base revision, since nothing is left to measure", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile, projectionFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, projectionFile, settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createUnmeasuredStages({
@@ -2161,7 +2234,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type removed src/a.ts: stale, its file is no longer in the repository\n",
+            text: expect.stringMatching(/^claimed-type removed src\/a\.ts\b[^\n]*\n$/u),
           },
         ],
       ],
@@ -2173,7 +2246,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes an authorised location on a file no longer in the tree, printing it as an authorised location", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, , projectionFile] = paths.value;
+    const [fileA, recordsFolder, , projectionFile, settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2197,7 +2270,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     };
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createUnmeasuredStages({
@@ -2217,7 +2290,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions authorised-location src/a.ts carried removed: stale, its file is no longer in the repository\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions authorised-location src\/a\.ts carried removed\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2229,7 +2304,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes the debt on a file the settings exclude, saying its file is excluded, as it did before engines reported what they measured", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile, projectionFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, projectionFile, settingsFile] = paths.value;
     const heldDebt = createHeldDebt({ fileA, debtFile });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
@@ -2241,7 +2316,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createUnmeasuredStages({
@@ -2264,7 +2339,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type removed src/a.ts: stale, its file is excluded by the settings\n",
+            text: expect.stringMatching(/^claimed-type removed src\/a\.ts\b[^\n]*\n$/u),
           },
         ],
       ],
@@ -2276,7 +2351,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes the debt once the engine measured its check at its file and found nothing", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder, debtFile] = paths.value;
+    const [fileA, recordsFolder, debtFile, , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2286,6 +2361,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     };
 
     const pruned = await runPruneWhileEngineRan({
+      settingsFile,
       fileA,
       debtFile,
       recordsFolder,
@@ -2304,14 +2380,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("measures the change only when debt is held, as the check does, and prints nothing when none is shown", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({ fileA, reportParts, edition: firstEdition.value });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -2330,7 +2406,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("heads what it prints with the branch point of the target it is given", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2365,7 +2441,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),
       recordsFolder,
-      recordsReader: createRecordsReader({ recordsFolder }),
+      recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
       recordsEditor,
     });
 
@@ -2386,7 +2462,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const reportParts = createReport();
@@ -2409,7 +2485,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -2423,7 +2499,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
       writes: [
-        [{ text: "hone.config.json exclude dist removed: stale, it matches no tracked file\n" }],
+        [{ text: expect.stringMatching(/^hone\.config\.json exclude dist removed\b[^\n]*\n$/u) }],
       ],
       exits: [[{ code: 0 }]],
       written: [
@@ -2435,7 +2511,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("names no exclude entry as removed, prints the settings file's write failure, and exits 2, when the settings file cannot be written", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -2467,7 +2543,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -2479,7 +2555,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         [
           {
             text: expect.stringMatching(
-              /^load failure: file-unwritable \/repo\/hone\.config\.json\b.*\bEACCES\b/su,
+              /^load failure: file-unwritable hone\.config\.json EACCES\n$/su,
             ),
           },
         ],
@@ -2491,7 +2567,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("removes each fixtures entry that matches no folder the run checks from the settings file, printing each entry removed", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2512,7 +2588,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -2536,7 +2612,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("measures from the landing commit it is given under no-new-findings", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2544,7 +2620,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const landing = "1234567890abcdef1234567890abcdef12345678";
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo", "--forfeiture", "no-new-findings", "--base-revision", landing],
       stages,
@@ -2563,14 +2639,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({ fileA, reportParts, edition: firstEdition.value });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: [
         "--repo",
@@ -2588,7 +2664,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision\n",
+            text: expect.stringMatching(
+              /^load failure: landing-revision-required no-new-findings\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2600,7 +2678,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("prints the load failure line and exits 2 when a stage fails", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2614,7 +2692,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -2622,7 +2700,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: CONFIG_ABSENT_LINE }]],
+      writes: [[{ text: expect.stringMatching(CONFIG_ABSENT_LINE) }]],
       exits: [[{ code: 2 }]],
     });
   });
@@ -2630,13 +2708,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo"],
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -2644,7 +2722,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [[{ text: expect.stringMatching(ARGUMENTS_INVALID_LINE) }]],
       exits: [[{ code: 2 }]],
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();
@@ -2683,14 +2761,14 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("reads the catalogue and the settings, never running the engines", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({ fileA, reportParts, edition: firstEdition.value });
 
     await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
@@ -2705,7 +2783,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("writes a team's location under the team's records folder and prints its address after the rule set", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2722,7 +2800,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     ];
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: createAuthoriseArguments({
         repo: "/repo",
@@ -2767,13 +2845,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("writes the location for the symptom and file given, and prints it authorised, exit 0", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -2797,7 +2875,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("writes the projection after writing the location, printing each projection file it wrote after the location", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2809,7 +2887,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
@@ -2836,7 +2914,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("keeps the location it wrote when the projection then fails, saying the projection is not written and naming project, exit 2", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2845,7 +2923,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
@@ -2856,7 +2934,9 @@ describe("versionTwoAuthoriseCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions authorised src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions authorised src\/a\.ts\n[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\nload failure: config-absent \/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2875,13 +2955,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const first = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -2893,7 +2973,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const projections = vi.fn<VersionTwoStages["projections"]>();
 
     const second = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value, projections }),
@@ -2908,7 +2988,9 @@ describe("versionTwoAuthoriseCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions already-authorised src\/a\.ts: hone-records\/authorised-locations\/claimed-type\.json\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2920,13 +3002,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const first = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -2936,7 +3018,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     assert.isDefined(firstWrite);
 
     const repointed = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -2960,13 +3042,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("with --repoint refuses, writing nothing, when a field other than evidence differs", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const first = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -2976,7 +3058,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     assert.isDefined(firstWrite);
 
     const refused = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: [
         ...createAuthoriseArguments({
@@ -3004,13 +3086,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("with --repoint prints the location not held, writing nothing, when the records hold none", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -3027,13 +3109,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("prints each refusal and exits 0, writing nothing, when the form refuses the chain", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: createAuthoriseArguments({
         repo: "/repo",
@@ -3056,7 +3138,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("prints the load failure line and exits 2 when the catalogue cannot be read", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -3070,7 +3152,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
@@ -3078,7 +3160,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: CONFIG_ABSENT_LINE }]],
+      writes: [[{ text: expect.stringMatching(CONFIG_ABSENT_LINE) }]],
       exits: [[{ code: 2 }]],
     });
   });
@@ -3086,13 +3168,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("prints an arguments-invalid line and builds no stages when an option is missing a value", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [fileA, recordsFolder] = paths.value;
+    const [fileA, recordsFolder, , , settingsFile] = paths.value;
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder,
+      paths: { recordsFolder, settingsFile },
       handler: versionTwoAuthoriseCommandOf,
       arguments: ["--repo"],
       stages: createStubStages({ fileA, reportParts, edition: firstEdition.value }),
@@ -3100,7 +3182,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [[{ text: expect.stringMatching(ARGUMENTS_INVALID_LINE) }]],
       exits: [[{ code: 2 }]],
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();

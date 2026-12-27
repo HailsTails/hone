@@ -79,13 +79,29 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git diff",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
+        },
       },
     });
 
     expect(touched).toEqual({
       measured: "no",
-      base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+      base: {
+        state: "git-failed",
+        revision: "origin/main",
+        failure: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+        },
+      },
     });
   });
 

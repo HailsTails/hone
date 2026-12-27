@@ -186,7 +186,7 @@ describe("createCheckPieceSource", () => {
 
     expect(piece).toEqual({
       outcome: "failed",
-      error: { kind: "runner-missing", mechanism: "walker" },
+      error: { kind: "engine-missing", engine: "walker" },
     });
     expect(read).not.toHaveBeenCalled();
   });
@@ -250,7 +250,7 @@ describe("createSettingsSources", () => {
 
     expect(document).toEqual({
       outcome: "failed",
-      error: { kind: "selection-absent", repo: "/repo" },
+      error: { kind: "config-absent", repo: "/repo" },
     });
   });
 
@@ -284,7 +284,7 @@ describe("createSettingsSources", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/hone.config.json",
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });

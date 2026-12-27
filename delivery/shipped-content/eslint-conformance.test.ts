@@ -3,7 +3,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { runCheckConformance } from "../../src/application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../../src/application/ports/engine/engine-port.ts";
 import type { NamedCheckExamplesRepository } from "../../src/application/ports/rule-set/named-check-examples.ts";
-import type { CheckAddressText } from "../../src/domain/language-layer/check-address-text.ts";
+import {
+  type CheckAddressText,
+  mapTextToCheckNames,
+} from "../../src/domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
@@ -33,7 +36,6 @@ import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -96,7 +98,6 @@ const runShippedConformance = (request: {
     path,
     modules: createDefaultModuleLoaderPort({}),
     examples: request.examples,
-    mapLoadFailureToDetail,
     enginePort: {
       load: vi
         .fn<NamedConformancePort["load"]>()
@@ -181,11 +182,12 @@ describe.each([
       "$name has no conformance failure over its flag and allow cases",
       async ({ check, flagged, allowed }) => {
         const projectionFiles = createEslintProjectionFiles();
-        assert(projectionFiles.outcome === "ok");
+        const checkNames = mapTextToCheckNames({ text: check });
+        assert(checkNames !== undefined);
         const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
           installRoot: INSTALL_ROOT,
           ruleSetRoot: INSTALL_ROOT,
-          check,
+          check: checkNames,
           engine: "eslint",
         });
         assert(piece.outcome === "ok");
@@ -210,7 +212,7 @@ describe.each([
 
         const conformance = await runShippedConformance({
           modules,
-          projectionFiles: projectionFiles.value,
+          projectionFiles,
           check,
           examples,
         });
@@ -238,15 +240,16 @@ describe.each([
       "$name has no conformance failure over its ordinary and conditional skips",
       async ({ edition, expectedLines }) => {
         const projectionFiles = createEslintProjectionFiles();
-        assert(projectionFiles.outcome === "ok");
         const createdEdition = createEdition(edition);
         assert(createdEdition.outcome === "ok");
         const conditionalFile = createRepoPath("conditional.test.ts");
         assert(conditionalFile.outcome === "ok");
+        const checkNames = mapTextToCheckNames({ text: "test-switched-off#skipped-tests" });
+        assert(checkNames !== undefined);
         const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
           installRoot: INSTALL_ROOT,
           ruleSetRoot: INSTALL_ROOT,
-          check: "test-switched-off#skipped-tests",
+          check: checkNames,
           engine: "eslint",
         });
         assert(piece.outcome === "ok");
@@ -271,7 +274,7 @@ describe.each([
 
         const conformance = await runShippedConformance({
           modules,
-          projectionFiles: projectionFiles.value,
+          projectionFiles,
           check: "test-switched-off#skipped-tests",
           examples,
         });

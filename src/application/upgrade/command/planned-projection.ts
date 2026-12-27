@@ -5,10 +5,11 @@ import type {
   RecordsReading,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { MappedRecordsDocument } from "../../../domain/records/upgrade/records-mapping.ts";
-import { createRunFailure } from "../../../domain/report/run-failure.ts";
+import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
@@ -31,7 +32,7 @@ import {
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
-import { toolCatalogueOf } from "../../run/tool-catalogue.ts";
+import { readToolCatalogue } from "../../run/tool-catalogue.ts";
 import type { PlannedProjection, ProjectionFilesOf } from "../proof/upgrade-plan.ts";
 
 const BASE_NOT_GIVEN: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
@@ -50,6 +51,7 @@ type Context = PlannedProjectionPorts & {
   readonly command: Pick<CommandRequest, "fileText" | "git" | "moduleUrl" | "modules" | "path">;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
+  readonly settingsFile: RepoPath;
 };
 
 const refusedBy = (request: {
@@ -83,7 +85,7 @@ const settingsReadingOf = (
     path: SETTINGS_FILE_NAME,
   });
   return read.outcome === "failed"
-    ? refusedBy({ failure: createRunFailure({ source: read.error }) })
+    ? refusedBy({ failure: createRunLoadFailure({ source: read.error }) })
     : read;
 };
 
@@ -102,7 +104,7 @@ const recordsReadingFor = (request: {
   });
   return read.outcome === "failed"
     ? refusedBy({
-        failure: createRunFailure({
+        failure: createRunLoadFailure({
           source: { kind: "records-documents", refusals: read.error },
         }),
       })
@@ -121,9 +123,10 @@ const readPlannedTree = (
     excluded: settings.selection.excluded,
     fixtures: settings.conventions.fixtures,
     eslintConfigRoots: settings.selection.eslintConfigRoots,
+    settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"
-    ? refusedBy({ failure: createRunFailure({ source: tree.error }) })
+    ? refusedBy({ failure: createRunLoadFailure({ source: tree.error }) })
     : { outcome: "ok", value: tree.value.tree };
 };
 
@@ -139,7 +142,7 @@ export const createPlannedProjection =
   (context: Context): ProjectionFilesOf =>
   async ({ settings, documents }) => {
     const { command, repoRoot, installRoot } = context;
-    const catalogue = toolCatalogueOf({
+    const catalogue = readToolCatalogue({
       fileText: command.fileText,
       path: command.path,
       installRoot,
@@ -154,7 +157,7 @@ export const createPlannedProjection =
     }
     const checks = mapContentToEngineChecks({ content: planned.value.content });
     if (checks.outcome === "failed") {
-      return refusedBy({ failure: { context: "shared", failure: checks.error } });
+      return refusedBy({ failure: { context: "catalogue", failure: checks.error } });
     }
     const records = recordsReadingFor({
       recordsReader: context.recordsReader,
@@ -182,7 +185,7 @@ export const createPlannedProjection =
     });
     if (projected.outcome === "failed") {
       return refusedBy({
-        failure: createRunFailure({ source: projected.error }),
+        failure: createRunLoadFailure({ source: projected.error }),
       });
     }
     return {

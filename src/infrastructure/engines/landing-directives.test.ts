@@ -99,7 +99,11 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
     .fn<GitPort["textInBase"]>()
     .mockReturnValueOnce({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git show", detail: "fatal" },
+      error: {
+        kind: "git-failed",
+        command: "git show",
+        fault: { kind: "parser-text", parser: "git", text: "fatal" },
+      },
     })
     .mockReturnValueOnce({ outcome: "ok", value: { presence: "absent-from-base" } });
   const loadWalker = vi.fn<LandingReaders["loadWalker"]>();

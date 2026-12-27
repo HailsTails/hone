@@ -164,8 +164,8 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "toolchain-unavailable",
@@ -222,7 +222,16 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: "cannot be read" }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "module-unloadable",
+            path: "/install/runner.js",
+            detail: "cannot be read",
+          },
+        },
+      ],
     });
   });
 
@@ -244,7 +253,47 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     expect(planned).toEqual({
       outcome: "failed",
       error: [
-        { kind: "runner-invalid-output", detail: expect.stringContaining("projectionSteps") },
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "module-refused",
+            fields: [
+              { kind: "field-refused", path: ["projectionSteps"], refusal: { kind: "missing" } },
+            ],
+          },
+        },
+      ],
+    });
+  });
+
+  it("rejects projection steps that offer no write at the engine boundary", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const projectionPath = createRepoPath(PROJECTION);
+    assert(projectionPath.outcome === "ok");
+    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const projectionSteps = vi
+      .fn()
+      .mockReturnValue({ readPlannedFiles: vi.fn(), readNamespacePlugins: vi.fn() });
+    const runnerModuleOf = vi
+      .fn<RunnerModuleOf>()
+      .mockResolvedValue({ outcome: "ok", value: { projectionSteps } });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
+    const steps = stepsOver(createOptions({ installRoot }));
+
+    const planned = await steps.readPlannedFiles(request);
+
+    expect(planned).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "output-refused",
+            fields: [{ kind: "field-refused", path: ["write"], refusal: { kind: "missing" } }],
+          },
+        },
       ],
     });
   });
@@ -272,7 +321,21 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
+        },
+      ],
     });
   });
 
@@ -301,7 +364,21 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(returned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
+        },
+      ],
     });
   });
 
@@ -334,7 +411,21 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(returned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
+        },
+      ],
     });
   });
 
@@ -362,7 +453,10 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     expect(planned).toEqual({
       outcome: "failed",
       error: [
-        { kind: "runner-invalid-output", detail: expect.stringContaining("the plan fell over") },
+        {
+          kind: "runner-invalid-output",
+          detail: { kind: "call-threw", detail: "the plan fell over" },
+        },
       ],
     });
   });

@@ -70,27 +70,36 @@ describe("createRunnerLoader", () => {
     {
       field: "namedChecksRunner",
       exported: {},
-      detail: "✖ Invalid input: expected object, received undefined\n  → at namedChecksRunner",
+      refused: { kind: "field-refused", path: ["namedChecksRunner"], refusal: { kind: "missing" } },
     },
     {
       field: "fileScope",
       exported: { namedChecksRunner: { ...namedRunner(), fileScope: "unknown" } },
-      detail:
-        '✖ Invalid option: expected one of "tracked"|"typescript"\n  → at namedChecksRunner.fileScope',
+      refused: {
+        kind: "field-refused",
+        path: ["namedChecksRunner", "fileScope"],
+        refusal: { kind: "value-not-allowed", allowed: ["tracked", "typescript"] },
+      },
     },
     {
       field: "conform",
       exported: { namedChecksRunner: { ...namedRunner(), conform: undefined } },
-      detail:
-        "✖ Invalid input: expected function, received undefined\n  → at namedChecksRunner.conform",
+      refused: {
+        kind: "field-refused",
+        path: ["namedChecksRunner", "conform"],
+        refusal: { kind: "missing" },
+      },
     },
     {
       field: "project",
       exported: { namedChecksRunner: { ...namedRunner(), project: undefined } },
-      detail:
-        "✖ Invalid input: expected function, received undefined\n  → at namedChecksRunner.project",
+      refused: {
+        kind: "field-refused",
+        path: ["namedChecksRunner", "project"],
+        refusal: { kind: "missing" },
+      },
     },
-  ])("refuses an invalid runner export at $field", async ({ exported, detail }) => {
+  ])("refuses an invalid runner export at $field", async ({ exported, refused }) => {
     const installRoot = createAbsoluteRoot(INSTALL);
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi
@@ -102,7 +111,11 @@ describe("createRunnerLoader", () => {
 
     await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "walker", detail },
+      error: {
+        kind: "engine-invalid",
+        engine: "walker",
+        fault: { kind: "module-refused", fields: [refused] },
+      },
     });
   });
 
@@ -119,7 +132,11 @@ describe("createRunnerLoader", () => {
 
     await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "walker", detail: "install missing" },
+      error: {
+        kind: "engine-invalid",
+        engine: "walker",
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "install missing" },
+      },
     });
   });
 });
@@ -195,7 +212,11 @@ describe("createNamedEnginePort", () => {
 
     expect(loaded).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "walker", detail: "install missing" },
+      error: {
+        kind: "engine-invalid",
+        engine: "walker",
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "install missing" },
+      },
     });
   });
 
@@ -298,13 +319,17 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "a measured pair names leftover-debugging#debug-call in tsconfig.json, which the request did not hold",
+            detail: {
+              kind: "pair-not-requested",
+              observed: "measured",
+              check: "leftover-debugging#debug-call",
+              file: "tsconfig.json",
+            },
           },
         ],
       },
@@ -321,14 +346,12 @@ describe("createNamedEnginePort", () => {
     assert(file.outcome === "ok");
     const config = createRepoPath(CONFIG);
     assert(config.outcome === "ok");
-    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
       ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
-      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+      bindings: [{ ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
-      fileScope: "tracked",
-      projectedKinds: [],
+      ...namedRunner(),
       run: vi.fn<RunnerCall>().mockResolvedValue({
         outcome: "ok",
         value: {
@@ -342,8 +365,6 @@ describe("createNamedEnginePort", () => {
           misnamedRuleIds: [],
         },
       }),
-      conform: vi.fn(),
-      project: vi.fn(),
     };
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
@@ -355,15 +376,25 @@ describe("createNamedEnginePort", () => {
       projectionKind: "mjs",
     });
     assert(engine.outcome === "ok");
+    const refused = {
+      kind: "field-refused",
+      path: ["value", "slices", 0, "state"],
+      refusal: { kind: "value-not-allowed", allowed: expect.any(Array) },
+    };
 
     const reported = await engine.value.run(request);
 
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
-        failures: [{ kind: "runner-invalid-output", detail: expect.stringContaining("slices") }],
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "output-refused", fields: [refused] },
+          },
+        ],
       },
     });
   });
@@ -394,13 +425,9 @@ describe("createNamedEnginePort", () => {
       misnamedRuleIds: [],
     };
     const runner = {
-      fileScope: "tracked",
-      projectedKinds: [],
+      ...namedRunner(),
       run: vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: report }),
-      conform: vi.fn(),
-      project: vi.fn(),
     };
-
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
@@ -415,13 +442,17 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "a measured pair names leftover-debugging#debug-statement in src/a.ts, which the request did not hold",
+            detail: {
+              kind: "pair-not-requested",
+              observed: "measured",
+              check: "leftover-debugging#debug-statement",
+              file: "src/a.ts",
+            },
           },
         ],
       },
@@ -476,13 +507,17 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "a hit names leftover-debugging#debug-call in src/elsewhere.ts, which the request did not hold",
+            detail: {
+              kind: "pair-not-requested",
+              observed: "hit",
+              check: "leftover-debugging#debug-call",
+              file: "src/elsewhere.ts",
+            },
           },
         ],
       },
@@ -526,12 +561,21 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "✖ Invalid input: expected tuple, received object\n  → at error",
+            detail: {
+              kind: "output-refused",
+              fields: [
+                {
+                  kind: "field-refused",
+                  path: ["error"],
+                  refusal: { kind: "wrong-type", type: "array" },
+                },
+              ],
+            },
           },
         ],
       },
@@ -571,12 +615,12 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "the runner call threw or rejected: engine crashed",
+            detail: { kind: "call-threw", detail: "engine crashed" },
           },
         ],
       },
@@ -756,9 +800,19 @@ describe("createNamedEnginePort", () => {
     expect(reported).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
-        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
+        kind: "engine-failed",
+        engine: "walker",
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: {
+              kind: "output-refused",
+              fields: [
+                { kind: "field-refused", path: ["value", 0, "kind"], refusal: { kind: "missing" } },
+              ],
+            },
+          },
+        ],
       },
     });
   });

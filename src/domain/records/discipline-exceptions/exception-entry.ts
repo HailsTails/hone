@@ -1,6 +1,16 @@
 import type { ExceptionRecord, RecordPlace } from "./exception-record.ts";
 import { whyChainFormOf } from "./version-one-why-chain.ts";
 
+type ExceptionKinds = readonly ["authorised-location", "file-carve-out", "clause-wide-carve-out"];
+
+export type ExceptionKind = ExceptionKinds[number];
+
+export const EXCEPTION_KINDS: ExceptionKinds = [
+  "authorised-location",
+  "file-carve-out",
+  "clause-wide-carve-out",
+];
+
 export type StructuralExceptionEntry =
   | {
       kind: "authorised-location";

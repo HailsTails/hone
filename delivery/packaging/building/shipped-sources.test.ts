@@ -107,7 +107,10 @@ describe("readPackagePlan", () => {
       },
     });
 
-    expect(plan).toEqual({ outcome: "failed", error: "FAIL: list rules: EACCES" });
+    expect(plan).toEqual({
+      outcome: "failed",
+      error: { kind: "file-step-failed", step: "list", path: "rules", detail: "EACCES" },
+    });
   });
 
   it("fails naming the shipped piece it could not read", () => {
@@ -145,7 +148,12 @@ describe("readPackagePlan", () => {
     expect({ plan, read: readPiece.mock.calls }).toEqual({
       plan: {
         outcome: "failed",
-        error: "FAIL: read /pkg/src/infrastructure/engines/walker/CD-15/piece.json: EACCES",
+        error: {
+          kind: "file-step-failed",
+          step: "read",
+          path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json",
+          detail: "EACCES",
+        },
       },
       read: [[{ path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json" }]],
     });

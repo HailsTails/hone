@@ -13,7 +13,7 @@ import {
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
-import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
+import { loadEslintBoundary } from "./eslint-boundary-load.ts";
 import {
   createEslintOn,
   type EslintModule,
@@ -65,20 +65,23 @@ type BoundEslint = {
   readonly boundary: EslintMajorBoundary;
 };
 
-const boundEslintOf = async (request: {
+const loadBoundEslint = async (request: {
   readonly loaded: Result<EslintModule, RunnerFailure>;
 }): Promise<Result<BoundEslint, RunnerFailure>> => {
   if (request.loaded.outcome === "failed") {
     return request.loaded;
   }
   const module = request.loaded.value;
-  const boundary = await eslintBoundaryFor({ version: module.ESLint.version });
+  const boundary = await loadEslintBoundary({ version: module.ESLint.version });
   return boundary.outcome === "ok"
     ? {
         outcome: "ok",
         value: { module, boundary: boundary.value },
       }
-    : { outcome: "failed", error: { kind: "tool-failed", detail: boundary.error } };
+    : {
+        outcome: "failed",
+        error: { kind: "tool-failed", detail: boundary.error },
+      };
 };
 
 const mapLoadedToToolchain = (request: {
@@ -114,7 +117,7 @@ export const loadEslintToolchain = (request: {
     location: request.peers.location,
     load: request.peers.modules.eslint,
     versionOf: (module) => module.ESLint.version,
-  }).then((loaded) => boundEslintOf({ loaded }));
+  }).then((loaded) => loadBoundEslint({ loaded }));
   const typescriptParser = loadedPeer({
     requirement: TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
     location: request.peers.location,

@@ -714,11 +714,14 @@ describe("createNamedVersionOneEnginePass", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: NamedEngineFailure = {
-      kind: "runner-failed",
-      mechanism: "walker",
+      kind: "engine-failed",
+      engine: "walker",
       failures: [
-        { kind: "tool-failed", detail: "the parser crashed" },
-        { kind: "plugin-conflict", detail: "two plugins named acme" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+        {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+        },
       ],
     };
     const pass = createNamedVersionOneEnginePass({

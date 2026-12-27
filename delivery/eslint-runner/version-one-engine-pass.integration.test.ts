@@ -280,15 +280,17 @@ const createBeforeReading = (request: {
   readonly repoRoot: typeof INSTALL_ROOT;
   readonly upgradeInput: Omit<
     Parameters<typeof createUpgradeBefore>[0],
-    "projectionFile" | "sources" | "check"
+    "projectionFile" | "sources" | "check" | "settingsFile"
   >;
   readonly projectionFile: RepoPath;
   readonly selectionFile: RepoPath;
+  readonly settingsFile: RepoPath;
   readonly trackedEntries: readonly ListedEntry[];
 }) =>
   createUpgradeBefore({
     ...request.upgradeInput,
     projectionFile: request.projectionFile,
+    settingsFile: request.settingsFile,
     sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot: request.repoRoot }),
     check: {
       ...CHECK_PLATFORM,
@@ -349,7 +351,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       projectionFile,
     });
     const repoRoot = RAW_FINDING_REPO;
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const before = createBeforeReading({
+      settingsFile: settingsFile.value,
       repoRoot,
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
@@ -398,7 +403,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       file,
       projectionFile,
     });
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const before = createBeforeReading({
+      settingsFile: settingsFile.value,
       repoRoot: ORACLE_REPO,
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
@@ -461,7 +469,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       file,
       projectionFile: projectionFile.value,
     });
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const before = createBeforeReading({
+      settingsFile: settingsFile.value,
       repoRoot: UNPROJECTED_REPO,
       upgradeInput,
       projectionFile: projectionFile.value,

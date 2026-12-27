@@ -14,6 +14,7 @@ import { createRepoPath, isRepoPath } from "../../../domain/repository/repo-path
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
@@ -265,7 +266,24 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(plannedCalls).toEqual([]);
     expect(inspection).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              { kind: "field-refused", path: ["pluginNamespace"], refusal: { kind: "missing" } },
+              {
+                kind: "field-refused",
+                path: ["rule"],
+                refusal: { kind: "wrong-type", type: "string" },
+              },
+              { kind: "field-refused", path: ["pluginModule"], refusal: { kind: "missing" } },
+            ],
+          },
+        },
+      ],
     });
   });
 
@@ -274,6 +292,8 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
@@ -299,7 +319,18 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(plannedCalls).toEqual([]);
     expect(inspection).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "namespace-not-owned",
+            namespace: "other",
+            ruleSet: ruleSet.value,
+            prefix: "acme-",
+          },
+        },
+      ],
     });
   });
 
@@ -308,6 +339,8 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
@@ -333,7 +366,18 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(writeCalls).toEqual([]);
     expect(prepared).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "namespace-not-owned",
+            namespace: "other",
+            ruleSet: ruleSet.value,
+            prefix: "acme-",
+          },
+        },
+      ],
     });
   });
 
@@ -349,7 +393,9 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     const steps = createSteps();
     steps.readPlannedFiles.mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "the roots cannot be read" }],
+      error: [
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the roots cannot be read" } },
+      ],
     });
     const options = createOptions({ installRoot, projectionFile: projectionFile.value });
     const request = createProjectionRequest({
@@ -371,7 +417,9 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(stepsCalls).toEqual([[options]]);
     expect(inspection).toEqual({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "the roots cannot be read" }],
+      error: [
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the roots cannot be read" } },
+      ],
     });
   });
 

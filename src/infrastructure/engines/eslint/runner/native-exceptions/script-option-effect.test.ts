@@ -431,7 +431,7 @@ describe("scriptOptionJudge, an ignore pattern", () => {
     const paths = createJudgedPaths(built.value);
     const ignoredByPatterns = vi.fn<EslintPort["ignoredByPatterns"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid pattern" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "Invalid pattern" } },
     });
     const judge = createJudge({
       ignoredByPatterns,
@@ -449,7 +449,7 @@ describe("scriptOptionJudge, an ignore pattern", () => {
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid pattern" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "Invalid pattern" } },
     });
   });
 });

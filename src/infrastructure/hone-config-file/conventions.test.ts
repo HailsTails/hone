@@ -201,18 +201,31 @@ describe("mapDocumentToConventions", () => {
   });
 
   it.each([
-    { name: "naming a misspelt layer", layers: { domian: ["src/domain"] }, named: "domian" },
-    { name: "giving one folder as text", layers: { domain: "src/domain" }, named: "domain" },
+    {
+      name: "naming a misspelt layer",
+      layers: { domian: ["src/domain"] },
+      field: "domian",
+      refusal: { kind: "key-not-allowed" },
+    },
+    {
+      name: "giving one folder as text",
+      layers: { domain: "src/domain" },
+      field: "domain",
+      refusal: { kind: "wrong-type", type: "array" },
+    },
   ])(
     "refuses an earlier object form $name as malformed, naming the key, since the upgrade cannot read it either",
-    ({ layers, named }) => {
+    ({ layers, field, refusal }) => {
       const document = { layers };
 
       const reading = mapDocumentToConventions({ document });
 
       expect(reading).toEqual({
         outcome: "failed",
-        error: { kind: "malformed", detail: expect.stringContaining(named) },
+        error: {
+          kind: "malformed",
+          faults: [{ kind: "field-refused", path: ["layers", field], refusal }],
+        },
       });
     },
   );
@@ -221,126 +234,222 @@ describe("mapDocumentToConventions", () => {
     {
       name: "a generated entry with no outside party",
       document: { generated: [{ files: ["src/generated/**"], outsideParty: "" }] },
-      refusal:
-        "✖ Too small: expected string to have >=1 characters\n  → at generated[0].outsideParty",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "outsideParty"],
+          refusal: { kind: "text-too-short", minimum: 1 },
+        },
+      ],
     },
     {
       name: "a generated entry that names files anywhere",
       document: {
         generated: [{ files: ["**/*.ts"], outsideParty: "@graphql-codegen/cli" }],
       },
-      refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-folder" },
+        },
+      ],
     },
     {
       name: "a generated entry that names files under any folder",
       document: {
         generated: [{ files: ["*/**"], outsideParty: "@graphql-codegen/cli" }],
       },
-      refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-folder" },
+        },
+      ],
     },
     {
       name: "a generated entry that names files at the repository root",
       document: {
         generated: [{ files: ["*.ts"], outsideParty: "@graphql-codegen/cli" }],
       },
-      refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-folder" },
+        },
+      ],
     },
     {
       name: "a generated entry using an opening bracket",
       document: {
         generated: [{ files: ["src/api/[ab.ts"], outsideParty: "@graphql-codegen/cli" }],
       },
-      refusal:
-        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-wildcards" },
+        },
+      ],
     },
     {
       name: "a generated entry using a closing bracket",
       document: { generated: [{ files: ["src/api/a].ts"], outsideParty: "@graphql-codegen/cli" }] },
-      refusal:
-        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-wildcards" },
+        },
+      ],
     },
     {
       name: "a generated entry using an opening brace",
       document: { generated: [{ files: ["src/api/{a.ts"], outsideParty: "@graphql-codegen/cli" }] },
-      refusal:
-        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-wildcards" },
+        },
+      ],
     },
     {
       name: "a generated entry using a closing brace",
       document: { generated: [{ files: ["src/api/a}.ts"], outsideParty: "@graphql-codegen/cli" }] },
-      refusal:
-        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-wildcards" },
+        },
+      ],
     },
     {
       name: "a generated entry using a negation",
       document: { generated: [{ files: ["src/api/!a.ts"], outsideParty: "@graphql-codegen/cli" }] },
-      refusal:
-        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-wildcards" },
+        },
+      ],
     },
     {
       name: "a generated folder written with a trailing /",
       document: {
         generated: [{ files: ["src/generated/"], outsideParty: "@graphql-codegen/cli" }],
       },
-      refusal:
-        "✖ a generated entry names a folder without a trailing /\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-ending" },
+        },
+      ],
     },
     {
       name: "a generated entry that names every file",
       document: { generated: [{ files: ["*"], outsideParty: "@graphql-codegen/cli" }] },
-      refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["generated", 0, "files", 0],
+          refusal: { kind: "text-misformed", form: "generated-folder" },
+        },
+      ],
     },
     {
       name: "a layer folder that is a glob",
       document: { layers: [{ name: "domain", role: "domain", folders: ["src/*/domain"] }] },
-      refusal: "✖ a layer lists folders git tracks, not globs\n  → at layers[0].folders[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["layers", 0, "folders", 0],
+          refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+        },
+      ],
     },
     {
       name: "test files with no suffix",
       document: { testFiles: { suffixes: [], folders: ["__tests__"] } },
-      refusal: "✖ testFiles names at least one suffix\n  → at testFiles.suffixes[0]",
+      faults: [
+        { kind: "field-refused", path: ["testFiles", "suffixes", 0], refusal: { kind: "missing" } },
+      ],
     },
     {
       name: "a test-file suffix written with its dot",
       document: { testFiles: { suffixes: [".spec"], folders: [] } },
-      refusal:
-        "✖ a test-file suffix is the name part before the extension\n  → at testFiles.suffixes[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["testFiles", "suffixes", 0],
+          refusal: { kind: "text-misformed", form: "test-file-suffix" },
+        },
+      ],
     },
     {
       name: "a test folder written as a path",
       document: { testFiles: { suffixes: ["test"], folders: ["src/__tests__"] } },
-      refusal: "✖ a test folder is one folder name, not a path\n  → at testFiles.folders[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["testFiles", "folders", 0],
+          refusal: { kind: "text-misformed", form: "folder-name" },
+        },
+      ],
     },
     {
       name: "test files with no folders key",
       document: { testFiles: { suffixes: ["test"] } },
-      refusal: "✖ Invalid input: expected array, received undefined\n  → at testFiles.folders",
+      faults: [
+        { kind: "field-refused", path: ["testFiles", "folders"], refusal: { kind: "missing" } },
+      ],
     },
     {
       name: "an integration suffix written with its dot",
       document: {
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [".integration"] },
       },
-      refusal:
-        "✖ a test-file suffix is the name part before the extension\n  → at testFiles.integrationSuffixes[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["testFiles", "integrationSuffixes", 0],
+          refusal: { kind: "text-misformed", form: "test-file-suffix" },
+        },
+      ],
     },
     {
       name: "a name part that is both a test suffix and an integration suffix",
       document: {
         testFiles: { suffixes: ["test", "it"], folders: [], integrationSuffixes: ["it"] },
       },
-      refusal:
-        "✖ it is both a test suffix and an integration suffix; a name part holds one role\n  → at testFiles.integrationSuffixes",
+      faults: [{ kind: "suffix-in-two-roles", suffix: "it" }],
     },
     {
       name: "a fixture folder written as a path",
       document: { fixtures: ["test/fixtures"] },
-      refusal: "✖ a fixture folder is one folder name, not a path\n  → at fixtures[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["fixtures", 0],
+          refusal: { kind: "text-misformed", form: "folder-name" },
+        },
+      ],
     },
     {
       name: "an empty fixture folder name",
       document: { fixtures: [""] },
-      refusal: "✖ a fixture folder is one folder name, not a path\n  → at fixtures[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["fixtures", 0],
+          refusal: { kind: "text-misformed", form: "folder-name" },
+        },
+      ],
     },
     {
       name: "a folder that is both a test folder and a fixture folder",
@@ -348,20 +457,81 @@ describe("mapDocumentToConventions", () => {
         testFiles: { suffixes: ["test"], folders: ["__tests__"] },
         fixtures: ["__tests__"],
       },
-      refusal:
-        "✖ __tests__ is both a test folder and a fixture folder; a folder holds one role\n  → at fixtures",
+      faults: [{ kind: "folder-in-two-roles", folder: "__tests__" }],
     },
     {
       name: "a conventions key, which is not a category in version 2",
       document: { conventions: { generated: [] } },
-      refusal: '✖ Unrecognized key: "conventions"',
+      faults: [
+        { kind: "field-refused", path: ["conventions"], refusal: { kind: "key-not-allowed" } },
+      ],
     },
-  ])("refuses $name", ({ document, refusal }) => {
+  ])("refuses $name", ({ document, faults }) => {
     const read = mapDocumentToConventions({ document });
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "malformed", detail: refusal },
+      error: { kind: "malformed", faults },
+    });
+  });
+});
+
+describe("mapDocumentToConventions, faults of several kinds at once", () => {
+  it("gives the fields refused, then what the well-formed parts repeat", () => {
+    const document = {
+      generated: [{ files: ["src/api/a.ts"], outsideParty: "" }],
+      layers: [{ name: "domain", role: "domain", folders: ["src/core", "src/core"] }],
+      testFiles: { suffixes: ["it"], folders: ["held"], integrationSuffixes: ["it"] },
+      fixtures: ["held"],
+    };
+
+    const read = mapDocumentToConventions({ document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["generated", 0, "outsideParty"],
+            refusal: { kind: "text-too-short", minimum: 1 },
+          },
+          { kind: "layer-folder-listed-twice", folder: "src/core" },
+          { kind: "suffix-in-two-roles", suffix: "it" },
+          { kind: "folder-in-two-roles", folder: "held" },
+        ],
+      },
+    });
+  });
+
+  it("gives every form a generated entry's name breaks", () => {
+    const document = { generated: [{ files: ["*/[ab]/"], outsideParty: "codegen" }] };
+
+    const read = mapDocumentToConventions({ document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["generated", 0, "files", 0],
+            refusal: { kind: "text-misformed", form: "generated-folder" },
+          },
+          {
+            kind: "field-refused",
+            path: ["generated", 0, "files", 0],
+            refusal: { kind: "text-misformed", form: "generated-wildcards" },
+          },
+          {
+            kind: "field-refused",
+            path: ["generated", 0, "files", 0],
+            refusal: { kind: "text-misformed", form: "generated-ending" },
+          },
+        ],
+      },
     });
   });
 });

@@ -5,17 +5,11 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { checksRepositoryOver } from "./checks-repository.ts";
+import { createChecksRepository } from "./checks-repository.ts";
 
 const REPO_ROOT = "/repo";
 
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
-
-const PACKAGE_JSON = "packages/a/package.json";
-
-const SUPPRESSIONS = "ci/lint-suppressions.json";
-
-const SOURCE = "src/a.ts";
 
 const REMOVED: FileRemovalPort = {
   remove: vi.fn<FileRemovalPort["remove"]>().mockReturnValue({ outcome: "ok", value: undefined }),
@@ -27,14 +21,14 @@ const createFileTextPort = (text: string): FileTextPort => ({
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
 });
 
-describe("checksRepositoryOver", () => {
+describe("createChecksRepository", () => {
   it("reads a package's scripts under the repository root", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const packageJson = createRepoPath(PACKAGE_JSON);
+    const packageJson = createRepoPath("packages/a/package.json");
     assert(packageJson.outcome === "ok");
     const fileText = createFileTextPort('{ "scripts": { "lint": "eslint ." } }');
-    const repository = checksRepositoryOver({
+    const repository = createChecksRepository({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -55,10 +49,10 @@ describe("checksRepositoryOver", () => {
   it("reads a suppressions file under the repository root", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const suppressionsPath = createRepoPath(SUPPRESSIONS);
+    const suppressionsPath = createRepoPath("ci/lint-suppressions.json");
     assert(suppressionsPath.outcome === "ok");
     const fileText = createFileTextPort("{}");
-    const repository = checksRepositoryOver({
+    const repository = createChecksRepository({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -79,10 +73,10 @@ describe("checksRepositoryOver", () => {
   it("reads a source file's lines under the repository root", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const source = createRepoPath(SOURCE);
+    const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
     const fileText = createFileTextPort("const a = 1;\nconst b = 2;\n");
-    const repository = checksRepositoryOver({
+    const repository = createChecksRepository({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -104,7 +98,7 @@ describe("checksRepositoryOver", () => {
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
     const fileText = createFileTextPort("export default [];\n");
-    const repository = checksRepositoryOver({
+    const repository = createChecksRepository({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,

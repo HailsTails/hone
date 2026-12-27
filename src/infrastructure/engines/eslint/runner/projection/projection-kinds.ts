@@ -1,14 +1,7 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { createRepoPathsRefusalDetail } from "../../../../../domain/repository/repo-paths-refusal.ts";
-import type { Result } from "../../../../../domain/result.ts";
-import {
-  createToolFailure,
-  type RunnerFailure,
-} from "../../../../../domain/runner/runner-failure.ts";
-import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import { PROJECTION_FILE_NAME } from "../../../../../domain/settings/settings-file.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 
 export type MjsChecksProjectionOutputs = {
   readonly kind: "mjs";
@@ -55,30 +48,23 @@ const TS_FILE_NAMES = [PROJECTION_FILES.tsConfiguration, PROJECTION_FILES.tsChec
 
 const TS_CHECKS_IMPORT = "hone.eslint.checks.js";
 
-export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, RunnerFailure> => {
-  if (!isEveryValue(PROJECTION_FILES, isRepoPath)) {
-    return createToolFailure({
-      detail: createRepoPathsRefusalDetail({ texts: PROJECTION_FILES }),
-    });
-  }
+export const createEslintProjectionFiles = (): EslintProjectionFiles => {
+  const checks = repoPathSchema.parse(PROJECTION_FILES.checks);
   return {
-    outcome: "ok",
-    value: {
-      checks: {
-        mjs: {
-          kind: "mjs",
-          configuration: PROJECTION_FILES.configuration,
-          declaration: PROJECTION_FILES.declaration,
-          checks: PROJECTION_FILES.checks,
-          checksDeclaration: PROJECTION_FILES.checksDeclaration,
-          checksImport: PROJECTION_FILES.checks,
-        },
-        ts: {
-          kind: "ts",
-          configuration: PROJECTION_FILES.tsConfiguration,
-          checks: PROJECTION_FILES.tsChecks,
-          checksImport: TS_CHECKS_IMPORT,
-        },
+    checks: {
+      mjs: {
+        kind: "mjs",
+        configuration: repoPathSchema.parse(PROJECTION_FILES.configuration),
+        declaration: repoPathSchema.parse(PROJECTION_FILES.declaration),
+        checks,
+        checksDeclaration: repoPathSchema.parse(PROJECTION_FILES.checksDeclaration),
+        checksImport: checks,
+      },
+      ts: {
+        kind: "ts",
+        configuration: repoPathSchema.parse(PROJECTION_FILES.tsConfiguration),
+        checks: repoPathSchema.parse(PROJECTION_FILES.tsChecks),
+        checksImport: TS_CHECKS_IMPORT,
       },
     },
   };

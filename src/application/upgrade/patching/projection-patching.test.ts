@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -416,7 +416,11 @@ describe("restoredOriginalProjections", () => {
     assert(roots.outcome === "ok");
     const [repo, projectionPath] = roots.value;
     const unrestored = [
-      { written: "file-replaced", path: projectionPath, detail: "EBUSY" },
+      {
+        written: "file-replaced",
+        path: projectionPath,
+        detail: { kind: "undo-failed", detail: "EBUSY" },
+      },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const refusal = {

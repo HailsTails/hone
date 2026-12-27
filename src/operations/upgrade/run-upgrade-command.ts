@@ -4,7 +4,7 @@ import type { DirectoryRemovalPort } from "../../application/ports/file-system/d
 import type { EntryKindPort } from "../../application/ports/file-system/entry-kind-port.ts";
 import type { FileCreationPort } from "../../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
+import type { ProjectedFileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { moduleExtensionOf } from "../../application/ports/host/module-extension.ts";
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
@@ -13,11 +13,10 @@ import type {
   VersionOneRead,
   VersionOneReadOf,
 } from "../../application/ports/records/version-one-reading.ts";
-import type { LoadFailureDetail } from "../../application/ports/report/load-failure-detail.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
-import type { ProofEffects } from "../../application/ports/upgrade/proof-effect.ts";
+import type { ProofEffects, RemovalEffects } from "../../application/ports/upgrade/proof-effect.ts";
 import type {
   ProofCarriedOver,
   ProofRefusal,
@@ -49,7 +48,7 @@ import { createRepositoryVersionOneProjections } from "../../application/upgrade
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
 import { versionOneMentionsOf } from "../../application/upgrade/mentions/version-one-mentions.ts";
 import type { VersionOneImportsMapping } from "../../application/upgrade/patching/projection-patching.ts";
-import { proofEffectsOver } from "../../application/upgrade/proof-writes/applied-effects.ts";
+import { createProofEffects } from "../../application/upgrade/proof-writes/applied-effects.ts";
 import type { ProofQueries } from "../../application/upgrade/proof-writes/proof-writes.ts";
 import {
   createRecordedFileText,
@@ -72,6 +71,7 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import {
   createVersionOneContent,
   listToolCheckAddresses,
@@ -79,7 +79,6 @@ import {
   type UpgradeCatalogue,
   type VersionOneContent,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { mapListedEntriesToPaths } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -97,7 +96,6 @@ export type UpgradePorts = PlannedProjectionPorts & {
   readonly fileRemoval: FileRemovalPort;
   readonly directoryRemoval: DirectoryRemovalPort;
   readonly entryKind: EntryKindPort;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly versionOneProjectionOf: VersionOneProjectionPortOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
@@ -176,7 +174,7 @@ const createCheckRequest = (request: UpgradeInput): Result<VersionOneCheckInput,
   };
 };
 
-const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
+const createPrepared = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   const { command, located } = request;
   const check = createCheckRequest(request);
   if (check.outcome === "failed") {
@@ -187,7 +185,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
     return stoppedByLoad({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: `${tracked.error.command}: ${tracked.error.detail}` },
+        detail: tracked.error,
       },
     });
   }
@@ -225,8 +223,8 @@ const proofQueriesOf = (request: UpgradeInput): ProofQueries => ({
   path: request.command.path,
 });
 
-const proofEffectsOf = (request: UpgradeInput): ProofEffects =>
-  proofEffectsOver({
+const createUpgradeEffects = (request: UpgradeInput): ProofEffects & RemovalEffects =>
+  createProofEffects({
     fileText: request.command.fileText,
     fileCreation: request.ports.fileCreation,
     fileRemoval: request.ports.fileRemoval,
@@ -234,7 +232,7 @@ const proofEffectsOf = (request: UpgradeInput): ProofEffects =>
     directoryRemoval: request.ports.directoryRemoval,
   });
 
-const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
+const createProjectionFiles = (request: UpgradeInput): ProjectionFilesOf =>
   createPlannedProjection({
     command: request.command,
     repoRoot: request.located.repoRoot,
@@ -246,6 +244,7 @@ const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
     settingsSourcesOf: request.ports.settingsSourcesOf,
     checkPieceSourceOf: request.ports.checkPieceSourceOf,
     namedEngine: request.ports.namedEngine,
+    settingsFile: request.settingsFile,
   });
 
 const runFoundTreeVersionTwo = async (request: {
@@ -299,8 +298,8 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
 };
 
 type VersionOneBeforeRequest = PreparedInput &
-  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
-    readonly projectionFileText: FileTextPort;
+  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile" | "settingsFile"> & {
+    readonly projectionFileText: ProjectedFileTextPort;
   };
 
 export const createUpgradeBeforeInput = (
@@ -331,8 +330,8 @@ export const createUpgradeBeforeInput = (
       modules: command.modules,
       projectionFile: request.versionOneProjectionFile,
     }),
-    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     projectionFile: request.versionOneProjectionFile,
+    settingsFile: request.settingsFile,
   };
 };
 
@@ -381,7 +380,7 @@ const createProofRequest = (
   const before = createVersionOneBefore({ ...request, projectionFileText: recorded.fileText });
   return {
     queries: proofQueriesOf(request),
-    effects: proofEffectsOf(request),
+    effects: createUpgradeEffects(request),
     oracle: createAnsweringOracle({
       enginePass: before.enginePass,
       versionOne,
@@ -398,7 +397,7 @@ const createProofRequest = (
     versionOne,
     repoRoot: located.repoRoot,
     trackedPaths: prepared.trackedPaths,
-    projectionFilesOf: projectionFilesFor(request),
+    projectionFilesOf: createProjectionFiles(request),
     settingsFormat: ports.settingsFormat,
     settingsFile: request.settingsFile,
     recordsFolder: request.recordsFolder,
@@ -471,7 +470,7 @@ const createTeamLayoutPlan = async (
 export const runUpgrade = async (
   request: UpgradeInput,
 ): Promise<Result<UpgradeCarriedOver, UpgradeStop>> => {
-  const prepared = preparedOf(request);
+  const prepared = createPrepared(request);
   if (prepared.outcome === "failed") {
     return prepared;
   }
@@ -483,7 +482,7 @@ export const runUpgrade = async (
   const { selection } = prepared.value.read.reading;
   const carried = await provenWithTeamLayout({
     queries: proofQueriesOf(request),
-    effects: proofEffectsOf(request),
+    effects: createUpgradeEffects(request),
     repoRoot: request.located.repoRoot,
     plan: plan.value,
     readTeamsAfterWriting: () =>

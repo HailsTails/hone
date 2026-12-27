@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { REPO_OPTION } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
 
@@ -337,7 +338,11 @@ describe("createCommandLineArgumentsPort read", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "usage-refused", detail: expect.any(String), usage: USAGE },
+      error: {
+        kind: "usage-refused",
+        problem: { kind: "options-unparsed", parserText: expect.any(String) },
+        usage: USAGE,
+      },
     });
   });
 
@@ -353,7 +358,35 @@ describe("createCommandLineArgumentsPort read", () => {
       outcome: "failed",
       error: {
         kind: "usage-refused",
-        detail: expect.stringMatching(/\B--repo\b[^\n]*"--repo=\/work\/large-repo"/u),
+        problem: { kind: "option-joined", option: REPO_OPTION, given: "--repo=/work/large-repo" },
+        usage: USAGE,
+      },
+    });
+  });
+
+  it("refuses a target that resolves to no absolute path", () => {
+    const commandLine = createCommandLineArgumentsPort({
+      arguments: [
+        "--repo",
+        "large-repo",
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--sample-settings",
+        "delivery/speed-baseline/sample-settings.json",
+        "--calibrate",
+      ],
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "relative-folder" }),
+    });
+
+    const read = commandLine.read();
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "usage-refused",
+        problem: { kind: "repo-unresolvable", given: "large-repo" },
         usage: USAGE,
       },
     });

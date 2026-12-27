@@ -1,13 +1,19 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import { type ListedAddress, listedAddressOf } from "../../domain/settings/listed-address.ts";
 
-const NOT_A_LISTED_ADDRESS = "is not a check address of the form [<ruleSet>/]<symptom>#<check>";
+const ADDRESS_FORM: TextForm = "listed-address";
+
+export const listedAddressTextSchema = z.stringFormat<TextForm>(
+  ADDRESS_FORM,
+  (text) => listedAddressOf({ text }) !== undefined,
+);
 
 export const listedAddressSchema = z.string().transform((text, context): ListedAddress => {
   const address = listedAddressOf({ text });
   if (address === undefined) {
-    context.addIssue({ code: "custom", message: NOT_A_LISTED_ADDRESS });
+    context.addIssue({ code: "invalid_format", format: ADDRESS_FORM, input: text });
     return z.NEVER;
   }
   return address;

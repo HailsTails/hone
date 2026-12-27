@@ -207,7 +207,7 @@ describe("createVersionTwoProjection", () => {
     assert(paths.outcome === "ok");
     const [tracked, written] = paths.value;
     const catalogueUnread: RunLoadFailure = {
-      context: "shared",
+      context: "catalogue",
       failure: {
         kind: "catalogue-not-read",
         path: "/install/rules/typescript/symptoms.json",
@@ -239,7 +239,7 @@ describe("createVersionTwoProjection", () => {
     assert(paths.outcome === "ok");
     const [tracked, written] = paths.value;
     const settingsAbsent: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const stages = createStubStages({
@@ -298,9 +298,11 @@ describe("createVersionTwoProjection", () => {
   it("fails with the tree's failure and projects nothing when a declared config root holds no tracked file", async () => {
     const web = createRepoPath("packages/web");
     assert(web.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const untracked: RunLoadFailure = {
-      context: "shared",
-      failure: { kind: "config-root-untracked", root: web.value },
+      context: "repository",
+      failure: { kind: "config-root-untracked", root: web.value, settingsFile: settingsFile.value },
     };
     const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
@@ -331,7 +333,12 @@ describe("createVersionTwoProjection", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "tool-failed", detail: "ESLint could not produce a projection" }],
+        failures: [
+          {
+            kind: "tool-failed",
+            detail: { kind: "unconverted", text: "ESLint could not produce a projection" },
+          },
+        ],
       },
     };
     const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });

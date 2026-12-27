@@ -1,12 +1,12 @@
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import { typescriptFilesOf } from "../../../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 
 export const OXLINT_PROJECTION = "hone.oxlint.json";
 
@@ -17,23 +17,24 @@ const CONFIG_FILENAMES = [
   "oxlint.config.mts",
 ];
 
+const readScopePath = (request: { readonly text: string }): Result<RepoPath, RunnerFailure> => {
+  const { text } = request;
+  return isRepoPath(text)
+    ? { outcome: "ok", value: text }
+    : createToolFailure({ fault: { kind: "oxlint-scope-outside-repository", path: text } });
+};
+
 export const createScopeFilePath = (
   directory: RepoPath | undefined,
   name: string,
 ): Result<RepoPath, RunnerFailure> => {
   const file = directory === undefined ? name : `${directory}/${name}`;
-  const parsed = repoPathSchema.safeParse(file);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : createToolFailure({ detail: `Invalid Oxlint scope file path ${file}` });
+  return readScopePath({ text: file });
 };
 
 const createScopeDirectory = (folder: string): Result<RepoPath | undefined, RunnerFailure> => {
   if (folder === "") return { outcome: "ok", value: undefined };
-  const parsed = repoPathSchema.safeParse(folder);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : createToolFailure({ detail: `Invalid Oxlint scope folder ${folder}` });
+  return readScopePath({ text: folder });
 };
 
 export type ConfiguredScope = {
@@ -60,7 +61,7 @@ const createProjectionScope = (request: {
   const [config, duplicate] = request.configs;
   if (duplicate !== undefined)
     return createToolFailure({
-      detail: `More than one Oxlint config governs ${request.folder || "."}`,
+      fault: { kind: "oxlint-configs-share-folder", folder: request.folder || "." },
     });
   const directory = createScopeDirectory(request.folder);
   if (directory.outcome === "failed") return directory;

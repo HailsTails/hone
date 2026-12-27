@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "../content-files/document-fields.ts";
 import { commitSchema } from "./commit.ts";
 
 describe("commitSchema", () => {
@@ -17,4 +18,15 @@ describe("commitSchema", () => {
       expect(parsed.success).toBe(false);
     },
   );
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: commitSchema, document: "0123456" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: [], refusal: { kind: "text-misformed", form: "commit" } },
+      ],
+    });
+  });
 });

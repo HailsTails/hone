@@ -85,8 +85,11 @@ describe("createVersionOneProofReport", () => {
           kind: "runner-failed",
           mechanism: "eslint",
           failures: [
-            { kind: "tool-failed", detail: "the parser crashed" },
-            { kind: "plugin-conflict", detail: "two plugins named acme" },
+            { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+            {
+              kind: "plugin-conflict",
+              detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+            },
           ],
         },
       },
