@@ -4,6 +4,31 @@
     {
       "answers": "process-global-used-in-place#direct-global-use",
       "file": "src/infrastructure/node/process/process-port.ts",
+      "findings": 4
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "delivery/install-proof/command-run-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts",
+      "findings": 2
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "src/infrastructure/engines/protocol/child-measurement/child-measurement.ts",
+      "findings": 1
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "src/infrastructure/node/path-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "src/infrastructure/node/process/standard-input.ts",
       "findings": 1
     }
   ]

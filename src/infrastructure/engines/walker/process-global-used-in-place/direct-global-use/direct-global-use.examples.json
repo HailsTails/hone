@@ -24,9 +24,23 @@
       "fileName": "src/session.ts",
       "source": "alert(\"ready\");\nwindow.confirm(\"continue?\");\nwindow[\"prompt\"](\"name\");",
       "expectedLines": [1, 2, 3]
+    },
+    {
+      "name": "every process member",
+      "edition": "3",
+      "fileName": "src/worker.ts",
+      "source": "process.cwd();\nprocess.platform;\nprocess.stdout.write(\"ready\");\nprocess.exitCode = 1;\nprocess.nextTick(run);\nprocess.env.MODE;",
+      "expectedLines": [1, 2, 3, 4, 5, 6]
     }
   ],
   "allow": [
+    {
+      "name": "edition two leaves process members other than env, argv, exit and on outside the check",
+      "edition": "2",
+      "fileName": "src/worker.ts",
+      "source": "process.cwd();\nprocess.platform;",
+      "expectedLines": []
+    },
     {
       "name": "injected receiver",
       "fileName": "src/worker.ts",
