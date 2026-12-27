@@ -25,6 +25,7 @@ import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
+import type { RuleContext } from "../../../protocol/plugin-rules/rule-sites.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
 import type { RuleState } from "../eslint-port/config-reading.ts";
 import { type FileReading, QueryInstance } from "../eslint-port/config-reading.ts";
@@ -42,7 +43,7 @@ import {
   type EslintProjectionFiles,
 } from "../projection/projection-kinds.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
-import { type EslintPort, type Rule, type SourceCode } from "../toolchain/eslint-instance.ts";
+import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import { createReusedRulePort } from "../toolchain/reused-rules.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";
@@ -3694,7 +3695,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const loc = { start: { line: 2, column: 0 }, end: { line: 2, column: 40 } };
     const staticMembersDisable =
       " eslint-disable-line hone/authored-class-or-this#static-members-only";
-    const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValue([
+    const getAllComments = vi.fn<() => readonly unknown[]>().mockReturnValue([
       {
         type: "Line",
         value: " eslint-disable-line hone/authored-class-or-this#class-keyword",
@@ -3703,7 +3704,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       { type: "Line", value: " eslint-disable-line hone/authored-class-or-this#gone", loc },
       { type: "Line", value: staticMembersDisable, loc },
     ]);
-    const report = vi.fn<Rule.RuleContext["report"]>();
+    const report = vi.fn<RuleContext["report"]>();
 
     await runner.run({
       ...createClassCheckRequest({ kept: kept.value }),
