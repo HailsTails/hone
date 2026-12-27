@@ -2,11 +2,12 @@ import {
   type FailureFieldsTable,
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
+import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
 import type { RemoteTagsRefusal } from "./release-state.ts";
 
 const REMOTE_TAGS_REFUSAL_FIELDS: FailureFieldsTable<RemoteTagsRefusal, unknown> = {
   "remote-tag-line-unread": ({ failure }) => [
-    `cannot read the remote's tags: ${JSON.stringify(failure.line)} is not a git ls-remote tag line`,
+    `cannot read the remote's tags: ${quoted({ text: failure.line })} is not a git ls-remote tag line`,
   ],
 };
 

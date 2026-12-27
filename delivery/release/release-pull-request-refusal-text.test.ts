@@ -42,6 +42,10 @@ describe("mapReleasePullRequestRefusalToText", () => {
       pattern: /\bv0\.1\.0-pre\.3\b.*\b2\b.*"Merge one", "Merge two"/u,
     },
     {
+      refusal: { kind: "history-merged", tag: "v0.1.0-pre.3", merges: ["Merge\u202Eone"] },
+      pattern: /"Merge\\u202eone"/u,
+    },
+    {
       refusal: { kind: "release-tag-missing" },
       pattern: /\S/u,
     },
@@ -84,6 +88,10 @@ describe("mapReleasePullRequestRefusalToText", () => {
     {
       refusal: { kind: "line-unfoldable", heading: "## 2.0.0-pre.1", line: "Prose." },
       pattern: /^## 2\.0\.0-pre\.1\b.*"Prose\."/u,
+    },
+    {
+      refusal: { kind: "line-unfoldable", heading: "## 2.0.0-pre.1", line: "Pro\u202Ese." },
+      pattern: /"Pro\\u202ese\."/u,
     },
     {
       refusal: {

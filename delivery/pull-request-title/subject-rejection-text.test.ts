@@ -15,6 +15,11 @@ describe("mapSubjectRejectionToText", () => {
       pattern: /"Keep versions out of the docs"/u,
     },
     {
+      title: "Keep\u202Eversions",
+      rejection: { kind: "unshaped" },
+      pattern: /"Keep\\u202eversions"/u,
+    },
+    {
       title: "feature: add a release script",
       rejection: { kind: "unknown-type", type: "feature" },
       pattern: /"feature: add a release script".*\bfeature\b/u,
