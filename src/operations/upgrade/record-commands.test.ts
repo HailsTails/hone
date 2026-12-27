@@ -888,7 +888,7 @@ describe("createRecordCommands", () => {
       additions: [
         {
           file: "config/records/debt/loop-keyword.json",
-          entry: { answers: "loop-keyword#for-statements", file: "src/loop.ts", findings: 1 },
+          record: { kind: "debt", answers: LOOP_ADDRESS, file: loopFile.value, findings: 1 },
         },
       ],
     });

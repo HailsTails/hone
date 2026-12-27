@@ -166,6 +166,8 @@ const WEBHOOK_ENTRY = {
   },
 };
 
+const WEBHOOK_LOCATION = { kind: "authorised-location", ...WEBHOOK_ENTRY } as const;
+
 const UNMEASURED = {
   notes: [],
   base: { measured: "no", base: { state: "not-given" } },
@@ -224,7 +226,7 @@ describe("the authorised location a person's arguments write", () => {
     });
   });
 
-  it("hands the editor the arguments as one entry for the symptom's authorised-locations file", () => {
+  it("hands the editor the arguments as one record for the symptom's authorised-locations file", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
@@ -257,7 +259,12 @@ describe("the authorised location a person's arguments write", () => {
 
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
-      additions: [{ file: recordsFile, entry: { ...WEBHOOK_ENTRY, file: webhook } }],
+      additions: [
+        {
+          file: recordsFile,
+          record: { ...WEBHOOK_LOCATION, file: webhook },
+        },
+      ],
     });
   });
 
@@ -301,7 +308,7 @@ describe("the authorised location a person's arguments write", () => {
       additions: [
         {
           file: recordsFile,
-          entry: { ...WEBHOOK_ENTRY, file: webhook, answers: "claimed-type#cast-expressions" },
+          record: { ...WEBHOOK_LOCATION, file: webhook, answers: "claimed-type#cast-expressions" },
         },
       ],
     });
@@ -359,8 +366,8 @@ describe("the authorised location a person's arguments write", () => {
       additions: [
         {
           file: outsideFile,
-          entry: {
-            ...WEBHOOK_ENTRY,
+          record: {
+            ...WEBHOOK_LOCATION,
             file: webhook,
             answers: "outside-import-past-a-boundary#import-or-require",
             outsideParty: "stripe",
@@ -418,7 +425,7 @@ describe("the authorised location a person's arguments write", () => {
       additions: [
         {
           file: recordsFile,
-          entry: { ...WEBHOOK_ENTRY, file: webhook, targetType: "ReadonlyArray<RowShape>" },
+          record: { ...WEBHOOK_LOCATION, file: webhook, targetType: "ReadonlyArray<RowShape>" },
         },
       ],
     });
@@ -475,8 +482,8 @@ describe("the authorised location a person's arguments write", () => {
       additions: [
         {
           file: recordsFile,
-          entry: {
-            ...WEBHOOK_ENTRY,
+          record: {
+            ...WEBHOOK_LOCATION,
             file: webhook,
             answers: "claimed-type#cast-expressions",
             outsideParty: "stripe",
@@ -543,7 +550,7 @@ describe("the authorised location a person's arguments write", () => {
       additions: [
         {
           file: loopFile,
-          entry: { ...WEBHOOK_ENTRY, file: webhook, answers: "loop-keyword" },
+          record: { ...WEBHOOK_LOCATION, file: webhook, answers: "loop-keyword" },
         },
       ],
     });
@@ -637,7 +644,7 @@ describe("the authorised location a person's arguments write", () => {
       additions: [
         {
           file: "hone-records/acme/authorised-locations/claimed-type.json",
-          entry: { ...WEBHOOK_ENTRY, file: webhook },
+          record: { ...WEBHOOK_LOCATION, file: webhook },
         },
       ],
     });
