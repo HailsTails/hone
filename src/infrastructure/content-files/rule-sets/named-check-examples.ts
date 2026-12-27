@@ -7,12 +7,12 @@ import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
 } from "../../../application/ports/rule-set/named-check-examples.ts";
+import type { TextForm } from "../../../domain/json-values/field-refused.ts";
 import {
   type CheckAddressText,
   mapCheckNamesToAddressText,
   mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { TextForm } from "../../../domain/report/field-refused.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import type { Result } from "../../../domain/result.ts";
 import {

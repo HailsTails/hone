@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import type {
   CaseItem,
   CheckItem,
@@ -13,7 +14,6 @@ import {
   REVIEW_LENSES,
   type RuleItem,
 } from "../../../domain/language-layer/lensed-item-types.ts";
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { readDocumentFields } from "../document-fields.ts";

@@ -1,5 +1,6 @@
-import type { HoneRecordsFailure } from "../../../domain/records/hone-records-failure.ts";
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import type { RecordsDocumentRefusal } from "../../../domain/records/hone-records/hone-record.ts";
+import type { HoneRecordsFailure } from "../../../domain/records/hone-records/hone-records-failure.ts";
 import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import {
   RECORDS_FILE_EXTENSION,
@@ -7,7 +8,6 @@ import {
   SINGLE_FILE_KINDS,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 import { onOneLine, quoted } from "../printed-text.ts";

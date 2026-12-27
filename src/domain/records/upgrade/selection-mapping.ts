@@ -1,6 +1,6 @@
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import { readClauseEntries } from "../../rule-set/upgrade/clause-address.ts";
-import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { ConsumerSelectionFile } from "../../settings/upgrade/selection/selection-file.ts";
 import { isPackageName } from "../hone-records/package-name.ts";
 

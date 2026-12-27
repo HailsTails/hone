@@ -1,5 +1,5 @@
+import type { FieldRefusal, FieldRefused, TextForm } from "../../json-values/field-refused.ts";
 import type { VersionOneTextForm } from "../../rule-set/upgrade/version-one-identifiers.ts";
-import type { FieldRefusal, FieldRefused, TextForm } from "../field-refused.ts";
 
 export type VersionOneRefusal =
   | { readonly kind: "value-repeated"; readonly first: number }

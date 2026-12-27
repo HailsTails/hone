@@ -4,6 +4,7 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { CheckPiece, DeclaredPiece } from "../../application/ports/settings-sources.ts";
 import type { ContentFileFailure } from "../../domain/content-files/content-file-failure.ts";
+import type { FieldRefused } from "../../domain/json-values/field-refused.ts";
 import { isCatalogueName, type CatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import {
   mapCheckNamesToAddressText,
@@ -11,7 +12,6 @@ import {
   mapCheckToAddressText,
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
-import type { FieldRefused } from "../../domain/report/field-refused.ts";
 import type { ParserText } from "../../domain/report/parser-text.ts";
 import type { Result } from "../../domain/result.ts";
 import type {

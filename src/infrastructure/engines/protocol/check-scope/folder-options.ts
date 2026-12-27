@@ -1,9 +1,9 @@
+import type { ReadonlyJsonValue } from "../../../../domain/json-values/json-value.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import {
   mapFileToDeepestFolder,
   type RepositoryFolder,
 } from "../../../../domain/repository/repository-folder.ts";
-import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 
 export type FolderOptions<Option extends ReadonlyJsonValue = ReadonlyJsonValue> = {
   readonly folder: RepositoryFolder;

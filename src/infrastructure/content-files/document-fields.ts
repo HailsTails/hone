@@ -7,7 +7,7 @@ import {
   type FieldType,
   type TextForm,
   TEXT_FORMS,
-} from "../../domain/report/field-refused.ts";
+} from "../../domain/json-values/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 
 type SchemaIssue = z.core.$ZodIssue;

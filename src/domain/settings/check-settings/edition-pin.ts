@@ -1,4 +1,4 @@
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import type { JsonSettingValues } from "./json-setting-values.ts";
 
 export const RESERVED_EDITION_SETTING = "edition";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import type { RuleSetLocation } from "../../domain/settings/settings-file.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 

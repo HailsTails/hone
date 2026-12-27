@@ -1,3 +1,5 @@
+import { JSON_KIND_NAMES } from "../../../domain/json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import type {
   CheckSettingDeclarationRefusal,
   CheckSettingRefusal,
@@ -7,8 +9,6 @@ import type {
   SettingDeclarationRefused,
 } from "../../../domain/settings/check-settings/check-setting-refusal.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/check-settings/edition-pin.ts";
-import { JSON_KIND_NAMES } from "../../../domain/settings/json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const mapValuesToText = (request: { readonly values: readonly ReadonlyJsonValue[] }): string =>

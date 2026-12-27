@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { isCommit, NOT_A_COMMIT } from "../../domain/repository/commit.ts";
 import { createBrandedTextSchema } from "../content-files/branded-schema.ts";

@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import {
   createRuleContent,
   type RuleSetContent,
@@ -22,7 +23,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import type { CarriedBase } from "./carried-standing.ts";
 import { createOwing, createRecord } from "./record-resolution.ts";
 

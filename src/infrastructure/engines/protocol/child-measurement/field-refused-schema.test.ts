@@ -5,8 +5,8 @@ import {
   type FieldRefusal,
   type FieldRefused,
   TEXT_FORMS,
-} from "../../../../domain/report/field-refused.ts";
-import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
+} from "../../../../domain/json-values/field-refused.ts";
+import { JSON_KINDS } from "../../../../domain/json-values/json-kind.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 
 describe("fieldRefusedSchema", () => {

@@ -1,4 +1,4 @@
-import type { JsonKind } from "../settings/json-values/json-kind.ts";
+import type { JsonKind } from "./json-kind.ts";
 
 type FieldTypes = readonly ["string", "array", "object", "number", "integer", "function"];
 

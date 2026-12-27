@@ -3,6 +3,7 @@ import type {
   RecordsAtBase,
   WrittenRecordsDocument,
 } from "../../../application/ports/records/written-records.ts";
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
@@ -24,7 +25,6 @@ import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/r
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type RuleSetFacts, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { type CarriedBase, createCarriedBase } from "./carried-standing.ts";
 import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
 import { readEntries } from "./records-entries.ts";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { HoneRecordsFailure } from "../../../../domain/records/hone-records-failure.ts";
+import type { HoneRecordsFailure } from "../../../../domain/records/hone-records/hone-records-failure.ts";
 import { ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";

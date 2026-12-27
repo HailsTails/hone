@@ -1,5 +1,5 @@
+import type { ReadonlyJsonValue } from "../../../../domain/json-values/json-value.ts";
 import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
-import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 
 export const RULE_TYPED_BY_OPTIONS = "naming-convention";
 

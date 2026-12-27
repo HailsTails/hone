@@ -1,4 +1,4 @@
-import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
+import type { HoneRecordsFailure } from "../../domain/records/hone-records/hone-records-failure.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { ChangedFiles } from "../../domain/repository/changed-files.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";

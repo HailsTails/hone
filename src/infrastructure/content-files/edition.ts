@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { FieldPath, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
+import type { FieldPath, FieldRefused, TextForm } from "../../domain/json-values/field-refused.ts";
 import { mapEditionsToOrderBreaks, isEdition } from "../../domain/rule-set/edition-reach.ts";
 import type { DeclaredEditions, Edition } from "../../domain/rule-set/edition-types.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";

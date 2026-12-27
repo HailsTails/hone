@@ -4,6 +4,8 @@ import type { RecordsReader } from "../../../application/ports/records/records-r
 import type { HeldRecords } from "../../../application/ports/records/records-source.ts";
 import type { WrittenRecordsDocument } from "../../../application/ports/records/written-records.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
+import type { FieldRefused } from "../../../domain/json-values/field-refused.ts";
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import type {
   RecordPlace,
   RecordsDocumentRefusal,
@@ -14,10 +16,8 @@ import {
   type RecordsDocument,
   type RecordsEntry,
 } from "../../../domain/records/hone-records/records-edit.ts";
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { readEntries } from "../reading/records-entries.ts";
 import { createRecordsDocument } from "./records-text.ts";
