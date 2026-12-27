@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import type { TeamRuleSet } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import type { PluginCheck } from "../hone-plugin/check-rule-id.ts";
 import type { SelectedNamedCheck } from "./checks-run-types.ts";

@@ -15,9 +15,9 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { TeamRuleSet } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { ruleSetNameSchema } from "../../hone-config-file/identifiers.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { absolutePathSchema } from "../absolute-path.ts";

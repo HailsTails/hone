@@ -8,8 +8,8 @@ import {
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../src/domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
+import { TOOL_RULE_SET } from "../../../src/domain/rule-set/rule-set-facts.ts";
 import { bindCheck, type CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import { createDefaultCheckSettings } from "../../../src/domain/settings/clause-settings/check-setting-declarations.ts";
 import { everyOk } from "../../../src/domain/settings/every-ok.ts";

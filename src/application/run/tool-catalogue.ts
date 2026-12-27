@@ -3,7 +3,7 @@ import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catal
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../ports/symptom-catalogue-repository.ts";

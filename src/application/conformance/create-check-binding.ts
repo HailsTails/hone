@@ -1,7 +1,7 @@
 import type { CheckAddressText } from "../../domain/language-layer/check-address-text.ts";
-import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
 import { bindCheck, type CheckBinding } from "../../domain/runner/check-binding.ts";
 import { createDefaultCheckSettings } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import type { CheckPiece } from "../ports/settings-sources.ts";

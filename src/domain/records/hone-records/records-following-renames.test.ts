@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { Check, Recipe, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { AuthorisedLocation, PlacedRecord, Debt, Deviation } from "./hone-record.ts";
 import {
   movedPathRefusalsOf,

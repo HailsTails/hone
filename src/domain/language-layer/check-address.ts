@@ -1,4 +1,4 @@
-import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { type CheckAddressText, mapCheckToAddressText } from "./check-address-text.ts";
 import type { CheckAddress } from "./symptom-catalogue.ts";

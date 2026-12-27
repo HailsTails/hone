@@ -8,7 +8,7 @@ import type {
 import { createCommit } from "../../../domain/repository/commit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { createTouchedSet } from "./touched-set-of.ts";
 

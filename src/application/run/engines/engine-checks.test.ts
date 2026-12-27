@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { HeldCheck, RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { mapContentToEngineChecks, mapHeldChecksToEngineChecks } from "./engine-checks.ts";
 
 const FOR_OF: Check = {

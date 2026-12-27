@@ -3,8 +3,8 @@ import { assert, describe, expect, it } from "vitest";
 import type { CheckAddress, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { answeredFilesOf } from "./answered-files.ts";
 

@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { MisnamedRuleId, SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";

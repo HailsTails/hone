@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../src/domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../src/domain/rule-set/rule-set-facts.ts";
 import { DEFAULT_TEST_FILES } from "../../../src/domain/settings/test-files.ts";
 import { editionSchema } from "../../../src/infrastructure/content-files/edition.ts";
 import {

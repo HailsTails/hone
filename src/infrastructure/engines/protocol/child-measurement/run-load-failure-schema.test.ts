@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
 describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commit", () => {

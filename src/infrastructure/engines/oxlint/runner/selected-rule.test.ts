@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import {
   listTypedRules,
   listUntypedRules,

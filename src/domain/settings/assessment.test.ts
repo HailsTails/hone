@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckOverride } from "../records/answering/counted-checks.ts";
-import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
 import {
   type Assessment,
   assessmentInEffect,

@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, onTestFinished } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";

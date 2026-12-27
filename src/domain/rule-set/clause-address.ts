@@ -1,9 +1,11 @@
 import type { ClauseAddress } from "./clause-address-types.ts";
 import { isClauseId, isDisciplineId } from "./identifiers.ts";
-import { compareRuleSets, createRuleSetFacts, mapOwnerToRuleSet } from "./rule-set-facts.ts";
-import { TOOL_IDENTITY } from "./tool-identity.ts";
-
-export const TOOL_RULE_SET = TOOL_IDENTITY.ownRuleSet;
+import {
+  compareRuleSets,
+  createRuleSetFacts,
+  mapOwnerToRuleSet,
+  TOOL_RULE_SET,
+} from "./rule-set-facts.ts";
 
 type ClauseAddressMatch = {
   readonly owner: string | undefined;

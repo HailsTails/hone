@@ -1,8 +1,8 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
 import { mapEditionToReach } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
 import { createRuleSetFacts } from "./rule-set-facts.ts";
+import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./rule-set-identity-types.ts";
 
 type NamingPatterns = {
   readonly constant: string;

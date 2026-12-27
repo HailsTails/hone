@@ -1,10 +1,5 @@
-import type { ClauseId, DisciplineId, RuleSetName } from "./identifier-types.ts";
-
-export type ToolRuleSet = "hone";
-
-export type RuleSetIdentity = ToolRuleSet | { readonly name: RuleSetName };
-
-export type TeamRuleSet = Exclude<RuleSetIdentity, ToolRuleSet>;
+import type { ClauseId, DisciplineId } from "./identifier-types.ts";
+import type { RuleSetIdentity } from "./rule-set-identity-types.ts";
 
 export type ClauseAddress = {
   readonly ruleSet: RuleSetIdentity;

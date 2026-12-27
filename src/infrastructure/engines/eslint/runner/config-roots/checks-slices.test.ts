@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {

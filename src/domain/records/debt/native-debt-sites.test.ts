@@ -20,7 +20,7 @@ import type {
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
 import { createNativeDebtSites } from "./native-debt-sites.ts";
 

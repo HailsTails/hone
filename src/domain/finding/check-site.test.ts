@@ -14,7 +14,7 @@ import {
   type SymptomCatalogue,
   type UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
 import { checkSiteText, locateCheckSite } from "./check-site.ts";
 import type { CheckFinding } from "./governance.ts";
 

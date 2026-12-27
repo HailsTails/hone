@@ -14,7 +14,7 @@ import type { ItemDetail } from "../../../domain/report/malformed-detail.ts";
 import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapCatalogueFileToContent } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import { mapTextsToFoundItems, type FoundItem, type MapRecipeToSplit } from "./found-item.ts";

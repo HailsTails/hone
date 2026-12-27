@@ -39,7 +39,7 @@ import {
   mapTouchedSetToBaseJudgement,
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { LandingEscape } from "../../domain/runner/landing-escape.ts";

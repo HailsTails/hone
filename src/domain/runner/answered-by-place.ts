@@ -1,7 +1,7 @@
 import { mapCheckToAddressText } from "../language-layer/check-address-text.ts";
 import type { SymptomAddress } from "../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
-import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "./checks-run-report.ts";
 

@@ -29,9 +29,9 @@ import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import {
   assessmentScopeOf,

@@ -1,8 +1,8 @@
 import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
-import { RULE_SET_SEPARATOR } from "../../../domain/rule-set/rule-set-facts.ts";
+import { RULE_SET_SEPARATOR, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";

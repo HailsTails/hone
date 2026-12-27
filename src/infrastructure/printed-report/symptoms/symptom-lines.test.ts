@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ShownPathOf } from "../../../application/ports/installation/shown-path-of.ts";
 import type { Principle, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { mapSymptomToLine, mapSymptomUnheldToText } from "./symptom-lines.ts";
 
 const TESTS_ARE_OURS: Principle = {

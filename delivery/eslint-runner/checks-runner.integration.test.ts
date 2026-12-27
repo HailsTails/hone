@@ -7,9 +7,9 @@ import type {
 import { applyProjectionEntries } from "../../src/application/projection/apply-projection-entries.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-files.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
 import type { CheckHit, CheckMeasurement } from "../../src/domain/runner/check-observations.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../src/domain/settings/test-files.ts";

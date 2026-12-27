@@ -2,8 +2,8 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 

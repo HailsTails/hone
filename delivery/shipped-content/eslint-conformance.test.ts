@@ -8,8 +8,8 @@ import {
   mapTextToCheckNames,
 } from "../../src/domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
 import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../../src/infrastructure/content-files/rule-sets/named-check-examples.ts";

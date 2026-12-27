@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { resolveCheckOptions } from "./check-options.ts";
-import { TOOL_RULE_SET } from "./clause-address.ts";
 import { createEdition } from "./create-edition.ts";
 import { createRuleSetName } from "./create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "./rule-set-facts.ts";
 
 describe("resolveCheckOptions", () => {
   it("selects skipped-test coverage by edition", () => {

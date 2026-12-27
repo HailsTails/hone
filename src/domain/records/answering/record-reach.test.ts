@@ -13,8 +13,8 @@ import type {
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,

@@ -2,10 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
-import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
+import type { TeamRuleSet } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createEslintBindings } from "../pieces/eslint-binding.ts";

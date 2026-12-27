@@ -5,8 +5,8 @@ import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";

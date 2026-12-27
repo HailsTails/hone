@@ -2,8 +2,8 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createEdition } from "../../rule-set/create-edition.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../runner/check-binding.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapUnreportedToEditioned } from "./unreported-editions.ts";

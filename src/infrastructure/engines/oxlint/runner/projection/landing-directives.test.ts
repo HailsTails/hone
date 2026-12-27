@@ -1,8 +1,8 @@
 import { assert, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { mapLandingToOxlintDirectives } from "./landing-directives.ts";
 
 it("reads each landing comment's disable against the oxlint bindings, leaving other engines' bindings alone", () => {

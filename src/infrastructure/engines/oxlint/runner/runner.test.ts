@@ -6,9 +6,9 @@ import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";

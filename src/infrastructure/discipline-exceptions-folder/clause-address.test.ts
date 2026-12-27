@@ -1,12 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
-import {
-  clauseAddressText,
-  compareClauseAddresses,
-  TOOL_RULE_SET,
-} from "../../domain/rule-set/clause-address.ts";
+import { clauseAddressText, compareClauseAddresses } from "../../domain/rule-set/clause-address.ts";
 import { createClauseId } from "../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../domain/rule-set/create-discipline-id.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import {
   clauseAddressObjectSchema,

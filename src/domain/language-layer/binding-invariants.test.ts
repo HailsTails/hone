@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
 import { listDivergentBindings, listUnreportedBindings } from "./binding-invariants.ts";
 import { createRuleContent } from "./rule-content.ts";
 import type { AuthorisedLocationKind } from "./symptom-catalogue.ts";

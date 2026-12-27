@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RunReport } from "../../report/run-report.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { AuthorisedLocation, Debt, PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapReportToPrunableRecords } from "./prunable-records.ts";
 

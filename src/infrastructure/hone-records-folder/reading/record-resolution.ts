@@ -43,7 +43,7 @@ import {
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { type OwnedName, ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
