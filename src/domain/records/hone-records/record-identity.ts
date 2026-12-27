@@ -31,7 +31,7 @@ const isSameOutsideParty = (request: {
   }
 };
 
-export const sameFlaggedNames = (request: {
+export const mapFlaggedNamesToSameness = (request: {
   readonly left: readonly string[];
   readonly right: readonly string[];
 }): Sameness =>
@@ -50,7 +50,7 @@ type SpecificSameness = {
 const SPECIFIC_SAMENESS: SpecificSameness = {
   "outside-party": isSameOutsideParty,
   "target-type": ({ left, right }) => (left === right ? "same" : "different"),
-  "flagged-name": sameFlaggedNames,
+  "flagged-name": mapFlaggedNamesToSameness,
   pattern: ({ left, right }) => (left === right ? "same" : "different"),
   "referenced-from": ({ left, right }) => (left === right ? "same" : "different"),
 };

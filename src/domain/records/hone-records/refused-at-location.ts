@@ -1,6 +1,6 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RefusedRecord, StatedIdentity } from "./hone-record.ts";
-import { type Sameness, sameFlaggedNames } from "./record-identity.ts";
+import { mapFlaggedNamesToSameness, type Sameness } from "./record-identity.ts";
 import type { RecordedReach } from "./recorded-reach.ts";
 
 type Statement = { readonly file: RepoPath; readonly stated: StatedIdentity };
@@ -45,7 +45,7 @@ const mapNamesToSameness = (request: {
 }): Sameness =>
   request.left === undefined || request.right === undefined
     ? "same"
-    : sameFlaggedNames({ left: request.left, right: request.right });
+    : mapFlaggedNamesToSameness({ left: request.left, right: request.right });
 
 const mapStatementsToSameness = (request: {
   readonly refused: Statement;

@@ -40,6 +40,14 @@ describe("what a refused entry states of its location", () => {
     expect(stated).toEqual({ targetType: "Order" });
   });
 
+  it("leaves out a target type it can't read, keeping the others", () => {
+    const stated = readStatedIdentity({
+      entry: { file: "src/a.ts", outsideParty: "zod", targetType: 2, pattern: "^a" },
+    });
+
+    expect(stated).toEqual({ file: "src/a.ts", outsideParty: "zod", pattern: "^a" });
+  });
+
   it("states nothing for an entry that isn't an object", () => {
     const stated = readStatedIdentity({ entry: "claimed-type" });
 

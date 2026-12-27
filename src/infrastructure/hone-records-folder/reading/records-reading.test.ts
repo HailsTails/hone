@@ -367,13 +367,26 @@ describe("readRecords", () => {
       base: UNMEASURED,
     });
     assert(records.outcome === "ok");
-    const [refused] = records.value.refused;
-    assert(refused !== undefined);
 
-    expect(refused.stated).toEqual({
-      answers: { reaches: "whole-symptom", symptom: "claimed-type" },
-      file: "src/b.ts",
-    });
+    expect(records.value.refused).toEqual([
+      {
+        place: { file, index: 0 },
+        refusals: [
+          {
+            kind: "form-refused",
+            faults: [
+              { kind: "field-refused", path: ["case"], refusal: { kind: "missing" } },
+              { kind: "field-refused", path: ["owes"], refusal: { kind: "missing" } },
+              { kind: "field-refused", path: ["whyChain"], refusal: { kind: "missing" } },
+            ],
+          },
+        ],
+        stated: {
+          answers: { reaches: "whole-symptom", symptom: "claimed-type" },
+          file: "src/b.ts",
+        },
+      },
+    ]);
   });
 
   it("refuses a record whose own text names no file it could be filed in, and still reads the records beside it", () => {

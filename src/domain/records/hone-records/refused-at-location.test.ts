@@ -63,6 +63,29 @@ describe("the refused records that may be the one at a location", () => {
   });
 
   it.each([
+    { lacking: "an outside party", given: { outsideParty: undefined } },
+    { lacking: "a target type", given: { targetType: undefined } },
+    { lacking: "flagged names", given: { flaggedNames: undefined } },
+    { lacking: "a pattern", given: { pattern: undefined } },
+  ])("keeps one stating $lacking when none is given", ({ given }) => {
+    const files = everyOk({ entries: FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [file, source] = files.value;
+    const refused: RefusedRecord = {
+      place: { file, index: 2 },
+      refusals: REFUSALS,
+      stated: { ...GIVEN, file: source },
+    };
+
+    const kept = mapRefusedToThoseAt({
+      refused: [refused],
+      given: { file, stated: { ...GIVEN, file: source, ...given } },
+    });
+
+    expect(kept).toEqual([refused]);
+  });
+
+  it.each([
     { stating: "another symptom", stated: { answers: { ...ANSWERS, symptom: "loop-keyword" } } },
     { stating: "another check", stated: { answers: { ...ANSWERS, check: "party-calls" } } },
     { stating: "another outside party", stated: { outsideParty: "levn" } },
