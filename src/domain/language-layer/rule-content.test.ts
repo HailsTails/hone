@@ -1542,8 +1542,9 @@ describe("listOwnedChecks", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acme, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const loopBodies: Check = { ...HONE_LOOPS, name: "loop-bodies" };
     const catalogues = [
-      { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [HONE_LOOPS] } },
+      { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [HONE_LOOPS, loopBodies] } },
       { ruleSet: acme, catalogue: { ...NO_CONTENT, checks: [acmeLoops] } },
     ];
 
@@ -1553,6 +1554,10 @@ describe("listOwnedChecks", () => {
       {
         ruleSet: TOOL_RULE_SET,
         check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      },
+      {
+        ruleSet: TOOL_RULE_SET,
+        check: { name: "loop-bodies", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
       },
       { ruleSet: acme, check: { name: "loops", symptom: { ruleSet: acme, name: "loop-keyword" } } },
     ]);
