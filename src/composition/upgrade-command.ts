@@ -5,6 +5,7 @@ import type { RecordsFolderContent } from "../application/ports/records/records-
 import type { CheckReportPointers } from "../application/ports/upgrade/proof-runs.ts";
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
+import { readToolUpgradeContent } from "../application/upgrade/command/tool-upgrade-content.ts";
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
@@ -206,20 +207,27 @@ export const createUpgradeInput = (
     located,
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
-    readToolCatalogue: () =>
-      readShippedCatalogue({
+    readToolUpgradeContent: () =>
+      readToolUpgradeContent({
         fileText,
-        directory: ports.directory,
         path,
         installRoot: located.installRoot,
-      }),
-    readTeamCatalogues: (teamRuleSets) =>
-      readUpgradeRuleSetCatalogues({
-        ...located,
-        ...teamRuleSets,
-        fileText,
-        directory: ports.directory,
-        path,
+        boundCatalogueOf: ports.boundCatalogueOf,
+        readToolCatalogue: () =>
+          readShippedCatalogue({
+            fileText,
+            directory: ports.directory,
+            path,
+            installRoot: located.installRoot,
+          }),
+        readTeamCatalogues: (teamRuleSets) =>
+          readUpgradeRuleSetCatalogues({
+            ...located,
+            ...teamRuleSets,
+            fileText,
+            directory: ports.directory,
+            path,
+          }),
       }),
     versionOneTeamLayoutsOf: (teamRuleSets) =>
       versionOneTeamLayoutsOf({

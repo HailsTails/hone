@@ -36,15 +36,14 @@ import type {
   ImportsRewrittenOf,
   ImportsRewriterOf,
   CreateItemFileTexts,
-  TeamRuleSetsRequest,
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
-import { createToolRuleContent } from "../../application/run/tool-catalogue.ts";
 import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,
   createPlannedProjection,
 } from "../../application/upgrade/command/planned-projection.ts";
+import type { ToolUpgradeContent } from "../../application/upgrade/command/tool-upgrade-content.ts";
 import { createRepositoryVersionOneProjections } from "../../application/upgrade/command/version-one-projections.ts";
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
 import { versionOneMentionsOf } from "../../application/upgrade/mentions/version-one-mentions.ts";
@@ -72,13 +71,7 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
-import {
-  createVersionOneContent,
-  listToolCheckAddresses,
-  type ToolUpgradeCatalogue,
-  type UpgradeCatalogue,
-  type VersionOneContent,
-} from "../../domain/records/upgrade/version-one-clauses.ts";
+import type { VersionOneContent } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { UpgradeLoadFailure } from "../../domain/report/upgrade/version-one-load-failure.ts";
 import { mapListedEntriesToPaths } from "../../domain/repository/listed-entry.ts";
@@ -108,10 +101,7 @@ export type UpgradeInput = {
   readonly measureVersionOne: MeasureVersionOneProjection;
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
-  readonly readToolCatalogue: () => Result<ToolUpgradeCatalogue, UpgradeLoadFailure>;
-  readonly readTeamCatalogues: (
-    request: TeamRuleSetsRequest,
-  ) => Result<readonly UpgradeCatalogue[], UpgradeLoadFailure>;
+  readonly readToolUpgradeContent: () => Result<ToolUpgradeContent, UpgradeLoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
   readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewriterOf: ImportsRewriterOf;
@@ -133,7 +123,7 @@ export type UpgradeInput = {
 type Prepared = {
   readonly check: VersionOneCheckInput;
   readonly read: VersionOneRead;
-  readonly tool: ToolUpgradeCatalogue;
+  readonly tool: ToolUpgradeContent;
   readonly trackedPaths: readonly RepoPath[];
 };
 
@@ -194,7 +184,7 @@ const createPrepared = (request: UpgradeInput): Result<Prepared, UpgradeStop> =>
       },
     });
   }
-  const tool = request.readToolCatalogue();
+  const tool = request.readToolUpgradeContent();
   if (tool.outcome === "failed") {
     return stoppedByLoad({ failure: tool.error });
   }
@@ -326,11 +316,7 @@ export const createUpgradeBeforeInput = (
     versionOne,
     sources: ports.settingsSourcesOf(at),
     readPiece: ports.checkPieceSourceOf(at),
-    ruleContent: createToolRuleContent({
-      ...at,
-      boundCatalogueOf: ports.boundCatalogueOf,
-      tool: versionOne.toolCatalogue,
-    }),
+    ruleContent: prepared.tool.ruleContent,
     projection: ports.versionOneProjectionOf({
       ...at,
       fileText: request.projectionFileText,
@@ -440,7 +426,7 @@ const createTeamLayoutPlan = async (
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
   const layouts = request.versionOneTeamLayoutsOf({
     selection: request.prepared.read.reading.selection,
-    toolRecordKinds: request.prepared.tool.catalogue.recordKinds,
+    toolRecordKinds: request.prepared.tool.toolRecordKinds,
   });
   if (layouts.outcome === "failed") {
     return stoppedByLoad({ failure: layouts.error });
@@ -455,7 +441,7 @@ const createTeamLayoutPlan = async (
   }
   const plan = teamLayoutPlanOf({
     layouts: layouts.value,
-    toolChecks: listToolCheckAddresses({ tool: request.prepared.tool }),
+    toolChecks: request.prepared.tool.toolChecks,
     createItemFileTexts: request.createItemFileTexts,
     importsRewrittenOf: importsRewrittenOf.value,
   });
@@ -493,17 +479,13 @@ export const runUpgrade = async (
     effects: createUpgradeEffects(request),
     repoRoot: request.located.repoRoot,
     plan: plan.value,
-    readTeamsAfterWriting: () =>
-      request.readTeamCatalogues({
-        selection,
-        toolRecordKinds: tool.catalogue.recordKinds,
-      }),
-    proofOf: (teams) =>
+    readTeamsAfterWriting: () => tool.readVersionOneContent({ selection }),
+    proofOf: (versionOne) =>
       request.proofOf(
         createProofRequest({
           ...request,
           prepared: prepared.value,
-          versionOne: createVersionOneContent({ tool, teams }),
+          versionOne,
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },
           layoutFiles: plan.value.files,
         }),

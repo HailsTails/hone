@@ -8,7 +8,6 @@ import {
   mapOwesToPointAddress,
   type Pointed,
   type SymptomAddress,
-  type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createWhyChain } from "../../../domain/records/create-why-chain.ts";
 import {
@@ -74,7 +73,7 @@ type AuthorisedSymptom = FiledSymptom & { readonly reach: AuthorisedReach };
 
 type DebtSymptom = { readonly symptom: SymptomAddress; readonly reach: SymptomReach };
 
-export type RecordLookups = Pick<SymptomCatalogue, "namedBans"> & {
+export type RecordLookups = Pick<RuleContent, "namedBans"> & {
   readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "caseNamed">;
   readonly recordsFolder: RepoPath;
 };

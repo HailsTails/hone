@@ -1,10 +1,11 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -52,7 +53,14 @@ const CARRIED = {
   },
 } satisfies Omit<ProofCarriedOver, "written">;
 
-const TEAMS: readonly UpgradeCatalogue[] = [];
+const VERSION_ONE: VersionOneContent = {
+  clauses: createMemberClauseIndex({ members: [] }),
+  clauseChecks: createMemberClauseIndex({ members: [] }),
+  held: {
+    outcome: "ok",
+    value: { checks: [], clauseChecks: createMemberClauseIndex({ members: [] }) },
+  },
+};
 
 const createLayoutCreated = (written: AbsolutePath) =>
   ({
@@ -113,7 +121,7 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
+      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       proofOf,
     });
 
@@ -152,7 +160,7 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
+      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       proofOf,
     });
 
@@ -163,7 +171,7 @@ describe("provenWithTeamLayout", () => {
     expect(apply.mock.calls).toEqual([
       [{ effects: [{ kind: "create-file", path: written.value, text: "# acme\n" }] }],
     ]);
-    expect(proved).toBe(TEAMS);
+    expect(proved).toBe(VERSION_ONE);
     expect(undo).not.toHaveBeenCalled();
   });
 
@@ -255,7 +263,7 @@ describe("provenWithTeamLayout", () => {
       },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
+      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       proofOf: vi.fn<TeamLayoutProofRequest["proofOf"]>().mockResolvedValue({
         outcome: "failed",
         error: {
@@ -314,7 +322,7 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: repo.value,
       plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
-      readTeamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
+      readTeamsAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       proofOf,
     });
 

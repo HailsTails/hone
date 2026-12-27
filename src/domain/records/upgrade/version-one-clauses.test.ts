@@ -153,7 +153,7 @@ const CATALOGUE: SymptomCatalogue = {
 };
 
 describe("createVersionOneContent", () => {
-  it("holds Hone's catalogue, its clauses, each clause's checks, and the checks paired with the symptoms they name", () => {
+  it("holds its clauses, each clause's checks, and the checks paired with the symptoms they name", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const loopsClause: VersionOneClause = {
@@ -172,7 +172,6 @@ describe("createVersionOneContent", () => {
     const versionOne = createVersionOneContent({ tool, teams: [] });
 
     expect(versionOne).toEqual({
-      toolCatalogue: CATALOGUE,
       clauses: createMemberClauseIndex({ members: [loopsClause] }),
       clauseChecks,
       held: { outcome: "ok", value: { checks: [heldLoops], clauseChecks: heldClauseChecks } },
@@ -196,7 +195,6 @@ describe("createVersionOneContent", () => {
     const versionOne = createVersionOneContent({ tool, teams: [] });
 
     expect(versionOne).toEqual({
-      toolCatalogue: { ...CATALOGUE, symptoms: [] },
       clauses: createMemberClauseIndex({ members: [loopsClause] }),
       clauseChecks,
       held: {
@@ -226,7 +224,6 @@ describe("createVersionOneContent", () => {
     const versionOne = createVersionOneContent({ tool, teams: [] });
 
     expect(versionOne).toEqual({
-      toolCatalogue: { ...CATALOGUE, checks: [] },
       clauses: createMemberClauseIndex({ members: [loopsClause] }),
       clauseChecks,
       held: { outcome: "ok", value: { checks: [], clauseChecks } },
@@ -284,7 +281,6 @@ describe("createVersionOneContent", () => {
     const versionOne = createVersionOneContent({ tool, teams: [team] });
 
     expect(versionOne).toEqual({
-      toolCatalogue: CATALOGUE,
       clauses: createMemberClauseIndex({ members: [loopsClause, teamLoopsClause] }),
       clauseChecks,
       held: {

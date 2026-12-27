@@ -32,7 +32,7 @@ export type ToolRuleContent = {
   }) => Result<RuleSetsInEffect, SharedCheck | CatalogueReadFailure | RuleSetsFailure>;
 };
 
-type CatalogueReading = {
+export type CatalogueReading = {
   readonly fileText: FileTextPort;
   readonly path: Pick<PathPort, "join">;
   readonly installRoot: AbsolutePath;
