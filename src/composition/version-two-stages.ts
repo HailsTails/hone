@@ -7,7 +7,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleExtension } from "../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { RecordsContent, RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { RecordsContent } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
@@ -53,7 +53,6 @@ export type VersionTwoPorts = {
   readonly gitTree: GitTreePort;
   readonly directory: DirectoryPort;
   readonly recordsSourceOf: RecordsSourceOf;
-  readonly recordsReader: RecordsReader;
   readonly settingsSourcesOf: SettingsSourcesOf;
 };
 
@@ -107,7 +106,7 @@ const createRecordsStage = (
     readonly recordsAtBase: BaseReads["records"];
   },
 ): Result<RecordsReading, RunLoadFailure> => {
-  const { fileText, directory, git, gitTree, path, recordsSourceOf, recordsReader } = request.ports;
+  const { fileText, directory, git, gitTree, path, recordsSourceOf } = request.ports;
   const source = recordsSourceOf({
     fileText,
     directory,
@@ -121,7 +120,6 @@ const createRecordsStage = (
   const read = readHoneRecords({
     source,
     readAtBase: () => request.recordsAtBase({ source }),
-    recordsReader,
     content: request.content,
   });
   return mapSourceOutcomeToRunOutcome({ outcome: read });

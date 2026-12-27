@@ -6,7 +6,7 @@ import type {
   RecordsStore,
   RecordsUnwritable,
 } from "../../../application/ports/records/records-store.ts";
-import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -45,7 +45,7 @@ const unwritable = (request: { readonly path: string; readonly detail: string })
 
 const writtenDocument = (request: {
   readonly ports: RecordsStorePorts;
-  readonly document: RecordsDocument;
+  readonly document: WrittenRecordsDocument;
 }): Step => {
   const made = request.ports.directory.create({
     path: absoluteOf({ ports: request.ports, file: folderOf({ file: request.document.file }) }),
@@ -72,7 +72,7 @@ const removedFile = (request: {
 
 const writtenAll = (request: {
   readonly ports: RecordsStorePorts;
-  readonly documents: readonly RecordsDocument[];
+  readonly documents: readonly WrittenRecordsDocument[];
 }): Step =>
   request.documents.reduce<Step>(
     (sofar, document) =>

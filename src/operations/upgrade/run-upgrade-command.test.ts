@@ -9,6 +9,7 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
+import type { HeldRecords } from "../../application/ports/records/records-source.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { TeamNameMissing } from "../../application/ports/upgrade/plan-refusal.ts";
@@ -152,14 +153,6 @@ const PORTS: UpgradePorts = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  recordsEditor: {
-    documentsWithAdded: vi.fn(),
-    placeOfAddition: vi.fn(),
-    mapRepointingsToDocuments: vi.fn(),
-    mapRecountsToDocuments: vi.fn(),
-    documentsWithRemoved: vi.fn(),
-    replaceEvidence: vi.fn(),
-  },
 };
 
 const TRACKED: ReturnType<GitPort["trackedEntries"]> = { outcome: "ok", value: [] };
@@ -290,7 +283,13 @@ const EMPTY_TREE_REACH = {
     renamed: () => ({ measured: "yes", renamed: new Map() }),
     touched: () => ({ measured: "yes", paths: new Set() }),
   },
-  recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }), readAt: vi.fn() }),
+  recordsSourceFor: () => ({
+    read: () => ({
+      outcome: "ok",
+      value: { documents: [], recordsReadingOf: vi.fn(), writtenEdit: vi.fn() },
+    }),
+    readAt: vi.fn(),
+  }),
 } satisfies FoundTreeReach;
 
 const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
@@ -2160,6 +2159,7 @@ describe("the debt the record commands record", () => {
   const createLoopReach = (request: {
     readonly edition: Edition;
     readonly loopFile: RepoPath;
+    readonly writtenEdit: HeldRecords["writtenEdit"];
   }): FoundTreeReach => ({
     stages: {
       ...EMPTY_TREE_REACH.stages,
@@ -2181,7 +2181,16 @@ describe("the debt the record commands record", () => {
       }),
       engines: () => Promise.resolve({ outcome: "ok", value: [createLoopRun(request.loopFile)] }),
     },
-    recordsSourceFor: EMPTY_TREE_REACH.recordsSourceFor,
+    recordsSourceFor: () => ({
+      read: () => ({
+        outcome: "ok",
+        value: {
+          documents: [],
+          recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
+          writtenEdit: request.writtenEdit,
+        },
+      }),
+    }),
   });
 
   it("records debt through the record commands in the records folder it is given", async () => {
@@ -2193,23 +2202,15 @@ describe("the debt the record commands record", () => {
     assert(loopFile.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const documentsWithAdded = vi
-      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
-      .mockReturnValue({ outcome: "ok", value: [] });
+    const writtenEdit = vi
+      .fn<HeldRecords["writtenEdit"]>()
+      .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
     const input = createUpgradeInput({
       located,
       paths,
-      ports: {
-        ...PORTS,
-        recordsEditor: {
-          ...PORTS.recordsEditor,
-          documentsWithAdded,
-          mapRepointingsToDocuments: () => ({ outcome: "ok", value: [] }),
-          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
-        },
-      },
-      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile: loopFile.value }),
+      foundTreeReach: () =>
+        createLoopReach({ edition: edition.value, loopFile: loopFile.value, writtenEdit }),
       proofOf,
     });
 
@@ -2219,19 +2220,26 @@ describe("the debt the record commands record", () => {
     const [proof] = proofCall;
     await proof.recordCommands.recordDebt({ written: [] });
 
-    expect(documentsWithAdded).toHaveBeenCalledExactlyOnceWith({
-      documents: [],
-      additions: [
-        {
-          file: "config/records/debt/loop-keyword.json",
-          record: {
-            kind: "debt",
-            answers: "loop-keyword#for-statements",
-            file: "src/loop.ts",
-            findings: 1,
+    expect(writtenEdit).toHaveBeenCalledExactlyOnceWith({
+      edit: {
+        write: [
+          {
+            file: "config/records/debt/loop-keyword.json",
+            entries: [
+              {
+                kind: "added",
+                record: {
+                  kind: "debt",
+                  answers: "loop-keyword#for-statements",
+                  file: "src/loop.ts",
+                  findings: 1,
+                },
+              },
+            ],
           },
-        },
-      ],
+        ],
+        remove: [],
+      },
     });
   });
 });

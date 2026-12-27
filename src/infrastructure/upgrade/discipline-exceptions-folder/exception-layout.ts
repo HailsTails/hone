@@ -74,7 +74,7 @@ type RuleFileGroup = {
   readonly entries: readonly StructuralExceptionEntry[];
 };
 
-type RecordsDocument = {
+type WrittenRecordsDocument = {
   readonly entries: readonly StructuralExceptionEntry[];
   readonly foreignKeys: readonly string[];
 };
@@ -238,7 +238,7 @@ const readSplitFiles = (request: Listing): PathListing => {
 
 const readRecordsDocument = (
   request: DocumentReading & { readonly file: RepoPath },
-): Result<RecordsDocument, LoadFailure> => {
+): Result<WrittenRecordsDocument, LoadFailure> => {
   const path = mapFileToAbsolutePath(request);
   const document = readVersionOneJson({ fileText: request.fileText, path });
   if (document.outcome === "failed") {

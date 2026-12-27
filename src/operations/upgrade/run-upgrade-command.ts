@@ -6,7 +6,6 @@ import type { FileCreationPort } from "../../application/ports/file-system/file-
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { ProjectedFileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { moduleExtensionOf } from "../../application/ports/host/module-extension.ts";
-import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -98,7 +97,6 @@ export type UpgradePorts = PlannedProjectionPorts & {
   readonly entryKind: EntryKindPort;
   readonly versionOneProjectionOf: VersionOneProjectionPortOf;
   readonly recordsReader: RecordsReader;
-  readonly recordsEditor: RecordsEditor;
 };
 
 export type UpgradeInput = {
@@ -284,8 +282,6 @@ const createUpgradeRecordCommands = (
     reach: request.reach,
     repoRoot: request.located.repoRoot,
     recordsFolder: request.recordsFolder,
-    recordsReader: request.ports.recordsReader,
-    recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,
     settingsFile: request.settingsFile,
     settingsListEditor: request.settingsListEditor,

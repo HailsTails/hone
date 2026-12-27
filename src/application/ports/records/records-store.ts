@@ -1,4 +1,4 @@
-import type { RecordsEdit } from "../../../domain/records/hone-records/records-edit.ts";
+import type { WrittenRecordsEdit } from "../../../domain/records/hone-records/records-edit.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 
@@ -9,7 +9,9 @@ export type RecordsUnwritable = {
 };
 
 export type RecordsStore = {
-  readonly apply: (request: { readonly edit: RecordsEdit }) => Result<void, RecordsUnwritable>;
+  readonly apply: (request: {
+    readonly edit: WrittenRecordsEdit;
+  }) => Result<void, RecordsUnwritable>;
 };
 
 export type RecordsStoreOf = (request: { readonly repoRoot: AbsolutePath }) => RecordsStore;
