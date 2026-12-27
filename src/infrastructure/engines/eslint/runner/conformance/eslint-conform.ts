@@ -25,11 +25,11 @@ import type {
   EslintPieceSettings,
   RuleOptions,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import { createEslintBinding } from "../pieces/eslint-binding.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import { type PiecePluginRequest, readPiecePlugin } from "../pieces/piece-plugin.ts";
-import type { EslintPort } from "../toolchain/eslint-instance.ts";
 
 export const createPieceInvalid = (request: {
   readonly pieceRoot: string;

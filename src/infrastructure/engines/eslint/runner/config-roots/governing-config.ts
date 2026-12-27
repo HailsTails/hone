@@ -10,7 +10,7 @@ import type {
   IgnoredState,
   QueryInstance,
 } from "../eslint-port/config-reading.ts";
-import type { EslintPort } from "../toolchain/eslint-instance.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 
 export type GoverningConfig = { readonly configFile: string; readonly folder: AbsolutePath };
 

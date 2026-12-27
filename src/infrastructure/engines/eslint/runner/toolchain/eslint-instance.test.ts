@@ -4,6 +4,7 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import type { EslintPort } from "../eslint-port/eslint-port.ts";
 import type { LintedFile } from "../eslint-port/linted-file.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
@@ -11,7 +12,6 @@ import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   type CreateEslint,
   createEslintPort,
-  type EslintPort,
   type EslintSurface,
   eslintOptionsOf,
   createGovernanceConfig,
