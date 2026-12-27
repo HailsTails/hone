@@ -31,6 +31,7 @@ import {
 import { readRecordsOnDisk } from "../infrastructure/upgrade/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { createProofRuns } from "../infrastructure/upgrade/proof/proof-runs.ts";
+import { runRuleSetItemsUpgrade } from "../infrastructure/upgrade/rule-set-items/rule-set-items-upgrade.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { createItemFileTexts } from "../infrastructure/upgrade/team-layout/item-file-texts.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
@@ -50,13 +51,7 @@ import {
   type VersionTwoUpgrade,
 } from "../operations/upgrade/run-version-two-upgrade.ts";
 import { createCheckCommands, createReportPages } from "./check-command.ts";
-import {
-  createCommandRunFailure,
-  createUpgradeLoadFailure,
-  loadFailed,
-  type ToolCommand,
-} from "./composed-command.ts";
-import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
+import { loadFailed, createCommandRunFailure, type ToolCommand } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   createRepositoryLocated,
