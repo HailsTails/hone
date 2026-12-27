@@ -2,12 +2,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { CatalogueFault } from "../../../domain/language-layer/catalogue-fault.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import type { MapRecipeToSplit } from "./found-item.ts";
 import type { ReadCheckForms } from "./item-document.ts";
@@ -21,8 +20,9 @@ const ROOT = "/content";
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
 const NOTHING_BESIDE: BesideItemFolder = {
-  clauses: [],
-  clauseOfCheck: new Map(),
+  namedChecks: [],
+  reviewOnlyChecks: [],
+  findFaults: vi.fn<BesideItemFolder["findFaults"]>().mockReturnValue([]),
   readCheckForms: () => ({ outcome: "ok", value: [] }),
   formatsOfToday: {},
 };
@@ -123,6 +123,20 @@ const createAssemblyDirectory = (): DirectoryPort => ({
       value: [
         { name: "clock-sources.json", kind: "file" },
         { name: "clock-sources.md", kind: "file" },
+      ],
+    }),
+  create: vi.fn<DirectoryPort["create"]>(),
+});
+
+const createPrincipleDirectory = (): DirectoryPort => ({
+  list: vi
+    .fn<DirectoryPort["list"]>()
+    .mockReturnValueOnce({ outcome: "ok", value: [{ name: "principles", kind: "directory" }] })
+    .mockReturnValueOnce({
+      outcome: "ok",
+      value: [
+        { name: "tests-are-ours.json", kind: "file" },
+        { name: "tests-are-ours.md", kind: "file" },
       ],
     }),
   create: vi.fn<DirectoryPort["create"]>(),
@@ -278,12 +292,11 @@ const createAssembledContent = () => {
       },
     ],
     namedBans: [],
-    reviewOnlyChecks: [],
+    reviewOnlyChecks: ["date-used-directly#time-zones"],
   };
 };
 
 const createAssembly = (request: {
-  readonly clockSources: ClauseAddress;
   readonly acmeRuleSet: RuleSetName;
   readonly root: AbsolutePath;
 }) => {
@@ -296,13 +309,9 @@ const createAssembly = (request: {
     },
   });
   const beside: BesideItemFolder = {
-    clauses: [
-      {
-        clause: request.clockSources,
-        sight: { kind: "one-symptom", symptom: "date-used-directly" },
-      },
-    ],
-    clauseOfCheck: new Map([["date-used-directly#clock-sources", request.clockSources]]),
+    namedChecks: ["date-used-directly#clock-sources"],
+    reviewOnlyChecks: ["date-used-directly#time-zones"],
+    findFaults: vi.fn<BesideItemFolder["findFaults"]>().mockReturnValue([]),
     readCheckForms: vi
       .fn<ReadCheckForms>()
       .mockReturnValue({ outcome: "ok", value: ["a-date-call"] }),
@@ -329,14 +338,11 @@ const createAssembly = (request: {
 
 describe("createItemFolderCatalogueRepository", () => {
   it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each principle, rule, case, symptom, recipe and check placed by its file under the source prefix", () => {
-    const clockSources = createClauseAddress("XX-1#clock-sources");
-    assert(clockSources.outcome === "ok");
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const assembly = createAssembly({
-      clockSources: clockSources.value,
       acmeRuleSet: acmeRuleSet.value,
       root: root.value,
     });
@@ -350,14 +356,11 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("reads each item's page then its facts, and the forms of its check beside, reading no other file", () => {
-    const clockSources = createClauseAddress("XX-1#clock-sources");
-    assert(clockSources.outcome === "ok");
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const assembly = createAssembly({
-      clockSources: clockSources.value,
       acmeRuleSet: acmeRuleSet.value,
       root: root.value,
     });
@@ -804,6 +807,78 @@ describe("createItemFolderCatalogueRepository", () => {
           kind: "catalogue",
           faults: [{ kind: "name-unheld", listing: "rules", name: "tests-are-ours" }],
         },
+      },
+    });
+  });
+
+  it("fails naming the root with the faults found beside the folder", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
+
+    const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
+      inheritedRecordKinds: [
+        {
+          name: "authorised-location",
+          title: "Authorised location",
+          phrase: "an authorised location",
+          todaysFormat: "authorised-location",
+        },
+        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+      ],
+      ruleSet: "hone",
+      fileText: fileTextReading(
+        vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: "{}" }),
+      ),
+      directory: createPrincipleDirectory(),
+      path: PATH,
+      root: root.value,
+      beside: {
+        ...NOTHING_BESIDE,
+        findFaults: vi.fn<BesideItemFolder["findFaults"]>().mockReturnValueOnce([fault]),
+      },
+    }).read();
+
+    expect(holding).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/content",
+        detail: { kind: "catalogue", faults: [fault] },
+      },
+    });
+  });
+
+  it("fails naming the root when a check named beside the folder has no item in it", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+
+    const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText: fileTextReading(
+        vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: "{}" }),
+      ),
+      directory: createPrincipleDirectory(),
+      path: PATH,
+      root: root.value,
+      beside: { ...NOTHING_BESIDE, namedChecks: ["rebinding#gone"] },
+    }).read();
+
+    expect(holding).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/content",
+        detail: { kind: "item", fault: { kind: "check-unheld", check: "rebinding#gone" } },
       },
     });
   });

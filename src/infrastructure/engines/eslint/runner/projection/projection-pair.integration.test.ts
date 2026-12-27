@@ -19,6 +19,7 @@ import { createDefaultDirectoryPort } from "../../../../node/file-system/file-sy
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { readVersionOneAdditions } from "../../../../upgrade/version-one-clauses/version-one-additions.ts";
 import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
@@ -57,8 +58,9 @@ const INSTALL_ROOT = absolutePathSchema.parse(
 
 const ESLINT = "eslint" as const;
 
-const catalogue = () =>
+const readCatalogue = () =>
   readBoundCatalogue({
+    readAdditions: readVersionOneAdditions,
     ruleSet: "hone",
     inheritedRecordKinds: [],
     directory: createDefaultDirectoryPort({}),
@@ -268,7 +270,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       const removed = directoryTree.remove({ path: scratch });
       expect(removed).toEqual({ outcome: "ok", value: undefined });
     });
-    const reading = catalogue();
+    const reading = readCatalogue();
     assert(reading.outcome === "ok");
     assert(reading.value.held === "catalogue");
     const bind = (address: CheckAddressText): CheckBinding => {
@@ -342,7 +344,7 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
         const removed = directoryTree.remove({ path: scratch });
         expect(removed).toEqual({ outcome: "ok", value: undefined });
       });
-      const reading = catalogue();
+      const reading = readCatalogue();
       assert(reading.outcome === "ok");
       assert(reading.value.held === "catalogue");
       const bind = (address: CheckAddressText, scope: CheckScope): CheckBinding => {

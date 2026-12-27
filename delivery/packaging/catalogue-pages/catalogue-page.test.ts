@@ -32,7 +32,6 @@ const FILE: CatalogueFile = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
   checks: [],
   namedBans: [],
 };

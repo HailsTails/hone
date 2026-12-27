@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { FormatsOfToday } from "../../../application/ports/catalogue-additions.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AnchorKind } from "../../../domain/finding/anchor.ts";
@@ -31,11 +32,10 @@ import {
   readVersionOneJson,
 } from "../../content-files/rule-sets/rule-set-documents.ts";
 import {
-  type CatalogueFile,
   recordKindNameSchema,
   recordKindWireSchema,
-  sightWireSchema,
 } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import { type SightedClause, sightWireSchema } from "./clause-sight-wire.ts";
 
 export const VERSION_ONE_NAMES_SEGMENTS: readonly string[] = [
   "src",
@@ -55,10 +55,6 @@ export const locateVersionOneNames = (request: {
 
 const formatOfTodaySchema = recordKindWireSchema.shape.todaysFormat.exclude(["none-yet"]);
 
-export type FormatsOfToday = Readonly<
-  Partial<Record<z.output<typeof recordKindNameSchema>, z.output<typeof formatOfTodaySchema>>>
->;
-
 export type NamedClause =
   | {
       readonly clause: ClauseAddress;
@@ -69,7 +65,7 @@ export type NamedClause =
   | { readonly clause: ClauseAddress; readonly kind: "judgement" };
 
 export type VersionOneNames = {
-  readonly clauses: CatalogueFile["clauses"];
+  readonly clauses: readonly SightedClause[];
   readonly claimsPieceForms: readonly ClauseAddress[];
   readonly namedClauses: ClauseIndex<NamedClause>;
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;

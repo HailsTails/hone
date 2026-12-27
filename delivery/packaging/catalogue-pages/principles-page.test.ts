@@ -33,7 +33,6 @@ describe("principlesPageOf", () => {
       recipes: [],
       recordKinds: [],
       symptoms: [],
-      clauses: [],
       checks: [],
       namedBans: [],
     };

@@ -1,8 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCheckNames } from "../../../domain/language-layer/check-address-text.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import type { CatalogueFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   createCatalogueFile,
@@ -36,14 +34,11 @@ const CHECK: PlacedItem = {
   item: { kind: "check", within: "date-used-directly", facts: {} },
 };
 
-const createBeside = (request: { readonly clockSources: ClauseAddress }): HeldBesideItems => ({
-  clauses: [
-    { clause: request.clockSources, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
-  ],
-  clauseOfCheck: new Map([["date-used-directly#clock-sources", request.clockSources]]),
+const CLOCK_SOURCES_BESIDE: HeldBesideItems = {
+  namedChecks: ["date-used-directly#clock-sources"],
   checkForms: new Map(),
   formatsOfToday: { debt: "file-carve-out" },
-});
+};
 
 const EMPTY_FILE: CatalogueFile = {
   version: 1,
@@ -53,25 +48,22 @@ const EMPTY_FILE: CatalogueFile = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
   checks: [],
   namedBans: [],
 };
 
 const NOTHING_BESIDE: HeldBesideItems = {
-  clauses: [],
-  clauseOfCheck: new Map(),
+  namedChecks: [],
   checkForms: new Map(),
   formatsOfToday: {},
 };
 
 describe("createCatalogueFile", () => {
   it("gathers each kind into its list, naming each item from its place and titling it from its heading, beside what no item holds", () => {
-    const clockSources = createClauseAddress("CD-17#clock-sources");
-    assert(clockSources.outcome === "ok");
-    const beside = createBeside({ clockSources: clockSources.value });
-
-    const assembled = createCatalogueFile({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside });
+    const assembled = createCatalogueFile({
+      items: [CHECK, DEBT, RULE, PRINCIPLE],
+      beside: CLOCK_SOURCES_BESIDE,
+    });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -92,15 +84,7 @@ describe("createCatalogueFile", () => {
           { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
         ],
         symptoms: [],
-        clauses: [
-          {
-            clause: clockSources.value,
-            sight: { kind: "one-symptom", symptom: "date-used-directly" },
-          },
-        ],
-        checks: [
-          { symptom: "date-used-directly", name: "clock-sources", clause: clockSources.value },
-        ],
+        checks: [{ symptom: "date-used-directly", name: "clock-sources" }],
         namedBans: [],
       },
     });
@@ -278,7 +262,7 @@ describe("createCatalogueFile", () => {
     });
   });
 
-  it("registers a named check without a version one clause", () => {
+  it("registers a check nothing beside it names", () => {
     const assembled = createCatalogueFile({ items: [CHECK], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
@@ -290,15 +274,14 @@ describe("createCatalogueFile", () => {
     });
   });
 
-  it("gives a check the forms its piece names it for, with or without a version one clause", () => {
+  it("gives a check the forms its piece names it for", () => {
     const pointed: PlacedItem = {
       name: "test-body",
       title: "test-body",
       item: { kind: "check", within: "call-inside-an-assertion", facts: {} },
     };
     const beside: HeldBesideItems = {
-      clauses: [],
-      clauseOfCheck: new Map(),
+      namedChecks: [],
       checkForms: new Map([["call-inside-an-assertion#test-body", ["a-call-passed-to-expect"]]]),
       formatsOfToday: {},
     };
@@ -315,7 +298,6 @@ describe("createCatalogueFile", () => {
         recipes: [],
         recordKinds: [],
         symptoms: [],
-        clauses: [],
         checks: [
           {
             symptom: "call-inside-an-assertion",
@@ -329,12 +311,8 @@ describe("createCatalogueFile", () => {
     });
   });
 
-  it("refuses version 1 names that give a check no item holds", () => {
-    const clockSources = createClauseAddress("CD-17#clock-sources");
-    assert(clockSources.outcome === "ok");
-    const beside = createBeside({ clockSources: clockSources.value });
-
-    const assembled = createCatalogueFile({ items: [], beside });
+  it("refuses a named check no item holds", () => {
+    const assembled = createCatalogueFile({ items: [], beside: CLOCK_SOURCES_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "failed",

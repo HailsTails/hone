@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort, createPathPort } from "../infrastructure/node/path-port.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import { createCommandHandler } from "./composed-command.ts";
 import { EXPLAIN } from "./explain-command.ts";
 
@@ -16,7 +17,7 @@ const REPOSITORY_PORTS = {
   fileText: createDefaultFileTextPort({}),
   path: createDefaultPathPort({}),
   directory: createDefaultDirectoryPort({}),
-  settingsSourcesOf: createSettingsSources,
+  settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
 };
 
 const createProcess = (request: { readonly arguments: readonly string[] }): ProcessPort => ({
@@ -126,7 +127,7 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
           list: vi.fn<DirectoryPort["list"]>(),
           create: vi.fn<DirectoryPort["create"]>(),
         },
-        settingsSourcesOf: createSettingsSources,
+        settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       },
     });
 

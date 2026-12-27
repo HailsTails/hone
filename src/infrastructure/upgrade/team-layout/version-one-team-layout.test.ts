@@ -589,6 +589,49 @@ describe("versionOneTeamLayoutsOf", () => {
     });
   });
 
+  it("refuses a used team rule set whose version 1 names are malformed, naming their file", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const acmeScratchFiles = createClauseAddress("acme/ACME-1#scratch-files");
+    assert(acmeScratchFiles.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+    const names = "/repo/acme/rules/version-one-names.json";
+
+    const layouts = versionOneTeamLayoutsOf({
+      ...createHeldSources(
+        { ...FILES, [names]: { outcome: "ok", value: '{ "version": 1, "clauses": [] }' } },
+        { [names]: "present" },
+      ),
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      selection: {
+        ...createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: acmeScratchFiles.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
+      },
+    });
+
+    expect(layouts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: names,
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } }],
+        },
+      },
+    });
+  });
+
   it("reads no team rule set the selection does not use", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");

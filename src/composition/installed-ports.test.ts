@@ -24,6 +24,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.t
 import { createCommit } from "../domain/repository/commit.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../domain/repository/repo-paths.ts";
+import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort, type WorkingDirectory } from "../infrastructure/node/path-port.ts";
@@ -813,6 +814,91 @@ describe("createToolPorts", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("reads version 1's names beside the tool's catalogue it reads", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    assert(areRepoPaths(TOOL_PATHS));
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const ports = createToolPorts({
+      ...createNodePorts(TOOL_PATHS),
+      settingsFile: settingsFile.value,
+    });
+
+    const catalogue = ports.boundCatalogueOf({
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: [],
+    });
+
+    expect(catalogue).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } }],
+        },
+      },
+    });
+  });
+
+  it("reads version 1's names beside a team's catalogue its settings sources read", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot("/repo/team-rules");
+    assert(ruleSetRoot.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    assert(areRepoPaths(TOOL_PATHS));
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const node = createNodePorts(TOOL_PATHS);
+    const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
+
+    const catalogue = ports
+      .settingsSourcesOf({
+        fileText: {
+          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+        directory: node.directory,
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+        toolRecordKinds: [],
+      })
+      .catalogue({ ruleSetRoot: ruleSetRoot.value, ruleSet: { name: team.value } });
+
+    expect(catalogue).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/repo/team-rules/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } }],
+        },
+      },
     });
   });
 });

@@ -41,6 +41,7 @@ import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/re
 import { disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { readVersionOneAdditions } from "../version-one-clauses/version-one-additions.ts";
 import { versionOneEngineNameOf } from "../version-one-rule-sets/version-one-engine-id.ts";
 import {
   pieceFilePath,
@@ -451,6 +452,7 @@ const readNeededLayouts = (request: PlacedTeamRuleSet): Read<readonly VersionOne
     ruleSetRoot: request.root,
     ruleSet: { name: request.ruleSet.name },
     inheritedRecordKinds: request.toolRecordKinds,
+    readAdditions: readVersionOneAdditions,
   });
   if (held.outcome === "ok") {
     return held.value.held === "catalogue"

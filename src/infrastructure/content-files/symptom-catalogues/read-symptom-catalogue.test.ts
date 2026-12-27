@@ -1,10 +1,16 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
+  CatalogueAdditions,
+  ReadCatalogueAdditions,
+} from "../../../application/ports/catalogue-additions.ts";
+import type {
   DirectoryEntry,
   DirectoryPort,
 } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
+import type { CatalogueFault } from "../../../domain/language-layer/catalogue-fault.ts";
 import type {
   Case,
   CatalogueContent,
@@ -29,8 +35,15 @@ const TEAM_ROOT = "/repo/team-rules";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install" });
 
-const NAMES_TEXT =
-  '{ "version": 1, "clauses": [{ "clause": "CD-44#parameter-reassignment", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#parameter-reassignment"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
+const NO_ADDITIONS: CatalogueAdditions = {
+  formatsOfToday: { "authorised-location": "authorised-location", debt: "file-carve-out" },
+  namedChecks: [],
+  reviewOnlyChecks: [],
+  findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([]),
+};
+
+const createReadAdditions = (additions: CatalogueAdditions) =>
+  vi.fn<ReadCatalogueAdditions>().mockReturnValue({ outcome: "ok", value: additions });
 
 const MAKES_A_NEW_VALUE_PAGE_TEXT = "# Makes a new value from what it has\n";
 
@@ -133,7 +146,6 @@ const createItemFolderPorts = (): {
     exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
     read: vi
       .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
@@ -201,9 +213,6 @@ const createItemFolderPorts = (): {
   return { fileText, directory };
 };
 
-const PIECE_FORMS_NAMES_TEXT =
-  '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["rebinding#test-body"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
-
 const TEST_BODY_PIECE_TEXT =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"}}}';
 
@@ -254,8 +263,6 @@ const createPieceFormsPorts = (): {
     exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
     read: vi
       .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: PIECE_FORMS_NAMES_TEXT })
-      .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
@@ -287,7 +294,7 @@ const createPieceFormsPorts = (): {
   return { fileText, directory };
 };
 
-const createTeamClausePorts = (): {
+const createTeamCheckPorts = (): {
   readonly fileText: FileTextPort;
   readonly directory: DirectoryPort;
 } => {
@@ -295,11 +302,6 @@ const createTeamClausePorts = (): {
     exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
     read: vi
       .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value:
-          '{ "version": 1, "clauses": [{ "clause": "team/TM-1#reassigned", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#reassigned"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
-      })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
@@ -340,7 +342,7 @@ const createTeamClausePorts = (): {
 };
 
 describe("createSymptomCatalogueRepository", () => {
-  it("reads the items under the rule set's rules folder, with the record formats the version 1 names supply", () => {
+  it("reads the items under the rule set's rules folder, with the record formats the additions give", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const { fileText, directory } = createItemFolderPorts();
@@ -353,6 +355,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     }).read();
 
     expect(held).toEqual({
@@ -382,12 +385,12 @@ describe("createSymptomCatalogueRepository", () => {
     });
   });
 
-  it("reads the version 1 names first, lists the rules folder first, reads the last walker piece last and writes nothing", () => {
+  it("reads the additions of the rule set it reads, lists the rules folder first, reads the last walker piece last and writes nothing", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const { fileText, directory } = createItemFolderPorts();
-
-    createSymptomCatalogueRepository({
+    const readAdditions = createReadAdditions(NO_ADDITIONS);
+    const source: Parameters<typeof createSymptomCatalogueRepository>[0] = {
       fileText,
       directory,
       path: PATH,
@@ -395,16 +398,71 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read();
+      readAdditions,
+    };
 
-    expect(fileText.read).toHaveBeenNthCalledWith(1, {
-      path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
-    });
+    createSymptomCatalogueRepository(source).read();
+
+    expect(readAdditions).toHaveBeenCalledExactlyOnceWith(source);
     expect(directory.list).toHaveBeenNthCalledWith(1, { path: "/install/rules" });
     expect(fileText.read).toHaveBeenLastCalledWith({
       path: "/install/src/infrastructure/engines/walker/rebinding/parameter-reassignment/piece.json",
     });
     expect(fileText.write).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the faults the additions find", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createItemFolderPorts();
+    const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "loop-keyword" };
+    const findFaults = vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValueOnce([fault]);
+
+    const held = createSymptomCatalogueRepository({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: [],
+      readAdditions: createReadAdditions({ ...NO_ADDITIONS, findFaults }),
+    }).read();
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/install/rules",
+        detail: { kind: "catalogue", faults: [fault] },
+      },
+    });
+  });
+
+  it("refuses a check the additions name that no item holds", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createItemFolderPorts();
+
+    const held = createSymptomCatalogueRepository({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: [],
+      readAdditions: createReadAdditions({ ...NO_ADDITIONS, namedChecks: ["rebinding#gone"] }),
+    }).read();
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/install/rules",
+        detail: { kind: "item", fault: { kind: "check-unheld", check: "rebinding#gone" } },
+      },
+    });
   });
 
   it("gives each check the forms its walker piece names it for", () => {
@@ -420,6 +478,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     }).read();
 
     expect(held).toEqual({
@@ -462,6 +521,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     }).read();
 
     expect(fileText.read).toHaveBeenLastCalledWith({
@@ -571,6 +631,7 @@ const readTeamCatalogue = (request: {
   readonly directory: DirectoryPort;
   readonly ruleSetRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
+  readonly readAdditions: ReadCatalogueAdditions;
 }) =>
   createSymptomCatalogueRepository({
     ...request,
@@ -596,6 +657,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
     expect(held).toEqual({
@@ -635,6 +697,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
     expect(fileText.read).toHaveBeenNthCalledWith(5, {
@@ -642,7 +705,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     });
   });
 
-  it("reads a check the team's own version 1 names answer a clause with, listing no check as review-only", () => {
+  it("reads a check beside the review-only checks the additions give", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const teamRuleSet: TeamRuleSet = { name: team.value };
@@ -650,7 +713,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     assert(ruleSetRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const { fileText, directory } = createTeamClausePorts();
+    const { fileText, directory } = createTeamCheckPorts();
 
     const read = readTeamCatalogue({
       team: teamRuleSet,
@@ -658,6 +721,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions({
+        ...NO_ADDITIONS,
+        reviewOnlyChecks: ["rebinding#shadowing"],
+      }),
     });
 
     expect(read).toEqual({
@@ -667,7 +734,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
         content: createContentNamedByTheTeam({
           team: teamRuleSet,
           language: "typescript",
-          reviewOnlyChecks: [],
+          reviewOnlyChecks: ["rebinding#shadowing"],
           checks: [
             {
               name: "reassigned",
@@ -682,28 +749,6 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     });
   });
 
-  it("reads the team's own version 1 names first", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
-    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
-    assert(ruleSetRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
-    const { fileText, directory } = createTeamClausePorts();
-
-    readTeamCatalogue({
-      team: { name: team.value },
-      fileText,
-      directory,
-      ruleSetRoot: ruleSetRoot.value,
-      installRoot: installRoot.value,
-    });
-
-    expect(fileText.read).toHaveBeenNthCalledWith(1, {
-      path: "/repo/team-rules/rules/version-one-names.json",
-    });
-  });
-
   it("reads the walker piece of a team's check from the team's engines folder", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
@@ -711,7 +756,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     assert(ruleSetRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const { fileText, directory } = createTeamClausePorts();
+    const { fileText, directory } = createTeamCheckPorts();
 
     readTeamCatalogue({
       team: { name: team.value },
@@ -719,6 +764,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
     expect(fileText.read).toHaveBeenLastCalledWith({
@@ -726,23 +772,18 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     });
   });
 
-  it("fails file-malformed at the team's version 1 names when they are malformed", () => {
+  it("fails as its additions fail to read, before it lists the rules folder", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
     assert(ruleSetRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-    const directory: DirectoryPort = {
-      list: vi.fn<DirectoryPort["list"]>(),
-      create: vi.fn<DirectoryPort["create"]>(),
+    const { fileText, directory } = createTeamCheckPorts();
+    const failure: CatalogueReadFailure = {
+      kind: "file-unreadable",
+      path: "/repo/team-rules/rules/additions.json",
+      detail: "EACCES",
     };
 
     const read = readTeamCatalogue({
@@ -751,19 +792,13 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: vi
+        .fn<ReadCatalogueAdditions>()
+        .mockReturnValueOnce({ outcome: "failed", error: failure }),
     });
 
-    expect(read).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: "/repo/team-rules/rules/version-one-names.json",
-        detail: {
-          kind: "version-one-names",
-          faults: [{ kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } }],
-        },
-      },
-    });
+    expect(read).toEqual({ outcome: "failed", error: failure });
+    expect(directory.list).not.toHaveBeenCalled();
   });
 
   it("fails rule-set-not-upgraded naming the rule set when its rules folder still holds version 1 discipline files and no items", () => {
@@ -777,7 +812,6 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       exists: vi
         .fn<FileTextPort["exists"]>()
         .mockReturnValueOnce("present")
-        .mockReturnValueOnce("absent")
         .mockReturnValueOnce("present"),
       read: vi.fn<FileTextPort["read"]>(),
       write: vi.fn<FileTextPort["write"]>(),
@@ -797,6 +831,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
     expect(held).toEqual({
@@ -838,6 +873,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
     expect(held).toEqual({
@@ -887,6 +923,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: ruleSetRoot.value,
       installRoot: installRoot.value,
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
     expect(held).toEqual({
@@ -902,12 +939,6 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"reassigned"}}}';
     const read = vi
       .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value:
-          '{ "version": 1, "clauses": [{ "clause": "team/TM-1#reassigned", "sight": "piece-forms", "checks": ["rebinding#reassigned"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
-      })
-      .mockReturnValueOnce({ outcome: "ok", value: pieceText })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
@@ -922,7 +953,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       read,
       write: vi.fn<FileTextPort["write"]>(),
     };
-    const { directory } = createTeamClausePorts();
+    const { directory } = createTeamCheckPorts();
 
     const held = readTeamCatalogue({
       team: teamRuleSet,
@@ -930,10 +961,11 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       directory,
       ruleSetRoot: absolutePathSchema.parse(TEAM_ROOT),
       installRoot: absolutePathSchema.parse(INSTALL_ROOT),
+      readAdditions: createReadAdditions(NO_ADDITIONS),
     });
 
-    expect({ held, pieceReads: [read.mock.calls[1], read.mock.calls[10]] }).toEqual({
-      pieceReads: [[{ path: teamPiece }], [{ path: teamPiece }]],
+    expect({ held, pieceReads: [read.mock.calls[8]] }).toEqual({
+      pieceReads: [[{ path: teamPiece }]],
       held: {
         outcome: "ok",
         value: {

@@ -15,7 +15,7 @@ import {
   type PieceFiles,
   readCheckPiece,
 } from "../../content-files/rule-sets/installed-pieces.ts";
-import type { CatalogueFile } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import type { SightedClause } from "../version-one-names/clause-sight-wire.ts";
 import {
   locateVersionOneNames,
   mapClauseToNamedChecks,
@@ -113,10 +113,10 @@ export const readPieceSights = (
   request: PieceFiles & {
     readonly names: Pick<VersionOneNames, "clauses" | "claimsPieceForms" | "namedClauses">;
   },
-): Result<CatalogueFile["clauses"], CatalogueReadFailure> => {
+): Result<readonly SightedClause[], CatalogueReadFailure> => {
   const claimed = everyOk({
     entries: request.names.claimsPieceForms,
-    resolve: (clause): Result<CatalogueFile["clauses"][number], CatalogueReadFailure> => {
+    resolve: (clause): Result<SightedClause, CatalogueReadFailure> => {
       const first = readClausePiece({ ...request, clause, mechanism: "walker" });
       if (first.outcome === "failed") {
         return first;

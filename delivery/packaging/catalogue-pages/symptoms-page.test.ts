@@ -1,14 +1,12 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "../../../src/domain/rule-set/upgrade/clause-address-types.ts";
-import { createClauseAddress } from "../../../src/domain/rule-set/upgrade/create-clause-address.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
-import { symptomsPageOf } from "./symptoms-page.ts";
+import { createSymptomsPage } from "./symptoms-page.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
-const FILE = {
+const FILE: CatalogueFile = {
   version: 1,
   principles: [{ name: "one-place-decides", title: "One place decides" }],
   rules: [
@@ -85,34 +83,20 @@ const FILE = {
       correctUses: [],
     },
   ],
-  namedBans: [],
-} satisfies Omit<CatalogueFile, "clauses" | "checks">;
-
-const createFile = (request: { readonly anyCast: ClauseAddress }): CatalogueFile => ({
-  ...FILE,
-  clauses: [
-    {
-      clause: request.anyCast,
-      sight: { kind: "one-symptom", symptom: "claimed-type" },
-    },
-  ],
   checks: [
     {
       symptom: "claimed-type",
       name: "cast-to-any",
-      clause: request.anyCast,
     },
   ],
-});
+  namedBans: [],
+};
 
-describe("symptomsPageOf", () => {
+describe("createSymptomsPage", () => {
   it("renders each symptom under its group with its facts, what it needs today, its checks, recipes and prose, leaving out facts it lacks", () => {
-    const anyCast = createClauseAddress("CD-1#any-cast");
-    assert(anyCast.outcome === "ok");
-    const file = createFile({ anyCast: anyCast.value });
-
-    const symptomsPage = symptomsPageOf({
-      file,
+    const symptomsPage = createSymptomsPage({
+      file: FILE,
+      reviewOnlyChecks: [],
       path: PATH,
       prose: new Map([
         [
@@ -133,11 +117,30 @@ describe("symptomsPageOf", () => {
     });
   });
 
+  it("leaves to review a symptom a review-only check names", () => {
+    const file: CatalogueFile = { ...FILE, checks: [] };
+
+    const symptomsPage = createSymptomsPage({
+      file,
+      reviewOnlyChecks: ["claimed-type#any-cast"],
+      path: PATH,
+      prose: new Map(),
+    });
+
+    expect(symptomsPage).toEqual({
+      outcome: "ok",
+      value: {
+        path: "rules/typescript/symptoms.md",
+        text: expect.stringMatching(
+          /\n### Claimed type\n\n(?:- [^\n]*\n)*- [^\n]*: ?\*\* review\.\n/u,
+        ),
+      },
+    });
+  });
+
   it("fails naming a case a symptom may indicate that the cases do not hold", () => {
-    const anyCast = createClauseAddress("CD-1#any-cast");
-    assert(anyCast.outcome === "ok");
     const file: CatalogueFile = {
-      ...createFile({ anyCast: anyCast.value }),
+      ...FILE,
       symptoms: [
         {
           name: "absence-as-state",
@@ -153,7 +156,12 @@ describe("symptomsPageOf", () => {
       ],
     };
 
-    const symptomsPage = symptomsPageOf({ file, path: PATH, prose: new Map() });
+    const symptomsPage = createSymptomsPage({
+      file,
+      reviewOnlyChecks: [],
+      path: PATH,
+      prose: new Map(),
+    });
 
     expect(symptomsPage).toEqual({
       outcome: "failed",
@@ -162,10 +170,8 @@ describe("symptomsPageOf", () => {
   });
 
   it("fails naming a record kind a correct use names that the record kinds do not hold", () => {
-    const anyCast = createClauseAddress("CD-1#any-cast");
-    assert(anyCast.outcome === "ok");
     const file: CatalogueFile = {
-      ...createFile({ anyCast: anyCast.value }),
+      ...FILE,
       symptoms: [
         {
           name: "absence-as-state",
@@ -181,7 +187,12 @@ describe("symptomsPageOf", () => {
       ],
     };
 
-    const symptomsPage = symptomsPageOf({ file, path: PATH, prose: new Map() });
+    const symptomsPage = createSymptomsPage({
+      file,
+      reviewOnlyChecks: [],
+      path: PATH,
+      prose: new Map(),
+    });
 
     expect(symptomsPage).toEqual({
       outcome: "failed",
@@ -190,10 +201,8 @@ describe("symptomsPageOf", () => {
   });
 
   it("lists how the symptom is seen and what a check would need to name its breach, after its reports", () => {
-    const anyCast = createClauseAddress("CD-1#any-cast");
-    assert(anyCast.outcome === "ok");
     const file: CatalogueFile = {
-      ...createFile({ anyCast: anyCast.value }),
+      ...FILE,
       symptoms: [
         {
           name: "absence-as-state",
@@ -213,7 +222,12 @@ describe("symptomsPageOf", () => {
       ],
     };
 
-    const symptomsPage = symptomsPageOf({ file, path: PATH, prose: new Map() });
+    const symptomsPage = createSymptomsPage({
+      file,
+      reviewOnlyChecks: [],
+      path: PATH,
+      prose: new Map(),
+    });
 
     expect(symptomsPage).toEqual({
       outcome: "ok",

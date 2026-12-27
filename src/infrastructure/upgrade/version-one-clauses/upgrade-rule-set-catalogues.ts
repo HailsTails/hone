@@ -8,13 +8,11 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
+import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
-import {
-  type TeamRuleSet,
-  findUsedTeamRuleSets,
-} from "../../upgrade/team-layout/version-one-team-layout.ts";
-import { readVersionOneClauses } from "../../upgrade/version-one-clauses/read-version-one-clauses.ts";
-import { readBoundCatalogue } from "./bound-catalogue.ts";
+import { type TeamRuleSet, findUsedTeamRuleSets } from "../team-layout/version-one-team-layout.ts";
+import { readVersionOneClauses } from "./read-version-one-clauses.ts";
+import { readVersionOneAdditions } from "./version-one-additions.ts";
 
 type Sources = {
   readonly fileText: FileTextPort;
@@ -37,6 +35,7 @@ const readTeamUpgradeCatalogue = (
     ruleSet,
     ruleSetRoot: root.value,
     inheritedRecordKinds: request.toolRecordKinds,
+    readAdditions: readVersionOneAdditions,
   });
   if (held.outcome === "failed") return held;
   if (held.value.held === "none") return { outcome: "ok", value: [] };

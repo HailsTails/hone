@@ -1,3 +1,4 @@
+import type { CatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
@@ -20,7 +21,6 @@ import { mapCatalogueFileToContent } from "../symptom-catalogues/symptom-catalog
 import { mapTextsToFoundItems, type FoundItem, type MapRecipeToSplit } from "./found-item.ts";
 import {
   createCatalogueFile,
-  type HeldBesideItems,
   type PlacedItem,
   type ReadCheckForms,
   readFormsOfCheckItems,
@@ -30,7 +30,7 @@ import { type ItemFiles, mapPathsToItemFiles } from "./item-identity.ts";
 import { filesUnder } from "./item-listing.ts";
 import { createPlacedItem, type FactsText, type PlacedItemRefusal } from "./placed-item.ts";
 
-export type BesideItemFolder = Omit<HeldBesideItems, "checkForms"> & {
+export type BesideItemFolder = CatalogueAdditions & {
   readonly readCheckForms: ReadCheckForms;
 };
 
@@ -270,6 +270,7 @@ const readCatalogueHolding = (request: {
     file: file.value,
     ruleSet: request.ruleSet,
     inheritedRecordKinds: request.inheritedRecordKinds,
+    additions: request.beside,
   });
   if (content.outcome === "failed") {
     return {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { CatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
 import {
   RECORD_KIND_NAMES,
   type RecordKindName,
@@ -20,7 +21,6 @@ import {
 } from "../../../domain/language-layer/catalogue-fault.ts";
 import { CATALOGUE_NAME } from "../../../domain/language-layer/catalogue-name.ts";
 import {
-  type CheckAddressText,
   mapTextToCheckNames,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
@@ -63,12 +63,6 @@ import type { TextForm } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
-import {
-  clauseAddressText,
-  compareClauseAddresses,
-} from "../../../domain/rule-set/upgrade/clause-address.ts";
-import { clauseAddressSchema } from "../../upgrade/discipline-exceptions-folder/clause-address.ts";
 import { createReadTextSchema } from "../text-form-schema.ts";
 
 export const SUPPORTED_VERSION = 1;
@@ -78,7 +72,7 @@ export const catalogueNameSchema = z.stringFormat<TextForm>(
   new RegExp(`^${CATALOGUE_NAME}$`),
 );
 
-const textSchema = z.string().min(1);
+export const textSchema = z.string().min(1);
 
 const standingSchema = z.enum(STANDINGS);
 
@@ -143,20 +137,6 @@ export const symptomWireSchema = z.strictObject({
   toNameTheBreach: textSchema.optional(),
 });
 
-export const sightWireSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("one-symptom"), symptom: catalogueNameSchema }),
-  z.strictObject({
-    kind: z.literal("symptom-by-form"),
-    forms: z.array(z.strictObject({ form: textSchema, symptom: catalogueNameSchema })).min(1),
-  }),
-  z.strictObject({
-    kind: z.literal("method"),
-    recipe: catalogueNameSchema,
-    outcomeSeenBy: z.array(catalogueNameSchema).min(1),
-  }),
-  z.strictObject({ kind: z.literal("outside-the-cases") }),
-]);
-
 export const recordKindWireSchema = z.strictObject({
   name: recordKindNameSchema,
   title: textSchema,
@@ -167,7 +147,6 @@ export const recordKindWireSchema = z.strictObject({
 export const checkWireSchema = z.strictObject({
   symptom: catalogueNameSchema,
   name: catalogueNameSchema,
-  clause: clauseAddressSchema.optional(),
   forms: z.array(textSchema).optional(),
   fixes: z.record(z.string(), textSchema).optional(),
   findingSpecifics: specificsSchema.optional(),
@@ -211,7 +190,6 @@ export const catalogueFileSchema = z.strictObject({
   ),
   recordKinds: z.array(recordKindWireSchema),
   symptoms: z.array(symptomWireSchema),
-  clauses: z.array(z.strictObject({ clause: clauseAddressSchema, sight: sightWireSchema })),
   checks: z.array(checkWireSchema),
   namedBans: z.array(z.strictObject({ outsideDependency: textSchema })),
 });
@@ -236,23 +214,7 @@ type PointedWire = z.infer<typeof pointedWireSchema>;
 
 type CorrectUseWire = z.infer<typeof correctUseWireSchema>;
 
-type SightWire = z.infer<typeof sightWireSchema>;
-
 type CheckWire = z.infer<typeof checkWireSchema>;
-
-type FormSight = { readonly form: string; readonly symptom: SymptomAddress };
-
-type ClauseSight =
-  | { readonly kind: "one-symptom"; readonly symptom: SymptomAddress }
-  | { readonly kind: "symptom-by-form"; readonly forms: readonly FormSight[] }
-  | {
-      readonly kind: "method";
-      readonly recipe: Recipe;
-      readonly outcomeSeenBy: readonly SymptomAddress[];
-    }
-  | { readonly kind: "outside-the-cases" };
-
-type CataloguedClause = { readonly clause: ClauseAddress; readonly sight: ClauseSight };
 
 type NamedBanWire = CatalogueFile["namedBans"][number];
 
@@ -651,110 +613,6 @@ const mapWireToSymptom = (request: {
   return divergent.length > 0 ? { outcome: "failed", error: divergent } : resolved(symptom);
 };
 
-type Sighting = { readonly symptoms: readonly Symptom[]; readonly recipes: readonly Recipe[] };
-
-const findSightedSymptom = (
-  request: Sighting & { readonly name: string },
-): Resolution<SymptomAddress> =>
-  mapped({
-    resolution: findHeldEntry({
-      listing: "clauses",
-      entries: request.symptoms,
-      name: request.name,
-    }),
-    to: (symptom) => mapSymptomToAddress({ symptom }),
-  });
-
-const mapWireToMethodSight = (
-  request: Sighting & { readonly sight: Extract<SightWire, { readonly kind: "method" }> },
-): Resolution<ClauseSight> => {
-  const recipe = findHeldEntry({
-    listing: "clauses",
-    entries: request.recipes,
-    name: request.sight.recipe,
-  });
-  const outcomeSeenBy = combineResolutions(
-    request.sight.outcomeSeenBy.map((name) => findSightedSymptom({ ...request, name })),
-  );
-  return recipe.outcome === "failed" || outcomeSeenBy.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: [...mapResolutionToFaults(recipe), ...mapResolutionToFaults(outcomeSeenBy)],
-      }
-    : resolved({ kind: "method", recipe: recipe.value, outcomeSeenBy: outcomeSeenBy.value });
-};
-
-const sightOf = (request: Sighting & { readonly sight: SightWire }): Resolution<ClauseSight> => {
-  const { sight } = request;
-  switch (sight.kind) {
-    case "one-symptom":
-      return mapped({
-        resolution: findSightedSymptom({ ...request, name: sight.symptom }),
-        to: (symptom): ClauseSight => ({ kind: "one-symptom", symptom }),
-      });
-    case "symptom-by-form":
-      return mapped({
-        resolution: combineResolutions(
-          sight.forms.map((form) =>
-            mapped({
-              resolution: findSightedSymptom({ ...request, name: form.symptom }),
-              to: (symptom): FormSight => ({ form: form.form, symptom }),
-            }),
-          ),
-        ),
-        to: (forms): ClauseSight => ({ kind: "symptom-by-form", forms }),
-      });
-    case "method":
-      return mapWireToMethodSight({ ...request, sight });
-    case "outside-the-cases":
-      return resolved({ kind: "outside-the-cases" });
-  }
-};
-
-const clauseOf = (
-  request: Sighting & { readonly wire: CatalogueFile["clauses"][number] },
-): Resolution<CataloguedClause> =>
-  mapped({
-    resolution: sightOf({ ...request, sight: request.wire.sight }),
-    to: (sight) => ({ clause: request.wire.clause, sight }),
-  });
-
-const sightedSymptomsOf = (request: { readonly sight: ClauseSight }): readonly SymptomAddress[] => {
-  switch (request.sight.kind) {
-    case "one-symptom":
-      return [request.sight.symptom];
-    case "symptom-by-form":
-      return request.sight.forms.map((form) => form.symptom);
-    case "method":
-    case "outside-the-cases":
-      return [];
-  }
-};
-
-const sightedNamesOf = (request: { readonly clause: CataloguedClause }): readonly string[] => [
-  ...new Set(sightedSymptomsOf({ sight: request.clause.sight }).map((symptom) => symptom.name)),
-];
-
-type Checking = {
-  readonly symptoms: readonly Symptom[];
-  readonly clauses: readonly CataloguedClause[];
-};
-
-const findCheckedClause = (
-  request: Checking & { readonly address: ClauseAddress },
-): Resolution<CataloguedClause> => {
-  const clause = request.clauses.find(
-    (candidate) =>
-      compareClauseAddresses({ left: candidate.clause, right: request.address }) === "same",
-  );
-  return clause === undefined
-    ? {
-        outcome: "failed",
-        error: [{ kind: "clause-unheld", clause: request.address }],
-      }
-    : resolved(clause);
-};
-
 const createCheckPage = (request: {
   readonly symptom: SymptomAddress;
   readonly name: string;
@@ -786,110 +644,20 @@ const createCheckContent = (request: {
       });
 };
 
-const createSightedCheck = (request: {
+const mapCheckWireToContent = (request: {
+  readonly symptoms: readonly Symptom[];
   readonly wire: CheckWire;
-  readonly symptom: SymptomAddress;
-  readonly clause: CataloguedClause;
-}): Resolution<CheckContent> =>
-  sightedNamesOf({ clause: request.clause }).includes(request.symptom.name)
-    ? createCheckContent(request)
-    : {
-        outcome: "failed",
-        error: [
-          {
-            kind: "check-out-of-sight",
-            check: mapCheckToAddressText({
-              check: { name: request.wire.name, symptom: request.symptom },
-            }),
-            clause: request.clause.clause,
-            symptom: request.symptom.name,
-          },
-        ],
-      };
-
-const mapCheckWireToContent = (
-  request: Checking & { readonly wire: CheckWire },
-): Resolution<CheckContent> => {
+}): Resolution<CheckContent> => {
   const { wire } = request;
-  const symptom = mapped({
-    resolution: findHeldEntry({
-      listing: "checks",
-      entries: request.symptoms,
-      name: wire.symptom,
-    }),
-    to: (held) => mapSymptomToAddress({ symptom: held }),
+  const symptom = findHeldEntry({
+    listing: "checks",
+    entries: request.symptoms,
+    name: wire.symptom,
   });
-  if (wire.clause === undefined) {
-    return symptom.outcome === "failed"
-      ? symptom
-      : createCheckContent({ wire, symptom: symptom.value });
-  }
-  const clause = findCheckedClause({ ...request, address: wire.clause });
-  return symptom.outcome === "failed" || clause.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: [...mapResolutionToFaults(symptom), ...mapResolutionToFaults(clause)],
-      }
-    : createSightedCheck({ wire, symptom: symptom.value, clause: clause.value });
+  return symptom.outcome === "failed"
+    ? symptom
+    : createCheckContent({ wire, symptom: mapSymptomToAddress({ symptom: symptom.value }) });
 };
-
-const listClauseWires = (request: {
-  readonly clause: CataloguedClause;
-  readonly wires: readonly CheckWire[];
-}): readonly CheckWire[] =>
-  request.wires.filter(
-    (wire) =>
-      wire.clause !== undefined &&
-      compareClauseAddresses({ left: wire.clause, right: request.clause.clause }) === "same",
-  );
-
-const listUncheckedSightings = (request: {
-  readonly clause: CataloguedClause;
-  readonly wires: readonly CheckWire[];
-}): readonly CatalogueFault[] => {
-  const checked = listClauseWires(request);
-  return checked.length === 0
-    ? []
-    : sightedNamesOf(request)
-        .filter((name) => !checked.some((wire) => wire.symptom === name))
-        .map((symptom) => ({
-          kind: "sighting-unchecked",
-          clause: request.clause.clause,
-          symptom,
-        }));
-};
-
-const mapSightToSeenNames = (request: { readonly sight: ClauseSight }): readonly string[] => {
-  switch (request.sight.kind) {
-    case "one-symptom":
-      return [request.sight.symptom.name];
-    case "symptom-by-form":
-      return request.sight.forms.map((form) => form.symptom.name);
-    case "method":
-      return request.sight.outcomeSeenBy.map((symptom) => symptom.name);
-    case "outside-the-cases":
-      return [];
-  }
-};
-
-const listReviewOnlyChecks = (request: {
-  readonly clauses: readonly CataloguedClause[];
-  readonly wires: readonly CheckWire[];
-}): readonly CheckAddressText[] =>
-  request.clauses.flatMap((clause) =>
-    listClauseWires({ clause, wires: request.wires }).length === 0
-      ? mapSightToSeenNames({ sight: clause.sight }).map((symptom) =>
-          mapCheckToAddressText({
-            check: { name: clause.clause.clause, symptom: { name: symptom } },
-          }),
-        )
-      : [],
-  );
-
-const resolveChecks = (
-  request: Checking & { readonly wires: readonly CheckWire[] },
-): Resolution<readonly CheckContent[]> =>
-  combineResolutions(request.wires.map((wire) => mapCheckWireToContent({ ...request, wire })));
 
 const listServingRecipes = (request: {
   readonly file: CatalogueFile;
@@ -953,6 +721,7 @@ const createCatalogue = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
+  readonly additions: Pick<CatalogueAdditions, "reviewOnlyChecks" | "findFaults">;
 }): Resolution<CatalogueContent> => {
   const definitions = createDefinitions(request);
   if (definitions.outcome === "failed") {
@@ -966,35 +735,27 @@ const createCatalogue = (request: {
   if (symptoms.outcome === "failed") {
     return symptoms;
   }
-  const sighting: Sighting = { symptoms: symptoms.value, recipes: definitions.value.recipes };
-  const clauses = combineResolutions(
-    request.file.clauses.map((wire) => clauseOf({ ...sighting, wire })),
+  const checks = combineResolutions(
+    request.file.checks.map((wire) => mapCheckWireToContent({ symptoms: symptoms.value, wire })),
   );
-  if (clauses.outcome === "failed") {
-    return clauses;
-  }
-  const checks = resolveChecks({
-    symptoms: symptoms.value,
-    clauses: clauses.value,
-    wires: request.file.checks,
-  });
   if (checks.outcome === "failed") {
     return checks;
+  }
+  const addedFaults = request.additions.findFaults({
+    symptoms: symptoms.value,
+    recipes: definitions.value.recipes,
+  });
+  if (addedFaults.length > 0) {
+    return { outcome: "failed", error: addedFaults };
   }
   const catalogue: CatalogueContent = {
     ...definitions.value,
     symptoms: symptoms.value,
     checks: checks.value,
-    reviewOnlyChecks: listReviewOnlyChecks({ clauses: clauses.value, wires: request.file.checks }),
+    reviewOnlyChecks: request.additions.reviewOnlyChecks,
     namedBans: request.file.namedBans.map(namedBanOf),
   };
   const content = createRuleContent({ catalogues: [{ ruleSet: request.ruleSet, catalogue }] });
-  const unchecked = clauses.value.flatMap((clause) =>
-    listUncheckedSightings({ clause, wires: request.file.checks }),
-  );
-  if (unchecked.length > 0) {
-    return { outcome: "failed", error: unchecked };
-  }
   const chain = { ...request, pointable: definitions.value, symptoms: symptoms.value, content };
   const chainFaults = [
     ...listBindingFaults(chain),
@@ -1003,15 +764,6 @@ const createCatalogue = (request: {
   ];
   return chainFaults.length > 0 ? { outcome: "failed", error: chainFaults } : resolved(catalogue);
 };
-
-const findFormsListedTwice = (request: { readonly file: CatalogueFile }): readonly RepeatFault[] =>
-  request.file.clauses.flatMap(({ clause, sight }) =>
-    sight.kind === "symptom-by-form"
-      ? listRepeats({ entries: sight.forms, mapEntryToKey: ({ form }) => form }).map(
-          ({ form }): RepeatFault => ({ kind: "form-listed-twice", clause, form }),
-        )
-      : [],
-  );
 
 const findFormsDeclaredTwice = (request: {
   readonly file: CatalogueFile;
@@ -1052,24 +804,6 @@ const findCasesIndicatedTwice = (request: {
     ),
   );
 
-const findClausesCheckedTwice = (request: {
-  readonly file: CatalogueFile;
-}): readonly RepeatFault[] =>
-  listRepeats({
-    entries: request.file.checks.flatMap(({ symptom, clause }) =>
-      clause === undefined ? [] : [{ symptom, clause }],
-    ),
-    mapEntryToKey: ({ symptom, clause }) => `${symptom} ${clauseAddressText({ address: clause })}`,
-  }).map(({ symptom, clause }) => ({ kind: "clause-checked-twice", symptom, clause }));
-
-const findClausesListedTwice = (request: {
-  readonly file: CatalogueFile;
-}): readonly RepeatFault[] =>
-  listRepeats({
-    entries: request.file.clauses,
-    mapEntryToKey: ({ clause }) => clauseAddressText({ address: clause }),
-  }).map(({ clause }) => ({ kind: "clause-listed-twice", clause }));
-
 const mapEntriesToNames = (entries: readonly { readonly name: string }[]): readonly string[] =>
   entries.map(({ name }) => name);
 
@@ -1082,7 +816,6 @@ const findRepeatFaults = (request: { readonly file: CatalogueFile }): readonly R
     ...findNamesListedTwice({ listing: "recipes", names: mapEntriesToNames(file.recipes) }),
     ...findNamesListedTwice({ listing: "recordKinds", names: mapEntriesToNames(file.recordKinds) }),
     ...findNamesListedTwice({ listing: "symptoms", names: mapEntriesToNames(file.symptoms) }),
-    ...findClausesListedTwice(request),
     ...findNamesListedTwice({
       listing: "checks",
       names: file.checks.map(({ name, symptom }) =>
@@ -1091,8 +824,6 @@ const findRepeatFaults = (request: { readonly file: CatalogueFile }): readonly R
     }),
     ...findFormsDeclaredTwice(request),
     ...findFixesDeclaredTwice(request),
-    ...findClausesCheckedTwice(request),
-    ...findFormsListedTwice(request),
     ...findExamplesListedTwice(request),
     ...findCasesIndicatedTwice(request),
   ];
@@ -1102,6 +833,7 @@ export const mapCatalogueFileToContent = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
+  readonly additions: Pick<CatalogueAdditions, "reviewOnlyChecks" | "findFaults">;
 }): Resolution<CatalogueContent> => {
   const repeats = findRepeatFaults({ file: request.file });
   return repeats.length > 0 ? { outcome: "failed", error: repeats } : createCatalogue(request);

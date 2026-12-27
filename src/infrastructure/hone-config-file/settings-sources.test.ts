@@ -1,7 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type {
+  CatalogueAdditions,
+  ReadCatalogueAdditions,
+} from "../../application/ports/catalogue-additions.ts";
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
+import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
 import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
@@ -13,6 +18,7 @@ import { createPathPort } from "../node/path-port.ts";
 import {
   createCheckPieceSource,
   createSettingsSources,
+  createSettingsSourcesFactory,
   readSettingsFileText,
 } from "./settings-sources.ts";
 
@@ -21,6 +27,17 @@ const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
 
 const RULE_SET_ROOT = "/repo/tools/hone-rules";
+
+const NO_ADDITIONS: CatalogueAdditions = {
+  formatsOfToday: {},
+  namedChecks: [],
+  reviewOnlyChecks: [],
+  findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([]),
+};
+
+const readNoAdditions = vi
+  .fn<ReadCatalogueAdditions>()
+  .mockReturnValue({ outcome: "ok", value: NO_ADDITIONS });
 
 const createRecordKindSources = (request: {
   readonly repoRoot: AbsolutePath;
@@ -56,6 +73,7 @@ const createRecordKindSources = (request: {
         todaysFormat: "none-yet",
       },
     ],
+    readAdditions: readNoAdditions,
     fileText: {
       read: vi
         .fn<FileTextPort["read"]>()
@@ -197,6 +215,7 @@ describe("createSettingsSources", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
+      readAdditions: readNoAdditions,
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
           outcome: "ok",
@@ -227,6 +246,7 @@ describe("createSettingsSources", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
+      readAdditions: readNoAdditions,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("absent"),
@@ -254,6 +274,7 @@ describe("createSettingsSources", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
+      readAdditions: readNoAdditions,
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
@@ -289,6 +310,7 @@ describe("createSettingsSources", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
+      readAdditions: readNoAdditions,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -322,6 +344,7 @@ describe("createSettingsSources", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
+      readAdditions: readNoAdditions,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -456,6 +479,7 @@ describe("createSettingsSources", () => {
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       toolRecordKinds: [],
+      readAdditions: readNoAdditions,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
@@ -473,6 +497,41 @@ describe("createSettingsSources", () => {
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/tools/hone-rules/rules", detail: "EACCES" },
     });
+  });
+});
+
+describe("createSettingsSourcesFactory", () => {
+  it("reads each catalogue with the additions it was given", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const failure: CatalogueReadFailure = {
+      kind: "file-unreadable",
+      path: "/install/additions.json",
+      detail: "EACCES",
+    };
+    const createSources = createSettingsSourcesFactory({
+      readAdditions: vi
+        .fn<ReadCatalogueAdditions>()
+        .mockReturnValueOnce({ outcome: "failed", error: failure }),
+    });
+
+    const catalogue = createSources({
+      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      moduleExtension: ".ts",
+      toolRecordKinds: [],
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+    }).catalogue({ ruleSetRoot: installRoot.value, ruleSet: "hone" });
+
+    expect(catalogue).toEqual({ outcome: "failed", error: failure });
   });
 });
 

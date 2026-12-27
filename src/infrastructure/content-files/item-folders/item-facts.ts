@@ -60,7 +60,6 @@ const symptomFactsSchema = symptomWireSchema.omit(OMITTED_NAME_AND_TITLE);
 const checkFactsSchema = checkWireSchema.omit({
   symptom: true,
   name: true,
-  clause: true,
   forms: true,
 });
 

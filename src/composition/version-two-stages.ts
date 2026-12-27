@@ -37,11 +37,11 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { Result } from "../domain/result.ts";
-import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createLandingDirectivesPort } from "../infrastructure/engines/landing-directives.ts";
 import { createLandingReaders } from "../infrastructure/engines/protocol/landing/landing-readers.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createCatalogueReader } from "./catalogue-readers.ts";
 
 export type VersionTwoPorts = {
   readonly fileText: FileTextPort;
@@ -169,7 +169,7 @@ export const createCatalogueStages = (
       fileText: request.ports.fileText,
       path: request.ports.path,
       installRoot: request.locations.installRoot,
-      boundCatalogueOf: createBoundCatalogueOf({ directory: request.ports.directory }),
+      boundCatalogueOf: createCatalogueReader({ directory: request.ports.directory }),
     }),
   settings: (stage) => readSettingsStage({ ...request, ...stage }),
 });

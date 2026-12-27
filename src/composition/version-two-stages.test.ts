@@ -39,10 +39,11 @@ import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
+import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import {
   createChildMeasuredStagesOver,
   mapEngineStageToEnginesRequest,
@@ -372,7 +373,7 @@ const createVersionTwoPorts = (request: {
     directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
     recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
     recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
-    settingsSourcesOf: createSettingsSources,
+    settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
   };
 };
 
@@ -516,6 +517,60 @@ describe("createCatalogueStages", () => {
       installRoot: installRoot.value,
       moduleExtension: ".js",
       toolRecordKinds: catalogue.recordKinds,
+    });
+  });
+
+  it("reads version 1's names beside the tool's catalogue", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+
+    const catalogue = createCatalogueStages({
+      ports: {
+        fileText: {
+          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+        directory: {
+          list: vi.fn<DirectoryPort["list"]>(),
+          create: vi.fn<DirectoryPort["create"]>(),
+        },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+      },
+      locations: {
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+      },
+    }).catalogue();
+
+    expect(catalogue).toEqual({
+      outcome: "failed",
+      error: {
+        context: "catalogue",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "/install/rules",
+          reason: {
+            reason: "unreadable",
+            failure: {
+              kind: "file-malformed",
+              path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
+              detail: {
+                kind: "version-one-names",
+                faults: [
+                  { kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } },
+                ],
+              },
+            },
+          },
+        },
+      },
     });
   });
 });
