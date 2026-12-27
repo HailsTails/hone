@@ -553,6 +553,34 @@ const NOTHING_MEASURED: RunMeasurements = {
   fixtures: [],
 };
 
+const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement => ({
+  mechanism: AUDIT,
+  selected: [
+    "authored-class-or-this#class-syntax",
+    "authored-class-or-this#class-heritage",
+    "authored-class-or-this#this-keyword",
+    "outside-import-past-a-boundary#import-or-require",
+    "claimed-type#unlisted-cast-site",
+    "loop-keyword#for-of",
+  ],
+  generatedReaders: [],
+  inapplicable: [],
+  measured: [
+    { check: "authored-class-or-this#class-syntax", file: request.file },
+    { check: "authored-class-or-this#class-heritage", file: request.file },
+    { check: "authored-class-or-this#this-keyword", file: request.file },
+    { check: "outside-import-past-a-boundary#import-or-require", file: request.file },
+    { check: "claimed-type#unlisted-cast-site", file: request.file },
+    { check: "loop-keyword#for-of", file: request.file },
+  ],
+});
+
+const createMeasuredFile = (request: { readonly file: RepoPath }): RunMeasurements => ({
+  ...NOTHING_MEASURED,
+  runs: [createWalkerRun({ file: request.file })],
+  tracked: [request.file],
+});
+
 const createFileATouched = (paths: { readonly fileA: RepoPath }): TouchedSet => ({
   measured: "yes",
   paths: new Set([paths.fileA]),
@@ -783,7 +811,7 @@ describe("answerFindings, answer", () => {
       findings: [lodashSubpath],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -816,7 +844,7 @@ describe("answerFindings, answer", () => {
       findings: [lodashImportInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -911,7 +939,7 @@ describe("answerFindings, answer", () => {
       findings: [lodashInIds],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: idsAdapter.value }),
     });
 
     expect(answering).toEqual({
@@ -1227,7 +1255,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: idsAdapter.value }),
     });
 
     expect(answering).toEqual({
@@ -1313,7 +1341,7 @@ describe("answerFindings, answer", () => {
       findings: [noClassInB],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -1341,7 +1369,7 @@ describe("answerFindings, answer", () => {
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -1376,7 +1404,7 @@ describe("answerFindings, answer", () => {
       findings: [uncataloguedInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -1579,7 +1607,7 @@ describe("answerFindings, a record naming one check", () => {
       findings: [noClassInAByEslint],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -1610,7 +1638,7 @@ describe("answerFindings, a record naming one check", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -1686,7 +1714,7 @@ describe("answerFindings, paid debt", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -1716,7 +1744,7 @@ describe("answerFindings, paid debt", () => {
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2107,7 +2135,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2250,7 +2278,7 @@ describe("answerFindings, stale", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2337,7 +2365,11 @@ describe("answerFindings, stale", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: {
+        ...NOTHING_MEASURED,
+        runs: [createWalkerRun({ file: fileB.value }), createWalkerRun({ file: idsAdapter.value })],
+        tracked: [fileB.value, idsAdapter.value],
+      },
     });
 
     expect(answering).toEqual({
@@ -2499,7 +2531,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileB.value }),
     });
 
     expect(answering).toEqual({
@@ -2526,7 +2558,7 @@ describe("answerFindings, natives held", () => {
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
       runs: [
         {
           mechanism: AUDIT,
@@ -2616,7 +2648,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInIds] })],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: idsAdapter.value }),
     });
 
     expect(answering).toEqual({
@@ -2658,7 +2690,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2708,7 +2740,7 @@ describe("answerFindings, natives held", () => {
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
       runs: [
         {
           mechanism: ESLINT,
@@ -2840,7 +2872,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       findings: [heritageFindingInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2876,7 +2908,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       findings: [misnamedFindingInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2910,7 +2942,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       findings: [heritageByEslint],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
     });
 
     expect(answering).toEqual({
@@ -2972,7 +3004,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: NOTHING_MEASURED,
+      measurements: createMeasuredFile({ file: fileA.value }),
       runs: [inlineRun({ nativeExceptions: [heritageDisableInA] })],
     });
 
@@ -3090,22 +3122,6 @@ const answerRecord = (request: {
       fixtures: request.fixtures,
     },
   });
-
-const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement => ({
-  mechanism: AUDIT,
-  selected: [
-    "authored-class-or-this#class-syntax",
-    "authored-class-or-this#this-keyword",
-    "outside-import-past-a-boundary#import-or-require",
-  ],
-  generatedReaders: [],
-  inapplicable: [],
-  measured: [
-    { check: "authored-class-or-this#class-syntax", file: request.file },
-    { check: "authored-class-or-this#this-keyword", file: request.file },
-    { check: "outside-import-past-a-boundary#import-or-require", file: request.file },
-  ],
-});
 
 const ESLINT_SELECTED_MEASURING_NOTHING: RunMeasurement = {
   mechanism: ESLINT,
@@ -3286,7 +3302,13 @@ describe("answerFindings, what the runs measured", () => {
         excluded: [],
         fixtures: [],
         record: placed,
-        measurements: [{ ...run, measured: [], inapplicable: measured }],
+        measurements: [
+          { ...run, measured: [], inapplicable: measured },
+          {
+            ...ESLINT_SELECTED_MEASURING_NOTHING,
+            inapplicable: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
+          },
+        ],
       });
 
       expect(answering).toEqual({
@@ -3355,7 +3377,7 @@ describe("answerFindings, what the runs measured", () => {
     });
   });
 
-  it("lists a record as stale when no run selected a check it reaches", () => {
+  it("lists a debt record as unjudged for its check, not stale, when no run selected a check it reaches", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath(FILE_B);
@@ -3381,7 +3403,54 @@ describe("answerFindings, what the runs measured", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
-      stale: [creditedNothing(debtOnClassInA)],
+      unjudged: [{ placed: debtOnClassInA, cause: "check-not-run" }],
+    });
+  });
+
+  it("lists a carried location as unjudged for its check, not stale, when no run selected a check it reaches", () => {
+    const paths = {
+      fileA: FILE_A,
+      fileB: FILE_B,
+      idsAdapter: IDS_ADAPTER,
+      authorisedFile: AUTHORISED_FILE,
+    };
+    assert(areRepoPaths(paths));
+    const { fileA, fileB, idsAdapter, authorisedFile } = paths;
+    const establishedClassInA = createEstablishedClassInA({ fileA, authorisedFile });
+
+    const answering = answerRecord({
+      nestedRepositories: [],
+      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      excluded: [],
+      fixtures: [],
+      record: establishedClassInA,
+      measurements: [],
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: establishedClassInA, cause: "check-not-run" }],
+    });
+  });
+
+  it("lists a record as unjudged for its check, not stale, when one check it reaches was measured and another was not selected", () => {
+    const paths = { fileA: FILE_A, fileB: FILE_B, idsAdapter: IDS_ADAPTER, debtFile: DEBT_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, fileB, idsAdapter, debtFile } = paths;
+    const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
+
+    const answering = answerRecord({
+      nestedRepositories: [],
+      tracked: createTracked({ fileA, fileB, idsAdapter }),
+      excluded: [],
+      fixtures: [],
+      record: debtOnClassInA,
+      measurements: [createWalkerRun({ file: fileA })],
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: debtOnClassInA, cause: "check-not-run" }],
     });
   });
 

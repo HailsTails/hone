@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { UnjudgedRecord } from "../../../domain/records/answering/answering.ts";
 import type { Debt, PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { mapUnjudgedToLines } from "./unjudged-lines.ts";
 
@@ -68,6 +69,33 @@ describe("mapUnjudgedToLines", () => {
       expect.stringMatching(/^claimed-type#cast-expressions base-not-measured: 2 [a-z ]*s$/u),
       "claimed-type#cast-expressions file-not-measured: hone-records/debt/claimed-type.json records[1]",
       "ui/inline-script base-entry-unmapped: hone-records/ui/debt/inline-script.json records[3]",
+    ]);
+  });
+
+  it("names the place of each record whose check did not run", () => {
+    const paths = {
+      castFile: "hone-records/debt/claimed-type.json",
+      webhookFile: "src/adapters/stripe-webhook.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { castFile, webhookFile } = paths;
+    const record: PlacedRecord["record"] = {
+      kind: "debt",
+      symptom: { ruleSet: "hone", name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      holding: { held: "stated" },
+      file: webhookFile,
+    };
+    const unjudged: readonly UnjudgedRecord[] = [
+      { placed: { place: { file: castFile, index: 4 }, record }, cause: "check-not-run" },
+      { placed: { place: { file: castFile, index: 7 }, record }, cause: "check-not-run" },
+    ];
+
+    const lines = mapUnjudgedToLines({ unjudged });
+
+    expect(lines).toEqual([
+      "claimed-type check-not-run: hone-records/debt/claimed-type.json records[4]",
+      "claimed-type check-not-run: hone-records/debt/claimed-type.json records[7]",
     ]);
   });
 
