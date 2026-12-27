@@ -22,8 +22,8 @@ The file's name is the title in lower case with hyphens. Every case, principle, 
 A new check is five things:
 
 1. **Its page**, `rules/typescript/symptoms/<symptom>/<check>.md`: what it flags, an example and, where one helps, the fix. `<check>.json` beside it holds what the check misses and where its settings come from.
-2. **Its examples**, `<check>.examples.json` in the piece's folder, with a `flag` and an `allow` list. A flagged example lists the lines that must be found; an allowed one lists none. Each list needs at least one. Write these first.
-3. **Its piece**, in `src/infrastructure/engines/<engine>/<symptom>/<check>/`: `piece.json` and the module it names.
+2. **Its examples**, `<check>.examples.json`, with a `flag` and an `allow` list. Each list needs at least one example. A flagged example lists the lines that must be found, and an allowed one lists none. Write these first. Walker and ESLint can keep their own examples beside `piece.json`. For Oxlint or examples shared across engines, use `src/infrastructure/content-files/rule-sets/check-examples/<symptom>/<check>.examples.json`. All three `class-keyword` pieces read the same file there.
+3. **Its piece**, `piece.json` in `src/infrastructure/engines/<engine>/<symptom>/<check>/`, with its module beside it when the module belongs to that piece. A shared ESLint and Oxlint plugin module lives in `src/infrastructure/engines/protocol/plugin-rules/`. The `class-keyword` ESLint and Oxlint declarations use `"moduleScope": "shared"` to name `class-authoring.ts` there.
 4. **Its tests.** Each source file has a test beside it. Add the check to its engine's list in `src/composition/walker-checks-conformance.integration.test.ts` or, for ESLint and Oxlint, `src/composition/eslint-checks-conformance.integration.test.ts`, which run each shipped check over its examples.
 5. **Its selection.** Add it to `checks` in Hone's own `hone.config.json`. Fix what it finds, or hold it with `record-debt`.
 
