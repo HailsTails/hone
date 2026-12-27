@@ -11,6 +11,7 @@ export type FieldRefusal =
   | { readonly kind: "list-too-short"; readonly minimum: number }
   | { readonly kind: "value-not-allowed"; readonly allowed: readonly (string | number)[] }
   | { readonly kind: "not-a-catalogue-name" }
+  | { readonly kind: "not-a-check-address" }
   | { readonly kind: "fits-no-form" }
   | { readonly kind: "key-not-allowed" };
 

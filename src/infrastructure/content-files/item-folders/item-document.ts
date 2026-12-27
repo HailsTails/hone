@@ -5,6 +5,7 @@ import {
   mapCheckToAddressText,
   createCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
+import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -20,7 +21,6 @@ import type { ItemFacts } from "./item-facts.ts";
 export type PlacedItem = {
   readonly name: string;
   readonly sourceFile?: string;
-  readonly within: string | undefined;
   readonly title: string;
   readonly item: ItemFacts;
 };
@@ -36,7 +36,7 @@ type OfKind<Kind extends ItemFacts["kind"]> = PlacedItem & {
   readonly item: Extract<ItemFacts, { readonly kind: Kind }>;
 };
 
-type Assembled<Value> = Result<Value, string>;
+type Assembled<Value> = Result<Value, ItemFault>;
 
 const ofKind =
   <Kind extends ItemFacts["kind"]>(kind: Kind) =>
@@ -62,8 +62,8 @@ export const readFormsOfCheckItems = (request: {
   const held = everyOk({
     entries: request.items.flatMap((placed) => {
       const check =
-        placed.item.kind === "check" && placed.within !== undefined
-          ? createCheckNames({ symptom: placed.within, check: placed.name })
+        placed.item.kind === "check"
+          ? createCheckNames({ symptom: placed.item.within, check: placed.name })
           : undefined;
       return check === undefined ? [] : [check];
     }),
@@ -81,7 +81,7 @@ export const readFormsOfCheckItems = (request: {
     : { outcome: "ok", value: new Map(held.value.filter(([, forms]) => forms.length > 0)) };
 };
 
-const recordKindOf = (request: {
+const createCatalogueRecordKind = (request: {
   readonly placed: OfKind<"record-kind">;
   readonly formatsOfToday: FormatsOfToday;
 }): Assembled<CatalogueFile["recordKinds"][number]> => {
@@ -97,7 +97,7 @@ const recordKindOf = (request: {
           todaysFormat: request.formatsOfToday[name.data] ?? "none-yet",
         },
       }
-    : { outcome: "failed", error: `${placed.name} is not the name of a record kind` };
+    : { outcome: "failed", error: { kind: "record-kind-unknown", name: placed.name } };
 };
 
 const ruleOf = (placed: OfKind<"rule">): CatalogueFile["rules"][number] => ({
@@ -111,7 +111,7 @@ const createCatalogueCheck = (request: {
   readonly placed: OfKind<"check">;
   readonly beside: HeldBesideItems;
 }): CatalogueFile["checks"][number] => {
-  const symptom = request.placed.within ?? "";
+  const symptom = request.placed.item.within;
   const name = request.placed.name;
   const address = mapCheckToAddressText({ check: { name, symptom: { name: symptom } } });
   const clause = request.beside.clauseOfCheck.get(address);
@@ -132,7 +132,7 @@ const listExamplesOfRecipe = (request: {
   readonly recipe: string;
 }): ExampleWire[] =>
   request.examples
-    .filter(({ within }) => within === request.recipe)
+    .filter((placed) => placed.item.within === request.recipe)
     .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts }));
 
 const createCatalogueRecipe = (request: {
@@ -153,7 +153,9 @@ const findExampleWithoutRecipe = (request: {
   readonly examples: readonly OfKind<"example">[];
   readonly recipes: readonly OfKind<"recipe">[];
 }): OfKind<"example"> | undefined =>
-  request.examples.find(({ within }) => !request.recipes.some(({ name }) => name === within));
+  request.examples.find(
+    (placed) => !request.recipes.some(({ name }) => name === placed.item.within),
+  );
 
 const mapChecksToUnheld = (request: {
   readonly checks: readonly CatalogueFile["checks"][number][];
@@ -167,7 +169,7 @@ const mapChecksToUnheld = (request: {
   return [...request.clauseOfCheck.keys()].filter((address) => !held.has(address));
 };
 
-export const catalogueFileOf = (request: {
+export const createCatalogueFile = (request: {
   readonly items: readonly PlacedItem[];
   readonly beside: HeldBesideItems;
 }): Assembled<CatalogueFile> => {
@@ -175,7 +177,9 @@ export const catalogueFileOf = (request: {
   const recordKinds = allAssembled(
     items
       .filter(ofKind("record-kind"))
-      .map((placed) => recordKindOf({ placed, formatsOfToday: beside.formatsOfToday })),
+      .map((placed) =>
+        createCatalogueRecordKind({ placed, formatsOfToday: beside.formatsOfToday }),
+      ),
   );
   if (recordKinds.outcome === "failed") {
     return recordKinds;
@@ -185,7 +189,7 @@ export const catalogueFileOf = (request: {
     .map((placed) => createCatalogueCheck({ placed, beside }));
   const [unheld] = mapChecksToUnheld({ checks, clauseOfCheck: beside.clauseOfCheck });
   if (unheld !== undefined) {
-    return { outcome: "failed", error: `the version 1 names give ${unheld}, which no item holds` };
+    return { outcome: "failed", error: { kind: "check-unheld", check: unheld } };
   }
   const recipes = items.filter(ofKind("recipe"));
   const examples = items.filter(ofKind("example"));
@@ -193,7 +197,7 @@ export const catalogueFileOf = (request: {
   if (stray !== undefined) {
     return {
       outcome: "failed",
-      error: `the example ${stray.name} sits in the folder of ${stray.within ?? "no recipe"}, which no item holds`,
+      error: { kind: "recipe-unheld", recipe: stray.item.within, example: stray.name },
     };
   }
   const rules = items.filter(ofKind("rule"));

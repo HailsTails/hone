@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
+import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
@@ -219,5 +220,79 @@ describe("mapMalformedDetailToText", () => {
     });
 
     expect(text).toMatch(/\bloop-keyword#loops\b.*\btrackerPatterns\b.*"\(".*unterminated group/u);
+  });
+
+  it("shows the form of a check address for a field that is not one", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [
+          { kind: "field-refused", path: ["check"], refusal: { kind: "not-a-check-address" } },
+        ],
+      },
+    });
+
+    expect(text).toContain(CHECK_ADDRESS_FORM);
+  });
+
+  it("gives each refused field of an item's facts a line of its own, in order, at its path", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "item",
+        fault: {
+          kind: "facts-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["examples", 3, "anchor"],
+              refusal: { kind: "missing" },
+            },
+            {
+              kind: "field-refused",
+              path: ["lenses"],
+              refusal: { kind: "list-too-short", minimum: 7 },
+            },
+          ],
+        },
+      },
+    });
+
+    expect(text).toMatch(/^✖ examples\.3\.anchor\b[^\n]*\n✖ lenses\b[^\n]*\b7\b[^\n]*$/u);
+  });
+
+  it.each<{ readonly fault: ItemFault; readonly carried: RegExp }>([
+    { fault: { kind: "title-missing" }, carried: /^\w[^\n]*$/u },
+    { fault: { kind: "fence-unclosed" }, carried: /^\w[^\n]*$/u },
+    { fault: { kind: "facts-block-missing" }, carried: /^\w[^\n]*$/u },
+    { fault: { kind: "text-above-facts" }, carried: /^\w[^\n]*$/u },
+    { fault: { kind: "outside-item-folders" }, carried: /^\w[^\n]*$/u },
+    { fault: { kind: "item-name-malformed", name: "Bad Name" }, carried: /Bad Name/u },
+    { fault: { kind: "record-kind-unknown", name: "lien" }, carried: /\blien\b/u },
+    { fault: { kind: "symptom-folder-malformed", folder: "Bad Symptom" }, carried: /Bad Symptom/u },
+    { fault: { kind: "recipe-folder-malformed", folder: "Bad Recipe" }, carried: /Bad Recipe/u },
+    { fault: { kind: "page-missing", page: "loops.md" }, carried: /\bloops\.md\b/u },
+    { fault: { kind: "facts-file-missing", facts: "loops.json" }, carried: /\bloops\.json\b/u },
+    { fault: { kind: "facts-in-both-files", facts: "loops.json" }, carried: /\bloops\.json\b/u },
+    {
+      fault: { kind: "check-unheld", check: "loop-keyword#loops" },
+      carried: /\bloop-keyword#loops\b/u,
+    },
+    {
+      fault: { kind: "recipe-unheld", recipe: "guard-clauses", example: "an-else" },
+      carried: /example an-else\b.*\bguard-clauses\b/u,
+    },
+    { fault: { kind: "example-held-twice", example: "an-else" }, carried: /\ban-else\b/u },
+    {
+      fault: { kind: "example-page-differs", example: "an-else", page: "seam/return.md" },
+      carried: /example an-else\b.*\bseam\/return\.md\b/u,
+    },
+    {
+      fault: { kind: "example-heading-differs", example: "an-else", heading: "Edited" },
+      carried: /example an-else\b.*"Edited"/u,
+    },
+  ])("gives the item fault $fault.kind with the data it carries", ({ fault, carried }) => {
+    const text = mapMalformedDetailToText({ detail: { kind: "item", fault } });
+
+    expect(text).toMatch(carried);
   });
 });

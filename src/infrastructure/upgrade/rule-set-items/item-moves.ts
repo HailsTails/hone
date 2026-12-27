@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { FactsBlockFault } from "../../../domain/language-layer/item-fault.ts";
 import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -52,7 +53,9 @@ type PlacedFiles = ItemsSource & {
   readonly files: ItemFiles;
 };
 
-type PageFacts = Result<ItemTexts, string> | undefined;
+type FactsBlockTexts = Result<ItemTexts, FactsBlockFault>;
+
+type PageFacts = FactsBlockTexts | undefined;
 
 type ItemMoveRequest = PlacedFiles & { readonly held: readonly ItemFile[] };
 
@@ -78,7 +81,7 @@ const createMalformed = (
   error: {
     kind: "file-malformed",
     path: request.path.join({ segments: [request.itemRoot, request.refused.path] }),
-    detail: { kind: "unconverted", text: request.refused.refusal },
+    detail: request.refused.detail,
   },
 });
 
@@ -136,11 +139,14 @@ const mapFilesToMoves = (
       });
 
 const mapFactsPageToFiles = (
-  request: ItemMoveRequest & { readonly texts: Result<ItemTexts, string> },
+  request: ItemMoveRequest & { readonly texts: FactsBlockTexts },
 ): Result<readonly ItemFile[], ItemFileRefusal> => {
   const { files, held, texts } = request;
   if (texts.outcome === "failed") {
-    return { outcome: "failed", error: { path: files.page, refusal: texts.error } };
+    return {
+      outcome: "failed",
+      error: { path: files.page, detail: { kind: "item", fault: texts.error } },
+    };
   }
   const moved = { files, held, texts: texts.value, factsPlace: "in-the-page" } as const;
   const recipe = files.identity.kind === "recipe" ? mapRecipeToFiles(moved) : undefined;

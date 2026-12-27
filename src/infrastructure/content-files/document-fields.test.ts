@@ -4,7 +4,10 @@ import { STANDINGS } from "../../domain/language-layer/authored-item-types.ts";
 import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
 import { readDocumentFields } from "./document-fields.ts";
 import { clauseSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
-import { caseWireSchema } from "./symptom-catalogues/symptom-catalogue-wire.ts";
+import {
+  caseWireSchema,
+  recipeExampleWireSchema,
+} from "./symptom-catalogues/symptom-catalogue-wire.ts";
 
 describe("readDocumentFields", () => {
   it("gives the fields the schema reads", () => {
@@ -130,6 +133,24 @@ describe("readDocumentFields", () => {
       error: [
         { kind: "field-refused", path: ["line"], refusal: { kind: "fits-no-form" } },
         { kind: "field-refused", path: ["column"], refusal: { kind: "fits-no-form" } },
+      ],
+    });
+  });
+
+  it("refuses an answer to a check whose text is no check address", () => {
+    const fields = readDocumentFields({
+      schema: recipeExampleWireSchema,
+      document: { name: "a-let", title: "A let", answers: [{ check: "test-body", form: "a-let" }] },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["answers", 0, "check"],
+          refusal: { kind: "not-a-check-address" },
+        },
       ],
     });
   });

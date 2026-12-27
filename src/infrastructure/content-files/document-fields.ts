@@ -13,6 +13,8 @@ type SchemaIssue = z.core.$ZodIssue;
 
 type RefusedValue = Exclude<SchemaIssue, z.core.$ZodIssueUnrecognizedKeys>;
 
+export const CHECK_ADDRESS_FORMAT = "check-address";
+
 const CATALOGUE_NAME_PATTERN = String(new RegExp(`^${CATALOGUE_NAME}$`));
 
 const mapWrongTypeToRefusal = (request: {
@@ -34,6 +36,18 @@ const mapTooSmallToRefusal = (request: {
   return origin === "array" ? { kind: "list-too-short", minimum } : { kind: "fits-no-form" };
 };
 
+const mapMisformedTextToRefusal = (request: {
+  readonly issue: z.core.$ZodIssueInvalidStringFormat;
+}): FieldRefusal => {
+  const { format, pattern } = request.issue;
+  if (format === CHECK_ADDRESS_FORMAT) {
+    return { kind: "not-a-check-address" };
+  }
+  return pattern === CATALOGUE_NAME_PATTERN
+    ? { kind: "not-a-catalogue-name" }
+    : { kind: "fits-no-form" };
+};
+
 const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): FieldRefusal => {
   const { issue } = request;
   if (issue.input === undefined) {
@@ -45,9 +59,7 @@ const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): Fi
     case "too_small":
       return mapTooSmallToRefusal({ issue });
     case "invalid_format":
-      return issue.pattern === CATALOGUE_NAME_PATTERN
-        ? { kind: "not-a-catalogue-name" }
-        : { kind: "fits-no-form" };
+      return mapMisformedTextToRefusal({ issue });
     case "invalid_value":
       return {
         kind: "value-not-allowed",

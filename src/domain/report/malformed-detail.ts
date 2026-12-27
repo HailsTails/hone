@@ -1,3 +1,4 @@
+import type { ItemFault } from "../language-layer/item-fault.ts";
 import type { VersionOneNamesFault } from "../rule-set/version-one-names-fault.ts";
 import type {
   CheckSettingDeclarationRefusal,
@@ -18,9 +19,12 @@ export type SettingDeclarationRefused = {
   readonly refusal: CheckSettingDeclarationRefusal;
 };
 
+export type ItemDetail = { readonly kind: "item"; readonly fault: ItemFault };
+
 export type MalformedDetail =
   | ParserText<"json">
   | UnconvertedText
   | CheckSettingRefused
   | SettingDeclarationRefused
+  | ItemDetail
   | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] };
