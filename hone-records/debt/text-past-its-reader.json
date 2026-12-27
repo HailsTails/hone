@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/install-proof/install-proof-failure-text.ts",
+      "findings": 5
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/install-proof/install-proof-plan.ts",
+      "findings": 4
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/packaging/building/package-plan.ts",
+      "findings": 1
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/packaging/packaging-failure-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/packaging/published-manifest/published-manifest.ts",
+      "findings": 1
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/pull-request-title/pull-request-title.ts",
+      "findings": 2
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/release/changelog.ts",
+      "findings": 1
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/release/release-pull-request.ts",
+      "findings": 4
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "delivery/release/release-state.ts",
+      "findings": 1
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "src/application/upgrade/team-layout/team-layout-plan.ts",
+      "findings": 1
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "src/domain/rule-set/upgrade/clause-address.ts",
+      "findings": 2
+    },
+    {
+      "answers": "text-past-its-reader#parse-or-stringify",
+      "file": "src/domain/runner/projection-currency.ts",
+      "findings": 2
+    }
+  ]
+}

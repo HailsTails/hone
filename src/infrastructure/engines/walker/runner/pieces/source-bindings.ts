@@ -15,7 +15,7 @@ export const sourceBindingsOf = ({
   syntaxApi
     .createProgram(
       [sourceFile.fileName],
-      { noLib: true, noResolve: true },
+      { allowJs: true, noLib: true, noResolve: true },
       {
         getSourceFile: (file) => (file === sourceFile.fileName ? sourceFile : undefined),
         readFile: (file) => (file === sourceFile.fileName ? sourceFile.text : undefined),
@@ -68,9 +68,7 @@ const declarationKindOf = ({
       ?.some((modifier) => modifier.kind === syntaxApi.SyntaxKind.DeclareKeyword)
   )
     return "ambient";
-  return node.parent === undefined
-    ? "runtime"
-    : declarationKindOf({ syntaxApi, node: node.parent });
+  return declarationKindOf({ syntaxApi, node: node.parent });
 };
 
 const runtimeDeclarationsOf = (request: {
@@ -89,7 +87,7 @@ const sourceValueDeclarationsOf = (request: {
   const { syntaxApi, bindings, node } = request;
   const parent = node.parent;
   const symbol =
-    parent !== undefined && syntaxApi.isShorthandPropertyAssignment(parent) && parent.name === node
+    syntaxApi.isShorthandPropertyAssignment(parent) && parent.name === node
       ? bindings.getShorthandAssignmentValueSymbol(parent)
       : bindings.getSymbolAtLocation(node);
   return runtimeDeclarationsOf({ syntaxApi, declarations: symbol?.declarations ?? [] });

@@ -79,12 +79,6 @@
       }
     },
     {
-      "files": ["./src/infrastructure/engines/walker/runner/pieces/source-bindings.ts"],
-      "rules": {
-        "typescript/no-unnecessary-condition": "off"
-      }
-    },
-    {
       "files": ["./src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.ts"],
       "rules": {
         "typescript/no-unnecessary-condition": "off"

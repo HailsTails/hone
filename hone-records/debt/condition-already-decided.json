@@ -8,11 +8,6 @@
     },
     {
       "answers": "condition-already-decided#always-one-way",
-      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.ts",
-      "findings": 2
-    },
-    {
-      "answers": "condition-already-decided#always-one-way",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.ts",
       "findings": 1
     },

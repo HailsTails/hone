@@ -1,0 +1,90 @@
+{
+  "flag": [
+    {
+      "name": "a JSON parse and stringify in domain",
+      "fileName": "domain/order.ts",
+      "source": "export const readOrder = (text: string): unknown => JSON.parse(text);\nexport const writeOrder = (order: unknown): string => JSON.stringify(order);\n",
+      "expectedLines": [1, 2],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["domain"]
+        }
+      ]
+    },
+    {
+      "name": "a YAML parse through a namespace and a named import in domain",
+      "fileName": "domain/order.ts",
+      "source": "import * as YAML from \"yaml\";\nimport { stringify as writeYaml } from \"yaml\";\nexport const readOrder = (text: string): unknown => YAML.parse(text);\nexport const writeOrder = (order: unknown): string => writeYaml(order);\n",
+      "expectedLines": [3, 4],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["domain"]
+        }
+      ]
+    },
+    {
+      "name": "a JSON stringify building a message in a file in no layer",
+      "fileName": "tools/report.ts",
+      "source": "export const reportOrder = (order: unknown): string => `order: ${JSON.stringify(order)}`;\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["domain"]
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a JSON parse and a YAML parse in adapters",
+      "fileName": "adapters/order.ts",
+      "source": "import YAML from \"yaml\";\nexport const readOrder = (text: string): unknown => JSON.parse(text);\nexport const readYamlOrder = (text: string): unknown => YAML.parse(text);\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["adapters"]
+        }
+      ]
+    },
+    {
+      "name": "a parse on our own module in domain",
+      "fileName": "domain/order.ts",
+      "source": "import { parse } from \"./order-text.ts\";\nexport const readOrder = (text: string): unknown => parse(text);\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["domain"]
+        }
+      ],
+      "alongside": [
+        {
+          "fileName": "domain/order-text.ts",
+          "source": "export const parse = (text: string): string => text;\n"
+        }
+      ]
+    },
+    {
+      "name": "a JSON parse in a domain test",
+      "fileName": "domain/order.test.ts",
+      "source": "export const order: unknown = JSON.parse(\"{}\");\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["domain"]
+        }
+      ]
+    }
+  ]
+}

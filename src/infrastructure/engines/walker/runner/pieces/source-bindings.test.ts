@@ -24,6 +24,31 @@ describe("sourceValueLookupOf", () => {
     expect(declarations).toEqual([]);
   });
 
+  it.each(["src/a.js", "src/a.mjs"])("finds the import a name in %s comes from", (fileName) => {
+    const sourceFile = SYNTAX_API.createSourceFile(
+      fileName,
+      'import { join } from "node:path";\njoin(dir, "a");\n',
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+    const [importStatement, use] = sourceFile.statements;
+    assert.isDefined(importStatement);
+    assert(SYNTAX_API.isImportDeclaration(importStatement));
+    const { importClause } = importStatement;
+    assert.isDefined(importClause);
+    const { namedBindings } = importClause;
+    assert.isDefined(namedBindings);
+    assert(SYNTAX_API.isNamedImports(namedBindings));
+    assert.isDefined(use);
+    assert(SYNTAX_API.isExpressionStatement(use));
+    assert(SYNTAX_API.isCallExpression(use.expression));
+
+    const lookup = sourceValueLookupOf({ syntaxApi: SYNTAX_API, sourceFile });
+    const declarations = lookup(use.expression.expression);
+
+    expect(declarations).toEqual([namedBindings.elements[0]]);
+  });
+
   it("treats declarations from a TypeScript declaration file as ambient", () => {
     const sourceFile = SYNTAX_API.createSourceFile(
       "src/runtime.d.ts",
