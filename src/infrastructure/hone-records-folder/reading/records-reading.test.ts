@@ -336,16 +336,13 @@ describe("readRecords", () => {
   });
 
   it("carries what a refused authorised location states of its place", () => {
-    const paths = everyOk({
-      entries: [
-        "hone-records/authorised-locations/claimed-type.json",
-        "hone-records",
-        "hone.config.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, recordsFolder, settingsFile] = paths.value;
+    const paths = {
+      file: "hone-records/authorised-locations/claimed-type.json",
+      recordsFolder: "hone-records",
+      settingsFile: "hone.config.json",
+    };
+    assert(areRepoPaths(paths));
+    const { file, recordsFolder, settingsFile } = paths;
     const content = createRuleContent({
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },

@@ -1,19 +1,18 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../repository/repo-path.ts";
-import { everyOk } from "../../settings/every-ok.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import type { RefusedRecord } from "./hone-record.ts";
 import { mapRefusedToThoseAt } from "./refused-at-location.ts";
 
 const LOCATIONS = "hone-records/authorised-locations";
 
-const FILES = [
-  `${LOCATIONS}/outside-party-imported.json`,
-  "src/a.ts",
-  "src/c.ts",
-  `${LOCATIONS}/loop-keyword.json`,
-  "hone-records/team/authorised-locations/outside-party-imported.json",
-] as const;
+const FILES = {
+  file: `${LOCATIONS}/outside-party-imported.json`,
+  source: "src/a.ts",
+  other: "src/c.ts",
+  otherSymptom: `${LOCATIONS}/loop-keyword.json`,
+  otherRuleSet: "hone-records/team/authorised-locations/outside-party-imported.json",
+} as const;
 
 const ANSWERS = {
   reaches: "one-check",
@@ -45,9 +44,8 @@ describe("the refused records that may be the one at a location", () => {
     { stating: "no flagged names that can be read", stated: { flaggedNames: undefined } },
     { stating: "no pattern that can be read", stated: { pattern: undefined } },
   ])("keeps one stating $stating", ({ stated }) => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source } = FILES;
     const refused: RefusedRecord = {
       place: { file, index: 2 },
       refusals: REFUSALS,
@@ -68,9 +66,8 @@ describe("the refused records that may be the one at a location", () => {
     { lacking: "flagged names", given: { flaggedNames: undefined } },
     { lacking: "a pattern", given: { pattern: undefined } },
   ])("keeps one stating $lacking when none is given", ({ given }) => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source } = FILES;
     const refused: RefusedRecord = {
       place: { file, index: 2 },
       refusals: REFUSALS,
@@ -93,9 +90,8 @@ describe("the refused records that may be the one at a location", () => {
     { stating: "one flagged name fewer", stated: { flaggedNames: ["first"] } },
     { stating: "another pattern", stated: { pattern: "^b" } },
   ])("leaves out one stating $stating", ({ stated }) => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source } = FILES;
     const refused: RefusedRecord = {
       place: { file, index: 2 },
       refusals: REFUSALS,
@@ -111,9 +107,8 @@ describe("the refused records that may be the one at a location", () => {
   });
 
   it("leaves out one stating another file, and keeps one whose file can't be read", () => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source, other] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source, other } = FILES;
     const elsewhere: RefusedRecord = {
       place: { file, index: 1 },
       refusals: REFUSALS,
@@ -130,9 +125,8 @@ describe("the refused records that may be the one at a location", () => {
   });
 
   it("keeps one misplaced in another symptom's file, and leaves out another rule set's", () => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source, , otherSymptom, otherRuleSet] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source, otherSymptom, otherRuleSet } = FILES;
     const stated = { ...GIVEN, file: source };
     const misplaced: RefusedRecord = {
       place: { file: otherSymptom, index: 0 },
@@ -151,9 +145,8 @@ describe("the refused records that may be the one at a location", () => {
   });
 
   it("takes the symptom from the records file when the record's own can't be read", () => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source, , otherSymptom] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source, otherSymptom } = FILES;
     const here: RefusedRecord = {
       place: { file, index: 0 },
       refusals: REFUSALS,
@@ -174,9 +167,8 @@ describe("the refused records that may be the one at a location", () => {
   });
 
   it("leaves out a refused record with nothing stated, such as a duplicate", () => {
-    const files = everyOk({ entries: FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [file, source] = files.value;
+    assert(areRepoPaths(FILES));
+    const { file, source } = FILES;
     const duplicate: RefusedRecord = {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: { file, index: 0 } }],

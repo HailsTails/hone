@@ -71,7 +71,7 @@ const locationFields = statedAuthorisedLocationWireSchema.shape;
 export const statedIdentitySchema = z.object({
   answers: locationFields.answers.optional().catch(undefined),
   file: locationFields.file.optional().catch(undefined),
-  outsideParty: locationFields.outsideParty.catch(undefined),
+  outsideParty: outsidePartySchema.optional().catch(undefined),
   targetType: locationFields.targetType.catch(undefined),
   flaggedNames: locationFields.flaggedNames.catch(undefined),
   pattern: locationFields.pattern.catch(undefined),

@@ -18,10 +18,9 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -93,7 +92,7 @@ const DEBT: UnboundRecordKind = {
   todaysFormat: "file-carve-out",
 };
 
-const CLAIMED_TYPE: Symptom = {
+const CLAIMED_TYPE = {
   ruleSet: TOOL_RULE_SET,
   name: "claimed-type",
   title: "Claimed type",
@@ -114,7 +113,7 @@ const CLAIMED_TYPE: Symptom = {
   breachUsuallySits: "at the producer",
   recipes: [],
   correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
-};
+} as const satisfies Symptom;
 
 const CAST_CHECK = {
   name: "cast-expressions",
@@ -137,11 +136,11 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const WEBHOOK_PATHS = [
-  "hone-records",
-  "src/adapters/stripe-webhook.ts",
-  "hone-records/authorised-locations/claimed-type.json",
-] as const;
+const WEBHOOK_PATHS = {
+  recordsFolder: "hone-records",
+  webhook: "src/adapters/stripe-webhook.ts",
+  recordsFile: "hone-records/authorised-locations/claimed-type.json",
+} as const;
 
 const REQUEST = {
   answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
@@ -188,9 +187,8 @@ type RefusalRow = { readonly refusal: RecordRefusal };
 
 describe("the authorised location a person's arguments write", () => {
   it("writes one record from the arguments, with the why chain the person gave", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const webhookDocument = createDocument({
       file: recordsFile,
       records: [{ ...WEBHOOK_ENTRY, file: webhook }],
@@ -227,9 +225,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the editor the arguments as one entry for the symptom's authorised-locations file", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -265,9 +262,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("files a record that names one check under its symptom, and keeps the check in the record", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -313,12 +309,9 @@ describe("the authorised location a person's arguments write", () => {
 
   it("hands the editor the outside party a symptom that binds one is authorised for", () => {
     const outside = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
-    const paths = everyOk({
-      entries: [...WEBHOOK_PATHS, outside] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile, outsideFile] = paths.value;
+    const paths = { ...WEBHOOK_PATHS, outsideFile: outside };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, webhook, recordsFile, outsideFile } = paths;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
@@ -378,9 +371,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the editor the target type a symptom that binds one is authorised for", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
 
     const castSite: Symptom = {
       ...CLAIMED_TYPE,
@@ -433,9 +425,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the reader a location naming an outside party as given, and refuses it as the reader does on a symptom that binds none", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -496,12 +487,12 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the reader a location on a symptom with no authorised-location correct use, and refuses it as the reader does", () => {
-    const paths = everyOk({
-      entries: [...WEBHOOK_PATHS, "hone-records/authorised-locations/loop-keyword.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile, loopFile] = paths.value;
+    const paths = {
+      ...WEBHOOK_PATHS,
+      loopFile: "hone-records/authorised-locations/loop-keyword.json",
+    };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, webhook, recordsFile, loopFile } = paths;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -563,9 +554,8 @@ describe("the authorised location a person's arguments write", () => {
     { refusal: { kind: "scheme-party-stated", outsideParty: "node:" } },
     { refusal: { kind: "no-authorised-correct-use", symptom: "claimed-type" } },
   ])("refuses what the reading refuses as $refusal.kind, and writes nothing", ({ refusal }) => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -608,9 +598,8 @@ describe("the authorised location a person's arguments write", () => {
   it("files a team's record in its rule set's authorised-locations folder, its address kept bare in the entry", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -655,16 +644,13 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("adds to the records the file already holds, reading the other files beside the file it rewrote", () => {
-    const paths = everyOk({
-      entries: [
-        ...WEBHOOK_PATHS,
-        "src/adapters/other-webhook.ts",
-        "hone-records/debt/claimed-type.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile, other, unrelated] = paths.value;
+    const paths = {
+      ...WEBHOOK_PATHS,
+      other: "src/adapters/other-webhook.ts",
+      unrelated: "hone-records/debt/claimed-type.json",
+    };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, webhook, recordsFile, other, unrelated } = paths;
     const webhookEntry = { ...WEBHOOK_ENTRY, file: webhook };
     const webhookDocument = createDocument({ file: recordsFile, records: [webhookEntry] });
     const bothDocument = createDocument({
@@ -710,12 +696,9 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("writes nothing for a record the file already holds, and says where", () => {
-    const paths = everyOk({
-      entries: [...WEBHOOK_PATHS, "src/adapters/other-webhook.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile, other] = paths.value;
+    const paths = { ...WEBHOOK_PATHS, other: "src/adapters/other-webhook.ts" };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, webhook, recordsFile, other } = paths;
     const webhookEntry = { ...WEBHOOK_ENTRY, file: webhook };
     const webhookDocument = createDocument({ file: recordsFile, records: [webhookEntry] });
     const bothDocument = createDocument({
@@ -760,9 +743,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("accepts the added record when the reading refuses only a record at another place", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
     const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
     const webhookDocument = createDocument({
@@ -814,9 +796,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a why chain the reading refuses at the added record's place, and writes nothing", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -865,9 +846,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses with every refusal at the added record's place, a duplicate among them included", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
@@ -923,9 +903,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a symptom the reading does not find in the catalogue", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
         outcome: "ok",
@@ -978,9 +957,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a symptom whose name cannot name a records file, and edits nothing", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
 
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
@@ -1031,9 +1009,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("fails, rather than rewrite, when a records file it would add to is not a records document", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
     const editFailure: RecordsEditFailure = {
       kind: "records-documents",
@@ -1065,9 +1042,8 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("fails with the reading's refusals when the documents it would write cannot be read as records", () => {
-    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, webhook, recordsFile] = paths.value;
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const notARecordsDocument = createNotARecordsDocument({ file: recordsFile });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({

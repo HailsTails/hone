@@ -8,8 +8,8 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -79,12 +79,13 @@ const ENTRY = {
 
 describe("judging a stated location against the records held", () => {
   it("judges it new when the reading refuses nothing at its place, giving the documents to write", () => {
-    const paths = everyOk({
-      entries: [FILE, "hone-records/debt/claimed-type.json", WEBHOOK] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [file, otherFile, webhook] = paths.value;
+    const paths = {
+      file: FILE,
+      otherFile: "hone-records/debt/claimed-type.json",
+      webhook: WEBHOOK,
+    };
+    assert(areRepoPaths(paths));
+    const { file, otherFile, webhook } = paths;
     const heldDocument = createDocument({ file, records: ["held"] });
     const otherDocument = createDocument({ file: otherFile, records: ["debt"] });
     const addedDocument = createDocument({ file, records: ["held", "added"] });
@@ -136,9 +137,9 @@ describe("judging a stated location against the records held", () => {
   });
 
   it("judges it held when the reading refuses it only as a duplicate, naming the held place", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
+    const paths = { file: FILE, webhook: WEBHOOK };
+    assert(areRepoPaths(paths));
+    const { file, webhook } = paths;
     const heldDocument = createDocument({ file, records: ["held"] });
     const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
@@ -189,9 +190,9 @@ describe("judging a stated location against the records held", () => {
   });
 
   it("judges it refused with every refusal at its place, a duplicate among them included", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
+    const paths = { file: FILE, webhook: WEBHOOK };
+    assert(areRepoPaths(paths));
+    const { file, webhook } = paths;
     const heldDocument = createDocument({ file, records: ["held"] });
     const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
@@ -246,9 +247,9 @@ describe("judging a stated location against the records held", () => {
   });
 
   it("files the addition under the records folder it is given", () => {
-    const paths = everyOk({ entries: [FILE, WEBHOOK] as const, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook] = paths.value;
+    const paths = { file: FILE, webhook: WEBHOOK };
+    assert(areRepoPaths(paths));
+    const { file, webhook } = paths;
     const heldDocument = createDocument({ file, records: ["held"] });
     const addedDocument = createDocument({ file, records: ["held", "added"] });
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {

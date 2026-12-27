@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import {
   documentsWithAdded,
   documentsWithRemoved,
@@ -57,9 +57,9 @@ describe("adding records to the documents hone-records holds", () => {
   });
 
   it("returns only the documents it changed, in the order it first adds to them", () => {
-    const files = everyOk({ entries: [DEBT_FILE, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, otherFile] = files.value;
+    const files = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, otherFile } = files;
     const held = { ...HELD, file: debtFile };
 
     const added = documentsWithAdded({
@@ -302,9 +302,9 @@ describe("replacing the evidence of a held location", () => {
 
 describe("repointing records at the path their file moved to", () => {
   it("changes only the file of each record repointed, keeping every other field and record as it was", () => {
-    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, moved] = files.value;
+    const files = { debtFile: DEBT_FILE, moved: MOVED_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, moved } = files;
     const noted = { answers: "claimed-type", file: "src/c.ts", note: "kept" };
     const documents = [{ file: debtFile, document: { version: 2, records: [FIRST, noted] } }];
 
@@ -328,9 +328,9 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("drops a held key an earlier Hone wrote on a record it repoints", () => {
-    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, moved] = files.value;
+    const files = { debtFile: DEBT_FILE, moved: MOVED_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, moved } = files;
     const counted = { answers: "claimed-type", file: "src/c.ts", findings: 2, held: 1 };
     const documents = [{ file: debtFile, document: { version: 2, records: [counted] } }];
 
@@ -354,12 +354,9 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("returns one document for each records file it repointed in", () => {
-    const files = everyOk({
-      entries: [DEBT_FILE, OTHER_FILE, MOVED_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [debtFile, otherFile, moved] = files.value;
+    const files = { debtFile: DEBT_FILE, otherFile: OTHER_FILE, moved: MOVED_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, otherFile, moved } = files;
     const held = { ...HELD, file: debtFile };
 
     const repointed = mapRepointingsToDocuments({
@@ -389,9 +386,9 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("refuses to repoint in a document that is not a records document, so it never rewrites what it cannot read", () => {
-    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, moved] = files.value;
+    const files = { debtFile: DEBT_FILE, moved: MOVED_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, moved } = files;
     const documents = [{ file: debtFile, document: { records: [FIRST] } }];
 
     const repointed = mapRepointingsToDocuments({
@@ -415,9 +412,9 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("refuses to repoint an entry it cannot read as fields, naming its place, rather than leave it pointing at the old path", () => {
-    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, moved] = files.value;
+    const files = { debtFile: DEBT_FILE, moved: MOVED_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, moved } = files;
     const documents = [{ file: debtFile, document: { version: 2, records: [FIRST, "debt"] } }];
 
     const repointed = mapRepointingsToDocuments({
@@ -503,9 +500,9 @@ describe("recounting debt in the documents hone-records holds", () => {
   );
 
   it("writes only the documents that hold a recounted place", () => {
-    const files = everyOk({ entries: [DEBT_FILE, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, otherFile] = files.value;
+    const files = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(files));
+    const { debtFile, otherFile } = files;
     const documents = [
       { ...HELD, file: debtFile },
       { file: otherFile, document: { version: 2, records: [THIRD] } },

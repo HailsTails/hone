@@ -14,9 +14,8 @@ import type {
   StatedIdentity,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -42,7 +41,7 @@ const FILE = "hone-records/authorised-locations/claimed-type.json";
 
 const WEBHOOK = "src/adapters/webhook.ts";
 
-const PATHS = [FILE, WEBHOOK, "hone-records"] as const;
+const PATHS = { file: FILE, webhook: WEBHOOK, recordsFolder: "hone-records" } as const;
 
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
 
@@ -118,9 +117,8 @@ const UNMEASURED = {
 
 describe("hone authorise --repoint over a held location", () => {
   it("writes what the editor gives when only the evidence differs", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };
@@ -178,9 +176,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("hands the editor the held documents, the held place and the evidence given", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };
@@ -234,9 +231,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("reads the location given on its own, so the held one cannot stand in for it", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const otherDocument = { file: webhook, document: { version: 2, records: ["other"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
@@ -293,9 +289,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("hands the editor the location given as the only record of its own document", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
@@ -345,9 +340,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("asks where the location given sits with no other document beside it", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
@@ -397,9 +391,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("refuses, naming each field, when a field other than evidence differs", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };
@@ -455,9 +448,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("says the location is already held, writing nothing, when it reads the same", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };
@@ -508,9 +500,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("says the held location is carried, comparing nothing, when version 1 wrote it", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const holding: AuthorisedLocation["holding"] = {
@@ -559,9 +550,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("says the location is not held when no record shares its identity", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
@@ -593,9 +583,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("names the refused records that may hold the location when none reads as holding it", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const unread: RefusedRecord = {
@@ -653,9 +642,8 @@ describe("hone authorise --repoint over a held location", () => {
     { stating: "flagged name", stated: { flaggedNames: ["last"] } },
     { stating: "pattern", stated: { pattern: "^b" } },
   ])("says not held beside a refused record stating another $stating", ({ stated }) => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const elsewhere: RefusedRecord = {
@@ -699,9 +687,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("refuses with the reading's refusals of the given record", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const place = { file, index: 0 };
@@ -751,9 +738,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("refuses with the reading's refusals when the given record is refused on its own", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };
@@ -808,9 +794,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("says the location is not held when the record it repeats is no authorised location", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const place = { file, index: 0 };
@@ -855,9 +840,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("fails as the editor does when it cannot replace the evidence", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };
@@ -911,9 +895,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("fails as the editor does when it cannot write the given record on its own", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
@@ -961,9 +944,8 @@ describe("hone authorise --repoint over a held location", () => {
   });
 
   it("fails as the reader does when the given record cannot be read on its own", () => {
-    const paths = everyOk({ entries: PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [file, webhook, recordsFolder] = paths.value;
+    assert(areRepoPaths(PATHS));
+    const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = { file, document: { version: 2, records: ["held"] } };
     const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
     const aloneDocument = { file, document: { version: 2, records: ["added"] } };

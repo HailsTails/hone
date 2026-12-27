@@ -738,12 +738,9 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints each refusal of a record that may hold the location, at its place", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const paths = { orderFile: ORDER_FILE, recordsFile: RECORDS_FILE };
+    assert(areRepoPaths(paths));
+    const { orderFile, recordsFile } = paths;
     const outcome: AuthoriseOutcome = {
       intent: "repoint",
       repointing: {
@@ -777,12 +774,9 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints the place of a held location carried from version 1, naming no field", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, RECORDS_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, recordsFile] = paths.value;
+    const paths = { orderFile: ORDER_FILE, recordsFile: RECORDS_FILE };
+    assert(areRepoPaths(paths));
+    const { orderFile, recordsFile } = paths;
     const outcome: AuthoriseOutcome = {
       intent: "repoint",
       repointing: { judged: "held-carried", place: { file: recordsFile, index: 4 } },
