@@ -6,14 +6,11 @@ import type { VersionTwoRun } from "../application/run/version-two-run.ts";
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { Result } from "../domain/result.ts";
-import {
-  VERSION_TWO_REPORT_OUTPUTS,
-  type VersionTwoReportOutput,
-} from "../domain/settings/report-output.ts";
+import type { VersionTwoReportOutput } from "../domain/settings/report-output.ts";
 import { createArgumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import {
   type ParsedCheckArguments,
-  parseCheckArguments,
+  parseVersionTwoCheckArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import {
   createPruneCommand,
@@ -133,16 +130,13 @@ const runLocatedCheck = async (
   };
 };
 
-const parseVersionTwoCheck = ({ arguments: given }: { readonly arguments: readonly string[] }) =>
-  parseCheckArguments({ arguments: given, reportOutputs: VERSION_TWO_REPORT_OUTPUTS });
-
 export const VERSION_TWO_CHECK: ToolCommand<
   CheckArguments<VersionTwoReportOutput>,
   VersionTwoCheckRun,
   VersionTwoRepositoryPorts
 > = {
   parse: (request) => {
-    const parsed = parseVersionTwoCheck(request);
+    const parsed = parseVersionTwoCheckArguments(request);
     return parsed.outcome === "ok" && "prePushRemote" in parsed.value
       ? createArgumentsInvalid({ problem: { kind: "pre-push-outside-hook" } })
       : parsed;
@@ -184,7 +178,7 @@ export const createVersionTwoCheck = (
   CheckCommandRun,
   VersionTwoRepositoryPorts
 > => ({
-  parse: parseVersionTwoCheck,
+  parse: parseVersionTwoCheckArguments,
   run: async (request) => {
     const { parsed } = request;
     const located = locateCheck(request);
