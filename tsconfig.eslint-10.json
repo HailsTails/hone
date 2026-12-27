@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noUnusedLocals": true,
+    "skipLibCheck": false,
     "paths": {
       "eslint": ["./node_modules/eslint/lib/types/index.d.ts"],
       "eslint/use-at-your-own-risk": ["./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"],
@@ -16,7 +17,9 @@
       "typescript-eslint-plugin-floor": [
         "./node_modules/@typescript-eslint/eslint-plugin/index.d.ts"
       ]
-    }
+    },
+    "incremental": true,
+    "tsBuildInfoFile": "./artefacts/typecheck/eslint-10.tsbuildinfo"
   },
   "exclude": [
     "node_modules",
@@ -24,6 +27,7 @@
     "src/infrastructure/engines/eslint/runner/toolchain/eslint-9"
   ],
   "include": [
+    "vitest.config.ts",
     "src/infrastructure/engines/eslint/runner/toolchain/**/*.ts",
     "src/infrastructure/engines/eslint/runner/runner.ts",
     "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts",
@@ -31,6 +35,15 @@
     "src/reused-eslint-rules.ts",
     "src/reused-typescript-eslint-rules.ts",
     "src/reused-typescript-eslint-extended-rules.ts",
-    "**/*.test.ts"
+    "**/*.test.ts",
+    "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.ts",
+    "src/infrastructure/engines/oxlint/authored-class-or-this/static-members-only/oxlint-plugin.ts",
+    "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.ts",
+    "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/extended-naming-plugin.ts"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.core.json"
+    }
   ]
 }
