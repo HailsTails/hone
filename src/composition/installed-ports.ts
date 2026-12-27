@@ -6,6 +6,7 @@ import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/setting
 import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
+import { RECORDS_FORMAT } from "../infrastructure/hone-records-folder/writing/records-text.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createExceptionBaseReader } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-base-reader.ts";
 import { createExceptionRepositories } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-layout.ts";
@@ -81,6 +82,7 @@ export const createToolPorts = (
     }),
     boundCatalogueOf: createCatalogueReader({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,
+    recordsFormat: RECORDS_FORMAT,
     settingsSourcesOf: createRuleSetSettingsSources,
     checkPieceSourceOf: createCheckPieceSource,
   };

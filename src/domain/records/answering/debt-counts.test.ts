@@ -169,7 +169,7 @@ describe("createDebtCounts", () => {
       reach: { reaches: "whole-symptom" },
       file: order,
       findings: 0,
-      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+      holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
     };
     const measurements = createMeasurementIndex({
       engines: ENGINES,
@@ -309,7 +309,7 @@ describe("createDebtCounts", () => {
         symptom: LOOP_KEYWORD,
         reach: { reaches: "one-check", check: FOR_OF },
         file: order,
-        holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+        holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
       },
     };
     const measurements = createMeasurementIndex({
@@ -362,7 +362,6 @@ describe("createDebtCounts", () => {
         findings: 3,
         holding: {
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },

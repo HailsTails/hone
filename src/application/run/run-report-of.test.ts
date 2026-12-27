@@ -455,7 +455,6 @@ const createCarriedLocation = (request: {
     holding: {
       binding: {},
       held: "carried",
-      entry: {},
       lacks: [],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
@@ -1772,7 +1771,7 @@ describe("createNamedRunReport, findings and records", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: WHOLE_SYMPTOM,
         file: fileB.value,
-        holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+        holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
       },
     };
     const catalogueNote: RecordNote = {
@@ -2344,7 +2343,6 @@ const createCastLocationInA = (request: {
       file: request.fileA,
       holding: {
         held: "carried",
-        entry: { reason: "A cast at the handoff" },
         lacks: [],
         standing: { judgement: "established" },
         binding: {},

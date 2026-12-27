@@ -5,10 +5,8 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { GitPort, GitTreePort } from "../../../application/ports/git-port.ts";
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
-import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
-import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -41,36 +39,6 @@ const UNUSED_BASE = {
   textInBase: vi.fn<GitPort["textInBase"]>(),
 };
 
-const createTwoFileFolder = (request: {
-  readonly repoRoot: AbsolutePath;
-  readonly recordsFolder: RepoPath;
-}) => {
-  const read = vi
-    .fn<FileTextPort["read"]>()
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 2, "records": [] }' });
-  const list = vi
-    .fn<DirectoryPort["list"]>()
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: [
-        { name: "debt", kind: "directory" },
-        { name: "dependency-records.json", kind: "file" },
-      ],
-    })
-    .mockReturnValueOnce({ outcome: "ok", value: [{ name: "claimed-type.json", kind: "file" }] });
-  const folder = createRecordsFolder({
-    ...createRecordsFolderPorts({
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read,
-      list,
-      ...UNUSED_BASE,
-    }),
-    ...request,
-  });
-  return { folder, list, read };
-};
-
 describe("createRecordsFolder, read", () => {
   it("reads no documents when the repository has no records folder", () => {
     const repo = createAbsoluteRoot(REPO);
@@ -94,8 +62,8 @@ describe("createRecordsFolder, read", () => {
       outcome: "ok",
       value: {
         documents: [],
-        recordsReadingOf: expect.any(Function),
-        writtenEdit: expect.any(Function),
+        mapDocumentsToReading: expect.any(Function),
+        mapEditToWritten: expect.any(Function),
       },
     });
   });
@@ -119,7 +87,7 @@ describe("createRecordsFolder, read", () => {
 
     const reading = folder.read();
     assert(reading.outcome === "ok");
-    const written = reading.value.writtenEdit({
+    const written = reading.value.mapEditToWritten({
       edit: { write: reading.value.documents, remove: [] },
     });
 
@@ -161,7 +129,27 @@ describe("createRecordsFolder, read", () => {
     assert(repo.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
-    const { folder, list, read } = createTwoFileFolder({
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 2, "records": [] }' });
+    const list = vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "debt", kind: "directory" },
+          { name: "dependency-records.json", kind: "file" },
+        ],
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: [{ name: "claimed-type.json", kind: "file" }] });
+    const folder = createRecordsFolder({
+      ...createRecordsFolderPorts({
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        read,
+        list,
+        ...UNUSED_BASE,
+      }),
       repoRoot: repo.value,
       recordsFolder: recordsFolder.value,
     });
@@ -194,14 +182,36 @@ describe("createRecordsFolder, read", () => {
     assert(repo.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
-    const { folder } = createTwoFileFolder({
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 2, "records": [] }' });
+    const list = vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "debt", kind: "directory" },
+          { name: "dependency-records.json", kind: "file" },
+        ],
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: [{ name: "claimed-type.json", kind: "file" }] });
+    const folder = createRecordsFolder({
+      ...createRecordsFolderPorts({
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        read,
+        list,
+        ...UNUSED_BASE,
+      }),
       repoRoot: repo.value,
       recordsFolder: recordsFolder.value,
     });
     const held = folder.read();
     assert(held.outcome === "ok");
 
-    const written = held.value.writtenEdit({ edit: { write: held.value.documents, remove: [] } });
+    const written = held.value.mapEditToWritten({
+      edit: { write: held.value.documents, remove: [] },
+    });
 
     expect(written).toEqual({
       outcome: "ok",
@@ -247,7 +257,9 @@ describe("createRecordsFolder, read", () => {
 
     const held = folder.read();
     assert(held.outcome === "ok");
-    const written = held.value.writtenEdit({ edit: { write: held.value.documents, remove: [] } });
+    const written = held.value.mapEditToWritten({
+      edit: { write: held.value.documents, remove: [] },
+    });
 
     expect({ documents: held.value.documents, written, listed: list.mock.calls }).toEqual({
       documents: [

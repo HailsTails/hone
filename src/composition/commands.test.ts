@@ -2239,7 +2239,6 @@ describe("versionTwoPruneDebtCommandOf", () => {
         file: fileA,
         holding: {
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "established" },
           binding: {},

@@ -23,7 +23,6 @@ describe("mapUnjudgedToLines", () => {
       readonly cause: UnjudgedRecord["cause"];
     }): Debt["holding"] => ({
       held: "carried",
-      entry: { kind: "file-carve-out" },
       lacks: [],
       standing: { judgement: "unjudged", cause: request.cause },
     });
@@ -115,7 +114,6 @@ describe("mapUnjudgedToLines", () => {
       reach: { reaches: "whole-symptom" },
       holding: {
         held: "carried",
-        entry: { kind: "file-carve-out" },
         lacks: [],
         standing: { judgement: "unjudged", cause },
       },

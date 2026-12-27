@@ -8,7 +8,6 @@ import type {
   WrittenRecordsDocument,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
-  createRecordsDocument,
   type NewRecord,
   type ReadRecordEntry,
   type RecordsDocument,
@@ -20,10 +19,11 @@ import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { readEntries } from "../reading/records-entries.ts";
+import { createRecordsDocument } from "./records-text.ts";
 
 type Refused = readonly RecordsDocumentRefusal[];
 
-export const mapNewRecordToEntry = (record: NewRecord): ReadonlyJsonValue => {
+const mapNewRecordToEntry = (record: NewRecord): ReadonlyJsonValue => {
   switch (record.kind) {
     case "debt":
       return {
@@ -197,15 +197,20 @@ const mapHeldToEntries = (request: {
   return entries.outcome === "ok" ? entries : { outcome: "failed", error: [entries.error] };
 };
 
+type Unreadable = "passed-through" | "refused";
+
 const mapDocumentToWritten = (request: {
   readonly held: readonly WrittenRecordsDocument[];
   readonly document: RecordsDocument;
+  readonly unreadable: Unreadable;
 }): Result<WrittenRecordsDocument, Refused> => {
   const { file } = request.document;
   const heldDocument = request.held.find((held) => held.file === file);
   const entries = mapHeldToEntries({ held: heldDocument });
   if (entries.outcome === "failed") {
-    return heldDocument !== undefined && request.document.entries.length === 0
+    return heldDocument !== undefined &&
+      request.unreadable === "passed-through" &&
+      request.document.entries.length === 0
       ? { outcome: "ok", value: heldDocument }
       : entries;
   }
@@ -229,10 +234,11 @@ const mapDocumentToWritten = (request: {
 const mapDocumentsToWritten = (request: {
   readonly held: readonly WrittenRecordsDocument[];
   readonly documents: readonly RecordsDocument[];
+  readonly unreadable: Unreadable;
 }): Result<readonly WrittenRecordsDocument[], Refused> =>
   gatheredOutcomes({
     outcomes: request.documents.map((document) =>
-      listedOutcome({ outcome: mapDocumentToWritten({ held: request.held, document }) }),
+      listedOutcome({ outcome: mapDocumentToWritten({ ...request, document }) }),
     ),
   });
 
@@ -253,14 +259,22 @@ export const createHeldRecords = (request: {
   readonly recordsReader: RecordsReader;
 }): HeldRecords => ({
   documents: request.held.map((held) => mapHeldToDocument({ held })),
-  recordsReadingOf: ({ documents, content, base }) => {
-    const written = mapDocumentsToWritten({ held: request.held, documents });
+  mapDocumentsToReading: ({ documents, content, base }) => {
+    const written = mapDocumentsToWritten({
+      held: request.held,
+      documents,
+      unreadable: "passed-through",
+    });
     return written.outcome === "failed"
       ? written
       : request.recordsReader.recordsReadingOf({ documents: written.value, content, base });
   },
-  writtenEdit: ({ edit }) => {
-    const written = mapDocumentsToWritten({ held: request.held, documents: edit.write });
+  mapEditToWritten: ({ edit }) => {
+    const written = mapDocumentsToWritten({
+      held: request.held,
+      documents: edit.write,
+      unreadable: "refused",
+    });
     return written.outcome === "failed"
       ? { outcome: "failed", error: { kind: "records-documents", refusals: written.error } }
       : { outcome: "ok", value: { write: written.value, remove: edit.remove } };

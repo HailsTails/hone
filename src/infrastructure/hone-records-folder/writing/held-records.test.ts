@@ -2,10 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
-import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createHeldRecords } from "./held-records.ts";
+import { mapDocumentToText } from "./records-text.ts";
 
 const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
@@ -63,10 +63,10 @@ describe("reading documents through the records a read holds", () => {
     const heldOther = { file: otherFile, document: { records: [THIRD] } };
     const recordsReader = { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() };
     const records = createHeldRecords({ held: [heldDebt, heldOther], recordsReader });
-    const base = { measured: "no", base: { state: "not-given" } } as const;
+    const base = { measured: "yes", documents: [heldOther], unmapped: [] } as const;
     const content = createRuleContent({ catalogues: [] });
 
-    records.recordsReadingOf({
+    records.mapDocumentsToReading({
       documents: [
         {
           file: debtFile,
@@ -109,7 +109,7 @@ describe("writing an edit of the records a read holds", () => {
     const heldDebt = { file: debtFile.value, document: { records: [FIRST], version: 2 } };
     const records = createHeldRecords({ held: [heldDebt], recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -124,7 +124,7 @@ describe("writing an edit of the records a read holds", () => {
     const [document] = written.value.write;
     assert(document !== undefined);
 
-    const text = recordsTextOf({ document: document.document });
+    const text = mapDocumentToText({ document: document.document });
 
     expect(text).toBe(
       '{\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ],\n  "version": 2\n}\n',
@@ -138,7 +138,7 @@ describe("writing an edit of the records a read holds", () => {
     const held = [{ file: debtFile, document: { version: 2, records: [FIRST, SECOND, THIRD] } }];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -174,7 +174,7 @@ describe("writing an edit of the records a read holds", () => {
       note: "held while the client is generated",
     } as const;
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [{ file: paths.debtFile, entries: [{ kind: "added", record: debt }] }],
         remove: [],
@@ -183,7 +183,7 @@ describe("writing an edit of the records a read holds", () => {
     assert(written.outcome === "ok");
     const [document] = written.value.write;
     assert(document !== undefined);
-    const text = recordsTextOf({ document: document.document });
+    const text = mapDocumentToText({ document: document.document });
 
     expect(text).toBe(
       `{
@@ -234,7 +234,7 @@ describe("writing an edit of the records a read holds", () => {
       },
     } as const;
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [{ file: locationFile, entries: [{ kind: "added", record: location }] }],
         remove: [],
@@ -243,7 +243,7 @@ describe("writing an edit of the records a read holds", () => {
     assert(written.outcome === "ok");
     const [document] = written.value.write;
     assert(document !== undefined);
-    const text = recordsTextOf({ document: document.document });
+    const text = mapDocumentToText({ document: document.document });
 
     expect(text).toBe(
       `{
@@ -306,7 +306,7 @@ describe("writing an edit of the records a read holds", () => {
     const held = [{ file: paths.debtFile, document: { records: [] } }];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -347,7 +347,7 @@ describe("writing an edit of the records a read holds", () => {
     const held = [{ file: paths.debtFile, document: { version: 2, records: [FIRST, SECOND] } }];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -378,7 +378,7 @@ describe("writing a repointed or recounted entry", () => {
     const held = [{ file: debtFile, document: { version: 2, records: [FIRST, noted] } }];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -427,7 +427,7 @@ describe("writing a repointed or recounted entry", () => {
       const held = [{ file: debtFile.value, document: { version: 2, records: [FIRST, recorded] } }];
       const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-      const edited = records.writtenEdit({
+      const edited = records.mapEditToWritten({
         edit: {
           write: [
             {
@@ -460,7 +460,7 @@ describe("writing a repointed or recounted entry", () => {
     const held = [{ file: debtFile, document: { version: 2, records: [counted] } }];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -495,7 +495,7 @@ describe("writing a repointed or recounted entry", () => {
     const held = [{ file: debtFile.value, document: { version: 2, records: [FIRST, "debt"] } }];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -559,7 +559,7 @@ describe("writing an entry with new evidence", () => {
       rootEvidence: "src/root.ts:99",
     };
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -578,7 +578,7 @@ describe("writing an entry with new evidence", () => {
     const [document] = written.value.write;
     assert(document !== undefined);
 
-    const text = recordsTextOf({ document: document.document });
+    const text = mapDocumentToText({ document: document.document });
 
     expect(text).toBe(
       `{
@@ -627,7 +627,7 @@ describe("writing an entry with new evidence", () => {
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
     const evidence = { whys: [], rootEvidence: "src/root.ts:99" };
 
-    const written = records.writtenEdit({
+    const written = records.mapEditToWritten({
       edit: {
         write: [
           {
@@ -659,6 +659,253 @@ describe("writing an entry with new evidence", () => {
             ],
           },
         ],
+      },
+    });
+  });
+});
+
+describe("writing an edit to a file that is not a records document", () => {
+  it("refuses a removal from it, naming the file, and writes nothing", () => {
+    const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(paths));
+    const held = [
+      { file: paths.debtFile, document: { records: [FIRST] } },
+      { file: paths.otherFile, document: { version: 2, records: [THIRD] } },
+    ];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [
+          { file: paths.otherFile, entries: [] },
+          { file: paths.debtFile, entries: [] },
+        ],
+        remove: [],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          {
+            kind: "document-refused",
+            file: paths.debtFile,
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses a repointing in it, naming the file, and writes nothing", () => {
+    const paths = { debtFile: DEBT_FILE, movedFile: "src/moved.ts" };
+    assert(areRepoPaths(paths));
+    const held = [{ file: paths.debtFile, document: { records: [FIRST] } }];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [
+          {
+            file: paths.debtFile,
+            entries: [
+              { kind: "read", place: { file: paths.debtFile, index: 0 }, file: paths.movedFile },
+            ],
+          },
+        ],
+        remove: [],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          {
+            kind: "document-refused",
+            file: paths.debtFile,
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses a reading that adds to it, naming the file, and asks the reader nothing", () => {
+    const paths = { debtFile: DEBT_FILE, cFile: "src/c.ts" };
+    assert(areRepoPaths(paths));
+    const held = [{ file: paths.debtFile, document: { records: [FIRST] } }];
+    const recordsReader = { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() };
+    const records = createHeldRecords({ held, recordsReader });
+
+    const read = records.mapDocumentsToReading({
+      documents: [
+        {
+          file: paths.debtFile,
+          entries: [
+            {
+              kind: "added",
+              record: { kind: "debt", answers: "claimed-type", file: paths.cFile, findings: 1 },
+            },
+          ],
+        },
+      ],
+      content: createRuleContent({ catalogues: [] }),
+      base: { measured: "yes", documents: [], unmapped: [] },
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "document-refused",
+          file: paths.debtFile,
+          fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+        },
+      ],
+    });
+    expect(recordsReader.recordsReadingOf).not.toHaveBeenCalled();
+  });
+});
+
+describe("writing a document whose entries differ from the file only in places", () => {
+  it("writes only the record kept when a file's later record is removed", () => {
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const held = [{ file: debtFile.value, document: { version: 2, records: [FIRST, SECOND] } }];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [
+          {
+            file: debtFile.value,
+            entries: [{ kind: "read", place: { file: debtFile.value, index: 0 } }],
+          },
+        ],
+        remove: [],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "ok",
+      value: {
+        write: [{ file: debtFile.value, document: { version: 2, records: [FIRST] } }],
+        remove: [],
+      },
+    });
+  });
+
+  it("writes a file's records in the entries' new order when as many entries swap places", () => {
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const held = [{ file: debtFile.value, document: { version: 2, records: [FIRST, SECOND] } }];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [
+          {
+            file: debtFile.value,
+            entries: [
+              { kind: "read", place: { file: debtFile.value, index: 1 } },
+              { kind: "read", place: { file: debtFile.value, index: 0 } },
+            ],
+          },
+        ],
+        remove: [],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "ok",
+      value: {
+        write: [{ file: debtFile.value, document: { version: 2, records: [SECOND, FIRST] } }],
+        remove: [],
+      },
+    });
+  });
+
+  it("refuses an entry read from another file at the same index, rather than write the file as it was", () => {
+    const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
+    assert(areRepoPaths(paths));
+    const held = [
+      { file: paths.debtFile, document: { version: 2, records: [FIRST] } },
+      { file: paths.otherFile, document: { version: 2, records: [THIRD] } },
+    ];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [
+          {
+            file: paths.debtFile,
+            entries: [{ kind: "read", place: { file: paths.otherFile, index: 0 } }],
+          },
+        ],
+        remove: [],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [{ kind: "place-unread", file: paths.otherFile, index: 0 }],
+      },
+    });
+  });
+
+  it("writes both a new file and a new count on one entry", () => {
+    const paths = { debtFile: DEBT_FILE, movedFile: "src/moved.ts" };
+    assert(areRepoPaths(paths));
+    const held = [
+      {
+        file: paths.debtFile,
+        document: { version: 2, records: [FIRST, { ...SECOND, findings: 1 }] },
+      },
+    ];
+    const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
+
+    const written = records.mapEditToWritten({
+      edit: {
+        write: [
+          {
+            file: paths.debtFile,
+            entries: [
+              { kind: "read", place: { file: paths.debtFile, index: 0 } },
+              {
+                kind: "read",
+                place: { file: paths.debtFile, index: 1 },
+                file: paths.movedFile,
+                findings: 3,
+              },
+            ],
+          },
+        ],
+        remove: [],
+      },
+    });
+
+    expect(written).toEqual({
+      outcome: "ok",
+      value: {
+        write: [
+          {
+            file: paths.debtFile,
+            document: {
+              version: 2,
+              records: [
+                FIRST,
+                { answers: "claimed-type#cast-expressions", file: "src/moved.ts", findings: 3 },
+              ],
+            },
+          },
+        ],
+        remove: [],
       },
     });
   });

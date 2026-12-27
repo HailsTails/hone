@@ -1,5 +1,4 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { Why, WhyChain } from "../why-chain.ts";
 import type {
   FlaggedNames,
@@ -7,7 +6,6 @@ import type {
   WrittenRecordsDocument,
   WrittenCount,
 } from "./hone-record.ts";
-import { RECORDS_VERSION } from "./records-layout.ts";
 
 export type NewDebt = {
   readonly kind: "debt";
@@ -74,19 +72,6 @@ export type WrittenRecordsEdit = {
   readonly remove: readonly RepoPath[];
 };
 
-const JSON_INDENT = 2;
-
-export const createRecordsDocument = (request: {
-  readonly file: RepoPath;
-  readonly records: readonly ReadonlyJsonValue[];
-}): WrittenRecordsDocument => ({
-  file: request.file,
-  document: { version: RECORDS_VERSION, records: request.records },
-});
-
-export const recordsTextOf = (request: { readonly document: unknown }): string =>
-  `${JSON.stringify(request.document, null, JSON_INDENT)}\n`;
-
 const mapFileToEntries = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly file: RepoPath;
@@ -96,12 +81,12 @@ const mapFileToEntries = (request: {
 const mapEntryToPlaced = <Placed>(request: {
   readonly entry: RecordsEntry;
   readonly placed: readonly Placed[];
-  readonly placeOf: (placed: Placed) => RecordPlace;
+  readonly mapPlacedToPlace: (placed: Placed) => RecordPlace;
 }): Placed | undefined => {
   const { entry } = request;
   return entry.kind === "read"
     ? request.placed.find((placed) => {
-        const place = request.placeOf(placed);
+        const place = request.mapPlacedToPlace(placed);
         return place.file === entry.place.file && place.index === entry.place.index;
       })
     : undefined;
@@ -144,7 +129,7 @@ const mapChangesToDocuments = (request: {
       const found = mapEntryToPlaced({
         entry,
         placed: request.changes,
-        placeOf: ({ place }) => place,
+        mapPlacedToPlace: ({ place }) => place,
       });
       return found === undefined ? entry : { ...entry, ...found.change };
     }),
@@ -186,7 +171,7 @@ export const mapRemovalsToEdit = (request: {
   const edited = request.documents.flatMap((document) => {
     const kept = document.entries.filter(
       (entry) =>
-        mapEntryToPlaced({ entry, placed: request.places, placeOf: (place) => place }) ===
+        mapEntryToPlaced({ entry, placed: request.places, mapPlacedToPlace: (place) => place }) ===
         undefined,
     );
     return kept.length === document.entries.length ? [] : [{ file: document.file, entries: kept }];

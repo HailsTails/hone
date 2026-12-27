@@ -94,7 +94,7 @@ describe("createRecountedDebt", () => {
     const debt: Debt = {
       ...UNCOUNTED_DEBT,
       file: order,
-      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+      holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
     };
     const debtCounts: readonly DebtCount[] = [
       {

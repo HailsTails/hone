@@ -22,12 +22,12 @@ export type RecordsEditFailure = {
 
 export type HeldRecords = {
   readonly documents: readonly RecordsDocument[];
-  readonly recordsReadingOf: (request: {
+  readonly mapDocumentsToReading: (request: {
     readonly documents: readonly RecordsDocument[];
     readonly content: RecordsContent;
     readonly base: RecordsAtBase;
   }) => Result<RecordsReading, readonly RecordsDocumentRefusal[]>;
-  readonly writtenEdit: (request: {
+  readonly mapEditToWritten: (request: {
     readonly edit: RecordsEdit;
   }) => Result<WrittenRecordsEdit, RecordsEditFailure>;
 };

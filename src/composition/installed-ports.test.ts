@@ -215,7 +215,7 @@ describe("createToolPorts", () => {
     const read = source.read();
     assert(read.outcome === "ok");
 
-    const reading = read.value.recordsReadingOf({
+    const reading = read.value.mapDocumentsToReading({
       documents: read.value.documents,
       content,
       base: { measured: "no", base: { state: "not-given" } },
@@ -634,7 +634,7 @@ describe("createToolPorts", () => {
       recordsSourceOf: () => ({
         read: () => ({
           outcome: "ok",
-          value: { documents: [], recordsReadingOf: vi.fn(), writtenEdit: vi.fn() },
+          value: { documents: [], mapDocumentsToReading: vi.fn(), mapEditToWritten: vi.fn() },
         }),
         readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
       }),

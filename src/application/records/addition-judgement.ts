@@ -21,7 +21,7 @@ import { createAuthorisedAddition } from "./authorised-addition.ts";
 export type AdditionJudgingPorts = { readonly recordsFolder: RepoPath };
 
 export type ReadRecords = {
-  readonly records: Pick<HeldRecords, "recordsReadingOf">;
+  readonly records: Pick<HeldRecords, "mapDocumentsToReading">;
   readonly documents: readonly RecordsDocument[];
   readonly content: RecordsContent;
 };
@@ -47,7 +47,7 @@ export const readEditedRecords = (
   request: ReadRecords & { readonly edited: readonly RecordsDocument[] },
 ): Result<RecordsReading, RecordsEditFailure> => {
   const editedFiles = new Set(request.edited.map((document) => document.file));
-  const reading = request.records.recordsReadingOf({
+  const reading = request.records.mapDocumentsToReading({
     documents: [
       ...request.documents.filter((document) => !editedFiles.has(document.file)),
       ...request.edited,

@@ -242,7 +242,6 @@ describe("runVerdictOf", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: {},
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "established" },
         },

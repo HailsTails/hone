@@ -241,7 +241,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
                 file: srcB.value,
                 holding: {
                   held: "carried",
-                  entry: {},
                   lacks: ["case"],
                   standing: { judgement: "unjudged", cause: "base-not-measured" },
                   binding: {},
@@ -451,7 +450,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
                   file: srcGone.value,
                   holding: {
                     held: "carried",
-                    entry: {},
                     lacks: [],
                     standing: { judgement: "established" },
                     binding: {},

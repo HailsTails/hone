@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../../application/ports/engine/engine-run.ts";
+import type { RecordsFormat } from "../../application/ports/records/records-format.ts";
 import type { HeldRecords, RecordsSource } from "../../application/ports/records/records-source.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -113,7 +114,6 @@ const createCarriedLoopLocation = (request: {
     file: request.file,
     holding: {
       held: "carried",
-      entry: {},
       lacks: ["case"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
       binding: {},
@@ -128,9 +128,15 @@ const UNEDITED_SETTINGS = {
 
 const NOTHING_HELD: HeldRecords = {
   documents: [],
-  recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
-  writtenEdit: vi.fn<HeldRecords["writtenEdit"]>(),
+  mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
+  mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
 };
+
+const RECORDS_TEXT = "the records format's text";
+
+const createRecordsFormat = (): RecordsFormat => ({
+  mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue(RECORDS_TEXT),
+});
 
 const PROJECT_COMMAND = "hone project --repo /repo";
 
@@ -265,7 +271,7 @@ const createCarriedRemoval = (request: {
 }) => {
   const { recordsFolder, settingsFile, recordsFile, source } = request.paths;
   const carried = createCarriedLoopLocation({ recordsFile, file: source });
-  const writtenEdit = vi.fn<HeldRecords["writtenEdit"]>().mockReturnValue({
+  const mapEditToWritten = vi.fn<HeldRecords["mapEditToWritten"]>().mockReturnValue({
     outcome: "ok",
     value: { write: [{ file: recordsFile, document: { version: 2, records: [] } }], remove: [] },
   });
@@ -280,8 +286,9 @@ const createCarriedRemoval = (request: {
         ],
       },
     ],
-    writtenEdit,
+    mapEditToWritten,
   };
+  const recordsFormat = createRecordsFormat();
   const commands = createRecordCommands({
     reach: () => ({
       stages: createHoldingStages({ records: [carried], run: CURRENT_ESLINT_RUN }),
@@ -291,9 +298,10 @@ const createCarriedRemoval = (request: {
     recordsFolder,
     ...UNEDITED_SETTINGS,
     settingsFile,
+    recordsFormat,
     projectCommand: PROJECT_COMMAND,
   });
-  return { commands, writtenEdit, carried };
+  return { commands, mapEditToWritten, carried, recordsFormat };
 };
 
 describe("createRecordCommands", () => {
@@ -326,6 +334,7 @@ describe("createRecordCommands", () => {
       recordsFolder: recordsFolder.value,
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -351,10 +360,13 @@ describe("createRecordCommands", () => {
     const paths = { ...RECORD_PATHS, recordsFile: "hone-records/held.json" };
     assert(areRepoPaths(paths));
     const { recordsFile } = paths;
-    const { commands, writtenEdit } = createCarriedRemoval({ repoRoot: repoRoot.value, paths });
+    const { commands, mapEditToWritten } = createCarriedRemoval({
+      repoRoot: repoRoot.value,
+      paths,
+    });
 
     await commands.removeCarried({ written: [recordsFile] });
-    const edited = writtenEdit.mock.calls;
+    const edited = mapEditToWritten.mock.calls;
 
     expect(edited).toEqual([
       [
@@ -379,19 +391,23 @@ describe("createRecordCommands", () => {
     const paths = { ...RECORD_PATHS, recordsFile: "hone-records/held.json" };
     assert(areRepoPaths(paths));
     const { recordsFile } = paths;
-    const { commands, carried } = createCarriedRemoval({ repoRoot: repoRoot.value, paths });
+    const { commands, carried, recordsFormat } = createCarriedRemoval({
+      repoRoot: repoRoot.value,
+      paths,
+    });
 
     const removed = await commands.removeCarried({ written: [recordsFile] });
+    const formatted = vi.mocked(recordsFormat.mapDocumentToText).mock.calls;
 
-    expect(removed).toEqual({
-      outcome: "ok",
-      value: {
-        changes: {
-          write: [{ file: recordsFile, text: '{\n  "version": 2,\n  "records": []\n}\n' }],
-          remove: [],
+    expect({ removed, formatted }).toEqual({
+      removed: {
+        outcome: "ok",
+        value: {
+          changes: { write: [{ file: recordsFile, text: RECORDS_TEXT }], remove: [] },
+          done: [carried],
         },
-        done: [carried],
       },
+      formatted: [[{ document: { version: 2, records: [] } }]],
     });
   });
 
@@ -429,6 +445,7 @@ describe("createRecordCommands", () => {
       recordsFolder,
       ...UNEDITED_SETTINGS,
       settingsFile,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -462,6 +479,7 @@ describe("createRecordCommands", () => {
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
       settingsFile: settingsFile.value,
       settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -502,6 +520,7 @@ describe("createRecordCommands", () => {
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
       settingsFile: settingsFile.value,
       settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -548,6 +567,7 @@ describe("createRecordCommands", () => {
       recordsFolder: recordsFolder.value,
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -598,6 +618,7 @@ describe("createRecordCommands", () => {
       recordsFolder: recordsFolder.value,
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -643,6 +664,7 @@ describe("createRecordCommands", () => {
       recordsFolder: recordsFolder.value,
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -685,15 +707,15 @@ describe("createRecordCommands", () => {
         holding: { held: "stated" },
       },
     };
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } });
     const held: HeldRecords = {
       ...NOTHING_HELD,
       documents: [
         { file: recordsFile, entries: [{ kind: "read", place: { file: recordsFile, index: 0 } }] },
       ],
-      writtenEdit,
+      mapEditToWritten,
     };
     const commands = createRecordCommands({
       reach: () => ({
@@ -704,12 +726,13 @@ describe("createRecordCommands", () => {
       recordsFolder,
       ...UNEDITED_SETTINGS,
       settingsFile,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
     const pruned = await commands.pruneDebt({ written: [recordsFile] });
 
-    expect(writtenEdit).toHaveBeenCalledExactlyOnceWith({
+    expect(mapEditToWritten).toHaveBeenCalledExactlyOnceWith({
       edit: { write: [], remove: [recordsFile] },
     });
     expect(pruned).toEqual({
@@ -770,6 +793,7 @@ describe("createRecordCommands", () => {
       settingsListEditor: {
         remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
       },
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -818,6 +842,7 @@ describe("createRecordCommands", () => {
       recordsFolder: recordsFolder.value,
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -872,10 +897,10 @@ describe("createRecordCommands", () => {
         value: createLoopSettings({ edition: edition.value }),
       }),
     };
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } });
-    const held: HeldRecords = { ...NOTHING_HELD, writtenEdit };
+    const held: HeldRecords = { ...NOTHING_HELD, mapEditToWritten };
     const commands = createRecordCommands({
       reach: () => ({
         stages,
@@ -885,12 +910,13 @@ describe("createRecordCommands", () => {
       recordsFolder: recordsFolder.value,
       ...UNEDITED_SETTINGS,
       settingsFile: settingsFile.value,
+      recordsFormat: createRecordsFormat(),
       projectCommand: PROJECT_COMMAND,
     });
 
     await commands.recordDebt({ written: [] });
 
-    expect(writtenEdit).toHaveBeenCalledExactlyOnceWith({
+    expect(mapEditToWritten).toHaveBeenCalledExactlyOnceWith({
       edit: {
         write: [
           {

@@ -7,11 +7,11 @@ import type {
   RecordsUnwritable,
 } from "../../../application/ports/records/records-store.ts";
 import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
-import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
+import { mapDocumentToText } from "./records-text.ts";
 
 export type RecordsStorePorts = {
   readonly fileText: Pick<FileTextPort, "write">;
@@ -55,7 +55,7 @@ const writtenDocument = (request: {
   }
   const written = request.ports.fileText.write({
     path: absoluteOf({ ports: request.ports, file: request.document.file }),
-    text: recordsTextOf({ document: request.document.document }),
+    text: mapDocumentToText({ document: request.document.document }),
   });
   return written.outcome === "failed" ? unwritable(written.error) : DONE;
 };

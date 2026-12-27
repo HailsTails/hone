@@ -187,7 +187,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: { ...UNMEASURED, records: [], refused: [] },
         }),
@@ -220,7 +220,7 @@ describe("the authorised location a person's arguments write", () => {
     });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
@@ -234,7 +234,7 @@ describe("the authorised location a person's arguments write", () => {
       records,
     });
 
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [
         {
           file: recordsFile,
@@ -255,7 +255,7 @@ describe("the authorised location a person's arguments write", () => {
     });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
@@ -273,7 +273,7 @@ describe("the authorised location a person's arguments write", () => {
       records,
     });
 
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [
         {
           file: recordsFile,
@@ -312,7 +312,7 @@ describe("the authorised location a person's arguments write", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
@@ -334,7 +334,7 @@ describe("the authorised location a person's arguments write", () => {
       records,
     });
 
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [
         {
           file: outsideFile,
@@ -375,7 +375,7 @@ describe("the authorised location a person's arguments write", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
@@ -389,7 +389,7 @@ describe("the authorised location a person's arguments write", () => {
       records,
     });
 
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [
         {
           file: recordsFile,
@@ -421,7 +421,7 @@ describe("the authorised location a person's arguments write", () => {
     });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused },
       }),
@@ -444,7 +444,7 @@ describe("the authorised location a person's arguments write", () => {
       outcome: "ok",
       value: { judged: "refused", refusals: [refusal] },
     });
-    expect(records.recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledExactlyOnceWith({
       documents: [
         {
           file: recordsFile,
@@ -486,7 +486,7 @@ describe("the authorised location a person's arguments write", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused },
       }),
@@ -508,7 +508,7 @@ describe("the authorised location a person's arguments write", () => {
       outcome: "ok",
       value: { judged: "refused", refusals: [refusal] },
     });
-    expect(records.recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledExactlyOnceWith({
       documents: [
         {
           file: loopFile,
@@ -542,7 +542,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             ...UNMEASURED,
@@ -570,7 +570,7 @@ describe("the authorised location a person's arguments write", () => {
     });
 
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
@@ -588,7 +588,7 @@ describe("the authorised location a person's arguments write", () => {
       records,
     });
 
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [
         {
           file: "hone-records/acme/authorised-locations/claimed-type.json",
@@ -624,7 +624,7 @@ describe("the authorised location a person's arguments write", () => {
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
     });
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
@@ -642,7 +642,7 @@ describe("the authorised location a person's arguments write", () => {
       outcome: "ok",
       value: { judged: "accepted", edit: { write: [bothDocument], remove: [] } },
     });
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [unrelatedDocument, bothDocument],
       content,
       base: { measured: "no", base: { state: "not-given" } },
@@ -667,7 +667,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -700,7 +700,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -746,7 +746,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -785,7 +785,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -837,7 +837,7 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -866,7 +866,7 @@ describe("the authorised location a person's arguments write", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook } = WEBHOOK_PATHS;
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
     };
 
     const authorising = createAuthorising({
@@ -896,7 +896,7 @@ describe("the authorised location a person's arguments write", () => {
         ],
       },
     });
-    expect(records.recordsReadingOf).not.toHaveBeenCalled();
+    expect(records.mapDocumentsToReading).not.toHaveBeenCalled();
   });
 
   it("fails with the reading's refusals when the documents it would write cannot be read as records", () => {
@@ -914,8 +914,8 @@ describe("the authorised location a person's arguments write", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
       records: {
-        recordsReadingOf: vi
-          .fn<HeldRecords["recordsReadingOf"]>()
+        mapDocumentsToReading: vi
+          .fn<HeldRecords["mapDocumentsToReading"]>()
           .mockReturnValue({ outcome: "failed", error: notARecordsDocument }),
       },
     });

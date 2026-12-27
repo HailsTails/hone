@@ -103,8 +103,8 @@ describe("judging a stated location against the records held", () => {
       base: { measured: "no", base: { state: "not-given" } },
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValue({ outcome: "ok", value: reading }),
     };
     const recordsFolder = createRepoPath("hone-records");
@@ -127,7 +127,7 @@ describe("judging a stated location against the records held", () => {
         addition: { file, record: { ...ADDED_LOCATION, file: webhook } },
       },
     });
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [otherDocument, addedDocument],
       content: CONTENT,
       base: { measured: "no", base: { state: "not-given" } },
@@ -151,8 +151,8 @@ describe("judging a stated location against the records held", () => {
       base: { measured: "no", base: { state: "not-given" } },
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValue({ outcome: "ok", value: reading }),
     };
     const recordsFolder = createRepoPath("hone-records");
@@ -183,7 +183,7 @@ describe("judging a stated location against the records held", () => {
     const { file, webhook } = paths;
     const heldDocument = createHeldDocument(file);
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: {
           records: [],
@@ -234,7 +234,7 @@ describe("judging a stated location against the records held", () => {
     const { file, configFile, webhook } = paths;
     const heldDocument = createHeldDocument(file);
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: {
           records: [],
@@ -256,7 +256,7 @@ describe("judging a stated location against the records held", () => {
     });
 
     expect(judgement.outcome).toBe("ok");
-    expect(records.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [
         heldDocument,
         {
@@ -277,7 +277,7 @@ describe("judging a stated location against the records held", () => {
       answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
     };
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
@@ -303,7 +303,7 @@ describe("judging a stated location against the records held", () => {
         ],
       },
     });
-    expect(records.recordsReadingOf).not.toHaveBeenCalled();
+    expect(records.mapDocumentsToReading).not.toHaveBeenCalled();
   });
 });
 
@@ -320,7 +320,7 @@ describe("reading the records with edited documents in place of the files they r
       ],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "failed",
         error: [{ kind: "not-a-records-file", file: file.value }],
       }),

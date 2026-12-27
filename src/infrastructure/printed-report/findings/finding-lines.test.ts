@@ -360,7 +360,6 @@ const NOTED_TEST_BODY_LOCATION_RECORD = {
   holding: {
     binding: {},
     held: "carried",
-    entry: {},
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
@@ -884,7 +883,6 @@ describe("mapAnsweredToLine", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: {},
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -989,7 +987,6 @@ describe("mapHeldExceptionToLine", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: {},
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1042,7 +1039,6 @@ describe("mapHeldExceptionToLine", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: {},
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },

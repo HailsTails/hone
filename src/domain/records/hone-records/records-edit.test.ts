@@ -1,40 +1,14 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../repository/repo-path.ts";
 import { areRepoPaths } from "../../repository/repo-paths.ts";
 import {
-  createRecordsDocument,
   mapAdditionsToDocuments,
   mapAdditionToPlace,
   mapEvidenceToDocuments,
   mapRecountsToDocuments,
   mapRemovalsToEdit,
   mapRepointingsToDocuments,
-  recordsTextOf,
 } from "./records-edit.ts";
-
-const FIRST = { answers: "claimed-type", file: "src/a.ts" };
-
-describe("the text a records document is written as", () => {
-  it("is the document's object at two spaces of indent, then a newline", () => {
-    const recordsText = recordsTextOf({ document: { version: 2, records: [FIRST] } });
-
-    expect(recordsText).toBe(
-      '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
-    );
-  });
-});
-
-describe("createRecordsDocument", () => {
-  it("holds the records under the records version, at their file", () => {
-    const file = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(file.outcome === "ok");
-
-    const document = createRecordsDocument({ file: file.value, records: [FIRST] });
-
-    expect(document).toEqual({ file: file.value, document: { version: 2, records: [FIRST] } });
-  });
-});
 
 const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
@@ -344,5 +318,127 @@ describe("mapRemovalsToEdit", () => {
     });
 
     expect(edit).toEqual({ write: [], remove: [debtFile] });
+  });
+});
+
+describe("one edit after another", () => {
+  it("keeps an earlier repointing when the same entry is recounted", () => {
+    const paths = { debtFile: DEBT_FILE, movedFile: "src/moved.ts" };
+    assert(areRepoPaths(paths));
+    const { debtFile, movedFile } = paths;
+    const documents = [
+      {
+        file: debtFile,
+        entries: [
+          { kind: "read", place: { file: debtFile, index: 0 } },
+          { kind: "read", place: { file: debtFile, index: 1 }, file: movedFile },
+        ],
+      },
+    ] as const;
+
+    const recounted = mapRecountsToDocuments({
+      documents,
+      recounts: [{ place: { file: debtFile, index: 1 }, findings: 3 }],
+    });
+
+    expect(recounted).toEqual([
+      {
+        file: debtFile,
+        entries: [
+          { kind: "read", place: { file: debtFile, index: 0 } },
+          { kind: "read", place: { file: debtFile, index: 1 }, file: movedFile, findings: 3 },
+        ],
+      },
+    ]);
+  });
+
+  it("repoints every entry it is handed, in each file", () => {
+    const paths = {
+      debtFile: DEBT_FILE,
+      otherFile: OTHER_FILE,
+      aFile: "src/a-moved.ts",
+      bFile: "src/b-moved.ts",
+    };
+    assert(areRepoPaths(paths));
+    const { debtFile, otherFile, aFile, bFile } = paths;
+    const documents = [
+      {
+        file: debtFile,
+        entries: [
+          { kind: "read", place: { file: debtFile, index: 0 } },
+          { kind: "read", place: { file: debtFile, index: 1 } },
+        ],
+      },
+      { file: otherFile, entries: [{ kind: "read", place: { file: otherFile, index: 0 } }] },
+    ] as const;
+
+    const repointed = mapRepointingsToDocuments({
+      documents,
+      repointings: [
+        { place: { file: debtFile, index: 1 }, file: aFile },
+        { place: { file: otherFile, index: 0 }, file: bFile },
+      ],
+    });
+
+    expect(repointed).toEqual([
+      {
+        file: debtFile,
+        entries: [
+          { kind: "read", place: { file: debtFile, index: 0 } },
+          { kind: "read", place: { file: debtFile, index: 1 }, file: aFile },
+        ],
+      },
+      {
+        file: otherFile,
+        entries: [{ kind: "read", place: { file: otherFile, index: 0 }, file: bFile }],
+      },
+    ]);
+  });
+
+  it("writes each document it removes from and removes each file it empties", () => {
+    const paths = {
+      first: "hone-records/debt/a.json",
+      second: "hone-records/debt/b.json",
+      third: "hone-records/debt/c.json",
+      fourth: "hone-records/debt/d.json",
+    };
+    assert(areRepoPaths(paths));
+    const { first, second, third, fourth } = paths;
+    const documents = [
+      {
+        file: first,
+        entries: [
+          { kind: "read", place: { file: first, index: 0 } },
+          { kind: "read", place: { file: first, index: 1 } },
+        ],
+      },
+      {
+        file: second,
+        entries: [
+          { kind: "read", place: { file: second, index: 0 } },
+          { kind: "read", place: { file: second, index: 1 } },
+        ],
+      },
+      { file: third, entries: [{ kind: "read", place: { file: third, index: 0 } }] },
+      { file: fourth, entries: [{ kind: "read", place: { file: fourth, index: 0 } }] },
+    ] as const;
+
+    const edit = mapRemovalsToEdit({
+      documents,
+      places: [
+        { file: first, index: 0 },
+        { file: second, index: 1 },
+        { file: third, index: 0 },
+        { file: fourth, index: 0 },
+      ],
+    });
+
+    expect(edit).toEqual({
+      write: [
+        { file: first, entries: [{ kind: "read", place: { file: first, index: 1 } }] },
+        { file: second, entries: [{ kind: "read", place: { file: second, index: 0 } }] },
+      ],
+      remove: [third, fourth],
+    });
   });
 });

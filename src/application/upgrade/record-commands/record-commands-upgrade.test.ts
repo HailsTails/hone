@@ -343,7 +343,6 @@ describe("runRecordCommands", () => {
           ...LOOP_KEYWORD_REACH,
           holding: {
             held: "carried",
-            entry: {},
             lacks: [],
             standing: { judgement: "established" },
             binding: {},

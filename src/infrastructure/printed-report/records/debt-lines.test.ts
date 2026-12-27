@@ -171,7 +171,7 @@ const CARRIED_DEBT_RECORD = {
   kind: "debt",
   symptom: CLAIMED_TYPE,
   reach: WHOLE_SYMPTOM,
-  holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+  holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
 } satisfies Omit<Debt, "file">;
 
 const LOCATION_RECORD = {

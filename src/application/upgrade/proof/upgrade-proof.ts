@@ -5,6 +5,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { ProofEffects, RemovalEffects } from "../../ports/upgrade/proof-effect.ts";
 import type {
@@ -68,6 +69,7 @@ export type UpgradeProofRequest = {
   readonly trackedPaths: readonly RepoPath[];
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDocumentToText">;
+  readonly recordsFormat: RecordsFormat;
   readonly settingsFile: RepoPath;
   readonly recordsFolder: RepoPath;
   readonly versionOneProjectionsOf: VersionOneProjectionsOf;
@@ -511,6 +513,7 @@ const runProof = async (
     versionOne: request.versionOne,
     projectionFilesOf: request.projectionFilesOf,
     settingsFormat: request.settingsFormat,
+    recordsFormat: request.recordsFormat,
     settingsFile: request.settingsFile,
     recordsFolder: request.recordsFolder,
   });

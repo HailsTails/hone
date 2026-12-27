@@ -1,3 +1,4 @@
+import type { RecordsFormat } from "../../application/ports/records/records-format.ts";
 import type { RecordsStore } from "../../application/ports/records/records-store.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -18,7 +19,6 @@ import {
 } from "../../application/run/version-two-run.ts";
 import {
   mapRemovalsToEdit,
-  recordsTextOf,
   type WrittenRecordsEdit,
 } from "../../domain/records/hone-records/records-edit.ts";
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
@@ -48,6 +48,7 @@ export type RecordCommandsRequest = {
   readonly settingsFile: RepoPath;
   readonly settingsListEditor: SettingsListEditor;
   readonly projectCommand: string;
+  readonly recordsFormat: RecordsFormat;
 };
 
 type CapturingSettingsText = {
@@ -91,9 +92,13 @@ const createCapturingStore = (): CapturingStore => {
 
 const mapEditsToChanges = (request: {
   readonly edits: readonly WrittenRecordsEdit[];
+  readonly recordsFormat: RecordsFormat;
 }): RecordCommandChanges => ({
   write: request.edits.flatMap(({ write }) =>
-    write.map(({ file, document }) => ({ file, text: recordsTextOf({ document }) })),
+    write.map(({ file, document }) => ({
+      file,
+      text: request.recordsFormat.mapDocumentToText({ document }),
+    })),
   ),
   remove: request.edits.flatMap(({ remove }) => remove),
 });
@@ -191,7 +196,7 @@ const runRemoveCarried = async (
       }),
     });
   }
-  const edit = held.value.writtenEdit({
+  const edit = held.value.mapEditToWritten({
     edit: mapRemovalsToEdit({
       documents: held.value.documents,
       places: carried.map(({ place }) => place),
@@ -201,7 +206,10 @@ const runRemoveCarried = async (
     ? runFailed({ failure: createRunLoadFailure({ source: edit.error }) })
     : {
         outcome: "ok",
-        value: { changes: mapEditsToChanges({ edits: [edit.value] }), done: carried },
+        value: {
+          changes: mapEditsToChanges({ edits: [edit.value], recordsFormat: request.recordsFormat }),
+          done: carried,
+        },
       };
 };
 
@@ -219,7 +227,10 @@ const runRecordDebt = async (
     : {
         outcome: "ok",
         value: {
-          changes: mapEditsToChanges({ edits: capturing.edits() }),
+          changes: mapEditsToChanges({
+            edits: capturing.edits(),
+            recordsFormat: request.recordsFormat,
+          }),
           done: {
             outcomes: recorded.value.outcomes,
             recounted: recorded.value.recounted,
@@ -244,7 +255,10 @@ const runPruneDebt = async (
   if (pruned.outcome === "failed") {
     return runFailed({ failure: pruned.error });
   }
-  const changes = mapEditsToChanges({ edits: capturing.edits() });
+  const changes = mapEditsToChanges({
+    edits: capturing.edits(),
+    recordsFormat: request.recordsFormat,
+  });
   return {
     outcome: "ok",
     value: {

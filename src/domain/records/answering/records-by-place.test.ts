@@ -123,7 +123,6 @@ const UUID_LOCATION = {
   holding: {
     binding: { "outside-party": { kind: "package", dependency: "uuid" } },
     held: "carried",
-    entry: { reason: "uuid stays here." },
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
@@ -346,7 +345,6 @@ describe("recordsReachingSites", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: { reason: "The cast stays here." },
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },

@@ -84,7 +84,7 @@ describe("the store that writes and removes the files of hone-records", () => {
       ],
       recordsReader: { recordsReadingOf: vi.fn() },
     });
-    const repointed = held.writtenEdit({
+    const repointed = held.mapEditToWritten({
       edit: {
         write: [
           {

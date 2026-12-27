@@ -110,7 +110,7 @@ const CARRIED_DEBT = {
   kind: "debt",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: WHOLE_SYMPTOM,
-  holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+  holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
 } satisfies Omit<Debt, "file">;
 
 const MATCHED_LOCATION = {
@@ -166,7 +166,6 @@ const CARRIED_LOCATION = {
   holding: {
     binding: {},
     held: "carried",
-    entry: {},
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
@@ -220,7 +219,6 @@ const CARRIED_UNKNOWN_CHECK_LOCATION = {
   holding: {
     binding: {},
     held: "carried",
-    entry: {},
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
@@ -527,7 +525,6 @@ describe("recordSubjectText", () => {
       holding: {
         binding: {},
         held: "carried",
-        entry: {},
         lacks: ["case", "owes", "whyChain"],
         standing: { judgement: "unjudged", cause: "base-not-measured" },
       },
