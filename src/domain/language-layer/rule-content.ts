@@ -16,9 +16,14 @@ import {
   type CheckContent,
   type Engine,
   type NamedBan,
+  mapPointToAddress,
+  mapSymptomToAddress,
+  type PointAddress,
   type Pointed,
+  type Principle,
   type Recipe,
   type RecipeExample,
+  type Rule,
   type Symptom,
   type SymptomAddress,
 } from "./symptom-catalogue.ts";
@@ -48,6 +53,35 @@ export type NamedBanUnheld = {
   readonly namedBan: NamedBanAddress;
 };
 
+export type RuleUnheld = { readonly kind: "rule-unheld"; readonly rule: OwnedName };
+
+export type PrincipleUnheld = { readonly kind: "principle-unheld"; readonly principle: OwnedName };
+
+export type IndicatedCase = { readonly case: OwnedName; readonly points: readonly PointAddress[] };
+
+export type SymptomLinks = {
+  readonly symptom: SymptomAddress;
+  readonly indications: readonly IndicatedCase[];
+  readonly recipes: readonly OwnedName[];
+};
+
+export type IndicatedAddress = OwnedName & { readonly kind: "case" | PointAddress["kind"] };
+
+export type ItemAddress =
+  | { readonly kind: "check"; readonly check: CheckAddress }
+  | (OwnedName & { readonly kind: "symptom" | "rule" | "case" | "principle" });
+
+export type ChainLookups = {
+  readonly rule: (address: OwnedName) => Result<Rule, RuleUnheld>;
+  readonly principle: (address: OwnedName) => Result<Principle, PrincipleUnheld>;
+  readonly symptomLinks: (symptom: SymptomAddress) => Result<SymptomLinks, SymptomUnheld>;
+  readonly caseOwes: (address: OwnedName) => Result<readonly PointAddress[], CaseUnheld>;
+  readonly indicatingSymptoms: (indicated: IndicatedAddress) => readonly SymptomAddress[];
+  readonly owingCases: (point: PointAddress) => readonly OwnedName[];
+  readonly principleRules: (principle: OwnedName) => readonly OwnedName[];
+  readonly itemAddresses: readonly ItemAddress[];
+};
+
 export type RuleContent<
   Field extends keyof Symptom = keyof Symptom,
   Each extends CheckContent = CheckContent,
@@ -59,11 +93,11 @@ export type RuleContent<
   readonly caseNamed: (name: string) => Result<Case, CaseNameUnheld>;
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
-  readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
+  readonly checksOfSymptom: (symptom: SymptomAddress) => readonly Each[];
   readonly examplesOfForm: (answered: AnsweredForm) => readonly RecipeExample[];
   readonly formHome: (answered: AnsweredForm) => CheckContent | undefined;
   readonly catalogue: RuleSetContent<Each>["catalogue"];
-};
+} & ChainLookups;
 
 export type RuleSetContent<Each extends CheckContent = CheckContent> = {
   readonly ruleSet: RuleSetIdentity;
@@ -164,9 +198,9 @@ const createPointsIndex = (request: {
       ]),
   );
 
-const createChecksIndex = (request: {
-  readonly catalogues: readonly RuleSetContent[];
-}): ReadonlyMap<string, readonly CheckContent[]> =>
+const createChecksIndex = <Each extends CheckContent>(request: {
+  readonly catalogues: readonly RuleSetContent<Each>[];
+}): ReadonlyMap<string, readonly Each[]> =>
   Map.groupBy(
     request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
     (check) => ownedNameText(check.symptom),
@@ -286,6 +320,172 @@ const createCheckLookups = <Each extends CheckContent>(request: {
   };
 };
 
+const createCaseUnheld = (owning: OwnedName): CaseUnheld => ({ kind: "case-unheld", case: owning });
+
+const createCasesIndex = (request: {
+  readonly catalogues: readonly RuleSetContent[];
+}): ReadonlyMap<string, Case> =>
+  new Map(
+    mapCataloguesToOwnedContents({
+      catalogues: request.catalogues,
+      contents: ({ cases }) => cases,
+    }).map(({ ruleSet, content }): readonly [string, Case] => [
+      ownedNameText({ ruleSet, name: content.name }),
+      content,
+    ]),
+  );
+
+const mapIndicatedToKey = (indicated: IndicatedAddress): string =>
+  `${indicated.kind}/${ownedNameText(indicated)}`;
+
+const mapPointsToAddresses = (request: {
+  readonly points: readonly Pointed[];
+}): readonly PointAddress[] => request.points.map((point) => mapPointToAddress({ point }));
+
+const mapSymptomToLinks = (symptom: Symptom): SymptomLinks => ({
+  symptom: mapSymptomToAddress({ symptom }),
+  indications: symptom.mayIndicate.map((indication) => ({
+    case: { ruleSet: indication.case.ruleSet, name: indication.case.name },
+    points: mapPointsToAddresses(indication),
+  })),
+  recipes: symptom.recipes.map(({ ruleSet, name }) => ({ ruleSet, name })),
+});
+
+const mapLinksToIndicated = (links: SymptomLinks): readonly IndicatedAddress[] =>
+  links.indications.flatMap((indication) => [
+    { kind: "case", ...indication.case },
+    ...indication.points,
+  ]);
+
+const createPointedIndex = <Holder>(request: {
+  readonly holders: readonly Holder[];
+  readonly pointed: (holder: Holder) => readonly IndicatedAddress[];
+  readonly address: (holder: Holder) => OwnedName;
+}): ReadonlyMap<string, readonly OwnedName[]> => {
+  const grouped = Map.groupBy(
+    request.holders.flatMap((holder) =>
+      [...new Set(request.pointed(holder).map(mapIndicatedToKey))].map((key) => ({
+        key,
+        address: request.address(holder),
+      })),
+    ),
+    ({ key }) => key,
+  );
+  return new Map(
+    [...grouped].map(([key, entries]): readonly [string, readonly OwnedName[]] => [
+      key,
+      entries.map(({ address }) => address),
+    ]),
+  );
+};
+
+type ChainItems = {
+  readonly checks: readonly CheckContent[];
+  readonly symptoms: readonly Symptom[];
+  readonly rules: readonly Rule[];
+  readonly cases: readonly Case[];
+  readonly principles: readonly Principle[];
+};
+
+const mapCataloguesToChainItems = (request: {
+  readonly catalogues: readonly RuleSetContent[];
+}): ChainItems => {
+  const all = request.catalogues.map(({ catalogue }) => catalogue);
+  return {
+    checks: all.flatMap((catalogue) => catalogue.checks),
+    symptoms: all.flatMap((catalogue) => catalogue.symptoms),
+    rules: all.flatMap((catalogue) => catalogue.rules),
+    cases: mapCataloguesToOwnedContents({
+      catalogues: request.catalogues,
+      contents: (catalogue) => catalogue.cases,
+    }).map(({ ruleSet, content }) => ({ ...content, ruleSet })),
+    principles: all.flatMap((catalogue) => catalogue.principles),
+  };
+};
+
+const mapItemsToAddresses = (request: {
+  readonly kind: "symptom" | "rule" | "case" | "principle";
+  readonly items: readonly OwnedName[];
+}): readonly ItemAddress[] =>
+  request.items.map(({ ruleSet, name }) => ({ kind: request.kind, ruleSet, name }));
+
+const createItemAddresses = (request: { readonly items: ChainItems }): readonly ItemAddress[] => [
+  ...request.items.checks.map((check): ItemAddress => ({
+    kind: "check",
+    check: mapCheckToAddress({ check }),
+  })),
+  ...mapItemsToAddresses({ kind: "symptom", items: request.items.symptoms }),
+  ...mapItemsToAddresses({ kind: "rule", items: request.items.rules }),
+  ...mapItemsToAddresses({ kind: "case", items: request.items.cases }),
+  ...mapItemsToAddresses({ kind: "principle", items: request.items.principles }),
+];
+
+const createHeldLookups = (request: {
+  readonly items: ChainItems;
+}): Pick<ChainLookups, "rule" | "principle" | "symptomLinks" | "caseOwes"> => ({
+  rule: createOwnedNameAccessor({
+    contents: request.items.rules,
+    miss: (rule): RuleUnheld => ({ kind: "rule-unheld", rule }),
+  }),
+  principle: createOwnedNameAccessor({
+    contents: request.items.principles,
+    miss: (principle): PrincipleUnheld => ({ kind: "principle-unheld", principle }),
+  }),
+  symptomLinks: mapIndexToAccessor({
+    index: new Map(
+      request.items.symptoms.map((symptom) => [ownedNameText(symptom), mapSymptomToLinks(symptom)]),
+    ),
+    address: (symptom: SymptomAddress) => ownedNameText(symptom),
+    miss: createSymptomUnheld,
+  }),
+  caseOwes: mapIndexToAccessor({
+    index: new Map(
+      request.items.cases.map((owning): readonly [string, readonly PointAddress[]] => [
+        ownedNameText(owning),
+        mapPointsToAddresses({ points: owning.owes }),
+      ]),
+    ),
+    address: (owning: OwnedName) => ownedNameText(owning),
+    miss: createCaseUnheld,
+  }),
+});
+
+const createPointingLookups = (request: {
+  readonly items: ChainItems;
+}): Pick<ChainLookups, "indicatingSymptoms" | "owingCases" | "principleRules"> => {
+  const indicating = createPointedIndex({
+    holders: request.items.symptoms.map(mapSymptomToLinks),
+    pointed: mapLinksToIndicated,
+    address: (links) => links.symptom,
+  });
+  const owing = createPointedIndex({
+    holders: request.items.cases,
+    pointed: ({ owes }) => mapPointsToAddresses({ points: owes }),
+    address: ({ ruleSet, name }) => ({ ruleSet, name }),
+  });
+  const principleRules = Map.groupBy(request.items.rules, (rule) => ownedNameText(rule.principle));
+  return {
+    indicatingSymptoms: (indicated) => indicating.get(mapIndicatedToKey(indicated)) ?? [],
+    owingCases: (point) => owing.get(mapIndicatedToKey(point)) ?? [],
+    principleRules: (principle) =>
+      (principleRules.get(ownedNameText(principle)) ?? []).map(({ ruleSet, name }) => ({
+        ruleSet,
+        name,
+      })),
+  };
+};
+
+const createChainLookups = (request: {
+  readonly catalogues: readonly RuleSetContent[];
+}): ChainLookups => {
+  const items = mapCataloguesToChainItems(request);
+  return {
+    ...createHeldLookups({ items }),
+    ...createPointingLookups({ items }),
+    itemAddresses: createItemAddresses({ items }),
+  };
+};
+
 export const createRuleContent = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
 }): RuleContent<keyof Symptom, Each> => {
@@ -313,17 +513,11 @@ export const createRuleContent = <Each extends CheckContent>(request: {
       miss: (recipe): RecipeUnheld => ({ kind: "recipe-unheld", recipe }),
     }),
     case: mapIndexToAccessor({
-      index: new Map(
-        mapCataloguesToOwnedContents({ catalogues, contents: ({ cases }) => cases }).map(
-          ({ ruleSet, content }): readonly [string, Case] => [
-            ownedNameText({ ruleSet, name: content.name }),
-            content,
-          ],
-        ),
-      ),
+      index: createCasesIndex({ catalogues }),
       address: (owning: OwnedName) => ownedNameText(owning),
-      miss: (owning): CaseUnheld => ({ kind: "case-unheld", case: owning }),
+      miss: createCaseUnheld,
     }),
+    ...createChainLookups({ catalogues }),
     caseNamed: mapIndexToAccessor({
       index: createFirstNamedIndex({
         contents: catalogues.flatMap(({ catalogue }) => catalogue.cases),

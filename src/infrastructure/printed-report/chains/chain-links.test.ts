@@ -1,10 +1,12 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Chain } from "../../../domain/language-layer/rule-chain.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type {
   AuthorisedLocationKind,
   Case,
   Check,
+  PointAddress,
   Principle,
   Recipe,
   Rule,
@@ -20,6 +22,12 @@ const ONE_PLACE_DECIDES: Principle = {
   ruleSet: TOOL_RULE_SET,
   name: "one-place-decides",
   sourceFile: "/install/rules/principles/one-place-decides.md",
+  title: "One place decides",
+};
+
+const UNPLACED: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "unplaced",
   title: "One place decides",
 };
 
@@ -141,33 +149,57 @@ const createTeamFixtures = (request: { readonly acme: TeamRuleSet }) => {
     correctUses: [],
   };
 
-  const catalogue: SymptomCatalogue = {
-    principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS, teamOnePlaceDecides],
-    rules: [PORTS_DECLARED_INSIDE, teamPortsDeclaredInside],
-    cases: [NEEDS_THE_CURRENT_TIME, teamNeedsTheCurrentTime],
+  return { teamOnePlaceDecides, teamPortsDeclaredInside, teamNeedsTheCurrentTime, teamSymptom };
+};
+
+const createTeamContent = (request: { readonly acme: TeamRuleSet }) => {
+  const items = createTeamFixtures(request);
+
+  const tool: SymptomCatalogue = {
+    principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS, UNPLACED],
+    rules: [PORTS_DECLARED_INSIDE],
+    cases: [NEEDS_THE_CURRENT_TIME],
     recipes: [WORLD_VALUES],
     recordKinds: [AUTHORISED_LOCATION_KIND],
-    symptoms: [DATE_USED_DIRECTLY, teamSymptom],
+    symptoms: [DATE_USED_DIRECTLY],
     checks: [CLOCK_SOURCES],
     reviewOnlyChecks: [],
     namedBans: [],
   };
 
-  return { teamPortsDeclaredInside, teamNeedsTheCurrentTime, teamSymptom, catalogue };
+  const team: SymptomCatalogue = {
+    principles: [items.teamOnePlaceDecides],
+    rules: [items.teamPortsDeclaredInside],
+    cases: [items.teamNeedsTheCurrentTime],
+    recipes: [],
+    recordKinds: [],
+    symptoms: [items.teamSymptom],
+    checks: [],
+    reviewOnlyChecks: [],
+    namedBans: [],
+  };
+
+  return createRuleContent({
+    catalogues: [
+      { ruleSet: TOOL_RULE_SET, catalogue: tool },
+      { ruleSet: request.acme, catalogue: team },
+    ],
+  });
 };
 
 describe("mapChainToLinks", () => {
-  it("gives a check its page, then its symptom with each case, rule, principle, recipe and correct use it names, each page read from the catalogue's own link, once each", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const { catalogue } = createTeamFixtures({ acme: { name: acme.value } });
-    const chain: Chain = { kind: "check", check: CLOCK_SOURCES, symptom: DATE_USED_DIRECTLY };
+  it("gives a check its page, then its symptom and each correct use it holds, on the symptom's page", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const content = createTeamContent({ acme: { name: acmeName.value } });
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
+    const chain: Chain = {
+      kind: "check",
+      check: { name: "clock-sources", symptom },
+      symptom: { symptom, indications: [], recipes: [] },
+    };
 
-    const links = mapChainToLinks({
-      chain,
-      catalogue,
-      showPage: ({ target }) => `shown:${target}`,
-    });
+    const links = mapChainToLinks({ chain, content, showPage: ({ target }) => `shown:${target}` });
 
     expect(links).toEqual([
       {
@@ -181,30 +213,6 @@ describe("mapChainToLinks", () => {
         name: "date-used-directly",
         page: "shown:/install/rules/typescript/symptoms/date-used-directly.md",
         title: "Date used directly",
-      },
-      {
-        kind: "case",
-        name: "needs-the-current-time",
-        page: "shown:/install/rules/cases/needs-the-current-time.md",
-        title: "Needs the current time",
-      },
-      {
-        kind: "rule",
-        name: "ports-declared-inside",
-        page: "shown:/install/rules/rules/ports-declared-inside.md",
-        title: "Ports declared inside",
-      },
-      {
-        kind: "principle",
-        name: "no-hidden-effects",
-        page: "shown:/install/rules/principles/no-hidden-effects.md",
-        title: "No hidden effects",
-      },
-      {
-        kind: "recipe",
-        name: "world-values-through-a-port",
-        page: "shown:/install/rules/typescript/recipes/world-values-through-a-port.md",
-        title: "World values through a port",
       },
       {
         kind: "correct-use",
@@ -221,15 +229,92 @@ describe("mapChainToLinks", () => {
     ]);
   });
 
+  it("gives each case, rule, principle and recipe a symptom names, once each, with the page and title rule content holds for it", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createTeamContent({ acme });
+    const needsTheCurrentTime = { ruleSet: TOOL_RULE_SET, name: "needs-the-current-time" };
+    const ports: PointAddress = {
+      kind: "rule",
+      ruleSet: TOOL_RULE_SET,
+      name: "ports-declared-inside",
+    };
+    const chain: Chain = {
+      kind: "symptom",
+      symptom: {
+        symptom: { ruleSet: acme, name: "moment-imported" },
+        indications: [
+          { case: needsTheCurrentTime, points: [ports] },
+          {
+            case: needsTheCurrentTime,
+            points: [
+              ports,
+              { kind: "principle", ruleSet: TOOL_RULE_SET, name: "no-hidden-effects" },
+            ],
+          },
+        ],
+        recipes: [{ ruleSet: TOOL_RULE_SET, name: "world-values-through-a-port" }],
+      },
+      checks: [],
+    };
+
+    const links = mapChainToLinks({ chain, content, showPage: ({ target }) => target });
+
+    expect(links).toEqual([
+      {
+        kind: "symptom",
+        name: "acme/moment-imported",
+        page: "/repo/team/rules/typescript/symptoms/moment-imported.md",
+        title: "Moment imported",
+      },
+      {
+        kind: "case",
+        name: "needs-the-current-time",
+        page: "/install/rules/cases/needs-the-current-time.md",
+        title: "Needs the current time",
+      },
+      {
+        kind: "rule",
+        name: "ports-declared-inside",
+        page: "/install/rules/rules/ports-declared-inside.md",
+        title: "Ports declared inside",
+      },
+      {
+        kind: "principle",
+        name: "no-hidden-effects",
+        page: "/install/rules/principles/no-hidden-effects.md",
+        title: "No hidden effects",
+      },
+      {
+        kind: "recipe",
+        name: "world-values-through-a-port",
+        page: "/install/rules/typescript/recipes/world-values-through-a-port.md",
+        title: "World values through a port",
+      },
+    ]);
+  });
+
   it("gives a team symptom its own page and owned name, then each check that sees it", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const { catalogue, teamSymptom } = createTeamFixtures({ acme: { name: acme.value } });
-    const chain: Chain = { kind: "symptom", symptom: teamSymptom, checks: [CLOCK_SOURCES] };
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createTeamContent({ acme });
+    const chain: Chain = {
+      kind: "symptom",
+      symptom: {
+        symptom: { ruleSet: acme, name: "moment-imported" },
+        indications: [],
+        recipes: [],
+      },
+      checks: [
+        { name: "clock-sources", symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" } },
+      ],
+    };
 
     const links = mapChainToLinks({
       chain,
-      catalogue,
+      content,
       showPage: ({ target }) => target,
     });
 
@@ -250,19 +335,21 @@ describe("mapChainToLinks", () => {
   });
 
   it("gives a rule its principle, the cases that owe it and the symptoms that may indicate it, naming each symptom without what it names", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const { catalogue } = createTeamFixtures({ acme: { name: acme.value } });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createTeamContent({ acme });
     const chain: Chain = {
       kind: "rule",
-      rule: PORTS_DECLARED_INSIDE,
-      cases: [NEEDS_THE_CURRENT_TIME],
-      symptoms: [DATE_USED_DIRECTLY],
+      rule: { ruleSet: TOOL_RULE_SET, name: "ports-declared-inside" },
+      principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides" },
+      cases: [{ ruleSet: TOOL_RULE_SET, name: "needs-the-current-time" }],
+      symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
     };
 
     const links = mapChainToLinks({
       chain,
-      catalogue,
+      content,
       showPage: ({ target }) => target,
     });
 
@@ -295,21 +382,21 @@ describe("mapChainToLinks", () => {
   });
 
   it("gives a team rule, its principle and the case that owes it their owned names and the pages of the team's own files, apart from Hone's items of the same names", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const { catalogue, teamPortsDeclaredInside, teamNeedsTheCurrentTime } = createTeamFixtures({
-      acme: { name: acme.value },
-    });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createTeamContent({ acme });
     const chain: Chain = {
       kind: "rule",
-      rule: teamPortsDeclaredInside,
-      cases: [teamNeedsTheCurrentTime],
+      rule: { ruleSet: acme, name: "ports-declared-inside" },
+      principle: { ruleSet: acme, name: "one-place-decides" },
+      cases: [{ ruleSet: acme, name: "needs-the-current-time" }],
       symptoms: [],
     };
 
     const links = mapChainToLinks({
       chain,
-      catalogue,
+      content,
       showPage: ({ target }) => target,
     });
 
@@ -336,18 +423,20 @@ describe("mapChainToLinks", () => {
   });
 
   it("gives a case what it owes and the symptoms that may indicate it", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const { catalogue, teamSymptom } = createTeamFixtures({ acme: { name: acme.value } });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createTeamContent({ acme });
     const chain: Chain = {
       kind: "case",
-      case: NEEDS_THE_CURRENT_TIME,
-      symptoms: [teamSymptom],
+      case: { ruleSet: TOOL_RULE_SET, name: "needs-the-current-time" },
+      owes: [{ kind: "rule", ruleSet: TOOL_RULE_SET, name: "ports-declared-inside" }],
+      symptoms: [{ ruleSet: acme, name: "moment-imported" }],
     };
 
     const links = mapChainToLinks({
       chain,
-      catalogue,
+      content,
       showPage: ({ target }) => target,
     });
 
@@ -374,20 +463,21 @@ describe("mapChainToLinks", () => {
   });
 
   it("gives a principle its rules, cases and symptoms, and no page for an link the catalogue holds without one", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const { catalogue } = createTeamFixtures({ acme: { name: acme.value } });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createTeamContent({ acme });
     const chain: Chain = {
       kind: "principle",
-      principle: { ...ONE_PLACE_DECIDES, name: "unplaced" },
-      rules: [PORTS_DECLARED_INSIDE],
+      principle: { ruleSet: TOOL_RULE_SET, name: "unplaced" },
+      rules: [{ ruleSet: TOOL_RULE_SET, name: "ports-declared-inside" }],
       cases: [],
       symptoms: [],
     };
 
     const links = mapChainToLinks({
       chain,
-      catalogue,
+      content,
       showPage: ({ target }) => target,
     });
 
@@ -399,6 +489,25 @@ describe("mapChainToLinks", () => {
         page: "/install/rules/rules/ports-declared-inside.md",
         title: "Ports declared inside",
       },
+    ]);
+  });
+
+  it("gives a link the rule content does not hold its name alone", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const content = createTeamContent({ acme: { name: acmeName.value } });
+    const chain: Chain = {
+      kind: "principle",
+      principle: { ruleSet: TOOL_RULE_SET, name: "unheld" },
+      rules: [],
+      cases: [],
+      symptoms: [],
+    };
+
+    const links = mapChainToLinks({ chain, content, showPage: ({ target }) => target });
+
+    expect(links).toEqual([
+      { kind: "principle", name: "unheld", page: undefined, title: undefined },
     ]);
   });
 });

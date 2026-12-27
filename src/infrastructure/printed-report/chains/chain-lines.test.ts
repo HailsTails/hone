@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Chain, ChainUnheld } from "../../../domain/language-layer/rule-chain.ts";
+import type { ChainUnheld } from "../../../domain/language-layer/chain-unheld.ts";
+import type { Chain } from "../../../domain/language-layer/rule-chain.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Principle,
@@ -40,8 +42,10 @@ const DOES_ONE_JOB: Case = {
   owes: [{ kind: "rule", rule: DOER_OR_ORCHESTRATOR }],
 };
 
+const UNPLACED: Principle = { ruleSet: TOOL_RULE_SET, name: "unplaced", title: "Unplaced" };
+
 const CATALOGUE: SymptomCatalogue = {
-  principles: [ONE_PLACE_DECIDES],
+  principles: [ONE_PLACE_DECIDES, UNPLACED],
   rules: [DOER_OR_ORCHESTRATOR],
   cases: [DOES_ONE_JOB],
   recipes: [],
@@ -52,21 +56,31 @@ const CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const CASE_CHAIN: Chain = { kind: "case", case: DOES_ONE_JOB, symptoms: [] };
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
+
+const CASE_CHAIN: Chain = {
+  kind: "case",
+  case: { ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+  owes: [{ kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" }],
+  symptoms: [],
+};
 
 describe("mapChainsToLines", () => {
   it("prints one line for each link, its kind, name, page and title, with a blank line between chains", () => {
     const ruleChain: Chain = {
       kind: "rule",
-      rule: DOER_OR_ORCHESTRATOR,
-      cases: [DOES_ONE_JOB],
+      rule: { ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" },
+      principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides" },
+      cases: [{ ruleSet: TOOL_RULE_SET, name: "does-one-job" }],
       symptoms: [],
     };
     const chains = [ruleChain, CASE_CHAIN];
 
     const lines = mapChainsToLines({
       chains,
-      catalogue: CATALOGUE,
+      content: CONTENT,
       showPage: ({ target }) => target,
     });
 
@@ -84,7 +98,7 @@ describe("mapChainsToLines", () => {
     const chains: readonly Chain[] = [
       {
         kind: "principle",
-        principle: { ruleSet: TOOL_RULE_SET, name: "unplaced", title: "Unplaced" },
+        principle: { ruleSet: TOOL_RULE_SET, name: "unplaced" },
         rules: [],
         cases: [],
         symptoms: [],
@@ -93,7 +107,7 @@ describe("mapChainsToLines", () => {
 
     const lines = mapChainsToLines({
       chains,
-      catalogue: CATALOGUE,
+      content: CONTENT,
       showPage: ({ target }) => target,
     });
 
@@ -108,7 +122,7 @@ describe("mapChainsToJson", () => {
     const json = mapChainsToJson({
       name: "does-one-job",
       chains,
-      catalogue: CATALOGUE,
+      content: CONTENT,
       showPage: ({ target }) => target,
     });
 
