@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createCommit } from "../../domain/repository/commit.ts";
-import type { GitFault } from "../../domain/repository/git-fault.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { mapLogToHistoryCommits } from "./history-listing.ts";
 
@@ -52,7 +51,7 @@ describe("mapLogToHistoryCommits", () => {
     });
   });
 
-  it.each<{ readonly listing: string; readonly stdout: string; readonly fault: GitFault }>([
+  it.each([
     {
       listing: "cut off inside an entry",
       stdout: `commit ${NEWEST}\0\nM\0src/pack.ts`,
@@ -83,7 +82,7 @@ describe("mapLogToHistoryCommits", () => {
       stdout: `M\0src/pack.ts\0commit ${OLDEST}\0`,
       fault: { kind: "change-before-commit" },
     },
-  ])("refuses a listing $listing", ({ stdout, fault }) => {
+  ] as const)("refuses a listing $listing", ({ stdout, fault }) => {
     const commits = mapLogToHistoryCommits({ stdout });
 
     expect(commits).toEqual({ outcome: "failed", error: fault });

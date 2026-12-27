@@ -5,7 +5,6 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
-import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples-fault.ts";
 import { createNamedCheckExamplesRepository } from "./named-check-examples.ts";
 
 const INSTALL_ROOT = "/install";
@@ -139,11 +138,7 @@ describe("createNamedCheckExamplesRepository", () => {
     ]);
   });
 
-  it.each<{
-    readonly name: string;
-    readonly document: string;
-    readonly faults: readonly CheckExamplesFault[];
-  }>([
+  it.each([
     {
       name: "a shared example without a tag",
       document:
@@ -220,7 +215,7 @@ describe("createNamedCheckExamplesRepository", () => {
         { kind: "example-convention-unread", example: "late", convention: "generated" },
       ],
     },
-  ])("refuses $name", ({ document, faults }) => {
+  ] as const)("refuses $name", ({ document, faults }) => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {

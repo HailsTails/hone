@@ -3,7 +3,6 @@ import { assert, expect, it } from "vitest";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
-import type { ImportForm } from "../../../../domain/runner/written-import-types.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createResolvedModuleReader } from "./import-targets.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
@@ -12,16 +11,7 @@ import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 
-it.each<{
-  readonly name: string;
-  readonly importer: "src/domain/order.js" | "packages/app/src/domain/order.js";
-  readonly tracked: readonly "tsconfig.json"[];
-  readonly specifier: string;
-  readonly form: "import-from" | "require-call";
-  readonly texts: Readonly<Record<string, string>>;
-  readonly links: Readonly<Record<string, string>>;
-  readonly resolved: { readonly resolved: string; readonly file?: string };
-}>([
+it.each([
   {
     name: "an alias under the importing file's governing tsconfig",
     importer: "src/domain/order.js",
@@ -104,7 +94,7 @@ it.each<{
     links: {},
     resolved: { resolved: "none" },
   },
-])("resolves $name", ({ importer, tracked, specifier, form, texts, links, resolved }) => {
+] as const)("resolves $name", ({ importer, tracked, specifier, form, texts, links, resolved }) => {
   const importerPath = createRepoPath(importer);
   const trackedPaths = everyOk({ entries: tracked, resolve: createRepoPath });
   assert(importerPath.outcome === "ok");
@@ -126,11 +116,7 @@ it.each<{
   expect(read).toEqual(resolved);
 });
 
-it.each<{
-  readonly form: ImportForm["form"];
-  readonly inModule: string;
-  readonly inCommonJs: string;
-}>([
+it.each([
   { form: "import-from", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
   { form: "export-from", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
   { form: "side-effect-import", inModule: "src/infra/store.js", inCommonJs: "src/domain/store.js" },
@@ -139,7 +125,7 @@ it.each<{
   { form: "import-call", inModule: "src/infra/store.js", inCommonJs: "src/infra/store.js" },
   { form: "require-call", inModule: "src/domain/store.js", inCommonJs: "src/domain/store.js" },
   { form: "import-equals", inModule: "src/domain/store.js", inCommonJs: "src/domain/store.js" },
-])(
+] as const)(
   "resolves a $form site in an ES module and a CommonJS package by its own mode",
   ({ form, inModule, inCommonJs }) => {
     const paths = { order: "src/domain/order.js", tsconfig: "tsconfig.json" };
