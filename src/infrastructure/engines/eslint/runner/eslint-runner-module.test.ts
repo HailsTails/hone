@@ -107,7 +107,6 @@ describe("createEslintRunnerModule", () => {
           eslintVersion: "9.39.0",
           boundary: {
             nearestLookup: { flags: [] },
-            reportDataOf: () => undefined,
             declarationText: "export default [];",
           },
           typescriptParser,

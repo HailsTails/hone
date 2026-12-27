@@ -4,22 +4,15 @@ import { eslintBoundary } from "./eslint-10-boundary.ts";
 
 describe("the ESLint 10 boundary", () => {
   it("asks for no lookup flag, since ESLint 10 looks up the nearest configuration by default", () => {
-    expect(eslintBoundary.nearestLookup).toEqual({ flags: [] });
-  });
+    const { nearestLookup } = eslintBoundary;
 
-  it("reads a report's data as ESLint 10 holds it", () => {
-    expect(
-      eslintBoundary.reportDataOf({
-        descriptor: { loc: { line: 1, column: 0 }, messageId: "a", data: { text: "x", count: 2 } },
-      }),
-    ).toEqual({
-      text: "x",
-      count: 2,
-    });
+    expect(nearestLookup).toEqual({ flags: [] });
   });
 
   it("declares the projection as the list of configuration blocks Hone writes, importing no package", () => {
-    expect(eslintBoundary.declarationText).toBe(`declare const projection: {
+    const { declarationText } = eslintBoundary;
+
+    expect(declarationText).toBe(`declare const projection: {
   name: string;
   files: string[];
   ignores?: string[];
@@ -28,11 +21,5 @@ describe("the ESLint 10 boundary", () => {
 }[];
 export default projection;
 `);
-  });
-
-  it("reads a report without data as having none", () => {
-    expect(
-      eslintBoundary.reportDataOf({ descriptor: { loc: { line: 1, column: 0 }, messageId: "a" } }),
-    ).toBeUndefined();
   });
 });

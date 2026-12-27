@@ -13,7 +13,6 @@ describe("loadEslintBoundary", () => {
       value: {
         nearestLookup: { flags: ["v10_config_lookup_from_file"] },
         declarationText: PROJECTION_DECLARATION_TEXT,
-        reportDataOf: expect.any(Function),
       },
     });
   });
@@ -26,7 +25,6 @@ describe("loadEslintBoundary", () => {
       value: {
         nearestLookup: { flags: [] },
         declarationText: PROJECTION_DECLARATION_TEXT,
-        reportDataOf: expect.any(Function),
       },
     });
   });

@@ -303,7 +303,6 @@ const buildGovernancePlugin = async (request: {
     fileText: request.platform.fileText,
     path: request.platform.path,
     modules: request.platform.modules,
-    boundary: request.ports.eslint.boundary,
     reusedRulesFor: mapSelectionToReusedRules({
       selectedRuleIds: new Set(request.projected.map(({ ruleId }) => ruleId)),
       reusedRules: request.reusedRules,

@@ -29,7 +29,6 @@ import {
 
 const SILENT_BOUNDARY: EslintMajorBoundary = {
   nearestLookup: { flags: [] },
-  reportDataOf: () => undefined,
   declarationText: "declare const projection: readonly unknown[];\nexport default projection;\n",
 };
 
