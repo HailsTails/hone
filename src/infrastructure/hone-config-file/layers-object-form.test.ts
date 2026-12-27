@@ -35,19 +35,38 @@ describe("readLayersObjectForm", () => {
     expect(reading).toEqual({ kind: "not-object-form" });
   });
 
-  it.each([
-    { name: "giving one folder as text", layers: { domain: "src/domain" }, named: "domain" },
-    {
-      name: "naming a layer it never held",
-      layers: { infrastructure: ["src/infrastructure"] },
-      named: "infrastructure",
-    },
-  ])("refuses an object form $name as malformed, naming the refused key", ({ layers, named }) => {
-    const document = { version: 2, layers };
+  it("refuses an object form giving one folder as text", () => {
+    const document = { version: 2, layers: { domain: "src/domain" } };
 
     const reading = readLayersObjectForm({ document });
 
-    expect(reading).toEqual({ kind: "malformed", detail: expect.stringContaining(named) });
+    expect(reading).toEqual({
+      kind: "malformed",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["layers", "domain"],
+          refusal: { kind: "wrong-type", type: "array" },
+        },
+      ],
+    });
+  });
+
+  it("refuses an object form naming a layer it never held", () => {
+    const document = { version: 2, layers: { infrastructure: ["src/infrastructure"] } };
+
+    const reading = readLayersObjectForm({ document });
+
+    expect(reading).toEqual({
+      kind: "malformed",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["layers", "infrastructure"],
+          refusal: { kind: "key-not-allowed" },
+        },
+      ],
+    });
   });
 });
 

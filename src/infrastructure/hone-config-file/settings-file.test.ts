@@ -305,7 +305,16 @@ describe("mapDocumentToSettingsFile", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "malformed", detail: expect.any(String) },
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["target"],
+            refusal: { kind: "text-too-short", minimum: 1 },
+          },
+        ],
+      },
     });
   });
 
@@ -316,7 +325,16 @@ describe("mapDocumentToSettingsFile", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "malformed", detail: expect.any(String) },
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["eslintProjectionKind"],
+            refusal: { kind: "value-not-allowed", allowed: ["mjs", "ts"] },
+          },
+        ],
+      },
     });
   });
 
@@ -435,8 +453,7 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, clauses: {}, assessment: {} },
       fault: {
         kind: "malformed",
-        detail:
-          '✖ not a settings key: "clauses", "assessment"; hone upgrade rewrites a settings file from an earlier version',
+        faults: [{ kind: "settings-unknown", settings: ["clauses", "assessment"] }],
       },
     },
     {
@@ -449,8 +466,17 @@ describe("mapDocumentToSettingsFile", () => {
       },
       fault: {
         kind: "malformed",
-        detail:
-          '✖ renamed: "confinedPackages" is "confinedOutsideDependencies" in version 2\n  → at checkSettings["outside-import-past-a-boundary#import-or-require"].confinedPackages',
+        faults: [
+          {
+            kind: "field-refused",
+            path: [
+              "checkSettings",
+              "outside-import-past-a-boundary#import-or-require",
+              "confinedPackages",
+            ],
+            refusal: { kind: "key-renamed", to: "confinedOutsideDependencies" },
+          },
+        ],
       },
     },
 
@@ -459,22 +485,35 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, numbers: [] },
       fault: {
         kind: "malformed",
-        detail:
-          '✖ not a settings key: "numbers"; hone upgrade rewrites a settings file from an earlier version',
+        faults: [{ kind: "settings-unknown", settings: ["numbers"] }],
       },
     },
     {
       name: "a version other than 2",
       document: { ...SMALLEST_DOCUMENT, version: 1 },
-      fault: { kind: "malformed", detail: "✖ Invalid input: expected 2\n  → at version" },
+      fault: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["version"],
+            refusal: { kind: "value-not-allowed", allowed: [2] },
+          },
+        ],
+      },
     },
     {
       name: "a check address that is not <symptom>#<check>",
       document: { ...SMALLEST_DOCUMENT, checks: { "CD-15": "walker" } },
       fault: {
         kind: "malformed",
-        detail:
-          "✖ is not a check address of the form [<ruleSet>/]<symptom>#<check>\n  → at checks[0][0]",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["checks", "CD-15"],
+            refusal: { kind: "text-misformed", form: "listed-address" },
+          },
+        ],
       },
     },
     {
@@ -482,7 +521,13 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, checks: { "loop-keyword#loop-statement": "Walker" } },
       fault: {
         kind: "malformed",
-        detail: '✖ a check takes an engine, "not-run" or "not-adopted"\n  → at checks[0][1]',
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["checks", "loop-keyword#loop-statement"],
+            refusal: { kind: "text-misformed", form: "check-state" },
+          },
+        ],
       },
     },
     {
@@ -490,7 +535,13 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, exclude: ["vendor/**"] },
       fault: {
         kind: "malformed",
-        detail: "✖ an exclude entry is a repository path, not a glob\n  → at exclude[0]",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["exclude", 0],
+            refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+          },
+        ],
       },
     },
     {
@@ -498,8 +549,16 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, forfeiture: "never" },
       fault: {
         kind: "malformed",
-        detail:
-          '✖ Invalid option: expected one of "this-run"|"elsewhere"|"no-new-findings"\n  → at forfeiture',
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["forfeiture"],
+            refusal: {
+              kind: "value-not-allowed",
+              allowed: ["this-run", "elsewhere", "no-new-findings"],
+            },
+          },
+        ],
       },
     },
     {
@@ -510,7 +569,13 @@ describe("mapDocumentToSettingsFile", () => {
       },
       fault: {
         kind: "malformed",
-        detail: '✖ Unrecognized key: "elsewhere"\n  → at forfeitureOverrides',
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["forfeitureOverrides", "elsewhere"],
+            refusal: { kind: "key-not-allowed" },
+          },
+        ],
       },
     },
     {
@@ -518,8 +583,16 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, reportOutput: "failures-only" },
       fault: {
         kind: "malformed",
-        detail:
-          '✖ Invalid option: expected one of "full"|"actionable"|"actionable-with-counts"|"counts"|"verdict-only"\n  → at reportOutput',
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["reportOutput"],
+            refusal: {
+              kind: "value-not-allowed",
+              allowed: ["full", "actionable", "actionable-with-counts", "counts", "verdict-only"],
+            },
+          },
+        ],
       },
     },
     {
@@ -530,8 +603,13 @@ describe("mapDocumentToSettingsFile", () => {
       },
       fault: {
         kind: "malformed",
-        detail:
-          "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["generated", 0, "files", 0],
+            refusal: { kind: "text-misformed", form: "generated-folder" },
+          },
+        ],
       },
     },
     {
@@ -562,6 +640,92 @@ describe("mapDocumentToSettingsFile", () => {
     const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "failed", error: fault });
+  });
+});
+
+describe("mapDocumentToSettingsFile, faults of several kinds at once", () => {
+  it("gives the fields refused, then the unknown settings together, then the renamed ones", () => {
+    const document = {
+      ...SMALLEST_DOCUMENT,
+      clauses: {},
+      reportOutput: 7,
+      assessment: {},
+      checkSettings: {
+        "outside-import-past-a-boundary#import-or-require": { confinedPackages: ["uuid"] },
+        "loop-keyword#loops": "2",
+      },
+    };
+
+    const read = mapDocumentToSettingsFile({ document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["checkSettings", "loop-keyword#loops"],
+            refusal: { kind: "wrong-type", type: "object" },
+          },
+          {
+            kind: "field-refused",
+            path: ["reportOutput"],
+            refusal: {
+              kind: "value-not-allowed",
+              allowed: ["full", "actionable", "actionable-with-counts", "counts", "verdict-only"],
+            },
+          },
+          { kind: "settings-unknown", settings: ["clauses", "assessment"] },
+          {
+            kind: "field-refused",
+            path: [
+              "checkSettings",
+              "outside-import-past-a-boundary#import-or-require",
+              "confinedPackages",
+            ],
+            refusal: { kind: "key-renamed", to: "confinedOutsideDependencies" },
+          },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    {
+      name: "a rule set's name",
+      document: { ruleSets: { "My Rules": "tools/rules" } },
+      path: ["ruleSets", "My Rules"],
+      form: "rule-set-name",
+    },
+    {
+      name: "where a rule set is",
+      document: { ruleSets: { team: "/tools/rules" } },
+      path: ["ruleSets", "team"],
+      form: "rule-set-location",
+    },
+    {
+      name: "the address of a check given settings",
+      document: { checkSettings: { "CD-15": {} } },
+      path: ["checkSettings", "CD-15"],
+      form: "listed-address",
+    },
+    {
+      name: "an ESLint config root",
+      document: { eslintConfigRoots: ["apps/*"] },
+      path: ["eslintConfigRoots", 0],
+      form: "repo-path-without-wildcards",
+    },
+  ])("names the form that $name breaks, at its own key", ({ document, path, form }) => {
+    const read = mapDocumentToSettingsFile({ document: { ...SMALLEST_DOCUMENT, ...document } });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "malformed",
+        faults: [{ kind: "field-refused", path, refusal: { kind: "text-misformed", form } }],
+      },
+    });
   });
 });
 

@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { listedAddressSchema } from "./listed-address.ts";
+import { listedAddressSchema, listedAddressTextSchema } from "./listed-address.ts";
 
 describe("listedAddressSchema", () => {
   it.each([
@@ -29,10 +29,25 @@ describe("listedAddressSchema", () => {
     assert(!parsed.success);
     expect(parsed.error.issues).toEqual([
       {
-        code: "custom",
+        code: "invalid_format",
+        format: "listed-address",
         path: [],
-        message: expect.stringContaining("[<ruleSet>/]<symptom>#<check>"),
+        message: "Invalid listed-address",
       },
     ]);
+  });
+});
+
+describe("listedAddressTextSchema", () => {
+  it("keeps the text of an address as written", () => {
+    const parsed = listedAddressTextSchema.safeParse("team/no-tmp-file#tmp-paths");
+
+    expect(parsed).toEqual({ success: true, data: "team/no-tmp-file#tmp-paths" });
+  });
+
+  it("refuses text that is no check address", () => {
+    const parsed = listedAddressTextSchema.safeParse("a/b/loop-keyword#loops");
+
+    expect(parsed.success).toBe(false);
   });
 });

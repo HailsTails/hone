@@ -4,6 +4,7 @@ import { STANDINGS } from "../../domain/language-layer/authored-item-types.ts";
 import { pieceRuleSchema } from "../engines/eslint/runner/pieces/eslint-plugin-schema.ts";
 import { baseRefusalSchema } from "../engines/protocol/child-measurement/base-refusal-schema.ts";
 import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
+import { checkSettingsWireSchema } from "../hone-config-file/check-settings-wire.ts";
 import { readDocumentFields } from "./document-fields.ts";
 import { clauseSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
 import {
@@ -102,6 +103,24 @@ describe("readDocumentFields", () => {
     expect(fields).toEqual({
       outcome: "failed",
       error: [{ kind: "field-refused", path: [""], refusal: { kind: "key-not-allowed" } }],
+    });
+  });
+
+  it("names the form a key breaks where the record asks one of its keys", () => {
+    const fields = readDocumentFields({
+      schema: checkSettingsWireSchema,
+      document: { "CD-15": { edition: "2" } },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["CD-15"],
+          refusal: { kind: "text-misformed", form: "listed-address" },
+        },
+      ],
     });
   });
 

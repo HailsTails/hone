@@ -22,11 +22,7 @@ export const createSampleSettingsPort = (options: {
     if (document.outcome === "failed") {
       return {
         outcome: "failed",
-        error: {
-          kind: "sample-settings-refused",
-          path: source,
-          fault: { kind: "malformed", detail: document.error.text },
-        },
+        error: { kind: "sample-settings-refused", path: source, fault: document.error },
       };
     }
     const file = mapDocumentToSettingsFile({ document: document.value });

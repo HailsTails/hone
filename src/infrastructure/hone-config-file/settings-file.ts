@@ -7,9 +7,9 @@ import {
   type StatedSetting,
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
+import type { FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 import { LOWERCASE_NAME, NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
-import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import {
   type ForfeitureAssessment,
@@ -21,6 +21,7 @@ import type { ConventionsReading } from "../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../domain/settings/eslint-config-lookup.ts";
 import { listedAddressText } from "../../domain/settings/listed-address.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
+import type { SettingsFault } from "../../domain/settings/settings-fault.ts";
 import {
   type CheckState,
   createEslintConfigLookupChoice,
@@ -30,14 +31,12 @@ import {
   type RuleSetLocation,
   type SettingsFileFault,
 } from "../../domain/settings/settings-file.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
 import { eslintConfigLookupSchema } from "../engines/eslint/eslint-config-lookup.ts";
-import {
-  brandedRepoPathSchema,
-  repoPathSchema,
-  repoPathTextSchema,
-} from "../hone-records-folder/repo-path.ts";
+import { literalRepoPathSchema, repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { forfeitureAssessmentSchema } from "./assessment.ts";
 import { checkEditionsSchema } from "./check-editions.ts";
+import { checkSettingsWireSchema, settingValuesSchema } from "./check-settings-wire.ts";
 import {
   type ConventionsWire,
   mapDocumentToConventions,
@@ -45,7 +44,7 @@ import {
 } from "./conventions.ts";
 import { declaredRuleSetNamesSchema, ruleSetNameSchema } from "./identifiers.ts";
 import { mapLayersToDocument, readLayersObjectForm } from "./layers-object-form.ts";
-import { listedAddressSchema } from "./listed-address.ts";
+import { listedAddressSchema, listedAddressTextSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
 
 const LEADING_CURRENT_DIRECTORY = "./";
@@ -64,8 +63,6 @@ const DEFAULT_CHECK_EDITIONS: CheckEditions = "pinned";
 
 const JSON_INDENT = 2;
 
-const EARLIER_VERSION_NOTE = `${TOOL_IDENTITY.command} upgrade rewrites a settings file from an earlier version`;
-
 const ruleSetLocationSchema = z.union([
   z
     .enum([".", LEADING_CURRENT_DIRECTORY])
@@ -81,82 +78,86 @@ const ruleSetLocationSchema = z.union([
     .transform((path): RuleSetLocation => ({ location: "folder", path })),
 ]);
 
-const checkStateSchema = z.union(
-  [
-    z.literal(NOT_RUN).transform((): CheckState => ({ state: "not-run" })),
-    z.literal(NOT_ADOPTED).transform((): CheckState => ({ state: "not-adopted" })),
-    z
-      .string()
-      .regex(LOWERCASE_NAME)
-      .transform((engine): CheckState => ({ state: "run", engine })),
-  ],
-  { error: `a check takes an engine, "${NOT_RUN}" or "${NOT_ADOPTED}"` },
+const ruleSetLocationTextSchema = z.stringFormat<TextForm>(
+  "rule-set-location",
+  (text) => ruleSetLocationSchema.safeParse(text).success,
 );
 
-const settingValuesSchema = z.record(z.string(), z.json()).superRefine((values, context) => {
-  RENAMED_SETTINGS.filter(({ pieceName }) => Object.hasOwn(values, pieceName)).forEach(
-    ({ name, pieceName }) => {
-      context.addIssue({
-        code: "custom",
-        path: [pieceName],
-        message: `renamed: "${pieceName}" is "${name}" in version 2`,
-      });
-    },
-  );
+const checkStateTextSchema = z.stringFormat<TextForm>("check-state", LOWERCASE_NAME);
+
+const checkStateSchema = z.union([
+  z.literal(NOT_RUN).transform((): CheckState => ({ state: "not-run" })),
+  z.literal(NOT_ADOPTED).transform((): CheckState => ({ state: "not-adopted" })),
+  checkStateTextSchema.transform((engine): CheckState => ({ state: "run", engine })),
+]);
+
+const folderListSchema = z.array(literalRepoPathSchema).default([]);
+
+const settingsFileWireSchema = z.strictObject({
+  version: z.literal(SETTINGS_FILE_VERSION),
+  exclude: folderListSchema,
+  ruleSets: z
+    .record(ruleSetNameSchema, ruleSetLocationTextSchema)
+    .transform((ruleSets) => Object.entries(ruleSets))
+    .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
+  checks: z
+    .record(listedAddressTextSchema, checkStateTextSchema)
+    .transform((checks) => Object.entries(checks))
+    .pipe(z.array(z.tuple([listedAddressSchema, checkStateSchema]))),
+  checkSettings: checkSettingsWireSchema
+    .transform((settings) => Object.entries(settings))
+    .pipe(z.array(z.tuple([listedAddressSchema, settingValuesSchema])))
+    .default([]),
+  forfeiture: forfeitureAssessmentSchema.default(DEFAULT_FORFEITURE),
+  forfeitureOverrides: z
+    .partialRecord(z.enum(OVERRIDE_FORFEITURES), z.array(listedAddressSchema))
+    .default({}),
+  reportOutput: versionTwoReportOutputSchema.default(DEFAULT_REPORT_OUTPUT),
+  checkEditions: checkEditionsSchema.default(DEFAULT_CHECK_EDITIONS),
+  eslintConfigLookup: eslintConfigLookupSchema.optional(),
+  eslintConfigRoots: folderListSchema,
+  eslintProjectionKind: z.enum(PROJECTION_KINDS).default(DEFAULT_PROJECTION_KIND),
+  target: z.string().min(1).optional(),
+  generated: z.unknown().optional(),
+  layers: z.unknown().optional(),
+  testFiles: z.unknown().optional(),
+  fixtures: z.unknown().optional(),
 });
 
-const folderListSchema = (request: { readonly refusal: string }) =>
-  z
-    .array(
-      brandedRepoPathSchema({
-        text: repoPathTextSchema.refine((folder) => !folder.includes("*"), {
-          error: request.refusal,
-        }),
-      }),
-    )
-    .default([]);
+const givenSettingNamesSchema = z
+  .object({
+    checkSettings: z.record(z.string(), settingValuesSchema.catch({})),
+  })
+  .catch({ checkSettings: {} });
 
-const settingsFileWireSchema = z.strictObject(
-  {
-    version: z.literal(SETTINGS_FILE_VERSION),
-    exclude: folderListSchema({ refusal: "an exclude entry is a repository path, not a glob" }),
-    ruleSets: z
-      .record(ruleSetNameSchema, z.string())
-      .transform((ruleSets) => Object.entries(ruleSets))
-      .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
-    checks: z
-      .record(z.string(), z.string())
-      .transform((checks) => Object.entries(checks))
-      .pipe(z.array(z.tuple([listedAddressSchema, checkStateSchema]))),
-    checkSettings: z
-      .record(z.string(), settingValuesSchema)
-      .transform((settings) => Object.entries(settings))
-      .pipe(z.array(z.tuple([listedAddressSchema, z.record(z.string(), z.json())])))
-      .default([]),
-    forfeiture: forfeitureAssessmentSchema.default(DEFAULT_FORFEITURE),
-    forfeitureOverrides: z
-      .partialRecord(z.enum(OVERRIDE_FORFEITURES), z.array(listedAddressSchema))
-      .default({}),
-    reportOutput: versionTwoReportOutputSchema.default(DEFAULT_REPORT_OUTPUT),
-    checkEditions: checkEditionsSchema.default(DEFAULT_CHECK_EDITIONS),
-    eslintConfigLookup: eslintConfigLookupSchema.optional(),
-    eslintConfigRoots: folderListSchema({
-      refusal: "an eslintConfigRoots entry is a repository folder, not a glob",
-    }),
-    eslintProjectionKind: z.enum(PROJECTION_KINDS).default(DEFAULT_PROJECTION_KIND),
-    target: z.string().min(1).optional(),
-    generated: z.unknown().optional(),
-    layers: z.unknown().optional(),
-    testFiles: z.unknown().optional(),
-    fixtures: z.unknown().optional(),
-  },
-  {
-    error: (issue) =>
-      issue.code === "unrecognized_keys"
-        ? `not a settings key: ${issue.keys.map((key) => JSON.stringify(key)).join(", ")}; ${EARLIER_VERSION_NOTE}`
-        : undefined,
-  },
-);
+const mapDocumentToRenamedSettings = (request: {
+  readonly document: unknown;
+}): readonly SettingsFault[] =>
+  Object.entries(givenSettingNamesSchema.parse(request.document).checkSettings).flatMap(
+    ([address, values]) =>
+      RENAMED_SETTINGS.filter(({ pieceName }) => Object.hasOwn(values, pieceName)).map(
+        ({ name, pieceName }): SettingsFault => ({
+          kind: "field-refused",
+          path: ["checkSettings", address, pieceName],
+          refusal: { kind: "key-renamed", to: name },
+        }),
+      ),
+  );
+
+const mapFieldToUnknownSetting = (field: FieldRefused): readonly string[] => {
+  const [setting, ...within] = field.path;
+  return field.refusal.kind === "key-not-allowed" && setting !== undefined && within.length === 0
+    ? [String(setting)]
+    : [];
+};
+
+const mapRefusedFieldsToFaults = (request: {
+  readonly fields: readonly FieldRefused[];
+}): readonly SettingsFault[] => {
+  const settings = request.fields.flatMap(mapFieldToUnknownSetting);
+  const others = request.fields.filter((field) => mapFieldToUnknownSetting(field).length === 0);
+  return settings.length === 0 ? others : [...others, { kind: "settings-unknown", settings }];
+};
 
 type SettingsFileWire = z.infer<typeof settingsFileWireSchema>;
 
@@ -352,23 +353,28 @@ export const mapDocumentToSettingsFile = (request: {
     names: declaredRuleSetNamesSchema.parse(request.document),
   });
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
-  const parsed = settingsFileWireSchema.safeParse(request.document);
-  if (!parsed.success) {
+  const read = readDocumentFields({ schema: settingsFileWireSchema, document: request.document });
+  const renamed = mapDocumentToRenamedSettings(request);
+  if (read.outcome === "failed" || renamed.length > 0) {
+    const refused = read.outcome === "failed" ? read.error : [];
     return {
       outcome: "failed",
-      error: { kind: "malformed", detail: z.prettifyError(parsed.error) },
+      error: {
+        kind: "malformed",
+        faults: [...mapRefusedFieldsToFaults({ fields: refused }), ...renamed],
+      },
     };
   }
   const conventions = mapDocumentToConventions({
     document: {
-      generated: parsed.data.generated,
-      layers: parsed.data.layers,
-      testFiles: parsed.data.testFiles,
-      fixtures: parsed.data.fixtures,
+      generated: read.value.generated,
+      layers: read.value.layers,
+      testFiles: read.value.testFiles,
+      fixtures: read.value.fixtures,
     },
   });
   if (conventions.outcome === "failed") return conventions;
-  const file = mapWireToSettingsFile({ wire: parsed.data, conventions: conventions.value });
+  const file = mapWireToSettingsFile({ wire: read.value, conventions: conventions.value });
   const collision = createRuleSetNameCollisionFault({
     names: file.ruleSets.map(({ name }) => name),
   });

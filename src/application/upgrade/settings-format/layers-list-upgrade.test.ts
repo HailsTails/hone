@@ -114,7 +114,13 @@ describe("runLayersListUpgrade", () => {
       mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
       readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
         kind: "malformed",
-        detail: "the ports layer is unknown",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["layers", "ports"],
+            refusal: { kind: "key-not-allowed" },
+          },
+        ],
       }),
       mapLayersToDocument: vi.fn<SettingsFileFormat["mapLayersToDocument"]>(),
     };
@@ -123,7 +129,16 @@ describe("runLayersListUpgrade", () => {
 
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "malformed", detail: "the ports layer is unknown" },
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["layers", "ports"],
+            refusal: { kind: "key-not-allowed" },
+          },
+        ],
+      },
     });
   });
 });

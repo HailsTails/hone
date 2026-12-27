@@ -79,6 +79,15 @@ const mapUnmatchedUnionToRefusal = (request: {
     : { kind: "missing" };
 };
 
+const mapRefusedKeyToRefusal = (request: {
+  readonly issue: z.core.$ZodIssueInvalidKey;
+}): FieldRefusal => {
+  const form = TEXT_FORMS.find((known) =>
+    request.issue.issues.some((held) => held.code === "invalid_format" && held.format === known),
+  );
+  return form === undefined ? { kind: "key-not-allowed" } : { kind: "text-misformed", form };
+};
+
 const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): FieldRefusal => {
   const { issue } = request;
   if (issue.input === undefined) {
@@ -94,7 +103,7 @@ const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): Fi
     case "invalid_value":
       return mapAllowedValuesToRefusal({ values: issue.values });
     case "invalid_key":
-      return { kind: "key-not-allowed" };
+      return mapRefusedKeyToRefusal({ issue });
     case "invalid_union":
       return mapUnmatchedUnionToRefusal({ issue });
     case "invalid_element":

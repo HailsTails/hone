@@ -7,6 +7,7 @@ import type {
   CheckSettingDeclarationRefusal,
   CheckSettingValueRefusal,
 } from "../settings/clause-settings/check-setting-refusal.ts";
+import type { SettingsFault } from "../settings/settings-fault.ts";
 import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
 
@@ -32,5 +33,6 @@ export type MalformedDetail =
   | ItemDetail
   | { readonly kind: "catalogue"; readonly faults: readonly CatalogueFault[] }
   | { readonly kind: "version-two-names"; readonly faults: readonly VersionTwoNamesFault[] }
+  | { readonly kind: "settings-file"; readonly faults: readonly SettingsFault[] }
   | { readonly kind: "exceptions-file"; readonly faults: readonly ExceptionsFileFault[] }
   | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] };

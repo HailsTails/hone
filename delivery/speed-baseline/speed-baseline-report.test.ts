@@ -135,28 +135,43 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("names the head's sample settings Hone refuses, and exits 3", () => {
-    const outcome: SpeedBaselineOutcome = {
-      kind: "unprepared",
-      refusal: {
-        side: "head",
-        failure: {
-          kind: "sample-settings-refused",
-          path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
-          fault: { kind: "reserved-rule-set-name", name: "hone" },
+  it.each([
+    {
+      name: "a reserved name",
+      fault: { kind: "reserved-rule-set-name", name: "hone" },
+      line: /oxlint-sample-settings\.json[\s\S]*reserved rule set hone/,
+    },
+    {
+      name: "a refused setting",
+      fault: { kind: "malformed", faults: [{ kind: "layer-named-twice", layer: "billing-core" }] },
+      line: /oxlint-sample-settings\.json[\s\S]*billing-core/,
+    },
+    {
+      name: "text that is not JSON",
+      fault: { kind: "parser-text", parser: "json", text: "stray comma at 41" },
+      line: /oxlint-sample-settings\.json[\s\S]*stray comma at 41/,
+    },
+  ] as const)(
+    "names the head's sample settings refused for $name, and exits 3",
+    ({ fault, line }) => {
+      const outcome: SpeedBaselineOutcome = {
+        kind: "unprepared",
+        refusal: {
+          side: "head",
+          failure: {
+            kind: "sample-settings-refused",
+            path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
+            fault,
+          },
         },
-      },
-      leftovers: [],
-    };
+        leftovers: [],
+      };
 
-    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+      const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
-    expect(report).toEqual({
-      out: "",
-      error: expect.stringMatching(/oxlint-sample-settings\.json[\s\S]*reserved rule set hone/),
-      exitCode: 3,
-    });
-  });
+      expect(report).toEqual({ out: "", error: expect.stringMatching(line), exitCode: 3 });
+    },
+  );
 
   it("reports an index directory allocation failure without a leftover", () => {
     const outcome: SpeedBaselineOutcome = {

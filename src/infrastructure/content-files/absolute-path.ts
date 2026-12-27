@@ -1,14 +1,20 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../domain/repository/absolute-path.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
-import { brandedTextSchema } from "./branded-schema.ts";
+import { createBrandedTextSchema } from "./branded-schema.ts";
 
-export const absolutePathSchema = brandedTextSchema({
-  text: z.string(),
+export const absolutePathSchema = createBrandedTextSchema({
+  text: z.string().check(
+    z.stringFormat<TextForm>("absolute-path", isAbsolutePath, {
+      error: "not an absolute path",
+      abort: true,
+    }),
+  ),
   isBranded: isAbsolutePath,
-  refusal: "not an absolute path",
+  form: "absolute-path",
 });
 
 export const isAbsolutePathSchemaEqual: Equal<

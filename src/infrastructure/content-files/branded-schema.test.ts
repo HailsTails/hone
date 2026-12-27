@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import { isCommit } from "../../domain/repository/commit.ts";
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import { repoPathTextSchema } from "../hone-records-folder/repo-path.ts";
-import { brandedTextSchema } from "./branded-schema.ts";
+import { createBrandedTextSchema } from "./branded-schema.ts";
 
-describe("brandedTextSchema", () => {
+describe("createBrandedTextSchema", () => {
   it("brands text that passes the text schema and the brand's own test", () => {
-    const schema = brandedTextSchema({
+    const schema = createBrandedTextSchema({
       text: repoPathTextSchema,
       isBranded: isRepoPath,
-      refusal: "not the brand's text",
+      form: "commit",
     });
 
     const parsed = schema.safeParse("src/index.ts");
@@ -26,7 +26,7 @@ describe("brandedTextSchema", () => {
     {
       refusedBy: "the brand's test",
       text: "src/index.ts",
-      issue: { code: "custom", path: [], message: "not the brand's text" },
+      issue: { code: "invalid_format", format: "commit", path: [], message: "Invalid commit" },
     },
     {
       refusedBy: "the text schema, never reaching the brand",
@@ -39,10 +39,10 @@ describe("brandedTextSchema", () => {
       },
     },
   ])("refuses $text once, by $refusedBy", ({ text, issue }) => {
-    const schema = brandedTextSchema({
+    const schema = createBrandedTextSchema({
       text: repoPathTextSchema,
       isBranded: isCommit,
-      refusal: "not the brand's text",
+      form: "commit",
     });
 
     const parsed = schema.safeParse(text);

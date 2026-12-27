@@ -86,7 +86,8 @@ describe("eslintPieceSettingsSchema", () => {
       name: "a key that is not an edition",
       reusesByEdition: { third: "typescript-eslint" },
       issue: {
-        code: "custom",
+        code: "invalid_format",
+        format: "edition",
         message: "not an edition: a whole number from 1, written as text",
         path: ["reusesByEdition", "third"],
       },

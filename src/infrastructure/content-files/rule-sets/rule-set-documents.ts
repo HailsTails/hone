@@ -15,8 +15,10 @@ import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../../engines/protocol/runner-module/type-equality.ts";
-import { layersWireSchema } from "../../hone-config-file/layers.ts";
+import { layersWireSchema, mapLayersToFaults } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { mapFailureToText } from "../../printed-report/load-failures/failure-fields-table.ts";
+import { SETTINGS_FAULT_FIELDS } from "../../printed-report/load-failures/settings-fault-fields.ts";
 import { editionSchema } from "../edition.ts";
 import { mapTextToJson } from "../parsed-json.ts";
 
@@ -85,6 +87,18 @@ const alongsideFilesSchema = z
     context.addIssue({ code: "custom", message: "names no file; leave alongside out instead" });
     return z.NEVER;
   });
+const caseLayersSchema = layersWireSchema.superRefine((layers, context) => {
+  mapLayersToFaults(layers).forEach((failure) => {
+    context.addIssue({
+      code: "custom",
+      message: mapFailureToText({
+        table: SETTINGS_FAULT_FIELDS,
+        wording: { failure, whole: "layers" },
+      }),
+      params: failure,
+    });
+  });
+});
 
 export const sourceCaseSchema = z.object({
   name: z.string(),
@@ -92,7 +106,7 @@ export const sourceCaseSchema = z.object({
   source: z.string(),
   expectedLines: z.array(z.number()),
   edition: editionSchema.optional(),
-  layers: layersWireSchema.optional(),
+  layers: caseLayersSchema.optional(),
   generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
   alongside: alongsideFilesSchema.optional(),
 });
