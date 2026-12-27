@@ -10,6 +10,7 @@ export type CompilerHost = typescript.CompilerHost;
 export type Type = typescript.Type;
 export type Expression = typescript.Expression;
 export type TypeChecker = typescript.TypeChecker;
+export type TypeReference = typescript.TypeReference;
 export type CommentRange = typescript.CommentRange;
 export type Statement = typescript.Statement;
 export type Identifier = typescript.Identifier;
