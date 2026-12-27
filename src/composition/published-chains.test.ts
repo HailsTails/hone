@@ -148,7 +148,7 @@ describe("mapRuleChainsToPublishedChains", () => {
       {
         kind: "principle",
         principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides" },
-        rules: [unheld],
+        rules: [unheld, { ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" }],
         cases: [unheld],
         symptoms: [unheld],
       },
@@ -157,7 +157,13 @@ describe("mapRuleChainsToPublishedChains", () => {
     const published = mapRuleChainsToPublishedChains({ content: CONTENT, chains });
 
     expect(published).toEqual([
-      { kind: "principle", principle: ONE_PLACE_DECIDES, rules: [], cases: [], symptoms: [] },
+      {
+        kind: "principle",
+        principle: ONE_PLACE_DECIDES,
+        rules: [DOER_OR_ORCHESTRATOR],
+        cases: [],
+        symptoms: [],
+      },
     ]);
   });
 });
