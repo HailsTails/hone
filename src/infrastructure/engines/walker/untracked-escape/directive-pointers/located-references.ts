@@ -7,6 +7,7 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import type { LocatedPattern } from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
 import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { NUMBERED_REFERENCE } from "../../runner/pieces/tracker-patterns.ts";
+import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 
 const EVERY_REFERENCE = new RegExp(NUMBERED_REFERENCE.source, "g");
 const LEADING_REFERENCE = new RegExp(`^\\s*(${NUMBERED_REFERENCE.source})`);
@@ -76,7 +77,8 @@ export type ReadReferenceStanding = (request: {
 }) => ReferenceStanding;
 
 export const createReferenceReader = (options: {
-  readonly files: readonly RepoPath[];
+  readonly repository: Pick<WalkerRepository, "files" | "readPresence">;
+  readonly uncheckedFiles: readonly RepoPath[];
 }): ReadReferenceStanding => {
   const mapReferenceToStanding = (request: {
     readonly reference: string;
@@ -90,7 +92,14 @@ export const createReferenceReader = (options: {
         ? { kind: "tracked" }
         : { kind: "untracked" };
     }
-    return located.some(({ expression }) => options.files.some((file) => expression.test(file)))
+    return located.some(
+      ({ expression }) =>
+        options.repository.files.some((file) => expression.test(file)) ||
+        options.uncheckedFiles.some(
+          (file) =>
+            expression.test(file) && options.repository.readPresence({ file }) === "present",
+        ),
+    )
       ? { kind: "tracked" }
       : { kind: "missing", path: first.path };
   };

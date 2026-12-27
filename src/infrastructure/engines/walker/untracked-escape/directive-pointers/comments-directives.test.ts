@@ -898,6 +898,17 @@ describe("CD-5 configured tracker patterns", () => {
       ],
     },
     {
+      name: "flags a task whose unchecked target was deleted while still indexed",
+      comment: "// TODO(spec-10) later",
+      found: [
+        {
+          check: ADDRESS,
+          anchor: { line: 7, column: 2 },
+          snippet: "no tracked file at specs/10.md: // TODO(spec-10) later",
+        },
+      ],
+    },
+    {
       name: "flags a task whose reference names no tracked file, saying which",
       comment: "// TODO(spec-8) later",
       found: [
@@ -909,7 +920,12 @@ describe("CD-5 configured tracker patterns", () => {
       ],
     },
   ])("$name", ({ comment, found }) => {
-    const paths = { file: FILE, checked: "specs/7.md", unchecked: "specs/9.md" };
+    const paths = {
+      file: FILE,
+      checked: "specs/7.md",
+      unchecked: "specs/9.md",
+      deleted: "specs/10.md",
+    };
     assert(areRepoPaths(paths));
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
@@ -921,8 +937,12 @@ describe("CD-5 configured tracker patterns", () => {
     });
     const prepared = check.createPreparedCheck({
       bindings: [{ ...clause, edition: edition.value }],
-      repository: { ...REPOSITORY, files: [paths.file, paths.checked] },
-      uncheckedFiles: [paths.unchecked],
+      repository: {
+        ...REPOSITORY,
+        files: [paths.file, paths.checked],
+        readPresence: ({ file }) => (file === paths.deleted ? "absent" : "present"),
+      },
+      uncheckedFiles: [paths.unchecked, paths.deleted],
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
