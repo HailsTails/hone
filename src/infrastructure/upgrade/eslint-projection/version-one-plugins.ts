@@ -83,3 +83,11 @@ export const mapCheckToVersionOneNamespace = (request: {
   readonly check: CheckAddressText;
 }): string | undefined =>
   VERSION_ONE_PLUGINS.find(({ checks }) => checks.includes(request.check))?.namespace;
+
+export const mapCheckRuleToVersionOneRuleId = (request: {
+  readonly check: CheckAddressText;
+  readonly rule: string;
+}): string | undefined => {
+  const namespace = mapCheckToVersionOneNamespace(request);
+  return namespace === undefined ? undefined : `${namespace}/${request.rule}`;
+};
