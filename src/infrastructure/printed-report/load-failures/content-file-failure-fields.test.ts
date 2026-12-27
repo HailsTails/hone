@@ -60,6 +60,14 @@ describe("mapContentFileFailureToFields", () => {
     expect(worded).toEqual(fields);
   });
 
+  it("words an install without its symptom catalogue under the file-unreadable kind, with its path", () => {
+    const failure = { kind: "symptom-catalogue-absent", path: "/install/rules" } as const;
+
+    const worded = mapContentFileFailureToFields({ failure, upgradeCommand: undefined });
+
+    expect(worded).toEqual(["file-unreadable", "/install/rules", expect.stringMatching(/\S/u)]);
+  });
+
   it.each([
     {
       upgradeCommand:

@@ -7,12 +7,7 @@ import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { createBrandedTextSchema } from "./branded-schema.ts";
 
 export const editionSchema = createBrandedTextSchema({
-  text: z.string().check(
-    z.stringFormat<TextForm>("edition", isEdition, {
-      error: "not an edition: a whole number from 1, written as text",
-      abort: true,
-    }),
-  ),
+  text: z.string().check(z.stringFormat<TextForm>("edition", isEdition, { abort: true })),
   isBranded: isEdition,
   form: "edition",
 });

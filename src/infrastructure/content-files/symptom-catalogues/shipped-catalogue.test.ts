@@ -150,11 +150,7 @@ describe("readShippedCatalogue", () => {
 
     expect(shippedCatalogue).toEqual({
       outcome: "failed",
-      error: {
-        kind: "file-unreadable",
-        path: "/install/rules",
-        detail: "the install holds no symptom catalogue",
-      },
+      error: { kind: "symptom-catalogue-absent", path: "/install/rules" },
     });
   });
 
