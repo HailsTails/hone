@@ -86,6 +86,28 @@ const mapNodeToCalleeSites = (request: {
   return root === undefined ? [] : [{ name: root.text, position: root.getStart(tree) }];
 };
 
+const mapCalleesToHits = (request: {
+  readonly bindings: readonly { readonly address: PieceHit["check"] }[];
+  readonly layer: Layer;
+  readonly imports: readonly AdapterImport[];
+  readonly callees: readonly CalleeSite[];
+  readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
+}): readonly PieceHit[] => {
+  const byName = new Map(
+    request.imports.flatMap((imported) =>
+      imported.names.map((name): readonly [string, AdapterImport] => [name, imported]),
+    ),
+  );
+  const calledRoots = new Map(request.callees.map((callee) => [callee.position, callee]));
+  return [...calledRoots.values()].flatMap((callee): readonly PieceHit[] => {
+    const imported = byName.get(callee.name);
+    if (imported === undefined) return [];
+    const anchor = request.createAnchor({ position: callee.position });
+    const snippet = `${request.layer.name} calls ${callee.name} from ${imported.adapters.name}: ${imported.specifier}`;
+    return request.bindings.map(({ address }) => ({ check: address, anchor, snippet }));
+  });
+};
+
 export const check: WalkerPiece = {
   createPreparedCheck: ({
     bindings,
@@ -132,24 +154,8 @@ export const check: WalkerPiece = {
                     );
                     callees.push(...mapNodeToCalleeSites(request));
                   },
-                  readHits: () => {
-                    const byName = new Map(
-                      imports.flatMap((imported) =>
-                        imported.names.map((name): readonly [string, AdapterImport] => [
-                          name,
-                          imported,
-                        ]),
-                      ),
-                    );
-                    const calledRoots = new Map(callees.map((callee) => [callee.position, callee]));
-                    return [...calledRoots.values()].flatMap((callee): readonly PieceHit[] => {
-                      const imported = byName.get(callee.name);
-                      if (imported === undefined) return [];
-                      const anchor = createAnchor({ position: callee.position });
-                      const snippet = `${layer.name} calls ${callee.name} from ${imported.adapters.name}: ${imported.specifier}`;
-                      return bindings.map(({ address }) => ({ check: address, anchor, snippet }));
-                    });
-                  },
+                  readHits: () =>
+                    mapCalleesToHits({ bindings, layer, imports, callees, createAnchor }),
                 };
               },
             },
