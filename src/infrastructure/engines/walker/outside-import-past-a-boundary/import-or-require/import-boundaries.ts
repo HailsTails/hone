@@ -112,6 +112,7 @@ export const check: WalkerPiece = {
     return {
       outcome: "ok",
       value: createPreparedConfinement({
+        kind: "syntax",
         mapFileToParties: (file) => mapFileToJudgingChecks({ file, confined }),
         createReader:
           ({ active, sourceFile, report }) =>
