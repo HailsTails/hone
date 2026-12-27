@@ -10,8 +10,13 @@ import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { projectAfterRecords } from "./project-after-records.ts";
+import {
+  projectAfterPrunedDebt,
+  projectAfterRecordedDebt,
+  projectAfterRecords,
+} from "./project-after-records.ts";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "settings",
@@ -171,5 +176,92 @@ describe("projectAfterRecords", () => {
       step: { step: "projected", writes: [{ path: "hone.eslint.ts", effect: "removed" }] },
       removed: [[{ path: "/repo/hone.eslint.ts" }]],
     });
+  });
+});
+
+describe("projectAfterRecordedDebt", () => {
+  it("writes no projection when record-debt changed no record, reading nothing", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const stages = createCatalogueFailingStages();
+
+    const step = await projectAfterRecordedDebt({
+      recorded: { outcomes: [], recounted: [], moved: [] },
+      stages,
+      fileRemoval: { remove: vi.fn() },
+      fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
+      path: { join: vi.fn() },
+      repoRoot: repoRoot.value,
+    });
+
+    const catalogueReads = vi.mocked(stages.catalogue).mock.calls.length;
+
+    expect({ step, catalogueReads }).toEqual({ step: { step: "not-needed" }, catalogueReads: 0 });
+  });
+
+  it("projects once record-debt moved a record to a renamed file", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = { debtFile: "hone-records/debt/loop-keyword.json", renamed: "src/renamed.ts" };
+    assert(areRepoPaths(paths));
+
+    const step = await projectAfterRecordedDebt({
+      recorded: {
+        outcomes: [],
+        recounted: [],
+        moved: [{ place: { file: paths.debtFile, index: 0 }, file: paths.renamed }],
+      },
+      stages: createCatalogueFailingStages(),
+      fileRemoval: { remove: vi.fn() },
+      fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
+      path: { join: vi.fn() },
+      repoRoot: repoRoot.value,
+    });
+
+    expect(step).toEqual({ step: "failed", failure: SETTINGS_ABSENT });
+  });
+});
+
+describe("projectAfterPrunedDebt", () => {
+  it("writes no projection when prune-debt removed nothing, reading nothing", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const stages = createCatalogueFailingStages();
+
+    const step = await projectAfterPrunedDebt({
+      pruned: { debts: { removed: [], recounted: [] }, records: [], excludes: [], fixtures: [] },
+      stages,
+      fileRemoval: { remove: vi.fn() },
+      fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
+      path: { join: vi.fn() },
+      repoRoot: repoRoot.value,
+    });
+
+    const catalogueReads = vi.mocked(stages.catalogue).mock.calls.length;
+
+    expect({ step, catalogueReads }).toEqual({ step: { step: "not-needed" }, catalogueReads: 0 });
+  });
+
+  it("projects once prune-debt removed an exclude entry", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const gone = createRepoPath("src/gone");
+    assert(gone.outcome === "ok");
+
+    const step = await projectAfterPrunedDebt({
+      pruned: {
+        debts: { removed: [], recounted: [] },
+        records: [],
+        excludes: [gone.value],
+        fixtures: [],
+      },
+      stages: createCatalogueFailingStages(),
+      fileRemoval: { remove: vi.fn() },
+      fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
+      path: { join: vi.fn() },
+      repoRoot: repoRoot.value,
+    });
+
+    expect(step).toEqual({ step: "failed", failure: SETTINGS_ABSENT });
   });
 });
