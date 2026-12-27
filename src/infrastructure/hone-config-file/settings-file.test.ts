@@ -868,8 +868,9 @@ const createFullSettings = (request: {
       },
       fixtures: [{ folders: ["."], names: ["testdata"] }],
       casing: [{ folders: [request.web], identifiers: { type: ["snake_case"] } }],
+      vendored: [{ folder: request.web, outsideParty: "acme", version: "2.1.0" }],
     },
-    declared: ["generated", "layers", "testFiles", "fixtures", "casing"],
+    declared: ["generated", "layers", "testFiles", "fixtures", "casing", "vendored"],
   },
 });
 
@@ -943,6 +944,7 @@ describe("mapSettingsToDocument", () => {
       ],
       fixtures: [{ folders: ["."], names: ["testdata"] }],
       casing: [{ folders: ["web"], identifiers: { type: ["snake_case"] } }],
+      vendored: [{ folder: "web", outsideParty: "acme", version: "2.1.0" }],
     });
   });
 

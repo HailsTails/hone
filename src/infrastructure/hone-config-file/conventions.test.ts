@@ -82,6 +82,7 @@ describe("mapDocumentToConventions", () => {
           testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
           fixtures: [{ folders: ["."], names: ["testdata"] }],
           casing: [],
+          vendored: [],
         },
         declared: ["generated", "layers", "testFiles", "fixtures"],
         earlierForms: ["testFiles", "fixtures"],
@@ -100,6 +101,17 @@ describe("mapDocumentToConventions", () => {
     expect(read).toEqual({
       outcome: "ok",
       value: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
+    });
+  });
+
+  it("reads each vendored folder with who owns it and the version it holds", () => {
+    const vendored = [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }];
+
+    const read = mapDocumentToConventions({ document: { vendored } });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { conventions: { ...DEFAULT_CONVENTIONS, vendored }, declared: ["vendored"] },
     });
   });
 
@@ -518,6 +530,10 @@ describe("mapDocumentToConventions, faults of several kinds at once", () => {
       testFiles: { suffixes: ["it"], folders: ["held"], integrationSuffixes: ["it"] },
       fixtures: ["held"],
       casing: [{ folders: ["server"], files: ["kebab-case"] }, { folders: ["web"] }],
+      vendored: [
+        { folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" },
+        { folder: "vendor/sdk", outsideParty: "acme", version: "2.2.0" },
+      ],
     };
 
     const read = mapDocumentToConventions({ document });
@@ -536,6 +552,7 @@ describe("mapDocumentToConventions, faults of several kinds at once", () => {
           { kind: "suffix-in-two-roles", suffix: "it" },
           { kind: "folder-in-two-roles", folder: "held" },
           { kind: "casing-unchosen", folders: ["web"] },
+          { kind: "vendored-folder-listed-twice", folder: "vendor/sdk" },
         ],
       },
     });
@@ -581,11 +598,14 @@ describe("mapConventionsReadingToWire", () => {
     expect(wire).toEqual({});
   });
 
-  it("writes the generated files, the layers, the test files, the fixture folders and the casing that were declared, each under its own key", () => {
+  it("writes the generated files, the layers, the test files, the fixture folders, the casing and the vendored folders that were declared, each under its own key", () => {
     const domain = createRepoPath("src/domain");
     assert(domain.outcome === "ok");
     const adapters = createRepoPath("src/adapters");
     assert(adapters.outcome === "ok");
+
+    const sdk = createRepoPath("vendor/sdk");
+    assert(sdk.outcome === "ok");
 
     const wire = mapConventionsReadingToWire({
       reading: {
@@ -602,8 +622,9 @@ describe("mapConventionsReadingToWire", () => {
           },
           fixtures: [{ folders: ["."], names: ["testdata"] }],
           casing: [{ folders: ["."], files: ["camelCase"] }],
+          vendored: [{ folder: sdk.value, outsideParty: "acme", version: "2.1.0" }],
         },
-        declared: ["generated", "layers", "testFiles", "fixtures", "casing"],
+        declared: ["generated", "layers", "testFiles", "fixtures", "casing", "vendored"],
       },
     });
 
@@ -623,6 +644,7 @@ describe("mapConventionsReadingToWire", () => {
       ],
       fixtures: [{ folders: ["."], names: ["testdata"] }],
       casing: [{ folders: ["."], files: ["camelCase"] }],
+      vendored: [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }],
     });
   });
 });

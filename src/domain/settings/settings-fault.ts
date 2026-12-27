@@ -19,6 +19,11 @@ export type FixturesFault = {
   readonly folder: string;
 };
 
+export type VendoredFault = {
+  readonly kind: "vendored-folder-listed-twice";
+  readonly folder: string;
+};
+
 export type FolderRolesFault = { readonly kind: "folder-in-two-roles"; readonly folder: string };
 
 export type ConventionsFault =
@@ -27,7 +32,8 @@ export type ConventionsFault =
   | CasingFault
   | TestFilesFault
   | FixturesFault
-  | FolderRolesFault;
+  | FolderRolesFault
+  | VendoredFault;
 
 export type SettingsFault =
   | ConventionsFault

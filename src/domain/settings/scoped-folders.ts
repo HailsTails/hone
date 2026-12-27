@@ -6,11 +6,12 @@ type FolderScopedKeys = readonly [
   Extract<ConventionKey, "testFiles">,
   Extract<ConventionKey, "fixtures">,
   Extract<ConventionKey, "casing">,
+  Extract<ConventionKey, "vendored">,
 ];
 
 export type FolderScopedKey = FolderScopedKeys[number];
 
-export const FOLDER_SCOPED_KEYS: FolderScopedKeys = ["testFiles", "fixtures", "casing"];
+export const FOLDER_SCOPED_KEYS: FolderScopedKeys = ["testFiles", "fixtures", "casing", "vendored"];
 
 export type ScopedFolder = { readonly key: FolderScopedKey; readonly folder: RepoPath };
 
@@ -33,4 +34,5 @@ export const mapConventionsToScopedFolders = (
   })),
   ...mapEntriesToScopedFolders({ key: "fixtures", entries: conventions.fixtures }),
   ...mapEntriesToScopedFolders({ key: "casing", entries: conventions.casing }),
+  ...conventions.vendored.map(({ folder }): ScopedFolder => ({ key: "vendored", folder })),
 ];

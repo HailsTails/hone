@@ -23,6 +23,7 @@ describe("createWrittenSettingsFile", () => {
           testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
           fixtures: [],
           casing: [],
+          vendored: [],
         },
         declared: [],
       },

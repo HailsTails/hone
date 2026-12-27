@@ -504,6 +504,7 @@ describe("readNamedSettings and the settings document", () => {
       },
       fixtures: [{ folders: ["."], names: ["fixtures", "__fixtures__", "test-fixtures"] }],
       casing: [],
+      vendored: [],
     };
 
     const settingsRead = readNamedSettings({

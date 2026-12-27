@@ -53,6 +53,7 @@ const BASE_SETTINGS: SettingsFile = {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       fixtures: [],
       casing: [],
+      vendored: [],
     },
     declared: [],
   },

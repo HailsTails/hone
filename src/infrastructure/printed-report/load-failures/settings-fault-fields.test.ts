@@ -48,6 +48,10 @@ describe("SETTINGS_FAULT_FIELDS", () => {
       carried: /^testFiles: apps\/web\b/u,
     },
     {
+      fault: { kind: "vendored-folder-listed-twice", folder: "vendor/sdk" },
+      carried: /^vendored: vendor\/sdk\b/u,
+    },
+    {
       fault: { kind: "suffix-in-two-roles", suffix: "e2e" },
       carried: /^testFiles\.integrationSuffixes: e2e\b/u,
     },
