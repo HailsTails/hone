@@ -23,7 +23,7 @@ describe("readPiecePlugin", () => {
 
     const read = await readPiecePlugin({
       settings: {
-        pluginNamespace: "hone-cd1",
+        pluginNamespace: "hone-untyped-value",
         pluginModule: "implicit-any-let.ts",
         rule: "implicit-any-let",
       },
@@ -60,7 +60,7 @@ describe("readPiecePlugin", () => {
 
     const read = await readPiecePlugin({
       settings: {
-        pluginNamespace: "hone-cd1",
+        pluginNamespace: "hone-untyped-value",
         reuses: "typescript-eslint",
         rule: "no-explicit-any",
       },
@@ -84,7 +84,7 @@ describe("readPiecePlugin", () => {
     });
 
     const read = await readPiecePlugin({
-      settings: { pluginNamespace: "hone-cd44", reuses: "eslint", rule: "no-such-rule" },
+      settings: { pluginNamespace: "hone-rebinding", reuses: "eslint", rule: "no-such-rule" },
       pieceRoot: PIECE_ROOT,
       path: POSIX_PATH,
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
@@ -109,7 +109,7 @@ describe("readPiecePlugin", () => {
 
     const read = await readPiecePlugin({
       settings: {
-        pluginNamespace: "hone-cd1",
+        pluginNamespace: "hone-untyped-value",
         pluginModule: "plugin.ts",
         rule: "implicit-any-let",
       },
@@ -136,7 +136,7 @@ describe("readPiecePlugin", () => {
 
     const read = await readPiecePlugin({
       settings: {
-        pluginNamespace: "hone-cd1",
+        pluginNamespace: "hone-untyped-value",
         pluginModule: "plugin.ts",
         rule: "implicit-any-let",
       },

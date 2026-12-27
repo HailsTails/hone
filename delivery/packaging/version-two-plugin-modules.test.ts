@@ -21,43 +21,44 @@ import {
   findVersionOneImports,
   mapVersionOneImportsToVersionTwo,
 } from "../../src/infrastructure/upgrade/eslint-projection/version-one-imports.ts";
+import { mapCheckToVersionOneNamespace } from "../../src/infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
 import { packagePlanOf } from "./building/package-plan.ts";
 import type { ModuleExport } from "./published-manifest/published-manifest.ts";
 import { PUBLIC_TYPE_ENTRIES } from "./type-declarations/package-declarations.ts";
 
 const EXPLICIT_ANY_SETTINGS: EslintReusePieceSettings = {
-  pluginNamespace: "hone-cd1",
+  pluginNamespace: "hone-untyped-value-explicit-any",
   reuses: "typescript-eslint",
   rule: "no-explicit-any",
 };
 
 const IMPLICIT_ANY_LET_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd1",
+  pluginNamespace: "hone-untyped-value-implicit-any-let",
   pluginModule: "implicit-any-let.ts",
   rule: "implicit-any-let",
 };
 
 const NON_NULL_ASSERTIONS_SETTINGS: EslintReusePieceSettings = {
-  pluginNamespace: "hone-cd2",
+  pluginNamespace: "hone-claimed-type-non-null-assertions",
   reuses: "eslint",
   rule: "no-restricted-syntax",
 };
 
 const NAMING_CONVENTION_SETTINGS = {
-  pluginNamespace: "hone-cd6",
+  pluginNamespace: "hone-name-off-its-casing-naming-convention",
   reuses: "typescript-eslint",
   reusesByEdition: { "3": "typescript-eslint-extended" },
   rule: "naming-convention",
 } as const;
 
 const FILENAME_CASE_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd7",
+  pluginNamespace: "hone-name-off-its-casing-filename-case",
   pluginModule: "filename-case.ts",
   rule: "filename-case",
 };
 
 const THROW_ONLY_ERROR_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd10",
+  pluginNamespace: "hone-thrown-non-error-throw-only-error",
   pluginModule: "throw-only-error.ts",
   rule: "throw-only-error",
 };
@@ -75,43 +76,43 @@ const STATIC_MEMBERS_ONLY_SETTINGS: EslintReusePieceSettings = {
 };
 
 const FOCUSED_TESTS_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd27",
+  pluginNamespace: "hone-test-switched-off-focused-tests",
   pluginModule: "test-modifiers.ts",
   rule: "focused-tests",
 };
 
 const SKIPPED_TESTS_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd27",
+  pluginNamespace: "hone-test-switched-off-focused-tests",
   pluginModule: "test-modifiers.ts",
   rule: "skipped-tests",
 };
 
 const PARAMETER_COUNT_SETTINGS: EslintReusePieceSettings = {
-  pluginNamespace: "hone-cd40",
+  pluginNamespace: "hone-positional-parameters-parameter-count",
   reuses: "typescript-eslint",
   rule: "max-params",
 };
 
 const COGNITIVE_COMPLEXITY_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd41",
+  pluginNamespace: "hone-tangled-function-cognitive-complexity",
   pluginModule: "function-complexity.ts",
   rule: "cognitive-complexity",
 };
 
 const FUNCTION_LENGTH_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd41",
+  pluginNamespace: "hone-tangled-function-cognitive-complexity",
   pluginModule: "function-complexity.ts",
   rule: "function-length",
 };
 
 const ELSE_AFTER_AN_EXIT_SETTINGS: EslintModulePieceSettings = {
-  pluginNamespace: "hone-cd42",
+  pluginNamespace: "hone-work-inside-a-condition-else-after-an-exit",
   pluginModule: "else-after-an-exit.ts",
   rule: "useless-else",
 };
 
 const PARAMETER_REASSIGNMENT_SETTINGS: EslintReusePieceSettings = {
-  pluginNamespace: "hone-cd44",
+  pluginNamespace: "hone-rebinding-parameter-reassignment",
   reuses: "eslint",
   rule: "no-param-reassign",
 };
@@ -483,12 +484,16 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-1/cd1/cd1.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: EXPLICIT_ANY_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "untyped-value#explicit-any" }),
+          ),
           rule: EXPLICIT_ANY_SETTINGS.rule,
           source: { kind: "reused", reuses: EXPLICIT_ANY_SETTINGS.reuses },
         },
         {
-          pluginNamespace: IMPLICIT_ANY_LET_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "untyped-value#implicit-any-let" }),
+          ),
           rule: IMPLICIT_ANY_LET_SETTINGS.rule,
           source: {
             kind: "module",
@@ -519,7 +524,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: NON_NULL_ASSERTIONS_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "claimed-type#non-null-assertions" }),
+          ),
           rule: NON_NULL_ASSERTIONS_SETTINGS.rule,
           source: { kind: "reused", reuses: NON_NULL_ASSERTIONS_SETTINGS.reuses },
         },
@@ -539,7 +546,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-6/cd6/cd6.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: NAMING_CONVENTION_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "name-off-its-casing#naming-convention" }),
+          ),
           rule: NAMING_CONVENTION_SETTINGS.rule,
           source: { kind: "reused", reuses: NAMING_CONVENTION_SETTINGS.reuses },
         },
@@ -559,7 +568,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-7/cd7/cd7.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: FILENAME_CASE_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "name-off-its-casing#filename-case" }),
+          ),
           rule: FILENAME_CASE_SETTINGS.rule,
           source: {
             kind: "module",
@@ -586,7 +597,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-10/cd10/cd10.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: THROW_ONLY_ERROR_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "thrown-non-error#throw-only-error" }),
+          ),
           rule: THROW_ONLY_ERROR_SETTINGS.rule,
           source: {
             kind: "module",
@@ -613,7 +626,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: CLASS_KEYWORD_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "authored-class-or-this#class-keyword" }),
+          ),
           rule: CLASS_KEYWORD_SETTINGS.rule,
           source: {
             kind: "module",
@@ -623,7 +638,11 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
           },
         },
         {
-          pluginNamespace: STATIC_MEMBERS_ONLY_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({
+              check: "authored-class-or-this#static-members-only",
+            }),
+          ),
           rule: STATIC_MEMBERS_ONLY_SETTINGS.rule,
           source: { kind: "reused", reuses: STATIC_MEMBERS_ONLY_SETTINGS.reuses },
         },
@@ -649,7 +668,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-27/cd27/cd27.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: FOCUSED_TESTS_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "test-switched-off#focused-tests" }),
+          ),
           rule: FOCUSED_TESTS_SETTINGS.rule,
           source: {
             kind: "module",
@@ -659,7 +680,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
           },
         },
         {
-          pluginNamespace: SKIPPED_TESTS_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "test-switched-off#skipped-tests" }),
+          ),
           rule: SKIPPED_TESTS_SETTINGS.rule,
           source: {
             kind: "module",
@@ -689,7 +712,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-40/cd40/cd40.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: PARAMETER_COUNT_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "positional-parameters#parameter-count" }),
+          ),
           rule: PARAMETER_COUNT_SETTINGS.rule,
           source: { kind: "reused", reuses: PARAMETER_COUNT_SETTINGS.reuses },
         },
@@ -709,7 +734,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-41/cd41/cd41.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: COGNITIVE_COMPLEXITY_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "tangled-function#cognitive-complexity" }),
+          ),
           rule: COGNITIVE_COMPLEXITY_SETTINGS.rule,
           source: {
             kind: "module",
@@ -719,7 +746,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
           },
         },
         {
-          pluginNamespace: FUNCTION_LENGTH_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "long-function#function-length" }),
+          ),
           rule: FUNCTION_LENGTH_SETTINGS.rule,
           source: {
             kind: "module",
@@ -749,7 +778,11 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-42/cd42/cd42.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: ELSE_AFTER_AN_EXIT_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({
+              check: "work-inside-a-condition#else-after-an-exit",
+            }),
+          ),
           rule: ELSE_AFTER_AN_EXIT_SETTINGS.rule,
           source: {
             kind: "module",
@@ -776,7 +809,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-44/cd44/cd44.eslint-plugin.js";\nexport default [];\n',
       rules: [
         {
-          pluginNamespace: PARAMETER_REASSIGNMENT_SETTINGS.pluginNamespace,
+          pluginNamespace: String(
+            mapCheckToVersionOneNamespace({ check: "rebinding#parameter-reassignment" }),
+          ),
           rule: PARAMETER_REASSIGNMENT_SETTINGS.rule,
           source: { kind: "reused", reuses: PARAMETER_REASSIGNMENT_SETTINGS.reuses },
         },

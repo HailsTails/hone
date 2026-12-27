@@ -1262,19 +1262,19 @@ describe("createProjectionSteps reading namespace plugins", () => {
     const plugins = await steps.readNamespacePlugins({
       ...request,
       file: built.value,
-      requested: [{ namespace: "hone-cd2", importName: "piece0" }],
+      requested: [{ namespace: "hone-claimed-type", importName: "piece0" }],
     });
 
     expect(plugins).toEqual({
       outcome: "ok",
       value: [
         {
-          namespace: "hone-cd2",
+          namespace: "hone-claimed-type",
           importName: "piece0",
           imports: [
             'import piece0_create from "./node_modules/@hailstails/hone/src/namespace-plugin.ts";',
           ],
-          plugin: 'piece0_create({ namespace: "hone-cd2", plugins: [], selected: {} })',
+          plugin: 'piece0_create({ namespace: "hone-claimed-type", plugins: [], selected: {} })',
           rules: [],
         },
       ],

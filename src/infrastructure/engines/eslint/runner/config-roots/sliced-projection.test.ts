@@ -346,14 +346,14 @@ describe("createNamespaceImports", () => {
     assert(repoRoot.outcome === "ok");
     const explicitAny: ProjectionRule = {
       ...CLASS_RULE,
-      ruleId: "hone-cd1/no-explicit-any",
-      pluginNamespace: "hone-cd1",
+      ruleId: "hone-untyped-value/no-explicit-any",
+      pluginNamespace: "hone-untyped-value",
       rule: "no-explicit-any",
       source: { kind: "reused", reuses: "typescript-eslint" },
     };
     const implicitAnyLet: ProjectionRule = {
       ...explicitAny,
-      ruleId: "hone-cd1/implicit-any-let",
+      ruleId: "hone-untyped-value/implicit-any-let",
       rule: "implicit-any-let",
       source: {
         kind: "module",
@@ -382,7 +382,7 @@ describe("createNamespaceImports", () => {
           rules: [{ rule: "no-class-authoring", source: 0 }],
         },
         {
-          namespace: "hone-cd1",
+          namespace: "hone-untyped-value",
           sources: [
             "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.js",
             "@hailstails/hone/reused-rules/typescript-eslint",

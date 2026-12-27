@@ -10,11 +10,11 @@ import {
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
-import cd41Plugin from "./function-complexity.ts";
+import functionComplexityPlugin from "./function-complexity.ts";
 
 const PIECE_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/..`);
 
-const loadedPlugin = eslintPluginModuleSchema.parse({ default: cd41Plugin }).default;
+const loadedPlugin = eslintPluginModuleSchema.parse({ default: functionComplexityPlugin }).default;
 
 const PEERS = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../..`,
@@ -329,7 +329,7 @@ describe("cognitive-complexity rule through the ESLint runner's lintSourceCases"
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
-        pluginNamespace: "hone-cd41",
+        pluginNamespace: "hone-tangled-function",
         rule: "cognitive-complexity",
         options: [],
         cases: [{ ...sourceCase, fileName: path.value }],
@@ -358,7 +358,7 @@ describe("function-length rule through the ESLint runner's lintSourceCases", () 
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
-        pluginNamespace: "hone-cd41",
+        pluginNamespace: "hone-tangled-function",
         rule: "function-length",
         options: [],
         cases: [{ ...sourceCase, fileName: path.value }],

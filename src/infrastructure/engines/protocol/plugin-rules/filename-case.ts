@@ -128,6 +128,6 @@ const filenameCase = siteRule({
 });
 
 export default {
-  meta: { name: "hone-cd7", version: "0.0.0-local" },
+  meta: { name: "hone-filename-case", version: "0.0.0-local" },
   rules: { "filename-case": filenameCase },
 };

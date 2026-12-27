@@ -133,6 +133,6 @@ const uselessElse = siteRule({
 });
 
 export default {
-  meta: { name: "hone-cd42", version: "0.0.0-local" },
+  meta: { name: "hone-else-after-an-exit", version: "0.0.0-local" },
   rules: { "useless-else": uselessElse },
 };

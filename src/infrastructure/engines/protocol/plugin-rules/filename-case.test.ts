@@ -9,7 +9,7 @@ import {
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
-import cd7Plugin from "./filename-case.ts";
+import filenameCasePlugin from "./filename-case.ts";
 
 describe("filename-case rule through the ESLint runner's lintSourceCases", () => {
   it.each([
@@ -171,8 +171,8 @@ describe("filename-case rule through the ESLint runner's lintSourceCases", () =>
 
     const findings = await eslint.lintSourceCases({
       cwd: absolutePathSchema.parse(`${import.meta.dirname}/..`),
-      plugin: eslintPluginModuleSchema.parse({ default: cd7Plugin }).default,
-      pluginNamespace: "hone-cd7",
+      plugin: eslintPluginModuleSchema.parse({ default: filenameCasePlugin }).default,
+      pluginNamespace: "hone-name-off-its-casing",
       rule: "filename-case",
       options,
       cases: [{ name: "named", fileName: paths.file, source: "export {};\n", expectedLines }],
@@ -188,7 +188,7 @@ describe("filename-case rule through the ESLint runner's lintSourceCases", () =>
 describe("filename-case rule's report", () => {
   it("names each casing chosen for the file", () => {
     const report = vi.fn();
-    const { rules } = eslintPluginModuleSchema.parse({ default: cd7Plugin }).default;
+    const { rules } = eslintPluginModuleSchema.parse({ default: filenameCasePlugin }).default;
     const rule = rules["filename-case"];
     assert.isDefined(rule);
     const listeners = rule.create({

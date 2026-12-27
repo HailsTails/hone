@@ -74,7 +74,7 @@ const PARAMETER_COUNT_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/eslint/positional-parameters/parameter-count",
   settings: {
-    pluginNamespace: "hone-cd40",
+    pluginNamespace: "hone-positional-parameters",
     pluginModule: "cd40/cd40.eslint-plugin.ts",
     rule: "max-params",
   },
@@ -90,7 +90,7 @@ const SKIPPED_TESTS_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/eslint/test-switched-off/skipped-tests",
   settings: {
-    pluginNamespace: "hone-cd27",
+    pluginNamespace: "hone-test-switched-off",
     pluginModule: "cd27/cd27.eslint-plugin.ts",
     rule: "skipped-tests",
   },
@@ -241,7 +241,7 @@ describe("createProjectedNamedChecks", () => {
       edition: secondEdition.value,
       checkOptions: { kind: "skipped-tests", coverage: "including-conditional-and-todo" },
       settings: {
-        pluginNamespace: "hone-cd27",
+        pluginNamespace: "hone-test-switched-off",
         pluginModule: "cd27/cd27.eslint-plugin.ts",
         rule: "skipped-tests",
       },
@@ -323,7 +323,7 @@ describe("createProjectedNamedChecks", () => {
         ...SKIPPED_TESTS_BINDING,
         edition: selectedEdition.value,
         settings: {
-          pluginNamespace: "hone-cd27",
+          pluginNamespace: "hone-test-switched-off",
           reuses: "typescript-eslint",
           reusesByEdition: { "3": "typescript-eslint-extended" },
           rule: "skipped-tests",
@@ -678,7 +678,11 @@ describe("createProjectedNamedChecks", () => {
     assert(firstEdition.outcome === "ok");
     const reusingBinding: CheckBinding = {
       ...PARAMETER_COUNT_BINDING,
-      settings: { pluginNamespace: "hone-cd40", reuses: "typescript-eslint", rule: "max-params" },
+      settings: {
+        pluginNamespace: "hone-positional-parameters",
+        reuses: "typescript-eslint",
+        rule: "max-params",
+      },
       edition: firstEdition.value,
     };
 

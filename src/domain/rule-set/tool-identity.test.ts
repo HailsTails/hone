@@ -19,7 +19,7 @@ describe("TOOL_IDENTITY", () => {
     expect(TOOL_IDENTITY.ownRuleSet).toBe("hone");
   });
 
-  it("reserves the ESLint namespace hone-core for its own projection blocks and governance rule, apart from every discipline's hone and hone-cd<N> namespaces", () => {
+  it("reserves the ESLint namespace hone-core for its own projection blocks and governance rule", () => {
     expect(TOOL_IDENTITY.reservedEslintNamespace).toBe("hone-core");
   });
 
@@ -39,7 +39,9 @@ describe("TOOL_IDENTITY", () => {
   ] as const)(
     "files the package %s under the stem %s, the way npm pack names its tarball",
     (packageName, stem) => {
-      expect(packageFileStemOf({ packageName })).toBe(stem);
+      const filed = packageFileStemOf({ packageName });
+
+      expect(filed).toBe(stem);
     },
   );
 

@@ -507,7 +507,7 @@ const functionLength = siteRule({
 });
 
 export default {
-  meta: { name: "hone-cd41", version: "0.0.0-local" },
+  meta: { name: "hone-function-complexity", version: "0.0.0-local" },
   rules: {
     "cognitive-complexity": cognitiveComplexity,
     "function-length": functionLength,

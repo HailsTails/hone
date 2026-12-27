@@ -3365,7 +3365,7 @@ describe("createRequestChecksRunner, over Hone's naming check bound at an editio
           checkOptions: { kind: "piece" },
           pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/name-off-its-casing/naming-convention`,
           settings: {
-            pluginNamespace: "hone-cd6",
+            pluginNamespace: "hone-name-off-its-casing",
             reuses: "typescript-eslint",
             rule: "naming-convention",
           },
@@ -4221,7 +4221,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
           address: "positional-parameters#parameter-count",
           engine: "oxlint",
           settings: {
-            pluginNamespace: "hone-cd40",
+            pluginNamespace: "hone-positional-parameters",
             reuses: "typescript-eslint",
             rule: "max-params",
           },

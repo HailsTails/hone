@@ -5,7 +5,7 @@
     "keyword": "function"
   },
   "settings": {
-    "pluginNamespace": "hone-cd41",
+    "pluginNamespace": "hone-tangled-function-cognitive-complexity",
     "pluginModule": "function-complexity.ts",
     "rule": "cognitive-complexity"
   },

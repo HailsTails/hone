@@ -40,7 +40,7 @@ describe("createEslintPieceSettings", () => {
     const third = createEdition("3");
     assert(third.outcome === "ok");
     const settings = {
-      pluginNamespace: "hone-cd6",
+      pluginNamespace: "hone-name-off-its-casing",
       rule: "naming-convention",
       reuses: "typescript-eslint",
       reusesByEdition: { "3": "typescript-eslint-extended" },
@@ -51,7 +51,7 @@ describe("createEslintPieceSettings", () => {
     expect(created).toStrictEqual({
       outcome: "ok",
       value: {
-        pluginNamespace: "hone-cd6",
+        pluginNamespace: "hone-name-off-its-casing",
         rule: "naming-convention",
         reuses,
         reusesByEdition: new Map([[third.value, "typescript-eslint-extended"]]),
@@ -77,7 +77,7 @@ describe("createEslintPieceSettings", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = {
-      pluginNamespace: "hone-cd6",
+      pluginNamespace: "hone-name-off-its-casing",
       rule: "naming-convention",
       reuses: "typescript-eslint",
       reusesByEdition,

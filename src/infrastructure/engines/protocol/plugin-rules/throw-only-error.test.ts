@@ -10,18 +10,7 @@ import {
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
-import cd10Plugin from "./throw-only-error.ts";
-
-const PIECE_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/..`);
-
-const loadedPlugin = eslintPluginModuleSchema.parse({ default: cd10Plugin }).default;
-
-const PEERS = defaultEslintToolchainPeers({
-  installRoot: `${import.meta.dirname}/../../../../..`,
-  installForm: "source",
-});
-
-const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
+import throwOnlyErrorPlugin from "./throw-only-error.ts";
 
 const flagCases = [
   {
@@ -122,16 +111,22 @@ describe("throw-only-error rule through the ESLint runner's lintSourceCases", ()
     async ({ fileName, ...sourceCase }) => {
       const path = createRepoPath(fileName);
       assert(path.outcome === "ok");
+      const plugin = eslintPluginModuleSchema.parse({ default: throwOnlyErrorPlugin }).default;
+      const peers = defaultEslintToolchainPeers({
+        installRoot: `${import.meta.dirname}/../../../../..`,
+        installForm: "source",
+      });
+      const loadedToolchain = await loadEslintToolchain({ peers });
       assert(loadedToolchain.outcome === "ok");
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
-        reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+        reusedRuleSources: createReusedRuleSourcesPort(peers),
       });
 
       const findings = await eslint.lintSourceCases({
-        cwd: PIECE_ROOT,
-        plugin: loadedPlugin,
-        pluginNamespace: "hone-cd10",
+        cwd: absolutePathSchema.parse(`${import.meta.dirname}/..`),
+        plugin,
+        pluginNamespace: "hone-thrown-non-error",
         rule: "throw-only-error",
         options: [],
         cases: [{ ...sourceCase, fileName: path.value }],

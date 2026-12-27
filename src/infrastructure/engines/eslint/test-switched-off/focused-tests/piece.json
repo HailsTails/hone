@@ -5,7 +5,7 @@
     "keyword": "only"
   },
   "settings": {
-    "pluginNamespace": "hone-cd27",
+    "pluginNamespace": "hone-test-switched-off-focused-tests",
     "pluginModule": "test-modifiers.ts",
     "rule": "focused-tests"
   },

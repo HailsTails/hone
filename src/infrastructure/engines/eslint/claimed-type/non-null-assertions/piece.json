@@ -6,7 +6,7 @@
   },
   "conventions": ["generated"],
   "settings": {
-    "pluginNamespace": "hone-cd2",
+    "pluginNamespace": "hone-claimed-type-non-null-assertions",
     "reuses": "eslint",
     "rule": "no-restricted-syntax"
   }

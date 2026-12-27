@@ -6,7 +6,7 @@
   },
   "conventions": ["generated"],
   "settings": {
-    "pluginNamespace": "hone-cd1",
+    "pluginNamespace": "hone-untyped-value-implicit-any-let",
     "pluginModule": "implicit-any-let.ts",
     "rule": "implicit-any-let"
   },

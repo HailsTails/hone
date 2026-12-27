@@ -10,11 +10,11 @@ import {
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
-import cd27Plugin from "./test-modifiers.ts";
+import testModifiersPlugin from "./test-modifiers.ts";
 
 const PIECE_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/..`);
 
-const loadedPlugin = eslintPluginModuleSchema.parse({ default: cd27Plugin }).default;
+const loadedPlugin = eslintPluginModuleSchema.parse({ default: testModifiersPlugin }).default;
 
 const PEERS = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../..`,
@@ -143,7 +143,7 @@ describe("focused-tests rule through the ESLint runner's lintSourceCases", () =>
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
-        pluginNamespace: "hone-cd27",
+        pluginNamespace: "hone-test-switched-off",
         rule: "focused-tests",
         options: [],
         cases: [{ ...sourceCase, fileName: path.value }],
@@ -172,7 +172,7 @@ describe("skipped-tests rule through the ESLint runner's lintSourceCases", () =>
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
-        pluginNamespace: "hone-cd27",
+        pluginNamespace: "hone-test-switched-off",
         rule: "skipped-tests",
         options: [],
         cases: [{ ...sourceCase, fileName: path.value }],
@@ -209,7 +209,7 @@ describe("the skipped-tests conditional and todo option", () => {
     const findings = await eslint.lintSourceCases({
       cwd: PIECE_ROOT,
       plugin: loadedPlugin,
-      pluginNamespace: "hone-cd27",
+      pluginNamespace: "hone-test-switched-off",
       rule: "skipped-tests",
       options,
       cases: [sourceCase],

@@ -5,7 +5,7 @@
   },
   "conventions": ["generated", "casing"],
   "settings": {
-    "pluginNamespace": "hone-cd7",
+    "pluginNamespace": "hone-name-off-its-casing-filename-case",
     "pluginModule": "filename-case.ts",
     "rule": "filename-case"
   },
