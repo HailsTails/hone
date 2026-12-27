@@ -1,7 +1,10 @@
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { CheckReport } from "../../../domain/report/upgrade/check-report.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type {
+  SelectedTreeFailure,
+  VersionOneProjectionFailure,
+} from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -65,7 +68,7 @@ const ESLINT = "eslint";
 const readSelectionAndTree = (request: {
   readonly check: VersionOneCheckInput;
   readonly settingsFile: RepoPath;
-}): Result<Ready, UpgradeLoadFailure> => {
+}): Result<Ready, SelectedTreeFailure> => {
   const { check } = request;
   const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
@@ -180,20 +183,20 @@ export type UpgradeBefore = {
   readonly report: () => Promise<Result<CheckReport, VersionOneProofFailure>>;
   readonly prepareProjections: (
     records: readonly ExceptionRecord[],
-  ) => Promise<Result<readonly ProjectionWrite[], UpgradeLoadFailure>>;
+  ) => Promise<Result<readonly ProjectionWrite[], VersionOneProjectionFailure>>;
   readonly mapProjectionImports: (
     request: ProjectionImports,
-  ) => Promise<Result<VersionTwoImports, UpgradeLoadFailure>>;
+  ) => Promise<Result<VersionTwoImports, VersionOneProjectionFailure>>;
 };
 
 type ReadBefore = {
   readonly request: BeforeInput;
-  readonly readReady: () => Result<Ready, UpgradeLoadFailure>;
+  readonly readReady: () => Result<Ready, SelectedTreeFailure>;
 };
 
 const mapRunnerFailuresToLoadFailure = <Value>(request: {
   readonly projected: Result<Value, RunnerFailures>;
-}): Result<Value, UpgradeLoadFailure> => {
+}): Result<Value, VersionOneProjectionFailure> => {
   const { projected } = request;
   if (projected.outcome === "ok") return projected;
   return {
@@ -255,7 +258,7 @@ const createProofReport = async ({
 
 const createProjectionWrites = async (
   before: ReadBefore & { readonly records: readonly ExceptionRecord[] },
-): Promise<Result<readonly ProjectionWrite[], UpgradeLoadFailure>> => {
+): Promise<Result<readonly ProjectionWrite[], VersionOneProjectionFailure>> => {
   const ready = before.readReady();
   if (ready.outcome === "failed") return ready;
   const projection = projectRequestOf({
@@ -270,7 +273,7 @@ const createProjectionWrites = async (
 
 const mapProjectionImportsToVersionTwo = async (
   before: ReadBefore & ProjectionImports,
-): Promise<Result<VersionTwoImports, UpgradeLoadFailure>> => {
+): Promise<Result<VersionTwoImports, VersionOneProjectionFailure>> => {
   const ready = before.readReady();
   if (ready.outcome === "failed") return ready;
   const mapped = await before.request.projection.mapImportsToVersionTwo({
@@ -286,7 +289,7 @@ const mapProjectionImportsToVersionTwo = async (
 };
 
 export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
-  let readiness: Result<Ready, UpgradeLoadFailure> | undefined;
+  let readiness: Result<Ready, SelectedTreeFailure> | undefined;
   const before: ReadBefore = {
     request,
     readReady: () => (readiness ??= readSelectionAndTree(request)),

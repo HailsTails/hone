@@ -1,5 +1,5 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { SelectionFileFailure } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -14,7 +14,7 @@ export const readRunSettings = (request: {
   readonly fileText: FileTextPort;
   readonly repoRoot: AbsolutePath;
   readonly selectionFile: RepoPath;
-}): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, UpgradeLoadFailure> => {
+}): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, SelectionFileFailure> => {
   const file = readSelectionFile({
     fileText: request.fileText,
     path: createAbsolutePath({ root: request.repoRoot, file: request.selectionFile }),

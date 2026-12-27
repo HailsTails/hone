@@ -1,5 +1,5 @@
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
@@ -20,7 +20,7 @@ export type TeamLayoutProofRequest = {
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly plan: TeamLayoutPlan;
-  readonly readVersionOneAfterWriting: () => Result<VersionOneContent, UpgradeLoadFailure>;
+  readonly readVersionOneAfterWriting: () => Result<VersionOneContent, UpgradeReadFailure>;
   readonly runProof: (
     versionOne: VersionOneContent,
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;

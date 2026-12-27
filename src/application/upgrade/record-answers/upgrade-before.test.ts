@@ -9,7 +9,7 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -311,7 +311,11 @@ const createEslintMeasuredBefore = (request: {
 
 describe("createUpgradeBefore", () => {
   it("reads the version one selection once, at first use, and shares the refusal across its calls", async () => {
-    const ABSENT: UpgradeLoadFailure = { kind: "selection-absent", repo: REPO };
+    const UNREADABLE: FileUnreadable = {
+      kind: "file-unreadable",
+      path: "/repo/disciplines.json",
+      detail: "EACCES",
+    };
     const roots = UPGRADE_ROOTS;
     assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
@@ -320,7 +324,7 @@ describe("createUpgradeBefore", () => {
     const { projectionFile, settingsFile } = files;
     const read = vi
       .fn<SelectionRepository["read"]>()
-      .mockReturnValue({ outcome: "failed", error: ABSENT });
+      .mockReturnValue({ outcome: "failed", error: UNREADABLE });
     const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
 
     const before = createUpgradeBefore(input);
@@ -336,13 +340,13 @@ describe("createUpgradeBefore", () => {
 
     expect({ readsBeforeUse, report, findings, projections, projectionImports }).toEqual({
       readsBeforeUse: [],
-      report: { outcome: "failed", error: { kind: "load-failed", failure: ABSENT } },
+      report: { outcome: "failed", error: { kind: "load-failed", failure: UNREADABLE } },
       findings: {
         outcome: "failed",
-        error: { kind: "version-one-unloaded", failure: ABSENT },
+        error: { kind: "version-one-unloaded", failure: UNREADABLE },
       },
-      projections: { outcome: "failed", error: ABSENT },
-      projectionImports: { outcome: "failed", error: ABSENT },
+      projections: { outcome: "failed", error: UNREADABLE },
+      projectionImports: { outcome: "failed", error: UNREADABLE },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith();
     expect(input.check.git.trackedEntries).not.toHaveBeenCalled();

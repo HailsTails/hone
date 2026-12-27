@@ -109,7 +109,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     assert(oldFile.outcome === "ok");
     const failure = {
       kind: "version-one-project-failed",
-      failure: { kind: "unexpected-error", detail: "disk full" },
+      failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
       removedByVersionOne: [],
       unrestored: [
         {
@@ -128,7 +128,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(outcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\nload failure: unexpected-error disk full\n[^\n]+\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: file-unreadable disciplines\.json EACCES\n[^\n]+\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });
@@ -287,14 +287,14 @@ describe("mapUpgradeFailureToOutcome", () => {
       name: "version 1's own project fails",
       failure: {
         kind: "version-one-project-failed",
-        failure: { kind: "unexpected-error", detail: "disk full" },
+        failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
         unrestored: [],
         removedByVersionOne: [],
       },
       outcome: {
         code: 1,
         text: expect.stringMatching(
-          /^upgrade refused:\n[^\n]+\nload failure: unexpected-error disk full\n[^\n]+\n$/u,
+          /^upgrade refused:\n[^\n]+\nload failure: file-unreadable disciplines\.json EACCES\n[^\n]+\n$/u,
         ),
       },
     },
@@ -318,17 +318,23 @@ describe("mapUpgradeFailureToOutcome", () => {
       failure: {
         kind: "version-one-run-failed",
         failure: {
-          kind: "load-failed",
+          kind: "pass-failed",
           failure: {
-            kind: "runner-failed",
-            mechanism: "eslint",
-            failures: [
-              { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
-              {
-                kind: "plugin-conflict",
-                detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
-              },
-            ],
+            kind: "version-one-unloaded",
+            failure: {
+              kind: "runner-failed",
+              mechanism: "eslint",
+              failures: [
+                {
+                  kind: "tool-failed",
+                  detail: { kind: "unconverted", text: "the parser crashed" },
+                },
+                {
+                  kind: "plugin-conflict",
+                  detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+                },
+              ],
+            },
           },
         },
         unrestored: [],
@@ -835,35 +841,6 @@ describe("mapUpgradeFailureToOutcome", () => {
     });
   });
 
-  it("says what to do when a version 1 slice has no config in its folder", () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
-    assert(packageProjection.outcome === "ok");
-    const failure: UpgradeFailure = {
-      kind: "oracle-failed",
-      failure: {
-        kind: "projection-not-current",
-        file: packageProjection.value,
-        state: "unconfigured",
-      },
-      unrestored: [],
-      removedByVersionOne: [],
-    };
-
-    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
-      failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
-    });
-
-    expect(upgradeFailureOutcome).toEqual({
-      code: 1,
-      text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bpackages\/a\/disciplines\.eslint\.mjs\b[^\n]*\bunconfigured\b[^\n]*\bpackages\/a\b(?!\/)[^\n]*\n[^\n]+\n$/u,
-      ),
-    });
-  });
-
   it("says what to do when a version 1 slice is not applied by its config", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -1048,10 +1025,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     const failure: UpgradeFailure = {
       kind: "version-one-imports-unmapped",
       file: rootProjection.value,
-      failure: {
-        kind: "unexpected-error",
-        detail: "the folder of disciplines.eslint.mjs is not an absolute path",
-      },
+      failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
       unrestored: [],
       removedByVersionOne: [],
     };
@@ -1064,7 +1038,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\nload failure: unexpected-error the folder of disciplines\.eslint\.mjs is not an absolute path\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\nload failure: file-unreadable disciplines\.json EACCES\n[^\n]+\n$/u,
       ),
     });
   });
@@ -2311,7 +2285,7 @@ describe("mapUpgradeFailureToOutcome", () => {
     const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure: {
         kind: "version-one-project-failed",
-        failure: { kind: "unexpected-error", detail: "disk full" },
+        failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
         unrestored: [],
         removedByVersionOne: [],
       },

@@ -65,7 +65,6 @@ describe("createVersionOneProofReport", () => {
         invalidRecords: [],
         notAdopted: [],
         notRun: [],
-        projectionProblems: [],
         stale: [],
         uncovered: [],
         unmeasured: [],

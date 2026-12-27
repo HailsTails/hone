@@ -7,7 +7,7 @@ import {
   type UpgradeCatalogue,
   type VersionOneContent,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { TeamRuleSetsRequest } from "../../ports/upgrade/version-one-team-layout.ts";
 import {
@@ -22,19 +22,19 @@ export type ToolUpgradeContent = {
   readonly toolChecks: readonly CheckAddressText[];
   readonly readVersionOneContent: (
     request: Omit<TeamRuleSetsRequest, "toolRecordKinds">,
-  ) => Result<VersionOneContent, UpgradeLoadFailure>;
+  ) => Result<VersionOneContent, UpgradeReadFailure>;
 };
 
 export type UpgradeCatalogueReads = CatalogueReading & {
-  readonly readToolCatalogue: () => Result<ToolUpgradeCatalogue, UpgradeLoadFailure>;
+  readonly readToolCatalogue: () => Result<ToolUpgradeCatalogue, UpgradeReadFailure>;
   readonly readTeamCatalogues: (
     request: TeamRuleSetsRequest,
-  ) => Result<readonly UpgradeCatalogue[], UpgradeLoadFailure>;
+  ) => Result<readonly UpgradeCatalogue[], UpgradeReadFailure>;
 };
 
 export const readToolUpgradeContent = (
   request: UpgradeCatalogueReads,
-): Result<ToolUpgradeContent, UpgradeLoadFailure> => {
+): Result<ToolUpgradeContent, UpgradeReadFailure> => {
   const tool = request.readToolCatalogue();
   if (tool.outcome === "failed") {
     return tool;

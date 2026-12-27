@@ -15,7 +15,6 @@ import type {
   PieceFile,
 } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
@@ -465,7 +464,7 @@ const readNeededLayouts = (request: PlacedTeamRuleSet): Read<readonly VersionOne
 
 export const versionOneTeamLayoutsOf = (
   request: TeamLayoutSources & { readonly selection: ConsumerSelectionFile },
-): Result<readonly VersionOneTeamLayout[], UpgradeLoadFailure> => {
+): Result<readonly VersionOneTeamLayout[], UpgradeReadFailure> => {
   const layouts = everyOk({
     entries: findUsedTeamRuleSets(request.selection),
     resolve: (ruleSet): Read<readonly VersionOneTeamLayout[]> => {

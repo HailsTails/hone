@@ -11,16 +11,19 @@ import type {
   RecordsSplit,
 } from "../../../application/ports/upgrade/exception-repository.ts";
 import type {
-  ExceptionKind,
   PlacedEntry,
   StructuralExceptionEntry,
 } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { ExceptionKind } from "../../../domain/records/upgrade/discipline-exceptions/exception-kind.ts";
 import type { RecordPlace } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   ExceptionsFileFault,
   RecordsSplitFault,
 } from "../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type {
+  ExceptionRecordsReadFailure,
+  ExceptionRecordsSplitFailure,
+} from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -65,7 +68,7 @@ type Splitting = GroupWriting & { readonly fileRemoval: FileRemovalPort };
 
 type Layout = "single-file" | "split" | "none";
 
-type PathListing = Result<readonly RepoPath[], UpgradeLoadFailure>;
+type PathListing = Result<readonly RepoPath[], ExceptionRecordsReadFailure>;
 
 type Placement = { readonly placed: "yes"; readonly file: RepoPath } | { readonly placed: "no" };
 
@@ -113,7 +116,7 @@ export const mapEntryToPlacement = (request: {
 
 const readLayout = (
   request: Pathed & { readonly fileText: Pick<FileTextPort, "exists"> },
-): Result<Layout, UpgradeLoadFailure> => {
+): Result<Layout, ExceptionRecordsReadFailure> => {
   const single = request.fileText.exists({
     path: mapFileToAbsolutePath({ ...request, file: request.exceptionsFile }),
   });
@@ -151,7 +154,7 @@ const createJoinedListing = (request: {
 
 const createExceptionsFileRefusal = (
   request: Located & { readonly file: string; readonly faults: readonly ExceptionsFileFault[] },
-): Result<never, UpgradeLoadFailure> => ({
+): Result<never, ExceptionRecordsReadFailure> => ({
   outcome: "failed",
   error: {
     kind: "file-malformed",
@@ -175,7 +178,7 @@ const createStrayFailure = (request: Pathed & { readonly file: string }): PathLi
 
 const readFolderEntries = (
   request: Listing & { readonly folder: string },
-): Result<readonly DirectoryEntry[], UpgradeLoadFailure> => {
+): Result<readonly DirectoryEntry[], ExceptionRecordsReadFailure> => {
   const path = mapFileToAbsolutePath({ ...request, file: request.folder });
   const listed = request.directory.list({ path });
   return listed.outcome === "failed"
@@ -238,7 +241,7 @@ const readSplitFiles = (request: Listing): PathListing => {
 
 const readRecordsDocument = (
   request: DocumentReading & { readonly file: RepoPath },
-): Result<RecordsDocument, UpgradeLoadFailure> => {
+): Result<RecordsDocument, ExceptionRecordsReadFailure> => {
   const path = mapFileToAbsolutePath(request);
   const document = readVersionOneJson({ fileText: request.fileText, path });
   if (document.outcome === "failed") {
@@ -258,7 +261,7 @@ const readRecordsDocument = (
 
 const readDocumentEntries = (
   request: DocumentReading & { readonly file: RepoPath },
-): Result<readonly StructuralExceptionEntry[], UpgradeLoadFailure> => {
+): Result<readonly StructuralExceptionEntry[], ExceptionRecordsReadFailure> => {
   const document = readRecordsDocument(request);
   return document.outcome === "failed"
     ? document
@@ -297,7 +300,7 @@ const mapEntriesToMisplacedFaults = (request: {
 
 const readSplitFileEntries = (
   request: DocumentReading & { readonly file: RepoPath },
-): Result<readonly PlacedEntry[], UpgradeLoadFailure> => {
+): Result<readonly PlacedEntry[], ExceptionRecordsReadFailure> => {
   const entries = readDocumentEntries(request);
   if (entries.outcome === "failed") {
     return entries;
@@ -317,12 +320,12 @@ const readSplitFileEntries = (
 
 const readSplitEntries = (
   request: WorkingReading,
-): Result<readonly PlacedEntry[], UpgradeLoadFailure> => {
+): Result<readonly PlacedEntry[], ExceptionRecordsReadFailure> => {
   const files = readSplitFiles(request);
   if (files.outcome === "failed") {
     return files;
   }
-  return files.value.reduce<Result<readonly PlacedEntry[], UpgradeLoadFailure>>(
+  return files.value.reduce<Result<readonly PlacedEntry[], ExceptionRecordsReadFailure>>(
     (sofar, file) => {
       if (sofar.outcome === "failed") {
         return sofar;
@@ -338,7 +341,7 @@ const readSplitEntries = (
 
 const readSingleEntries = (
   request: DocumentReading,
-): Result<readonly PlacedEntry[], UpgradeLoadFailure> => {
+): Result<readonly PlacedEntry[], ExceptionRecordsReadFailure> => {
   const entries = readDocumentEntries({ ...request, file: request.exceptionsFile });
   return entries.outcome === "failed"
     ? entries
@@ -353,7 +356,7 @@ const readSingleEntries = (
 
 const readWorkingEntries = (
   request: WorkingReading,
-): Result<readonly PlacedEntry[], UpgradeLoadFailure> => {
+): Result<readonly PlacedEntry[], ExceptionRecordsReadFailure> => {
   const layout = readLayout(request);
   if (layout.outcome === "failed") {
     return layout;
@@ -370,7 +373,7 @@ const readWorkingEntries = (
 
 const writeParentFolder = (
   request: Located & { readonly directory: Pick<DirectoryPort, "create">; readonly file: RepoPath },
-): Result<void, UpgradeLoadFailure> => {
+): Result<void, ExceptionRecordsSplitFailure> => {
   const parent = request.file.split("/").slice(0, -1).join("/");
   if (parent.length === 0) {
     return { outcome: "ok", value: undefined };
@@ -387,7 +390,7 @@ const writeParentFolder = (
 
 const writeGroup = (
   request: GroupWriting & { readonly group: RuleFileGroup },
-): Result<void, UpgradeLoadFailure> => {
+): Result<void, ExceptionRecordsSplitFailure> => {
   const path = mapFileToAbsolutePath({ ...request, file: request.group.file });
   const folder = writeParentFolder({ ...request, file: request.group.file });
   if (folder.outcome === "failed") {
@@ -404,8 +407,8 @@ const writeGroup = (
 
 const writeGroups = (
   request: GroupWriting & { readonly groups: readonly RuleFileGroup[] },
-): Result<readonly RepoPath[], UpgradeLoadFailure> =>
-  request.groups.reduce<Result<readonly RepoPath[], UpgradeLoadFailure>>(
+): Result<readonly RepoPath[], ExceptionRecordsSplitFailure> =>
+  request.groups.reduce<Result<readonly RepoPath[], ExceptionRecordsSplitFailure>>(
     (sofar, group) => {
       if (sofar.outcome === "failed") {
         return sofar;
@@ -420,7 +423,7 @@ const writeGroups = (
 
 const createSplitRefusal = (
   request: Located & { readonly file: RepoPath; readonly fault: RecordsSplitFault },
-): Result<never, UpgradeLoadFailure> => ({
+): Result<never, ExceptionRecordsSplitFailure> => ({
   outcome: "failed",
   error: {
     kind: "records-unsplittable",
@@ -433,7 +436,7 @@ const createRuleFileGroups = (
   request: Pathed & {
     readonly entries: readonly StructuralExceptionEntry[];
   },
-): Result<readonly RuleFileGroup[], UpgradeLoadFailure> => {
+): Result<readonly RuleFileGroup[], ExceptionRecordsSplitFailure> => {
   const placements = request.entries.map((entry, index) => ({
     entry,
     index,
@@ -464,7 +467,9 @@ const createRuleFileGroups = (
   };
 };
 
-const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, UpgradeLoadFailure> => {
+const createSingleFileSplit = (
+  request: Splitting,
+): Result<RecordsSplit, ExceptionRecordsSplitFailure> => {
   const document = readRecordsDocument({ ...request, file: request.exceptionsFile });
   if (document.outcome === "failed") {
     return document;
@@ -503,7 +508,7 @@ const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, Upgrade
       };
 };
 
-const createSplit = (request: Splitting): Result<RecordsSplit, UpgradeLoadFailure> => {
+const createSplit = (request: Splitting): Result<RecordsSplit, ExceptionRecordsSplitFailure> => {
   const layout = readLayout(request);
   if (layout.outcome === "failed") {
     return layout;

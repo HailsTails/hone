@@ -4,7 +4,7 @@ import type {
 } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { RecordsOnDisk } from "../../../application/ports/upgrade/version-one-read.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { FilePresence } from "../../../domain/repository/file-presence.ts";
@@ -30,12 +30,12 @@ type Tree = { readonly files: readonly RepoPath[]; readonly folders: readonly Re
 
 const NOTHING: Tree = { files: [], folders: [] };
 
-const NO_TREE: Result<Tree, UpgradeLoadFailure> = { outcome: "ok", value: NOTHING };
+const NO_TREE: Result<Tree, FileUnreadable> = { outcome: "ok", value: NOTHING };
 
 const unreadable = (request: {
   readonly path: string;
   readonly detail: string;
-}): Result<never, UpgradeLoadFailure> => ({
+}): Result<never, FileUnreadable> => ({
   outcome: "failed",
   error: { kind: "file-unreadable", path: request.path, detail: request.detail },
 });
@@ -46,8 +46,8 @@ const joinedTrees = (request: { readonly trees: readonly Tree[] }): Tree => ({
 });
 
 const allOk = (request: {
-  readonly results: readonly Result<Tree, UpgradeLoadFailure>[];
-}): Result<readonly Tree[], UpgradeLoadFailure> => {
+  readonly results: readonly Result<Tree, FileUnreadable>[];
+}): Result<readonly Tree[], FileUnreadable> => {
   const failed = request.results.find((reading) => reading.outcome === "failed");
   return (
     failed ?? {
@@ -61,7 +61,7 @@ const allOk = (request: {
 
 const entryTreeOf = (
   request: RecordsOnDiskRequest & { readonly folder: RepoPath; readonly entry: DirectoryEntry },
-): Result<Tree, UpgradeLoadFailure> => {
+): Result<Tree, FileUnreadable> => {
   const shown = repoPathSchema.parse(`${request.folder}/${request.entry.name}`);
   if (request.entry.kind === "directory") {
     return folderTreeOf({ ...request, folder: shown });
@@ -74,7 +74,7 @@ const entryTreeOf = (
 
 const folderTreeOf = (
   request: RecordsOnDiskRequest & { readonly folder: RepoPath },
-): Result<Tree, UpgradeLoadFailure> => {
+): Result<Tree, FileUnreadable> => {
   const absolute = createAbsolutePath({ root: request.repoRoot, file: request.folder });
   const listed = request.directory.list({ path: absolute });
   if (listed.outcome === "failed") {
@@ -97,7 +97,7 @@ const presenceOf = (request: RecordsOnDiskRequest & { readonly shown: RepoPath }
 
 export const readRecordsOnDisk = (
   request: RecordsOnDiskRequest,
-): Result<RecordsOnDisk, UpgradeLoadFailure> => {
+): Result<RecordsOnDisk, FileUnreadable> => {
   const single = presenceOf({ ...request, shown: request.exceptionsFile }) === "present";
   const split = presenceOf({ ...request, shown: request.exceptionsFolder }) === "present";
   const tree = split ? folderTreeOf({ ...request, folder: request.exceptionsFolder }) : NO_TREE;
