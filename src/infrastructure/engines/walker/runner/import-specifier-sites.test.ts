@@ -370,8 +370,8 @@ describe("mapNodeToImportedNames", () => {
     { name: "a namespace import", text: 'import * as files from "./a.ts";\n', names: ["files"] },
     {
       name: "a renamed import, by its local name",
-      text: 'import { build as make } from "./a.ts";\n',
-      names: ["make"],
+      text: 'import { build as make, "expect" as check } from "./a.ts";\n',
+      names: ["make", "check"],
     },
     { name: "an import-equals", text: 'import files = require("./a.ts");\n', names: ["files"] },
     { name: "an import type", text: 'import type { Port } from "./a.ts";\n', names: [] },
@@ -407,8 +407,8 @@ describe("mapNodeToImportedNames", () => {
   it.each([
     {
       name: "an import type, by its imported names",
-      text: 'import type { Port, Store as Kept } from "./a.ts";\n',
-      names: ["Port", "Store"],
+      text: 'import type { Port, Store as Kept, "wire-format" as Wire } from "./a.ts";\n',
+      names: ["Port", "Store", "wire-format"],
     },
     { name: "a default import type", text: 'import type Port from "./a.ts";\n', names: ["Port"] },
     {
