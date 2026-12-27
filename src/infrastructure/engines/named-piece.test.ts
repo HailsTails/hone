@@ -36,7 +36,7 @@ describe("readNamedPiece", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
-        '{"version":2,"anchor":{"kind":"file"},"conventions":["layers"],"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
+        '{"version":2,"anchor":{"kind":"file"},"conventions":["layers",{"key":"generated","from":"2"}],"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
     });
 
     const piece = readNamedPiece({
@@ -67,7 +67,7 @@ describe("readNamedPiece", () => {
         implementation: { symptom: "ambient-randomness", check: "direct-call" },
         exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
         forms: {},
-        conventions: ["layers"],
+        conventions: ["layers", { key: "generated", from: "2" }],
       },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: PIECE_PATH });

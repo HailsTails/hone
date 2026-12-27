@@ -19,7 +19,7 @@ import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address
 import type { EngineFailure } from "../../domain/runner/engine-failure.ts";
 import type { TypeNeed } from "../../domain/runner/type-need.ts";
 import type { CheckSettingDeclarations } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
-import type { ConventionKey } from "../../domain/settings/conventions.ts";
+import type { ConventionReading } from "../../domain/settings/conventions.ts";
 import type { SettingsFileFailure } from "../../domain/settings/settings-file-failure.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import type { DirectoryPort } from "./file-system/directory-port.ts";
@@ -42,7 +42,7 @@ export type PieceClause = {
 
 export type CheckPiece = PieceClause & {
   readonly forms: Readonly<Record<string, CheckAddressText>>;
-  readonly conventions: readonly ConventionKey[];
+  readonly conventions: readonly ConventionReading[];
   readonly scope?: CheckScope | undefined;
   readonly typeNeed?: TypeNeed;
   readonly findingSpecificsFrom?: SpecificEditions | undefined;

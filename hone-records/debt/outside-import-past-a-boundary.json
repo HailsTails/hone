@@ -25,6 +25,71 @@
       "answers": "outside-import-past-a-boundary#import-or-require",
       "file": "src/infrastructure/node/process/request-port.ts",
       "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/install-proof/install-proof-plan.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/packaging/building/esbuild-bundler-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/packaging/building/package-plan.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/packaging/published-manifest/published-manifest.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/release/release-pull-request.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/release/release-state.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/release/release-tag.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/release/release-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/speed-baseline/baseline-releases.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/speed-baseline/command-line-adapter.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/speed-baseline/installed-command-adapter.ts",
+      "findings": 1
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts",
+      "findings": 2
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "vitest.config.ts",
+      "findings": 1
     }
   ]
 }

@@ -6,7 +6,11 @@
   "settings": {
     "module": "import-boundaries.ts"
   },
-  "editions": ["1", "2", "3"],
+  "editions": ["1", "2", "3", "4"],
+  "conventions": [
+    { "key": "layers", "from": "4" },
+    { "key": "generated", "from": "4" }
+  ],
   "checkSettings": {
     "confinedOutsideDependencies": {
       "kind": "text-list",

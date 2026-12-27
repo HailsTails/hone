@@ -1,6 +1,14 @@
 {
   "flag": [
     {
+      "name": "unlisted package in domain code",
+      "edition": "4",
+      "fileName": "domain/order.ts",
+      "source": "import { z } from \"zod/v4\";\n",
+      "expectedLines": [1],
+      "layers": [{ "name": "domain", "role": "domain", "folders": ["domain"] }]
+    },
+    {
       "name": "node: import",
       "fileName": "reads-file.ts",
       "source": "import { readFileSync } from \"node:fs\";\n\nexport const read = readFileSync;\n",
@@ -28,6 +36,14 @@
     }
   ],
   "allow": [
+    {
+      "name": "the module supplying a test assertion",
+      "edition": "4",
+      "fileName": "domain/order.test.ts",
+      "source": "import { expect as check } from \"vitest\";\n",
+      "expectedLines": [],
+      "layers": [{ "name": "domain", "role": "domain", "folders": ["domain"] }]
+    },
     {
       "name": "node: import in a module script before edition 3",
       "fileName": "reads-file.mjs",

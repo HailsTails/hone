@@ -676,6 +676,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
     { party: { kind: "package", dependency: "@scope/name" }, specifier: "@scope/name/client" },
     { party: { kind: "scheme", scheme: "node:" }, specifier: "node:fs" },
     { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: "node:fs" },
+    { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: "fs" },
     { party: { kind: "package", dependency: "lodash" }, specifier: "lodash/fp" },
   ])(
     "holds one bound to a $party.kind party over an import of $specifier at its check and file",

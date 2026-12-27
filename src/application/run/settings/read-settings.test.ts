@@ -783,7 +783,7 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, conventions: ["layers"] },
+        value: { ...loopsPiece, conventions: [{ key: "layers", from: firstEdition.value }] },
       }),
     });
 

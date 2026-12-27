@@ -1,13 +1,15 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type { LayerRole } from "../../../../../domain/settings/conventions.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
 import { readCheckSetting } from "./check-setting.ts";
-import { builtInImportOf } from "./node-built-in-import.ts";
+import { builtInImportOf, mapSpecifierToBareNodeName } from "./node-built-in-import.ts";
 import { sourceValueLookupOf } from "./source-bindings.ts";
 import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { joinSnippetLines } from "./source-snippet.ts";
@@ -190,6 +192,19 @@ export type ConfinedModule = {
   readonly reading: "from-on-its-line" | "every-form";
 };
 
+export const mapOutsideImportToBindings = (request: {
+  readonly parties: readonly ConfinedModule[];
+  readonly party: string;
+  readonly role: LayerRole | undefined;
+}): readonly CheckBinding[] =>
+  request.parties
+    .filter(
+      ({ packageNames }) =>
+        (request.role !== "adapters" && request.role !== "root") ||
+        packageNames.some((name) => mapSpecifierToBareNodeName(name) === request.party),
+    )
+    .map(({ binding }) => binding);
+
 export const mapSpecifierToConfinement = (request: {
   readonly parties: readonly ConfinedModule[];
   readonly reading: ConfinedModule["reading"];
@@ -241,6 +256,7 @@ type ConfinementReader<Active> =
       readonly kind: "syntax";
       readonly mapFileToParties: (file: string) => readonly Active[];
       readonly createReader: (source: {
+        readonly file: RepoPath;
         readonly active: readonly Active[];
         readonly sourceFile: SyntaxTree;
         readonly report: ReportConfinedUse;
@@ -291,6 +307,7 @@ export const createPreparedConfinement = <Active>(
           const hits: PieceHit[] = [];
           return {
             readNode: request.createReader({
+              file,
               active,
               sourceFile,
               report: ({ bindings, position, evidence }) => {

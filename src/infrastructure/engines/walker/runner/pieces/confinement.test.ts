@@ -8,7 +8,7 @@ import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { check } from "../../process-global-used-in-place/direct-global-use/process-global-used-in-place.ts";
 import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { createConfinedGlobalCallCheck } from "./confinement.ts";
+import { createConfinedGlobalCallCheck, mapOutsideImportToBindings } from "./confinement.ts";
 import { textsDisk } from "./walker-disk.ts";
 
 it("reports dialogs only to edition two and passes ordinary globals to both bindings", async () => {
@@ -102,4 +102,26 @@ it("names the binding whose additional calls setting is undeclared", async () =>
       settingKind: "text-list",
     },
   });
+});
+
+it("holds a confined party even at a wrapping boundary", () => {
+  const binding: CheckBinding = {
+    address: "outside-import-past-a-boundary#import-or-require",
+    ruleSet: "hone",
+    engine: "walker",
+    anchor: { kind: "file" },
+    pieceRoot: "/install",
+    settingValues: {},
+    edition: editionSchema.parse("4"),
+    settings: {},
+  };
+  const parties = [
+    { binding, packageNames: ["node:fs"], reading: "every-form" },
+  ] satisfies Parameters<typeof mapOutsideImportToBindings>[0]["parties"];
+
+  const confined = mapOutsideImportToBindings({ parties, party: "fs", role: "adapters" });
+  const ordinary = mapOutsideImportToBindings({ parties, party: "zod", role: "root" });
+
+  expect(confined).toEqual([binding]);
+  expect(ordinary).toEqual([]);
 });

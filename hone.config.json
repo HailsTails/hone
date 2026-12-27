@@ -128,8 +128,19 @@
       "edition": "2"
     },
     "outside-import-past-a-boundary#import-or-require": {
-      "confinedOutsideDependencies": ["eslint", "lodash"],
-      "edition": "3"
+      "confinedOutsideDependencies": [
+        "eslint",
+        "eslint-9",
+        "lodash",
+        "child_process",
+        "crypto",
+        "fs",
+        "module",
+        "os",
+        "path",
+        "url"
+      ],
+      "edition": "4"
     },
     "process-global-used-in-place#direct-global-use": {
       "edition": "2"

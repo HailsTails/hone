@@ -1,19 +1,32 @@
+import { dependencyOf } from "../../../../../domain/records/hone-records/outside-dependency.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { WrittenImport } from "../../../../../domain/runner/written-import-types.ts";
-import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
+import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
+import { createDeclaredTargets } from "../../runner/declared-import-reach.ts";
+import {
+  mapNodeToImportedNames,
+  mapNodeToWrittenImports,
+} from "../../runner/import-specifier-sites.ts";
+import { mapImportToTarget, type LayerReading } from "../../runner/layered-imports.ts";
 import {
   type ConfinedModule,
+  mapOutsideImportToBindings,
   createPreparedConfinement,
   mapSpecifierToConfinement,
   readConfiguredParties,
   type ReportConfinedUse,
 } from "../../runner/pieces/confinement.ts";
-import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
+import { mapSpecifierToBareNodeName } from "../../runner/pieces/node-built-in-import.ts";
+import {
+  mapFileToScriptEligibility,
+  testFileEligibility,
+} from "../../runner/pieces/source-scope.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
+import type { WalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { SyntaxTree, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 
 type FileReading = "ts-and-tsx" | "every-script";
 
@@ -102,10 +115,80 @@ const reportImport = (request: {
     });
 };
 
+const HARNESS_NAMES: ReadonlySet<string> = new Set(["it", "test", "describe", "expect", "assert"]);
+
+const readHarnesses = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly sourceFile: SyntaxTree;
+}): ReadonlySet<string> => {
+  const { syntaxApi, sourceFile } = request;
+  return new Set(
+    sourceFile.statements.flatMap((node) => {
+      if (
+        !syntaxApi.isImportDeclaration(node) ||
+        !syntaxApi.isStringLiteralLike(node.moduleSpecifier)
+      )
+        return [];
+      const names = mapNodeToImportedNames({ syntaxApi, node, form: "value", naming: "imported" });
+      return names.some((name) => HARNESS_NAMES.has(name)) ? [node.moduleSpecifier.text] : [];
+    }),
+  );
+};
+
+const createOutsideReader = (
+  request: LayerReading & {
+    readonly repository: WalkerRepository;
+    readonly file: RepoPath;
+    readonly sourceFile: SyntaxTree;
+    readonly syntaxApi: SyntaxApi;
+    readonly report: ReportConfinedUse;
+    readonly parties: readonly ConfinedCheck[];
+  },
+) => {
+  const { file, sourceFile, syntaxApi, repository, parties, report } = request;
+  const layer = mapFileToLayer(request);
+  const harnesses =
+    testFileEligibility({ file, testFiles: repository.testFiles }) === "eligible"
+      ? readHarnesses({ syntaxApi, sourceFile })
+      : new Set<string>();
+  return (written: WrittenImport) => {
+    if (written.form === "module-mock" || written.specifier.site === "computed") return;
+    const specifier = written.specifier.text;
+    if (harnesses.has(specifier)) return;
+    const target = mapImportToTarget({
+      ...request,
+      specifier,
+      form: written.form,
+      reach: "declared",
+    });
+    if (target !== undefined && request.files.has(target.target)) return;
+    const party = dependencyOf({ specifier: mapSpecifierToBareNodeName(specifier) });
+    const bindings = mapOutsideImportToBindings({ parties, party, role: layer?.role });
+    if (bindings.length === 0) return;
+    report({
+      bindings,
+      position: written.position,
+      evidence: {
+        snippet: `outside import: ${specifier} — use its adapter`,
+        specifics: { "outside-party": party },
+      },
+    });
+  };
+};
+
 export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => {
+  createPreparedCheck: ({
+    bindings,
+    syntaxApi,
+    repository,
+    layers = [],
+    generated = [],
+    uncheckedFiles = [],
+  }) => {
     const configured = readConfiguredParties({ bindings, setting: "confinedOutsideDependencies" });
     if (configured.outcome === "failed") return configured;
+    const declaredTargets = createDeclaredTargets({ repository, syntaxApi, uncheckedFiles });
+    const files: ReadonlySet<string> = new Set([...repository.files, ...uncheckedFiles]);
     const confined = configured.value.map(({ binding, names }) =>
       createConfinedCheck({ binding, packageNames: names }),
     );
@@ -114,13 +197,37 @@ export const check: WalkerPiece = {
       value: createPreparedConfinement({
         kind: "syntax",
         mapFileToParties: (file) => mapFileToJudgingChecks({ file, confined }),
-        createReader:
-          ({ active, sourceFile, report }) =>
-          ({ node }) => {
-            mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).forEach((written) =>
-              reportImport({ confined: active, tree: sourceFile, written, report }),
-            );
-          },
+        createReader: ({ active, sourceFile, report, file }) => {
+          const byEdition = Object.groupBy(active, ({ binding }) =>
+            mapEditionToReach({ edition: binding.edition, introducedIn: "4" }),
+          );
+          const outside =
+            byEdition.reached === undefined
+              ? undefined
+              : createOutsideReader({
+                  file,
+                  sourceFile,
+                  report,
+                  syntaxApi,
+                  parties: byEdition.reached,
+                  layers,
+                  generated,
+                  declaredTargets,
+                  files,
+                  repository,
+                });
+          return ({ node }) =>
+            mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).forEach((written) => {
+              if (byEdition["not-reached"] !== undefined)
+                reportImport({
+                  confined: byEdition["not-reached"],
+                  tree: sourceFile,
+                  written,
+                  report,
+                });
+              outside?.(written);
+            });
+        },
       }),
     };
   },

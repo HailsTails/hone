@@ -1,8 +1,14 @@
 # import-or-require
 
-Imports of the packages the repository confines, and any `node:` import.
+Edition 4 checks outside imports without a package list.
 
 ## Flags
+
+Edition 4 requires `layers`. A literal import that does not resolve to a tracked repository file is flagged outside layers with the `adapters` or `root` role. This includes type imports, re-exports, side effects, dynamic imports and `require`. Workspace packages, package imports and TypeScript paths can resolve inside the repository. Generated files belong to their outside party.
+
+Tests follow their folder’s layer. A module supplying a test’s `it`, `test`, `describe`, `expect` or `assert` value is its harness. Listed parties require a bound authorised location even in an adapter or root. Use package names such as `zod` for `zod/v4` and `fs` for both `fs` and `node:fs`.
+
+## Editions 1 to 3
 
 - `.ts` and `.tsx` files, including tests and declaration files. Edition 3 adds `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files. Generated folders such as `node_modules`, `dist`, `build` and `coverage` are skipped.
 - An import or an `export ... from`, type-only included, whose specifier is a package listed in the check's `confinedOutsideDependencies` setting (see [Settings](#settings)) or a subpath of one: `hono` covers `hono` and `hono/cors`, and `@scope/name` covers `@scope/name` and `@scope/name/client`. A longer name is a different package, so `hono` does not cover `honox` or `hono-extra`. With no packages listed, which is the default, no library import is flagged. Text in a string or a comment that reads like an import is not flagged.
@@ -22,7 +28,7 @@ Your team owns `confinedOutsideDependencies` in `hone.config.json`. To confine a
 
 ## Example
 
-With `"confinedOutsideDependencies": ["uuid"]`, both lines are flagged; with the default, only the first.
+In edition 4, both imports are flagged in a domain file even with an empty list.
 
 ```ts
 import { readFileSync } from "node:fs";

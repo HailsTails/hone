@@ -830,3 +830,52 @@ describe("edition 2 reads every form of import", () => {
     expect(hits).toEqual([]);
   });
 });
+
+it("finds an undeclared package and a built-in beside a test, leaving its harness and internal targets alone", () => {
+  const texts = {
+    "src/model.ts": "export const order = 1;",
+    "package.json": '{"workspaces":["packages/*"]}',
+    "packages/prices/package.json": '{"name":"@team/prices"}',
+    "tsconfig.json": '{"compilerOptions":{"paths":{"#orders/*":["./src/*"]}}}',
+  };
+  const file = repoPathSchema.parse("src/order.test.ts");
+  const folder = repoPathSchema.parse("src");
+  const edition = createEdition("4");
+  assert(edition.outcome === "ok");
+  const source =
+    'import { expect as check } from "tester";\nimport { z } from "zod/v4";\nimport { order } from "#orders/model";\nimport { price } from "@team/prices";\nimport { readFile } from "node:fs";\nimport { Order } from "./model";';
+  const prepared = check.createPreparedCheck({
+    bindings: [
+      {
+        ...CLAUSE_WITH_NO_SETTINGS,
+        edition: edition.value,
+        settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
+      },
+    ],
+    repository: {
+      files: repoPathSchema.array().parse([file, ...Object.keys(texts)]),
+      readPresence: () => "present",
+      disk: textsDisk({ root: "/repo", texts }),
+      testFiles: DEFAULT_TEST_FILES,
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    },
+    layers: [{ name: "domain", role: "domain", folders: [folder], reaches: [] }],
+    syntaxApi: SYNTAX_API,
+  });
+  assert(prepared.outcome === "ok");
+  const selected = prepared.value.createFileCheck({ file, readText: createUnreadableText(file) });
+  assert(selected.outcome === "ok");
+  assert(selected.value.kind === "syntax");
+  const sourceFile = parseSource(source);
+  const observers = selected.value.createObservers({ sourceFile, createAnchor: createAnchorAt() });
+  const { readNode } = observers;
+  assert.isDefined(readNode);
+
+  sourceFile.forEachChild((node) => readNode({ node }));
+  const hits = observers.readHits();
+
+  expect(hits.map(({ specifics }) => specifics)).toEqual([
+    { "outside-party": "zod" },
+    { "outside-party": "fs" },
+  ]);
+});

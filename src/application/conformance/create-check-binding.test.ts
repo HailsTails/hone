@@ -23,7 +23,7 @@ describe("createCheckBinding", () => {
         exceptions: "allowed",
         settings: { threshold: 3 },
         forms: { flagged: "scratch-file#scratch-files" },
-        conventions: ["layers"],
+        conventions: ["layers", { key: "generated", from: secondEdition.value }],
         scope: "tests",
         typeNeed: "needs-types",
         findingSpecificsFrom: { "target-type": secondEdition.value },

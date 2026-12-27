@@ -1,4 +1,6 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import { mapEditionToReach } from "../rule-set/edition-reach.ts";
+import type { Edition } from "../rule-set/edition-types.ts";
 import type { FolderCasing } from "./casing.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
 
@@ -41,6 +43,21 @@ type ConventionKeys = readonly [
 ];
 
 export type ConventionKey = ConventionKeys[number];
+
+export type ConventionReading<From extends string = Edition> =
+  | ConventionKey
+  | { readonly key: ConventionKey; readonly from: From };
+
+export const mapEditionToConventions = (request: {
+  readonly edition: Edition;
+  readonly conventions: readonly ConventionReading[];
+}): readonly ConventionKey[] =>
+  request.conventions.flatMap((reading) => {
+    if (typeof reading === "string") return [reading];
+    return mapEditionToReach({ edition: request.edition, introducedIn: reading.from }) === "reached"
+      ? [reading.key]
+      : [];
+  });
 
 export const CONVENTION_KEYS: ConventionKeys = [
   "generated",

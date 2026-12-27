@@ -176,10 +176,18 @@ export const runProjectedEngines = async (
 
   const { engines, engineRequest } = loaded.value;
   const outputs = projected.value.map(({ file }) => file);
-  const run = mapRequestToJudgedRequest({ engineRequest, outputs });
+  const judged = mapRequestToJudgedRequest({ engineRequest, outputs });
+  const tracked = new Set(engineRequest.trackedPaths);
+  const trackedOutputs = projected.value
+    .filter((output) => output.kind === "write" && tracked.has(output.file))
+    .map((output) => output.file);
   return gatheredOutcomes({
     outcomes: await Promise.all(
       engines.map(async (engine) => {
+        const run =
+          engine.name === "walker"
+            ? { ...judged, uncheckedPaths: [...judged.uncheckedPaths, ...trackedOutputs] }
+            : judged;
         const outcome = await request.runEngine({ ...engine, run });
         return listedOutcome({
           outcome:

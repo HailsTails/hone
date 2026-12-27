@@ -29,6 +29,7 @@ import {
 } from "../../../domain/settings/check-choices.ts";
 import { createSettledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
+import { mapEditionToConventions } from "../../../domain/settings/conventions.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { type ListedAddress, listedAddressText } from "../../../domain/settings/listed-address.ts";
@@ -222,7 +223,10 @@ const createSelectedCheck = (
           pieceRoot: piece.value.pieceRoot,
           settings: piece.value.settings,
           forms: piece.value.forms,
-          conventions: piece.value.conventions,
+          conventions: mapEditionToConventions({
+            conventions: piece.value.conventions,
+            edition: settled.value.edition,
+          }),
           scope: piece.value.scope,
           casing: request.file.conventions.conventions.casing,
           ...(piece.value.typeNeed === undefined ? {} : { typeNeed: piece.value.typeNeed }),

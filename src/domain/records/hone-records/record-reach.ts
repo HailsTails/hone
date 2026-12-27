@@ -128,7 +128,9 @@ const mapSpecifierToHolding = (request: {
     case "package":
       return sameName({ left: dependencyOf({ specifier }), right: party.dependency });
     case "scheme-module":
-      return sameName({ left: specifier, right: party.specifier });
+      return party.specifier === `node:${specifier}`
+        ? "holds"
+        : sameName({ left: specifier, right: party.specifier });
     case "scheme":
       return specifier.startsWith(party.scheme) ? "holds" : "does-not-hold";
   }
