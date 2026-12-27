@@ -35,6 +35,20 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads a refused measurement tree back whole", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "measurement-tree-refused",
+        fields: [{ kind: "field-refused", path: ["tracked"], refusal: { kind: "missing" } }],
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it.each([
     { kind: "root-not-absolute", foldersAbove: 2 },
     { kind: "entry-unresolved", detail: "the text is not a file: URL" },

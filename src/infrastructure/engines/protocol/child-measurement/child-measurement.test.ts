@@ -56,7 +56,7 @@ describe("createChildEnginesStage", () => {
     });
   });
 
-  it("fails as an unexpected error when the child does not finish", async () => {
+  it("fails with the child's own failure when it does not finish", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
@@ -67,7 +67,7 @@ describe("createChildEnginesStage", () => {
           kind: "launch-failed",
           parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
           stdout: "",
-          stderr: "",
+          stderr: "out of memory",
         },
       }),
     };
@@ -86,8 +86,13 @@ describe("createChildEnginesStage", () => {
       error: {
         context: "shared",
         failure: {
-          kind: "unexpected-error",
-          detail: "the measurement process did not finish: spawn ENOENT",
+          kind: "measurement-unfinished",
+          failure: {
+            kind: "launch-failed",
+            parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
+            stdout: "",
+            stderr: "out of memory",
+          },
         },
       },
     });

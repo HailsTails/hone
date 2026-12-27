@@ -6,6 +6,7 @@ import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { CatalogueReadFailure, LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
+import type { MeasurementFault } from "./measurement-fault.ts";
 import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
 
@@ -80,7 +81,8 @@ export type SharedLoadFailure =
     }
   | CatalogueNotRead
   | UpgradeNeeded
-  | SymptomUnheld;
+  | SymptomUnheld
+  | MeasurementFault;
 
 export type RunLoadFailure =
   | { readonly context: "records"; readonly failure: HoneRecordsFailure }

@@ -4,11 +4,16 @@ import type { NamedEngineRun } from "../../../../application/ports/engine/engine
 import type { ProcessPort } from "../../../../application/ports/host/process-port.ts";
 import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts";
 import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
+import type {
+  MeasurementReplyFault,
+  MeasurementRequestFault,
+} from "../../../../domain/report/measurement-fault.ts";
 import type { RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../../domain/repository/checked-tree.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../../content-files/parsed-json.ts";
 import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
@@ -102,28 +107,39 @@ const mapMeasuredToReply = (request: {
         runs: request.measured.value.map((run) => mapRunToEngineReply({ run })),
       };
 
-const decodeTree = (request: { readonly input: string }): Result<CheckedTree, string> => {
-  const parsed = mapTextToJson({ text: request.input });
-  if (parsed.outcome === "failed") {
-    return { outcome: "failed", error: `the tree is not JSON: ${parsed.error.text}` };
+const decodeTree = (request: {
+  readonly input: string;
+}): Result<CheckedTree, MeasurementRequestFault> => {
+  const document = mapTextToJson({ text: request.input });
+  if (document.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { kind: "measurement-tree-unparseable", detail: document.error },
+    };
   }
-  const tree = checkedTreeSchema.safeParse(parsed.value);
-  return tree.success
-    ? { outcome: "ok", value: tree.data }
-    : { outcome: "failed", error: z.prettifyError(tree.error) };
+  const tree = readDocumentFields({ schema: checkedTreeSchema, document: document.value });
+  return tree.outcome === "ok"
+    ? tree
+    : { outcome: "failed", error: { kind: "measurement-tree-refused", fields: tree.error } };
 };
 
 const decodeMeasuring = (request: {
   readonly arguments: readonly string[];
   readonly input: string;
-}): Result<Measuring, string> => {
-  const located = measurementArgumentsSchema.safeParse(request.arguments);
-  if (!located.success) {
-    return { outcome: "failed", error: z.prettifyError(located.error) };
+}): Result<Measuring, MeasurementRequestFault> => {
+  const located = readDocumentFields({
+    schema: measurementArgumentsSchema,
+    document: request.arguments,
+  });
+  if (located.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { kind: "measurement-arguments-refused", fields: located.error },
+    };
   }
   const tree = decodeTree(request);
   return tree.outcome === "ok"
-    ? { outcome: "ok", value: { ...located.data, tree: tree.value } }
+    ? { outcome: "ok", value: { ...located.value, tree: tree.value } }
     : tree;
 };
 
@@ -140,10 +156,7 @@ const readMeasured = async (request: {
     ? request.measure(measuring.value)
     : {
         outcome: "failed",
-        error: {
-          context: "shared",
-          failure: { kind: "arguments-invalid", detail: measuring.error },
-        },
+        error: { context: "shared", failure: measuring.error },
       };
 };
 
@@ -157,15 +170,30 @@ export const runEnginesMeasurement = async (request: {
   request.reply.write({ text: JSON.stringify(mapMeasuredToReply({ measured })) });
 };
 
-const decodeReply = (request: { readonly reply: string }): Result<MeasurementReply, string> => {
-  const parsed = mapTextToJson({ text: request.reply });
-  if (parsed.outcome === "failed") {
-    return { outcome: "failed", error: `not JSON: ${parsed.error.text}` };
+type EndedMeasurement = {
+  readonly status: number;
+  readonly reply: string;
+  readonly stderr: string;
+};
+
+const decodeReply = (
+  request: EndedMeasurement,
+): Result<MeasurementReply, MeasurementReplyFault> => {
+  const { status, stderr } = request;
+  const document = mapTextToJson({ text: request.reply });
+  if (document.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { kind: "measurement-reply-unparseable", status, stderr, detail: document.error },
+    };
   }
-  const reply = measurementReplySchema.safeParse(parsed.value);
-  return reply.success
-    ? { outcome: "ok", value: reply.data }
-    : { outcome: "failed", error: z.prettifyError(reply.error) };
+  const reply = readDocumentFields({ schema: measurementReplySchema, document: document.value });
+  return reply.outcome === "ok"
+    ? reply
+    : {
+        outcome: "failed",
+        error: { kind: "measurement-reply-refused", status, stderr, fields: reply.error },
+      };
 };
 
 const mapReplyToRuns = (reply: MeasurementReply): MeasuredRuns =>
@@ -182,22 +210,9 @@ const mapReplyToRuns = (reply: MeasurementReply): MeasuredRuns =>
         })),
       };
 
-export const decodeMeasuredRuns = (request: {
-  readonly status: number;
-  readonly reply: string;
-  readonly stderr: string;
-}): MeasuredRuns => {
+export const decodeMeasuredRuns = (request: EndedMeasurement): MeasuredRuns => {
   const reply = decodeReply(request);
   return reply.outcome === "ok"
     ? mapReplyToRuns(reply.value)
-    : {
-        outcome: "failed",
-        error: {
-          context: "shared",
-          failure: {
-            kind: "unexpected-error",
-            detail: `the measurement reply could not be decoded (exit status ${request.status}): ${reply.error}; error output: ${request.stderr}`,
-          },
-        },
-      };
+    : { outcome: "failed", error: { context: "shared", failure: reply.error } };
 };

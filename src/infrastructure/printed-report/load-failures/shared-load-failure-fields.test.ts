@@ -31,6 +31,17 @@ describe("mapSharedLoadFailureToFields, failures worded under another kind", () 
       failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       fields: ["check-missing", "loop-keyword#loops", "walker"],
     },
+    {
+      name: "a measurement child that did not finish",
+      failure: {
+        kind: "measurement-unfinished",
+        failure: {
+          kind: "policy-invalid",
+          parserText: { kind: "parser-text", parser: "node", text: "bad executable" },
+        },
+      },
+      fields: ["unexpected-error", expect.any(String), "bad executable"],
+    },
   ])("words $name", ({ failure, fields }) => {
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
