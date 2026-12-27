@@ -3,7 +3,8 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { ConfigFileSearch, EslintPort, QueryInstance } from "../toolchain/eslint-instance.ts";
+import type { ConfigFileSearch, EslintPort } from "../toolchain/eslint-instance.ts";
+import type { ConfiguredFile } from "./checks-queried-files.ts";
 import {
   type NotPlainReason,
   repoPathResolved,
@@ -19,12 +20,13 @@ export type ScriptOptionJudge = (request: {
   readonly option: Pick<ScriptOption, "location" | "effect" | "settlement" | "command">;
 }) => Promise<Result<OptionVerdict, RunnerFailure>>;
 
+type JudgedFile = Pick<ConfiguredFile, "file" | "configFile">;
+
 type JudgeContext = {
-  readonly query: Pick<QueryInstance, "configFileOf">;
   readonly eslint: Pick<EslintPort, "ignoredByPatterns">;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
-  readonly checked: readonly RepoPath[];
+  readonly checked: readonly JudgedFile[];
 };
 
 const WEAKENS: Result<OptionVerdict, RunnerFailure> = { outcome: "ok", value: { kind: "weakens" } };
@@ -37,15 +39,15 @@ const WEAKENS_NOTHING: Result<OptionVerdict, RunnerFailure> = {
 const folderSegmentsOf = (request: { readonly location: RepoPath }): readonly string[] =>
   request.location.split("/").slice(0, -1);
 
-const checkedWithin = (request: {
-  readonly checked: readonly RepoPath[];
+const listCheckedWithin = (request: {
+  readonly checked: readonly JudgedFile[];
   readonly folderSegments: readonly string[];
-}): readonly RepoPath[] => {
+}): readonly JudgedFile[] => {
   const folder = request.folderSegments.join("/");
-  return request.checked.filter((file) => folder === "" || file.startsWith(`${folder}/`));
+  return request.checked.filter(({ file }) => folder === "" || file.startsWith(`${folder}/`));
 };
 
-const resolvesTo = (request: {
+const mapSearchToConfigMatch = (request: {
   readonly search: ConfigFileSearch;
   readonly config: RepoPath;
   readonly context: JudgeContext;
@@ -60,34 +62,35 @@ const resolvesTo = (request: {
     : "other-config";
 };
 
-const configVerdict = (request: {
+const mapNamedConfigToVerdict = (request: {
   readonly context: JudgeContext;
   readonly location: RepoPath;
   readonly config: string;
-}): Promise<Result<OptionVerdict, RunnerFailure>> => {
+}): Result<OptionVerdict, RunnerFailure> => {
   const folderSegments = folderSegmentsOf(request);
   const config = repoPathResolved({ baseSegments: folderSegments, path: request.config });
-  if (config.outcome === "failed") return Promise.resolve(WEAKENS);
-  const files = checkedWithin({ checked: request.context.checked, folderSegments });
-  if (files.length === 0) return Promise.resolve(WEAKENS);
-  return Promise.all(files.map((file) => request.context.query.configFileOf({ file }))).then(
-    (searches) =>
-      searches.every(
-        (search) =>
-          resolvesTo({ search, config: config.value, context: request.context }) === "same-config",
-      )
-        ? WEAKENS_NOTHING
-        : WEAKENS,
-  );
+  if (config.outcome === "failed") return WEAKENS;
+  const files = listCheckedWithin({ checked: request.context.checked, folderSegments });
+  if (files.length === 0) return WEAKENS;
+  return files.every(
+    ({ configFile }) =>
+      mapSearchToConfigMatch({
+        search: configFile,
+        config: config.value,
+        context: request.context,
+      }) === "same-config",
+  )
+    ? WEAKENS_NOTHING
+    : WEAKENS;
 };
 
-const ignorePatternVerdict = (request: {
+const readIgnorePatternVerdict = (request: {
   readonly context: JudgeContext;
   readonly location: RepoPath;
   readonly pattern: string;
 }): Promise<Result<OptionVerdict, RunnerFailure>> => {
   const folderSegments = folderSegmentsOf(request);
-  const files = checkedWithin({ checked: request.context.checked, folderSegments });
+  const files = listCheckedWithin({ checked: request.context.checked, folderSegments });
   if (files.length === 0) return Promise.resolve(WEAKENS);
   const cwd = request.context.path.resolve({
     path: request.context.path.join({ segments: [request.context.repoRoot, ...folderSegments] }),
@@ -97,7 +100,7 @@ const ignorePatternVerdict = (request: {
     .ignoredByPatterns({
       cwd: cwd.value,
       patterns: [request.pattern],
-      paths: files.map((file) => file.split("/").slice(folderSegments.length).join("/")),
+      paths: files.map(({ file }) => file.split("/").slice(folderSegments.length).join("/")),
     })
     .then((states) => {
       if (states.outcome === "failed") return states;
@@ -105,7 +108,7 @@ const ignorePatternVerdict = (request: {
     });
 };
 
-export const scriptOptionJudge =
+export const createScriptOptionJudge =
   (context: JudgeContext): ScriptOptionJudge =>
   ({ option }) => {
     if (option.effect.kind === "weakens" || option.settlement.kind === "unresolved")
@@ -118,9 +121,15 @@ export const scriptOptionJudge =
     }
     switch (option.effect.kind) {
       case "names-config":
-        return configVerdict({ context, location: option.location, config: option.effect.config });
+        return Promise.resolve(
+          mapNamedConfigToVerdict({
+            context,
+            location: option.location,
+            config: option.effect.config,
+          }),
+        );
       case "ignores-pattern":
-        return ignorePatternVerdict({
+        return readIgnorePatternVerdict({
           context,
           location: option.location,
           pattern: option.effect.pattern,

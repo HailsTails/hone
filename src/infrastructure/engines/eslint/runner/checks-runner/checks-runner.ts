@@ -85,15 +85,16 @@ import {
   createMisnamedDisableRule,
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
-  queriedFiles,
+  readConfiguredFiles,
   createNamedQueryExceptions,
   createProjectionEffect,
   mapProjectionToJudgedMiss,
   type ProjectionRequest,
+  type ConfiguredFiles,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
 import { readTrackedNamedExceptions } from "../native-exceptions/checks-tracked-exceptions.ts";
-import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
+import { createScriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import { createEslintBindings, type EslintBinding } from "../pieces/eslint-binding.ts";
 import { type LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import { mergeNamespacePlugins } from "../pieces/namespace-plugin.ts";
@@ -777,8 +778,7 @@ type LintRequest = {
   readonly checkRuleIds: readonly string[];
   readonly projectionSelected: readonly SelectedNamedCheck[];
   readonly plugins: Readonly<Record<string, GovernedPlugin>>;
-  readonly queried: QueriedFiles;
-  readonly query: QueryInstance;
+  readonly queried: ConfiguredFiles;
   readonly ports: ChecksRunnerPorts;
   readonly versionOneRuleIds: readonly VersionOneRuleId[];
 };
@@ -831,12 +831,11 @@ const readTrackedExceptions = (
     suppressionsAt: repository.suppressionsAt,
     trackedPaths: run.trackedPaths,
     selected: request.projectionSelected,
-    judge: scriptOptionJudge({
-      query: request.query,
+    judge: createScriptOptionJudge({
       eslint: ports.eslint,
       path: ports.path,
       repoRoot: run.repoRoot,
-      checked: request.queried.checked.map((checked) => checked.file),
+      checked: request.queried.checked,
     }),
   });
 };
@@ -949,10 +948,7 @@ const createProjectionReach: ProjectionReachRead = (request) => {
   return { nestedConfigurations, unprojectedFolders };
 };
 
-type QueriedRunRequest = Omit<
-  LintRequest,
-  "queried" | "query" | "projectionSelected" | "answeredByPlace"
-> & {
+type QueriedRunRequest = Omit<LintRequest, "queried" | "projectionSelected" | "answeredByPlace"> & {
   readonly platform: EslintPlatformPorts;
   readonly status: ProjectionStatus;
   readonly lookup: EslintConfigLookup;
@@ -960,11 +956,11 @@ type QueriedRunRequest = Omit<
   readonly readProjectionReach: ProjectionReachRead;
 };
 
-const queryFiles = (
+const readRunFiles = (
   request: Pick<QueriedRunRequest, "run" | "ports" | "names" | "status"> &
-    Pick<LintRequest, "query" | "projectionSelected">,
-): Promise<Outcome<QueriedFiles>> =>
-  queriedFiles({
+    Pick<LintRequest, "projectionSelected"> & { readonly query: QueryInstance },
+): Promise<Outcome<ConfiguredFiles>> =>
+  readConfiguredFiles({
     query: request.query,
     files: request.run.files,
     ruleIds: request.projectionSelected.map((entry) => entry.ruleId),
@@ -1020,7 +1016,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
     ...entry,
     ruleId: request.names.ruleIds.get(entry.address) ?? entry.ruleId,
   }));
-  const queried = await queryFiles({ ...request, query: query.value, projectionSelected });
+  const queried = await readRunFiles({ ...request, query: query.value, projectionSelected });
   if (queried.outcome === "failed") {
     return mapFailureToFailures(queried);
   }
@@ -1037,7 +1033,6 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
       ...request,
       projectionSelected,
       answeredByPlace: inspected.answeredByPlace,
-      query: query.value,
       queried: queried.value,
     },
   });

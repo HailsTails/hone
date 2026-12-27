@@ -1,5 +1,5 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
+import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
   answeredAt,
   type AnsweredByPlace,
@@ -17,10 +17,15 @@ import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.
 import { mappedOutcome } from "../checks-outcomes.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
-import { brokenConfigVerdict, type GoverningIgnores } from "../config-roots/governing-config.ts";
+import {
+  type GoverningIgnores,
+  readBrokenConfigVerdict,
+  readConfigFilesAbove,
+} from "../config-roots/governing-config.ts";
 import type {
   ConfigFileSearch,
-  IgnoredState,
+  FileReading,
+  FolderConfigFiles,
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
@@ -37,62 +42,18 @@ export type QueriedFiles = {
   readonly checked: readonly CheckedFile[];
 };
 
-type QueriedFile =
-  | { readonly file: RepoPath; readonly ignored: "ignored" }
-  | {
-      readonly file: RepoPath;
-      readonly ignored: "checked";
-      readonly states: CheckedFile["states"];
-    };
+export type ConfiguredFile = CheckedFile & { readonly configFile: ConfigFileSearch };
+
+export type ConfiguredFiles = {
+  readonly ignored: readonly RepoPath[];
+  readonly checked: readonly ConfiguredFile[];
+};
 
 export type ConfigLocation = {
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly governingIgnoreOf: GoverningIgnores;
   readonly names: { readonly settingsFile: string; readonly projectionFile: string };
-};
-
-const fileRuleStates = (request: {
-  readonly query: QueryInstance;
-  readonly file: RepoPath;
-  readonly ruleId: string;
-}): Promise<RunnerOutcome<CheckedFile["states"]>> =>
-  request.query.ruleState({ file: request.file, ruleId: request.ruleId }).then((state) =>
-    mappedOutcome({
-      outcome: state,
-      map: (ruleState) => [{ ruleId: request.ruleId, state: ruleState }],
-    }),
-  );
-
-const checkedQueriedFile = (request: {
-  readonly query: QueryInstance;
-  readonly file: RepoPath;
-  readonly ruleIds: readonly string[];
-}): Promise<RunnerOutcome<readonly QueriedFile[]>> =>
-  Promise.all(
-    request.ruleIds.map((ruleId) =>
-      fileRuleStates({ query: request.query, file: request.file, ruleId }),
-    ),
-  ).then((outcomes) =>
-    mappedOutcome({
-      outcome: gatheredOutcomes({ outcomes }),
-      map: (states): readonly QueriedFile[] => [{ file: request.file, ignored: "checked", states }],
-    }),
-  );
-
-const queriedFileOf = (request: {
-  readonly ignoredState: RunnerOutcome<IgnoredState>;
-  readonly query: QueryInstance;
-  readonly file: RepoPath;
-  readonly ruleIds: readonly string[];
-}): Promise<RunnerOutcome<readonly QueriedFile[]>> => {
-  if (request.ignoredState.outcome === "failed") {
-    return Promise.resolve(request.ignoredState);
-  }
-  if (request.ignoredState.value === "ignored") {
-    return Promise.resolve({ outcome: "ok", value: [{ file: request.file, ignored: "ignored" }] });
-  }
-  return checkedQueriedFile({ query: request.query, file: request.file, ruleIds: request.ruleIds });
 };
 
 type UnloadableConfig = {
@@ -139,118 +100,110 @@ const mapSearchToConfigFault = (
   }
 };
 
+const createIgnoredFile = (request: {
+  readonly file: RepoPath;
+}): RunnerOutcome<ConfiguredFiles> => ({
+  outcome: "ok",
+  value: { ignored: [request.file], checked: [] },
+});
+
 const createUnloadableConfigFailure = (
   request: Omit<UnloadableConfig, "configFile"> & { readonly search: ConfigFileSearch },
-): RunnerOutcome<readonly QueriedFile[]> => ({
+): RunnerOutcome<ConfiguredFiles> => ({
   outcome: "failed",
   error: { kind: "team-config-unloadable", detail: mapSearchToConfigFault(request) },
 });
 
-const IGNORED_BY_GOVERNING_CONFIG = "ignored-by-governing-config";
-
-const mapSearchToQueriedFiles = (request: {
-  readonly query: QueryInstance;
-  readonly file: RepoPath;
-  readonly location: ConfigLocation;
-  readonly thrown: ParserText<"eslint">;
+type UnloadedFile = Omit<UnloadableConfig, "configFile" | "location"> & {
   readonly search: ConfigFileSearch;
-}): Promise<RunnerOutcome<readonly QueriedFile[]>> => {
-  if (request.search.kind !== "found") {
-    return Promise.resolve(createUnloadableConfigFailure(request));
+};
+
+type ReadFile =
+  | { readonly kind: "settled"; readonly outcome: RunnerOutcome<ConfiguredFiles> }
+  | ({ readonly kind: "unloaded" } & UnloadedFile);
+
+const mapReadingToReadFile = (request: {
+  readonly file: RepoPath;
+  readonly reading: FileReading;
+}): ReadFile => {
+  const { file } = request;
+  const { configFile, setting } = request.reading;
+  if (setting.outcome === "failed") {
+    return setting.error.kind === "team-config-unloadable" &&
+      setting.error.detail.kind === "parser-text"
+      ? { kind: "unloaded", file, thrown: setting.error.detail, search: configFile }
+      : { kind: "settled", outcome: setting };
   }
-  return brokenConfigVerdict({
-    lookup: {
-      query: request.query,
-      governingIgnoreOf: request.location.governingIgnoreOf,
-      path: request.location.path,
-      repoRoot: request.location.repoRoot,
-    },
+  switch (setting.value.ignored) {
+    case "ignored":
+      return { kind: "settled", outcome: createIgnoredFile({ file }) };
+    case "checked":
+      return {
+        kind: "settled",
+        outcome: {
+          outcome: "ok",
+          value: { ignored: [], checked: [{ file, states: setting.value.states, configFile }] },
+        },
+      };
+  }
+};
+
+const readUnloadedFile = async (
+  request: UnloadedFile & {
+    readonly location: ConfigLocation;
+    readonly folderConfigFiles: FolderConfigFiles;
+  },
+): Promise<RunnerOutcome<ConfiguredFiles>> => {
+  if (request.search.kind !== "found") return createUnloadableConfigFailure(request);
+  const verdict = await readBrokenConfigVerdict({
+    lookup: { ...request.location, folderConfigFiles: request.folderConfigFiles },
     brokenConfig: request.search.path,
     file: request.file,
-  }).then((verdict): RunnerOutcome<readonly QueriedFile[]> =>
-    verdict === IGNORED_BY_GOVERNING_CONFIG
-      ? { outcome: "ok", value: [{ file: request.file, ignored: "ignored" }] }
-      : createUnloadableConfigFailure(request),
-  );
-};
-
-const mapFailureToQueriedFiles = (request: {
-  readonly query: QueryInstance;
-  readonly file: RepoPath;
-  readonly location: ConfigLocation;
-  readonly queried: RunnerOutcome<readonly QueriedFile[]>;
-}): Promise<RunnerOutcome<readonly QueriedFile[]>> => {
-  const queried = request.queried;
-  if (
-    queried.outcome === "ok" ||
-    queried.error.kind !== "team-config-unloadable" ||
-    queried.error.detail.kind !== "parser-text"
-  ) {
-    return Promise.resolve(queried);
+  });
+  switch (verdict) {
+    case "ignored-by-governing-config":
+      return createIgnoredFile({ file: request.file });
+    case "not-ignored":
+      return createUnloadableConfigFailure(request);
   }
-  const thrown = queried.error.detail;
-  return request.query.configFileOf({ file: request.file }).then((search) =>
-    mapSearchToQueriedFiles({
-      query: request.query,
-      file: request.file,
-      location: request.location,
-      thrown,
-      search,
-    }),
-  );
 };
 
-const readQueriedFiles = (request: {
-  readonly query: QueryInstance;
-  readonly file: RepoPath;
-  readonly ruleIds: readonly string[];
-  readonly location: ConfigLocation;
-}): Promise<RunnerOutcome<readonly QueriedFile[]>> =>
-  request.query
-    .ignoredState({ file: request.file })
-    .then((ignoredState) => queriedFileOf({ ...request, ignoredState }))
-    .then((queried) =>
-      mapFailureToQueriedFiles({
-        query: request.query,
-        file: request.file,
-        location: request.location,
-        queried,
-      }),
-    );
+const listBrokenConfigs = (request: { readonly files: readonly ReadFile[] }): readonly string[] =>
+  request.files.flatMap((entry) =>
+    entry.kind === "unloaded" && entry.search.kind === "found" ? [entry.search.path] : [],
+  );
 
-const checkedFileOf = (request: { readonly entry: QueriedFile }): readonly CheckedFile[] =>
-  request.entry.ignored === "checked"
-    ? [{ file: request.entry.file, states: request.entry.states }]
-    : [];
-
-const partitionedFiles = (request: { readonly queried: readonly QueriedFile[] }): QueriedFiles => ({
-  ignored: request.queried
-    .filter((entry) => entry.ignored === "ignored")
-    .map((entry) => entry.file),
-  checked: request.queried.flatMap((entry) => checkedFileOf({ entry })),
-});
-
-export const queriedFiles = (request: {
+export const readConfiguredFiles = async (request: {
   readonly query: QueryInstance;
   readonly files: readonly RepoPath[];
   readonly ruleIds: readonly string[];
   readonly location: ConfigLocation;
-}): Promise<RunnerOutcome<QueriedFiles>> =>
-  Promise.all(
-    request.files.map((file) =>
-      readQueriedFiles({
-        query: request.query,
-        file,
-        ruleIds: request.ruleIds,
-        location: request.location,
-      }),
+}): Promise<RunnerOutcome<ConfiguredFiles>> => {
+  const { query, location } = request;
+  const readings = await query.read({ files: request.files, ruleIds: request.ruleIds });
+  const files = [...readings].map(([file, reading]) => mapReadingToReadFile({ file, reading }));
+  const folderConfigFiles = await readConfigFilesAbove({
+    ...location,
+    query,
+    brokenConfigs: listBrokenConfigs({ files }),
+  });
+  const outcomes = await Promise.all(
+    files.map((entry) =>
+      entry.kind === "settled"
+        ? Promise.resolve(entry.outcome)
+        : readUnloadedFile({ ...entry, location, folderConfigFiles }),
     ),
-  ).then((outcomes) =>
-    mappedOutcome({
-      outcome: gatheredOutcomes({ outcomes }),
-      map: (queried) => partitionedFiles({ queried }),
-    }),
   );
+  return mappedOutcome({
+    outcome: gatheredOutcomes({
+      outcomes: outcomes.map((outcome) => listedOutcome({ outcome })),
+    }),
+    map: (configured) => ({
+      ignored: configured.flatMap(({ ignored }) => ignored),
+      checked: configured.flatMap(({ checked }) => checked),
+    }),
+  });
+};
 
 const answeredHolds = (request: {
   readonly answeredByPlace: AnsweredByPlace;

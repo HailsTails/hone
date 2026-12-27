@@ -523,12 +523,11 @@ export default [...checks,
   });
 
   it("loads a TypeScript eslint.config.ts that imports a ts kind projection as ./hone.eslint.js, which imports its checks file as ./hone.eslint.checks.js, through jiti and configures the projected rule", async () => {
-    const classCheckProjected = {
-      ...CLASS_CHECK_ANSWER,
-      reported: [],
-      ruleId: "hone/authored-class-or-this#class-keyword",
-      options: [],
-    };
+    const ruleId = "hone/authored-class-or-this#class-keyword";
+    const state = { state: "configured", severity: 2, options: [] };
+    const configFile = { kind: "found", path: expect.stringMatching(/eslint\.config\.ts$/u) };
+    const setting = { outcome: "ok", value: { ignored: "checked", states: [{ ruleId, state }] } };
+    const classCheckProjected = { ...CLASS_CHECK_ANSWER, reported: [], ruleId, options: [] };
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-ts-kind`);
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
@@ -571,16 +570,12 @@ export default [...checks,
     const keptFile = createRepoPath("kept.ts");
     assert(keptFile.outcome === "ok");
 
-    const state = await eslint.createQueryInstance({ repoRoot: repo }).ruleState({
-      file: keptFile.value,
-      ruleId: "hone/authored-class-or-this#class-keyword",
-    });
+    const readings = await eslint
+      .createQueryInstance({ repoRoot: repo })
+      .read({ files: [keptFile.value], ruleIds: [ruleId] });
 
     expect(written).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN]);
-    expect(state).toEqual({
-      outcome: "ok",
-      value: { state: "configured", severity: 2, options: [] },
-    });
+    expect([...readings]).toEqual([["kept.ts", { configFile, setting }]]);
   });
 
   it("measures nothing, and lints no untracked file, when it is given no file to check", async () => {
@@ -969,14 +964,25 @@ export default [...checks,
       fileText.write({ path: `${packageRoot}/${rule.file}`, text: ONE_CLASS }),
     ];
 
-    const state = await eslint.createQueryInstance({ repoRoot: packageRoot }).ruleState({
-      file: file.value,
-      ruleId: classRuleId,
+    const readings = await eslint.createQueryInstance({ repoRoot: packageRoot }).read({
+      files: [file.value],
+      ruleIds: [classRuleId],
     });
 
-    expect({ written, state }).toEqual({
+    expect({ written, readings: [...readings] }).toEqual({
       written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
-      state: { outcome: "ok", value: rule.state },
+      readings: [
+        [
+          rule.file,
+          {
+            configFile: { kind: "found", path: expect.stringMatching(/eslint\.config\.mjs$/u) },
+            setting: {
+              outcome: "ok",
+              value: { ignored: "checked", states: [{ ruleId: classRuleId, state: rule.state }] },
+            },
+          },
+        ],
+      ],
     });
   });
 });
