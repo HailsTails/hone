@@ -4,7 +4,7 @@ import {
   createDefaultGitPort,
   createDefaultGitTreePort,
 } from "../infrastructure/git/git-port.ts";
-import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { RECORDS_FOLDER_PATH } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
@@ -16,7 +16,8 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
+import { VERSION_ONE_EXCEPTIONS } from "../infrastructure/upgrade/discipline-exceptions-folder/version-one-records-on-disk.ts";
+import { VERSION_ONE_SETTINGS_FILE } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import { CHECK_COMMAND } from "./check-command.ts";
 import {
   AUTHORISE,
@@ -60,9 +61,9 @@ const NODE_PORTS: NodePorts = {
 const TOOL_PATHS = {
   settingsFile: SETTINGS_FILE,
   recordsFolder: RECORDS_FOLDER_PATH,
-  versionOneSettingsFile: VERSION_ONE_FILES.versionOneSettingsFile,
-  exceptionsFile: VERSION_ONE_FILES.exceptionsFile,
-  exceptionsFolder: VERSION_ONE_FILES.exceptionsFolder,
+  versionOneSettingsFile: VERSION_ONE_SETTINGS_FILE,
+  exceptionsFile: VERSION_ONE_EXCEPTIONS.exceptionsFile,
+  exceptionsFolder: VERSION_ONE_EXCEPTIONS.exceptionsFolder,
 };
 
 export const INSTALLED_PORTS: ToolPorts = createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS });

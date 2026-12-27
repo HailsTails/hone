@@ -18,9 +18,11 @@ import { createRemedyLocation } from "../infrastructure/command-line/arguments/t
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
-import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
-import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
+import {
+  readSettingsFileText,
+  SETTINGS_FILE,
+} from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
@@ -29,6 +31,7 @@ import {
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { readRecordsOnDisk } from "../infrastructure/upgrade/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import { VERSION_ONE_PROJECTION_FILE } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
 import { createProofRuns } from "../infrastructure/upgrade/proof/proof-runs.ts";
 import { runRuleSetItemsUpgrade } from "../infrastructure/upgrade/rule-set-items/rule-set-items-upgrade.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
@@ -37,7 +40,6 @@ import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/v
 import { readShippedCatalogue } from "../infrastructure/upgrade/version-one-clauses/shipped-catalogue.ts";
 import { readUpgradeRuleSetCatalogues } from "../infrastructure/upgrade/version-one-clauses/upgrade-rule-set-catalogues.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
-import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import { readVersionOne } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
@@ -258,7 +260,7 @@ export const createUpgradeInput = (
 
 export const UPGRADE_FILES: UpgradeFiles = {
   settingsFile: SETTINGS_FILE,
-  versionOneProjectionFile: VERSION_ONE_FILES.versionOneProjectionFile,
+  versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE,
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
