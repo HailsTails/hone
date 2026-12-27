@@ -52,9 +52,11 @@ describe("createCatalogueReader", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
 
-    const catalogue = createCatalogueReader({
+    const readCatalogue = createCatalogueReader({
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-    })({
+    });
+
+    const catalogue = readCatalogue({
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi

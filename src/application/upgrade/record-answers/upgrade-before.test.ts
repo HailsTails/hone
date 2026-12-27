@@ -412,7 +412,8 @@ describe("createUpgradeBefore", () => {
     await before.enginePass.findingsFor({ records: [] });
 
     expect(ruleContent.createRuleContent).toHaveBeenCalledExactlyOnceWith({
-      listed: [{ ruleSet: "hone", ruleSetRoot: INSTALL }],
+      listed: ["hone"],
+      readRuleSetRoot: expect.any(Function),
     });
   });
 

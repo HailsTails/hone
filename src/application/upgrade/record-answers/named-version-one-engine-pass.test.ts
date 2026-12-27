@@ -496,10 +496,7 @@ describe("createNamedVersionOneEnginePass", () => {
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL);
     assert(installRoot.outcome === "ok");
-    const { input, upgradeCatalogue } = createPassFixtures({
-      loops: loops.value,
-      installRoot: installRoot.value,
-    });
+    const fixtures = createPassFixtures({ loops: loops.value, installRoot: installRoot.value });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -518,13 +515,13 @@ describe("createNamedVersionOneEnginePass", () => {
       value: { run, project: async () => ({ outcome: "ok", value: written }) },
     });
     const pass = createNamedVersionOneEnginePass({
-      ...input,
+      ...fixtures.input,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
       tree: { unchecked: [], tracked: [source.value, declaration.value], declaredConfigRoots: [] },
-      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
+      versionOne: createVersionOneContent({ tool: fixtures.upgradeCatalogue, teams: [] }),
       sources: {
-        ...input.sources,
+        ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot.value }),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
@@ -804,6 +801,41 @@ describe("createNamedVersionOneEnginePass", () => {
       outcome: "failed",
       error: { kind: "version-one-unloaded", failure },
     });
+  });
+
+  it("refuses a selected check that the rule content it is handed does not hold, though version 1 holds it", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const fixtures = createPassFixtures({ loops: loops.value, installRoot: installRoot.value });
+    const pass = createNamedVersionOneEnginePass({
+      ...fixtures.input,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      sources: {
+        ...fixtures.input.sources,
+        ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot.value }),
+      },
+      ruleContent: createPassRuleContent({
+        tool: { ...fixtures.catalogue, checks: [] },
+        held: { outcome: "ok", value: { held: "catalogue", catalogue: fixtures.catalogue } },
+        installRoot: installRoot.value,
+      }),
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-bindings-unread",
+        failure: { kind: "unknown-check", address: "loop-keyword#loops" },
+      },
+    });
+    expect(fixtures.input.checkProjection).not.toHaveBeenCalled();
   });
 
   it("refuses when a check names a symptom no catalogue holds", async () => {

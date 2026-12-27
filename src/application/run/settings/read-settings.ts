@@ -43,7 +43,7 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
-import type { ListedRuleSet, ToolRuleContent } from "../tool-catalogue.ts";
+import type { ToolRuleContent } from "../tool-catalogue.ts";
 
 export type SettingsFailure =
   | SettingsFileFailure
@@ -68,19 +68,6 @@ const findListedRuleSets = (request: {
       ) === index,
   );
 };
-
-const readListedRuleSets = (
-  request: SourcesRequest,
-): Result<readonly ListedRuleSet[], RuleSetsFailure> =>
-  everyOk({
-    entries: findListedRuleSets(request),
-    resolve: (ruleSet): Result<ListedRuleSet, RuleSetsFailure> => {
-      const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
-      return ruleSetRoot.outcome === "failed"
-        ? ruleSetRoot
-        : { outcome: "ok", value: { ruleSet, ruleSetRoot: ruleSetRoot.value } };
-    },
-  });
 
 const readVersionTwoSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
@@ -225,9 +212,11 @@ const bindNamedSettings = (
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const listed = readListedRuleSets({ sources: request.sources, file });
-  if (listed.outcome === "failed") return listed;
-  const ruleSets = request.ruleContent.createRuleContent({ listed: listed.value });
+  const ruleSets = request.ruleContent.createRuleContent({
+    listed: findListedRuleSets({ file }),
+    readRuleSetRoot: ({ ruleSet }) =>
+      request.sources.ruleSetRoot({ ruleSet, ruleSets: file.ruleSets }),
+  });
   if (ruleSets.outcome === "failed") return ruleSets;
   const choices = createNamedCheckChoices({
     content: ruleSets.value,
