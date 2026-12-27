@@ -292,8 +292,12 @@ const EMPTY_CATALOGUE_CONTENT = {
   namedBans: [],
 };
 
-const NO_ADDITIONS: Pick<CatalogueAdditions, "reviewOnlyChecks" | "findFaults"> = {
+const NO_ADDITIONS: Pick<
+  CatalogueAdditions,
+  "reviewOnlyChecks" | "findFormRepeats" | "findFaults"
+> = {
   reviewOnlyChecks: [],
+  findFormRepeats: () => [],
   findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([]),
 };
 
@@ -604,6 +608,37 @@ describe("mapCatalogueFileToContent", () => {
     });
   });
 
+  it("reports a repeated form from its additions before a repeated catalogue case", () => {
+    const repeatedForm: CatalogueFault = { kind: "form-declared-twice", form: "a-let" };
+    const indication = {
+      case: "checks-conditions-before-its-work",
+      points: [{ principle: "one-place-decides" }],
+    };
+    const file = catalogueFileSchema.parse({
+      ...SYMPTOM_HOLDING_DOCUMENT,
+      symptoms: [{ ...SYMPTOM_DOCUMENT, mayIndicate: [indication, indication] }],
+    });
+
+    const content = mapCatalogueFileToContent({
+      ruleSet: TOOL_RULE_SET,
+      file,
+      inheritedRecordKinds: [],
+      additions: { ...NO_ADDITIONS, findFormRepeats: () => [repeatedForm] },
+    });
+
+    expect(content).toEqual({
+      outcome: "failed",
+      error: [
+        repeatedForm,
+        {
+          kind: "case-indicated-twice",
+          symptom: "work-inside-a-condition",
+          case: "checks-conditions-before-its-work",
+        },
+      ],
+    });
+  });
+
   it("refuses with the faults its additions find among the symptoms and recipes it holds", () => {
     const file = catalogueFileSchema.parse({ ...DOCUMENT, checks: [] });
     const fault: CatalogueFault = { kind: "name-unheld", listing: "clauses", name: "rebinding" };
@@ -613,7 +648,7 @@ describe("mapCatalogueFileToContent", () => {
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
-      additions: { reviewOnlyChecks: [], findFaults },
+      additions: { ...NO_ADDITIONS, findFaults },
     });
 
     expect(content).toEqual({ outcome: "failed", error: [fault] });
@@ -650,7 +685,7 @@ describe("mapCatalogueFileToContent", () => {
       file,
       inheritedRecordKinds: [],
       additions: {
-        reviewOnlyChecks: [],
+        ...NO_ADDITIONS,
         findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValueOnce([fault]),
       },
     });
@@ -670,7 +705,7 @@ describe("mapCatalogueFileToContent", () => {
       file,
       inheritedRecordKinds: [],
       additions: {
-        reviewOnlyChecks: [],
+        ...NO_ADDITIONS,
         findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([added]),
       },
     });

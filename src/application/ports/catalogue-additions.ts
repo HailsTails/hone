@@ -24,6 +24,7 @@ export type CatalogueAdditions = {
   readonly formatsOfToday: FormatsOfToday;
   readonly namedChecks: readonly string[];
   readonly reviewOnlyChecks: readonly CheckAddressText[];
+  readonly findFormRepeats: () => readonly CatalogueFault[];
   readonly findFaults: (request: HeldNames) => readonly CatalogueFault[];
 };
 

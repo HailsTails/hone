@@ -22,6 +22,7 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 const NOTHING_BESIDE: BesideItemFolder = {
   namedChecks: [],
   reviewOnlyChecks: [],
+  findFormRepeats: () => [],
   findFaults: vi.fn<BesideItemFolder["findFaults"]>().mockReturnValue([]),
   readCheckForms: () => ({ outcome: "ok", value: [] }),
   formatsOfToday: {},
@@ -311,6 +312,7 @@ const createAssembly = (request: {
   const beside: BesideItemFolder = {
     namedChecks: ["date-used-directly#clock-sources"],
     reviewOnlyChecks: ["date-used-directly#time-zones"],
+    findFormRepeats: () => [],
     findFaults: vi.fn<BesideItemFolder["findFaults"]>().mockReturnValue([]),
     readCheckForms: vi
       .fn<ReadCheckForms>()

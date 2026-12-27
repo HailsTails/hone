@@ -1,6 +1,10 @@
 import type { ReadCatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
 import { readRuleSetVersionOneNames } from "../version-one-names/version-one-names.ts";
-import { findClauseFaults, listReviewOnlyChecks } from "./clause-judgements.ts";
+import {
+  findClauseFaults,
+  findRepeatedClauseForms,
+  listReviewOnlyChecks,
+} from "./clause-judgements.ts";
 import { readPieceSights } from "./clause-pieces.ts";
 
 export const readVersionOneAdditions: ReadCatalogueAdditions = (request) => {
@@ -19,6 +23,7 @@ export const readVersionOneAdditions: ReadCatalogueAdditions = (request) => {
       formatsOfToday: names.value.formatsOfToday,
       namedChecks: [...names.value.clauseOfCheck.keys()],
       reviewOnlyChecks: listReviewOnlyChecks(judged),
+      findFormRepeats: () => findRepeatedClauseForms(judged),
       findFaults: (held) => findClauseFaults({ ...judged, ...held }),
     },
   };

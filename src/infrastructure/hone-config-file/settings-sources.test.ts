@@ -32,6 +32,7 @@ const NO_ADDITIONS: CatalogueAdditions = {
   formatsOfToday: {},
   namedChecks: [],
   reviewOnlyChecks: [],
+  findFormRepeats: () => [],
   findFaults: vi.fn<CatalogueAdditions["findFaults"]>().mockReturnValue([]),
 };
 
