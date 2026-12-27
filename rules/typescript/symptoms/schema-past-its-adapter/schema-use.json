@@ -1,0 +1,4 @@
+{
+  "misses": "A schema parsed twice, or an adapter handing the wire type inward. inner-layer-imports-outer checks the inward dependency on the adapter.",
+  "settingsTracedTo": "The layers convention identifies adapter and root folders. schemaLibraries adds to the fixed set of schema packages."
+}

@@ -1,0 +1,32 @@
+{
+  "flag": [
+    {
+      "name": "a schema import and inferred type in domain",
+      "fileName": "domain/order.ts",
+      "source": "import { z } from \"zod/v4\";\ntype Order = z.infer<typeof orderSchema>;\n",
+      "expectedLines": [1, 2],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["domain"]
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a schema import and inferred type in adapters",
+      "fileName": "adapters/order.ts",
+      "source": "import { z } from \"zod/v4\";\ntype Order = z.infer<typeof orderSchema>;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["adapters"]
+        }
+      ]
+    }
+  ]
+}

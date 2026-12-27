@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "schema-past-its-adapter#schema-use",
+      "file": "delivery/packaging/building/package-plan.ts",
+      "findings": 2
+    },
+    {
+      "answers": "schema-past-its-adapter#schema-use",
+      "file": "delivery/release/release-text.ts",
+      "findings": 1
+    }
+  ]
+}

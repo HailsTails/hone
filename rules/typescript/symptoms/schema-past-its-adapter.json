@@ -20,7 +20,7 @@
     }
   ],
   "breachUsuallySits": "in the adapter, which hands the wire type inward instead of mapping it",
-  "seenBy": ["graph"],
+  "seenBy": ["graph", "syntax"],
   "reports": "seen",
   "recipes": ["zod-at-the-producers-adapter"],
   "correctUses": [

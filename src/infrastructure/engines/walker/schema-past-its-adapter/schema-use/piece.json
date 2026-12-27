@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "implementation": {
+    "symptom": "outside-import-past-a-boundary",
+    "check": "import-or-require"
+  },
+  "editions": ["4"],
+  "checkSettings": {
+    "schemaLibraries": {
+      "kind": "text-list",
+      "default": []
+    }
+  }
+}
