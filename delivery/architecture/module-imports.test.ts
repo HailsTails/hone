@@ -4,7 +4,7 @@ import type { WrittenImport } from "../../src/domain/runner/written-import-types
 import { mapWrittenImportToModuleImport } from "./module-imports.ts";
 
 describe("mapWrittenImportToModuleImport", () => {
-  it.each<{ readonly written: WrittenImport; readonly expected: string }>([
+  it.each([
     {
       written: {
         form: "import-from",
@@ -108,7 +108,7 @@ describe("mapWrittenImportToModuleImport", () => {
       },
       expected: "dynamic",
     },
-  ])(
+  ] as const)(
     "gives a $written.form with binding $written.binding the form $expected",
     ({ written, expected }) => {
       const moduleImport = mapWrittenImportToModuleImport(written);

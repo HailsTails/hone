@@ -23,11 +23,11 @@ const UNCOUNTED_DEBT = {
 const UNTOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
 describe("createRecountedDebt", () => {
-  it.each<{ readonly standing: string; readonly recorded: number; readonly answered: number }>([
+  it.each([
     { standing: "above", recorded: 3, answered: 1 },
     { standing: "below", recorded: 1, answered: 4 },
     { standing: "below, at none,", recorded: 0, answered: 5 },
-  ])(
+  ] as const)(
     "writes what the run answers over a count $standing it, on a file the change touched",
     ({ recorded, answered }) => {
       assert(areRepoPaths(DEBT_PATHS));

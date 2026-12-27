@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { findCausalFaults, type LinkedChain } from "./causal-faults.ts";
-import type { CausalFault } from "./why-chain-fault.ts";
 
 const CAUSAL_CHAIN: LinkedChain = {
   whys: [
@@ -262,11 +261,7 @@ describe("findCausalFaults", () => {
     expect(faults).toEqual([]);
   });
 
-  it.each<{
-    readonly name: string;
-    readonly changed: Partial<LinkedChain>;
-    readonly found: CausalFault;
-  }>([
+  it.each([
     {
       name: "a first why that names no symptom",
       changed: { whys: [{ ...FIRST, why: "Why is this here?" }, SECOND, THIRD, FOURTH, FIFTH] },
@@ -369,7 +364,7 @@ describe("findCausalFaults", () => {
         symptom: ["audit", "refuse", "tracker", "ids", "carve", "names"],
       },
     },
-  ])("finds $name", ({ changed, found }) => {
+  ] as const)("finds $name", ({ changed, found }) => {
     const chain: LinkedChain = { ...CAUSAL_CHAIN, ...changed };
 
     const faults = findCausalFaults({ chain });
@@ -377,11 +372,7 @@ describe("findCausalFaults", () => {
     expect(faults).toEqual([found]);
   });
 
-  it.each<{
-    readonly name: string;
-    readonly chain: LinkedChain;
-    readonly found: readonly CausalFault[];
-  }>([
+  it.each([
     {
       name: "a list of objections",
       chain: OBJECTION_LIST,
@@ -524,7 +515,7 @@ describe("findCausalFaults", () => {
         { kind: "answer-restated", position: 4 },
       ],
     },
-  ])("finds every fault, in chain order, in $name", ({ chain, found }) => {
+  ] as const)("finds every fault, in chain order, in $name", ({ chain, found }) => {
     const faults = findCausalFaults({ chain });
 
     expect(faults).toEqual(found);

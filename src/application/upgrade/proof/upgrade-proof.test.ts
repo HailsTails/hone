@@ -40,7 +40,6 @@ import type {
   RemovalEffects,
   RemovalsApplied,
 } from "../../ports/upgrade/proof-effect.ts";
-import type { ProofRefusal } from "../../ports/upgrade/proof-outcome.ts";
 import type { ProofRuns } from "../../ports/upgrade/proof-runs.ts";
 import type {
   RecordAnswerOracle,
@@ -1753,89 +1752,88 @@ describe("upgradeProof", () => {
     ]);
   });
 
-  describe.each<{
-    readonly name: string;
-    readonly versionOneRuns: readonly (readonly [])[];
-    readonly createScenario: (built: {
-      readonly loops: ClauseAddress;
-      readonly carveOut: FileCarveOutRecord;
-    }) => {
-      readonly answered: Awaited<ReturnType<RecordAnswerOracle["answer"]>>;
-      readonly before: Awaited<ReturnType<ProofRuns["versionOne"]>>;
-      readonly error: ProofRefusal;
-    };
-  }>([
+  describe.each([
     {
       name: "a repository version 1 already reports uncovered",
       versionOneRuns: [[]],
-      createScenario: ({ loops, carveOut }) => ({
-        answered: createAnswered({ carveOut }),
-        before: { outcome: "ok", value: { ...VERSION_ONE_PASSING.value, uncovered: [loops] } },
-        error: {
-          kind: "version-one-uncovered",
-          clauses: [loops],
-          unrestored: [],
-          removedByVersionOne: [],
-        },
-      }),
+      createScenario: ({
+        loops,
+        carveOut,
+      }: {
+        readonly loops: ClauseAddress;
+        readonly carveOut: FileCarveOutRecord;
+      }) =>
+        ({
+          answered: createAnswered({ carveOut }),
+          before: { outcome: "ok", value: { ...VERSION_ONE_PASSING.value, uncovered: [loops] } },
+          error: {
+            kind: "version-one-uncovered",
+            clauses: [loops],
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        }) as const,
     },
     {
       name: "a version 1 run that fails",
       versionOneRuns: [[]],
-      createScenario: ({ carveOut }) => ({
-        answered: createAnswered({ carveOut }),
-        before: { outcome: "failed", error: { kind: "run-failed", detail: "no selection" } },
-        error: {
-          kind: "version-one-run-failed",
-          failure: { kind: "run-failed", detail: "no selection" },
-          unrestored: [],
-          removedByVersionOne: [],
-        },
-      }),
+      createScenario: ({ carveOut }: { readonly carveOut: FileCarveOutRecord }) =>
+        ({
+          answered: createAnswered({ carveOut }),
+          before: { outcome: "failed", error: { kind: "run-failed", detail: "no selection" } },
+          error: {
+            kind: "version-one-run-failed",
+            failure: { kind: "run-failed", detail: "no selection" },
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        }) as const,
     },
     {
       name: "an oracle that cannot answer",
       versionOneRuns: [],
-      createScenario: () => ({
-        answered: {
-          outcome: "failed",
-          error: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
-        },
-        before: VERSION_ONE_PASSING,
-        error: {
-          kind: "oracle-failed",
-          failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
-          unrestored: [],
-          removedByVersionOne: [],
-        },
-      }),
+      createScenario: () =>
+        ({
+          answered: {
+            outcome: "failed",
+            error: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
+          },
+          before: VERSION_ONE_PASSING,
+          error: {
+            kind: "oracle-failed",
+            failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        }) as const,
     },
     {
       name: "a doubly held pair",
       versionOneRuns: [],
-      createScenario: ({ carveOut }) => ({
-        answered: {
-          outcome: "failed",
+      createScenario: ({ carveOut }: { readonly carveOut: FileCarveOutRecord }) =>
+        ({
+          answered: {
+            outcome: "failed",
+            error: {
+              kind: "record-doubly-held",
+              clause: "CD-15#loops",
+              file: carveOut.file,
+            },
+          },
+          before: VERSION_ONE_PASSING,
           error: {
-            kind: "record-doubly-held",
-            clause: "CD-15#loops",
-            file: carveOut.file,
+            kind: "oracle-failed",
+            failure: {
+              kind: "record-doubly-held",
+              clause: "CD-15#loops",
+              file: carveOut.file,
+            },
+            unrestored: [],
+            removedByVersionOne: [],
           },
-        },
-        before: VERSION_ONE_PASSING,
-        error: {
-          kind: "oracle-failed",
-          failure: {
-            kind: "record-doubly-held",
-            clause: "CD-15#loops",
-            file: carveOut.file,
-          },
-          unrestored: [],
-          removedByVersionOne: [],
-        },
-      }),
+        }) as const,
     },
-  ])(
+  ] as const)(
     "refuses, writing nothing more and undoing what version 1's own project rewrote and created, $name",
     ({ createScenario, versionOneRuns }) => {
       it("reports the refusal and runs version 2 never", async () => {

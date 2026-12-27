@@ -1,25 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
-import type { GivenSettingRefusal } from "./check-setting-refusal.ts";
 import { createDeclaredSettings, createDeclaredValue } from "./given-settings.ts";
 
 describe("createDeclaredValue", () => {
-  it.each<{ readonly given: ReadonlyJsonValue; readonly choices?: readonly ReadonlyJsonValue[] }>([
-    { given: "loose" },
-    { given: "loose", choices: ["strict", "loose"] },
-  ])("takes $given among the choices $choices", ({ given, ...options }) => {
-    const declared = createDeclaredValue({
-      setting: "mode",
-      given,
-      declaration: { default: "strict", ...options },
-    });
+  it.each([{ given: "loose" }, { given: "loose", choices: ["strict", "loose"] }] as const)(
+    "takes $given among the choices $choices",
+    ({ given, ...options }) => {
+      const declared = createDeclaredValue({
+        setting: "mode",
+        given,
+        declaration: { default: "strict", ...options },
+      });
 
-    expect(declared).toEqual({ outcome: "ok", value: given });
-  });
+      expect(declared).toEqual({ outcome: "ok", value: given });
+    },
+  );
 
-  it.each<{ readonly given: ReadonlyJsonValue; readonly refusal: GivenSettingRefusal }>([
+  it.each([
     {
       given: 3,
       refusal: { kind: "setting-of-another-kind", setting: "mode", expected: "string" },
@@ -28,7 +25,7 @@ describe("createDeclaredValue", () => {
       given: "lax",
       refusal: { kind: "setting-not-a-choice", setting: "mode", choices: ["strict", "loose"] },
     },
-  ])("refuses $given with a $refusal.kind refusal", ({ given, refusal }) => {
+  ] as const)("refuses $given with a $refusal.kind refusal", ({ given, refusal }) => {
     const declared = createDeclaredValue({
       setting: "mode",
       given,
@@ -71,12 +68,7 @@ describe("createDeclaredSettings", () => {
     expect(settled).toEqual({ outcome: "failed", error: "refused" });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly given: ClauseSettingValues;
-    readonly declarations: Readonly<Record<string, string>>;
-    readonly refusal: GivenSettingRefusal;
-  }>([
+  it.each([
     {
       name: "any settings where none is declared",
       given: {},
@@ -89,15 +81,22 @@ describe("createDeclaredSettings", () => {
       declarations: { mode: "of-mode", limit: "of-limit" },
       refusal: { kind: "setting-not-taken", setting: "naming", taken: ["mode", "limit"] },
     },
-    {
-      name: "an undeclared setting that every object has",
-      given: { toString: 1 },
-      declarations: { mode: "of-mode" },
-      refusal: { kind: "setting-not-taken", setting: "toString", taken: ["mode"] },
-    },
-  ])("refuses $name", ({ given, declarations, refusal }) => {
+  ] as const)("refuses $name", ({ given, declarations, refusal }) => {
     const settled = createDeclaredSettings({ given, declarations, createValue: vi.fn() });
 
     expect(settled).toEqual({ outcome: "failed", error: refusal });
+  });
+
+  it("refuses an undeclared setting that every object has", () => {
+    const settled = createDeclaredSettings({
+      given: { toString: 1 },
+      declarations: { mode: "of-mode" },
+      createValue: vi.fn(),
+    });
+
+    expect(settled).toEqual({
+      outcome: "failed",
+      error: { kind: "setting-not-taken", setting: "toString", taken: ["mode"] },
+    });
   });
 });

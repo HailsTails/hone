@@ -7,29 +7,17 @@ import {
   TOOL_RULE_SET,
 } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import type { Remedy } from "../../runner/runner-result-types.ts";
 import {
   createVersionOneContent,
   listToolCheckAddresses,
   mapFindingToSymptomReading,
-  type SymptomReading,
   type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
   type VersionOneClause,
 } from "./version-one-clauses.ts";
 
 describe("mapFindingToSymptomReading", () => {
-  it.each<{
-    readonly name: string;
-    readonly address:
-      | "CD-44#parameter-reassignment"
-      | "CD-27#test-body-logic"
-      | "CD-9#result-failures"
-      | "CD-17#clock-sources"
-      | "team/CD-44#parameter-reassignment";
-    readonly remedy?: Remedy;
-    readonly reading: SymptomReading;
-  }>([
+  it.each([
     {
       name: "names the one symptom a clause sees",
       address: "CD-44#parameter-reassignment",
@@ -84,7 +72,7 @@ describe("mapFindingToSymptomReading", () => {
       address: "team/CD-44#parameter-reassignment",
       reading: { reading: "not-in-catalogue" },
     },
-  ])("$name", ({ address, name, reading, ...remedyFields }) => {
+  ] as const)("$name", ({ address, name, reading, ...remedyFields }) => {
     const parameterReassignment = createClauseAddress("CD-44#parameter-reassignment");
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     const resultFailures = createClauseAddress("CD-9#result-failures");
