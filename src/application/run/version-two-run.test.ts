@@ -26,11 +26,12 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
+import type { VendoredFolderChange } from "../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
-import type { LintCheckBinding } from "../../domain/runner/check-binding.ts";
+import type { CheckBinding, LintCheckBinding } from "../../domain/runner/check-binding.ts";
 import type { BoundCheckHit } from "../../domain/runner/check-observations.ts";
 import type { AssessmentRequest, OverrideForfeiture } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
@@ -1110,6 +1111,60 @@ describe("runVersionTwo", () => {
         { place: held.place, refusals: [{ kind: "held-at-moved-path", movedTo: source.value }] },
       ],
     });
+  });
+
+  it("leaves the record of an edit inside vendored code at the path the file moved from", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = {
+      debtFile: "hone-records/debt/claimed-type.json",
+      folder: "vendor/acme",
+      sourceFile: "vendor/acme/client.ts",
+      movedTo: "vendor/acme/cl.ts",
+    };
+    assert(areRepoPaths(paths));
+    const settings = createSettings({ edition: firstEdition.value });
+    const [selected] = settings.selection.selected;
+    assert(selected !== undefined);
+    const binding: CheckBinding = { ...selected.binding, conventions: ["vendored"] };
+    const vendoredChange: VendoredFolderChange = {
+      folder: paths.folder,
+      outsideParty: "acme",
+      version: "2.1.0",
+      since: "same-version",
+      files: [paths.movedTo, paths.sourceFile],
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      baseCommit: baseCommit.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...settings,
+          selection: { ...settings.selection, selected: [{ ...selected, binding }] },
+        },
+      }),
+      records: () => ({ outcome: "ok", value: createCastDebtBaselined(paths) }),
+      reads: () => ({
+        ...BASE_READS,
+        vendoredChanges: () => ({ measured: "yes", folders: [vendoredChange] }),
+      }),
+      renamed: () => ({
+        measured: "yes",
+        renamed: new Map([[paths.movedTo, { basePath: paths.sourceFile, content: "unchanged" }]]),
+      }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok", "the run completes");
+    const { moved, report } = run.value;
+
+    expect({ moved, refused: report.refused }).toEqual({ moved: [], refused: [] });
   });
 
   it("measures the records moved by git with the files as they are", async () => {

@@ -60,7 +60,7 @@ const createRunMeasurement = (request: {
   };
 };
 
-const createVendoredEdits = (request: {
+export const createVendoredEdits = (request: {
   readonly selected: readonly SelectedEngineCheck[];
   readonly readVendoredChanges: () => VendoredChanges;
 }): VendoredEdits => {

@@ -18,6 +18,7 @@ import { createLandingPairs } from "../../domain/records/answering/landing-escap
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
+import { listRecordsFollowingRenames } from "../../domain/records/measurement/records-on-vendored-edits.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { FileNotInGit, RunReport } from "../../domain/report/run-report.ts";
 import type { ResolutionRefusal } from "../../domain/repository/base-refusal.ts";
@@ -48,6 +49,7 @@ import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts"
 import type { RecordsContent } from "../ports/records/records-reader.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
 import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
+import { createVendoredEdits } from "./engines/engine-states.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
 import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
@@ -315,15 +317,21 @@ type RecordsAfterRenames = {
 const createRecordsAfterRenames = (request: {
   readonly stages: Pick<VersionTwoStages, "renamed" | "touched">;
   readonly scope: TouchedScope;
-  readonly records: RecordsReading;
-  readonly reads: BaseReads;
+  readonly measured: MeasuredEngines;
 }): RecordsAfterRenames => {
-  const { records, reads } = request;
+  const { records, reads, engines, settings, readVendoredChanges } = request.measured;
   const renamed = request.stages.renamed({ renamedSinceBase: reads.renamed });
   const moved =
     renamed.measured === "yes" && records.base.measured !== "no"
       ? recordsAtMovedPathsOf({
-          records: records.records,
+          records: listRecordsFollowingRenames({
+            records: records.records,
+            checks: engines.checks,
+            vendoredEdits: createVendoredEdits({
+              selected: settings.selection.selected.map(({ binding }) => binding),
+              readVendoredChanges,
+            }),
+          }),
           renamed: renamed.renamed,
           held: records.base.placements.map(({ record }) => record),
         })
@@ -405,9 +413,13 @@ export const runVersionTwo = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
-  const { engines, settings, base, reads, records, runs } = measured.value;
+  const { engines, settings, base, runs } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
-  const after = createRecordsAfterRenames({ stages: request.stages, scope, records, reads });
+  const after = createRecordsAfterRenames({
+    stages: request.stages,
+    scope,
+    measured: measured.value,
+  });
   const { moved, followed, touched, changed } = after;
   const landing = await readLandingEscapes({ plan: request.plan, measured: measured.value, after });
   const notInGit = request.stages.notInGit({
