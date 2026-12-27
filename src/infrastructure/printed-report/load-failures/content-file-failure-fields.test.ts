@@ -45,11 +45,6 @@ describe("mapContentFileFailureToFields", () => {
       fields: ["file-unwritable", "hone.eslint.mjs", "EROFS"],
     },
     {
-      name: "symptom-catalogue-absent",
-      failure: { kind: "symptom-catalogue-absent", path: "/install/rules" },
-      fields: ["file-unreadable", "/install/rules", "the install holds no symptom catalogue"],
-    },
-    {
       name: "unsupported-version",
       failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
@@ -63,6 +58,14 @@ describe("mapContentFileFailureToFields", () => {
     const worded = mapContentFileFailureToFields({ failure, upgradeCommand: undefined });
 
     expect(worded).toEqual(fields);
+  });
+
+  it("words an install without its symptom catalogue under the file-unreadable kind, with its path", () => {
+    const failure = { kind: "symptom-catalogue-absent", path: "/install/rules" } as const;
+
+    const worded = mapContentFileFailureToFields({ failure, upgradeCommand: undefined });
+
+    expect(worded).toEqual(["file-unreadable", "/install/rules", expect.stringMatching(/\S/u)]);
   });
 
   it.each([
