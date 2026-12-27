@@ -1109,14 +1109,12 @@ describe("readNamedSettings and the settings document", () => {
 });
 
 describe("readNamedSettings", () => {
-  it("hands its rule content each rule set the file lists, at that rule set's root", () => {
+  it("hands its rule content each rule set the file lists, with a way to find each one's root", () => {
     const { settingsCatalogue } = createSettingsFixtures();
     const acme = createTeamRuleSet({ name: "acme" });
     assert(acme !== undefined);
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const teamRoot = createAbsoluteRoot("/repo/team-rules");
-    assert(teamRoot.outcome === "ok");
     const ruleContent = createToolContent(settingsCatalogue);
     const address: ListedAddress = { ruleSet: acme, check: "team-loop#loops" };
 
@@ -1130,22 +1128,44 @@ describe("readNamedSettings", () => {
           checks: [...SETTINGS_FILE.checks, { address, state: WALKER_RUN }],
         },
       }),
-      sources: {
-        ...createSettingsSources({ installRoot: installRoot.value }),
-        ruleSetRoot: vi
-          .fn<SettingsSources["ruleSetRoot"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: installRoot.value })
-          .mockReturnValueOnce({ outcome: "ok", value: teamRoot.value }),
-      },
+      sources: createSettingsSources({ installRoot: installRoot.value }),
       readPiece: vi.fn<CheckPieceSource>(),
     });
 
     expect(ruleContent.createRuleContent).toHaveBeenCalledExactlyOnceWith({
-      listed: [
-        { ruleSet: TOOL_RULE_SET, ruleSetRoot: installRoot.value },
-        { ruleSet: acme, ruleSetRoot: teamRoot.value },
-      ],
+      listed: [TOOL_RULE_SET, acme],
+      readRuleSetRoot: expect.any(Function),
     });
+  });
+
+  it("finds a listed rule set's root among the rule sets the file declares", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const ruleContent = createToolContent(settingsCatalogue);
+    const declared = [{ name: acme.name, location: { location: "repo-root" } }] as const;
+    const ruleSetRoot = vi
+      .fn<SettingsSources["ruleSetRoot"]>()
+      .mockReturnValue({ outcome: "failed", error: { kind: "unknown-rule-set", name: "acme" } });
+    readNamedSettings({
+      ruleContent,
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: { ...SETTINGS_FILE, ruleSets: declared },
+      }),
+      sources: { ...createSettingsSources({ installRoot: installRoot.value }), ruleSetRoot },
+      readPiece: vi.fn<CheckPieceSource>(),
+    });
+    const [call] = vi.mocked(ruleContent.createRuleContent).mock.calls;
+    assert.isDefined(call);
+    const [{ readRuleSetRoot }] = call;
+
+    const root = readRuleSetRoot({ ruleSet: acme });
+
+    expect(root).toEqual({ outcome: "failed", error: { kind: "unknown-rule-set", name: "acme" } });
+    expect(ruleSetRoot).toHaveBeenLastCalledWith({ ruleSet: acme, ruleSets: declared });
   });
 
   it("binds a team's selected check to the team's rule set", () => {

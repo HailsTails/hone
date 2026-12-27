@@ -58,7 +58,7 @@ const refusedBy = (request: {
   error: { kind: "projection-failed", failure: request.failure },
 });
 
-const settingsReadingOf = (
+const readPlannedSettings = (
   request: Context & {
     readonly settings: VersionTwoSettingsFile;
     readonly ruleContent: ToolRuleContent;
@@ -146,7 +146,7 @@ export const createPlannedProjection =
     if (ruleContent.outcome === "failed") {
       return refusedBy({ failure: ruleContent.error });
     }
-    const planned = settingsReadingOf({ ...context, settings, ruleContent: ruleContent.value });
+    const planned = readPlannedSettings({ ...context, settings, ruleContent: ruleContent.value });
     if (planned.outcome === "failed") {
       return planned;
     }

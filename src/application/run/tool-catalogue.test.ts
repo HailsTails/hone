@@ -1,12 +1,20 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { Case, SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
+import type {
+  Case,
+  Check,
+  SymptomCatalogue,
+} from "../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../ports/symptom-catalogue-repository.ts";
-import { createToolRuleContent, readToolRuleContent } from "./tool-catalogue.ts";
+import {
+  createToolRuleContent,
+  type ReadRuleSetRoot,
+  readToolRuleContent,
+} from "./tool-catalogue.ts";
 
 const INSTALL = "/install";
 
@@ -35,7 +43,15 @@ const TOOL: SymptomCatalogue = {
   rules: [],
   cases: [],
   recipes: [],
-  recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" }],
+  recordKinds: [
+    { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+    {
+      name: "authorised-location",
+      title: "Authorised location",
+      phrase: "an authorised location",
+      todaysFormat: "authorised-location",
+    },
+  ],
   symptoms: [],
   reviewOnlyChecks: [],
   checks: [],
@@ -170,7 +186,10 @@ describe("createToolRuleContent", () => {
     });
 
     const content = ruleContent.createRuleContent({
-      listed: [{ ruleSet: "hone", ruleSetRoot: install.value }],
+      listed: ["hone"],
+      readRuleSetRoot: vi
+        .fn<ReadRuleSetRoot>()
+        .mockReturnValueOnce({ outcome: "ok", value: install.value }),
     });
     assert(content.outcome === "ok");
 
@@ -201,7 +220,10 @@ describe("createToolRuleContent", () => {
     });
 
     const content = ruleContent.createRuleContent({
-      listed: [{ ruleSet: { name: team.value }, ruleSetRoot: teamRoot.value }],
+      listed: [{ name: team.value }],
+      readRuleSetRoot: vi
+        .fn<ReadRuleSetRoot>()
+        .mockReturnValueOnce({ outcome: "ok", value: teamRoot.value }),
     });
     assert(content.outcome === "ok");
 
@@ -236,7 +258,10 @@ describe("createToolRuleContent", () => {
     });
 
     const content = ruleContent.createRuleContent({
-      listed: [{ ruleSet: { name: team.value }, ruleSetRoot: teamRoot.value }],
+      listed: [{ name: team.value }],
+      readRuleSetRoot: vi
+        .fn<ReadRuleSetRoot>()
+        .mockReturnValueOnce({ outcome: "ok", value: teamRoot.value }),
     });
     assert(content.outcome === "ok");
 
@@ -267,12 +292,191 @@ describe("createToolRuleContent", () => {
     });
 
     const content = ruleContent.createRuleContent({
-      listed: [{ ruleSet: { name: team.value }, ruleSetRoot: teamRoot.value }],
+      listed: [{ name: team.value }],
+      readRuleSetRoot: vi
+        .fn<ReadRuleSetRoot>()
+        .mockReturnValueOnce({ outcome: "ok", value: teamRoot.value }),
     });
 
     expect(content).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/tools/hone-rules/rules", detail: "EACCES" },
     });
+  });
+
+  it("holds Hone's content and two teams' content, each under its own rule set", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const acmeRoot = createAbsoluteRoot("/repo/acme");
+    assert(acmeRoot.outcome === "ok");
+    const zenithRoot = createAbsoluteRoot("/repo/zenith");
+    assert(zenithRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const zenith = createRuleSetName("zenith");
+    assert(zenith.outcome === "ok");
+    const acmeCase = { ...TOOL_CASE, ruleSet: { name: acme.value }, name: "acme-audited" };
+    const zenithCase = { ...TOOL_CASE, ruleSet: { name: zenith.value }, name: "zenith-audited" };
+    const ruleContent = createToolRuleContent({
+      boundCatalogueOf: vi
+        .fn<BoundCatalogueOf>()
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: { held: "catalogue", catalogue: { ...TOOL, cases: [acmeCase] } },
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: { held: "catalogue", catalogue: { ...TOOL, cases: [zenithCase] } },
+        }),
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+      tool: { ...TOOL, cases: [TOOL_CASE] },
+    });
+    const content = ruleContent.createRuleContent({
+      listed: ["hone", { name: acme.value }, { name: zenith.value }],
+      readRuleSetRoot: vi
+        .fn<ReadRuleSetRoot>()
+        .mockReturnValueOnce({ outcome: "ok", value: install.value })
+        .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value })
+        .mockReturnValueOnce({ outcome: "ok", value: zenithRoot.value }),
+    });
+    assert(content.outcome === "ok");
+
+    const found = [
+      content.value.caseNamed("does-one-job"),
+      content.value.caseNamed("acme-audited"),
+      content.value.caseNamed("zenith-audited"),
+    ];
+
+    expect(found).toEqual([
+      { outcome: "ok", value: TOOL_CASE },
+      { outcome: "ok", value: acmeCase },
+      { outcome: "ok", value: zenithCase },
+    ]);
+  });
+
+  it("refuses a team check that holds the address of one of Hone's own checks", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const teamRoot = createAbsoluteRoot("/repo/tools/hone-rules");
+    assert(teamRoot.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const honeLoops: Check = {
+      name: "loops",
+      symptom: { ruleSet: "hone", name: "loop-keyword" },
+      page: "loop-keyword/loops.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+    };
+    const teamLoops: Check = {
+      ...honeLoops,
+      symptom: { ruleSet: { name: team.value }, name: "loop-keyword" },
+    };
+    const ruleContent = createToolRuleContent({
+      boundCatalogueOf: vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
+        outcome: "ok",
+        value: { held: "catalogue", catalogue: { ...TOOL, checks: [teamLoops] } },
+      }),
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+      tool: { ...TOOL, checks: [honeLoops] },
+    });
+
+    const content = ruleContent.createRuleContent({
+      listed: ["hone", { name: team.value }],
+      readRuleSetRoot: vi
+        .fn<ReadRuleSetRoot>()
+        .mockReturnValueOnce({ outcome: "ok", value: install.value })
+        .mockReturnValueOnce({ outcome: "ok", value: teamRoot.value }),
+    });
+
+    expect(content).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-sets-share-a-check",
+        check: "loop-keyword#loops",
+        ruleSets: ["hone", "team"],
+      },
+    });
+  });
+
+  it("stops at the first rule set's failure in the order listed, before finding the root of the next", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const acmeRoot = createAbsoluteRoot("/repo/acme");
+    assert(acmeRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const beta = createRuleSetName("beta");
+    assert(beta.outcome === "ok");
+    const ruleContent = createToolRuleContent({
+      boundCatalogueOf: vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
+        outcome: "failed",
+        error: {
+          kind: "file-unreadable",
+          path: "/repo/acme/rules/direct-console.json",
+          detail: "EACCES",
+        },
+      }),
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+      tool: TOOL,
+    });
+    const readRuleSetRoot = vi
+      .fn<ReadRuleSetRoot>()
+      .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unknown-rule-set", name: "beta" },
+      });
+
+    const content = ruleContent.createRuleContent({
+      listed: [{ name: acme.value }, { name: beta.value }],
+      readRuleSetRoot,
+    });
+
+    expect(content).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/acme/rules/direct-console.json",
+        detail: "EACCES",
+      },
+    });
+    expect(readRuleSetRoot).toHaveBeenCalledExactlyOnceWith({ ruleSet: { name: acme.value } });
+  });
+
+  it("fails with the failure of a rule set's root it could not find", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
+    const beta = createRuleSetName("beta");
+    assert(beta.outcome === "ok");
+    const boundCatalogueOf = vi.fn<BoundCatalogueOf>();
+    const ruleContent = createToolRuleContent({
+      boundCatalogueOf,
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+      tool: TOOL,
+    });
+
+    const content = ruleContent.createRuleContent({
+      listed: [{ name: beta.value }],
+      readRuleSetRoot: vi.fn<ReadRuleSetRoot>().mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unknown-rule-set", name: "beta" },
+      }),
+    });
+
+    expect(content).toEqual({
+      outcome: "failed",
+      error: { kind: "unknown-rule-set", name: "beta" },
+    });
+    expect(boundCatalogueOf).not.toHaveBeenCalled();
   });
 });

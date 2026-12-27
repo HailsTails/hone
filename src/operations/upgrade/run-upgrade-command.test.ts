@@ -1754,7 +1754,7 @@ describe("runUpgrade", () => {
       ports: { ...PORTS, settingsSourcesOf },
     });
     const tool: ToolUpgradeCatalogue = {
-      catalogue: DEBT_ONLY_CATALOGUE,
+      catalogue: RECORD_KINDS_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
     const versionOne = createVersionOneContent({ tool, teams: [] });
@@ -1810,7 +1810,7 @@ describe("runUpgrade", () => {
       ports: { ...PORTS, boundCatalogueOf },
     });
     const tool: ToolUpgradeCatalogue = {
-      catalogue: DEBT_ONLY_CATALOGUE,
+      catalogue: RECORD_KINDS_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
     const versionOne = createVersionOneContent({ tool, teams: [] });
@@ -1838,7 +1838,8 @@ describe("runUpgrade", () => {
     });
 
     beforeInput.ruleContent.createRuleContent({
-      listed: [{ ruleSet: { name: acme.value }, ruleSetRoot: located.repoRoot }],
+      listed: [{ name: acme.value }],
+      readRuleSetRoot: () => ({ outcome: "ok", value: located.repoRoot }),
     });
 
     expect(boundCatalogueOf).toHaveBeenCalledExactlyOnceWith({
@@ -1847,9 +1848,7 @@ describe("runUpgrade", () => {
       ruleSetRoot: located.repoRoot,
       ruleSet: { name: acme.value },
       installRoot: located.installRoot,
-      inheritedRecordKinds: [
-        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
-      ],
+      inheritedRecordKinds: RECORD_KINDS_CATALOGUE.recordKinds,
     });
   });
 });
@@ -1914,12 +1913,20 @@ const HANDED_SELECTION = {
   checkEditions: "pinned",
 };
 
-const DEBT_ONLY_CATALOGUE: UpgradeCatalogue["catalogue"] = {
+const RECORD_KINDS_CATALOGUE: UpgradeCatalogue["catalogue"] = {
   principles: [],
   rules: [],
   cases: [],
   recipes: [],
-  recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+  recordKinds: [
+    { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
+    {
+      name: "authorised-location",
+      title: "Authorised location",
+      phrase: "an authorised location",
+      todaysFormat: "authorised-location",
+    },
+  ],
   symptoms: [],
   reviewOnlyChecks: [],
   namedBans: [],
@@ -1943,7 +1950,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const versionOneSettings = createRepoPath("disciplines.json");
     assert(versionOneSettings.outcome === "ok");
     const tool: ToolUpgradeCatalogue = {
-      catalogue: DEBT_ONLY_CATALOGUE,
+      catalogue: RECORD_KINDS_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
 
@@ -1968,7 +1975,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     expect(versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
-      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+      toolRecordKinds: RECORD_KINDS_CATALOGUE.recordKinds,
     });
     expect(upgraded).toEqual({
       outcome: "failed",
@@ -1992,7 +1999,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const versionOneSettings = createRepoPath("disciplines.json");
     assert(versionOneSettings.outcome === "ok");
     const tool: ToolUpgradeCatalogue = {
-      catalogue: DEBT_ONLY_CATALOGUE,
+      catalogue: RECORD_KINDS_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
     const readTeamCatalogues = vi
@@ -2017,7 +2024,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     expect(readTeamCatalogues).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
-      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+      toolRecordKinds: RECORD_KINDS_CATALOGUE.recordKinds,
     });
   });
 
