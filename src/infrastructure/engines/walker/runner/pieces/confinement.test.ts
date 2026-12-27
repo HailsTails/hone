@@ -1,0 +1,61 @@
+import { assert, expect, it } from "vitest";
+
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
+import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { check } from "../../process-global-used-in-place/direct-global-use/process-global-used-in-place.ts";
+import { observeWalkerFile } from "../observe-walker-file.ts";
+import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { textsDisk } from "./walker-disk.ts";
+
+it("reports dialogs only to edition two and passes ordinary globals to both bindings", async () => {
+  const file = repoPathSchema.parse("src/read-settings.ts");
+  const first: CheckBinding = {
+    address: "process-global-used-in-place#direct-global-use",
+    ruleSet: "hone",
+    engine: "walker",
+    anchor: { kind: "file" },
+    pieceRoot: "/install/walker/process-global-used-in-place/direct-global-use",
+    settingValues: {},
+    edition: FIRST_EDITION,
+    settings: { module: "process-global-used-in-place.ts" },
+  };
+  const installRoot = `${import.meta.dirname}/../../../../../..`;
+  const peers = defaultTypeScriptPeers({ installRoot, installForm: "source" });
+  const parsed = await loadParsePort({ peers });
+
+  const address = "process-global-used-in-place#browser-dialog";
+  const later: CheckBinding = { ...first, address, edition: editionSchema.parse("2") };
+  const source = "alert('check');\nconsole.log('ready');";
+  const bindings = [first, later];
+  assert(parsed.outcome === "ok");
+
+  const prepared = check.createPreparedCheck({
+    bindings,
+    repository: {
+      files: [file],
+      readPresence: () => "present",
+      disk: textsDisk({ root: "/repo", texts: {} }),
+      testFiles: DEFAULT_TEST_FILES,
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    },
+    syntaxApi: parsed.value.syntaxApi,
+  });
+  assert(prepared.outcome === "ok");
+  const modulePath = `${first.pieceRoot}/process-global-used-in-place.ts`;
+  const observed = observeWalkerFile({
+    file: { file, readText: () => ({ outcome: "ok", value: source }) },
+    pieces: [{ modulePath, bindings, check: prepared.value }],
+    parse: parsed.value,
+    escapes: [],
+  });
+  assert(observed.outcome === "ok");
+
+  expect(observed.value.hits).toEqual([
+    { file, check: later.address, anchor: { line: 1, column: 0 }, snippet: "alert" },
+    { file, check: first.address, anchor: { line: 2, column: 0 }, snippet: "console.log" },
+    { file, check: later.address, anchor: { line: 2, column: 0 }, snippet: "console.log" },
+  ]);
+});
