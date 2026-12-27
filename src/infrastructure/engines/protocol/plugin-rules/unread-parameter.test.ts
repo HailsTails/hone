@@ -208,6 +208,53 @@ const CASES = [
     expectedLines: [1, 3, 5, 7],
   },
   {
+    name: "a function handed over in JSX, as a prop, a child or the element itself, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'function choose(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nfunction Row(first: string, last: string) { return last; }\nexport const list = <List onChoose={choose}>{render}</List>;\nexport const row = <Row label="a" />;',
+    expectedLines: [],
+  },
+  {
+    name: "a function handed over through a type wrapper, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source:
+      "function choose(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nfunction close(first: string, last: string) { return last; }\nuse(choose as Handler);\nuse({ render: render satisfies Handler });\nuse(close!);",
+    expectedLines: [],
+  },
+  {
+    name: "a function assigned, returned, chosen between, defaulted to or bound to its first values, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'function choose(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nfunction close(first: string, last: string) { return last; }\nfunction open(first: string, last: string) { return last; }\nfunction send(first: string, last: string) { return last; }\nlist.onChoose = choose;\nexport const pick = () => render;\nuse(ready ? close : other);\nexport const run = (handler: Handler = open) => handler();\nlist.onSend = send.bind(null, "a");',
+    expectedLines: [],
+  },
+  {
+    name: "a function read by an operator, as a member, as an index or in its type, or exported, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'function choose(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nfunction close(first: string, last: string) { return last; }\nfunction open(first: string, last: string) { return last; }\nfunction send(first: string, last: string) { return last; }\nfunction label(first: string, last: string) { return last; }\nexport const kind = typeof choose;\nexport const same = render === other;\nclose.displayName = "Close";\nexport const held = map[open];\nexport type Send = typeof send;\nexport { label };',
+    expectedLines: [1, 2, 3, 4, 5, 6],
+  },
+  {
+    name: "a function exported as the default, built with new or on the right of an operator, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source:
+      'function choose(first: string, last: string) { return last; }\nfunction Label(first: string, last: string) { return last; }\nfunction render(first: string, last: string) { return last; }\nnew Label("a", "b");\nexport const same = other === render;\nexport default choose;',
+    expectedLines: [1, 2, 3],
+  },
+  {
+    name: "a function rewritten by a list destructuring, when own signatures are judged",
+    fileName: "src/label.tsx",
+    options: [{ leading: "own-signatures" }],
+    source: "let send = (first: string, last: string) => last;\n[send] = source;",
+    expectedLines: [1],
+  },
+  {
     name: "an object literal method, whose positions its holder's type may set, when own signatures are judged",
     fileName: "src/label.ts",
     options: [{ leading: "own-signatures" }],

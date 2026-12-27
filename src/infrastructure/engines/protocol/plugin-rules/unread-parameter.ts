@@ -196,16 +196,30 @@ const mapClassToOwnership = (classSite: SyntaxNode | undefined): "owned" | "shar
     ? "owned"
     : "shared";
 
-const mapReferenceToHandOver = ({ identifier }: Reference): "handed-over" | "other" => {
-  const holder = identifier.parent;
-  const isHandedOver =
-    ((holder.type === "CallExpression" || holder.type === "NewExpression") &&
-      readNodes(holder.arguments).includes(identifier)) ||
-    (holder.type === "Property" &&
-      holder.value === identifier &&
-      readNode(holder.parent)?.type === "ObjectExpression") ||
-    holder.type === "ArrayExpression";
-  return isHandedOver ? "handed-over" : "other";
+const KEEPING_USES: readonly { readonly holder: string; readonly position: string }[] = [
+  { holder: "CallExpression", position: "callee" },
+  { holder: "NewExpression", position: "callee" },
+  { holder: "MemberExpression", position: "object" },
+  { holder: "MemberExpression", position: "property" },
+  { holder: "UnaryExpression", position: "argument" },
+  { holder: "BinaryExpression", position: "left" },
+  { holder: "BinaryExpression", position: "right" },
+  { holder: "Property", position: "key" },
+  { holder: "ExportSpecifier", position: "local" },
+  { holder: "ExportDefaultDeclaration", position: "declaration" },
+];
+
+const mapMemberToBinding = (holder: SyntaxNode): "bound" | "other" =>
+  holder.type === "MemberExpression" && readNode(holder.property)?.name === "bind"
+    ? "bound"
+    : "other";
+
+const mapIdentifierToUse = (identifier: Identifier): "handed-over" | "kept" => {
+  const { parent } = identifier;
+  const isKept = KEEPING_USES.some(
+    ({ holder, position }) => parent.type === holder && parent[position] === identifier,
+  );
+  return isKept && mapMemberToBinding(parent) === "other" ? "kept" : "handed-over";
 };
 
 const mapBindingToOwnership = (request: {
@@ -217,7 +231,11 @@ const mapBindingToOwnership = (request: {
     .some(
       ({ defs, references }) =>
         defs.every(({ type }) => type !== "Parameter") &&
-        references.some((reference) => mapReferenceToHandOver(reference) === "handed-over"),
+        references.some(
+          (reference) =>
+            valueUse({ reference, sourceCode: request.sourceCode }) === "read" &&
+            mapIdentifierToUse(reference.identifier) === "handed-over",
+        ),
     )
     ? "shared"
     : "owned";
