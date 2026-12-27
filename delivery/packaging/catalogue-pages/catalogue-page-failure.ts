@@ -1,4 +1,4 @@
-import type { LoadFailure } from "../../../src/domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../src/domain/language-layer/catalogue-failure.ts";
 import type { ItemFileRefusal } from "../../../src/infrastructure/content-files/item-folders/item-identity.ts";
 
 export type CatalogueListing = "rules" | "principles" | "cases" | "record kinds";
@@ -13,4 +13,4 @@ export type CataloguePageFailure =
       readonly detail: ItemFileRefusal["detail"];
     }
   | { readonly kind: "facts-in-page"; readonly path: string }
-  | { readonly kind: "catalogue-unloaded"; readonly failure: LoadFailure };
+  | { readonly kind: "catalogue-unloaded"; readonly failure: CatalogueReadFailure };

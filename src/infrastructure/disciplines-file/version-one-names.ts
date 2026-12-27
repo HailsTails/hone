@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { AnchorKind } from "../../domain/finding/anchor.ts";
+import type { CatalogueReadFailure } from "../../domain/language-layer/catalogue-failure.ts";
 import {
   type AddressedCheck,
   CHECK_ADDRESS_SEPARATOR,
@@ -10,7 +11,6 @@ import {
   mapTextToCheckNames,
   type CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
-import type { CatalogueReadFailure } from "../../domain/report/load-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import {

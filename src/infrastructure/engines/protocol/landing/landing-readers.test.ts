@@ -106,8 +106,8 @@ it.each([
   {
     namespace: {},
     failure: {
-      kind: "runner-invalid",
-      mechanism: "walker",
+      kind: "engine-invalid",
+      engine: "walker",
       fault: {
         kind: "module-refused",
         fields: [
@@ -119,8 +119,8 @@ it.each([
   {
     namespace: { loadLandingDirectives: vi.fn().mockRejectedValue(new Error("compiler missing")) },
     failure: {
-      kind: "runner-failed",
-      mechanism: "walker",
+      kind: "engine-failed",
+      engine: "walker",
       failures: [
         {
           kind: "runner-invalid-output",

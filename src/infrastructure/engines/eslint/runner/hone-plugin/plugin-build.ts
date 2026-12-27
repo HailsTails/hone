@@ -2,9 +2,9 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { moduleExtensionOf } from "../../../../../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../../../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import type { EngineFailure } from "../../../../../domain/runner/engine-failure.ts";
 import type { RunnerFailures } from "../../../../../domain/runner/runner-failure.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
 import {
@@ -55,14 +55,14 @@ const readAvailableSources = async (
     : { outcome: "ok", value: createSourcelessRulePort(held.value) };
 };
 
-const createBuildFailure = (failures: RunnerFailures): Result<never, LoadFailure> => ({
+const createBuildFailure = (failures: RunnerFailures): Result<never, EngineFailure> => ({
   outcome: "failed",
-  error: { kind: "runner-failed", mechanism: ESLINT_MECHANISM, failures },
+  error: { kind: "engine-failed", engine: ESLINT_MECHANISM, failures },
 });
 
 export const createPluginWith = async (
   request: PluginBuildRequest & { readonly reusedRuleSources: ReusedRuleSourcesPort },
-): Promise<Result<EditionedChecksPlugin, LoadFailure>> => {
+): Promise<Result<EditionedChecksPlugin, EngineFailure>> => {
   const boundary = await loadInstalledEslintBoundary();
   if (boundary.outcome === "failed") {
     return createBuildFailure([{ kind: "tool-failed", detail: boundary.error }]);
@@ -83,7 +83,7 @@ export const createPluginWith = async (
 
 export const createPluginAt = (
   request: PluginBuildRequest,
-): Promise<Result<EditionedChecksPlugin, LoadFailure>> =>
+): Promise<Result<EditionedChecksPlugin, EngineFailure>> =>
   createPluginWith({
     ...request,
     reusedRuleSources: createReusedRuleSourcesPort(

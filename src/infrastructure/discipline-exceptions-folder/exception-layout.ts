@@ -10,6 +10,7 @@ import type {
   ExceptionRepositoryOf,
   RecordsSplit,
 } from "../../application/ports/records/exception-repository.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import type {
   ExceptionKind,
   PlacedEntry,
@@ -20,7 +21,6 @@ import type {
   ExceptionsFileFault,
   RecordsSplitFault,
 } from "../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";

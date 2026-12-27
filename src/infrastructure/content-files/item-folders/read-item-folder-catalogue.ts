@@ -2,6 +2,7 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { SymptomCatalogueRepository } from "../../../application/ports/symptom-catalogue-repository.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type {
   CatalogueContent,
@@ -9,7 +10,6 @@ import type {
   Recipe,
   RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { ItemDetail } from "../../../domain/report/malformed-detail.ts";
 import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";

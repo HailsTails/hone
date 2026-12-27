@@ -14,7 +14,7 @@ const CONFORMANCE_SETUP_PROBLEM_FIELDS: FailureFieldsTable<ConformanceSetupProbl
   "runner-unloadable": ({ failure }) => [mapLoadFailureToDetail({ failure: failure.failure })],
   "runner-refused": ({ failure }) => [
     mapLoadFailureToDetail({
-      failure: { kind: "runner-failed", mechanism: failure.engine, failures: failure.failures },
+      failure: { kind: "engine-failed", engine: failure.engine, failures: failure.failures },
     }),
   ],
 };

@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import {
@@ -135,7 +135,7 @@ const createDiffersFromFolder = (request: {
 const createRuleSetInvalid = (request: {
   readonly path: string;
   readonly fields: readonly FieldRefused[];
-}): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
+}): { readonly outcome: "failed"; readonly error: UpgradeReadFailure } => ({
   outcome: "failed",
   error: {
     kind: "rule-set-invalid",
@@ -209,7 +209,7 @@ const readClauseDefinitions = (request: {
 
 const mapDocumentToDiscipline = (
   request: DisciplineRequest & { readonly document: unknown },
-): Result<SummarisedDiscipline, VersionTwoLoadFailure> => {
+): Result<SummarisedDiscipline, UpgradeReadFailure> => {
   const { path } = request;
   const parsed = readDocumentFields({ schema: disciplineFileSchema, document: request.document });
   if (parsed.outcome === "failed") {
@@ -247,7 +247,7 @@ const mapDocumentToDiscipline = (
 
 export const readSummarisedDisciplineFile = (
   request: DisciplineRequest,
-): Result<SummarisedDiscipline, VersionTwoLoadFailure> => {
+): Result<SummarisedDiscipline, UpgradeReadFailure> => {
   const document = readVersionOneJson(request);
   return document.outcome === "failed"
     ? document
@@ -256,7 +256,7 @@ export const readSummarisedDisciplineFile = (
 
 export const readDisciplineFile = (
   request: DisciplineRequest,
-): Result<DisciplineFile, VersionTwoLoadFailure> => {
+): Result<DisciplineFile, UpgradeReadFailure> => {
   const summarised = readSummarisedDisciplineFile(request);
   return summarised.outcome === "failed"
     ? summarised
@@ -340,7 +340,7 @@ export const readPieceFile = (request: {
   readonly installRoot: AbsolutePath;
   readonly mechanism: EngineId;
   readonly discipline: DisciplineFile;
-}): Result<PieceFile, VersionTwoLoadFailure> => {
+}): Result<PieceFile, UpgradeReadFailure> => {
   const path = pieceFilePath({
     path: request.path,
     ruleSetRoot: request.ruleSetRoot,

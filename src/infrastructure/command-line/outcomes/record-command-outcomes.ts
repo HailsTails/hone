@@ -1,6 +1,6 @@
 import type { RecordsSplit } from "../../../application/ports/records/exception-repository.ts";
 import type { SettingsFileWrite } from "../../../application/ports/settings/settings-text.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionStep } from "../../../domain/runner/projection-step.ts";

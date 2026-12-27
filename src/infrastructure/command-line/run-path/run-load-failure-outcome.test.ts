@@ -6,7 +6,7 @@ describe("mapRunLoadFailureToOutcome", () => {
   it("prints the load failure as one line and exits 2, whatever the failure", () => {
     const outcome = mapRunLoadFailureToOutcome({
       upgradeCommand: undefined,
-      failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
 
     expect(outcome).toEqual({
@@ -21,7 +21,7 @@ describe("mapRunLoadFailureToOutcome", () => {
     const outcome = mapRunLoadFailureToOutcome({
       upgradeCommand: "npm exec --no -- hone upgrade --repo packages/service",
       failure: {
-        context: "shared",
+        context: "settings",
         failure: {
           kind: "upgrade-needed",
           path: "disciplines.json",

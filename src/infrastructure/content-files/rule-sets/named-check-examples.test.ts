@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples-fault.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -48,10 +49,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "rebinding#test-body" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "rebinding#test-body",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -115,10 +118,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "strictness-weakened#no-implicit-override" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "strictness-weakened#no-implicit-override",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -238,10 +243,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "branch-in-a-test#test-body" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "branch-in-a-test#test-body",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -283,10 +290,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "branch-in-a-test#test-body" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "branch-in-a-test#test-body",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -329,10 +338,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "rebinding#test-body" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "rebinding#test-body",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -370,10 +381,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "branch-in-a-test#test-body" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "branch-in-a-test#test-body",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -420,10 +433,12 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
+    const checkNames = mapTextToCheckNames({ text: "scratch-file#scratch-files" });
+    assert(checkNames !== undefined);
     examples.read({
       installRoot: installRoot,
       ruleSetRoot: acme,
-      check: "scratch-file#scratch-files",
+      check: checkNames,
       engine: "walker",
     });
 
@@ -455,40 +470,15 @@ describe("createNamedCheckExamplesRepository", () => {
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/install/unread") },
     });
 
+    const checkNames = mapTextToCheckNames({ text: "unread#outcome" });
+    assert(checkNames !== undefined);
     const read = examples.read({
       installRoot: installRoot.value,
       ruleSetRoot: installRoot.value,
-      check: "unread#outcome",
+      check: checkNames,
       engine: "walker",
     });
 
     expect(read).toHaveProperty("value.piece.typeNeed", "needs-types");
-  });
-
-  it("refuses an invalid check address before accessing disk", () => {
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
-    const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>(),
-      read: vi.fn<FileTextPort["read"]>(),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-    const examples = createNamedCheckExamplesRepository({
-      fileText,
-      path: { join: vi.fn<PathPort["join"]>() },
-    });
-
-    const read = examples.read({
-      installRoot: installRoot.value,
-      ruleSetRoot: installRoot.value,
-      check: "../rebinding#test-body",
-      engine: "walker",
-    });
-
-    expect(read).toEqual({
-      outcome: "failed",
-      error: { kind: "unknown-clause", address: "../rebinding#test-body" },
-    });
-    expect(fileText.read).not.toHaveBeenCalled();
   });
 });

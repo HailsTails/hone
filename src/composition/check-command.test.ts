@@ -1152,7 +1152,7 @@ verdict: fail
       reportCatalogue,
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "failed",
-        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       }),
     });
 
@@ -1178,7 +1178,7 @@ verdict: fail
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
     const reportCatalogue = createReportCatalogue();
     const upgrade: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
     const stages = createStubStages({

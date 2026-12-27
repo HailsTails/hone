@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
+import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import {
   createCheckEngines,
   createRuleContent,
@@ -9,7 +10,6 @@ import {
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { CheckReport } from "../../domain/report/check-report.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
@@ -185,7 +185,7 @@ describe("createProofRuns", () => {
     assert(file.outcome === "ok");
     const written = { written: [file.value] };
     const failure: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const runs = createProofRuns({

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { withShownPaths } from "./shown-command-paths.ts";

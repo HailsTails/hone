@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {

@@ -13,6 +13,11 @@ import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
 import type { ListedAddress } from "./listed-address.ts";
 import type { VersionTwoReportOutput } from "./report-output.ts";
 import type { SettingsFault } from "./settings-fault.ts";
+import type {
+  ReservedRuleSetNameFault,
+  RuleSetNameCollisionFault,
+  RuleSetNameFailure,
+} from "./settings-file-failure.ts";
 
 export const SETTINGS_FILE_NAME = "hone.config.json";
 
@@ -69,18 +74,9 @@ export type SettingsFile = {
   readonly conventions: ConventionsReading;
 };
 
-type ReservedRuleSetNameFault = { readonly kind: "reserved-rule-set-name"; readonly name: string };
-
-type RuleSetNameCollisionFault = {
-  readonly kind: "rule-set-name-collision";
-  readonly name: string;
-  readonly other: string;
-};
-
 export type SettingsFileFault =
   | { readonly kind: "malformed"; readonly faults: readonly SettingsFault[] }
-  | ReservedRuleSetNameFault
-  | RuleSetNameCollisionFault
+  | RuleSetNameFailure
   | { readonly kind: "layers-object-form" };
 
 const mapReservedNameToFault = (name: string | undefined): ReservedRuleSetNameFault | undefined =>

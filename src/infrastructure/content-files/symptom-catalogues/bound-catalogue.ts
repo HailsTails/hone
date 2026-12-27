@@ -2,13 +2,13 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../../../application/ports/symptom-catalogue-repository.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import {
   type CatalogueHolding,
   mapContentToCatalogue,
   type RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";

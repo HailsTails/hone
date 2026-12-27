@@ -35,7 +35,7 @@ describe("createRunnerEngines", () => {
 
     expect(loaded).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "eslint", fault: UNLOADABLE.error },
+      error: { kind: "engine-invalid", engine: "eslint", fault: UNLOADABLE.error },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(location);
   });

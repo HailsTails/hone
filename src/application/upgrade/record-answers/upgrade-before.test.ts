@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   AuthorisedLocationKind,
   Check,
@@ -8,7 +9,6 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";

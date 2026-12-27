@@ -1,4 +1,4 @@
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { VersionOneReadFailure } from "../records/version-one-reading.ts";
 import type { ProofRefusal } from "./proof-outcome.ts";
 

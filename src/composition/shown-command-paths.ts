@@ -1,6 +1,6 @@
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import {
@@ -8,7 +8,7 @@ import {
   packageLinkOf,
   UNLINKED,
 } from "../infrastructure/command-line/installation/package-link.ts";
-import { mapFailureToShown } from "../infrastructure/command-line/installation/shown-path.ts";
+import { mapFailureToShownFailure } from "../infrastructure/command-line/installation/shown-path.ts";
 
 type ShownPathsRequest = {
   readonly path: PathPort;
@@ -28,7 +28,7 @@ export const withShownPaths = <Value>(
   request.run.outcome === "failed"
     ? {
         outcome: "failed",
-        error: mapFailureToShown({
+        error: mapFailureToShownFailure({
           failure: request.run.error,
           path: request.path,
           repoRoot: request.repoRoot,

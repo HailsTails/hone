@@ -1,12 +1,12 @@
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CommandLineFailure } from "../../../domain/command-line/command-line-failure.ts";
 import type { MeasurementFault } from "../../../domain/report/measurement-fault.ts";
 import { mapExecutionFailureToText } from "../execution-failure-text.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 
-const ARGUMENTS_INVALID = "arguments-invalid" satisfies LoadFailure["kind"];
+const ARGUMENTS_INVALID = "arguments-invalid" satisfies CommandLineFailure["kind"];
 
-const UNEXPECTED_ERROR = "unexpected-error" satisfies LoadFailure["kind"];
+const UNEXPECTED_ERROR = "unexpected-error" satisfies CommandLineFailure["kind"];
 
 const mapUnreadReplyToFields = (request: {
   readonly status: number;

@@ -1,12 +1,12 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { CommandLineFailure } from "../../../domain/command-line/command-line-failure.ts";
 import type { InstallRootCause } from "../../../domain/report/install-root-cause.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY, type InstallEntry } from "./install-layout.ts";
 
 export type InstallRootUnresolvable = Extract<
-  LoadFailure,
+  CommandLineFailure,
   { readonly kind: "install-root-unresolvable" }
 >;
 

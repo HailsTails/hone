@@ -4,6 +4,7 @@ import type { RunnerModuleFault } from "./runner-module-fault.ts";
 
 export type EngineFailure =
   | { readonly kind: "engine-missing"; readonly engine: EngineId }
+  | { readonly kind: "check-missing"; readonly address: string; readonly engine: EngineId }
   | {
       readonly kind: "engine-invalid";
       readonly engine: EngineId;

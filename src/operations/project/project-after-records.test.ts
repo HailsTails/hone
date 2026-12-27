@@ -12,7 +12,7 @@ import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { projectAfterRecords } from "./project-after-records.ts";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 

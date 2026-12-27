@@ -3,7 +3,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { runCheckConformance } from "../../src/application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../../src/application/ports/engine/engine-port.ts";
 import type { NamedCheckExamplesRepository } from "../../src/application/ports/rule-set/named-check-examples.ts";
-import type { CheckAddressText } from "../../src/domain/language-layer/check-address-text.ts";
+import {
+  type CheckAddressText,
+  mapTextToCheckNames,
+} from "../../src/domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
@@ -179,10 +182,12 @@ describe.each([
       "$name has no conformance failure over its flag and allow cases",
       async ({ check, flagged, allowed }) => {
         const projectionFiles = createEslintProjectionFiles();
+        const checkNames = mapTextToCheckNames({ text: check });
+        assert(checkNames !== undefined);
         const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
           installRoot: INSTALL_ROOT,
           ruleSetRoot: INSTALL_ROOT,
-          check,
+          check: checkNames,
           engine: "eslint",
         });
         assert(piece.outcome === "ok");
@@ -239,10 +244,12 @@ describe.each([
         assert(createdEdition.outcome === "ok");
         const conditionalFile = createRepoPath("conditional.test.ts");
         assert(conditionalFile.outcome === "ok");
+        const checkNames = mapTextToCheckNames({ text: "test-switched-off#skipped-tests" });
+        assert(checkNames !== undefined);
         const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
           installRoot: INSTALL_ROOT,
           ruleSetRoot: INSTALL_ROOT,
-          check: "test-switched-off#skipped-tests",
+          check: checkNames,
           engine: "eslint",
         });
         assert(piece.outcome === "ok");

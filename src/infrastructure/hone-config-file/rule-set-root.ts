@@ -1,9 +1,9 @@
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
+import type { RuleSetsFailure } from "../../domain/rule-set/rule-sets-failure.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 
 export const mapRuleSetToRoot = (request: {
@@ -12,7 +12,7 @@ export const mapRuleSetToRoot = (request: {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly path: Pick<PathPort, "join" | "resolve">;
-}): Result<AbsolutePath, VersionTwoLoadFailure> => {
+}): Result<AbsolutePath, RuleSetsFailure> => {
   const { filesRoot, owner } = createRuleSetFacts({ ruleSet: request.ruleSet });
   if (filesRoot === "install-root") {
     return { outcome: "ok", value: request.installRoot };

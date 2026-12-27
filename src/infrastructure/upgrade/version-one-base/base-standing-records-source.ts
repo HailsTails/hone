@@ -7,12 +7,12 @@ import type { RecordsAtRevision } from "../../../domain/records/hone-records/hon
 import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import {
   createHeldVersionOneContent,
   type HeldVersionOneContent,
   type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import {
@@ -82,7 +82,7 @@ const listSelectedRuleSets = (request: {
 const readRuleSetClauses = (request: {
   readonly folder: ToolFolder;
   readonly ruleSet: TeamRuleSet;
-}): Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure> => {
+}): Result<ClauseIndex<VersionOneClause>, UpgradeReadFailure> => {
   const { folder } = request;
   const ruleSet = { name: request.ruleSet.name };
   const root = mapRuleSetToRoot({ ...folder, ruleSet, ruleSets: [request.ruleSet] });

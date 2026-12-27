@@ -141,17 +141,60 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: runner-missing walker\n");
   });
 
-  it("prints runner-invalid with its mechanism, the module and why it cannot be loaded", () => {
+  it("prints a repository without its settings file in the settings' words", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "config-absent", repo: "/work/shop" },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: config-absent \/work\/shop holds no hone\.config\.json\b[^\n]*\n$/u,
+    );
+  });
+
+  it("prints engine-missing under the runner-missing kind it has always printed", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "engine-missing", engine: WALKER },
+    });
+
+    expect(failureText).toBe("load failure: runner-missing walker\n");
+  });
+
+  it("prints check-missing under the piece-missing kind it has always printed", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "check-missing", address: "loop-keyword#loops", engine: WALKER },
+    });
+
+    expect(failureText).toBe("load failure: piece-missing loop-keyword#loops walker\n");
+  });
+
+  it("prints engine-invalid under the runner-invalid kind, with its engine, the module and why it cannot be loaded", () => {
     const failureText = mapLoadFailureToText({
       failure: {
-        kind: "runner-invalid",
-        mechanism: WALKER,
+        kind: "engine-invalid",
+        engine: WALKER,
         fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
       },
     });
 
     expect(failureText).toMatch(
       /^load failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bENOENT\n$/u,
+    );
+  });
+
+  it("prints each failure of an engine-failed on its own runner-failed line", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "engine-failed",
+        engine: WALKER,
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "line one\nline two" } },
+        ],
+      },
+    });
+
+    expect(failureText).toBe(
+      "load failure: runner-failed walker tool-failed the parser crashed\nload failure: runner-failed walker tool-failed line one\\nline two\n",
     );
   });
 

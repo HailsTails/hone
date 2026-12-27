@@ -13,7 +13,7 @@ import {
 } from "../../../domain/language-layer/check-address-text.ts";
 import { findUnowedPointFaults } from "../../../domain/language-layer/owed-points.ts";
 import type { VersionTwoNamesFault } from "../../../domain/language-layer/version-two-names-fault.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
@@ -184,7 +184,7 @@ const definitionsOf = (file: VersionTwoNamesFile): readonly TeamDefinition[] => 
 export const readVersionTwoNames = (request: {
   readonly fileText: FileTextPort;
   readonly path: string;
-}): Result<VersionTwoNames, VersionTwoLoadFailure> => {
+}): Result<VersionTwoNames, UpgradeReadFailure> => {
   const { path } = request;
   if (request.fileText.exists({ path }) === "absent") {
     return { outcome: "ok", value: NO_NAMES };

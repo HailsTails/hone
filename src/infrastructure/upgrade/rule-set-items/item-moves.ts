@@ -2,7 +2,7 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { FactsBlockFault } from "../../../domain/language-layer/item-fault.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -42,7 +42,7 @@ type ItemsSource = {
   readonly ruleSetRoot: AbsolutePath;
 };
 
-type Moves = Result<readonly MovedFile[], VersionTwoLoadFailure>;
+type Moves = Result<readonly MovedFile[], UpgradeReadFailure>;
 
 type PlacedFiles = ItemsSource & {
   readonly itemRoot: AbsolutePath;
@@ -59,7 +59,7 @@ type LineBreaks = { readonly page: LineBreak; readonly facts: LineBreak };
 
 const readText = (
   request: PlacedFiles & { readonly file: string },
-): Result<BrokenText, VersionTwoLoadFailure> => {
+): Result<BrokenText, UpgradeReadFailure> => {
   const path = request.path.join({ segments: [request.itemRoot, request.file] });
   const read = request.fileText.read({ path });
   return read.outcome === "failed"
@@ -72,7 +72,7 @@ const createMalformed = (
     readonly itemRoot: AbsolutePath;
     readonly refused: ItemFileRefusal;
   },
-): Result<never, VersionTwoLoadFailure> => ({
+): Result<never, UpgradeReadFailure> => ({
   outcome: "failed",
   error: {
     kind: "file-malformed",
@@ -83,7 +83,7 @@ const createMalformed = (
 
 const readHeldFiles = (
   request: PlacedFiles & { readonly paths: readonly string[] },
-): Result<readonly ItemFile[], VersionTwoLoadFailure> =>
+): Result<readonly ItemFile[], UpgradeReadFailure> =>
   everyOk({
     entries:
       request.files.identity.kind === "recipe"

@@ -1,9 +1,9 @@
+import type { CommandLineFailure } from "../../../domain/command-line/command-line-failure.ts";
 import type { ArgumentProblem } from "../../../domain/report/argument-problem.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 
-export const argumentsInvalid = (request: {
+export const createArgumentsInvalid = (request: {
   readonly problem: ArgumentProblem;
-}): { readonly outcome: "failed"; readonly error: LoadFailure } => ({
+}): { readonly outcome: "failed"; readonly error: CommandLineFailure } => ({
   outcome: "failed",
   error: { kind: "arguments-invalid", problem: request.problem },
 });

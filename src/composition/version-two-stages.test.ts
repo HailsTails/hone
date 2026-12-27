@@ -504,7 +504,7 @@ describe("createCatalogueStages", () => {
       settingsSourcesOf: vi.fn<SettingsSourcesOf>().mockReturnValue({
         settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "selection-absent", repo: "/repo" },
+          error: { kind: "config-absent", repo: "/repo" },
         }),
         ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
         catalogue: vi.fn<SettingsSources["catalogue"]>(),
@@ -519,7 +519,7 @@ describe("createCatalogueStages", () => {
 
     expect(settings).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
     expect(ports.settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
       fileText: ports.fileText,
@@ -556,7 +556,7 @@ describe("createVersionTwoStages", () => {
     const onOldNames = { kind: "pieces-on-old-names", pieces: [] } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failures: [onOldNames] },
+      error: { kind: "engine-failed", engine: "walker", failures: [onOldNames] },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -646,7 +646,7 @@ describe("createVersionTwoStages", () => {
 
     expect(settings).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
   });
 
@@ -665,7 +665,7 @@ describe("createVersionTwoStages", () => {
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "selection-absent", repo: "/repo" },
+        error: { kind: "config-absent", repo: "/repo" },
       }),
       ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
       catalogue: vi.fn<SettingsSources["catalogue"]>(),
@@ -684,7 +684,7 @@ describe("createVersionTwoStages", () => {
 
     expect(settings).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
     expect(settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
       fileText: ports.fileText,
@@ -846,7 +846,7 @@ describe("createVersionTwoStages", () => {
     expect(tree).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "repository",
         failure: {
           kind: "git-failed",
           detail: {
@@ -1273,7 +1273,7 @@ describe("createChildMeasuredStagesOver", () => {
     const [settingsFile, recordsFolder] = files.value;
     const engines = vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: repoRoot } },
     });
     const createEngines = vi
       .fn<
@@ -1309,7 +1309,7 @@ describe("createChildMeasuredStagesOver", () => {
 
     expect(runs).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: repoRoot } },
     });
     expect(createEngines).toHaveBeenCalledExactlyOnceWith({
       path: ports.path,

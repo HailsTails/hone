@@ -57,7 +57,7 @@ const measureInChild = (
     ? {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "measurement",
           failure: { kind: "measurement-unfinished", failure: executed.error },
         },
       }

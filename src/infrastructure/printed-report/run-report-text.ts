@@ -32,6 +32,7 @@ import {
 import { misnamedLine } from "./misnamed-lines.ts";
 import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
 import { mapFileNotInGitToLine } from "./not-in-git-lines.ts";
+import { projectionProblemLine } from "./projection-lines.ts";
 import {
   mapIncreasedToLine,
   mapForfeitedToLine,
@@ -43,12 +44,7 @@ import {
 } from "./records/debt-lines.ts";
 import { carriedLine, mapRecordNoteToLine, mapRefusedToLines } from "./records/record-lines.ts";
 import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
-import {
-  createAssessmentLine,
-  projectionProblemLine,
-  settingsNoteLine,
-  createUnmeasuredLine,
-} from "./run-state-lines.ts";
+import { createAssessmentLine, settingsNoteLine, createUnmeasuredLine } from "./run-state-lines.ts";
 import { mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
 import { mapSymptomToLine } from "./symptoms/symptom-lines.ts";
 

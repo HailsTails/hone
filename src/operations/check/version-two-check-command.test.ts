@@ -27,7 +27,7 @@ const EMPTY_TREE: CheckedTreeReading = {
 const EMPTY_CONTENT = createRuleContent<Check>({ catalogues: [] });
 
 const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 

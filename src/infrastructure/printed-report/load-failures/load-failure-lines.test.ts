@@ -22,6 +22,48 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: default-branch-unreadable refs\/remotes\/origin\/HEAD .*\bgit remote set-head origin --auto\b/u,
     },
     {
+      name: "a repository failure",
+      failure: {
+        context: "repository",
+        failure: {
+          kind: "git-failed",
+          detail: {
+            kind: "git-failed",
+            command: "git ls-files",
+            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+          },
+        },
+      },
+      line: /^load failure: git-failed git ls-files: not a git repository$/u,
+    },
+    {
+      name: "a content file failure naming the upgrade command",
+      failure: {
+        context: "files",
+        failure: { kind: "item-facts-in-page", path: "/work/shop/rules/typescript/symptoms/a.md" },
+      },
+      line: /^load failure: item-facts-in-page \/work\/shop\/rules\/typescript\/symptoms\/a\.md: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
+    },
+    {
+      name: "a measurement fault",
+      failure: {
+        context: "measurement",
+        failure: {
+          kind: "measurement-tree-unparseable",
+          detail: { kind: "parser-text", parser: "json", text: "Unexpected token q" },
+        },
+      },
+      line: /^load failure: arguments-invalid the tree is not JSON: Unexpected token q$/u,
+    },
+    {
+      name: "a version 1 selection failure",
+      failure: {
+        context: "version-one",
+        failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
+      },
+      line: /^load failure: check-missing loop-keyword#loops walker$/u,
+    },
+    {
       name: "a settings failure",
       failure: {
         context: "settings",
@@ -30,9 +72,9 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: unknown-check claimed-type#casts$/u,
     },
     {
-      name: "a shared failure naming the upgrade command",
+      name: "a settings failure naming the upgrade command",
       failure: {
-        context: "shared",
+        context: "settings",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
       line: /^load failure: upgrade-needed disciplines\.json: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,

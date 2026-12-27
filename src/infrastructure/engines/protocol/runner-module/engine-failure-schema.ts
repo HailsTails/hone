@@ -9,6 +9,9 @@ import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 export const engineFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("engine-missing"), engine: engineIdSchema }).readonly(),
   z
+    .strictObject({ kind: z.literal("check-missing"), address: z.string(), engine: engineIdSchema })
+    .readonly(),
+  z
     .strictObject({
       kind: z.literal("engine-invalid"),
       engine: engineIdSchema,

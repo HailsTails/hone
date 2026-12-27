@@ -1,11 +1,11 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import {
   type AddressedCheck,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -26,7 +26,7 @@ export const readInstallChecks = (request: {
   readonly path: PathPort;
   readonly installRoot: AbsolutePath;
   readonly clause: ClauseAddress;
-}): Result<readonly AddressedCheck[], VersionTwoLoadFailure> => {
+}): Result<readonly AddressedCheck[], CatalogueReadFailure> => {
   const names = readVersionOneNames({
     fileText: request.fileText,
     path: request.path.join({ segments: [request.installRoot, ...VERSION_ONE_NAMES_SEGMENTS] }),

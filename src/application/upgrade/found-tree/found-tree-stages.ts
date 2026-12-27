@@ -2,7 +2,7 @@ import type {
   RecordsAtBase,
   RecordsAtRevision,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import { createRunFailure } from "../../../domain/report/run-failure.ts";
+import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
@@ -36,7 +36,7 @@ export const createFoundTreeStages = (request: {
       content,
     });
     return read.outcome === "failed"
-      ? { outcome: "failed", error: createRunFailure({ source: read.error }) }
+      ? { outcome: "failed", error: createRunLoadFailure({ source: read.error }) }
       : read;
   },
   renamed: () => ({ measured: "yes", renamed: new Map() }),

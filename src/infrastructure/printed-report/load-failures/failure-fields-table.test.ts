@@ -9,6 +9,7 @@ import {
 
 const ENGINE_FIELDS: FailureFieldsTable<EngineFailure, { readonly lead: string }> = {
   "engine-missing": ({ failure, lead }) => [lead, failure.kind, failure.engine],
+  "check-missing": ({ failure, lead }) => [lead, failure.kind, failure.address],
   "engine-invalid": ({ failure, lead }) => [lead, failure.kind, failure.fault.kind],
   "engine-failed": ({ failure, lead }) => [lead, failure.kind, failure.failures[0].kind],
 };

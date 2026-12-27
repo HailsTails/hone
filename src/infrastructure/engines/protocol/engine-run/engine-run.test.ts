@@ -112,8 +112,8 @@ describe("createRunnerLoader", () => {
     await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
+        kind: "engine-invalid",
+        engine: "walker",
         fault: { kind: "module-refused", fields: [refused] },
       },
     });
@@ -133,8 +133,8 @@ describe("createRunnerLoader", () => {
     await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
+        kind: "engine-invalid",
+        engine: "walker",
         fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "install missing" },
       },
     });
@@ -213,8 +213,8 @@ describe("createNamedEnginePort", () => {
     expect(loaded).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
+        kind: "engine-invalid",
+        engine: "walker",
         fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "install missing" },
       },
     });
@@ -319,8 +319,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -387,8 +387,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -442,8 +442,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -507,8 +507,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -561,8 +561,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -615,8 +615,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",
@@ -800,8 +800,8 @@ describe("createNamedEnginePort", () => {
     expect(reported).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
+        kind: "engine-failed",
+        engine: "walker",
         failures: [
           {
             kind: "runner-invalid-output",

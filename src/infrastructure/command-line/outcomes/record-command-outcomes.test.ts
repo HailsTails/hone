@@ -171,7 +171,7 @@ describe("mapRecordCommandToOutcome", () => {
       lines,
       projection: {
         step: "failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       },
       projectCommand: "hone project --repo .",
       upgradeCommand: undefined,

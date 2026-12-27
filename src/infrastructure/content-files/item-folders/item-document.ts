@@ -1,3 +1,4 @@
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import {
   mapCheckNamesToAddressText,
   type CheckAddressText,
@@ -6,7 +7,6 @@ import {
   createCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";

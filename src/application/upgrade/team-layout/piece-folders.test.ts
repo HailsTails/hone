@@ -317,8 +317,8 @@ describe("pieceFolderFilesOf", () => {
         error: {
           reason: "sites-unread",
           failure: {
-            kind: "runner-invalid",
-            mechanism: "walker",
+            kind: "engine-invalid",
+            engine: "walker",
             fault: {
               kind: "module-unloadable",
               path: "/install/runner.ts",
@@ -335,8 +335,8 @@ describe("pieceFolderFilesOf", () => {
         kind: "imports-unread",
         folder: "acme/mechanisms/audit/ACME-2",
         failure: {
-          kind: "runner-invalid",
-          mechanism: "walker",
+          kind: "engine-invalid",
+          engine: "walker",
           fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
         },
       },

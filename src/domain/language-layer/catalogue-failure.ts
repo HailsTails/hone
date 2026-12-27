@@ -1,5 +1,8 @@
-import type { CatalogueReadFailure } from "../report/load-failure.ts";
+import type { FileReadFailure } from "../content-files/content-file-failure.ts";
+import type { RuleSetLayoutFailure } from "../rule-set/rule-sets-failure.ts";
 import type { SymptomUnheld } from "./rule-content.ts";
+
+export type CatalogueReadFailure = FileReadFailure | RuleSetLayoutFailure;
 
 export type CatalogueUnread =
   | { readonly reason: "absent" }

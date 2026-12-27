@@ -2,8 +2,8 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { ToolUpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -15,7 +15,7 @@ export const readShippedCatalogue = (request: {
   readonly directory: DirectoryPort;
   readonly path: PathPort;
   readonly installRoot: AbsolutePath;
-}): Result<ToolUpgradeCatalogue, LoadFailure> => {
+}): Result<ToolUpgradeCatalogue, UpgradeReadFailure> => {
   const source = {
     fileText: request.fileText,
     directory: request.directory,

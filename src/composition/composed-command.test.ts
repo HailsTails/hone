@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
@@ -125,7 +125,7 @@ describe("commandOf", () => {
 
   it("prints a run failure the run gives, with no upgrade command when no repository was located", async () => {
     const failure: RunLoadFailure = {
-      context: "shared",
+      context: "command-line",
       failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
     };
     const expected = mapRunLoadFailureToOutcome({ failure, upgradeCommand: undefined });

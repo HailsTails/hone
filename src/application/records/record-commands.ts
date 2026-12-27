@@ -31,11 +31,11 @@ import type {
 } from "../../domain/records/hone-records/records-edit.ts";
 import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
-import type { GitFailedDetail } from "../../domain/report/git-failed-detail.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { RevisionWithoutMergeBase } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { GitFailedDetail } from "../../domain/repository/repository-failure.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";

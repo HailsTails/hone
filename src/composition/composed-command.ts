@@ -2,7 +2,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { UpgradeFailure } from "../application/ports/upgrade/upgrade-stop.ts";
 import type { Subcommand } from "../domain/command-line/command-options.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";

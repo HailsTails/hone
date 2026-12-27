@@ -2,15 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { createPathPort } from "../node/path-port.ts";
-import { checkLocationsFor } from "./check-locations.ts";
+import { mapArgumentsToCheckLocations } from "./check-locations.ts";
 
 const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const ENTRY_URL = "file:///repo/node_modules/@hailstails/hone/src/hone.ts";
 
-describe("checkLocationsFor", () => {
+describe("mapArgumentsToCheckLocations", () => {
   it("gives the parsed arguments, the repository root and the install root", () => {
-    const located = checkLocationsFor({
+    const located = mapArgumentsToCheckLocations({
       arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
       path: POSIX,
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
@@ -35,7 +35,7 @@ describe("checkLocationsFor", () => {
   it("looks for disciplines.json in the repository root", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
 
-    checkLocationsFor({
+    mapArgumentsToCheckLocations({
       arguments: ["--repo", "/repo"],
       path: POSIX,
       fileText: { exists },
@@ -46,7 +46,7 @@ describe("checkLocationsFor", () => {
   });
 
   it("fails as arguments-invalid when an argument is not one the check takes", () => {
-    const located = checkLocationsFor({
+    const located = mapArgumentsToCheckLocations({
       arguments: ["--repo", "/repo", "--fix"],
       path: POSIX,
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
@@ -63,7 +63,7 @@ describe("checkLocationsFor", () => {
   });
 
   it("fails as selection-absent when the repository holds no disciplines.json", () => {
-    const located = checkLocationsFor({
+    const located = mapArgumentsToCheckLocations({
       arguments: ["--repo", "/repo"],
       path: POSIX,
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent") },
@@ -77,7 +77,7 @@ describe("checkLocationsFor", () => {
   });
 
   it("fails as install-root-unresolvable when the entry is not a file URL", () => {
-    const located = checkLocationsFor({
+    const located = mapArgumentsToCheckLocations({
       arguments: ["--repo", "/repo"],
       path: POSIX,
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
