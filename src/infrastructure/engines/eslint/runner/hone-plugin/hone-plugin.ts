@@ -9,16 +9,11 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { CheckSettingDeclarationRefusal } from "../../../../../domain/settings/clause-settings/check-setting-refusal.ts";
+import type { HonePluginFault } from "../../../../../domain/runner/tool-fault.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
-import {
-  type PiecePluginFailure,
-  type PiecePluginSources,
-  readPiecePlugin,
-} from "../pieces/piece-plugin.ts";
-import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
+import { type PiecePluginSources, readPiecePlugin } from "../pieces/piece-plugin.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
@@ -30,8 +25,7 @@ import {
 } from "./check-rule-id.ts";
 import {
   type ChecksPlugin,
-  type ChecksPluginFailure,
-  checksPluginOf,
+  createChecksPlugin,
   type EditionedChecksPlugin,
   type EditionRules,
   type PieceSource,
@@ -46,19 +40,14 @@ export type HonePluginSources = Omit<PiecePluginSources, "reusedRules"> & {
   readonly boundary: EslintMajorBoundary;
 };
 
-export type HonePluginFailure =
-  | ChecksPluginFailure
-  | { readonly kind: "piece-unreadable"; readonly pieceFile: string; readonly detail: string }
-  | (PiecePluginFailure & { readonly pieceFile: string });
-
-type Built<Value> = Result<Value, HonePluginFailure>;
+type Built<Value> = Result<Value, HonePluginFault>;
 
 type ReadPieceSource = {
   readonly source: PieceSource;
   readonly sourceEditions: readonly Edition[];
 };
 
-const pieceSourceOf = async (
+const readPieceSource = async (
   request: HonePluginSources & { readonly check: PluginCheck },
 ): Promise<Built<ReadPieceSource>> => {
   const { check, installRoot } = request;
@@ -78,10 +67,7 @@ const pieceSourceOf = async (
       case "file-malformed":
         return {
           outcome: "failed",
-          error:
-            error.detail.kind === "setting-declaration-refused"
-              ? { kind: "piece-settings-refused", pieceFile, refusal: error.detail.refusal }
-              : { kind: "piece-source-invalid", pieceFile, detail: error.detail.text },
+          error: { kind: "piece-unbuilt", pieceFile, fault: error.detail },
         };
       case "file-unreadable":
         return {
@@ -102,7 +88,11 @@ const pieceSourceOf = async (
   if (settings.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile, detail: settings.error },
+      error: {
+        kind: "piece-unbuilt",
+        pieceFile,
+        fault: settings.error,
+      },
     };
   }
   const plugin = await readPiecePlugin({
@@ -112,7 +102,7 @@ const pieceSourceOf = async (
     pieceRoot: piece.value.pieceRoot,
   });
   return plugin.outcome === "failed"
-    ? { outcome: "failed", error: { ...plugin.error, pieceFile } }
+    ? { outcome: "failed", error: { kind: "piece-unbuilt", pieceFile, fault: plugin.error } }
     : {
         outcome: "ok",
         value: {
@@ -151,7 +141,7 @@ const readPieceSources = async (
   gatheredOutcomes({
     outcomes: await Promise.all(
       request.checks.map(async (check) =>
-        listedOutcome({ outcome: await pieceSourceOf({ ...request, check }) }),
+        listedOutcome({ outcome: await readPieceSource({ ...request, check }) }),
       ),
     ),
   });
@@ -161,11 +151,11 @@ const listEslintChecks = (request: {
 }): readonly PluginCheck[] =>
   request.checks.filter((check) => mapCheckToEslintRun({ check }) === "eslint");
 
-export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
+export const buildHonePlugin = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
   const sources = await readPieceSources({ ...request, checks: listEslintChecks(request) });
   return sources.outcome === "failed"
     ? sources
-    : checksPluginOf({
+    : createChecksPlugin({
         sources: sources.value.map(({ source }) => source),
         boundary: request.boundary,
       });
@@ -185,7 +175,7 @@ const createEditionRules = async (
     editionFor: () => edition,
   });
   if (sources.outcome === "failed") return sources;
-  const plugin = checksPluginOf({
+  const plugin = createChecksPlugin({
     sources: sources.value.map(({ source }) => source),
     boundary: request.boundary,
   });
@@ -194,7 +184,7 @@ const createEditionRules = async (
     : { outcome: "ok", value: [[edition, { rules: plugin.value.rules }]] };
 };
 
-export const honePluginWithEditionsAt = async (
+export const buildHonePluginWithEditions = async (
   request: Omit<HonePluginSources, "editionFor">,
 ): Promise<Built<EditionedChecksPlugin>> => {
   const sources = await readPieceSources({
@@ -203,7 +193,7 @@ export const honePluginWithEditionsAt = async (
     editionFor: () => FIRST_EDITION,
   });
   if (sources.outcome === "failed") return sources;
-  const plugin = checksPluginOf({
+  const plugin = createChecksPlugin({
     sources: sources.value.map(({ source }) => source),
     boundary: request.boundary,
   });
@@ -219,35 +209,4 @@ export const honePluginWithEditionsAt = async (
   return built.outcome === "failed"
     ? built
     : { outcome: "ok", value: { ...plugin.value, editions: Object.fromEntries(built.value) } };
-};
-
-const mapDeclarationRefusalToSetting = (request: {
-  readonly refusal: CheckSettingDeclarationRefusal;
-}): string =>
-  request.refusal.kind === "default-refused"
-    ? request.refusal.refusal.setting
-    : request.refusal.setting;
-
-export const honePluginFailureText = (request: { readonly failure: HonePluginFailure }): string => {
-  const failure = request.failure;
-  switch (failure.kind) {
-    case "piece-unreadable":
-      return `the piece ${failure.pieceFile} cannot be read: ${failure.detail}`;
-    case "piece-source-invalid":
-      return `the piece ${failure.pieceFile} is not an ESLint piece: ${failure.detail}`;
-    case "piece-settings-refused":
-      return `the piece ${failure.pieceFile} declares its check setting ${mapDeclarationRefusalToSetting({ refusal: failure.refusal })} in a form Hone refuses: ${failure.refusal.kind}`;
-    case "plugin-unloadable":
-      return `the plugin module ${failure.path} cannot be loaded: ${failure.detail}`;
-    case "plugin-invalid":
-      return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
-    case "rule-missing":
-    case "source-unread":
-    case "rule-needs-types":
-      return `the piece ${failure.pieceFile} cannot be built: ${mapReusedRuleFailureToText({ failure })}`;
-    case "piece-rule-missing":
-      return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;
-    case "check-rule-missing":
-      return `the check ${failure.ruleId} runs on ESLint, but no piece of this install holds its rule`;
-  }
 };

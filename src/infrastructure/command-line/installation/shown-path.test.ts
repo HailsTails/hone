@@ -203,7 +203,7 @@ describe("mapFailureToShown", () => {
         kind: "runner-failed",
         mechanism: "eslint",
         failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           {
             kind: "toolchain-shadowed",
             packageName: "eslint",
@@ -221,7 +221,7 @@ describe("mapFailureToShown", () => {
       kind: "runner-failed",
       mechanism: "eslint",
       failures: [
-        { kind: "tool-failed", detail: "the parser crashed" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
         {
           kind: "toolchain-shadowed",
           packageName: "eslint",
@@ -284,7 +284,7 @@ describe("mapFailureToShown", () => {
           {
             kind: "piece-invalid",
             pieceRoot: `${STORE_ROOT}\\mechanisms\\audit\\CD-15`,
-            detail: "x",
+            detail: { kind: "unconverted", text: "x" },
           },
         ],
       },
@@ -300,7 +300,7 @@ describe("mapFailureToShown", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "node_modules/@hailstails/hone/mechanisms/audit/CD-15",
-          detail: "x",
+          detail: { kind: "unconverted", text: "x" },
         },
       ],
     });

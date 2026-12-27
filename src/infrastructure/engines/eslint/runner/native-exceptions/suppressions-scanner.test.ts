@@ -7,7 +7,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import {
   mapSuppressionsToExceptions,
   mapTextToSuppressionsFile,
-  suppressionsReaderOf,
+  createSuppressionsReader,
 } from "./suppressions-scanner.ts";
 
 const DEFAULT_LOCATION = "eslint-suppressions.json";
@@ -178,13 +178,16 @@ describe("mapTextToSuppressionsFile", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "eslint-suppressions.json: Unexpected end of JSON input",
+        detail: {
+          kind: "unconverted",
+          text: "eslint-suppressions.json: Unexpected end of JSON input",
+        },
       },
     });
   });
 });
 
-describe("suppressionsReaderOf", () => {
+describe("createSuppressionsReader", () => {
   it("reads the suppressions file under the repo root and reports its parsed content", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -199,7 +202,7 @@ describe("suppressionsReaderOf", () => {
       exists: vi.fn().mockReturnValue("present"),
       write: vi.fn(),
     };
-    const reader = suppressionsReaderOf({
+    const reader = createSuppressionsReader({
       fileText,
       path: posixPath,
       repoRoot: repoRoot.value,
@@ -228,7 +231,7 @@ describe("suppressionsReaderOf", () => {
       exists: vi.fn().mockReturnValue("absent"),
       write: vi.fn(),
     };
-    const reader = suppressionsReaderOf({
+    const reader = createSuppressionsReader({
       fileText,
       path: posixPath,
       repoRoot: repoRoot.value,
@@ -254,7 +257,7 @@ describe("suppressionsReaderOf", () => {
       exists: vi.fn().mockReturnValue("present"),
       write: vi.fn(),
     };
-    const reader = suppressionsReaderOf({
+    const reader = createSuppressionsReader({
       fileText,
       path: windowsPath,
       repoRoot: windowsRepoRoot.value,

@@ -20,7 +20,11 @@ const createPieceInvalid = (request: {
   readonly detail: string;
 }): Result<never, RunnerFailure> => ({
   outcome: "failed",
-  error: { kind: "piece-invalid", pieceRoot: request.clause.pieceRoot, detail: request.detail },
+  error: {
+    kind: "piece-invalid",
+    pieceRoot: request.clause.pieceRoot,
+    detail: { kind: "unconverted", text: request.detail },
+  },
 });
 
 const createRuleInput = (request: {

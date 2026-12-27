@@ -331,7 +331,12 @@ describe("createVersionTwoProjection", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "tool-failed", detail: "ESLint could not produce a projection" }],
+        failures: [
+          {
+            kind: "tool-failed",
+            detail: { kind: "unconverted", text: "ESLint could not produce a projection" },
+          },
+        ],
       },
     };
     const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });

@@ -19,7 +19,10 @@ export const mapRootResolutionToToolchainLoad = <Loaded>(request: {
     error: [
       {
         kind: "tool-failed",
-        detail: `Hone could not resolve its install root from ${url}: ${mapInstallRootCauseToText({ cause })}`,
+        detail: {
+          kind: "unconverted",
+          text: `Hone could not resolve its install root from ${url}: ${mapInstallRootCauseToText({ cause })}`,
+        },
       },
     ],
   });

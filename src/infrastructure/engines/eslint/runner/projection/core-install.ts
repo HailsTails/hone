@@ -17,14 +17,17 @@ const INSTALL_MANIFEST = "package.json";
 
 const namedManifestSchema = z.object({ name: z.string() });
 
-const manifestFailure = (request: {
+const createManifestFailure = (request: {
   readonly manifest: string;
   readonly problem: string;
 }): Result<never, RunnerFailure> => ({
   outcome: "failed",
   error: {
     kind: "tool-failed",
-    detail: `the core install's ${request.manifest} ${request.problem}`,
+    detail: {
+      kind: "unconverted",
+      text: `the core install's ${request.manifest} ${request.problem}`,
+    },
   },
 });
 
@@ -35,7 +38,7 @@ const mapManifestToInstall = (request: {
 }): Result<CoreInstall, RunnerFailure> => {
   const document = mapTextToJson({ text: request.text });
   if (document.outcome === "failed") {
-    return manifestFailure({
+    return createManifestFailure({
       manifest: request.manifest,
       problem: `is not JSON: ${document.error.text}`,
     });
@@ -46,10 +49,10 @@ const mapManifestToInstall = (request: {
         outcome: "ok",
         value: { form: "package", root: request.installRoot, name: named.data.name },
       }
-    : manifestFailure({ manifest: request.manifest, problem: "names no package" });
+    : createManifestFailure({ manifest: request.manifest, problem: "names no package" });
 };
 
-export const coreInstallOf = (request: {
+export const readCoreInstall = (request: {
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly installRoot: AbsolutePath;
@@ -61,6 +64,6 @@ export const coreInstallOf = (request: {
   const manifest = request.path.join({ segments: [request.installRoot, INSTALL_MANIFEST] });
   const text = request.fileText.read({ path: manifest });
   return text.outcome === "failed"
-    ? manifestFailure({ manifest, problem: `cannot be read: ${text.error.detail}` })
+    ? createManifestFailure({ manifest, problem: `cannot be read: ${text.error.detail}` })
     : mapManifestToInstall({ installRoot: request.installRoot, manifest, text: text.value });
 };

@@ -154,7 +154,10 @@ describe("namedMessageReadingOf", () => {
 
     expect(namedMessageReading).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "src/a.ts: the inline config could not be read" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "src/a.ts: the inline config could not be read" },
+      },
     });
   });
 });

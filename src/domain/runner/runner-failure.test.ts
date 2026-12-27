@@ -26,7 +26,10 @@ describe("createToolFailure", () => {
 
     const failure = createToolFailure({ detail });
 
-    expect(failure).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: "x" } });
+    expect(failure).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "x" } },
+    });
   });
 });
 
@@ -58,14 +61,14 @@ describe("mapFailureToFailures", () => {
   it("gives a failure as a list of that one failure", () => {
     const failed = {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "crashed" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
     } as const;
 
     const mapped = mapFailureToFailures(failed);
 
     expect(mapped).toEqual({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "crashed" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } }],
     });
   });
 

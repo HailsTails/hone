@@ -11,7 +11,6 @@ import {
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import type { SettingDeclarationRefused } from "../../domain/report/malformed-detail.ts";
 import type { ParserText } from "../../domain/report/parser-text.ts";
 import type { UnconvertedText } from "../../domain/report/unconverted-text.ts";
 import type { Result } from "../../domain/result.ts";
@@ -31,6 +30,7 @@ import {
   createCheckSettingDeclarations,
   type CheckSettingDeclarations,
 } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
+import type { SettingDeclarationRefused } from "../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
 import { clauseEditionsSchema, editionSchema } from "../content-files/edition.ts";
 import { mapTextToJson } from "../content-files/parsed-json.ts";

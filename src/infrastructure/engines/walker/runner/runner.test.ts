@@ -114,7 +114,7 @@ describe("runner", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/mechanisms/audit/XX-1",
-          detail: expect.any(String),
+          detail: { kind: "unconverted", text: expect.any(String) },
         },
       ],
     });

@@ -4,9 +4,10 @@ import type { RuleSetFault } from "../../../../domain/rule-set/rule-set-fault.ts
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { clauseIdSchema, ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
 import type { DeepReadonly, Equal } from "../runner-module/type-equality.ts";
+import { unconvertedTextSchema } from "./passed-on-text-schema.ts";
 
 export const ruleSetFaultSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
+  unconvertedTextSchema,
   z.strictObject({ kind: z.literal("folder-unresolvable"), ruleSet: ruleSetNameSchema }),
   z.strictObject({ kind: z.literal("clause-without-piece"), clause: clauseAddressObjectSchema }),
   z.strictObject({ kind: z.literal("clause-without-examples"), clause: clauseAddressObjectSchema }),

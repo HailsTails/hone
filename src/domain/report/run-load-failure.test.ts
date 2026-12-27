@@ -290,14 +290,18 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
       source: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } },
+        ],
       },
       failure: {
         context: "engines",
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+          failures: [
+            { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } },
+          ],
         },
       },
     },

@@ -5,7 +5,7 @@ import type { CurrentProjection } from "./projection.ts";
 
 export type ProjectionStates = ReadonlyMap<RepoPath, CurrentProjection>;
 
-export const projectionStateAt = (request: {
+export const readProjectionState = (request: {
   readonly states: ProjectionStates;
   readonly file: RepoPath;
 }): Result<CurrentProjection, RunnerFailure> => {
@@ -13,7 +13,10 @@ export const projectionStateAt = (request: {
   return current === undefined
     ? {
         outcome: "failed",
-        error: { kind: "tool-failed", detail: `the projection at ${request.file} was not read` },
+        error: {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: `the projection at ${request.file} was not read` },
+        },
       }
     : { outcome: "ok", value: current };
 };

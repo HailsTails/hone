@@ -40,7 +40,11 @@ const PIECE: PreparedWalkerPiece = {
 
 const PIECE_INVALID = {
   outcome: "failed",
-  error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
+  error: {
+    kind: "piece-invalid",
+    pieceRoot: PIECE_ROOT,
+    detail: { kind: "unconverted", text: expect.any(String) },
+  },
 };
 
 describe("createPieceFileCheck", () => {
@@ -117,7 +121,11 @@ describe("runPieceForHits", () => {
 
     expect(hits).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "broken" },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: { kind: "unconverted", text: "broken" },
+      },
     });
   });
 

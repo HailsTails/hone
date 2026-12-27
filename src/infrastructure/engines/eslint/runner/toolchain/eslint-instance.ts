@@ -82,10 +82,12 @@ export type EnabledRuleEntry = "error" | readonly ["error", ...RuleOptions];
 
 export type TypescriptParser = typeof TypescriptParserModule;
 
+export type GovernedPlugin = LoadedEslintPlugin | Pick<ESLint.Plugin, "meta" | "rules">;
+
 export type GovernanceBlock = {
   readonly files: readonly string[];
   readonly languageOptions: { readonly parser: TypescriptParser };
-  readonly plugins: Readonly<Record<string, LoadedEslintPlugin | InlineConfigPlugin>>;
+  readonly plugins: Readonly<Record<string, GovernedPlugin | InlineConfigPlugin>>;
   readonly rules: Readonly<Record<string, EnabledRuleEntry>>;
 };
 
@@ -183,7 +185,7 @@ export type EslintPort = {
   }) => QueryInstance;
   readonly createGovernanceInstance: (request: {
     readonly repoRoot: AbsolutePath;
-    readonly plugins: Readonly<Record<string, LoadedEslintPlugin>>;
+    readonly plugins: Readonly<Record<string, GovernedPlugin>>;
     readonly rules: readonly GovernedRule[];
   }) => GovernanceInstance;
   readonly ignoredByConfig: (request: {
@@ -323,8 +325,8 @@ const createInlineConfigPlugin = (request: {
 export const enabledRuleEntry = (request: { readonly options: RuleOptions }): EnabledRuleEntry =>
   request.options.length === 0 ? "error" : ["error", ...request.options];
 
-export const governanceConfig = (request: {
-  readonly plugins: Readonly<Record<string, LoadedEslintPlugin>>;
+export const createGovernanceConfig = (request: {
+  readonly plugins: Readonly<Record<string, GovernedPlugin>>;
   readonly rules: readonly GovernedRule[];
   readonly parser: TypescriptParser;
 }): GovernanceBlock => ({
@@ -346,9 +348,9 @@ export const governanceConfig = (request: {
   ),
 });
 
-const governanceOptions = (request: {
+const createGovernanceOptions = (request: {
   readonly cwd: AbsolutePath;
-  readonly plugins: Readonly<Record<string, LoadedEslintPlugin>>;
+  readonly plugins: Readonly<Record<string, GovernedPlugin>>;
   readonly rules: readonly GovernedRule[];
   readonly parser: TypescriptParser;
 }): EslintSurfaceOptions => ({
@@ -356,7 +358,7 @@ const governanceOptions = (request: {
   overrideConfigFile: true,
   ignore: false,
   allowInlineConfig: false,
-  overrideConfig: governanceConfig({
+  overrideConfig: createGovernanceConfig({
     plugins: request.plugins,
     rules: request.rules,
     parser: request.parser,
@@ -366,9 +368,9 @@ const governanceOptions = (request: {
 const thrownDetail = (thrown: unknown): string =>
   thrown instanceof Error ? thrown.message : String(thrown);
 
-const toolFailed = (thrown: unknown): Result<never, RunnerFailure> => ({
+const createToolFailure = (thrown: unknown): Result<never, RunnerFailure> => ({
   outcome: "failed",
-  error: { kind: "tool-failed", detail: thrownDetail(thrown) },
+  error: { kind: "tool-failed", detail: { kind: "unconverted", text: thrownDetail(thrown) } },
 });
 
 const queryFailed = (thrown: unknown): Result<never, RunnerFailure> => {
@@ -386,7 +388,7 @@ type LintedCase = {
   readonly messages: readonly LintedMessage[];
 };
 
-const builtSurface = (request: {
+const createSurface = (request: {
   readonly createEslint: CreateEslint;
   readonly options: EslintSurfaceOptions;
 }): Promise<Result<EslintSurface, RunnerFailure>> =>
@@ -394,7 +396,7 @@ const builtSurface = (request: {
     .then(() => request.createEslint({ options: request.options }))
     .then(
       (surface): Result<EslintSurface, RunnerFailure> => ({ outcome: "ok", value: surface }),
-      toolFailed,
+      createToolFailure,
     );
 
 const actedOn = <T>(request: {
@@ -462,7 +464,7 @@ const createFileConfigReader = (request: {
   };
 };
 
-const queryInstanceOf = (request: {
+const mapSurfaceToQuery = (request: {
   readonly surface: Promise<Result<EslintSurface, RunnerFailure>>;
 }): QueryInstance => {
   const readFileConfig = createFileConfigReader(request);
@@ -483,7 +485,7 @@ const queryInstanceOf = (request: {
       onSurface({
         surface: request.surface,
         act: (eslint) => eslint.findConfigFile({ filePath: query.file }),
-        onRejected: toolFailed,
+        onRejected: createToolFailure,
       }).then((found) => searchedConfigFile({ found })),
   };
 };
@@ -540,7 +542,7 @@ const caseVerdictOf = (request: {
     .map((message) => message.line),
 });
 
-const caseVerdicts = (request: {
+const mapLintedCasesToVerdicts = (request: {
   readonly lintedCases: Result<readonly LintedCase[], RunnerFailure>;
   readonly ruleId: string;
 }): Result<readonly CaseVerdict[], RunnerFailure> => {
@@ -554,7 +556,10 @@ const caseVerdicts = (request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `inline configuration comments could not be read in case ${unreadableCase.caseName}`,
+        detail: {
+          kind: "unconverted",
+          text: `inline configuration comments could not be read in case ${unreadableCase.caseName}`,
+        },
       },
     };
   }
@@ -574,7 +579,7 @@ const caseVerdicts = (request: {
   };
 };
 
-const sourceCaseVerdicts = (request: {
+const readSourceCaseVerdicts = (request: {
   readonly toolchain: EslintToolchain;
   readonly cwd: AbsolutePath;
   readonly plugin: LoadedEslintPlugin;
@@ -585,9 +590,9 @@ const sourceCaseVerdicts = (request: {
 }): Promise<Result<readonly CaseVerdict[], RunnerFailure>> => {
   const ruleId = `${request.pluginNamespace}/${request.rule}`;
   return onSurface({
-    surface: builtSurface({
+    surface: createSurface({
       createEslint: request.toolchain.createEslint,
-      options: governanceOptions({
+      options: createGovernanceOptions({
         cwd: request.cwd,
         parser: request.toolchain.typescriptParser,
         plugins: { [request.pluginNamespace]: request.plugin },
@@ -595,8 +600,8 @@ const sourceCaseVerdicts = (request: {
       }),
     }),
     act: (eslint) => lintedCasesOf({ eslint, cases: request.cases }),
-    onRejected: toolFailed,
-  }).then((lintedCases) => caseVerdicts({ lintedCases, ruleId }));
+    onRejected: createToolFailure,
+  }).then((lintedCases) => mapLintedCasesToVerdicts({ lintedCases, ruleId }));
 };
 
 export const createEslintPort = (options: {
@@ -606,8 +611,8 @@ export const createEslintPort = (options: {
   boundary: options.toolchain.boundary,
   reusedRuleSources: options.reusedRuleSources,
   createQueryInstance: (request) =>
-    queryInstanceOf({
-      surface: builtSurface({
+    mapSurfaceToQuery({
+      surface: createSurface({
         createEslint: options.toolchain.createEslint,
         options:
           request.configFile === undefined
@@ -616,9 +621,9 @@ export const createEslintPort = (options: {
       }),
     }),
   createGovernanceInstance: (request) => {
-    const surface = builtSurface({
+    const surface = createSurface({
       createEslint: options.toolchain.createEslint,
-      options: governanceOptions({
+      options: createGovernanceOptions({
         cwd: request.repoRoot,
         plugins: request.plugins,
         rules: request.rules,
@@ -632,13 +637,13 @@ export const createEslintPort = (options: {
           : onSurface({
               surface,
               act: (eslint) => eslint.lintFiles({ filePaths: lint.files }),
-              onRejected: toolFailed,
+              onRejected: createToolFailure,
             }),
     };
   },
   ignoredByConfig: (request) =>
     onSurface({
-      surface: builtSurface({
+      surface: createSurface({
         createEslint: options.toolchain.createEslint,
         options: {
           cwd: request.cwd,
@@ -651,7 +656,7 @@ export const createEslintPort = (options: {
     }),
   ignoredByPatterns: (request) =>
     onSurface({
-      surface: builtSurface({
+      surface: createSurface({
         createEslint: options.toolchain.createEslint,
         options: {
           cwd: request.cwd,
@@ -661,9 +666,10 @@ export const createEslintPort = (options: {
         },
       }),
       act: (eslint) => Promise.all(request.paths.map((file) => ignoredStateOf({ eslint, file }))),
-      onRejected: toolFailed,
+      onRejected: createToolFailure,
     }),
-  lintSourceCases: (request) => sourceCaseVerdicts({ ...request, toolchain: options.toolchain }),
+  lintSourceCases: (request) =>
+    readSourceCaseVerdicts({ ...request, toolchain: options.toolchain }),
 });
 
 type EslintEngine = Pick<

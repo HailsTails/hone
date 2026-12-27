@@ -12,7 +12,7 @@ import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { mapRulesToNamespaceSources, type NamespaceSources } from "../pieces/namespace-sources.ts";
 import type { CoreInstall } from "../projection/core-install.ts";
-import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
+import { type ProjectionStates, readProjectionState } from "../projection/projection-states.ts";
 import { type ProjectedPiece, createProjectionText } from "../projection/projection-text.ts";
 import {
   createNamespacePluginImport,
@@ -84,7 +84,10 @@ const createNamespaceImport = (request: {
           outcome: "failed",
           error: {
             kind: "tool-failed",
-            detail: `the ${source.reuses} reused rules cannot be imported from ${request.importingDirectory}`,
+            detail: {
+              kind: "unconverted",
+              text: `the ${source.reuses} reused rules cannot be imported from ${request.importingDirectory}`,
+            },
           },
         };
   }
@@ -101,8 +104,7 @@ const createNamespaceImport = (request: {
         error: {
           kind: "piece-invalid",
           pieceRoot: source.pieceRoot,
-          detail:
-            "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
+          detail: { kind: "on-another-root" },
         },
       }
     : { outcome: "ok", value: [pluginImport.specifier] };
@@ -124,7 +126,10 @@ export const createNamespacePluginSpecifier = (request: {
         outcome: "failed",
         error: {
           kind: "tool-failed",
-          detail: `the namespace plugin cannot be imported from ${request.importingDirectory}`,
+          detail: {
+            kind: "unconverted",
+            text: `the namespace plugin cannot be imported from ${request.importingDirectory}`,
+          },
         },
       };
 };
@@ -263,7 +268,7 @@ const createOrphanPlan = (
   if (regenerated.outcome === "failed") {
     return regenerated;
   }
-  const current = projectionStateAt({ states: request.states, file });
+  const current = readProjectionState({ states: request.states, file });
   if (current.outcome === "failed") {
     return current;
   }

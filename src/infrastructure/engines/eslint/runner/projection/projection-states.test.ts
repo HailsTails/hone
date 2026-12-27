@@ -1,16 +1,16 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { projectionStateAt } from "./projection-states.ts";
+import { readProjectionState } from "./projection-states.ts";
 
 const SLICE = "packages/a/disciplines.eslint.mjs";
 
-describe("projectionStateAt", () => {
+describe("readProjectionState", () => {
   it("gives the state read for the file", () => {
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
 
-    const state = projectionStateAt({
+    const state = readProjectionState({
       states: new Map([[slice.value, { presence: "present", text: "export default [];\n" }]]),
       file: slice.value,
     });
@@ -25,13 +25,16 @@ describe("projectionStateAt", () => {
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
 
-    const state = projectionStateAt({ states: new Map(), file: slice.value });
+    const state = readProjectionState({ states: new Map(), file: slice.value });
 
     expect(state).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "the projection at packages/a/disciplines.eslint.mjs was not read",
+        detail: {
+          kind: "unconverted",
+          text: "the projection at packages/a/disciplines.eslint.mjs was not read",
+        },
       },
     });
   });

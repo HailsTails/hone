@@ -477,7 +477,12 @@ describe("createDeferredReusedRuleSourcesPort", () => {
   it("gives the peers' load failure from both reads when they cannot load", async () => {
     const unresolved: Result<never, RunnerFailures> = {
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "Hone could not resolve its install root" }],
+      error: [
+        {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: "Hone could not resolve its install root" },
+        },
+      ],
     };
     const port = createDeferredReusedRuleSourcesPort({ peers: Promise.resolve(unresolved) });
 

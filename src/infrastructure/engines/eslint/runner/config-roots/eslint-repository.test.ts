@@ -139,7 +139,10 @@ describe("createEslintRepository, package scripts", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "packages/a/package.json: Unexpected end of JSON input",
+        detail: {
+          kind: "unconverted",
+          text: "packages/a/package.json: Unexpected end of JSON input",
+        },
       },
     });
   });
@@ -413,7 +416,7 @@ describe("createEslintRepository, projection files", () => {
 
     expect(removal).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "EPERM" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EPERM" } },
     });
   });
 

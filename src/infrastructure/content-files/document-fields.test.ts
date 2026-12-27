@@ -72,6 +72,24 @@ describe("readDocumentFields", () => {
     });
   });
 
+  it("refuses a field that has to be a function", () => {
+    const fields = readDocumentFields({
+      schema: pieceRuleSchema,
+      document: { meta: { type: "problem" }, create: "loops" },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["create"],
+          refusal: { kind: "wrong-type", type: "function" },
+        },
+      ],
+    });
+  });
+
   it("refuses each key the document may not hold at that key's own path", () => {
     const fields = readDocumentFields({
       schema: caseWireSchema,
@@ -181,18 +199,6 @@ describe("readDocumentFields", () => {
       error: [
         { kind: "field-refused", path: ["line"], refusal: { kind: "wrong-type", type: "integer" } },
       ],
-    });
-  });
-
-  it("claims no more than a misfit for a type it has no name for", () => {
-    const fields = readDocumentFields({
-      schema: pieceRuleSchema,
-      document: { meta: { type: "problem" }, create: "a function" },
-    });
-
-    expect(fields).toEqual({
-      outcome: "failed",
-      error: [{ kind: "field-refused", path: ["create"], refusal: { kind: "fits-no-form" } }],
     });
   });
 

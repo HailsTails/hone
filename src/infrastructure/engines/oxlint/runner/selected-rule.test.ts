@@ -139,7 +139,7 @@ describe("readRule", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/repo/acme/skipped-tests",
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -173,7 +173,7 @@ describe("readRule", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/hone/naming-convention",
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -245,7 +245,7 @@ describe("readRule", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/hone/naming-convention",
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -277,7 +277,7 @@ describe("readRule", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/hone/naming-convention",
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });

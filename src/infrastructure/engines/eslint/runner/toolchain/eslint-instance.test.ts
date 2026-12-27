@@ -13,7 +13,7 @@ import {
   type EslintPort,
   type EslintSurface,
   eslintOptionsOf,
-  governanceConfig,
+  createGovernanceConfig,
   type LintedFile,
   lintedFileOf,
   mapCommentToMessageId,
@@ -161,9 +161,9 @@ describe("mapCommentToMessageId", () => {
   });
 });
 
-describe("governanceConfig", () => {
+describe("createGovernanceConfig", () => {
   it("builds one block for TypeScript files", () => {
-    const config = governanceConfig({
+    const config = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin },
       rules: [{ ruleId: "cd/no-class", options: [] }],
       parser: PARSER,
@@ -178,7 +178,7 @@ describe("governanceConfig", () => {
   });
 
   it("sets each selected rule id and the inline-config rule to error, with no options", () => {
-    const rules = governanceConfig({
+    const rules = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
       rules: [
         { ruleId: "cd/no-class", options: [] },
@@ -195,7 +195,7 @@ describe("governanceConfig", () => {
   });
 
   it("sets a selected rule with options to an error entry followed by those options", () => {
-    const rules = governanceConfig({
+    const rules = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin },
       rules: [{ ruleId: "cd/no-class", options: [{ max: 2 }] }],
       parser: PARSER,
@@ -208,7 +208,7 @@ describe("governanceConfig", () => {
   });
 
   it("registers each plugin under its namespace beside the hone-core plugin carrying inline-config", () => {
-    const plugins = governanceConfig({
+    const plugins = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
       rules: [
         { ruleId: "cd/no-class", options: [] },
@@ -544,7 +544,10 @@ describe("createQueryInstance", () => {
 
     expect(ignoredState).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid Options: unknown option" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Invalid Options: unknown option" },
+      },
     });
   });
 });
@@ -648,7 +651,10 @@ describe("createGovernanceInstance", () => {
 
     expect(linted).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "visitor is not a function" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "visitor is not a function" },
+      },
     });
   });
 });
@@ -748,7 +754,10 @@ describe("lintSourceCases", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "inline configuration comments could not be read in case class",
+        detail: {
+          kind: "unconverted",
+          text: "inline configuration comments could not be read in case class",
+        },
       },
     });
   });
@@ -992,7 +1001,7 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
 
     await expect(ignoredByPatterns).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid pattern" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "Invalid pattern" } },
     });
   });
 });

@@ -4,25 +4,13 @@ import type { VersionTwoNamesFault } from "../language-layer/version-two-names-f
 import type { ExceptionsFileFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
 import type { VersionOneNamesFault } from "../rule-set/version-one-names-fault.ts";
 import type {
-  CheckSettingDeclarationRefusal,
-  CheckSettingValueRefusal,
+  CheckSettingRefused,
+  SettingDeclarationRefused,
 } from "../settings/clause-settings/check-setting-refusal.ts";
 import type { VersionOneSettingsFault } from "../settings/selection/version-one-settings-fault.ts";
 import type { SettingsFault } from "../settings/settings-fault.ts";
 import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
-
-export type CheckSettingRefused = {
-  readonly kind: "check-setting-refused";
-  readonly check: string;
-  readonly refusal: CheckSettingValueRefusal;
-};
-
-export type SettingDeclarationRefused = {
-  readonly kind: "setting-declaration-refused";
-  readonly check: string;
-  readonly refusal: CheckSettingDeclarationRefusal;
-};
 
 export type ItemDetail = { readonly kind: "item"; readonly fault: ItemFault };
 

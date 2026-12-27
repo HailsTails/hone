@@ -23,7 +23,7 @@ export const createToolFailure = (request: {
   readonly detail: string;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
   outcome: "failed",
-  error: { kind: "tool-failed", detail: request.detail },
+  error: { kind: "tool-failed", detail: { kind: "unconverted", text: request.detail } },
 });
 
 const thrownMessage = (request: { readonly thrown: unknown }): string =>

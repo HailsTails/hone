@@ -35,29 +35,32 @@ type FileRequest = {
   readonly versionOneRuleIds: readonly VersionOneRuleId[];
 };
 
-const outsideRepository = (request: { readonly linted: LintedFile }): Outcome<RepoPath> => ({
+const createOutsideFailure = (request: { readonly linted: LintedFile }): Outcome<RepoPath> => ({
   outcome: "failed",
   error: {
     kind: "tool-failed",
-    detail: `ESLint linted ${request.linted.filePath}, which is outside the repository`,
+    detail: {
+      kind: "unconverted",
+      text: `ESLint linted ${request.linted.filePath}, which is outside the repository`,
+    },
   },
 });
 
-const lintedRepoPath = (
+const mapLintedToRepoPath = (
   request: Pick<FileRequest, "linted" | "path" | "repoRoot">,
 ): Outcome<RepoPath> => {
   const location = request.path.relative({ from: request.repoRoot, to: request.linted.filePath });
   if (location.relation === "different-root") {
-    return outsideRepository(request);
+    return createOutsideFailure(request);
   }
   const file = repoPathSchema.safeParse(location.path);
-  return file.success ? { outcome: "ok", value: file.data } : outsideRepository(request);
+  return file.success ? { outcome: "ok", value: file.data } : createOutsideFailure(request);
 };
 
 export const parseableFile = (
   request: Pick<FileRequest, "linted" | "path" | "repoRoot">,
 ): Outcome<RepoPath> => {
-  const file = lintedRepoPath(request);
+  const file = mapLintedToRepoPath(request);
   if (file.outcome === "failed") {
     return file;
   }

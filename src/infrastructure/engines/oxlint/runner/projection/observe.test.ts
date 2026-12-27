@@ -231,7 +231,10 @@ describe("observeProjection", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
+        detail: {
+          kind: "unconverted",
+          text: "Oxlint reported a disable in an unrequested file: src/other.ts",
+        },
       },
     });
   });
@@ -748,7 +751,10 @@ describe("observeProjection", () => {
   it("passes on the failure of a typed run", () => {
     const failed = {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Oxlint printed half a report" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Oxlint printed half a report" },
+      },
     } as const;
 
     const observation = observeProjection({

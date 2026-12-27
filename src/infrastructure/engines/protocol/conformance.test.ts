@@ -576,7 +576,7 @@ describe("runBindingConformance", () => {
           {
             kind: "piece-invalid",
             pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-            detail: "no check export",
+            detail: { kind: "unconverted", text: "no check export" },
           },
         ],
       }),
@@ -588,7 +588,7 @@ describe("runBindingConformance", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-          detail: "no check export",
+          detail: { kind: "unconverted", text: "no check export" },
         },
       ],
     });
@@ -730,7 +730,7 @@ describe("runChecksConformance", () => {
     const pieceInvalid = {
       kind: "piece-invalid",
       pieceRoot: "/install/walker/authored-class-or-this/static-members-only",
-      detail: "no check export",
+      detail: { kind: "unconverted", text: "no check export" },
     } as const;
     const conform = vi
       .fn<RunnerCall>()
@@ -831,7 +831,10 @@ describe("runChecksConformance", () => {
       address: "authored-class-or-this#static-members-only",
     };
     const cases = [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }];
-    const toolFailed = { kind: "tool-failed", detail: "out of memory" } as const;
+    const toolFailed = {
+      kind: "tool-failed",
+      detail: { kind: "unconverted", text: "out of memory" },
+    } as const;
     const conform = vi
       .fn<RunnerCall>()
       .mockResolvedValueOnce({ outcome: "failed", error: [toolFailed] })

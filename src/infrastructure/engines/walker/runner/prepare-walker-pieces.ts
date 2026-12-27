@@ -13,7 +13,7 @@ import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { mapFileToCheckScopes } from "../../protocol/check-scope/source-scope.ts";
-import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { createPieceResultSchema } from "./piece-result-schema.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
 import {
@@ -84,7 +84,7 @@ const loadedPreparedWalkerCheckSchema = z.object({
   readHits: z.function({ input: [], output: z.unknown() }),
 });
 
-const walkerPreparationResultSchema = runnerResultSchema({
+const walkerPreparationResultSchema = createPieceResultSchema({
   value: loadedPreparedWalkerCheckSchema,
 });
 

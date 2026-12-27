@@ -168,8 +168,10 @@ describe("selectClause", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail:
-          "✖ Invalid input: expected string, received undefined\n  → at pluginNamespace\n✖ Invalid input: expected string, received number\n  → at rule\n✖ Invalid input: expected string, received undefined\n  → at pluginModule",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid input: expected string, received undefined\n  → at pluginNamespace\n✖ Invalid input: expected string, received number\n  → at rule\n✖ Invalid input: expected string, received undefined\n  → at pluginModule",
+        },
       },
     });
   });
@@ -192,8 +194,10 @@ describe("selectClause", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail:
-          "the plugin namespace other is not owned by the rule set acme; use acme or acme-<name>",
+        detail: {
+          kind: "unconverted",
+          text: "the plugin namespace other is not owned by the rule set acme; use acme or acme-<name>",
+        },
       },
     });
   });
@@ -216,8 +220,10 @@ describe("selectClause", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail:
-          "the plugin namespace hone-core belongs to Hone; the rule set acme must use acme or acme-<name>",
+        detail: {
+          kind: "unconverted",
+          text: "the plugin namespace hone-core belongs to Hone; the rule set acme must use acme or acme-<name>",
+        },
       },
     });
   });
@@ -255,7 +261,11 @@ describe("selectClause", () => {
 
       expect(selected).toEqual({
         outcome: "failed",
-        error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail },
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: detail },
+        },
       });
     },
   );
@@ -297,7 +307,11 @@ describe("selectClause", () => {
 
       expect(selected).toEqual({
         outcome: "failed",
-        error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail },
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: detail },
+        },
       });
     },
   );

@@ -35,6 +35,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "layer-name": "is not one name part, such as domain",
   "test-file-suffix": "is not the name part before the extension, such as test",
   "folder-name": "is not one folder name of letters, digits, _ and -",
+  "piece-module": "is not a path inside the piece folder ending in .ts, or .js in a built install",
 };
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {

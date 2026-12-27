@@ -62,8 +62,10 @@ describe("createPluginAt", () => {
         failures: [
           {
             kind: "tool-failed",
-            detail:
-              "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
+            detail: {
+              kind: "check-rule-missing",
+              ruleId: "hone/test-switched-off#skipped-tests",
+            },
           },
         ],
       },
@@ -232,7 +234,10 @@ describe("createPluginWith", () => {
             },
           ],
         },
-        { kind: "tool-failed", detail: "ESLint's core rules could not be read" },
+        {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: "ESLint's core rules could not be read" },
+        },
       ],
     });
 
@@ -263,7 +268,10 @@ describe("createPluginWith", () => {
                 },
               ],
             },
-            { kind: "tool-failed", detail: "ESLint's core rules could not be read" },
+            {
+              kind: "tool-failed",
+              detail: { kind: "unconverted", text: "ESLint's core rules could not be read" },
+            },
           ],
         },
       },
@@ -483,7 +491,12 @@ describe("createPluginWith", () => {
     assert(installRoot.outcome === "ok");
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "the core rules module is malformed" }],
+      error: [
+        {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: "the core rules module is malformed" },
+        },
+      ],
     });
 
     const built = await createPluginWith({
@@ -503,7 +516,12 @@ describe("createPluginWith", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failures: [{ kind: "tool-failed", detail: "the core rules module is malformed" }],
+        failures: [
+          {
+            kind: "tool-failed",
+            detail: { kind: "unconverted", text: "the core rules module is malformed" },
+          },
+        ],
       },
     });
   });

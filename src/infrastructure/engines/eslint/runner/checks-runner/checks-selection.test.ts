@@ -158,8 +158,10 @@ describe("createSelectedNamedChecks", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail:
-          "the rule hone/untyped-value#gone names no check of the catalogue that runs on ESLint",
+        detail: {
+          kind: "unconverted",
+          text: "the rule hone/untyped-value#gone names no check of the catalogue that runs on ESLint",
+        },
       },
     });
   });
@@ -178,7 +180,10 @@ describe("createSelectedNamedChecks", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "the rule team/no-any names no check of the catalogue that runs on ESLint",
+        detail: {
+          kind: "unconverted",
+          text: "the rule team/no-any names no check of the catalogue that runs on ESLint",
+        },
       },
     });
   });

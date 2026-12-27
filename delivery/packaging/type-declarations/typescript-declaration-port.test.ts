@@ -82,7 +82,7 @@ describe("the TypeScript declaration port when TypeScript cannot be loaded", () 
       .mockResolvedValue({
         outcome: "failed",
         error: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           { kind: "plugin-conflict", detail: "two plugins named acme" },
         ],
       });

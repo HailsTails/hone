@@ -36,14 +36,17 @@ describe("createSourcesWithoutDisables", () => {
       outcome: "ok",
       value: new Map([["sources/0/value.ts", Buffer.from("//               \nconst value = 1;")]]),
     });
-    expect(run).toHaveBeenCalledWith(
-      expect.objectContaining({
-        config: "/config/disable-inspection.json",
-        targets: ["sources/0/value.ts"],
-        rules: 0,
-        purpose: "directive-discovery",
-      }),
-    );
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      cli: "/oxlint",
+      folder: "/repo",
+      files: ["sources/0/value.ts"],
+      config: "/config/disable-inspection.json",
+      targets: ["sources/0/value.ts"],
+      sources: new Map([["sources/0/value.ts", source]]),
+      options: ["--report-unused-disable-directives"],
+      rules: 0,
+      purpose: "directive-discovery",
+    });
     expect(sourceText).toBe("// oxlint-disable\nconst value = 1;");
   });
 });
@@ -55,8 +58,10 @@ it("reports the unreadable file when discovering authored disables", () => {
     outcome: "failed",
     error: {
       kind: "tool-failed",
-      detail:
-        'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      detail: {
+        kind: "unconverted",
+        text: 'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      },
     },
   });
   const inspection = createDisableInspection(run);
@@ -74,8 +79,10 @@ it("reports the unreadable file when discovering authored disables", () => {
     outcome: "failed",
     error: {
       kind: "tool-failed",
-      detail:
-        'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      detail: {
+        kind: "unconverted",
+        text: 'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      },
     },
   });
 });
