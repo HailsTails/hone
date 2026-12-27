@@ -1,11 +1,11 @@
 export {
-  fileRoleOf,
+  mapFileToRole,
   mapFileToCheckScopes,
   mapFileToFolderScope,
   mapFileToScriptEligibility,
   mapTestFileToKind,
-  testFileEligibility,
+  mapFileToTestEligibility,
   type TestKind,
   typeScriptSourceEligibility,
-  typeScriptSourceKindOf,
+  mapFileToSourceKind,
 } from "../../../protocol/check-scope/source-scope.ts";

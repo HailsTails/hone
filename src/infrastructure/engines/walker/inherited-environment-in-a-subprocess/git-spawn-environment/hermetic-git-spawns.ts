@@ -1,17 +1,18 @@
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToRole, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const TEST_EXTENSION = /\.(?:tsx?|mjs|js)$/;
 
-const testFileEligibility = (request: {
-  readonly file: string;
+const mapFileToTestEligibility = (request: {
+  readonly file: RepoPath;
   readonly testFiles: TestFiles;
 }): "eligible" | "skipped" =>
   mapFileToFolderScope(request) === "authored" &&
   TEST_EXTENSION.test(request.file) &&
-  fileRoleOf(request) === "test"
+  mapFileToRole(request) === "test"
     ? "eligible"
     : "skipped";
 
@@ -35,7 +36,7 @@ export const check: WalkerPiece = {
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
-        if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
+        if (mapFileToTestEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
         return {

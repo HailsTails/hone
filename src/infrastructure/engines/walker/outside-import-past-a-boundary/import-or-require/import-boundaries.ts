@@ -23,7 +23,7 @@ import { mapSpecifierToBareNodeName } from "../../runner/pieces/node-built-in-im
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import {
   mapFileToScriptEligibility,
-  testFileEligibility,
+  mapFileToTestEligibility,
 } from "../../runner/pieces/source-scope.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { WalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
@@ -153,7 +153,7 @@ const createOutsideReader = (
 ) => {
   const { file, sourceFile, syntaxApi, repository, parties, report } = request;
   const layer = mapFileToLayer(request);
-  const testFile = testFileEligibility({ file, testFiles: repository.testFiles });
+  const testFile = mapFileToTestEligibility({ file, testFiles: repository.testFiles });
   const harnesses =
     testFile === "eligible" ? readHarnesses({ syntaxApi, sourceFile }) : new Set<string>();
   const imports = parties.filter(({ binding }) => !READER_CHECKS.has(binding.address));
