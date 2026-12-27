@@ -226,7 +226,7 @@ type ImportedForm = "value" | "type";
 
 type ImportedName = {
   readonly local: Identifier;
-  readonly imported: Identifier;
+  readonly imported: NonNullable<ImportSpecifier["propertyName"]>;
   readonly form: ImportedForm;
 };
 
@@ -245,10 +245,7 @@ const mapBindingsToImportedNames = (request: {
   }
   return bindings.elements.map((element) => ({
     local: element.name,
-    imported:
-      element.propertyName !== undefined && syntaxApi.isIdentifier(element.propertyName)
-        ? element.propertyName
-        : element.name,
+    imported: element.propertyName ?? element.name,
     form: element.isTypeOnly ? "type" : form,
   }));
 };
