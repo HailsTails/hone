@@ -8,6 +8,7 @@ import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-f
 import {
   createRecordsPathBeneath,
   mapRecordsFileToStanding,
+  RECORDS_FOLDER,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -17,6 +18,7 @@ import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
+import { repoPathSchema } from "../repo-path.ts";
 import { createHeldRecords } from "../writing/held-records.ts";
 
 type FolderRequest = RecordsFolderPorts & {
@@ -254,3 +256,5 @@ export const createRecordsFolder = (
       : { outcome: "ok", value: { documents: documents.value, unmapped: [] } };
   },
 });
+
+export const RECORDS_FOLDER_PATH = repoPathSchema.parse(RECORDS_FOLDER);

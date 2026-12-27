@@ -18,7 +18,7 @@ import { createRemedyLocation } from "../infrastructure/command-line/arguments/t
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
-import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file-path.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
@@ -37,7 +37,7 @@ import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/v
 import { readShippedCatalogue } from "../infrastructure/upgrade/version-one-clauses/shipped-catalogue.ts";
 import { readUpgradeRuleSetCatalogues } from "../infrastructure/upgrade/version-one-clauses/upgrade-rule-set-catalogues.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
-import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-files.ts";
+import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import { readVersionOne } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {

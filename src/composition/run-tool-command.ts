@@ -4,8 +4,8 @@ import {
   createDefaultGitPort,
   createDefaultGitTreePort,
 } from "../infrastructure/git/git-port.ts";
-import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file-path.ts";
-import { RECORDS_FOLDER_PATH } from "../infrastructure/hone-records-folder/folder-layout/records-folder-path.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-file.ts";
+import { RECORDS_FOLDER_PATH } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
@@ -16,7 +16,7 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-files.ts";
+import { VERSION_ONE_FILES } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import { CHECK_COMMAND } from "./check-command.ts";
 import {
   AUTHORISE,
